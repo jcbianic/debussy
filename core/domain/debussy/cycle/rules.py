@@ -105,6 +105,13 @@ class CycleRules:
             for g in self._cycle.gates(facts)
         ]
 
+    def reunion(self, facts: d.Facts) -> list[tuple[str, str, str]]:
+        """The gates open now that read the sub-cards (`judge.Cycle.reunion`), each as its state, its label and what it asks of them."""
+        return [
+            (s.id, s.label, " et ".join(self._cycle.describe(c) for c in s.when if isinstance(c, d.ChildrenEnded | d.ChildrenDecided)))
+            for s in self._cycle.reunion(facts)
+        ]
+
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
         t = self._cycle.type_of(facts)
@@ -323,6 +330,10 @@ class CycleRules:
     def outcome(self, state: str) -> str:
         """How a card at `state` has finished: "success", "failure", or "" (in progress) (`judge.Cycle.outcome`)."""
         return self._cycle.outcome(state)
+
+    def children(self, kids: Sequence[tuple[int, d.Facts]]) -> tuple[d.Child, ...]:
+        """The sub-cards as their parent's board reads them, from each one's number and facts (`judge.Cycle.children`)."""
+        return self._cycle.children(kids)
 
     def post(self, type: str = "") -> str:
         """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""

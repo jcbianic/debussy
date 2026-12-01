@@ -1,9 +1,11 @@
 """The gates of a card (`CycleRules.gates`): for each state ahead of it, whether its entry is open or who holds it and what is missing."""
 
+from dataclasses import replace
+
 import pytest
 
 from debussy.board import grammar
-from debussy.cycle import Cycles, Facts
+from debussy.cycle import Child, Cycles, Facts
 from debussy.kernel.errors import DomainError
 
 # A board with decisions: a card is framed, a decision on its framing lets it be built, a demo and its validation deliver it.
@@ -75,6 +77,10 @@ label = "Correction"
 """
 
 KIDS = GATED.replace('when = { decision = "validation" }', 'when = [{ decision = "validation" }, { children = "ended" }]')
+FRAMED = GATED.replace(
+    'from = ["framing", "review"]\nwhen = { decision = "framing" }',
+    'from = ["framing", "review"]\nwhen = [{ decision = "framing" }, { children = { decision = "framing" } }]',
+)
 UNSAID = GATED.replace(
     '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"',
     '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\ndescription = "Ce que le Directeur verra."',
@@ -137,13 +143,37 @@ def test_a_verdict_taken_and_not_green_leaves_the_gate_to_the_director_with_the_
 
 
 def test_sub_cards_at_work_hold_the_gate_and_are_numbered():
-    facts = Facts("review", {"demo": 4}, {"validation": ("ok", 5)}, children=((12, ""), (14, ""), (15, "success")))
+    facts = Facts("review", {"demo": 4}, {"validation": ("ok", 5)}, children=(Child(12, ""), Child(14, ""), Child(15, "success")))
     (hold,) = held(facts, KIDS)["delivered"].holds
     assert (hold.who, hold.what) == ("children", "sous-cartes en cours : 12, 14")
 
 
+def test_sub_cards_without_the_decision_hold_the_gate_and_are_numbered():
+    facts = Facts(
+        "framing",
+        {"framing": 2},
+        {"framing": ("go", 3)},
+        children=(Child(12, "", ("framing",)), Child(14, "", ()), Child(15, "success", ("framing",))),
+    )
+    (hold,) = held(facts, FRAMED)["build"].holds
+    assert (hold.who, hold.what) == ("children", "sous-cartes sans « Verdict de cadrage » vert : 12")
+
+
+def test_a_mother_without_her_own_go_keeps_the_gate_shut_though_her_sub_cards_are_framed():
+    facts = Facts("framing", {"framing": 2}, children=(Child(12, "", ()),))
+    (hold,) = held(facts, FRAMED)["build"].holds
+    assert hold.who == "director"
+
+
+def test_a_mother_whose_gate_reads_her_sub_cards_awaits_no_verdict_for_it():
+    go = Facts("framing", {"framing": 2}, {"framing": ("go", 3)}, children=(Child(12, "", ("framing",)),))
+    plain, kids = rules(), rules(FRAMED)
+    assert [x.id for x in kids.awaited(go)] == [x.id for x in plain.awaited(go)]
+    assert kids.course(go) == plain.course(go)
+
+
 def test_a_gate_may_be_held_by_two_hands():
-    facts = Facts("review", {"demo": 4}, children=((12, ""),))
+    facts = Facts("review", {"demo": 4}, children=(Child(12, ""),))
     assert [h.who for h in held(facts, KIDS)["delivered"].holds] == ["director", "children"]
 
 
@@ -173,11 +203,14 @@ FACTS = [
     Facts("review", {"demo": 4}, {"validation": ("fix", 5)}),
     Facts("gone"),
     Facts("delivered", {"demo": 4}),
+    Facts("framing", {"framing": 2}, {"framing": ("go", 3)}, children=(Child(12, "", ("framing",)),)),
+    Facts("framing", {"framing": 2}, {"framing": ("go", 3)}, children=(Child(12, "", ()), Child(13, "failure", ("framing",)))),
+    Facts("framing", {"framing": 2}, children=(Child(12, "", ()),)),
 ]
 
 
 @pytest.mark.parametrize("facts", FACTS)
-@pytest.mark.parametrize("text", [GATED, KIDS])
+@pytest.mark.parametrize("text", [GATED, KIDS, FRAMED])
 def test_a_gate_is_open_exactly_when_the_board_admits_the_entry(facts, text):
     cycle = grammar.parse(text).cards
     gates = {g.state: g for g in Cycles.of(cycle).cards.gates(facts)}
@@ -195,3 +228,22 @@ def test_a_gate_is_open_exactly_when_the_board_admits_the_entry(facts, text):
             assert gates[s.id].open == admitted
         else:
             assert not admitted and absent
+
+
+BOTH = FRAMED.replace(
+    'from = ["review"]\nwhen = { decision = "validation" }',
+    'from = ["framing", "review"]\nwhen = [{ decision = "validation" }, { children = "ended" }]',
+)
+
+
+def test_reunion_lists_only_the_open_gates_that_read_the_sub_cards():
+    cycle = rules(BOTH)
+    ended = Child(12, "success", ("framing",))
+    both = Facts("framing", {"framing": 2}, {"framing": ("go", 3), "validation": ("ok", 4)}, children=(ended,))
+    assert [(g[0], g[1]) for g in cycle.reunion(both)] == [("build", "build"), ("delivered", "delivered")]
+    assert cycle.reunion(both)[0][2] == "toutes ses sous-cartes avec une décision verte « Verdict de cadrage »"
+    assert cycle.reunion(both)[1][2] == "toutes ses sous-cartes terminées"
+    working = replace(both, children=(Child(12, "", ("framing",)),))
+    assert cycle.reunion(working) == []  # shut gates are not listed
+    plain = Facts("build", {"framing": 2, "demo": 4}, {"framing": ("go", 3)}, children=(ended,))
+    assert "review" in [g.state for g in cycle.gates(plain) if g.open] and cycle.reunion(plain) == []  # open, but not reading them

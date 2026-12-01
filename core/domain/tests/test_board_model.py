@@ -1667,7 +1667,7 @@ def test_the_children_condition_is_read_from_the_file():
 
 def test_a_card_enters_a_state_that_asks_its_sub_cards_ended_when_each_is_at_an_end_state_whatever_its_outcome():
     d = grammar.parse(SPLIT)
-    d.cards.admit(mother((2, "success"), (3, "failure")), "validation")
+    d.cards.admit(mother(c.Child(2, "success"), c.Child(3, "failure")), "validation")
 
 
 def test_a_card_with_no_sub_card_holds_the_children_condition():
@@ -1677,7 +1677,7 @@ def test_a_card_with_no_sub_card_holds_the_children_condition():
 def test_a_sub_card_still_at_work_stops_its_parent_and_the_refusal_names_it():
     d = grammar.parse(SPLIT)
     with pytest.raises(DomainError) as e:
-        d.cards.admit(mother((2, "success"), (3, ""), (4, "")), "validation")
+        d.cards.admit(mother(c.Child(2, "success"), c.Child(3, ""), c.Child(4, "")), "validation")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
     assert e.value.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 3, 4 sont en cours"
 
@@ -1696,6 +1696,76 @@ def test_the_children_condition_is_described_in_words():
 )
 def test_the_children_condition_has_one_form(when, where):
     assert where in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))
+
+
+# ---- { children = { decision = "<id>" } } (card 274)
+
+FRAMED = minimal(
+    TYPE
+    + '[[types.artifacts]]\nid = "framing"\n[[types.decisions]]\nid = "framing"\non = ["framing"]\noptions = [{ id = "go", green = true }]\n',
+    states='[[states]]\nid = "framing"\n[[states]]\nid = "ongoing"\nwhen = { children = { decision = "framing" } }\n[[states]]\nid = "done"\nend = "success"\n',
+)
+
+
+def test_a_condition_on_the_sub_cards_may_name_a_declared_decision():
+    by_id = {x.id: x for x in grammar.parse(FRAMED).cards.states}
+    assert by_id["ongoing"].when == (c.ChildrenDecided("framing"),)
+
+
+@pytest.mark.parametrize(
+    "when",
+    ['{ children = { decision = "nope" } }', '{ children = "framed" }', '{ children = { decision = "framing", x = 1 } }'],
+)
+def test_a_condition_on_the_sub_cards_refuses_an_undeclared_decision_framed_and_any_other_key(when):
+    text = FRAMED.replace('{ children = { decision = "framing" } }', when)
+    why = refused(text)
+    assert "children" in why and ('"ended"' in why or "décision" in why)
+
+
+def test_an_ended_sub_card_counts_whatever_its_outcome():
+    d = grammar.parse(FRAMED)
+    for outcome in ("success", "failure"):
+        d.cards.admit(mother(c.Child(2, outcome, ("framing",))), "ongoing")
+
+
+def test_a_sub_card_whose_type_declares_no_such_decision_counts():
+    grammar.parse(FRAMED).cards.admit(mother(c.Child(2, "", ())), "ongoing")
+
+
+def test_no_sub_card_holds():
+    grammar.parse(FRAMED).cards.admit(mother(), "ongoing")
+
+
+def test_the_refusal_names_the_sub_cards_without_the_decision():
+    d = grammar.parse(FRAMED)
+    with pytest.raises(DomainError) as e:
+        d.cards.admit(mother(c.Child(2, "", ()), c.Child(3, "", ("framing",)), c.Child(4, "", ("framing",))), "ongoing")
+    assert e.value.why == (
+        "pour entrer dans ongoing, il faut que toutes ses sous-cartes aient une décision verte « framing » : 3, 4 ne l'ont pas"
+    )
+    with pytest.raises(DomainError) as e:
+        d.cards.admit(mother(c.Child(3, "", ("framing",))), "ongoing")
+    assert e.value.why.endswith(": 3 ne l'a pas")
+
+
+def test_the_sub_cards_decision_condition_is_described_in_words():
+    assert {s.id: s.when for s in Cycles.of(grammar.parse(FRAMED).cards).cards.states}["ongoing"] == (
+        "toutes ses sous-cartes avec une décision verte « framing »"
+    )
+
+
+def test_ended_implies_decided():
+    import itertools
+
+    outcomes, pendings = ("", "success", "failure"), ((), ("framing",))
+    t = grammar.parse(FRAMED).cards.type("t")
+    assert t is not None
+    kids = [c.Child(n, o, p) for n, (o, p) in enumerate(itertools.product(outcomes, pendings), 1)]
+    for r in range(len(kids) + 1):
+        for sub in itertools.combinations(kids, r):
+            f = mother(*sub)
+            if c.holds(t, c.ChildrenEnded(), f):
+                assert c.holds(t, c.ChildrenDecided("framing"), f)
 
 
 # ---- [split] parent (ADR 0069)

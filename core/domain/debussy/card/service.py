@@ -225,6 +225,7 @@ from debussy.cycle import (
     DIRECTOR_ONLY,
     DIRECTOR_WORDS,
     ArtifactTypeView,
+    Child,
     Cycles,
     DecisionView,
     Facts,
@@ -419,6 +420,7 @@ class Cards:
             wake=wake,
             stalled=self._stalled,
             gaps=self._live_gaps,
+            mothers=self._mothers,
             clock=clock,
             media=media,
             worksite=self._worksite,
@@ -553,8 +555,7 @@ class Cards:
         if c.state == change.to:
             return None
         if c.board:
-            kids = self._store.sub_states([c.id]).get(c.id, [])
-            self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), change.to)
+            self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id)), change.to)
         at = self._clock()
         self._store.set_state(c.id, change.to, at)
 
@@ -563,7 +564,8 @@ class Cards:
             self._pass.stage(now.board, caller, ARCHIVED_PER_PASS)
             self._pass.wakes(now.board, caller)
             if now.parent:
-                self._pass.reunions(now.board, caller)  # the last sub-card to end tells its parent card's handler
+                # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
+                self._pass.reunions(now.board, caller)
 
         return _Made(at, "state", change.to, then=moved if c.board else None)
 
@@ -1260,8 +1262,15 @@ class Cards:
         return _Penned(
             lambda told, why: Decided(taken=taken, told=told, why=why),
             self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else "", ahead, opened), names),
-            then=lambda: self._worksite.stop(str(c.id), why="verdict"),
+            then=lambda: self._decided_then(c, caller),
         )
+
+    def _decided_then(self, c: CardEntry, caller: Caller) -> None:
+        """What follows a decision, the lock released: the card's servers end, and when it is a sub-card, its board's reunions are asked,
+        for a Go moves no sub-card and may still open a gate that reads them (ADR 0069, D7 bis)."""
+        self._worksite.stop(str(c.id), why="verdict")
+        if c.parent:
+            self._pass.reunions(c.board, caller)
 
     def _stale(self, line: Entry, seen: int) -> DomainError:
         """The refusal of a decision taken on a reading that `line` outdates: who wrote it, what, and the places (the CLI prints it)."""
@@ -1604,11 +1613,11 @@ class Cards:
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
-            kids = self._store.sub_states([c.id]).get(c.id, [])
+            facts = self._facts(c, journal, held)
         reach = self._reach(c.id)
         below = [s for depth, _, mine in reach.assigned if depth for s in mine]  # in no session's tree
         handler = reach.own.current()  # the agent it owns, of the role its type named at its birth
-        facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
+        cycles = self._cycle_for(c.board) if c.board else None  # read once
         split = self._split_members(c)
         read = self._read_activity(c.board, cycles, [c, *(split[1] if split else [])])  # the one reading of activity, the line whole
         doing = read.activity[c.id]
@@ -2229,7 +2238,7 @@ class Cards:
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *rules.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
-            kids = self._store.sub_states(c.id for c in cards)
+            family = self._families(cards, rules, weighed)
             told = self._store.told("watch", (c.id for c in cards))
             staged = self._store.told("stage", (c.id for c in cards))
             missed = self._missed(cards, cycles)
@@ -2240,7 +2249,7 @@ class Cards:
                 everyone = population if population is not None else self._store.listed(board=board, outside=ends)
                 line |= {c.id: c for c in everyone if c.id not in line}
             aside = self._store.paused([*line, *(c.id for c in cards)])
-        facts = {c.id: self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], kids.get(c.id, ()), rules) for c in cards}
+        facts = {c.id: self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family.get(c.id, ()), rules) for c in cards}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
         asked = {c.id: rules.cards.waiting(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
         reach = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the sessions given by hand, its assignments', its delegations'
@@ -2456,6 +2465,20 @@ class Cards:
             live = self._store.listed(board=board, outside=ends)
         read = self._read_activity(board, cycles, live)  # the line is `live`: nothing more to read
         return live, {c.id: read.activity[c.id] for c in live}, read.spoke, read.facts
+
+    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]:
+        """The live parent cards of the board (not at an end, with a sub-card not archived), each with the gates open now that read its
+        sub-cards (`CycleRules.reunion`): the families read in one place (`_families`), the mothers' journals in one read."""
+        ends = [s.id for s in cycles.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+            family = self._families(live, cycles)
+            mothers = [c for c in live if c.id in family]
+            owners = [d.owner(c.id) for c in mothers]
+            weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
+            held = self._artifacts.of_each(owners) if owners else {}
+        found = [(c, self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)) for c in mothers]
+        return [(c, gates) for c, f in found if (gates := cycles.cards.reunion(f))]
 
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
@@ -3689,19 +3712,45 @@ class Cards:
         awaited = cycles.cards.awaited
         return j.awaits(journal, held, c.type, lambda f: tuple(x.label for x in awaited(f)))
 
+    def _families(
+        self,
+        cards: Iterable[CardEntry],
+        cycles: Cycles | None = None,
+        known: Mapping[str, Sequence[Entry]] | None = None,
+    ) -> dict[int, tuple[Child, ...]]:
+        """The sub-cards not archived of each of `cards` as its board reads them (`Cycle.children`), in one place: a read of the
+        sub-cards' states, then one read of the journals (artifacts and decisions) of those still at work, an end state needing only
+        its state. `cycles`: the one cycle of the board, when the caller holds it; `known`: journals already read, by owner. A card with
+        none is left out."""
+        mine = [c for c in cards if c.board]
+        sub = self._store.sub_states(c.id for c in mine) if mine else {}
+        read = {c.id: cycles or self._cycle_for(c.board) for c in mine if c.id in sub}
+        work = {d.owner(n): n for c in mine if c.id in sub for n, state, _ in sub[c.id] if not read[c.id].cards.outcome(state)}
+        lines = {o: v for o, v in (known or {}).items() if o in work}
+        if unread := [o for o in work if o not in lines]:
+            lines |= self._journals.of_each(unread, ("artifact", "decision"))
+        found: dict[int, tuple[Child, ...]] = {}
+        for c in mine:
+            if c.id in sub:
+                found[c.id] = read[c.id].cards.children(
+                    [(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]]
+                )
+        return found
+
     def _facts(
         self,
         c: CardEntry,
         journal: Iterable[Entry],
         held: Mapping[int, Artifact],
-        kids: Sequence[tuple[int, str]] = (),
+        family: Sequence[Child] | None = None,
         cycles: Cycles | None = None,
     ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
-        hold: `held`), and its sub-cards not archived (`kids`: each with its state, read by the caller) each with its outcome."""
-        outcome = (cycles or self._cycle_for(c.board)).cards.outcome if kids and c.board else None
-        children = tuple((n, outcome(state)) for n, state in kids) if outcome else ()
-        return j.facts(c.state, journal, held, c.type, children)
+        hold: `held`), and its sub-cards not archived as the board reads them (`family`: read by the caller who holds them already; else
+        read here, `_families`, the one place that reads them)."""
+        if family is None:
+            family = self._families([c], cycles).get(c.id, ())
+        return j.facts(c.state, journal, held, c.type, tuple(family))
 
     def _words(self, cards: Iterable[CardEntry], known: Mapping[str, Cycles] | None = None) -> dict[tuple[str, str], Words]:
         """What each board of these cards and each of their types declare now, by (board, type): the board's states, the type's types of

@@ -88,12 +88,21 @@ class ChildrenEnded:
 
 
 @dataclass(frozen=True)
+class ChildrenDecided:
+    """`{ children = { decision = "<id>" } }`: every sub-card of the card, those not archived, either is at an end state or has that
+    decision green and fresh (card 274). A sub-card whose type declares no such decision counts, and so does a card with no sub-card.
+    A class of its own, never a `Decided`: it reads the sub-cards' decisions, so it awaits no verdict of the card's."""
+
+    decision: str
+
+
+@dataclass(frozen=True)
 class Tested:
     """`{ tested = true }`: the card's tree was measured clean (`debussy test`, which measures only once every step passed, on a committed
     tree) after the card entered its current state (card 187, T4). It asks no command: the measure is the proof."""
 
 
-type Condition = Deposited | Decided | Demanded | ChildrenEnded | Tested
+type Condition = Deposited | Decided | Demanded | ChildrenEnded | ChildrenDecided | Tested
 
 
 @dataclass(frozen=True)
@@ -134,6 +143,16 @@ class Line:
 
 
 @dataclass(frozen=True)
+class Child:
+    """A sub-card of a card as its parent's board reads it: its number, its outcome ("": at work) and the decisions of its type that are
+    not green and fresh (`pending`)."""
+
+    number: int
+    outcome: str
+    pending: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Facts:
     """What a board reads of a card, gathered by its brick from its journal: where it is, its type, the place in the journal of the last deposit
     of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
@@ -149,7 +168,7 @@ class Facts:
         0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
     )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
-    children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
+    children: tuple[Child, ...] = ()  # its sub-cards not archived, in order
     tested: int = (
         0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with the last `state` line
     )
@@ -157,7 +176,11 @@ class Facts:
     @property
     def _children_at_work(self) -> tuple[int, ...]:
         """The numbers of its sub-cards, not archived, that have no outcome yet: the one definition of a parent card still waiting."""
-        return tuple(n for n, outcome in self.children if not outcome)
+        return tuple(k.number for k in self.children if not k.outcome)
+
+    def _children_undecided(self, decision: str) -> tuple[int, ...]:
+        """The numbers of its sub-cards, not archived, still at work and without that decision green and fresh."""
+        return tuple(k.number for k in self.children if not k.outcome and decision in k.pending)
 
 
 class Journaled(Protocol):
@@ -650,6 +673,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return not lacking(t, f, to)
         case ChildrenEnded():
             return not f._children_at_work
+        case ChildrenDecided(decision=x):
+            return not f._children_undecided(x)
         case Tested():
             return f.tested > max((x.id for x in f.lines if x.kind == "state"), default=0)
 

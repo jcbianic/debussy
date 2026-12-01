@@ -23,6 +23,12 @@ from = ["framing"]
 when = [{ artifact = "framing" }, { decision = "taille" }]  # le cadrage ne concerne pas `tri`, la taille ne concerne que lui
 
 [[states]]
+id = "ongoing"
+label = "En cours"
+from = ["framing"]
+when = { children = { decision = "framing" } }  # une mère seulement, sans Go propre : chaque sous-carte a son verdict de cadrage vert (ou est finie)
+
+[[states]]
 id = "build"
 label = "Construction"
 from = ["framing", "go", "validation"]
@@ -50,7 +56,7 @@ fold = true
 [[states]]
 id = "closed"
 label = "Fermée"
-from = ["framing", "go", "build", "validation", "landing"]
+from = ["framing", "go", "ongoing", "build", "validation", "landing"]
 end = "failure"
 fold = true
 
@@ -74,7 +80,7 @@ states = ["framing", "go"]
 [[columns]]
 id = "build"
 label = "Construction"
-states = ["build"]
+states = ["ongoing", "build"]
 
 [[columns]]
 id = "ship"
@@ -173,14 +179,14 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-# L : une carte mère. Elle ne construit pas : ses sous-cartes, de taille S ou M, le font ; elle entre en validation quand elles ont fini.
+# L : une carte mère. Elle ne construit pas : ses sous-cartes, de taille S ou M, le font ; elle entre en `ongoing` quand chacune est cadrée, puis en validation quand elles ont fini.
 [[types]]
 id = "l"
 label = "L"
-states = ["framing", "validation", "delivered", "closed"]
-from = { validation = ["framing"], delivered = ["validation"] }
+states = ["framing", "ongoing", "validation", "delivered", "closed"]
+from = { ongoing = ["framing"], validation = ["ongoing"], delivered = ["validation"] }
 handler = { agents = "card-handler", brief = """
-Tu mènes cette carte de L : tu la découpes en 2 à 20 sous-cartes de taille S ou M (`debussy card split`), puis tu attends qu'elles aient
+Tu mènes cette carte de L : tu la découpes en 2 à 20 sous-cartes de taille S ou M (`debussy card split`), puis tu passes la mère en `ongoing` quand elles sont toutes cadrées. Tu attends qu'elles aient
 toutes fini. Alors tu passes la mère en `validation` et tu la livres ou la fermes selon leurs issues.
 """ }
 

@@ -60,6 +60,37 @@ sous-carte reste bloquée n'est plus signalée ; la sous-carte, elle, l'est.
 - Un genre `retyped` au journal : un second mot pour l'événement que la ligne `type` dit déjà.
 - La mère qui passe par `build` : elle prendrait une place de la capacité de `build`.
 
+## Amendement du 2026-12-01 (carte 274) : D7 bis (a), la garde « sous-cartes cadrées »
+
+**Le constat.** D7 ne laisse à un board qu'une seule lecture des sous-cartes : « toutes ont fini ». Une mère ne peut donc pas attendre
+que ses sous-cartes soient *cadrées* pour passer à un état « En cours » : sa gate est ouverte dès son Go, ou seulement à la fin.
+
+**D7 bis (a).** Une seconde forme de la même clé : `{ children = { decision = "<id>" } }`, où `<id>` est une décision déclarée par un type de
+carte du board. Elle tient quand chaque sous-carte non archivée **est à un état de fin, ou a cette décision verte et fraîche**. Une
+sous-carte dont le type ne déclare pas la décision compte (rien à y cadrer), et une carte sans sous-carte tient, comme pour `ended`.
+La clé n'admet que `"ended"` ou la table à une clé `decision` : `"framed"` et toute autre valeur sont refusées, le refus nomme les deux formes.
+
+- **`ended` implique `decided`.** Une sous-carte à un état de fin compte quelle que soit sa décision : la garde `decision` ne referme
+  jamais une mère dont les filles ont fini. Un test le tient pour tout jeu de sous-cartes.
+- **Une classe à part (`ChildrenDecided`), jamais un `Decided`.** `awaited`, `staged` et `course` lisent les `Decided` comme des verdicts
+  que la *mère* attend du Directeur ; la garde lit ceux des filles, la mère n'en attend aucun pour elle.
+- **Le refus numérote** : « il faut que toutes ses sous-cartes aient une décision verte « … » : 12, 13 ne l'ont pas ». La gate est tenue
+  par `children` ; le Go propre de la mère reste tenu par `director` (la garde s'ajoute à `{ decision }`, elle ne le remplace pas).
+- **Les faits lisent la famille d'eux-mêmes.** `CardService._facts` lit les sous-cartes quand l'appelant ne les donne pas, en un seul
+  endroit (`_families` : un `sub_states`, un `of_each` des journaux des filles encore au travail). Sans cela, `decision_told` aurait
+  annoncé comme ouverte, au Go de la mère, une gate dont les filles ne sont pas cadrées.
+
+**D7 bis (b).** Le réveil de la mère suit la gate, non plus la fin des filles. La mère reçoit, une fois, un message quand une gate **ouverte
+qui lit ses sous-cartes** (`ended` ou `decision`) se présente devant elle ; il la nomme, avec ce qu'elle demande des filles.
+- **Une seule lecture** : `Cycle.reunion` se calcule sur `gates(f)` (ADR 0108, D4), ce que la mère voit déjà ; aucune `Condition` ne sort du module.
+- **La clé** est `(state_at de la mère, *états des gates ouvertes triés)`, un seul message par mère et par passage, même si deux gates s'ouvrent
+  ensemble. Une gate qui se referme puis se rouvre dans la même entrée de la mère ne se redit pas ; une nouvelle entrée donne une nouvelle clé.
+- **Le déclencheur** est aussi la décision d'une sous-carte (`_decided`, le verrou relâché) : un Go ne déplace pas la fille, il ouvre pourtant la
+  gate de la mère. La mère reste où elle est : le message ne la déplace pas.
+- **Les risques acceptés.** Un message en double au basculement du déploiement (l'ancienne clé était l'instant de fin de la dernière fille, la
+  nouvelle ne lui ressemble pas). Un Go de la mère peut être annoncé deux fois (par `decision_told`, qui nomme les gates qu'il ouvre, puis par le
+  passage) : un message en trop, jamais un manquant.
+
 ## Les décisions
 
 1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 20 **sous-cartes**. Une sous-carte ne se découpe pas.

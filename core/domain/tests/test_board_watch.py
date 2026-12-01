@@ -171,8 +171,8 @@ def test_a_card_with_a_sub_card_at_work_is_not_stalled_and_one_whose_sub_cards_e
         f = Facts(state="todo", type="work", children=children)
         return f, cards.doing(f, [], [], resting, at={}, entered=since, now=now), cards.stalls_at(f, "idle", since, "")
 
-    f, doing, at = seen((2, "success"), (3, ""))
+    f, doing, at = seen(c.Child(2, "success"), c.Child(3, ""))
     assert f._children_at_work == (3,) and at == "" and not doing.stalled
-    f, doing, at = seen((2, "success"), (3, "failure"))
+    f, doing, at = seen(c.Child(2, "success"), c.Child(3, "failure"))
     assert f._children_at_work == () and at == "2026-11-19T10:30:00Z" and doing.stalled
     assert seen()[2] == "2026-11-19T10:30:00Z"  # a card with no sub-card is a candidate as before

@@ -688,6 +688,8 @@ def test_a_parent_card_is_watched_again_once_its_sub_cards_ended(asking):
 
 
 def test_the_watch_s_figures_do_not_count_a_parent_card_that_waits_for_its_sub_cards(watched):
+    gated = '[[states]]\nid = "validation"\nwhen = {{ children = "ended" }}\n\n[[states]]\nid = "done"'  # the gate that wakes her
+    watched.define("veille", WATCHED.replace('[[states]]\nid = "done"', gated.format()))
     c = new(watched)
     cut(watched, c)
     assert (keepers(watched).unsaid, keepers(watched).stopped) == ([2, 3], 2)

@@ -1046,8 +1046,8 @@ TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-le
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the stamp
-    at which its last sub-card ended) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the mother's `state_at` and the
+    states of the gates open that read her sub-cards) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
     or its state and `state_at`). `keeper`: the task steward that keeps the card, for a `watch`."""
 
     kind: Literal["line", "stage", "wake", "watch", "children"] | TargetKind
@@ -1260,34 +1260,30 @@ def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, 
 
 
 def reunited(
-    live: Sequence[CardEntry],
-    outcome: Callable[[str], str],
+    mothers: Sequence[tuple[CardEntry, Sequence[tuple[str, str, str]]]],
     told: Mapping[int, tuple[str, ...]],
     aside: Iterable[int],
 ) -> list[Summons]:
-    """What each parent card alive is told, once, when each of its sub-cards not archived (`live`, the cards not archived of a board)
-    has ended (ADR 0069, D7): to its handler, the data and where to read it, no verdict. `outcome`: how a state ends a card
-    (empty: it does not); `told`: where each was told, the stamp at which its last sub-card ended, so a sub-card that ends again tells
-    it again; `aside`: the cards put aside, told nothing (a later pass tells it once it resumes)."""
+    """What each parent card alive is told, once, when a gate that reads its sub-cards opens (ADR 0069, D7 bis): to its handler, the data
+    and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`: state, label, what
+    it asks); one message per mother names them all, keyed by (`state_at`, the states sorted), so a gate that shuts and opens again in the
+    same entry tells nothing again; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
+    once it resumes)."""
     away = set(aside)
-    by_id = {c.id: c for c in live}
-    subs: dict[int, list[CardEntry]] = {}
-    for c in live:
-        if c.parent:
-            subs.setdefault(c.parent, []).append(c)
     out: list[Summons] = []
-    for id in sorted(subs):
-        mother = by_id.get(id)
-        mine = sorted(subs[id], key=lambda c: c.id)
-        if mother is None or id in away or outcome(mother.state) or not all(outcome(c.state) for c in mine):
+    for mother, gates in sorted(mothers, key=lambda m: m[0].id):
+        if not gates or mother.id in away:
             continue
-        key = (max(c.state_at for c in mine),)
-        if told.get(id) == key:
+        ordered = sorted(gates)
+        key = (mother.state_at, *(g[0] for g in ordered))
+        if told.get(mother.id) == key:
             continue
-        ended = ", ".join(f"{c.id} ({outcome(c.state)})" for c in mine)
+        names = " et ".join(f"« {label} »" for _, label, _ in ordered)
+        one = len(ordered) == 1
+        what = ordered[0][2] if one else " ; ".join(f"« {label} » : {what}" for _, label, what in ordered)
         text = (
-            f"Les sous-cartes de ta carte {id} « {mother.title} » sont toutes terminées : {ended}. "
-            f"Relis-la : `debussy card show --id {id}`."
+            f"{'La gate' if one else 'Les gates'} {names} de ta carte {mother.id} « {mother.title} » "
+            f"{'est ouverte' if one else 'sont ouvertes'} : {what}. Relis-la : `debussy card show --id {mother.id}`."
         )
         out.append(Summons(mother, text, Proof("children", key)))
     return out
