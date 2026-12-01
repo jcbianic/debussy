@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics } from "./cardRail.ts";
+import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets } from "./cardRail.ts";
 import type { CardDetail, CardGroup } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -60,13 +60,6 @@ test("a parent card's sub-cards are a part of its cost, in the bar and in the sp
   const cost = { total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "sub-cards", agent: "", count: 2, cost_usd: 4 }], families: [] } as unknown as Parameters<typeof cardRailCost>[0];
   assert.deepEqual(cardRailCost(cost, FR_TONGUE).parts.map((p) => [p.part, p.label, p.pct]), [["handler", "Handler", 60], ["sub-cards", "Sous-cartes", 40]]);
   assert.equal(cardCostPartLabel(cost.parts[1]!, FR_TONGUE), "Sous-cartes · ×2");
-});
-
-test("the metrics are the timeline's figures", () => {
-  const m = cardRailMetrics({ split: { work_s: 3600, job_run_s: 300, job_queued_s: 120, wait_s: 600, system_s: 60 }, runs: 9, sessions: 3, interventions: 4 } as never, FR_TONGUE);
-  assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Exécution des jobs", "File des jobs", "Attente du Directeur", "Système", "Runs", "Sessions", "Interventions du Directeur"]);
-  assert.deepEqual(m.slice(0, 5).map((x) => x.value), ["1 h 00", "5 min", "2 min", "10 min", "1 min"]);
-  assert.deepEqual(m.slice(5).map((x) => x.value), ["9", "3", "4"]);
 });
 
 test("the rail's targets are worded one row each: its value, its target, its signed gap or « dans la cible »", () => {

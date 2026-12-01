@@ -162,13 +162,14 @@
         "subCards": "Sous-cartes"
       }
     },
+    "time": {
+      "work": "Travail",
+      "jobs": "Jobs",
+      "wait": "Attente du Directeur",
+      "system": "Système"
+    },
     "metrics": {
       "reading": "Lecture de la chronologie…",
-      "work": "Temps de travail",
-      "jobRun": "Exécution des jobs",
-      "jobQueued": "File des jobs",
-      "wait": "Attente du Directeur",
-      "system": "Système",
       "runs": "Runs",
       "sessions": "Sessions",
       "interventions": "Interventions du Directeur"

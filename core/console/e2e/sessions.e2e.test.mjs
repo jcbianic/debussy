@@ -4598,7 +4598,7 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.match(await page.locator("[data-test=card-facts]").innerText(), /Créée par/);
     await openFold("Métriques");
     const metrics = await page.locator("[data-test=rail-metrics]").innerText();
-    for (const label of ["Temps de travail", "Attente du Directeur", "Sessions"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
+    for (const label of ["Runs", "Sessions", "Interventions du Directeur"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
     assert.equal(await page.locator("[data-test=card-totals]").count(), 0);
     // the header, on every tab, at rest and scrolled
     for (const tab of ["talk", "notes", "diff", "journal", "timeline"]) {

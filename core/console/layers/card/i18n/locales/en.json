@@ -162,13 +162,14 @@
         "subCards": "Sub-cards"
       }
     },
+    "time": {
+      "work": "Work",
+      "jobs": "Jobs",
+      "wait": "Director's wait",
+      "system": "System"
+    },
     "metrics": {
       "reading": "Reading the timeline…",
-      "work": "Work time",
-      "jobRun": "Job execution",
-      "jobQueued": "Job queue",
-      "wait": "Director's wait",
-      "system": "System",
       "runs": "Runs",
       "sessions": "Sessions",
       "interventions": "Director's interventions"

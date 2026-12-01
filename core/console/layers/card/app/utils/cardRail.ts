@@ -3,7 +3,6 @@
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
 import { type CardDetail, type CardCost, type CardLinkState, type CardStage, type CardGroup, type CardShelf, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
-import type { CardTimelineView } from "./cardTimeline.ts";
 
 const COST_PARTS: Record<CardCost["parts"][number]["part"], MessageKey> = { handler: tk("card.cost.part.handler"), delegation: tk("card.cost.part.delegation"), direct: tk("card.cost.part.direct"), "sub-cards": tk("card.cost.part.subCards") };
 const COST_FAMILIES: Record<string, string | MessageKey> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: tk("card.cost.family.other") };
@@ -75,19 +74,4 @@ export function cardRailTargets(targets: readonly CardDetail["targets"][number][
     gap: g.over ? `+${say(g, g.delta)}` : t("card.targets.within"), over: g.over,
   }));
   return { rows, over: rows.filter((r) => r.over).length };
-}
-
-/** The card's figures that its timeline gives: its five times, its runs, its sessions and the Director's interventions. */
-export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue): { label: string; value: string }[] {
-  const { t } = tongue;
-  return [
-    { label: t("card.metrics.work"), value: lasting(tl.split.work_s, tongue) },
-    { label: t("card.metrics.jobRun"), value: lasting(tl.split.job_run_s, tongue) },
-    { label: t("card.metrics.jobQueued"), value: lasting(tl.split.job_queued_s, tongue) },
-    { label: t("card.metrics.wait"), value: lasting(tl.split.wait_s, tongue) },
-    { label: t("card.metrics.system"), value: lasting(tl.split.system_s, tongue) },
-    { label: t("card.metrics.runs"), value: String(tl.runs) },
-    { label: t("card.metrics.sessions"), value: String(tl.sessions) },
-    { label: t("card.metrics.interventions"), value: String(tl.interventions) },
-  ];
 }
