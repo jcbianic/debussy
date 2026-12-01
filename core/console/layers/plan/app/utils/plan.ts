@@ -10,6 +10,7 @@ export type PlanChanged = Schemas["Changed"];
 export type PlanIssue = Schemas["PlanIssue"];
 export type PlanIssues = Schemas["PlanIssues"];
 export type PlanArming = Schemas["PlanArming"];
+export type PlanBlocker = Schemas["BlockerView"];
 export type PlanProgress = NonNullable<PlanIntake["progress"]>;
 export type PlanFeatureView = Schemas["FeatureView"];
 export type PlanTile = PlanView["columns"][number]["tiles"][number];
@@ -71,7 +72,7 @@ export const planReason = (motive: string, note: string): string => (note.trim()
 
 const TRIAGE_WORDS: Record<string, MessageKey> = { raw: tk("plan.intake.raw"), unclear: tk("plan.intake.unclear"), ready: tk("plan.intake.ready") };
 /** The word of an intake's sorting; the state itself when the plan has one this console does not know. */
-export const planTriageWord = (triage: string): MessageKey | null => TRIAGE_WORDS[triage] ?? null;
+export const planTriageWord = (triage: string, blocked = false): MessageKey | null => (blocked && triage === "ready" ? tk("plan.intake.blocked") : TRIAGE_WORDS[triage] ?? null);
 
 /** The motive picked to drop an intake, and what was added to it. */
 export interface PlanMotive { id: string; note: string }

@@ -8,5 +8,12 @@ export function usePlanFeature(key: MaybeRefOrGetter<string>) {
   const feature = computed(() => data.value?.feature ?? null);
   const intakes = computed(() => feature.value?.intakes ?? []);
   const missing = computed(() => !feature.value && isNotFound(error.value));
-  return { ready, error, feature, intakes, missing, refresh };
+  const { busy, failure, run } = useAct();
+  /** `key` made to wait for exactly `by`: the plan reads again, where it says what is now armable. A refusal (a cycle, an armed intake) is told. */
+  const block = async (key: string, by: string[]) => {
+    const done = await run(async () => { await api.change(key, { kind: "blocked", by }); await refresh(); });
+    if (!done) useToast().add({ title: failure.value, color: "error" });
+    return done;
+  };
+  return { ready, error, feature, intakes, missing, refresh, block, busy };
 }
