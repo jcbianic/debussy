@@ -23,6 +23,16 @@ class IntakeProgress(View):
     sub_total: int = 0
 
 
+class BlockerView(View):
+    """One intake that blocks another, as the blocked one reads it: `phase` is its card's (`finished`, `failed`, `working`, `archived`), empty
+    while it has no card. It `holds` unless it is finished: a failed one holds, and says so."""
+
+    key: str
+    title: str
+    phase: Literal["", "working", "finished", "failed", "archived"] = ""
+    holds: bool = True
+
+
 class IntakeView(View):
     key: str
     source: str
@@ -42,6 +52,9 @@ class IntakeView(View):
     created_by: str
     created_by_name: str
     progress: IntakeProgress | None = None  # its card's state, when it is armed (read from Card, never kept)
+    blockers: list[BlockerView] = []  # who blocks it, dropped ones left out, merged ones read as who they joined; computed at each reading
+    blocked: bool = False  # some blocker holds
+    frontier: bool = False  # ready, no card yet, and nothing holds it: the intakes that arm
 
     @classmethod
     def of(cls, i: Intake, progress: IntakeProgress | None = None, horizon: str | None = None) -> IntakeView:
@@ -74,12 +87,15 @@ class FeatureView(View):
     horizon: str
     progress: FeatureProgress = FeatureProgress()
     intakes: list[IntakeView] = []
+    frontier: list[str] = []  # the keys of its intakes that arm now (`IntakeView.frontier`)
 
     @classmethod
-    def of(cls, f: Feature, progress: FeatureProgress | None = None, intakes: list[IntakeView] | None = None) -> FeatureView:
+    def of(
+        cls, f: Feature, progress: FeatureProgress | None = None, intakes: list[IntakeView] | None = None, frontier: list[str] | None = None
+    ) -> FeatureView:
         return cls(
             key=feature_key(f.id), title=f.title, destination=f.destination, horizon=f.horizon, progress=progress or FeatureProgress(),
-            intakes=intakes or [],
+            intakes=intakes or [], frontier=frontier or [],
         )  # fmt: skip
 
 

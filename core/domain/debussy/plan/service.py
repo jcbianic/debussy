@@ -23,10 +23,11 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX, checked_title
 from debussy.plan import cut as c
-from debussy.plan import definition, files, progress
+from debussy.plan import definition, files, graph, progress
 from debussy.plan import model as m
 from debussy.plan.store import PlanStore
 from debussy.plan.views import (
+    BlockerView,
     Changed,
     ColumnView,
     FeatureView,
@@ -109,12 +110,7 @@ class Plan:
         if self._cards is None:
             raise not_found("NOT_FOUND", "pas de carte à armer")
         with self._arming:
-            with self._lock:
-                i = self._found(m.number(key))
-            if i.card is not None:
-                raise refused("ARMED", f"{key} a déjà sa carte : #{i.card}")
-            if i.triage != "ready":
-                raise refused("NOT_READY", "seule une entrée prête s'arme")
+            i = self._free(key)
             born: NewCard | Arm = (
                 NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type)
                 if i.source == "idea"
@@ -130,12 +126,7 @@ class Plan:
         waits there. Asked when the Director opens the arming, never polled; the ledger alone."""
         if self._cards is None or self._boards is None:
             raise not_found("NOT_FOUND", "pas de board où armer")
-        with self._lock:
-            i = self._found(m.number(key))
-        if i.card is not None:
-            raise refused("ARMED", f"{key} a déjà sa carte : #{i.card}")
-        if i.triage != "ready":
-            raise refused("NOT_READY", "seule une entrée prête s'arme")
+        i = self._free(key)
         line = next((b for b in self._cards.lines().boards if b.board == i.board), None)
         if line is None:
             raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
@@ -146,6 +137,45 @@ class Plan:
             key=key, board=line.board, board_name=line.board_name, capacity=capacity, running=line.running, queued=line.queued,
             full=0 < capacity <= line.running, paused=line.paused,
         )  # fmt: skip
+
+    def _free(self, key: str) -> m.Intake:
+        """The intake `key`, if it may be armed, or the refusal that says why not: it has its card (ARMED), it is not ready (NOT_READY),
+        something still blocks it (BLOCKED, the blockers named). The ledger alone: what Card says is read outside the lock, as `read` does."""
+        with self._lock:
+            i, everyone, blocks = self._found(m.number(key)), self._store.all(), self._store.blocks()
+        if i.card is not None:
+            raise refused("ARMED", f"{key} a déjà sa carte : #{i.card}")
+        if i.triage != "ready":
+            raise refused("NOT_READY", "seule une entrée prête s'arme")
+        alive = [x for x in everyone if x.triage not in ("dropped", "merged")]
+        seen = self._progress(alive)
+        waiting = [b for b in self._blocking(blocks, everyone, alive, seen).get(i.id, []) if b.holds]
+        if waiting:
+            raise refused(
+                "BLOCKED",
+                f"{key} attend " + ", ".join(f"{b.key} « {b.title} »" + (" (en échec)" if b.phase == "failed" else "") for b in waiting),
+            )
+        return i
+
+    def _blocking(
+        self, blocks: list[tuple[int, int]], everyone: list[m.Intake], alive: list[m.Intake], seen: dict[int, IntakeProgress]
+    ) -> dict[int, list[BlockerView]]:
+        """Who blocks each intake still alive, read now: the graph over the survivors of the merges, a dropped blocker left out, each blocker's
+        phase read from its card. Never kept."""
+        by = graph.blockers_of(blocks, _merged(everyone))
+        by_id = {i.id: i for i in alive}
+        out: dict[int, list[BlockerView]] = {}
+        for n, blockers in by.items():
+            if n not in by_id:
+                continue
+            made = []
+            for b in sorted(blockers):
+                if (x := by_id.get(b)) is None:
+                    continue
+                phase = seen[b].phase if b in seen else ("working" if x.card is not None else "")
+                made.append(BlockerView(key=m.intake_key(b), title=x.title, phase=phase, holds=phase != "finished"))
+            out[n] = made
+        return out
 
     def sync(self) -> None:
         """The plan's file read into the ledger, as the boards' folder is: a valid file becomes the definition, a missing one gives the
@@ -174,11 +204,12 @@ class Plan:
         is there, empty or not, with the one for what has none."""
         c.checked(cut)
         with self._lock:
-            intakes, (_, problem), horizons, features = (
+            intakes, (_, problem), horizons, features, blocks = (
                 self._store.all(),
                 self._store.definition(),
                 self._horizons(),
                 self._store.features(),
+                self._store.blocks(),
             )
         by_id = {f.id: f for f in features}
         scope = None
@@ -188,10 +219,17 @@ class Plan:
         seen = self._progress(alive)  # one batch of Card's, the ledger alone
         views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id)) for i in alive}
         armed = {n for n, v in views.items() if v.progress is not None or v.card is not None}
+        for n, blockers in self._blocking(blocks, intakes, alive, seen).items():
+            blocked = any(b.holds for b in blockers)
+            views[n] = views[n].model_copy(update={"blockers": blockers, "blocked": blocked})
+        for n, v in views.items():
+            views[n] = v.model_copy(update={"frontier": v.triage == "ready" and n not in armed and not v.blocked})
         held = {f.id: [views[i.id] for i in alive if i.feature == f.id] for f in features}
 
         def shown(f: m.Feature) -> FeatureView:
-            return FeatureView.of(f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None)
+            return FeatureView.of(
+                f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None, [v.key for v in held[f.id] if v.frontier]
+            )
 
         boards = (
             [(b.board, b.board_name) for b in self._cards.lines().boards] if self._cards is not None and cut.rows == "board" else []
@@ -260,19 +298,51 @@ class Plan:
             return IntakeView.of(self._found(self._store.add(made)))
 
     def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
+        if change.kind == "blocked":
+            self._unarmed(key)
         with self._lock, self._store.transaction():
             if key.startswith("feature:"):
                 undo = self._feature_placed(m.feature_number(key), change)
             else:
                 before, everyone = self._found(m.number(key)), {i.id: i for i in self._store.all()}
-                if change.kind == "placed":
+                if change.kind == "blocked":
+                    undo = self._blocked(before, change, everyone)
+                elif change.kind == "placed":
                     undo = self._placed(before, change, everyone)
                 elif change.kind == "attached":
                     undo = self._attached(before, change, everyone)
                 else:
-                    self._store.update(m.applied(before, change, everyone))
+                    after = m.applied(before, change, everyone)
+                    if change.kind == "merged":
+                        self._no_cycle(self._store.blocks(), _merged([*(x for x in everyone.values() if x.id != after.id), after]))
+                    self._store.update(after)
                     undo = m.restoring(before)
         return Changed(key=key, before=undo, after=change)
+
+    def _unarmed(self, key: str) -> None:
+        """The intake `key` has no card yet, or ARMED: one born from an issue on its board (found by the issue) counts. Read outside the lock."""
+        with self._lock:
+            i, alive = self._found(m.number(key)), [x for x in self._store.all() if x.triage not in ("dropped", "merged")]
+        if i.card is not None or i.id in self._progress(alive):
+            raise refused("ARMED", f"{key} a déjà sa carte : elle n'attend plus rien")
+
+    def _no_cycle(self, edges: list[tuple[int, int]], merged: dict[int, int]) -> None:
+        if graph.cyclic(edges, merged):
+            raise refused("CYCLE", "une dépendance ne boucle pas : cette décision ferait attendre une entrée après elle-même")
+
+    def _blocked(self, i: m.Intake, change: m.PlanChange, everyone: dict[int, m.Intake]) -> m.PlanChange:
+        """`i` made to wait for exactly these intakes. Refused: for itself (BLOCK_SELF), once it is dropped or merged, once it has its card
+        (ARMED, checked by `set` before: a card born cannot wait), or if the graph would loop (CYCLE). The change that gives back the blockers it had."""
+        blockers = [self._found(m.number(k)).id for k in dict.fromkeys(change.by)]
+        if i.id in blockers:
+            raise invalid("BLOCK_SELF", "une entrée ne se bloque pas elle-même")
+        if i.triage in ("dropped", "merged"):
+            raise refused("DROPPED" if i.triage == "dropped" else "MERGED", "une entrée écartée ou fusionnée ne se bloque pas")
+        edges = self._store.blocks()
+        undo = m.PlanChange.blocked_by(*(m.intake_key(b) for a, b in edges if a == i.id))
+        self._no_cycle([(a, b) for a, b in edges if a != i.id] + [(i.id, b) for b in blockers], _merged(list(everyone.values())))
+        self._store.set_blockers(i.id, blockers)
+        return undo
 
     def _found(self, n: int) -> m.Intake:
         if (i := self._store.get(n)) is None:
@@ -351,6 +421,11 @@ class Plan:
     def _number_features(self, order: list[int]) -> None:
         for seq, n in enumerate(order, 1):
             self._store.update_feature(replace(self._feature(n), seq=seq))
+
+
+def _merged(everyone: list[m.Intake]) -> dict[int, int]:
+    """Who stands for whom: each merged intake, the one it joined."""
+    return {i.id: i.merged_into for i in everyone if i.triage == "merged" and i.merged_into is not None}
 
 
 def _declared(horizon: str, horizons: tuple[str, ...]) -> str:
