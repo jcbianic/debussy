@@ -5,7 +5,7 @@ import type { CardMeasure } from "../../utils/cardMeasure.ts";
 import RailQuality from "./RailQuality.vue";
 
 const metrics = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
-const rows = metrics.map((metric, i): CardMeasure["rows"][number] => ({ metric, card: null, repo: null, files: [], head: i < 6 ? null : 1, reads: i < 6 ? "absent" : "value", why: "", usual: null }));
+const rows = metrics.map((metric, i): CardMeasure["rows"][number] => ({ metric, card: null, repo: null, files: [], head: i < 6 ? null : 1, reads: i < 6 ? "absent" : "value", why: "", usual: null, out: false, delta: 0, side: null, source: "" }));
 const measure = (m: Partial<CardMeasure> = {}): CardMeasure => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows, ...m });
 
 test("a measure opens on where it comes from: when, the commit, the suite and the reference", async () => {

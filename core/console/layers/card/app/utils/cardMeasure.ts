@@ -79,7 +79,7 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue): CardMeasureM
     const u = r.usual;
     const unit = r.metric === "coverage" ? " %" : "";
     const span = !u ? "" : u.low !== null && u.high !== null ? `${num(u.low)} – ${num(u.high)}${unit}` : u.high !== null ? `≤ ${num(u.high)}${unit}` : u.low !== null ? `≥ ${num(u.low)}${unit}` : "";
-    return span ? `${t(r.source === "target" ? "card.measure.target" : "card.measure.usual")} ${span}` : "";
+    return span ? `${r.source === "target" ? t("card.measure.target") : t("card.measure.usual")} ${span}` : "";
   };
   return m.rows.map((r) => {
     const cause = r.why ? label(CAUSES[r.why]) : "";
