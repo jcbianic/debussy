@@ -105,7 +105,7 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "local", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents", "personas", "connectors"},
     "board": {"service", "store", "files"},
-    "plan": {"service", "store"},  # files arrives with the plan's file (plans/plan.toml); model, cut, definition and views are pure
+    "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
     "card": {"service", "store", "pass_", "servers"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
@@ -622,10 +622,11 @@ INTERFACE = {
         3,
     ),  # - PERIODS: the periods of a history are the kernel's (`kernel.period`), written once for Host and Account; + Sensor: a temperature a Reading carries, which a test builds for the thermal family (card 107, T1); + SCHEMA_V2 (T5)
     # card 265 (ticket 03, ADR 0110): the Plan brick born (+ intake_key, how an intake is addressed), three of its seven verbs (`read`, `create`, `set`); `issues`, `arm`, `arming` and `sync`
-    # come with the slices that need them, each raising this pin by decision
+    # come with the slices that need them, each raising this pin by decision; ticket 04 (PR E): + PlanIssues, TakeIssue and `issues`, `take`, `sync`, the three verbs the issues of the
+    # boards' groups and the plan's file need (the console's triage reads them, the engine's pass syncs the file)
     "plan": (
-        10,
-        3,
+        12,
+        6,
     ),
     "queue": (
         26,

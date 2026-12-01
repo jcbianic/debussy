@@ -12,11 +12,14 @@ another brick, an extension):
     plans.set("intake:3", Change.dropped("en double")); Change.merged("intake:2"); Change.placed("next", after="intake:1")
 
     intake_key(3)           `intake:3`, how an intake is addressed
-    wire(ledger)            the brick on the ledger
+    plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
+    plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
+    plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`) read into the ledger, the last valid definition standing
+    wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
     SCHEMA_V1               its tables, an entry of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (an intake, its sorting and `Change`: pure), cut.py (the closed list of cuts: pure),
-definition.py (the horizons: pure), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
+definition.py (the horizons, as a file says them: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
 `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from debussy.plan.cut import Cut
 from debussy.plan.model import Change, intake_key
 from debussy.plan.service import Plan
 from debussy.plan.store import SCHEMA_V1
-from debussy.plan.views import Changed, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue
+from debussy.plan.views import Changed, IntakeView, NewIdea, PlanIssues, PlanView, TakeIssue
 
 
 def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None) -> Plan:
@@ -39,4 +42,4 @@ def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = No
     return Plan(ledger, file=file, boards=boards, cards=cards)
 
 
-__all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanIssue", "PlanIssues", "PlanView", "TakeIssue", "intake_key", "wire"]
+__all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanIssues", "PlanView", "TakeIssue", "intake_key", "wire"]
