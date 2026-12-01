@@ -391,7 +391,7 @@ class Progress(BaseModel, Writes["JournalLine"]):
 class Comment(BaseModel, Writes["Commented"]):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a mark (`conform` or
     `adjust`, the Director's alone), or both; the former key `validated` is refused, with a word that points to `mark`; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
-    file's end), a text; on a box of a
+    file's end), a text, a mark (read *validée* or *invalidée*), or both, one mark at most for a line; on a box of a
     dag (`box`: its id, `line` 0, no mark), a text, which sends nothing and settles nothing; on a zone of a capture (`zone`: a place in
     proportions of the image, `x,y,w,h` as text or the four numbers; a point when `w = h = 0`), a text and never a mark (ADR 0033, card 184)."""
 

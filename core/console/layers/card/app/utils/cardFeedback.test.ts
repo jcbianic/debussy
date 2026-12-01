@@ -38,6 +38,14 @@ test("a second mark on the same capture replaces the first: a bare item goes, on
   assert.equal(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform", files })], fbItem(7, { text: "", mark: "adjust" })).length, 2, "a file is a content: the item stays");
 });
 
+test("a mark holds one place: two lines of a text keep both, a second mark on the same line replaces the first", () => {
+  const one = fbItem(7, { text: "", line: 2, mark: "conform" });
+  const two = fbItem(7, { text: "", line: 4, mark: "adjust" });
+  assert.deepEqual(cardFeedbackAdded([one], two), [one, two]);
+  assert.deepEqual(cardFeedbackAdded([one, two], fbItem(7, { text: "", line: 2, mark: "adjust" })), [two, fbItem(7, { text: "", line: 2, mark: "adjust" })]);
+  assert.equal(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform" })], fbItem(7, { text: "", line: 2, mark: "adjust" })).length, 2, "a capture's mark and a line's are two places");
+});
+
 test("an item with no mark is added as it is, and a mark replaces nothing on another capture or another item", () => {
   const worded = fbItem(7, { text: "Note." });
   assert.deepEqual(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform" })], worded), [fbItem(7, { text: "", mark: "conform" }), worded]);

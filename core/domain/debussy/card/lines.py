@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal
 
-from debussy.artifact import Artifact, Zone, applicable
+from debussy.artifact import Artifact, Mark, Zone, applicable
 from debussy.card import journal as j
 from debussy.card.model import COMMENT_MAX, LINE_MAX, REVIEW_MAX, TEXT_MAX, checked_progress, checked_ref
 from debussy.card.views import (
@@ -157,8 +157,8 @@ def decision_told(
 
 def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
     """A send of comments as it may be written, whatever the card holds: its size, then each comment's shape (a text, a mark or
-    both; a mark is the Director's and on a capture; a zone and a box take a text alone; a range goes forward), one mark at most
-    for a capture."""
+    both; a mark is the Director's, on a capture or a line; a zone and a box take a text alone; a range goes forward), one mark at
+    most for a place: a capture, or a line of a text."""
     if not batch:
         raise invalid("COMMENT", "un envoi de retours en porte au moins un")
     if len(batch) > COMMENT_MAX:
@@ -169,18 +169,16 @@ def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
         if not r.text.strip() and not r.mark:
             raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
         if r.mark and not is_director(caller):
-            raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
-        if r.mark and r.line:
-            raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
+            raise refused("NOT_YOURS", "seul le Directeur donne une appréciation : sur une capture ou sur une ligne d'un texte")
         if r.zone and (r.mark or r.line or r.end_line or r.box or not r.text.strip()):
             raise invalid("COMMENT", "le commentaire d'une zone est un texte : ni appréciation, ni ligne, ni boîte")
         if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
             raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
         if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
             raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
-    marked = [r.artifact for r in batch if r.mark]
-    if len(marked) != len(set(marked)):  # the capture of one place is one key and config at one commit
-        raise invalid("COMMENT", "un envoi porte une appréciation au plus pour une même capture")
+    marked = [(r.artifact, r.line) for r in batch if r.mark]  # line 0: the capture, one key and config at one commit
+    if len(marked) != len(set(marked)):
+        raise invalid("COMMENT", "un envoi porte une appréciation au plus pour un même emplacement : une capture, une ligne")
 
 
 @dataclass(frozen=True)
@@ -200,17 +198,27 @@ class Remark:
     entry: Entry
     said: str
     on: Literal["box", "line", "whole", "zone", "mark"]
+    mark: Mark | None = None
 
 
-def remark(s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], form: Callable[[str], str], files: Sequence[str]) -> Remark:
+def remark(
+    s: Stamp,
+    r: Comment,
+    a: Artifact | None,
+    source: Sequence[str],
+    form: Callable[[str], str],
+    files: Sequence[str],
+    recall: tuple[int, Mark] | None = None,
+) -> Remark:
     """A comment checked against what the card holds, and what it says: on a box of a dag, on a line or a range of a file's text
     (`source`, its lines), on an artifact as a whole, on a zone of a capture, or a mark on a capture. `a`: the artifact at the
-    comment's place, None when there is none; `form`: the form of a type of artifact on the card's board; `files`: those kept for it."""
+    comment's place, None when there is none; `form`: the form of a type of artifact on the card's board; `files`: those kept for it;
+    `recall`: the version and mark the proposal on a line had before."""
     line = partial(j.commented, s.card, s.at, s.actor, r.text.strip(), r.artifact, state=s.state, files=files)
     if r.box:
         return _on_box(s, r, a, line)
     if r.line:
-        return _on_line(s, r, a, source, line)
+        return _on_line(s, r, a, source, line, recall)
     if a is None:
         raise not_found("CAPTURE", f"carte {s.card} : pas d'artefact à la ligne {r.artifact}")
     if (shot := a.deposit.shot) is None:
@@ -227,15 +235,18 @@ def _on_box(s: Stamp, r: Comment, a: Artifact | None, line: Callable[..., Entry]
     return Remark(line(mark=None, box=node.id), f"Commentaire, boîte `{node.id}` « {node.label} » : {r.text.strip()}", "box")
 
 
-def _on_line(s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], line: Callable[..., Entry]) -> Remark:
+def _on_line(
+    s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], line: Callable[..., Entry], recall: tuple[int, Mark] | None = None
+) -> Remark:
     """On a line, or a range of lines, of a file's text: the lines are in the file, and the first one's text is kept with it."""
     end = r.end_line or r.line
     if end > len(source):
         raise invalid("COMMENT_LINE", f"carte {s.card} : l'artefact {r.artifact} n'a pas de ligne {end} ({len(source)} lignes)")
     anchor = source[r.line - 1][:TEXT_MAX]
     name = a.name if a else ""
-    entry = line(mark=None, line=r.line, anchor=anchor, end=end, name=name)
-    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end), "line")
+    entry = line(mark=r.mark, line=r.line, anchor=anchor, end=end, name=name)
+    marker = next((x.id for x in a.deposit.proposals if x.line == r.line), "") if a else ""
+    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark, marker, recall), "line", r.mark)
 
 
 def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], line: Callable[..., Entry]) -> Remark:
@@ -257,14 +268,16 @@ def _on_zone(r: Comment, where: tuple[str, str, str], side: str, zone: Zone, lin
 
 def _on_mark(r: Comment, where: tuple[str, str, str], expect: str, line: Callable[..., Entry]) -> Remark:
     """On a capture (`where`): a text, the Director's mark, or both; an `adjust` says what was expected, when the capture says."""
-    return Remark(line(mark=r.mark), j.mark_said(*where, r.mark, expect, r.text.strip()), "mark")
+    return Remark(line(mark=r.mark), j.mark_said(*where, r.mark, expect, r.text.strip()), "mark", r.mark)
 
 
-def comments_told(spoken: Sequence[str], boxes_only: bool, adjusted: bool) -> str:
+def comments_told(spoken: Sequence[str], made: Sequence[Remark]) -> str:
     """What the card's handler is told of a send of comments, once: each one (`spoken`: what it says, then where its files are),
-    and what an `adjust` means; boxes only: each line already says whose it is and where."""
-    if boxes_only:
+    and what an `adjust` means when one is on a capture (a line's mark says its own word); boxes only: each line already says whose
+    it is and where."""
+    if all(m.on == "box" for m in made):
         return "\n".join(spoken)
+    adjusted = any(m.on == "mark" and m.mark == "adjust" for m in made)
     return "Retour :\n" + "\n".join(f"- {t}" for t in spoken) + (f"\n\n{j.ADJUST_NOTE}" if adjusted else "")
 
 

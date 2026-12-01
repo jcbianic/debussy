@@ -585,7 +585,8 @@
       "ask": "Comment",
       "hintSelect": "Select a passage to comment on it",
       "hint": "Hover and click + · Shift+click or drag for a range",
-      "waiting": "{n} pending | {n} pending"
+      "waiting": "{n} pending | {n} pending",
+      "tally": "{total} proposal · {open} to settle | {total} proposals · {open} to settle"
     },
     "recap": {
       "kept": "What is kept of it"
@@ -865,7 +866,11 @@
       "answer": "The prototype proposes: answer “{option}” to “{question}”",
       "answerNote": "The prototype proposes: answer “{option}” to “{question}”, with the note “{note}”",
       "send": "Send",
-      "ignore": "Ignore"
+      "ignore": "Ignore",
+      "kept": "v{n}",
+      "rejudge": "to judge again",
+      "wasBare": "v{n} {word}",
+      "was": "v{n} {word} · “{note}”"
     },
     "relations": {
       "state": {
@@ -1047,6 +1052,12 @@
     },
     "review": {
       "add": "Add to review",
+      "validate": "Approve",
+      "invalidate": "Reject",
+      "validated": "approved",
+      "invalidated": "rejected",
+      "why": "Why? (optional)",
+      "markAlone": "Mark alone: Esc",
       "pending": "Pending",
       "menu": "Comment actions",
       "edit": "Edit",

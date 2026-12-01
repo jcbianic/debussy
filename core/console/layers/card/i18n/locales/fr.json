@@ -585,7 +585,8 @@
       "ask": "Commenter",
       "hintSelect": "Sélectionnez un passage pour le commenter",
       "hint": "Survolez et cliquez sur + · Maj+clic ou glisser pour une plage",
-      "waiting": "{n} en attente | {n} en attente"
+      "waiting": "{n} en attente | {n} en attente",
+      "tally": "{total} proposition · {open} à trancher | {total} propositions · {open} à trancher"
     },
     "recap": {
       "kept": "Ce qu'on en garde"
@@ -865,7 +866,11 @@
       "answer": "Le prototype propose : réponse « {option} » à « {question} »",
       "answerNote": "Le prototype propose : réponse « {option} » à « {question} », avec la note « {note} »",
       "send": "Envoyer",
-      "ignore": "Ignorer"
+      "ignore": "Ignorer",
+      "kept": "v{n}",
+      "rejudge": "à rejuger",
+      "wasBare": "v{n} {word}",
+      "was": "v{n} {word} · « {note} »"
     },
     "relations": {
       "state": {
@@ -1047,6 +1052,12 @@
     },
     "review": {
       "add": "Ajouter à la revue",
+      "validate": "Valider",
+      "invalidate": "Invalider",
+      "validated": "validée",
+      "invalidated": "invalidée",
+      "why": "Pourquoi ? (facultatif)",
+      "markAlone": "Marque seule : Échap",
       "pending": "En attente",
       "menu": "Actions du commentaire",
       "edit": "Modifier",

@@ -352,3 +352,101 @@ test("the − and + of the field adjust a range opened by selection", async () =
   await click(find("[data-test=source-grow]"));
   assert.equal(find("[data-test=source-span]")!.textContent, "lignes 3–7");
 });
+
+test("Formatted: a selection, « Commenter », 👎 and Échap emit the passage with its mark alone", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  await click(ask(find));
+  await click(find("[data-test=review-form-adjust]"));
+  find("[data-test=source-composer] textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", mark: "adjust" }]]);
+});
+
+test("Source: « + » then 👍 emits the line with its mark at once", async () => {
+  const { findAll, find, emitted } = await mount(ArtifactSource, of());
+  await click(rows(findAll)[2]!.querySelector("[data-test=source-add]"));
+  await click(find("[data-test=review-form-conform]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "", mark: "conform" }]]);
+});
+
+test("a diff, and a text that is not markdown, offer no 👍 👎", async () => {
+  const diff = await mount(ArtifactSource, of({ diff: true }));
+  await click(rows(diff.findAll)[2]!.querySelector("[data-test=source-add]"));
+  assert.ok(diff.find("[data-test=source-composer]"));
+  assert.equal(diff.find("[data-test=review-form-conform]"), null);
+  const plain = await mount(ArtifactSource, of({ deposit: { ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" } }));
+  await click(rows(plain.findAll)[2]!.querySelector("[data-test=source-add]"));
+  assert.ok(plain.find("[data-test=source-composer]"));
+  assert.equal(plain.find("[data-test=review-form-adjust]"), null);
+});
+
+test("a waiting mark on a line says « invalidée », a sent one too", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "conform" }] };
+  const { findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "", mark: "adjust" }] }));
+  const words = findAll(".card-thread__mark").map((m) => m.textContent!.trim());
+  assert.deepEqual(words, ["validée", "invalidée"]);
+});
+
+const PROPOSED = ["# Cadrage", "", "- [P1] un", "- [P2] deux", "- [P3] trois"];
+const proposals = [{ id: "P1", line: 3, text: "un", mark: null }, { id: "P2", line: 4, text: "deux", mark: null }, { id: "P3", line: 5, text: "trois", mark: null }];
+const proposed = (more = {}, marks: Record<string, "conform" | "adjust"> = {}) =>
+  of({ lines: PROPOSED, deposit: { ...FRAMING.versions[1]!.deposits[0]!, proposals: proposals.map((p) => ({ ...p, mark: marks[p.id] ?? null })) }, ...more });
+const judge = (el: Element, mark: "conform" | "adjust") => el.querySelector(`[data-test=proposal-${mark}]`);
+
+test("a text with proposals says how many there are and how many are left to settle", async () => {
+  const { find } = await mount(ArtifactSource, proposed());
+  assert.match(find("[data-test=source-tally]")!.textContent!, /3.*3/);
+  const some = await mount(ArtifactSource, proposed({ queued: [{ artifact: 5, line: 3, text: "", mark: "conform" }] }, { P2: "adjust" }));
+  assert.match(some.find("[data-test=source-tally]")!.textContent!, /3.*1/, "a mark in the deposit and one waiting both settle");
+});
+
+test("a text with no proposal has no tally and no ✓ ✗", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of());
+  assert.equal(find("[data-test=source-tally]"), null);
+  assert.equal(findAll("[data-test=proposal-conform]").length, 0);
+});
+
+test("✓ on a proposal puts its mark in the buffer at once", async () => {
+  const { findAll, emitted } = await mount(ArtifactSource, proposed());
+  await click(judge(rows(findAll)[3]!, "conform"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 4, quote: "- [P2] deux", text: "", mark: "conform" }]]);
+  assert.equal(judge(rows(findAll)[1]!, "conform"), null, "a line that is no proposal has none");
+});
+
+test("a second ✓ on a waiting ✓ takes it out of the buffer", async () => {
+  const { findAll, emitted } = await mount(ArtifactSource, proposed({ queued: [{ artifact: 5, line: 4, text: "", mark: "conform" }] }));
+  await click(judge(rows(findAll)[3]!, "conform"));
+  assert.deepEqual(emitted.discard, [[0]]);
+  assert.equal(emitted.comment, undefined);
+});
+
+test("✗ opens the field with « invalidée » armed", async () => {
+  const { findAll, find, emitted } = await mount(ArtifactSource, proposed());
+  await click(judge(rows(findAll)[4]!, "adjust"));
+  assert.ok(find("[data-test=review-form-armed]"), "the mark is armed");
+  find("[data-test=source-composer] textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 5, quote: "- [P3] trois", text: "", mark: "adjust" }]]);
+});
+
+test("a settled proposal is tinted by its mark, waiting or held", async () => {
+  const { findAll } = await mount(ArtifactSource, proposed({ queued: [{ artifact: 5, line: 5, text: "", mark: "adjust" }] }, { P1: "conform" }));
+  const states = rows(findAll).map((r) => r.getAttribute("data-proposal"));
+  assert.deepEqual(states, [null, null, "conform", "open", "adjust"]);
+});
+
+test("a proposal that keeps its mark says the version it comes from", async () => {
+  const kept = of({ lines: PROPOSED, deposit: { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ ...proposals[0]!, mark: "conform", version: 1 }, proposals[1]!, proposals[2]!] } });
+  const { findAll, find } = await mount(ArtifactSource, kept);
+  assert.equal(rows(findAll)[2]!.querySelector("[data-test=proposal-carry]")!.textContent!.trim(), "v1");
+  assert.match(find("[data-test=source-tally]")!.textContent!, /3.*2/);
+});
+
+test("a reworded proposal is to be judged again and recalls the earlier mark and its reason", async () => {
+  const again = of({ lines: PROPOSED, deposit: { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ ...proposals[0]!, was: "adjust", version: 1, note: "pas de courriel" }, proposals[1]!, proposals[2]!] } });
+  const { findAll } = await mount(ArtifactSource, again);
+  const carry = rows(findAll)[2]!.querySelector("[data-test=proposal-carry]")!;
+  assert.match(carry.textContent!, /à rejuger/);
+  assert.match(carry.textContent!, /v1.*invalidée.*pas de courriel/);
+});

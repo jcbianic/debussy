@@ -1331,7 +1331,10 @@ def comment(
     ] = None,
     mark: Annotated[
         Mark | None,
-        typer.Option("--mark", help="Mark the capture's key and config at its commit: conform or adjust (the Director alone)."),
+        typer.Option(
+            "--mark",
+            help="Mark a capture's key and config at its commit (conform, adjust), or a line of a text (read: validée, invalidée); the Director alone.",
+        ),
     ] = None,
     box: Annotated[
         str, typer.Option("--box", help="The id of a box of a dag the comment is on: it sends nothing and settles nothing.")
@@ -1351,7 +1354,7 @@ def comment(
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line), or a box of a dag (--box), or a zone of a capture (--zone, with a text and no mark); one, or a --batch; the handler is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line; a text, --mark conform|adjust read "validée"|"invalidée", or both), or a box of a dag (--box), or a zone of a capture (--zone, with a text and no mark); one, or a --batch; the handler is told once, and nothing moves."""
     req: Comment | Comments
     if batch is not None:
         try:

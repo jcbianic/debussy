@@ -85,3 +85,12 @@ test("a zone item says its side and place", async () => {
   assert.deepEqual(findAll("[data-test=card-buffered-quote] .card-buffer__at").map((e) => e.textContent), ["après, zone 34–58 % × 12–20 %", "avant, point 34 % × 12 %"]);
   unmount();
 });
+
+test("a buffered mark on a line says « invalidée », one on a capture « à ajuster »", async () => {
+  const groups = [{ type: "framing", label: "Cadrage", version: 1, latest: 1, rows: [row(0, { line: 3, quote: "Le plan", text: "", mark: "adjust" }), row(1, { text: "", mark: "adjust" })] }] as unknown as CardFeedbackGroup[];
+  const { findAll, unmount } = await mount(Feedback, { groups, to: "Vivaldi" });
+  const notes = findAll("[data-test=card-buffered] .card-thread__text");
+  assert.equal(notes[0]!.textContent!.trim(), "invalidée");
+  assert.equal(notes[1]!.textContent!.trim(), "à ajuster");
+  unmount();
+});

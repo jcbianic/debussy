@@ -6,7 +6,7 @@
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
-const props = defineProps<{ who: Voice; text: string; pending?: boolean; at?: string; span?: string; files?: readonly string[]; mark?: "conform" | "adjust" }>();
+const props = defineProps<{ who: Voice; text: string; pending?: boolean; at?: string; span?: string; files?: readonly string[]; mark?: "conform" | "adjust"; line?: boolean }>();
 const emit = defineEmits<{ amend: [text: string, files?: File[]]; discard: [] }>();
 const menu = ref(false);
 const editing = ref(false);
@@ -20,7 +20,12 @@ function save() {
   emit("amend", text, attached.value.length ? attached.value : undefined);   // no file chosen: the comment keeps those it had
   editing.value = false;
 }
-const markWord = computed(() => (props.mark === "conform" ? t("card.captures.markConform") : t("card.captures.markAdjust")));
+/** A mark on a line of a text reads « validée » / « invalidée »; one on a capture, « conforme » / « à ajuster ». */
+const markWord = computed(() => {
+  const conform = props.mark === "conform";
+  if (props.line) return conform ? t("card.review.validated") : t("card.review.invalidated");
+  return conform ? t("card.captures.markConform") : t("card.captures.markAdjust");
+});
 function drop() { menu.value = false; emit("discard"); }
 </script>
 

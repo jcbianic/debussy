@@ -546,6 +546,8 @@ def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
     span = client.post("/cards/1/comments", json={"artifact": n, "line": 1, "end_line": 2, "text": "Les deux"})
     assert span.status_code == 200 and "lignes 1-2" in span.json()["text"]
     assert client.post("/cards/1/comments", json={"artifact": n, "line": 1, "end_line": 0, "text": "x"}).status_code == 422
+    marked = client.post("/cards/1/comments", json={"artifact": n, "line": 2, "mark": "adjust"})
+    assert marked.status_code == 200 and "invalidée" in marked.json()["text"]
 
 
 def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or_archived(client, world):

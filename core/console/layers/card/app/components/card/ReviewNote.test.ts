@@ -80,3 +80,14 @@ test("all the text of a comment that carries a mark can be removed by editing it
   await tick();
   assert.equal((find("[data-test=review-note-save]") as HTMLButtonElement).disabled, true);
 });
+
+test("a mark on a line reads « validée » / « invalidée », a mark on a capture « conforme » / « à ajuster »", async () => {
+  const { find, set } = await mount(ReviewNote, { who: JC, text: "", mark: "adjust", line: true, pending: true });
+  assert.equal(find(".card-thread__text")!.textContent!.trim(), "invalidée");
+  await set({ mark: "conform" });
+  assert.equal(find(".card-thread__text")!.textContent!.trim(), "validée");
+  await set({ line: false });
+  assert.equal(find(".card-thread__text")!.textContent!.trim(), "conforme");
+  await set({ mark: "adjust" });
+  assert.equal(find(".card-thread__text")!.textContent!.trim(), "à ajuster");
+});

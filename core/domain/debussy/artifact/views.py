@@ -143,6 +143,20 @@ class NodeView(View):
     taken: int = 0
 
 
+class ProposalView(View):
+    """A proposal of a markdown text as its owner shows it: its marker (`id`, `Pn`), the line it stands on, what it says and the mark
+    that settles it (None: open), the last one made on its line. From a version to the next it is followed (by its owner): `version`,
+    the version a mark comes from (0: none); `was` and `note`, when the text was reworded, the mark it had and the reason given."""
+
+    id: str
+    line: int
+    text: str
+    mark: Mark | None = None
+    version: int = 0
+    was: Mark | None = None
+    note: str = ""
+
+
 class ArtifactView(View):
     """An artifact as its owner shows it: its place in the owner's journal (`id`, what fetches it), its type and the type's label as
     declared now, the name it was deposited with (a link's title), its address when it is a link, when and by whom (`actor_kind`: the
@@ -171,6 +185,7 @@ class ArtifactView(View):
     commit_at: str = ""
     path: str = ""  # a server: the page its tab opens on
     comments: list[CommentView] = []
+    proposals: list[ProposalView] = []  # a markdown text: its `[Pn]` bullets, each with the mark made on its line; empty with none
     nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
     tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
     pruned: bool = False  # its file was dropped by pruning (`Artifacts.prune`): its line stays, there is nothing to open
@@ -190,12 +205,13 @@ class ArtifactView(View):
         follow: Mapping[str, tuple[Sequence[CommentView], str, int]] | None = None,
         made: Mapping[str, str] | None = None,
         recipe_label: str = "",
+        proposals: Sequence[ProposalView] = (),
     ) -> ArtifactView:
         """`a` as its owner shows it: `label`, its type's; `answers`, the last answer to each of its questions (by question id);
         `comments`, those made on it; a question is asked as `applicable` says, given the options chosen in `answers`; `states`, what
         `dag_states` says of the boxes of a dag, which are shown by level and counted by state; `follow`, by box, the comments on it, its
         progress and the version that took it; `made`, what the line of a deposit made by a recipe says of it (`recipe`, `job`, `commit`),
-        and `recipe_label`, that recipe's label now."""
+        and `recipe_label`, that recipe's label now; `proposals`, those of its text, each as the marks made settle it."""
         d = a.deposit
         made = made or {}
         questions = question_views(d.questions, answers)
@@ -223,6 +239,7 @@ class ArtifactView(View):
             commit_at=d.commit_at,
             path=d.path,
             comments=list(comments),
+            proposals=list(proposals),
             nodes=nodes,
             tally={s: sum(n.state == s for n in nodes) for s in NODE_STATES} if nodes else {},
             pruned=bool(a.pruned),

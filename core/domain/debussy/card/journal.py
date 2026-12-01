@@ -87,6 +87,7 @@ from debussy.card.model import (
     running,
     stop_told,
 )
+from debussy.card.proposals import Earlier, carried, earlier, standing
 from debussy.card.views import (
     AgentAtWork,
     ArtifactGroup,
@@ -369,7 +370,8 @@ def commented(
         text = said
     elif line:
         data["comment"] = text
-        text = f"{name}:{span(line, end)} : {text}"
+        words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), text) if w)
+        text = f"{name}:{span(line, end)} : {words}"
     elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
         data["comment"] = text
         text = f"{name} : {text}"
@@ -386,9 +388,26 @@ def source_lines(text: str) -> list[str]:
     return text.splitlines()
 
 
-def line_said(name: str, line: int, anchor: str, text: str, end: int = 0) -> str:
-    """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's)."""
-    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)} (« {anchor} ») : « {text} »"
+LINE_MARKS = {"conform": "validée", "adjust": "invalidée"}  # a mark on a line of a text; on a capture they read `mark_said`'s
+
+
+def line_said(
+    name: str,
+    line: int,
+    anchor: str,
+    text: str,
+    end: int = 0,
+    mark: Mark | None = None,
+    marker: str = "",
+    recall: tuple[int, Mark] | None = None,
+) -> str:
+    """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's): its mark
+    in words (`LINE_MARKS`) and its text, either alone or both; `marker`, the `Pn` the first line carries, is cited after the line;
+    `recall`, the version and mark the proposal had before, said when it differs from this mark."""
+    words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), f"« {text} »" if text else "") if w)
+    cited = f" [{marker}]" if marker else ""
+    back = f" (v{recall[0]} : {LINE_MARKS[recall[1]]})" if recall and recall[1] != mark else ""
+    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)}{cited} (« {anchor} ») : {words}{back}"
 
 
 ADJUST_NOTE = (
@@ -803,7 +822,7 @@ def artifacts(
 ) -> list[ArtifactView]:
     """What a card holds (`held`, its rows by place), in the journal's order, each type as its board names it now, a questionnaire's
     questions each with its last answer and the comments made on each, read from its lines. `working`: its handler has a run."""
-    notes = _notes(lines, held, names or {}, working)
+    notes = _notes(lines, held, names or {}, working, words)
     return [_artifact(a, words, names or {}, notes) for _, a in sorted(held.items())]
 
 
@@ -821,6 +840,7 @@ class Notes:
     made: Mapping[int, Mapping[str, str]] = field(
         default_factory=dict
     )  # what the line of a deposit a recipe made says: recipe, job, commit
+    before: Mapping[int, list[Earlier]] = field(default_factory=dict)  # a text with proposals: its earlier versions' files, by its place
 
 
 def _mark(data: Mapping[str, str]) -> Mark | None:
@@ -842,7 +862,9 @@ def _zone(data: Mapping[str, str]) -> Zone | None:
         return None
 
 
-def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False) -> Notes:
+def _notes(
+    lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False, words: Words | None = None
+) -> Notes:
     found = list(lines)
     comments: dict[int, list[CommentView]] = {}
     boxed: dict[tuple[str, str], list[CommentView]] = {}
@@ -866,7 +888,20 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
                 boxed.setdefault((held[place].deposit.type, e.data["box"]), []).append(said)
     sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
     made = {e.id: e.data for e in found if e.kind == "artifact" and e.id is not None and e.id in held and e.data.get("recipe")}
-    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working), made)
+    closing = seals(found, words) if words else {}
+    before = {a.place: earlier(a, held.values(), closing, comments) for a in held.values() if a.deposit.proposals}
+    return Notes(
+        _replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working), made, before
+    )
+
+
+def recalled(a: Artifact | None, line: int, lines: Iterable[Entry], held: Mapping[int, Artifact], words: Words) -> tuple[int, Mark] | None:
+    """The version and mark the proposal of `a` on `line` had in an earlier version, None when `line` carries none or it was never marked."""
+    p = next((x for x in a.deposit.proposals if x.line == line), None) if a else None
+    if a is None or p is None:
+        return None
+    c = carried(p.id, _notes(lines, held, {}, False, words).before.get(a.place, ()))
+    return (c.version, c.mark) if c else None
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
@@ -881,6 +916,7 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
         notes.follow.get(a.place),
         notes.made.get(a.place),
         words.recipes.get(notes.made.get(a.place, {}).get("recipe", ""), ""),
+        standing(a, notes.comments.get(a.place, []), notes.before.get(a.place, ())),
     )
 
 
@@ -964,7 +1000,7 @@ def groups(
     versions, whether a decision awaited is taken on it, and how many questions of its current version are asked, answered and open (a
     dag's open are its boxes ready or reopened). `working`: the card's handler has a run."""
     found = list(lines)
-    notes = _notes(found, held, names, working)
+    notes = _notes(found, held, names, working, words)
     asked = {t for x in awaited for t in x.on}
     declared = {t.id: t for t in words.types}
     placed = {e.id: e for e in found if e.id is not None}
