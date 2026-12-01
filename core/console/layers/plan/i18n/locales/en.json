@@ -169,6 +169,21 @@
       "title": "Frontier",
       "hint": "The ready intakes whose blockers are all finished. Only they can be armed.",
       "none": "Nothing to arm for now."
+    },
+    "release": {
+      "open": "In progress",
+      "ready": "Ready",
+      "delivered": "Delivered",
+      "reopened": "Reopened",
+      "deliver": "Mark delivered",
+      "title": "Releases",
+      "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only the Director delivers it, and it is then frozen.",
+      "none": "No release to deliver.",
+      "name": "Name",
+      "date": "Indicative date",
+      "add": "Add",
+      "reopenedHint": "Delivered, then a card was reopened: nothing is rewritten.",
+      "namePlaceholder": "E.g. 1.0"
     }
   }
 }
