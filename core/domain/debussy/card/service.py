@@ -1386,14 +1386,25 @@ class Cards:
         Director's mark, or both; the last mark of a key and config holds for the capture's commit), a zone of one, any other
         artifact but a questionnaire as a whole, a line or a range of a file's text (`sources`: its lines, read first with the lock
         released, as `source` numbers them; the first line's text is kept), a box of a dag. A comment moves nothing."""
-        held = self._held(c.id)
+        journal, held = self._journal(c.id)
+        words = self._words([c]).get((c.board, c.type), Words())
         made: list[ln.Remark] = []
         spoken: list[str] = []  # what each says, then where its files are
         for r in line.comments:
             a = held.get(r.artifact)
             names = pen.keep(r.files)
             stamp = ln.Stamp(c.id, self._clock(), caller, c.state)
-            made.append(ln.remark(stamp, r, a, sources.get(r.artifact, ()), partial(self._form, c), names))
+            made.append(
+                ln.remark(
+                    stamp,
+                    r,
+                    a,
+                    sources.get(r.artifact, ()),
+                    partial(self._form, c),
+                    names,
+                    j.recalled(a, r.line, journal, held, words) if r.mark else None,
+                )
+            )
             said = made[-1].said
             if a is not None and made[-1].on == "zone":  # the capture's path told beside the place
                 said += f"\n  capture : {self._artifacts.path(f'card:{c.id}', a)}"

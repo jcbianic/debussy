@@ -201,15 +201,24 @@ class Remark:
     mark: Mark | None = None
 
 
-def remark(s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], form: Callable[[str], str], files: Sequence[str]) -> Remark:
+def remark(
+    s: Stamp,
+    r: Comment,
+    a: Artifact | None,
+    source: Sequence[str],
+    form: Callable[[str], str],
+    files: Sequence[str],
+    recall: tuple[int, Mark] | None = None,
+) -> Remark:
     """A comment checked against what the card holds, and what it says: on a box of a dag, on a line or a range of a file's text
     (`source`, its lines), on an artifact as a whole, on a zone of a capture, or a mark on a capture. `a`: the artifact at the
-    comment's place, None when there is none; `form`: the form of a type of artifact on the card's board; `files`: those kept for it."""
+    comment's place, None when there is none; `form`: the form of a type of artifact on the card's board; `files`: those kept for it;
+    `recall`: the version and mark the proposal on a line had before."""
     line = partial(j.commented, s.card, s.at, s.actor, r.text.strip(), r.artifact, state=s.state, files=files)
     if r.box:
         return _on_box(s, r, a, line)
     if r.line:
-        return _on_line(s, r, a, source, line)
+        return _on_line(s, r, a, source, line, recall)
     if a is None:
         raise not_found("CAPTURE", f"carte {s.card} : pas d'artefact à la ligne {r.artifact}")
     if (shot := a.deposit.shot) is None:
@@ -226,7 +235,9 @@ def _on_box(s: Stamp, r: Comment, a: Artifact | None, line: Callable[..., Entry]
     return Remark(line(mark=None, box=node.id), f"Commentaire, boîte `{node.id}` « {node.label} » : {r.text.strip()}", "box")
 
 
-def _on_line(s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], line: Callable[..., Entry]) -> Remark:
+def _on_line(
+    s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], line: Callable[..., Entry], recall: tuple[int, Mark] | None = None
+) -> Remark:
     """On a line, or a range of lines, of a file's text: the lines are in the file, and the first one's text is kept with it."""
     end = r.end_line or r.line
     if end > len(source):
@@ -235,7 +246,7 @@ def _on_line(s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], li
     name = a.name if a else ""
     entry = line(mark=r.mark, line=r.line, anchor=anchor, end=end, name=name)
     marker = next((x.id for x in a.deposit.proposals if x.line == r.line), "") if a else ""
-    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark, marker), "line", r.mark)
+    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark, marker, recall), "line", r.mark)
 
 
 def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], line: Callable[..., Entry]) -> Remark:

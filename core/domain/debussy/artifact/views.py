@@ -145,12 +145,16 @@ class NodeView(View):
 
 class ProposalView(View):
     """A proposal of a markdown text as its owner shows it: its marker (`id`, `Pn`), the line it stands on, what it says and the mark
-    that settles it (None: open), the last one made on its line."""
+    that settles it (None: open), the last one made on its line. From a version to the next it is followed (`card.proposals`): `version`,
+    the version a mark comes from (0: none); `was` and `note`, when the text was reworded, the mark it had and the reason given."""
 
     id: str
     line: int
     text: str
     mark: Mark | None = None
+    version: int = 0
+    was: Mark | None = None
+    note: str = ""
 
 
 class ArtifactView(View):
