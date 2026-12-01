@@ -132,6 +132,7 @@ test("a post's board shows its section Identité alone: no grid, no contents, no
   assert.equal(find("[data-test=board-grid]"), null);
   assert.equal(find("[data-test=board-toc]"), null);
   assert.match(find("[data-test=board-settings-board]")!.textContent!, /poste/);
+  assert.equal(find("[data-test=board-settings-board]")!.getAttribute("data-open"), "true", "the page is that section: it is open, not folded behind a click");
 });
 
 test("an unreadable board keeps what the ledger knows, with no link into the file: its pace, its groups, its clones", async () => {

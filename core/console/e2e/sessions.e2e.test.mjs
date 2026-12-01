@@ -1616,6 +1616,7 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /13 familles · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");   // the dock waits while the grids are in view
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);   // the drawing is in the states
+  await page.click("[data-test=board-settings-all]");   // long enough for a section to scroll up under the dock
   await page.click("[data-test=board-tile-targets]");
   assert.equal(await page.locator("[data-test=board-settings-targets]").isVisible(), true);
   await page.waitForFunction(() => document.querySelector("[data-test=board-toc]").hasAttribute("data-shown"));   // the grids have scrolled away: the dock shows,

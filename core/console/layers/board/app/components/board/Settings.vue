@@ -23,8 +23,8 @@ const inFile = computed(() => props.families.filter((f) => BOARD_FAMILIES.find((
 const elsewhere = computed(() => props.families.filter((f) => !BOARD_FAMILIES.find((d) => d.id === f.id)!.tables.length));
 const anyOpen = computed(() => props.families.some((f) => opened[f.id]));
 const toggleAll = () => { const to = !anyOpen.value; for (const f of props.families) opened[f.id] = to; };
-// A section's props: its family, whether it is open (folded by default).
-const fold = (id: BoardFamilyId) => ({ family: of(id), open: opened[id] ?? false, "onUpdate:open": (v: boolean) => (opened[id] = v) });
+// A section's props: its family, whether it is open (folded by default; a post's board has the one, which is the whole page: open).
+const fold = (id: BoardFamilyId) => ({ family: of(id), open: opened[id] ?? alone.value, "onUpdate:open": (v: boolean) => (opened[id] = v) });
 // The dock shows once the heading of the detail has scrolled under it; its current chip is the last section whose top has passed it (`boardDockAt`, one reading per frame).
 const dock = reactive({ shown: false, current: "" });
 let frame = 0;
