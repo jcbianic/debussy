@@ -8,6 +8,9 @@
 .usage-panel { --sk-usage-v1: var(--sk-accent); --sk-usage-v2: color-mix(in oklab, var(--sk-accent) 52%, var(--sk-float)); --sk-usage-v3: color-mix(in oklab, var(--sk-accent) 24%, var(--sk-float)); --sk-usage-hatch: color-mix(in oklab, var(--sk-ink3) 55%, transparent);
   display: grid; gap: 22px; align-content: start; min-width: 0; padding: 18px 22px 20px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .usage-panel--folds { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.usage-panel--folds .fold:first-of-type { border-top: 0; }
+.usage-panel--folds .fold__head { padding: 12px 0; color: var(--sk-ink); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.usage-panel--folds .fold__head b { color: inherit; }
 .usage-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 
 /* A section: the title, its total beside it, the drawing, the legend. */
@@ -75,7 +78,7 @@
 
 /* UsageDays: a column a day, the greatest written over it; a day with no activity keeps its base line, a day before the trace is hatched. */
 .usage-days { display: grid; gap: 6px; }
-.usage-days__plot { position: relative; display: flex; align-items: stretch; gap: 2px; height: 132px; padding-top: 18px; border-bottom: 1px solid var(--sk-line2); }
+.usage-days__plot { position: relative; display: flex; align-items: stretch; gap: var(--sk-gap, 2px); height: 132px; padding-top: 18px; border-bottom: 1px solid var(--sk-line2); }
 .usage-days__col { position: relative; display: block; flex: 1 1 0; min-width: 0; cursor: default; }
 .usage-days__col::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--sk-bar) * 100%); border-radius: 4px 4px 0 0; background: var(--sk-usage-v1); }
 .usage-days__col:hover { background: color-mix(in oklab, var(--sk-ink) 6%, transparent); }
@@ -99,6 +102,7 @@
 .usage-split__word { font-family: var(--sk-font-mono); font-size: 12.5px; }
 .usage-split__legend b { margin-left: auto; color: var(--sk-ink); font-weight: 500; }
 
+.usage-duo > :only-child { grid-column: 1 / -1; }
 @media (max-width: 1000px) { .usage-duo { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .usage-ctx, .usage-detail { grid-template-columns: minmax(0, 1fr); }

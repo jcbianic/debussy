@@ -19,7 +19,7 @@ const top = computed(() => (greatest.value < 0 ? null : { text: usageHours(props
 
 <template>
   <div class="usage-days">
-    <div class="usage-days__plot" role="img" :aria-label="label">
+    <div class="usage-days__plot" role="img" :aria-label="label" :style="{ '--sk-gap': days.length > 20 ? '2px' : '4px' }">
       <span v-if="top" class="usage-days__top num" :style="{ '--sk-at': top.at }">{{ top.text }}</span>
       <i v-for="c in columns" :key="c.day" class="usage-days__col" :data-kind="c.kind" :style="{ '--sk-bar': c.share }" :title="c.title" data-test="usage-day" />
     </div>
