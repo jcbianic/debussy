@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What a board is configured to do, read before it is edited: a grid of one tile per family of settings (its count and its pastille), the contents (sticky), and a
-// section per family, open by default so that ⌘F finds everything. A section says which tables of the grammar it shows (`data-grammar`), whether the file declares
+// section per family, folded (`hidden="until-found"`: ⌘F still finds and opens them). A section says which tables of the grammar it shows (`data-grammar`), whether the file declares
 // any (`data-declared`), and, when it does not, what the default does; when it does, its entries, each with its line and, while the file is the one the editor shows
 // (`linked`), a link to it. The drawing and the groups of issues act, so the page lends them as slots. Presenter: it reveals a line, it does not act.
 import type { BoardDetail, BoardRecruit, BoardRoutine } from "../../utils/boards";

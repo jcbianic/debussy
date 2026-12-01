@@ -74,7 +74,7 @@ export function useBoardConfig(id: Ref<string>) {
   /** The editor's cursor goes to a line of the draft (`at` tells two asks for one line apart). */
   const reveal = (line: number) => { if (line) { cursor.value = { line, at: Date.now() }; void setMode("file"); } };
 
-  // The page's two modes, in the address (`?vue=fichier`): the view by default, the file (the drawing over the editor) when asked, and when a line is to be shown.
+  // The page's two modes, in the address (`?vue=fichier`): the view by default, the file (its editor alone) when asked, and when a line is to be shown.
   const route = useRoute();
   const router = useRouter();
   const mode = computed<BoardMode>(() => (route.query.vue === "fichier" ? "file" : "view"));

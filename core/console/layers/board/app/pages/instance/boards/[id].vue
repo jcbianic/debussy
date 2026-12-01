@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A board's configuration, a page of the instance (reached from the list of its boards), in two modes (`?vue=`): the view, what the board is set to do,
-// and the file, its definition to edit, under the workflow it draws (and, when it no longer reads, why, to repair it); a banner above both says how the
+// and the file, its definition to edit (and, when it no longer reads, why, to repair it); the workflow it draws is a section of the view, which follows the draft; a banner above both says how the
 // file stands and, while a draft waits, that the view shows the active definition. Its issue groups (this machine's, kept by the ledger: what its cards are armed from);
 // in the rail, its steward's conversations (which open its panel), its definition (the date of the active one, how its file stands, the cards late) and its posts held (folded): its repositories, their clones and its recipes are sections of the view. In the file's mode, the file alone: its path, its state and its text; the drawing, the groups and the clones are sections of the view. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.

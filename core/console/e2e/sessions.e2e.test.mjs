@@ -1564,7 +1564,7 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("a board's configuration draws its workflow in its section États, with its states' table; the file's mode holds the file alone, and says at once why a draft does not read", EACH, async () => {
+test("a board's configuration draws its workflow in its section États, with its states' table, and a draft redraws it and its facts lead to the draft's line; the file's mode holds the file alone, and says at once why a draft does not read", EACH, async () => {
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   assert.equal(await page.locator("[data-test=board-settings-states]").getAttribute("data-open"), null);   // every section is folded
@@ -1582,6 +1582,18 @@ test("a board's configuration draws its workflow in its section États, with its
   assert.equal(await page.locator("[data-test=board-groups]").count(), 0);   // nor the groups, nor the clones: they are sections of the view
   assert.equal(await page.locator("[data-test=board-clone-block]").count(), 0);
   const text = await page.inputValue("[data-test=board-editor]");
+  await page.fill("[data-test=board-editor]", text + '[[states]]\nid = "review"\nlabel = "Revue"\nfrom = ["on-hold", "done"]\n[[states]]\nid = "done"\nlabel = "Fini"\nfrom = ["review"]\nwhen = { artifact = "pr" }\nend = "success"\n'
+    + '[[states]]\nid = "dropped"\nlabel = "Abandonné"\nfrom = ["draft", "on-hold", "review"]\nend = "failure"\n');
+  await page.waitForTimeout(1500);   // the typing pauses: the draft is asked of the check, nothing saved
+  await page.locator("[data-test=board-mode] button", { hasText: "Vue" }).click();
+  await page.waitForURL(/\/instance\/boards\/[^?]+$/);
+  await page.click("[data-test=board-tile-states]");
+  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-done]").waitFor();   // the drawing follows the draft, not the active definition
+  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-done]").click();
+  assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /Il faut un artefact « La PR »/);
+  await page.click("[data-test=board-flow-reveal]");   // the fact's link goes to the draft's line: the file's mode, the editor focused
+  await page.locator("[data-test=board-editor]").waitFor();
+  await page.waitForFunction(() => document.activeElement === document.querySelector("[data-test=board-editor]"));
   await page.fill("[data-test=board-editor]", text + "[[states]]\n");
   await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the editor
   await expected(422, "/api/boards/check");
@@ -1645,7 +1657,7 @@ test("the link of a setting on the view leads to its line in the file: the file'
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("the rail of a board's configuration holds its steward alone; the repository and its clone, the recipes, the pace and the groups are sections of the view", EACH, async () => {
+test("the rail of a board's configuration holds its steward and its conversations, its posts and its definition folded; the repository and its clone, the recipes, the pace and the groups are sections of the view", EACH, async () => {
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   const rail = page.locator("[data-test=page-rail]");

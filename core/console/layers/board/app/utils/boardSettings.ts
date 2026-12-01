@@ -1,5 +1,5 @@
 // What the board's configuration page says of its settings, as a model without a screen (the presenters read it, they do not decide it):
-// for now the health of the board's file, which the banner above both modes tells.
+// the health of the board's file (the banner above both modes), the places of its settings and the families the view groups them in.
 import type { BoardDetail, BoardFile, BoardRecruit, BoardRoutine, BoardView } from "./boards";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
