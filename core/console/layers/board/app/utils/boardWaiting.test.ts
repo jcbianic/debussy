@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting } from "./boardWaiting.ts";
-import type { BoardView } from "./boards.ts";
 import { boardNextDraft } from "./boards.ts";
 import { boardNavItems } from "./boardNav.ts";
 import { boardAwaitingText, boardWaitingFold, boardAwaitingLabel, boardWaitSince } from "./boardWaiting.ts";

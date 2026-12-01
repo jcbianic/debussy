@@ -23,9 +23,9 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** What goes with the board if it is deleted (its cards, archived ones too): read when the confirmation opens. */
   removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),
   /** The board put out of the calling Director's sidebar (the others' stay): it runs as before, nothing answers (204). A Director with a login only. */
-  hide: (id: string) => gateway<void>(`${at(id)}/hidden`, { method: "PUT" }),
+  hide: (id: string) => gateway<unknown>(`${at(id)}/hidden`, { method: "PUT" }),
   /** The board back in the calling Director's sidebar. */
-  show: (id: string) => gateway<void>(`${at(id)}/hidden`, { method: "DELETE" }),
+  show: (id: string) => gateway<unknown>(`${at(id)}/hidden`, { method: "DELETE" }),
   /** The board deleted, with its cards, file and rows; answers what went. Not undone. */
   remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
   /** A board initiated: its Board Steward is born in the instance's repository and writes its file. */
