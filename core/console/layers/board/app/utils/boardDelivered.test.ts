@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveredTiles, type BoardDelivered } from "./boardDelivered.ts";
+import { deliveredTiles, deliveredFilter, deliveredQuery, passes, counts, deliveredDays, type BoardDelivered, type DeliveredCard } from "./boardDelivered.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -28,4 +28,52 @@ test("the eight tints of the skin go to the named themes in order, then the neut
 
 test("a board that delivered nothing has no tile", () => {
   assert.deepEqual(deliveredTiles(view([]), FR_TONGUE), []);
+});
+
+// ── Filters: theme, period, type, mother (T2c) ──
+const mk = (id: number, o: Partial<DeliveredCard> = {}): DeliveredCard => ({ ...card(id, ""), ...o });
+const NONE = deliveredFilter({});
+const board = (cards: DeliveredCard[], parents: BoardDelivered["parents"] = []): BoardDelivered => ({ ...view([]), total: cards.length, cards, parents });
+
+test("the filter makes the round trip through the URL, and ignores what it does not know", () => {
+  const f = deliveredFilter({ theme: "A,B", from: "2026-11-02", to: "2026-11-09", type: "work,fix", parent: "none,open", shape: "x" });
+  assert.deepEqual(f, { themes: ["A", "B"], from: "2026-11-02", to: "2026-11-09", types: ["work", "fix"], parents: ["none", "open"] });
+  assert.deepEqual(deliveredFilter(deliveredQuery(f)), f);
+  assert.deepEqual(deliveredQuery(NONE), {});
+  assert.deepEqual(deliveredFilter({ parent: "weird,closed", from: "demain", to: "2026-13-45" }), { ...NONE, parents: ["closed"] });
+});
+
+test("choices of one filter are OR, filters among themselves are AND", () => {
+  const v = board([mk(1, { theme: "A", type: "work" }), mk(2, { theme: "B", type: "work" }), mk(3, { theme: "A", type: "fix" }), mk(4, { theme: "C", type: "work" })]);
+  const f = { ...NONE, themes: ["A", "B"], types: ["work"] };
+  assert.deepEqual(v.cards.filter((c) => passes(c, v, f, "UTC")).map((c) => c.id), [1, 2]);
+});
+
+test("an option counts the cards that pass the other filters and that option", () => {
+  const v = board([mk(1, { theme: "A", type: "work" }), mk(2, { theme: "B", type: "work" }), mk(3, { theme: "A", type: "fix" })]);
+  const f = { ...NONE, themes: ["A"], types: ["work"] };
+  assert.equal(counts(v, f, "theme", "B", "UTC"), 1);   // B and type work: card 2 (the theme filter itself is set aside)
+  assert.equal(counts(v, f, "type", "fix", "UTC"), 1);  // A and fix: card 3
+  assert.equal(counts(v, f, "type", "work", "UTC"), 1);
+});
+
+test("a range typed backwards is put in order", () => {
+  assert.deepEqual(deliveredFilter({ from: "2026-11-09", to: "2026-11-02" }), { ...NONE, from: "2026-11-02", to: "2026-11-09" });
+});
+
+test("a delivery near midnight falls in the reader's day, not the string's", () => {
+  const c = mk(1, { delivered_at: "2026-11-10T23:30:00Z" });
+  const v = board([c]);
+  assert.equal(passes(c, v, { ...NONE, from: "2026-11-11", to: "2026-11-11" }, "Europe/Paris"), true);
+  assert.equal(passes(c, v, { ...NONE, from: "2026-11-11", to: "2026-11-11" }, "UTC"), false);
+  assert.deepEqual(deliveredDays(v, "Europe/Paris"), [["2026-11-11", 1]]);
+});
+
+test("the mother's state: none, delivered, open (outcome empty) or closed (failure)", () => {
+  const v = board(
+    [mk(1), mk(2, { parent: 1 }), mk(3, { parent: 9 }), mk(4, { parent: 8 })],
+    [{ id: 9, title: "m", state_label: "En cours", outcome: "" }, { id: 8, title: "m", state_label: "Close", outcome: "failure" }],
+  );
+  const ids = (parent: string) => v.cards.filter((c) => passes(c, v, { ...NONE, parents: [parent as never] }, "UTC")).map((c) => c.id);
+  assert.deepEqual([ids("none"), ids("delivered"), ids("open"), ids("closed")], [[1], [2], [3], [4]]);
 });
