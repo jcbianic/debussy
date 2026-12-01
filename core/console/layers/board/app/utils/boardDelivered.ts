@@ -79,3 +79,11 @@ export function deliveredDays(view: BoardDelivered, zone: string, f?: DeliveredF
   for (const c of view.cards) if (!f || passes(c, view, f, zone, "period")) { const d = dayOf(c.delivered_at, zone); if (d) by.set(d, (by.get(d) ?? 0) + 1); }
   return [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
+
+/** The view narrowed to the cards that pass the filter: the clusters keep the domain's order and lose their empty ones, `total` follows. */
+export function narrowDelivered(view: BoardDelivered, f: DeliveredFilter, zone: string): BoardDelivered {
+  if (!deliveredFiltered(f)) return view;
+  const cards = view.cards.filter((c) => passes(c, view, f, zone));
+  const n = (theme: string) => cards.filter((c) => c.theme === theme).length;
+  return { ...view, total: cards.length, cards, themes: view.themes.map((t) => ({ theme: t.theme, cards: n(t.theme) })).filter((t) => t.cards) };
+}
