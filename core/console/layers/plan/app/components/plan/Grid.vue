@@ -2,14 +2,18 @@
 // The road's grid: the column of the armed intakes first (« En cours », read from their cards, nothing is dropped on it), then a column per
 // horizon, in the order the plan gives them, the empty ones in place, and the one for what has no horizon last. A tile is dragged to a column,
 // or moved by the choice on the tile; both emit `place` with the intake, the horizon and the intake it follows there; « Armer » emits `arm`.
-// Presenter: it shows what the plan says and decides nothing.
+// A tile is a feature (its progress, its page) or an intake; with rows (`by` feature or board) each row is a band of the same columns holding the
+// tiles of its row, the one for what has none last. Presenter: it shows what the plan says and decides nothing.
 import type { PlanView } from "../../utils/plan";
 
-const props = defineProps<{ columns: PlanView["columns"] }>();
+const props = withDefaults(defineProps<{ columns: PlanView["columns"]; rows?: NonNullable<PlanView["rows"]>; by?: string }>(), { rows: () => [], by: "none" });
 const emit = defineEmits<{ place: [key: string, horizon: string, after: string]; arm: [key: string] }>();
 const tongue = useTongue();
 const { t } = useI18n();
 const horizons = computed(() => props.columns.filter((c) => !c.live).map((c) => ({ key: c.key, label: planHorizonWord(tongue.value, c.key) })));
+const bands = computed(() => (props.rows.length ? props.rows : [{ key: "", name: "", feature: null }]));
+const tilesOf = (c: PlanView["columns"][number], row: string) => (props.rows.length ? c.tiles.filter((t) => t.row === row) : c.tiles);
+const rowName = (r: { key: string; name?: string }) => r.key ? r.name : t(props.by === "board" ? "plan.road.noBoard" : "plan.road.noFeature");
 const place = (key: string, horizon: string, over = "") => emit("place", key, horizon, planAfter(props.columns, horizon, key, over));
 const drop = (e: DragEvent, horizon: string) => {
   const key = e.dataTransfer?.getData("text/plain") ?? "";
@@ -18,11 +22,22 @@ const drop = (e: DragEvent, horizon: string) => {
 </script>
 
 <template>
-  <div class="plan-grid" data-test="plan-grid">
-    <section v-for="c in columns" :key="c.key" class="plan-column" :data-horizon="c.key" :data-live="c.live" data-test="plan-column" @dragover="!c.live && $event.preventDefault()" @drop="!c.live && ($event.preventDefault(), drop($event, c.key))">
-      <h3 class="plan-column__head" data-test="plan-column-head">{{ planHorizonWord(tongue, c.key) }}<span>{{ c.tiles.length }}</span></h3>
-      <p v-if="c.live" class="plan-column__note" data-test="plan-column-note">{{ t("plan.live") }}</p>
-      <PlanTile v-for="tile in c.tiles" :key="tile.intake.key" :intake="tile.intake" :horizons="horizons" :horizon="c.key" @place="place" @arm="emit('arm', $event)" />
-    </section>
+  <div class="plan-bands" data-test="plan-grid">
+    <div v-for="r in bands" :key="r.key" class="plan-row" :data-row="r.key" data-test="plan-row">
+      <h3 v-if="rows.length" class="plan-row__head" data-test="plan-row-head">
+        {{ rowName(r) }}
+        <PlanFeatureProgress v-if="r.feature" :progress="r.feature.progress" />
+      </h3>
+      <div class="plan-grid">
+        <section v-for="c in columns" :key="c.key" class="plan-column" :data-horizon="c.key" :data-live="c.live" data-test="plan-column" @dragover="!c.live && $event.preventDefault()" @drop="!c.live && ($event.preventDefault(), drop($event, c.key))">
+          <h3 class="plan-column__head" data-test="plan-column-head">{{ planHorizonWord(tongue, c.key) }}<span>{{ tilesOf(c, r.key).length }}</span></h3>
+          <p v-if="c.live" class="plan-column__note" data-test="plan-column-note">{{ t("plan.live") }}</p>
+          <template v-for="tile in tilesOf(c, r.key)" :key="planTileKey(tile)">
+            <PlanFeature v-if="tile.feature" :feature="tile.feature" />
+            <PlanTile v-else-if="tile.intake" :intake="tile.intake" :horizons="horizons" :horizon="c.key" @place="place" @arm="emit('arm', $event)" />
+          </template>
+        </section>
+      </div>
+    </div>
   </div>
 </template>
