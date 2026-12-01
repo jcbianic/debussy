@@ -53,7 +53,7 @@ let watcher: ResizeObserver | undefined;
 onMounted(() => {
   addEventListener("scroll", onScroll, { passive: true });
   for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, leave, { passive: true });
-  if (typeof ResizeObserver !== "undefined" && root.value) { watcher = new ResizeObserver(onResize); watcher.observe(root.value); }
+  if (typeof ResizeObserver !== "undefined" && root.value) { watcher = new ResizeObserver(onResize); watcher.observe(root.value); watcher.observe(document.body); /* the header turning compact changes what is above */ }
   read();
 });
 onBeforeUnmount(() => { removeEventListener("scroll", onScroll); for (const e of ["wheel", "touchstart", "keydown"]) removeEventListener(e, leave); watcher?.disconnect(); cancelAnimationFrame(frame); });
