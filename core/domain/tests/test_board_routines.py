@@ -5,7 +5,6 @@ import pytest
 
 from debussy.board import grammar
 from debussy.board import model as m
-from debussy.board.views import routine_view
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """
@@ -68,10 +67,11 @@ def test_a_routine_needs_only_an_id_an_interval_and_a_title_and_asks_nothing_by_
     assert r.empty is False
 
 
-def test_a_routine_may_ask_for_an_empty_board():
+def test_a_routine_may_ask_for_an_empty_board(world):
     text = '[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nempty = true\n'
     assert parse(text).routines[0].empty is True
-    assert routine_view(parse(text).routines[0]).empty is True
+    world.define("hyg", BOARD + text)
+    assert world.boards.get("hyg").board.routines[0].empty is True
 
 
 @pytest.mark.parametrize(("text", "minutes"), [("1m", 1), ("45m", 45), ("2h", 120), ("7d", 7 * 24 * 60)])
