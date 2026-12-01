@@ -2075,11 +2075,12 @@ class Cards:
                 label = next((s.label for s in cycles.cards.states if s.id == state), state)
             except DomainError:
                 pass
+        whole: Sequence[CardEntry] | None = None  # every card that matches, when the page is cut from it
         with self._lock:
             if open:  # the end states are the boards', so the page is cut here, after the cards that are open are known
                 every = self._store.listed(board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, by=by)
                 every = [c for c in every if self._is_open(c)]
-                total, found = len(every), every[offset : offset + limit if limit else None]
+                total, found, whole = len(every), every[offset : offset + limit if limit else None], every
             else:
                 found = self._store.listed(
                     board=board,
@@ -2096,10 +2097,16 @@ class Cards:
             names, boards = self._names(c.requester for c in found), self._board_names([*(c.board for c in found), board])
         learned, asked = self._learned(found), self._asked(found)
         shown = CardListing(cards=[self._card(c, names, boards, learned, asked) for c in found], total=total)
+        measured: dict[str, Entry] = {}
         if board:
             shown.board_name, shown.state_label = boards[board], label
         if activity:
-            shown.activity = self._activities(found)
+            if whole is None:  # the count is of the whole list, not of its page: every card that matches
+                with self._lock:
+                    whole = found if not (limit or offset) else self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, by=by)
+            outs, measured = self._outs(whole)
+            shown.outs, shown.out = {c.id: outs[c.id] for c in found if c.id in outs}, sum(1 for n in outs.values() if n)
+            shown.activity = self._activities(found, measured)
         return shown
 
     def search(self, text: str, limit: int = 8) -> FoundCards:
@@ -2127,8 +2134,8 @@ class Cards:
             ]
         )
 
-    def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
-        """What each of `found` is doing, by number: the board's reading of its cards, one per board."""
+    def _activities(self, found: Sequence[CardEntry], measured: Mapping[str, Entry] | None = None) -> dict[int, CardActivity]:
+        """What each of `found` is doing, by number: the board's reading of its cards, one per board (`measured`: their last measures, if read)."""
         by_board: dict[str, list[int]] = {}
         for c in found:
             if c.board and not c.archived_at:
@@ -2136,7 +2143,7 @@ class Cards:
         doing: dict[int, CardActivity] = {}
         for board, ids in by_board.items():
             try:
-                on = self.on_board(board, only=ids)
+                on = self._reading(board, only=ids, receipts=True, measured=measured)
             except DomainError:
                 continue
             doing |= {p.card.id: p.activity for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]}
@@ -2174,15 +2181,31 @@ class Cards:
         return self._reading(board, query, only, agent, receipts=True)
 
     def _reading(
-        self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False, receipts: bool = False
+        self,
+        board: str,
+        query: str = "",
+        only: Sequence[int] | None = None,
+        agent: str = "",
+        live: bool = False,
+        receipts: bool = False,
+        measured: Mapping[str, Entry] | None = None,
     ) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
         with self._agents.naming():
-            return self._read_board(board, query, only, agent, live, receipts)
+            return self._read_board(board, query, only, agent, live, receipts, measured)
 
-    def _read_board(self, board: str, query: str, only: Sequence[int] | None, agent: str, live: bool, receipts: bool) -> CardsOnBoard:
+    def _read_board(
+        self,
+        board: str,
+        query: str,
+        only: Sequence[int] | None,
+        agent: str,
+        live: bool,
+        receipts: bool,
+        measured: Mapping[str, Entry] | None,
+    ) -> CardsOnBoard:
         named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
         only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
@@ -2200,7 +2223,7 @@ class Cards:
         drawn = self._splits_to_draw(board, cycles, found, ended if not live else [], query, only)
         everyone = None if query or only is not None else [c for c in found if c.state not in ended]  # the board's line, when none is cut
         read = self._read_activity(board, cycles, [*found, *drawn.beyond], whole=True, population=everyone)  # once, a split drawn or not
-        placed, facts, turns, lines = self._placed(board, cycles, found, read, receipts), read.facts, read.turns, read.lines
+        placed, facts, turns, lines = self._placed(board, cycles, found, read, receipts, measured), read.facts, read.turns, read.lines
         assert turns is not None and lines is not None  # asked whole
         splits, together, mothers = self._drawn_splits(cycles, drawn, read, facts)
         at: dict[str, list[PlacedCard]] = {}
@@ -2430,17 +2453,25 @@ class Cards:
         return turns, lines, turn, paused
 
     def _placed(
-        self, board: str, cycles: Cycles, found: Sequence[CardEntry], read: _ActivityRead, receipts: bool = False
+        self,
+        board: str,
+        cycles: Cycles,
+        found: Sequence[CardEntry],
+        read: _ActivityRead,
+        receipts: bool = False,
+        measured: Mapping[str, Entry] | None = None,
     ) -> dict[int, PlacedCard]:
         """`found`, cards of the board, each placed with what it is doing now (its activity, `read`'s: the one reading of it), what it
         awaits and where it may go, read from the ledger alone. `receipts`: also where the answers told to whoever asked stand
-        (`_receipts`), which reads the agents and the sessions."""
+        (`_receipts`), which reads the agents and the sessions. `measured`: the last `measured` line of these cards' journals when the caller has read
+        them already (`_outs`), so that a list reads them once."""
         with self._lock:
             owners = [d.owner(c.id) for c in found]
             targets = cycles.cards.targets
             titles = self._journals.last(owners, j.TITLED)
             # one read for every card; a board that tracks no figure reads none
-            measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}
+            if measured is None:
+                measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}
         now = self._clock()
         asking = {w.id for c in found for w in _for_the_director(read.asked[c.id])}
         names = self._names(  # the requesters' and the authors of the questions: one read
@@ -2457,13 +2488,37 @@ class Cards:
                 waiting=j.waiting(_for_the_director(read.asked[c.id]), read.weighed[d.owner(c.id)], names),
                 answered=answered.get(c.id, []),
                 outcome=cycles.cards.outcome(c.state),
-                out=j.signal(
-                    j.card_measure(m, targets) if (m := measured.get(d.owner(c.id))) else None,
-                    self._figures(c, cycles, read.activity[c.id].cost_usd, now),
-                ).out,  # the page's count, `CardDetail.signal`: one rule for two views
+                out=self._out(c, cycles, measured.get(d.owner(c.id)), read.activity[c.id].cost_usd, now),
             )
             for c in found
         }
+
+    def _out(self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str) -> int:
+        """How many figures of `c` are out of their range: the page's count (`CardDetail.signal`), the tile's and the list's, one rule."""
+        targets = cycles.cards.targets
+        return j.signal(j.card_measure(measured, targets) if measured else None, self._figures(c, cycles, cost, now)).out
+
+    def _outs(self, cards: Sequence[CardEntry]) -> tuple[dict[int, int], dict[str, Entry]]:
+        """The figures out of range of each of `cards` that sits on a board that reads (an archived card, one off a board, a board that
+        tracks nothing: none), as its tile counts them (`_out`), and the last `measured` lines read to count them: all the lines in one
+        read whatever the number of cards and of boards, and their costs in another. The ledger alone."""
+        live = [c for c in cards if c.board and not c.archived_at]
+        boards: dict[str, Cycles] = {}
+        for b in {c.board for c in live}:
+            try:
+                if (cycles := self._cycle_for(b)).cards.targets is not None:  # a board with only `[targets.usual]` tracks figures too
+                    boards[b] = cycles
+            except DomainError:
+                continue
+        reading = [c for c in live if c.board in boards]
+        if not reading:
+            return {}, {}
+        with self._lock:
+            measured = self._journals.last(
+                [d.owner(c.id) for c in reading if (t := boards[c.board].cards.targets) is not None and t.usual], ("measured",)
+            )
+        costs, now = self._costs(reading), self._clock()
+        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now) for c in reading}, measured
 
     def _receipts(
         self, board: str, cycles: Cycles, found: Sequence[CardEntry], weighed: Mapping[str, Sequence[Entry]], now: str

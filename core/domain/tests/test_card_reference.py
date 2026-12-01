@@ -632,3 +632,54 @@ def test_the_tile_marks_nothing_in_the_journal_and_tells_no_one(board, repo):
     before = len(Journal(board.ledger).of(f"card:{current}"))
     assert tiles(board)[int(current)] == 1
     assert len(Journal(board.ledger).of(f"card:{current}")) == before
+
+
+def listed(w, **asked):
+    return w.cards.list(board="reference", activity=True, **asked)
+
+
+def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_tile_is(board, repo):
+    board.define("reference", BOARD + '[targets]\nlead = { work = "1m" }\n[targets.usual]\nlines = { side = "high" }\n')
+    history(board, repo, fast=9)
+    inside, above, never = card(board), card(board), card(board)
+    take_fast(board, repo, inside, "a", "b")
+    take_fast(board, repo, above, "a", "b", "c", "d")
+    for when in ("2026-12-01T00:00:00Z", "2030-01-01T00:00:00Z"):
+        board.at = when
+        whole = listed(board)
+        figures = tiles(board)  # the tile's count, `PlacedCard.out`: one rule for the tile and the list
+        assert {c.id: whole.outs.get(c.id, 0) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
+        assert whole.out == sum(1 for n in whole.outs.values() if n)
+        for offset in range(0, whole.total):  # one card a page: the count is the same on each
+            page = listed(board, limit=1, offset=offset)
+            assert page.out == whole.out and len(page.cards) == 1
+
+
+def test_a_list_with_nothing_out_counts_zero_and_marks_none(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    shown = listed(board)
+    assert shown.out == 0 and not any(shown.outs.values())
+    bare = board.cards.list(board="reference")  # no activity asked: nothing read, nothing marked
+    assert bare.out == 0 and not bare.outs
+
+
+def test_the_list_reads_the_measured_lines_once_whatever_the_number_of_cards(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    for _ in range(12):
+        take_fast(board, repo, card(board), "a", "b", "c", "d")
+
+    def reads() -> int:
+        sent: list[str] = []
+        board.ledger.db.set_trace_callback(sent.append)
+        try:
+            listed(board, limit=5)
+        finally:
+            board.ledger.db.set_trace_callback(None)
+        return sum(1 for s in sent if "FROM journal" in s and "MAX(id)" in s and '["measured"]' in s)
+
+    assert reads() == 1
+    assert listed(board, limit=5).out == 12  # and the twelve cards past the measures of the history are out

@@ -1133,6 +1133,8 @@ class CardListing(View):
     board_name: str = ""  # the board's name when the list is of one board (its id if it does not read), else empty
     state_label: str = ""  # the state as its board words it when the list is of one state of a board, else empty
     activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
+    outs: dict[int, int] = {}  # with `activity`: of each card of the page that has figures read, how many are out of their range (`PlacedCard.out`, one rule)
+    out: int = 0  # with `activity`: how many cards of the whole list, every page, have one or more figures out of range; a count of cards, not a score
 
 
 class WorkCard(View):
