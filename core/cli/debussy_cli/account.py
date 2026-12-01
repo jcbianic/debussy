@@ -153,11 +153,11 @@ def pace(
     """Show the pace asked of the quota; with an option, set it (the window stays when --kind is missing)."""
     d = wiring.debussy()
     if mode is None and kind is None:
-        typer.echo(pacing_said(d.account.quota().pacing))
+        typer.echo(pacing_said(d.account.quota().pacing or Pacing()))
         return
     caller = caller_of(d)
-    now = d.account.quota().pacing
-    typer.echo(pacing_said(d.account.set_pace(mode or now.mode, kind or now.kind, caller).pacing))
+    now = d.account.quota().pacing or Pacing()  # Claude's has one
+    typer.echo(pacing_said(d.account.set_pace(mode or now.mode, kind or now.kind, caller).pacing or Pacing()))
 
 
 @app.command("quota-history")
