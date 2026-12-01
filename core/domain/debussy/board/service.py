@@ -1261,9 +1261,9 @@ class Boards:
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
         with self._agents.naming():  # the stewards at work and each board's posts name the agents: one `stat` of their files for all
-            return self._listing(query, limit, offset)
+            return self._listing(query, limit, offset, caller)
 
-    def _listing(self, query: str, limit: int, offset: int) -> BoardListing:
+    def _listing(self, query: str, limit: int, offset: int, caller: Caller) -> BoardListing:
         with self._lock:
             matching, known = self._store.listed(query=query), self._store.ids()
             found = self._sorted(matching)[offset : offset + limit if limit else None]
