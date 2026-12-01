@@ -797,6 +797,28 @@ def clone(
     output(wiring.debussy().cards.clone(board, repository), as_json, lambda t: "\n".join(clone_lines(t)))
 
 
+def tracked_lines(t: QualityTrend) -> list[str]:
+    """One line per figure the board tracks: its suite, its band (the fixed target, or the range the next measure will freeze, or what
+    history is missing) and how many of its points were counted. The cost, the lead and the stay have no trend here."""
+
+    lines = []
+    for u in t.usual:
+        head = f"{u.name} ({u.side})"
+        if u.range is None:
+            lines.append(f"{head} \u00b7 no trend here")
+            continue
+        r, counted = u.range, sum(p.counted for p in u.points)
+        if r.low is None and r.high is None:
+            band = f"insufficient history ({r.n}/{t.range_min})"
+        elif r.n == 0:  # a fixed target, no history behind it
+            band = f"target {'-' if r.low is None else f'{r.low:g}'}\u2013{'-' if r.high is None else f'{r.high:g}'}"
+        else:
+            band = f"{r.low:.1f}\u2013{r.high:.1f} (n {r.n})"
+        suite = [f"{u.suite} suite"] if u.suite else []
+        lines.append(" \u00b7 ".join([head, *suite, band, f"{len(u.points)} points, {counted} counted"]))
+    return lines
+
+
 @app.command()
 @guarded
 def trend(board: Board = "", as_json: Json = False) -> None:
@@ -812,6 +834,7 @@ def trend(board: Board = "", as_json: Json = False) -> None:
             [
                 *rows,
                 f"-- {len(t.points)} point(s) on {t.board}",
+                *tracked_lines(t),
                 *([f"hot spots ({t.hot_share:.0%} of the weight)", *spots] if t.hot else []),
                 f"debussy test   {median} (median, 7 d)",
             ]

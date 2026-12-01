@@ -107,7 +107,9 @@ from debussy.card.views import (
     QualityHot,
     QualityPoint,
     QualityTrend,
+    UsualPoint,
     UsualRangeView,
+    UsualView,
     VersionView,
     Visit,
     WaitingLine,
@@ -122,6 +124,7 @@ from debussy.cycle import (
     Facts,
     Line,
     StageShape,
+    Usual,
     UsualRange,
     WaitingView,
     Works,
@@ -532,6 +535,33 @@ def quality(board: str, ended: Sequence[tuple[CardEntry, Entry]], durations: Seq
     return QualityTrend(
         board=board, points=points, hot=hot, hot_share=share, time_median_s=round(median(durations), 1) if durations else None
     )
+
+
+def tracked(
+    u: Usual,
+    suite: Literal["fast", "full", ""],
+    learned: UsualRange | None,
+    ended: Sequence[tuple[CardEntry, Entry]],
+    same: Sequence[tuple[CardEntry, Entry]],
+) -> UsualView:
+    """A figure the board tracks, with its trend (card 261): its band now (the `learned` range of the next measure, or the fixed target,
+    with no history behind it) and its points, the oldest end first, counted when among the thirty most recent of `same`, the
+    measures of the board's suite, that gave the figure. The cost, the lead and the stay have neither band nor points here."""
+    named = UsualView(name=u.name, side=u.side, low=u.low, high=u.high, suite=suite)  # type: ignore[arg-type]
+    if u.name not in ms.METRICS:
+        return named
+    gave = [c.id for c, line in same if u.name in ms.figures(measurement(line))]  # the most recent first
+    counted = set(gave[: learned.n] if learned else ())  # the values the band was drawn from: none under a fixed target
+    points = [
+        UsualPoint(card=c.id, at=c.state_at, value=figs[u.name], counted=c.id in counted)
+        for c, line in sorted(ended, key=lambda x: (x[0].state_at, x[0].id))
+        if u.name in (figs := ms.figures(measurement(line)))
+    ]
+    if u.low is not None or u.high is not None:
+        band = UsualRangeView(low=u.low, high=u.high, n=0)
+    else:
+        band = UsualRangeView(low=learned.low, high=learned.high, n=learned.n) if learned else UsualRangeView()
+    return named.model_copy(update={"range": band, "points": points})
 
 
 def _repo_values(m: ms.Measure) -> dict[str, int | float]:

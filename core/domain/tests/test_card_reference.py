@@ -410,3 +410,77 @@ def test_a_board_that_tracks_nothing_freezes_no_range(board, repo):
     current = card(board)
     take_fast(board, repo, current, "a", "b")
     assert all(r.usual is None for r in board.cards.get(current).measure.rows)
+
+
+def tracked_of(w, name="lines"):
+    return next(u for u in w.cards.trend("reference").usual if u.name == name)
+
+
+def test_the_trend_bands_a_tracked_figure_with_what_learn_gives_on_its_suite_and_leaves_the_other_suite_out(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=10, full=2)
+    last_fast = card(board)
+    take_fast(board, repo, last_fast, "a", "b")
+    finish(board, last_fast, "2026-12-01T00:00:00Z")  # the last to end is a fast one: the suite of the band
+    t = tracked_of(board)
+    assert t.suite == "fast"
+    assert (t.range.low, t.range.high, t.range.n) == (2, 2, 11)  # the eleven fast cards of 2 files
+    assert len(t.points) == 13 and [p.counted for p in t.points].count(False) == 2
+    assert [p.value for p in t.points if not p.counted] == [3, 3]  # the two full ones
+
+
+def test_the_points_of_a_tracked_figure_run_oldest_first_with_their_card_their_end_and_their_value(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3, full=1)
+    t = tracked_of(board)
+    assert [p.value for p in t.points] == [2, 2, 2, 3]
+    assert [p.at for p in t.points] == [f"2026-11-01T0{i}:00:00Z" for i in range(4)]
+    assert [p.counted for p in t.points] == [False, False, False, True]  # the board's suite is the last card's, the full one
+    assert t.suite == "full"
+
+
+def test_a_line_with_no_suite_is_never_counted_and_a_range_short_of_eight_is_empty(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, bare=2)
+    t = tracked_of(board)
+    assert t.suite == ""
+    assert t.range.low is None and t.range.high is None and t.range.n == 0
+    assert not any(p.counted for p in t.points)
+    for i in range(5):  # five fast cards end after the bare ones: the board's suite is the fast one, with too few cards
+        c = card(board)
+        take_fast(board, repo, c, "a", "b")
+        finish(board, c, f"2026-12-10T0{i}:00:00Z")
+    t = tracked_of(board)
+    assert t.suite == "fast" and (t.range.low, t.range.high, t.range.n) == (None, None, 5)  # five fast cards: short of eight
+
+
+def test_a_fixed_target_is_the_band_with_no_history_behind_it(board, repo):
+    board.define("reference", BOARD + '[targets.usual]\nlines = { side = "high", high = 5 }\n')
+    history(board, repo, fast=10)
+    t = tracked_of(board)
+    assert (t.range.low, t.range.high, t.range.n) == (None, 5, 0)
+    assert len(t.points) == 10
+
+
+def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_with_no_history(world):
+    world.define("reference", TRACKED)
+    t = tracked_of(world)
+    assert t.points == [] and t.suite == "" and (t.range.low, t.range.high, t.range.n) == (None, None, 0)
+    assert world.cards.trend("reference").range_min == 8
+
+
+def test_cost_lead_and_stay_have_no_range_and_no_points_in_the_trend(board, repo):
+    board.define("reference", BOARD + '[targets.usual]\ncost = { side = "high" }\n')
+    history(board, repo, fast=3)
+    t = tracked_of(board, "cost")
+    assert t.range is None and t.points == []
+
+
+def test_without_a_tracked_figure_the_trend_is_what_it_was(board, repo):
+    for i, lines in enumerate((49000, 49400)):
+        c = card(board)
+        measured_at(board, repo, c, f"2026-11-0{i + 1}T08:00:00Z", report(lines))
+        finish(board, c, f"2026-11-0{i + 1}T12:00:00Z")
+    t = board.cards.trend("reference")
+    assert t.usual == [] and [p.values["complexity.python"] for p in t.points] == [49000, 49400]
+    assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual", "range_min"}

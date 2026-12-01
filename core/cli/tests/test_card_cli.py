@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from conftest import card_branch, git, tree_of
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import Change, Measure, TimelineRow, TimeSplit
+from debussy.card import Change, Measure, NewCard, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -499,7 +499,7 @@ def test_trend_tells_what_the_repository_did_over_a_boards_cards(world, cli):
     out = cli("card", "trend", "--board", "auto").output
     assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
     trend = json.loads(cli("card", "trend", "--board", "auto", "--json").output)
-    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None, "usual": []}
+    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None, "usual": [], "range_min": 8}
     assert cli("card", "trend", "--board", "ghost").exit_code == 1
 
 
@@ -1760,3 +1760,29 @@ def test_show_says_no_usual_range_for_a_measure_written_before_them_or_a_board_t
     cli("card", "create", "--title", "Deux")
     world.cards.write("2", Measure(tree_of(card_branch(world, 2))))
     assert "usual range" not in cli("card", "show", "--id", "2").output
+
+
+def finished_measured(world, n):
+    """`n` cards of the board `plage`, each measured by the fast suite on a branch of its own and ended in success."""
+    for i in range(n):
+        made = str(world.cards.create(NewCard(title=f"C{i}", board="plage")).id)
+        world.cards.write(made, Measure(tree_of(card_branch(world, made) if made == "1" else world.folder.parent), suite="fast"))
+        world.cards.set(made, Change.to_state("done"))
+
+
+def test_trend_says_each_tracked_figure_with_its_suite_its_band_and_its_points(world, cli):
+    world.define("plage", USUAL_BOARD.replace('id = "todo"\n', 'id = "todo"\n[[states]]\nid = "done"\nend = "success"\n', 1))
+    out = cli("card", "trend", "--board", "plage").output
+    assert "lines (high) \u00b7 insufficient history (0/8) \u00b7 0 points, 0 counted" in out
+    finished_measured(world, 5)
+    out = cli("card", "trend", "--board", "plage").output
+    assert "lines (high) \u00b7 fast suite \u00b7 insufficient history (5/8) \u00b7 5 points, 5 counted" in out
+    finished_measured(world, 4)  # nine cards of the fast suite, `coverage` is not read in a fast measure: it has no point
+    shown = json.loads(cli("card", "trend", "--board", "plage", "--json").output)["usual"]
+    lines = next(u for u in shown if u["name"] == "lines")
+    assert lines["suite"] == "fast" and lines["range"]["n"] == 9 and len(lines["points"]) == 9
+    assert lines["points"][0].keys() == {"card", "at", "value", "counted"}
+    assert next(u for u in shown if u["name"] == "coverage")["points"] == []
+    assert f"lines (high) \u00b7 fast suite \u00b7 {lines['range']['low']:.1f}\u2013{lines['range']['high']:.1f} (n 9) \u00b7 9 points, 9 counted" in (
+        cli("card", "trend", "--board", "plage").output
+    )
