@@ -5372,6 +5372,43 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
 });
 
+test("from the rail of a board of two repositories, the clone's page dates the last fetch, counts the branches and passes from one repository to the other", EACH, async () => {
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
+  const api = join(aside, "github", "acme", "api.git");   // the second repository, as in « a board of two repositories »
+  if (!existsSync(api)) {
+    execFileSync("git", ["init", "-q", api]);
+    gitIn(api, "commit", "-q", "--allow-empty", "-m", "a");
+  }
+  writeFileSync(join(instance, "boards", "twin.toml"),
+    '[board]\nname = "Twin"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n'
+    + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  let board;
+  for (let i = 0; i < 150 && !board; i++) {   // the engine's pass registers the file
+    const r = await gateway("/boards/twin");
+    if (r.ok) board = await r.json(); else await new Promise((r2) => setTimeout(r2, 200));
+  }
+  const clones = join(tmp, "runtime", "clones");
+  for (const [repository, dir] of [["demo", "twin"], ["api", "twin+api"]]) {   // what an agent does: each repository cloned apart
+    execFileSync("git", ["clone", "-q", join(aside, "github", "acme", `${repository}.git`), join(clones, dir)]);
+  }
+  gitIn(join(clones, "twin"), "branch", "work-a");   // a second branch, with no worktree: at rest
+  const paths = Object.fromEntries((await (await gateway("/boards/twin")).json()).clones.map((c) => [c.repository, c.path]));
+  const [name, value] = cookie.split("=");
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  await page.goto(`${BASE}/boards/twin`);
+  await page.locator("[data-test=board-clone-link]").click();   // the rail's fold leads to the page
+  await page.locator("[data-test=clone]").waitFor();
+  assert.match(page.url(), /\/boards\/twin\/clone$/);
+  assert.equal(await page.locator("[data-test=clone-path]").innerText(), paths.demo);
+  assert.match(await page.locator("[data-test=clone-fetch]").innerText(), /Dernier fetch · jamais/);   // a clone made by `git clone` has no FETCH_HEAD: the page says so
+  assert.equal(await page.locator("[data-test=clone-branch]").count(), 2);
+  assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Branches\s*2/);
+  await page.locator("[data-test=clone-repository]").selectOption("api");   // the other repository: its clone, its own path
+  await page.waitForFunction((path) => document.querySelector("[data-test=clone-path]")?.textContent === path, paths.api);
+  assert.match(page.url(), /repository=api/);
+  assert.equal(await page.locator("[data-test=clone-branch]").count(), 1);
+});
+
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
   const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
