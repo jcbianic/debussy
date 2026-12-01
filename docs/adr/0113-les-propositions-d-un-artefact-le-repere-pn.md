@@ -1,7 +1,7 @@
 # ADR 0113 — Les propositions d'un artefact : le repère `[Pn]`
 
 **Statut** : proposé (2026-12-01), carte 289 de l'instance medicis, « valider ou invalider une proposition dans un artefact md ». Construit
-au ticket T3a de la carte. Le suivi d'une proposition d'une version à l'autre (T3b) aura son propre amendement.
+au ticket T3a de la carte. Le suivi d'une proposition d'une version à l'autre (T3b) est fait par `card/proposals.py`, au-dessus de ce repère.
 
 ## Le problème
 
@@ -43,6 +43,5 @@ repère, n'invente pas de type de marque et ne donne pas de verdict de carte (AD
 
 ## Conséquences
 
-- L'identité d'un repère tient au type et au nom du fichier : un fichier renommé repartira à zéro quand T3b suivra les propositions d'une version
-  à l'autre.
+- L'identité d'un repère tient au type et au nom du fichier : un fichier renommé repartira à zéro dans le suivi d'une version à l'autre (`card/proposals.py`).
 - L'interface du module Artefact exporte `ProposalView` (le compte de `INTERFACE` monte d'un nom).

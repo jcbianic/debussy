@@ -1,10 +1,11 @@
 // The proposals of a markdown text (`[Pn]` bullets, ADR 0113) as the page draws them, without Vue or Nuxt: each proposal with the mark the deposit holds on
 // its line and the one waiting in the card's buffer, and the count the head of the text says. The brick decides what a proposal is and which mark settles it;
 // here only what waits in the buffer is merged. Tested by `pnpm test`.
+import type { Schemas } from "~/utils/gateway.gen";
 import type { CardFeedbackItem } from "./cardFeedback.ts";
 
-type Mark = "conform" | "adjust";
-type Proposal = { id: string; line: number; text: string; mark?: Mark | null; version?: number; was?: Mark | null; note?: string };
+type Proposal = Schemas["ProposalView"];
+type Mark = NonNullable<Proposal["mark"]>;
 type Waiting = Pick<CardFeedbackItem, "artifact" | "line" | "mark"> & { index: number };
 
 /** A proposal, the mark the deposit holds on it (`mark`), the one waiting in the buffer (`pending`, at its place `queued`), and whether either settles it. `version`: where a kept mark comes from; `was`, `note`: what a reworded proposal had; `rejudge`: it is to be judged again. */
