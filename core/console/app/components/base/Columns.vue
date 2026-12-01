@@ -8,8 +8,8 @@
 // to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
 // the sub-cards of a split stand together in a halo above the column's own cards (`CardColumn.groups`, BaseSplitGroup), the parent card
 // first in a meta tile when she is there, else her ghost; a state whose sub-cards are in a halo (`grouped`) points up to it. The halo never folds: its sub-cards follow their mother's order, which her band's button flips (`foldSplit`).
-// A card's tile draws its faces with `tileFaces`: its handler as the agent `agents` gives for it (by the id its activity names), then the agents at work on
-// it, with the page's words of presence (`presence`); an agent off the team is linked to its session. A click on a face emits `agent`. A deposit's pill leads where `depositTo` says.
+// A card's tile draws its faces with `tileFaces`: its handler as the agent `agents` gives for it (by the id its activity names), then every other participant (at work or at rest),
+// with the page's words of presence (`presence`); an agent off the team is linked to its session. A click on a face emits `agent`. A deposit's pill leads where `depositTo` says.
 import type { CardColumn, PlacedCard, TileAgent, TileFaces, TileFolds, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 import type { AskReply } from "../../utils/receipt";

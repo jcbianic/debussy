@@ -342,7 +342,7 @@
       },
       "agentTalk": "Talk to {name}",
       "agentTalkState": "Talk to {name} ({state})",
-      "agentsAtWork": "Agents at work",
+      "agentsAtWork": "Agents on the card",
       "more": "+{n}",
       "moreTitle": "Also at work: {names}",
       "depositOpen": "Open {label}, {n} file | Open {label}, {n} files",

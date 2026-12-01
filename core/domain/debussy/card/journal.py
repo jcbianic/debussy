@@ -83,6 +83,7 @@ from debussy.card.model import (
     job_since,
     number,
     owner,
+    participants,
     running,
     stop_told,
 )
@@ -1348,6 +1349,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         handler_agent=read.agent if handler is not None else "",
         active=active,
         at_work=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in agents_at_work(played, read.agent)],
+        participants=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in participants(played, read.agent)],
         cost_usd=round(read.cost, 6),
         deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
         progress=read.said.text if read.said is not None else "",

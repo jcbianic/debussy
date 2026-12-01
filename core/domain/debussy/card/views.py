@@ -747,6 +747,7 @@ class CardActivity(View):
     handler_agent: str = ""  # the agent that plays it (its id, as the board's team says it); empty: none
     active: int = 0
     at_work: list[AgentAtWork] = []  # the agents at work on it now besides its handler, the first to come first; empty: none
+    participants: list[AgentAtWork] = []  # every agent that took part besides its handler, at work or finished, the first to come first; `at_work` says who works
     cost_usd: float = 0.0
     deposited: list[DepositCount] = []
     progress: str = ""

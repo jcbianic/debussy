@@ -5,7 +5,7 @@ import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
 import { columnsNeed, splitFolded, tileFolded, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns } from "./tile.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", brief_files: [], learns: "", learns_name: "", asked_from: "", asked_from_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", director: "", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
@@ -169,7 +169,7 @@ const TEAM: Record<string, TileAgent> = Object.fromEntries(["ravel", "satie", "v
 const WORDS = { working: "au travail", quiet: "silencieux" };
 const atWork = (...agents: string[]) => agents.map((agent) => ({ agent, agent_name: agent, session: `s-${agent}` }));
 const sessionTo = (id: string) => `/sessions/${id}`;
-const faces = (activity: Partial<PlacedActivity>, team = TEAM, words = WORDS) => tileFaces({ ...QUIET, ...activity }, team, words, sessionTo);
+const faces = (activity: Partial<PlacedActivity>, team = TEAM, words = WORDS) => tileFaces({ ...QUIET, participants: activity.at_work ?? [], ...activity }, team, words, sessionTo);
 
 test("the handler comes first, then the agents at work in the brick's order", () => {
   const f = faces({ handler_agent: "ravel", active: 1, at_work: atWork("verdi", "satie") });
@@ -191,6 +191,14 @@ test("an agent of the team is drawn from the team, at work; one off the team by 
   const f = faces({ at_work: [{ agent: "satie", agent_name: "satie", session: "s1" }, { agent: "zz", agent_name: "Zoé", session: "s2" }] });
   assert.deepEqual(f.others[0], { ...TEAM.satie, state: "au travail", presence: "working" });
   assert.deepEqual(f.others[1], { id: "zz", name: "Zoé", has_face: false, state: "", to: "/sessions/s2" });
+});
+
+test("every participant is drawn, those who finished quiet, those at work at work, the handler first, three faces at most", () => {
+  const all = atWork("satie", "verdi", "bach");
+  const f = faces({ handler_agent: "ravel", active: 1, at_work: atWork("verdi"), participants: all });
+  assert.deepEqual(f.others.map((x) => [x.id, x.presence, x.state]), [["satie", "quiet", "silencieux"], ["verdi", "working", "au travail"]]);
+  assert.deepEqual(f.more.map((x) => [x.id, x.presence]), [["bach", "quiet"]]);
+  assert.deepEqual(faces({ participants: all }).others.map((x) => x.presence), ["quiet", "quiet", "quiet"]);   // all finished: none at work
 });
 
 test("a handler with no session at work is quiet, in the reader's words", () => {
