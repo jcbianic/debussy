@@ -5,7 +5,7 @@ import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
 
 /** What the brick said, and once the release lens was read (`withReleases`) the tags it knows, oldest first (`release_tags`: absent while none was read). */
-export type BoardDelivered = Schemas["BoardDelivered"] & { release_tags?: string[] };
+export type BoardDelivered = Omit<Schemas["BoardDelivered"], "cards"> & { cards: DeliveredCard[]; release_tags?: string[] };
 /** A delivered card, and its release when the lens was read: a tag, `unreleased` (merged, no tag yet) or `none` (no merged pull request). */
 export type DeliveredCard = Schemas["BoardDelivered"]["cards"][number] & { release?: string };
 export type BoardReleases = Schemas["BoardReleases"];
