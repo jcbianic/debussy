@@ -1,7 +1,7 @@
 // Compiles a .vue file for a presenter's test the way Nuxt would: with Vue's own compiler, and with Nuxt's auto-imports (Vue, the
 // utils, the components) read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console (Nuxt UI, NuxtLink)
 // is taken from stubs.mjs. Vue itself, wherever it is imported from, first imports window.mjs: it reads `document` as it loads.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,6 +20,23 @@ function generated(file) {
  * selection and listens on `document`, as a presenter such as base/Viewer.vue does; `useReading` only watches the page with an IntersectionObserver, as Outline.vue and the card's ChangeDiff.vue do). A presenter's test
  * gets them as Nuxt would auto-import them, from the composables' maps. */
 export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "emitConsoleEvent", "useSidebarClaim", "useNav", "trackCardTextSelection", "useReading"]);
+
+/** A region (`<Name>Region.vue`, ADR 0104 D3) acts: besides the pure ones it may call the composables of its layer and of the shell, which Nuxt auto-imports into it
+ * (`layer-calls` keeps it from another layer's). A file outside layers/ and app/ (a test fixture) has the composables kept beside it, in `composables/`. */
+const isRegion = (filename) => /Region\.vue$/.test(filename);
+function regionComposables(filename, { composables }) {
+  const own = /\/layers\/(\w+)\/app\//.exec(filename)?.[1];
+  const names = new Map();
+  for (const [name, href] of composables) {
+    const src = fileURLToPath(href);
+    if (src.startsWith(`${ROOT}/app/composables/`) || (own && src.startsWith(`${ROOT}/layers/${own}/app/composables/`))) names.set(name, href);
+  }
+  if (!own && !filename.startsWith(`${ROOT}/app/`)) {
+    const dir = resolvePath(dirname(filename), "composables");
+    try { for (const f of readdirSync(dir)) if (/^use\w+\.ts$/.test(f)) names.set(f.slice(0, -3), pathToFileURL(resolvePath(dir, f)).href); } catch { /* none beside it */ }
+  }
+  return names;
+}
 
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
@@ -53,7 +70,7 @@ async function autoImports() {
 }
 
 /** The imports Nuxt would add to this component: each name it uses and does not declare. */
-function imports(source, filename, { values, composables, components, stubs, nuxt, compileScript, parse }) {
+function imports(source, filename, { values, composables, components, stubs, nuxt, compileScript, parse }, acting = new Map()) {
   const { descriptor } = parse(source, { filename });
   const declared = compileScript(descriptor, { id: filename }).bindings ?? {};
   const template = descriptor.template?.content ?? "";
@@ -62,6 +79,7 @@ function imports(source, filename, { values, composables, components, stubs, nux
   for (const word of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
     if (word in declared) continue;
     if (nuxt.has(word)) named.set(url("test/nuxt.ts"), [...(named.get(url("test/nuxt.ts")) ?? []), word]);   // `useRoute`, as a presenter may read the address
+    else if (acting.has(word)) lines.push(`import { ${word} } from "${acting.get(word)}";`);   // a region's: its layer's, and the shell's
     else if (PURE_COMPOSABLES.has(word) && composables.has(word)) lines.push(`import { ${word} } from "${composables.get(word)}";`);
     else if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
     else if (/^[A-Z]/.test(word) && new RegExp(`<${word}[\\s/>]`).test(template)) {
@@ -78,7 +96,7 @@ function compile(raw, filename, maps) {
   const { compileScript, parse } = maps;
   const source = parse(raw, { filename }).descriptor.scriptSetup ? raw : `<script setup lang="ts"></script>\n${raw}`;
   const at = parse(source, { filename }).descriptor.scriptSetup.loc.start.offset;
-  const withImports = `${source.slice(0, at)}\n${imports(source, filename, maps)}\n${source.slice(at)}`;
+  const withImports = `${source.slice(0, at)}\n${imports(source, filename, maps, isRegion(filename) ? regionComposables(filename, maps) : undefined)}\n${source.slice(at)}`;
   const { content } = compileScript(parse(withImports, { filename }).descriptor, { id: filename, inlineTemplate: true });
   return stripTypeScriptTypes(content);
 }
