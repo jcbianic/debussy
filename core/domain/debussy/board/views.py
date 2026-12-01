@@ -433,7 +433,7 @@ class BoardView(View):
             start="",
             states=[],
             columns=[],
-            issues=[IssueGroupView.of(g) for g in groups],
+            issues=[issue_group_view(g) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
