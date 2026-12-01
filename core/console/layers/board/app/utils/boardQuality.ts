@@ -98,6 +98,8 @@ function chart(d: Drawn, tongue: Tongue) {
     range: d.range,
     note: d.note,
     unit: d.unit === "%" ? "%" : "",
+    from: `#${d.points[0]!.card}`,
+    to: `#${d.points[d.points.length - 1]!.card}`,
     start: d.points[0]!.at,
     end: d.points[d.points.length - 1]!.at,
     min,

@@ -29,6 +29,7 @@ test("a level of the repository takes the scale of its data: 49 000 to 49 400 cl
   assert.equal(c!.band, null);
   assert.deepEqual([c!.label, c!.last, c!.gap], ["Lignes de source", "49 400", "+400"]);
   assert.equal(c!.series[0]!.pieces[0]![0]!.label, "#1 · 49 000");
+  assert.deepEqual([c!.from, c!.to], ["#1", "#10"]);   // what the gap tooltip names: cards, not stamps
 });
 
 test("a tracked figure has its band, kept a quarter of the height at least: the farthest value rests at the edge, its exact figure in its label and in the table", () => {

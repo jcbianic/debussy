@@ -24,7 +24,7 @@ const hot = computed(() => (props.trend ? boardQualityHot(props.trend, tongue.va
     </div>
     <p v-if="!series.length && !hot.spots.length" class="board-none" data-test="quality-none">{{ t('board.quality.empty') }}</p>
     <div v-for="s in series" :key="s.key" class="board-quality" data-test="quality-series">
-      <p class="board-quality__head"><span>{{ s.label }}</span><b class="num">{{ s.last }}</b><small class="num" :title="t('board.quality.gap', { from: s.start, to: s.end })">{{ s.gap }}</small></p>
+      <p class="board-quality__head"><span>{{ s.label }}</span><b class="num">{{ s.last }}</b><small class="num" :title="t('board.quality.gap', { from: s.from, to: s.to })">{{ s.gap }}</small></p>
       <p v-if="s.suite || s.range || s.note" class="board-quality__note"><span v-if="s.suite">{{ s.suite }}</span><span v-if="s.range">{{ s.range }}</span><span v-if="s.note">{{ s.note }}</span></p>
       <BaseLineChart :start="s.start" :end="s.end" :series="s.series" :unit="s.unit" :label="s.label" :min="s.min" :max="s.max" :grid="s.grid" :band="s.band" @pick="emit('pick', $event)" />
     </div>
