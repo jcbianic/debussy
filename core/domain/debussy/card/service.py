@@ -2406,9 +2406,10 @@ class Cards:
         (`_receipts`), which reads the agents and the sessions."""
         with self._lock:
             owners = [d.owner(c.id) for c in found]
-            titles, measured = self._journals.last(owners, j.TITLED), self._journals.last(owners, ("measured",))  # each in one read
+            targets = cycles.cards.targets
+            titles = self._journals.last(owners, j.TITLED)
+            measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}  # one read for every card; a board that tracks no figure reads none
         now = self._clock()
-        targets = cycles.cards.targets
         asking = {w.id for c in found for w in _for_the_director(read.asked[c.id])}
         names = self._names(  # the requesters' and the authors of the questions: one read
             [*(c.requester for c in found), *(e.actor for c in found for e in read.weighed[d.owner(c.id)] if e.id in asking)]
