@@ -8,6 +8,7 @@ const FR_TONGUE = tongueOf("fr");
 const point = (card: number, values: Record<string, number>) => ({ card, at: "2026-11-1" + card, commit: "abc" + card, values });
 const trend = (over: Partial<BoardQuality> = {}): BoardQuality => ({ board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null, usual: [], range_min: 8, ...over });
 
+const bare = (u: Pick<Schemas["UsualView"], "name" | "side" | "low" | "high">): Schemas["UsualView"] => ({ suite: "", range: null, points: [], ...u });
 const tracked = (more: Partial<Schemas["UsualView"]> = {}): Schemas["UsualView"] => ({ name: "coverage", side: "low", low: null, high: null, suite: "fast", range: null, points: [], ...more });
 const upoint = (card: number, value: number, counted = true) => ({ card, at: `2026-11-${10 + card}T10:00:00Z`, value, counted });
 const rng = (low: number | null, high: number | null, n: number) => ({ low, high, n });
@@ -90,17 +91,17 @@ const FR_LABELS = ["Coût", "Délai", "Séjour", "Lignes nettes", "Gros fichiers
 const EN_LABELS = ["Cost", "Lead time", "Stay", "Net lines", "Large files that grow", "Hot spots touched", "Patch coverage", "Tests added", "Complex functions", "Declared debts", "Structure moves"];
 
 test("each of the eleven names has its label, in French and in English", () => {
-  const t = trend({ usual: NAMES.map((name) => ({ name, side: "both" as const, low: null, high: null })) });
+  const t = trend({ usual: NAMES.map((name) => bare({ name, side: "both", low: null, high: null })) });
   assert.deepEqual(boardQualityUsual(t, FR_TONGUE).map((u) => u.label), FR_LABELS);
   assert.deepEqual(boardQualityUsual(t, tongueOf("en")).map((u) => u.label), EN_LABELS);
 });
 
 test("a tracked figure says its side and its targets, the percent on the coverage alone, nothing without a target", () => {
   const t = trend({ usual: [
-    { name: "coverage", side: "low", low: 80, high: null },
-    { name: "debts", side: "high", low: null, high: 5 },
-    { name: "coverage", side: "both", low: 80, high: 95 },
-    { name: "tests", side: "both", low: null, high: null },
+    bare({ name: "coverage", side: "low", low: 80, high: null }),
+    bare({ name: "debts", side: "high", low: null, high: 5 }),
+    bare({ name: "coverage", side: "both", low: 80, high: 95 }),
+    bare({ name: "tests", side: "both", low: null, high: null }),
   ] });
   assert.deepEqual(boardQualityUsual(t, FR_TONGUE).map((u) => [u.side, u.targets]), [["côté bas", "≥ 80 %"], ["côté haut", "≤ 5"], ["les deux côtés", "80 – 95 %"], ["les deux côtés", ""]]);
   assert.equal(boardQualityUsual(t, tongueOf("en"))[0]!.side, "low side");
