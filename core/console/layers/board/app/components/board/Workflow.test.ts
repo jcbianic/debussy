@@ -62,7 +62,7 @@ test("a draft that does not read says why over the last drawing; with none, ther
 });
 
 test("the selection says what it takes and leads to its place in the text", async () => {
-  const { find, emitted, set } = await mount(WorkflowFacts, { flow, selected: "" });
+  const { find, emitted, set } = await mount(WorkflowFacts, { flow, selected: "", type: "", director });
   assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Cliquez un état/);
   await set({ selected: "b" });
   assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Pour y entrer, le handler : un artefact « X »/);
@@ -182,4 +182,18 @@ test("the band above the drawing lights through the page, and the legend under i
   find("[data-test=board-who] [data-agent=farrenc]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.light, [["farrenc"]]);
   assert.equal(find("[data-test=board-flow-legend]")!.getAttribute("aria-hidden"), "true");
+});
+
+test("the facts of a state say who steps in, level by level, with a way to each agent's page, and never the bare word « Vous »", async () => {
+  const { find, findAll } = await mount(WorkflowFacts, { flow: cast, selected: "plan", type: "work", director: { name: "Jean", face: "/api/director/avatar" } });
+  const rows = findAll("[data-test=board-flow-who] li").map((li) => (li.className === "who-list__sep" ? li.textContent!.trim() : [...li.children].map((c) => c.textContent!.trim()).filter(Boolean).join(" ")));
+  assert.deepEqual(rows, ["Vous « Verdict de cadrage »", "FARRENC recrue", "par son type", "BACH handler · work", "sur tout le board", "BEETHOVEN Board Steward · veille"]);
+  assert.equal(find("[data-test=board-flow-who] a")!.getAttribute("href"), "/agents/farrenc");
+  const again = await mount(WorkflowFacts, { flow: cast, selected: "implement", type: "work", director });
+  assert.match(again.find("[data-test=board-flow-who] li")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
+});
+
+test("a state nobody is declared on says so, and still shows its type's handler", async () => {
+  const { find } = await mount(WorkflowFacts, { flow: { ...cast, states: cast.states.map((s) => ({ ...s, recruits: [], entry: [] })) }, selected: "plan", type: "", director });
+  assert.match(find("[data-test=board-flow-who]")!.textContent!, /Personne n'est déclaré sur cet état/);
 });

@@ -190,3 +190,17 @@ test("a handler that waits for its place is said waiting, with the card's link k
   assert.equal(find("[data-test=evolution-card-link]")!.getAttribute("href"), "/cards/214");
   assert.equal(find("[data-test=board-talk]"), null);
 });
+
+test("docked, the conversation is a column of the page: no panel over it, the same head and chat, closed by its cross", async () => {
+  const { find, emitted } = await mount(Steward, { ...base, steward, docked: true });
+  assert.equal(find("[data-slideover]"), null);
+  assert.ok(find("aside.board-talk--docked [data-test=board-talk-start]"));
+  assert.equal(find("aside.board-talk--docked [data-test=board-steward-page]")!.getAttribute("href"), "/observability/sessions/s1");
+  find("aside.board-talk--docked [data-test=talk-head-close]")?.dispatchEvent(new Event("click"));
+  assert.deepEqual(emitted["update:open"], [[false]]);
+});
+
+test("docked and closed, nothing is drawn; not docked, it is the panel as before", async () => {
+  assert.equal((await mount(Steward, { ...base, steward, docked: true, open: false })).find("aside.board-talk--docked"), null);
+  assert.ok((await mount(Steward, { ...base, steward, docked: false })).find("[data-slideover]"));
+});

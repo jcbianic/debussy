@@ -19,7 +19,7 @@ type Evolution = {
 const props = defineProps<{
   board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number };
   chat: Chat | null; now: number; busy: boolean; failure: string; persona: Persona | null; retitleFailure: string; narrow: boolean;
-  evolution?: Evolution;
+  evolution?: Evolution; docked?: boolean;   // `docked`: a column of the page beside its content, no panel over it
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const message = defineModel<string>("message", { required: true });
@@ -42,8 +42,8 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="t('board.steward.dialog', { name: board.name })" :ui="{ content: 'board-talk' }">
-    <template #content="{ close }">
+  <BoardStewardFrame v-model:open="open" :title="t('board.steward.dialog', { name: board.name })" :docked="!!docked">
+    <template #default="{ close }">
       <SessionTalkHead :head="head" :persona="who" :agent-to="who ? agentPath(who.id) : ''" :session-to="steward && !fresh ? sessionPath(steward) : ''" :busy="busy" :retitle-failure="retitleFailure" @retitle="$emit('retitle', $event)" @dismiss="close">
         <template #mark><UIcon name="i-lucide-crown" class="icon-s talk-head__crown" /></template>
         <template v-if="steward && !fresh" #session>
@@ -96,5 +96,5 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
       </div>
       </div>
     </template>
-  </USlideover>
+  </BoardStewardFrame>
 </template>
