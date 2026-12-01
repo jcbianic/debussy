@@ -5038,12 +5038,26 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   }
   await hydrated();
   const costs = page.locator("[data-test=agent-costs]");
-  await costs.getByText("Coût moyen").first().waitFor();   // a session's cost, from the brick
+  await costs.locator("[data-test=agent-cost-figures]").waitFor();   // the three figures, from the brick
+  assert.equal(await costs.locator("[data-test=agent-cost-figures] > *").count(), 3);
+  const points = costs.locator("[data-test=agent-cost-chart] .line-chart__point");
+  await points.first().waitFor();   // a point a session
+  assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \$\d+\.\d\d$/);   // hovering says the date and the exact cost
+  assert.equal(await costs.locator("[data-test=agent-costs-detail]").getAttribute("data-open"), null);   // the detail is folded
+  await costs.locator("[data-test=agent-costs-detail] .fold__head").click();
   await page.locator("[data-test=agent-delegations] [data-test=agent-delegated]", { hasText: "writer" }).waitFor();   // who it delegated to
+  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  for (const dark of [false, true]) {   // read in light and in dark
+    await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+    assert.ok(await points.first().isVisible(), `the points are drawn (dark: ${dark})`);
+  }
   await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
   await page.waitForURL(/window=7/);
-  await costs.getByText("Coût moyen").first().waitFor();   // read again over the other window
-  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  await costs.locator("[data-test=agent-cost-figures]").waitFor();   // read again over the other window
+  await points.first().click();   // a click opens the session
+  await page.waitForURL(/\/observability\/sessions\/[^/]+$/);
+  await page.goBack();
+  await hydrated();
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.click("[data-test=card-tab-timeline]");
   const split = page.locator("[data-test=card-cost]");
