@@ -214,6 +214,7 @@
     },
     "state": {
       "meta": "{n} cards, in the state's order.",
+      "out": "{n} card out of range | {n} cards out of range",
       "none": "No card in this state.",
       "noGateway": "The gateway does not answer."
     },

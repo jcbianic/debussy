@@ -214,6 +214,7 @@
     },
     "state": {
       "meta": "{n} cartes, dans l'ordre de l'état.",
+      "out": "{n} carte hors plage | {n} cartes hors plage",
       "none": "Aucune carte dans cet état.",
       "noGateway": "La passerelle ne répond pas."
     },
