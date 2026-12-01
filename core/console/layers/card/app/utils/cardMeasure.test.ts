@@ -33,7 +33,7 @@ test("a measure written before the suite was kept says its reference and its sui
 
 type Row = CardMeasure["rows"][number];
 const METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
-const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", ...r });
+const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, ...r });
 const full = (over: Partial<Record<Row["metric"], Partial<Row>>> = {}): CardMeasure => measure({ rows: METRICS.map((k) => row(k, over[k])) });
 
 test("the eight modules come in the fixed order, each with its icon and its name", () => {
