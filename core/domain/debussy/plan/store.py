@@ -83,6 +83,14 @@ class PlanStore:
             (f.title, f.destination, f.horizon, f.seq, f.id),
         )
 
+    def blocks(self) -> list[tuple[int, int]]:
+        """Every dependency, `(intake, blocker)`."""
+        return [(r["intake"], r["blocker"]) for r in self._db.execute("SELECT intake, blocker FROM plan_blocks ORDER BY intake, blocker")]
+
+    def set_blockers(self, n: int, blockers: list[int]) -> None:
+        self._db.execute("DELETE FROM plan_blocks WHERE intake = ?", (n,))
+        self._db.executemany("INSERT INTO plan_blocks (intake, blocker) VALUES (?, ?)", [(n, b) for b in blockers])
+
     def next_feature_seq(self) -> int:
         return int(self._db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM plan_features").fetchone()[0])
 

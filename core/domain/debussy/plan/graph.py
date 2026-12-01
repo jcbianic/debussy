@@ -46,3 +46,12 @@ def cyclic(edges: Iterable[tuple[int, int]], merged: dict[int, int]) -> bool:
                 path.add(nxt)
                 stack.append((nxt, iter(out.get(nxt, []))))
     return False
+
+
+def blockers_of(edges: Iterable[tuple[int, int]], merged: dict[int, int]) -> dict[int, set[int]]:
+    """Who blocks each survivor: the blockers of every intake that stands for it, themselves read as survivors. Never itself."""
+    by: dict[int, set[int]] = {}
+    for a, b in standing(edges, merged):
+        if a != b:
+            by.setdefault(a, set()).add(b)
+    return by

@@ -4,7 +4,7 @@ An intake is an idea (or, later, an issue) taken into the plan before any card i
 *unclear*, *ready* (needs a board, a type and a brief), *dropped* (needs a reason) and *merged* (into another intake, never itself, a
 dropped one or a merged one). Everything else about it is computed, never kept.
 
-A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`, `attached`). None of them names a
+A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`, `attached`, `blocked`). None of them names a
 card, so that undoing a decision never undoes an arming: the type says it. Applying one gives the intake it makes, or a refusal; the
 `PlanChange` that undoes it is `restoring(before)`."""
 
@@ -88,7 +88,7 @@ class PlanChange(View):
 
     model_config = ConfigDict(frozen=True)
 
-    kind: Literal["triaged", "dropped", "merged", "placed", "attached"]
+    kind: Literal["triaged", "dropped", "merged", "placed", "attached", "blocked"]
     triage: str = ""
     board: str | None = None
     type: str | None = None
@@ -99,6 +99,7 @@ class PlanChange(View):
     horizon: str = ""
     after: str = ""  # the key of the intake (or feature) it follows in its horizon, `` the first place
     feature: str = ""  # the key of the feature it is attached to, `` none
+    by: tuple[str, ...] = ()  # the keys of the intakes that block it: all of them, a decision replaces the set
 
     @classmethod
     def triaged(cls, triage: str, *, board: str | None = None, type: str | None = None, brief: str | None = None) -> PlanChange:
@@ -120,6 +121,11 @@ class PlanChange(View):
     def attached(cls, feature: str, *, horizon: str = "", after: str = "") -> PlanChange:
         """Attached to `feature`, whose horizon it takes (its own is dropped); `feature` empty, detached, and it is put in `horizon` after `after`."""
         return cls(kind="attached", feature=feature, horizon=horizon, after=after)
+
+    @classmethod
+    def blocked_by(cls, *keys: str) -> PlanChange:
+        """Blocked by exactly these intakes (none: blocked by nothing): the set is replaced, so the change that undoes it is the same kind."""
+        return cls(kind="blocked", by=tuple(keys))
 
 
 def restoring(i: Intake) -> PlanChange:
@@ -147,7 +153,7 @@ def applied(i: Intake, change: PlanChange, peers: dict[int, Intake]) -> Intake:
         return replace(i, triage="dropped", reason=reason, done_by=change.done_by, merged_into=None)
     if change.kind == "merged":
         return _merged(i, number(change.into), peers)
-    return i  # `placed` and `attached` move the order and the container, which are the service's: it holds every intake of the horizon
+    return i  # `placed`, `attached` and `blocked` move the order, the container and the graph, which are the service's: it holds every intake of the horizon
 
 
 def _triaged(i: Intake, change: PlanChange) -> Intake:
