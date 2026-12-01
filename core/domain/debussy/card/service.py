@@ -3727,9 +3727,17 @@ class Cards:
             jobs=jobs,
             end=c.archived_at or self._clock(),
             live=c.archived_at is None,
+            lead_end=self._lead_end(c, cycles),
         )
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
+
+    @staticmethod
+    def _lead_end(c: CardEntry, cycles: Cycles | None) -> str | None:
+        """Where the delay of `c` stops, as `_figures` reads it: at its success, none when it failed, else the end of the timeline
+        (the empty instant)."""
+        outcome = cycles.cards.outcome(c.state) if cycles else ""
+        return None if outcome == "failure" else (c.state_at if outcome else "")
 
     def _add(self, new: bi.Newborn, caller: Caller) -> CardView:
         """`new` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one: the tail

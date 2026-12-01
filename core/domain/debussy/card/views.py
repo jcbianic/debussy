@@ -1777,6 +1777,17 @@ class TimeSplit(View):
         return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system)
 
 
+class TimeLead(TimeSplit):
+    """The time of a card's delay, from its birth to its success (to now while it goes on): the five parts, and the delay they add up to
+    (`total_s`), the one total a screen shows."""
+
+    total_s: int = 0
+
+    @classmethod
+    def lead(cls, x: tl.Split) -> TimeLead:
+        return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system, total_s=x.total)
+
+
 class TimelineRow(View):
     """What happened in a phase of a card's timeline: a line of its journal (`kind`, `text` and the label of a kind its type declares,
     who signed it), a run of one of its sessions (`kind` "run": the session, the run's number, its status), or a Director's wait (`kind`
@@ -1859,7 +1870,7 @@ class TimelineFriction(View):
 
 class Timeline(View):
     """A card's journal told as time (`timeline`): from its first line to its end (now while it goes on, `live`; else when it was
-    archived), its time in five parts, what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
+    archived), its time in five parts, its delay in the same parts (`lead`: to its success, not to its end), what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
     not), its friction, and its phases, one per state it went through, in order."""
 
     card: int
@@ -1868,6 +1879,7 @@ class Timeline(View):
     live: bool
     total_s: int
     split: TimeSplit
+    lead: TimeLead | None = None  # the delay, from its birth to its success (to now under way); none when it failed
     cost_usd: float = 0.0
     waiting_s: int = 0
     friction: list[TimelineFriction] = []
@@ -1886,6 +1898,7 @@ class Timeline(View):
             live=t.live,
             total_s=t.split.total,
             split=TimeSplit.of(t.split),
+            lead=TimeLead.lead(t.lead) if t.lead else None,
             cost_usd=t.cost,
             waiting_s=t.waiting,
             friction=[TimelineFriction(kind=k, count=n) for k, n in t.friction.items()],
