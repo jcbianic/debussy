@@ -68,3 +68,13 @@ test("two clicks on confirm send one arming", async () => {
   assert.equal(gateway.to("POST /api/plan/intakes/3/arm").length, 1);
   await unmount();
 });
+
+test("an arming refused when it opens is told in a toast and does not open", async () => {
+  serve();
+  gateway.on("GET /api/plan/intakes/3/arming", () => { throw gateway.failure(409, "seule une entrée prête s'arme", "NOT_READY"); });
+  const { result, unmount } = await mountComposable(() => usePlanIntake());
+  assert.equal(await result.open("intake:3"), false);
+  assert.equal(result.arming.value, "");
+  assert.match(nuxt.toasts.at(-1)!.title, /prête/);
+  await unmount();
+});

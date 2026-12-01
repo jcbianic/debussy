@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
+import { usePlanIntake } from "./usePlanIntake.ts";
 import { usePlanTriage } from "./usePlanTriage.ts";
 
 startEach(import.meta.url);
@@ -186,5 +187,22 @@ test("when GitHub fails, the failure is kept and the ideas are still there", asy
   await settle();
   assert.equal(result.issuesFailure.value, "gh auth login");
   assert.deepEqual(result.intakes.value.map((i) => i.title), ["A"]);
+  await unmount();
+});
+
+test("z does not undo an arming, and an armed intake is not a target of a merge", async () => {
+  const live = serve([idea(1, "A")]);
+  const armed = idea(5, "Armée", { triage: "ready", card: 12, progress: { card: 12, phase: "working", state: "framing", column: "", word: "", sub_done: 0, sub_failed: 0, sub_total: 0 } });
+  const free = idea(6, "Libre", { triage: "ready" });
+  gateway.on("GET /api/plan", () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, triage: live, columns: [{ key: "live", live: true, tiles: [{ kind: "intake", intake: armed }] }, { key: "", tiles: [{ kind: "intake", intake: free }] }] }));
+  gateway.on("GET /api/plan/intakes/6/arming", { key: "intake:6", board: "b1", board_name: "Debussy", capacity: 0, running: 0, queued: 0, full: false, paused: false });
+  gateway.on("POST /api/plan/intakes/6/arm", { id: 13, title: "Libre", board: "b1" });
+  const { result, unmount } = await mountComposable(() => ({ triage: usePlanTriage(), intake: usePlanIntake() }));
+  await result.triage.ready;
+  assert.deepEqual(result.triage.targets.value.map((i) => i.title), ["Libre"]);
+  await result.intake.open("intake:6");
+  await result.intake.confirm();
+  await result.triage.undo();
+  assert.equal(gateway.to("POST /api/plan/changes").length, 0);   // the undo found nothing to undo: an arming is no decision of the plan
   await unmount();
 });

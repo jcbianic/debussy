@@ -53,3 +53,7 @@ export const planTriageWord = (triage: string): MessageKey | null => TRIAGE_WORD
 
 /** The motive picked to drop an intake, and what was added to it. */
 export interface PlanMotive { id: string; note: string }
+
+const PHASE_WORDS: Record<string, MessageKey> = { working: tk("plan.phase.working"), finished: tk("plan.phase.finished"), failed: tk("plan.phase.failed"), archived: tk("plan.phase.archived") };
+/** The word of what an armed intake reads of its card (working, finished, failed, archived); the phase itself when the plan has one this console does not know. */
+export const planPhaseWord = (phase: string): MessageKey | null => PHASE_WORDS[phase] ?? null;

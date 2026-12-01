@@ -4,7 +4,7 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { PlanView } from "./plan.ts";
 
-const WORDS: Record<string, MessageKey> = { now: tk("plan.road.horizons.now"), next: tk("plan.road.horizons.next"), later: tk("plan.road.horizons.later") };
+const WORDS: Record<string, MessageKey> = { now: tk("plan.road.horizons.now"), next: tk("plan.road.horizons.next"), later: tk("plan.road.horizons.later"), live: tk("plan.road.horizons.live") };
 
 /** An horizon as the reader's language names it: the three the plan starts with from the catalogue, any other by its key, none as « Sans horizon ». */
 export const planHorizonWord = ({ label }: Tongue, key: string): string => (key === "" ? label(tk("plan.road.none")) : WORDS[key] ? label(WORDS[key]!) : key);
