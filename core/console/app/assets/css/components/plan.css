@@ -62,3 +62,25 @@
 @media (max-width: 899px) {
   .plan-triage__layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Issues: those the boards' groups offer, above the sorting, one row each with its button. */
+.plan-issues { display: grid; gap: 8px; margin: 0 0 20px; min-width: 0; }
+.plan-issues .plan-list__group { margin-bottom: 0; }
+.plan-issues__list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.plan-issue { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--sk-line); border-radius: 10px; background: var(--sk-surface); }
+.plan-issue__title { font-weight: 500; overflow-wrap: anywhere; }
+.plan-issue__ref { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
+
+/* The road: a column per horizon (the one for what has none last), a tile per intake, a column that is a drop target. */
+.plan-road { display: grid; gap: 12px; min-width: 0; }
+.plan-road__hint { margin: 0; color: var(--sk-ink3); font-size: 13px; }
+.plan-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); overflow-x: auto; }
+.plan-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 160px; padding: 0 12px 14px; border-left: 1px solid var(--sk-line); }
+.plan-column:first-child { border-left: 0; }
+.plan-column__head { display: flex; align-items: center; gap: 8px; margin: 0 -12px 2px; padding: 12px 14px 10px; border-bottom: 1px solid var(--sk-line); background: var(--sk-raised); font-size: 14px; font-weight: 600; }
+.plan-column__head span { color: var(--sk-ink3); font-size: 12px; font-weight: 400; }
+.plan-column[data-horizon=""] .plan-column__head { color: var(--sk-ink2); }
+.plan-tile { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: 10px; background: var(--sk-raised); cursor: grab; }
+.plan-tile__title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-tile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--sk-ink3); font-size: 12px; }
+.plan-tile__horizon { justify-self: start; font-size: 12px; }
