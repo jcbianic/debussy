@@ -1308,7 +1308,8 @@ class _Reader:
             if not isinstance(found[name], dict):
                 raise self.bad(at, f'une table est attendue : {name} = {{ side = "low" }}')
             e = found[name]
-            self.keys(e, at, {"side", "low", "high"})
+            if unknown := sorted(set(e) - {"side", "low", "high"}):
+                raise self.bad(f"{at}.{unknown[0]}", "clé inconnue (connues : high, low, side)")
             side = e.get("side")
             if side not in SIDES:
                 raise self.bad(f"{at}.side", f"le côté surveillé, requis : {' ou '.join(f'"{s}"' for s in SIDES)}, pas {side!r}")
