@@ -2884,7 +2884,7 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
     const palette = page.locator("[data-test=palette]");
     await palette.waitFor();
     await page.keyboard.type("Livraison");
-    await palette.getByText("Aller à Livraison").first().waitFor();
+    await palette.locator("[role=option]", { hasText: "Livraison" }).first().waitFor();   // « Aller à » heads the group of destinations
     await page.keyboard.press("Enter");
     await page.waitForURL(new RegExp(`/boards/${X}$`));
     await page.goto(`${BASE}/`);
