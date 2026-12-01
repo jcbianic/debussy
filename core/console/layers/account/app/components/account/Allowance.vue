@@ -12,6 +12,7 @@ const tongue = useTongue();
 const { zone } = useFormat();
 const PERMISSION = "see_org_inference_usage";   // the one Mistral's usage needs, said as Mistral names it
 const shown = computed(() => allowanceOf(props.quota));
+const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, Date.now(), zone, tongue) : ""));   // said beside a window only
 </script>
 
 <template>
@@ -24,7 +25,7 @@ const shown = computed(() => allowanceOf(props.quota));
         <p v-if="quotaBeyond(w, tongue)" class="account-quota__beyond" data-test="quota-beyond">{{ quotaBeyond(w, tongue) }}</p>
       </li>
     </ul>
-    <BaseNotice v-if="quota && quotaClosed(quota, Date.now(), zone, tongue)" tone="bad" icon="i-lucide-clock">{{ quotaClosed(quota, Date.now(), zone, tongue) }}</BaseNotice>
+    <BaseNotice v-if="closed" tone="bad" icon="i-lucide-clock">{{ closed }}</BaseNotice>
     <p v-if="shown === 'billed'" class="account-quota__none" data-test="quota-billed"><UIcon name="i-lucide-receipt-text" class="icon-m" />{{ t("account.allowance.billed") }}</p>
     <template v-if="shown === 'denied'">
       <BaseNotice icon="i-lucide-eye-off" data-test="quota-denied">{{ t("account.allowance.denied") }}</BaseNotice>
