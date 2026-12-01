@@ -16,6 +16,7 @@ function serve(raw: ReturnType<typeof idea>[]) {
   const live = [...raw];
   gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "", tiles: live.map((intake) => ({ kind: "intake", intake })) }], triage: live }));
   gateway.on("GET /api/boards", BOARDS);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "" });
   gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => { live.splice(live.findIndex((i) => i.key === (call.body as { key: string }).key), 1); return { key: "x", before: { kind: "triaged", triage: "raw" }, after: {} }; });
   return live;
 }
@@ -85,5 +86,38 @@ test("a refusal of the plan is told, and the intake stays", async () => {
   (find("[data-test=plan-rank]") as HTMLButtonElement).click();
   await settle();
   assert.match(find("[data-test=plan-failure]")!.textContent ?? "", /un board, un type et un brief/);
+  assert.equal(findAll("[data-test=plan-intake]").length, 1);
+});
+
+const gh = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "Un corps", url: "", board: "b1", group: "backlog", card: null });
+
+test("the issues the groups offer are listed apart from the ideas, and taking one brings it in front as an intake", async () => {
+  const live = serve([idea(1, "Une idée")]);
+  let offered = [gh(12, "Le tableau")];
+  gateway.on("GET /api/plan/issues", () => ({ issues: offered, failure: "" }));
+  gateway.on("POST /api/plan/issues", () => { offered = []; live.push({ ...idea(2, "Le tableau"), source: "issue:acme/produit#12" }); return live[1]; });
+  const { find, findAll } = await region();
+  const row = find("[data-test=plan-issue]")!;
+  assert.match(row.textContent ?? "", /Le tableau/);
+  assert.match(row.textContent ?? "", /#12/);
+  (find("[data-test=plan-issue-take]") as HTMLButtonElement).click();
+  await settle();
+  assert.equal(findAll("[data-test=plan-issue]").length, 0);
+  assert.match(find("[data-test=plan-focus]")!.textContent ?? "", /Le tableau/);
+});
+
+test("asking again reads the issues on GitHub anew", async () => {
+  serve([idea(1, "Une idée")]);
+  const { find } = await region();
+  (find("[data-test=plan-issues-reread]") as HTMLButtonElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/plan/issues").map((c) => (c.query as { fresh: boolean }).fresh), [false, true]);
+});
+
+test("when GitHub is down, a banner says why and the ideas are still sorted", async () => {
+  serve([idea(1, "Une idée")]);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "gh auth login" });
+  const { find, findAll } = await region();
+  assert.match(find("[data-test=plan-issues-failure]")!.textContent ?? "", /gh auth login/);
   assert.equal(findAll("[data-test=plan-intake]").length, 1);
 });
