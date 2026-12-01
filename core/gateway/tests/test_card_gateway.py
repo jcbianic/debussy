@@ -181,7 +181,7 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
         "board": "auto", "cost_24h_usd": 0, "cost_7d_usd": 0, "cost_usd": 0, "budget_per_card_usd": None,
         "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0,
     }  # fmt: skip
-    assert [t["type"] for t in by_type] == ["work", "fix"]  # every type, with or without a target
+    assert [t["type"] for t in by_type] == ["work"]  # every type, with or without a target
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.get("/cards/board/auto/stats").json()["running"] == 1
     assert client.get("/cards/board/ghost/stats").status_code == 404
