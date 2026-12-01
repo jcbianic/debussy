@@ -39,6 +39,35 @@ places = 1
 """
 
 
+ARMING = """
+[board]
+name = "Armement"
+
+[[types]]
+id = "feature"
+
+[[types]]
+id = "armement"
+handler = "arming-agent"
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[routines]]
+id = "arm"
+every = "1h"
+type = "armement"
+title = "Armer une issue"
+[routines.when]
+empty = true
+quota = "ok"
+"""
+
+
 def at(minute, hour=10):
     return f"2026-11-10T{hour:02d}:{minute:02d}:00Z"
 
@@ -296,3 +325,59 @@ def test_a_routine_switched_off_before_the_migration_still_is(tmp_path):
     ]
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "card_off" in tables and "card_routine_off" not in tables
+
+
+@pytest.fixture
+def arming(world):
+    world.define("arm", ARMING)
+    world.at = at(0)
+    return world
+
+
+def arm_state(w):
+    return next(r for r in w.boards.routines("arm").routines if r.routine.id == "arm")
+
+
+def feature(w):
+    return w.cards.create(NewCard(title="Une issue armée", board="arm", type="feature")).id
+
+
+@pytest.mark.parametrize("how", ["rest", "aside"])
+def test_a_routine_that_asks_an_empty_board_waits_while_one_card_lives_on_it(arming, how):
+    card = feature(arming)  # at `todo`: no handler, so it holds no place, as a card that waits for a verdict
+    if how == "aside":
+        arming.cards.set(str(card), Change.aside())
+    arming.at = at(0, hour=11)
+    assert opened(arming) == []
+    s = arm_state(arming)
+    assert (s.held, s.why) == ("nonempty", "le board compte 1 carte ni finie ni archivée")
+
+
+def test_the_empty_board_is_asked_before_the_quota_and_says_how_many_cards_live(arming):
+    feature(arming)
+    feature(arming)
+    arming.quota = "bad"
+    s = arm_state(arming)
+    assert (s.held, s.why) == ("nonempty", "le board compte 2 cartes ni finies ni archivées")
+
+
+def test_a_routine_that_asks_an_empty_board_opens_its_card_once_every_card_is_done_or_archived(arming):
+    done, gone = feature(arming), feature(arming)
+    arming.cards.set(str(done), Change.to_state("done"))
+    arming.cards.set(str(gone), Change.archived())
+    (card,) = opened(arming)
+    c = arming.cards.get(str(card))
+    assert (c.card.type, c.card.routine) == ("armement", "arm")
+    assert c.journal[0].actor == "engine:routine"
+
+
+def test_a_routine_that_asks_an_empty_board_is_quiet_while_its_card_or_the_card_it_armed_lives(arming):
+    (first,) = opened(arming)
+    arming.at = at(0, hour=12)
+    assert opened(arming) == [] and arm_state(arming).held == "running"  # its own card lives on the board: it is not empty
+    armed = feature(arming)  # stands for the card the agent armed: the condition reads the cards, not where they come from
+    arming.cards.set(str(first), Change.to_state("done"))
+    arming.at = at(0, hour=14)
+    assert opened(arming) == [] and arm_state(arming).held == "nonempty"
+    arming.cards.set(str(armed), Change.to_state("done"))
+    assert len(opened(arming)) == 1

@@ -72,7 +72,6 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 
 from debussy.agent import (
     AgentPost,
@@ -123,6 +122,7 @@ from debussy.board.views import (
     Recruitable,
     Removal,
     RepositoryClone,
+    RoutineHeld,
     Routines,
     RoutineState,
     RoutineView,
@@ -880,8 +880,8 @@ class Boards:
 
     def _routine(self, board: str, r: RoutineView) -> RoutineState:
         """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
-        would ask: the switch, the pause, its card in flight, its interval, the quota, the places. The quota, which is read outside the
-        ledger, is asked last, and only if nothing else holds the routine. What its cards say is Card's to read (`Cards.routined`)."""
+        would ask: the switch, the pause, its card in flight, its interval, the board not empty (if it asks it empty: its own card counts),
+        the quota, the places. The quota, which is read outside the ledger, is asked after what the ledger says, and only if nothing else holds the routine. What its cards say is Card's to read (`Cards.routined`)."""
         cards = self._cards().routined(board)
         with self._lock:
             off = r.id in self._store.routines_off(board)
@@ -901,6 +901,11 @@ class Boards:
             held, why = "running", f"la carte {last.card} de cette routine travaille encore"
         elif due > self._clock():
             held, why = "waiting", f"prochaine à {due}"
+        elif r.empty and cards.live:
+            held, why = (
+                "nonempty",
+                f"le board compte {cards.live} {'carte ni finie ni archivée' if cards.live == 1 else 'cartes ni finies ni archivées'}",
+            )
         elif r.quota and not self._quota(r.quota):
             held, why = "quota", f"le quota dépasse « {r.quota} »"
         elif r.places and spare is not None and spare < r.places:

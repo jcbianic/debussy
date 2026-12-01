@@ -285,7 +285,9 @@ class RoutineView(View):
 
 def routine_view(r: definition.Routine) -> RoutineView:
     """A routine the board's file declares, as it crosses the interface."""
-    return RoutineView(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places, empty=r.empty)
+    return RoutineView(
+        id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places, empty=r.empty
+    )
 
 
 def issue_group_view(g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
