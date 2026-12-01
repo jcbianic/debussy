@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planAfter, planHorizonWord } from "./planRoad.ts";
+import { planAfter, planColumnWord, planHorizonWord } from "./planRoad.ts";
 import { planFeaturePath, planFeatures, planTileKey, type PlanTile } from "./plan.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
@@ -36,4 +36,11 @@ test("a tile's key is its feature's or its intake's, the features are read from 
   assert.deepEqual([feature(1), tile("intake:1")].map(planTileKey), ["feature:1", "intake:1"]);
   assert.deepEqual(planFeatures({ columns: [{ key: "now", live: false, tiles: [feature(1)] }, { key: "", live: false, tiles: [tile("intake:1"), feature(2)] }] } as never).map((f) => f.key), ["feature:1", "feature:2"]);
   assert.equal(planFeaturePath("feature:7"), "/plan/features/7");
+});
+
+test("on the axis of releases a column is named by its release, the live one and the one for what has none by the catalogue", () => {
+  const fr = tongueOf("fr");
+  const releases = [{ key: "release:1", name: "1.0" }];
+  assert.deepEqual(["live", "release:1", "release:2", ""].map((k) => planColumnWord(fr, "release", k, releases)), ["En cours", "1.0", "release:2", "Sans release"]);
+  assert.equal(planColumnWord(fr, "horizon", "now", releases), "Maintenant");
 });

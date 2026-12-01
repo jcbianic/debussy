@@ -123,3 +123,30 @@ test("a feature dropped on a column asks to place it there, after the last featu
   findAll("[data-test=plan-column]")[0]!.dispatchEvent(dropped);
   assert.deepEqual(emitted.place, [["feature:2", "now", "feature:1"]]);
 });
+
+const byRelease = [live(), { key: "release:1", tiles: [feature(1, "A"), tile(1, "Libre")] }, { key: "", tiles: [feature(2, "B")] }];
+const releases = [{ key: "release:1", name: "1.0" }];
+
+test("on the axis of releases the columns are the releases by name, then « Sans release », and a tile offers no horizon to choose", async () => {
+  const { findAll } = await mount(Grid, { columns: byRelease, releases, axis: "release" });
+  assert.deepEqual(findAll("[data-test=plan-column-head]").map((h) => h.firstChild?.textContent), ["En cours", "1.0", "Sans release"]);
+  assert.equal(findAll("[data-test=plan-tile-horizon]").length, 0);
+});
+
+test("a feature dropped on a release column asks to file it there, and on « Sans release » to take it out", async () => {
+  const { findAll, emitted } = await mount(Grid, { columns: byRelease, releases, axis: "release" });
+  const drop = (key: string) => { const e = new Event("drop", { bubbles: true, cancelable: true }); Object.assign(e, { dataTransfer: { getData: () => key } }); return e; };
+  findAll("[data-test=plan-column]")[1]!.dispatchEvent(drop("feature:2"));
+  findAll("[data-test=plan-column]")[2]!.dispatchEvent(drop("feature:1"));
+  assert.deepEqual(emitted.file, [["feature:2", "release:1"], ["feature:1", ""]]);
+  assert.equal(emitted.place, undefined);
+});
+
+test("an intake dropped on a release column is not filed: only a feature has a release", async () => {
+  const { findAll, emitted } = await mount(Grid, { columns: byRelease, releases, axis: "release" });
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(e, { dataTransfer: { getData: () => "intake:1" } });
+  findAll("[data-test=plan-column]")[1]!.dispatchEvent(e);
+  assert.equal(emitted.file, undefined);
+  assert.equal(emitted.place, undefined);
+});

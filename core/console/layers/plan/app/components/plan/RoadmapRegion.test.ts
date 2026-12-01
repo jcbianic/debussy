@@ -116,3 +116,20 @@ test("dragging a feature to another horizon sends its placement, and what it hol
   assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "feature:1", change: { kind: "placed", horizon: "now", after: "" } });
   assert.equal(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-feature]").length, 1);
 });
+
+test("the road offers its axes of columns as links, and a feature dropped on a release is filed there, with its undo", async () => {
+  const cut = { columns: "release", rows: "none", scope: "all" };
+  const feature = { kind: "feature", feature: { key: "feature:1", title: "Planifier", destination: "", horizon: "", release: "", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } } };
+  gateway.on("GET /api/plan", () => ({ cut, problem: "", triage: [], releases: [{ key: "release:1", name: "1.0", date: "", horizon: "", state: "open", features: [], delivered_at: "", delivered_by: "", delivered_by_name: "", progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } }], columns: [{ key: "live", live: true, tiles: [] }, { key: "release:1", tiles: [] }, { key: "", tiles: [feature] }] }));
+  gateway.on("GET /api/director", () => ({ director: true, login: "", asks: "key", instance: "", language: "fr" }));
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => ({ key: "feature:1", before: { kind: "filed", release: "", horizon: "", after: "" }, after: (call.body as { change: unknown }).change }));
+  const { findAll } = await mount(RoadmapRegion, { cut });
+  await settle();
+  assert.deepEqual(findAll("[data-test=plan-column]").map((c) => c.querySelector("[data-test=plan-column-head]")!.firstChild?.textContent), ["En cours", "1.0", "Sans release"]);
+  assert.equal(findAll("[data-test=plan-axis]").length, 2);
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(e, { dataTransfer: { getData: () => "feature:1" } });
+  findAll("[data-test=plan-column]")[1]!.dispatchEvent(e);
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "feature:1", change: { kind: "filed", release: "release:1" } });
+});

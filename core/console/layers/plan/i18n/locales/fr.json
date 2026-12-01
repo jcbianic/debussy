@@ -112,7 +112,15 @@
       },
       "noFeature": "Sans feature",
       "noBoard": "Sans board",
-      "group": "Regrouper"
+      "group": "Regrouper",
+      "columns": {
+        "horizon": "Horizon",
+        "release": "Release"
+      },
+      "noRelease": "Sans release",
+      "filed": "Feature rangée dans « {release} ».",
+      "unfiled": "Feature sortie de sa release.",
+      "columnsLabel": "Colonnes"
     },
     "arm": {
       "action": "Armer",
