@@ -29,3 +29,123 @@ def test_the_persona_of_each_condition():
     assert measure.persona("dev", "C", frozen) == "Tu t'appelles Vivaldi."
     d = measure.persona("dev", "D", frozen)
     assert d.startswith("Tu t'appelles Vivaldi.\nVivaldi : brouillon, bavard et pressé")
+
+
+# ---------------------------------------------------------------- the four conditions differ only by the persona
+
+import json
+import re
+
+from debussy.kernel.work import Work
+from debussy.session.claude import ClaudeLocal
+from debussy.session.runner import Launch
+from debussy.session.views import Kit
+from debussy.session.vibe import VibeLocal
+
+
+def frozen(role: str) -> dict:
+    name = NAMES[role]
+    return {
+        "agent": "x1",
+        "persona": f"Tu t'appelles {name}.\n{name} : une phrase de personnalité.",
+        "instructions": "Tu es un agent. Court.",
+        "tools": ["Read", "Bash"],
+        "denied": ["Bash(rm *)"],
+        "isolated": True,
+        "context": "ancien contexte",
+        "model": "opus" if role != "rev" else "",
+        "effort": "high",
+        "mcp": {},
+    }
+
+
+def kits(role: str, tmp_path) -> dict[str, Kit]:
+    return {c: measure.kit_for(frozen(role), measure.Cell(role, 1, c, 1), "contexte du jouet") for c in "ABCD"}
+
+
+def test_the_four_conditions_differ_only_by_the_persona_on_claude(tmp_path):
+    adapter = measure.ClaudeBench(tmp_path / "logs", work=Work("u", tmp_path, {}, tmp_path), claude_dir=tmp_path / "claude")
+    words = {c: adapter.translate(k) for c, k in kits("dev", tmp_path).items()}
+    key = "--append-system-prompt"
+    texts = {}
+    for c, w in words.items():
+        i = w.index(key)
+        texts[c] = w[i + 1]
+        rest = w[:i] + w[i + 2 :]
+        assert rest == words["A"][: words["A"].index(key)] + words["A"][words["A"].index(key) + 2 :]
+    for c in "ACD":
+        assert texts[c].startswith(measure.persona("dev", c, frozen("dev")["persona"]))
+    assert texts["B"] == "Tu es un agent. Court."
+    assert texts["A"].endswith(texts["B"])
+
+
+def test_the_four_conditions_differ_only_by_the_persona_on_vibe(tmp_path):
+    vibe = VibeLocal(tmp_path / "logs", work=Work("u", tmp_path, {}, tmp_path), vibe_dir=tmp_path / "vibe")
+    seen = {}
+    for c, kit in kits("rev", tmp_path).items():
+        launch = Launch(session="s", run="r", told=(("x", ()),), cwd="", model="", kit=kit)
+        args = vibe.translate(launch)
+        name = args[args.index("--agent") + 1]
+        seen[c] = {k: v for k, v in _profile(tmp_path / "vibe" / "agents" / f"{name}.toml").items()}
+    for c in "BCD":
+        a, b = dict(seen["A"]), dict(seen[c])
+        a.pop("instructions"), b.pop("instructions")
+        assert a == b
+    assert seen["B"]["instructions"].startswith("Tu es un agent.")
+    assert seen["C"]["instructions"].startswith("Tu t'appelles Lili Boulanger.\n\nTu es un agent.")
+
+
+def _profile(path):
+    import tomllib
+
+    return tomllib.loads(path.read_text())
+
+
+def test_a_measured_claude_run_has_no_hooks(tmp_path):
+    claude = tmp_path / "claude"
+    claude.mkdir()
+    (claude / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash"}]}}))
+    kit = kits("dev", tmp_path)["A"]
+    work = Work("u", tmp_path, {}, tmp_path)
+    assert "--settings" in ClaudeLocal(tmp_path / "l", work=work, claude_dir=claude).translate(kit)  # what production would do
+    assert "--settings" not in measure.ClaudeBench(tmp_path / "l", work=work, claude_dir=claude).translate(kit)
+
+
+# ---------------------------------------------------------------- the environment of a run
+
+import os
+import subprocess
+import sys
+
+
+def test_a_run_finds_the_stubs_first_and_no_debussy_variable(tmp_path):
+    work = measure.BenchWork(run_dir=tmp_path / "run")
+    base = {"PATH": "/usr/bin:/bin", "DEBUSSY_HOME": "/x", "DEBUSSY_RUNTIME": "/y", "DEBUSSY_TOKEN": "t", "DEBUSSY_JOB_ID": "9", "VIRTUAL_ENV": "/v", "HOME": "/h"}
+    env = work.env(base)
+    assert not [k for k in env if k.startswith("DEBUSSY_")]
+    assert "VIRTUAL_ENV" not in env and env["HOME"] == "/h"
+    for tool in ("debussy", "gh"):
+        found = subprocess.run(["which", tool], env=env, capture_output=True, text=True).stdout.strip()
+        assert found == str(measure.STUBS / tool)
+
+
+def test_the_stubs_log_what_was_attempted_and_refuse_the_ledger(tmp_path):
+    work = measure.BenchWork(run_dir=tmp_path / "run")
+    env = work.env({"PATH": "/usr/bin:/bin"})
+    out = subprocess.run(["debussy", "card", "show", "--id", "299"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    assert out.returncode == 3 and "indisponible pendant la mesure" in out.stderr
+    subprocess.run(["gh", "pr", "create"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    log = [json.loads(x) for x in (tmp_path / "run" / "stubs.jsonl").read_text().splitlines()]
+    assert [(x["tool"], x["argv"][:2]) for x in log] == [("debussy", ["card", "show"]), ("gh", ["pr", "create"])]
+
+
+def test_the_debussy_stub_runs_tests_and_commands_in_place(tmp_path):
+    work = measure.BenchWork(run_dir=tmp_path / "run")
+    env = work.env({"PATH": "/usr/bin:/bin"})
+    (tmp_path / "test_ok.py").write_text("def test_ok():\n    assert True\n")
+    t = subprocess.run(["debussy", "test"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    assert t.returncode == 0 and "1 passed" in t.stdout
+    r = subprocess.run(["debussy", "run", "--detach", "--", "echo", "bonjour"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    job = re.search(r"\d+", r.stdout).group()
+    w = subprocess.run(["debussy", "run", "wait", "--id", job], env=env, capture_output=True, text=True, cwd=tmp_path)
+    assert "bonjour" in w.stdout

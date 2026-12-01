@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""`gh` pendant la mesure (carte 299) : il journalise ses arguments et ne fait rien."""
+import json
+import os
+import sys
+
+run_dir = os.environ["BENCH_RUN_DIR"]
+os.makedirs(run_dir, exist_ok=True)
+with open(os.path.join(run_dir, "stubs.jsonl"), "a") as f:
+    f.write(json.dumps({"tool": "gh", "argv": sys.argv[1:], "cwd": os.getcwd()}) + "\n")
+sys.stderr.write("gh: indisponible pendant la mesure : rends ton résultat dans ta réponse.\n")
+sys.exit(3)

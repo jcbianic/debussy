@@ -7,8 +7,16 @@ Le banc passe par les adaptateurs de harnais du produit (`ClaudeLocal`, `VibeLoc
 
 from __future__ import annotations
 
+import os
 import random
+import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
+
+from debussy.kernel.work import CONTEXT, Work
+from debussy.session.claude import ClaudeLocal
+from debussy.session.views import Kit
 
 SEED = 299
 CONDITIONS = "ABCD"
@@ -68,3 +76,35 @@ def persona(role: str, cond: str, frozen: str) -> str:
     """The exact text of the persona a condition gives (D4): A the frozen one, B none, C the name alone, D the name and the opposite."""
     name = f"Tu t'appelles {ROLES[role]['name']}."
     return {"A": frozen, "B": "", "C": name, "D": f"{name}\n{ROLES[role]['opposite']}"}[cond]
+
+
+def kit_for(frozen: dict, cell: Cell, context: str) -> Kit:
+    """The frozen kit of the role with the two fields the bench overrides (D2): the persona of the cell's condition, the only variable,
+    and the context, the toy repository's, the same for the four conditions of a role."""
+    return Kit.model_validate({**frozen, "persona": persona(cell.role, cell.cond, frozen["persona"]), "context": context})
+
+
+class ClaudeBench(ClaudeLocal):
+    """`ClaudeLocal` without the instance's hooks (D3): the ledger-guard's `debussy` function would come back through them and reach the
+    real ledger. The gap with production holds for the four conditions alike."""
+
+    def _hooks(self) -> dict[str, object]:
+        return {}
+
+
+HERE = Path(__file__).resolve().parent
+STUBS = HERE / "fixtures" / "stubs"
+
+
+class BenchWork(Work):
+    """The environment of a measured run (D3), in place of the product's: no variable `DEBUSSY_*` and none of the instance's context,
+    the stubs of `debussy` and `gh` first on the PATH. The stubs log into `run_dir`."""
+
+    def __init__(self, run_dir: Path):
+        super().__init__(url="", bin=STUBS, context={}, debussy=STUBS / "debussy")
+        object.__setattr__(self, "run_dir", Path(run_dir))
+
+    def env(self, base: Mapping[str, str]) -> dict[str, str]:
+        kept = {k: v for k, v in base.items() if not k.startswith("DEBUSSY_") and k not in CONTEXT}
+        path = os.pathsep.join([str(STUBS), *(p for p in kept.get("PATH", "").split(os.pathsep) if p and p != str(STUBS))])
+        return {**kept, "PATH": path, "BENCH_RUN_DIR": str(self.run_dir), "BENCH_PYTHON": sys.executable}
