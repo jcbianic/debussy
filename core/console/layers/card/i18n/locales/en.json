@@ -989,7 +989,6 @@
       "tidy": "Tidy the one dealt with | Tidy those dealt with",
       "decisionOn": "on {piece} v{n} · your decision",
       "talkAwaits": "awaits your answer",
-      "handler": "Handler's message",
       "handlerSaid": "wrote",
       "tryPrototype": "to try",
       "talkWith": "The handler",
