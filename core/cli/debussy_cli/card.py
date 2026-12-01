@@ -170,6 +170,7 @@ from debussy.cycle import DIRECTOR_WORDS, GateView
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.text import duration
 from debussy.queue import inside_a_job
+from debussy.session import SessionView
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 from debussy_cli.run import follow
@@ -707,6 +708,10 @@ def upstream_word(b: CloneBranch) -> str:
     return "upstream gone" if b.gone else f"{b.unpushed} to push" if b.unpushed else b.upstream or "no upstream"
 
 
+def shown(s: SessionView) -> str:
+    return s.label or s.name
+
+
 def worktree_glyph(w: CloneWorktree | None) -> str:
     """● and the files modified, ✓ clean, ⚠ a conflict or an operation under way, ⊘ the folder is gone, ? git did not answer there."""
     if w is None:
@@ -741,6 +746,7 @@ def clone_lines(t: CloneTree) -> list[str]:
             lines.append(
                 f"  {'*' if b.current else ' '} {b.name}  ↑{b.ahead} ↓{b.behind}  {upstream_word(b)}  {b.commit} {b.committed_at}  {b.subject}"
                 + (f"  {worktree_glyph(b.state)}" if b.state is not None else "")
+                + (f"  #{b.card} {' '.join(shown(x) for x in b.sessions)}".rstrip() if b.card else "")
             )
         if n := sum(x.side == side for x in t.others):
             lines.append(f"  + {n} others")

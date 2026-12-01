@@ -1104,6 +1104,7 @@
       "others": "Other branches",
       "none": "No branch.",
       "current": "Branch at the clone's root",
+      "card": "Card {n}: {title}",
       "ahead": "{n} commits ahead of the trunk",
       "behind": "{n} commits behind the trunk",
       "unpushed": "{n} unpushed commits",

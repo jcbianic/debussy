@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cloneLayout } from "./cardCloneLayout.ts";
 import type { CloneBranch, CloneTree } from "./cardClone.ts";
 
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 1, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 1, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], ...extra });
 const work = (name: string, extra: Partial<CloneBranch> = {}) => branch(name, { side: "work", worktree: `/w/${name}`, ...extra });
 const tree = (branches: CloneBranch[], others: CloneBranch[] = []): CloneTree => ({ board: "b", state: "read", trunk: "next", head: "25b9a7d", branches, others, detached: [], at_work: branches.filter((b) => b.side === "work").length, at_rest: branches.filter((b) => b.side === "rest").length, root: null }) as unknown as CloneTree;
 const lane = (l: ReturnType<typeof cloneLayout>, name: string) => l.lanes.find((x) => x.branch.name === name)!;
@@ -61,6 +61,12 @@ test("no leaf overlaps the previous one of its side", () => {
 test("a worktree makes its leaf taller", () => {
   const l = cloneLayout(tree([work("a", { behind: 1 }), branch("b", { behind: 1 })]), false, 1000);
   assert.ok(lane(l, "a").leafHeight > lane(l, "b").leafHeight);
+});
+
+test("a card makes its leaf taller, and no leaf overlaps with it", () => {
+  const l = cloneLayout(tree([work("a", { behind: 1, card: 7 }), work("c", { behind: 1 }), branch("b", { behind: 1 })]), false, 1000);
+  assert.ok(lane(l, "a").leafHeight > lane(l, "c").leafHeight);
+  assert.ok(lane(l, "c").leafTop >= lane(l, "a").leafTop + lane(l, "a").leafHeight);
 });
 
 test("narrow keeps the same topology and fits 375 px", () => {

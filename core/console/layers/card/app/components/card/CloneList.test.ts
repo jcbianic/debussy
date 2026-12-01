@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { CloneBranch } from "../../utils/cardClone.ts";
 import CloneList from "./CloneList.vue";
 
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "Corrige le tronc", committed_at: "2026-11-30T10:00:00Z", ahead: 1, behind: 2, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "Corrige le tronc", committed_at: "2026-11-30T10:00:00Z", ahead: 1, behind: 2, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], ...extra });
 
 test("each branch is a row with its distance to the trunk, its upstream and its last commit, in the brick's order", async () => {
   const { findAll } = await mount(CloneList, { label: "Branches", now: Date.parse("2026-12-01T12:00:00Z"), branches: [branch("zeta", { side: "work", ahead: 3, behind: 0 }), branch("alpha")] });

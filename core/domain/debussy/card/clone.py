@@ -64,9 +64,7 @@ def _ranked(seen: Sequence[CloneBranch], tied: Mapping[str, Tied]) -> tuple[list
     """The drawn branches in the order of the drawing, and the others. `seen` is newest first, and a sort that is stable keeps it inside
     each group; the branch of a finished card is never drawn: it is one of the others, first."""
     done = [b for b in seen if b.card and not tied[b.name].open]
-    live = sorted(
-        (b for b in seen if b not in done), key=lambda b: (not b.current, not (b.card and tied[b.name].open), not b.worktree)
-    )
+    live = sorted((b for b in seen if b not in done), key=lambda b: (not b.current, not (b.card and tied[b.name].open), not b.worktree))
     return live[:LIMIT], live[LIMIT:] + done
 
 

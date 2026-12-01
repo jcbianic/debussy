@@ -13,7 +13,12 @@ const tongue = useTongue();
 const layout = computed(() => cloneLayout(props.tree, props.narrow, props.width));
 const lead = (side: "work" | "rest", x: number, y: number) => (side === "work" ? `M${x - 8} ${y} H${layout.value.lRight + 4}` : `M${x + 8} ${y} H${layout.value.rLeft - 4}`);
 const worktree = (b: CloneBranch) => (b.state ? cloneWorktree(b.state, tongue.value) : null);
-const laneKind = (b: CloneBranch) => (b.state?.missing ? "lost" : b.side);
+/** The colour of a lane: lost when its worktree is gone, bright when a session runs on it, amber when they are all held, else its side's. */
+const laneKind = (b: CloneBranch) =>
+  b.state?.missing ? "lost" : b.sessions.some((s) => s.status !== "held") ? "live" : b.sessions.length ? "held" : b.side;
+const key = (e: KeyboardEvent, name: string) => {
+  if (e.target === e.currentTarget) emit("select", name);
+};
 const rootState = computed(() => (props.tree.root ? cloneWorktree(props.tree.root, tongue.value) : null));
 /** The distances and the upstream of a branch, as the leaf says them: ↑ ahead, ↓ behind, then ⊘ deleted, ◌ none or ⇡ not pushed. */
 const inds = (b: CloneBranch) => {
@@ -85,9 +90,9 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
         <span class="clone-tag"><UIcon name="i-lucide-folder" class="icon-s" />{{ t("card.clone.tree.root") }}<template v-if="rootState"> <span :data-tone="rootState.tone" :title="rootState.text">{{ rootState.glyph }}</span></template></span>
       </span>
     </div>
-    <button v-for="l in layout.lanes" :key="l.branch.name" type="button" class="clone-leaf" :class="`clone-leaf--${l.side}`" :data-selected="selected === l.branch.name || undefined"
+    <div v-for="l in layout.lanes" :key="l.branch.name" role="group" tabindex="0" class="clone-leaf" :class="`clone-leaf--${l.side}`" :aria-label="l.branch.name" :data-selected="selected === l.branch.name || undefined"
       :style="{ top: `${l.leafTop}px`, width: `${layout.leafWidth[l.side]}px`, ...(l.side === 'work' ? { left: `${layout.lRight - layout.leafWidth.work}px` } : { left: `${layout.rLeft}px` }) }"
-      data-test="clone-leaf" @click="emit('select', l.branch.name)">
+      data-test="clone-leaf" @click="emit('select', l.branch.name)" @keydown.enter="key($event, l.branch.name)">
       <span class="clone-leaf__line">
         <UIcon v-if="l.branch.current" name="i-lucide-house" class="icon-s" :title="t('card.clone.current')" />
         <code class="clone-leaf__name" :title="l.branch.name">{{ l.branch.name }}</code>
@@ -101,7 +106,11 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
           <span :title="worktree(l.branch)?.text">{{ worktree(l.branch)?.glyph }}</span><code :title="l.branch.worktree">{{ shortPath(l.branch.worktree) }}</code>
         </span>
       </span>
-    </button>
+      <span v-if="l.branch.card" class="clone-leaf__line clone-leaf__line--work" data-test="clone-leaf-card">
+        <NuxtLink :to="cardPath({ id: l.branch.card })" class="clone-pill" :title="t('card.clone.card', { n: l.branch.card, title: l.branch.card_title })" data-test="clone-card" @click.stop>#{{ l.branch.card }}</NuxtLink>
+        <SessionLink v-for="s in l.branch.sessions" :key="s.id" :session="s" class="clone-pill clone-pill--session" :data-held="s.status === 'held' || undefined" data-test="clone-session" @click.stop />
+      </span>
+    </div>
     <template v-for="f in [layout.foot.work, layout.foot.rest]" :key="f?.side">
       <div v-if="f" class="clone-leaf clone-leaf--foot" :class="`clone-leaf--${f.side}`"
         :style="{ top: `${f.leafTop}px`, width: `${layout.leafWidth[f.side]}px`, left: `${f.side === 'work' ? layout.lRight - layout.leafWidth.work : layout.rLeft}px` }" :data-test="`clone-foot-${f.side}`">

@@ -256,8 +256,13 @@ def test_a_branch_ahead_of_nothing_the_card_reads_is_read_through_reach_never_th
     app = Path(two.clone("act").path)
     branches(app, ["feature-x"])
     card(two, "feature-x")
-    seen = []
+    asked = []
     real = two.sessions.list
-    two.sessions.list = lambda *a, **k: seen.append(1) or real(*a, **k)
+
+    def watched(*a, **k):
+        asked.append(1)
+        return real(*a, **k)
+
+    two.sessions.list = watched
     two.cards.clone("act")
-    assert seen == []
+    assert asked == []

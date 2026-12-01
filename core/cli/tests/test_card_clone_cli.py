@@ -83,3 +83,23 @@ def test_an_unknown_board_or_repository_exits_1_and_no_board_is_invalid(world, c
     assert cli("card", "clone", "--board", "nowhere").exit_code == 1
     assert cli("card", "clone", "--board", "act", "--repository", "nope").exit_code == 1
     assert cli("card", "clone").exit_code == 2
+
+
+def test_a_branch_says_its_card_and_its_live_sessions(world, cli):
+    from debussy.card import Branch, NewCard
+
+    a_clone(world)
+    world.define("act", ACT.replace('id = "idea"', 'id = "idea"\nhandler = "card-handler"'))
+    n = world.cards.create(NewCard(title="Faire quiet", board="act")).id
+    world.cards.write(str(n), Branch(head="quiet", repository="app"))
+    handler = world.cards.get(str(n)).handler
+    line = next(x for x in cli("card", "clone", "--board", "act").output.splitlines() if "quiet" in x)
+    assert line.endswith(f"  #{n} {handler.label or handler.name}")
+    t = json.loads(cli("card", "clone", "--board", "act", "--json").output)
+    [quiet] = [b for b in t["branches"] if b["name"] == "quiet"]
+    assert (quiet["side"], quiet["card"], quiet["card_title"], [s["id"] for s in quiet["sessions"]]) == (
+        "work",
+        n,
+        "Faire quiet",
+        [handler.id],
+    )

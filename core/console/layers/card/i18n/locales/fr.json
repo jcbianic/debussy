@@ -1104,6 +1104,7 @@
       "others": "Autres branches",
       "none": "Aucune branche.",
       "current": "Branche de la racine du clone",
+      "card": "Carte {n} : {title}",
       "ahead": "{n} commits d'avance sur le tronc",
       "behind": "{n} commits de retard sur le tronc",
       "unpushed": "{n} commits non poussés",

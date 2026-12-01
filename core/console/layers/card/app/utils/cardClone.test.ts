@@ -5,7 +5,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
 const NOW = Date.parse("2026-12-01T12:00:00Z");
-const branch = (name: string, worktree = ""): CloneBranch => ({ name, side: worktree ? "work" : "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 0, behind: 0, upstream: "", gone: false, unpushed: 0, worktree, state: null });
+const branch = (name: string, worktree = ""): CloneBranch => ({ name, side: worktree ? "work" : "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 0, behind: 0, upstream: "", gone: false, unpushed: 0, worktree, state: null, card: 0, card_title: "", pull_url: "", sessions: [] });
 const tree = (state: CloneTree["state"], extra: Partial<CloneTree> = {}) => ({ board: "b", state, branches: [], others: [], detached: [], at_work: 0, at_rest: 0, ...extra }) as CloneTree;
 
 test("a state with nothing to draw has its notice, and a read one has none", () => {

@@ -1851,7 +1851,9 @@ class Cards:
         declared = self._journals.of_each(owners, ("branch",))
         deposits = self._artifacts.of_each(d.owner(c.id) for c in live)
         titles = {r.id: r.repository for r in self._boards.repositories(board)}
-        whose = {o: c.id for c in live for o in (d.owner(c.id), *(a.key for a in reached[d.owner(c.id)].assignments))}  # who owns sessions, by card
+        whose = {
+            o: c.id for c in live for o in (d.owner(c.id), *(a.key for a in reached[d.owner(c.id)].assignments))
+        }  # who owns sessions, by card
         mine: dict[int, builtins.list[SessionView]] = {}
         for v in self._sessions.find(owners=list(whose), archived=False) if whose else ():  # no owner would ask for every session
             if v.status in cl.ALIVE and v.owner in whose:
