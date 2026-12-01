@@ -10,7 +10,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measured: null, measure: [], targets: [],
+  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, targets: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -350,4 +350,11 @@ test("the gates ahead of a card are a section of the rail, open when the Directo
   assert.equal(fold()!.getAttribute("data-open"), "true");
   await set({ detail: detail(null, "flux") });
   assert.equal(find("[data-test=rail-gates]"), null);
+});
+
+test("the « Qualité » fold asks the page to open the metrics tab", async () => {
+  const measure = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "full", reference: null, rows: [] };
+  const { find, emitted } = await mount(Rail, { detail: { ...detail(null, "flux"), measure } as unknown as CardDetail, busy: false, failure: "" });
+  (find("[data-test=rail-quality-open]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.open, [["metrics"]]);
 });

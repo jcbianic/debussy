@@ -45,7 +45,7 @@ test("the frieze names its stages' status, its decisions' and its pieces' in Eng
   const decision = (status: string) => ({ decision: "go", label: "Go", status, option: "", option_label: "Yes", green: true, before: "b", opens: "b", pieces: [{ type: "demo", role: "judged" }] });
   const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
   await inLanguage("en", async () => {
-    const { find } = await mount(Course, { detail: { course, groups: [{ label: "", types: [{ ...DEMO, awaited: true }] }], demands: [], measure: [], journal: [] }, active: "demo", diff: 2 });
+    const { find } = await mount(Course, { detail: { course, groups: [{ label: "", types: [{ ...DEMO, awaited: true }] }], demands: [], measure: null, journal: [] }, active: "demo", diff: 2 });
     assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
     assert.equal(text(find, "[data-test=card-stage-Frame]"), "Frame · gone through");
     assert.equal(text(find, "[data-test=card-stage-Build]"), "Build · in progress");

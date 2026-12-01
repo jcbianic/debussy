@@ -299,25 +299,38 @@
       }
     },
     "measured": {
-      "never": "Carte non mesurée",
-      "neverWhy": "La mesure s'écrit quand la suite du board passe en entier dans la session de la carte, par `debussy test`. Tant qu'elle manque, rien ici ne prouve que les tests passent.",
-      "passed": "Suite verte sur {commit}, arbre commité",
-      "passedDirty": "Suite verte sur {commit}, arbre non commité",
       "dirty": "L'arbre mesuré portait plus que ce commit : la suite n'a pas passé sur ce qui est commité.",
       "noBase": "Aucune base trouvée dans le clone : ce que la carte a changé n'est pas compté.",
       "unreadable": "Le rapport de mesure du dépôt ne se lit pas : ses chiffres manquent.",
-      "noReport": "Le board n'écrit pas de rapport de mesure : une étape de test qui nomme son fichier (`report`) donne la couverture, les tests, la complexité et les dettes.",
-      "absent": "Non mesuré"
+      "noReport": "Le board n'écrit pas de rapport de mesure : une étape de test qui nomme son fichier (`report`) donne la couverture, les tests, la complexité et les dettes."
+    },
+    "measure": {
+      "at": "mesurée le {when}",
+      "uncommitted": ", non commité",
+      "fast": "suite rapide",
+      "full": "suite complète",
+      "against": "contre la carte {n}",
+      "noReference": "sans référence",
+      "notRecorded": "référence et suite non enregistrées",
+      "none": "pas encore mesurée",
+      "unreadable": "rapport illisible",
+      "noPatch": "aucune ligne de patch",
+      "summary": "{total} métriques, aucune absente | {total} métriques, dont {n} absente | {total} métriques, dont {n} absentes",
+      "open": "Ouvrir les métriques",
+      "detail": "Détail",
+      "which": "Lequel | Lesquels",
+      "name": {
+        "lines": "Lignes nettes",
+        "concentration": "Gros fichiers qui grossissent",
+        "hotspots": "Points chauds touchés",
+        "coverage": "Couverture du patch",
+        "tests": "Tests ajoutés",
+        "complexity": "Fonctions complexes",
+        "debts": "Dettes déclarées",
+        "structure": "Mouvements de structure"
+      }
     },
     "quality": {
-      "lines": "Lignes",
-      "concentration": "Concentration",
-      "hotspots": "Points chauds",
-      "coverage": "Couverture",
-      "tests": "Tests",
-      "complexity": "Complexité",
-      "debts": "Dettes",
-      "structure": "Structure",
       "unchanged": "inchangée",
       "moved": {
         "deps": "dépendances",
@@ -342,9 +355,7 @@
       },
       "duration": "durée {of}",
       "total": "totale",
-      "absent": "absente",
-      "ofCard": "{metric} · carte",
-      "ofRepository": "{metric} · dépôt"
+      "absent": "absente"
     },
     "asks": {
       "label": "Ce qui attend une réponse",

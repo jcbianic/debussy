@@ -1,26 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardMeasureRow } from "../../utils/cardRail.ts";
+import type { CardMeasure } from "../../utils/cardMeasure.ts";
 import RailQuality from "./RailQuality.vue";
 
 const metrics = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
-const rows = metrics.map((metric): CardMeasureRow => (metric === "lines"
-  ? { metric, card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 30 }], repo: [{ name: "source", value: 4000 }, { name: "ratio", value: 1.15 }], files: [] }
-  : { metric, card: null, repo: null, files: [] }));
+const rows = metrics.map((metric, i): CardMeasure["rows"][number] => ({ metric, card: null, repo: null, files: [], head: i < 6 ? null : 1, reads: i < 6 ? "absent" : "value", why: "" }));
+const measure = (m: Partial<CardMeasure> = {}): CardMeasure => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, rows, ...m });
 
-test("the eight metrics, the card's reading and the repository's, in words", async () => {
-  const { find } = await mount(RailQuality, { rows });
-  const text = find("[data-test=rail-quality]")!.textContent!;
-  assert.match(text, /Lignes · carte\s*source \+120 · source −30/);
-  assert.match(text, /Lignes · dépôt\s*source 4000 · ratio 1,15/);
-  for (const label of ["Concentration", "Points chauds", "Couverture", "Tests", "Complexité", "Dettes", "Structure"]) assert.match(text, new RegExp(label));
+test("a measure opens on where it comes from: when, the commit, the suite and the reference", async () => {
+  const { find } = await mount(RailQuality, { measure: measure() });
+  assert.match(find("[data-test=rail-quality-head]")!.textContent!, /^mesurée le .* · 3f2a1c4 · suite rapide · contre la carte 238$/);
 });
 
-test("a reading the measure does not give is « absente », never 0", async () => {
-  const { find } = await mount(RailQuality, { rows });
-  const text = find("[data-test=rail-quality]")!.textContent!;
-  assert.match(text, /Dettes · carte\s*absente/);
-  assert.match(text, /Dettes · dépôt\s*absente/);
-  assert.ok(!/Dettes · carte\s*0/.test(text));
+test("the rail says how many metrics there are and how many are absent, and lists none", async () => {
+  const { find, findAll } = await mount(RailQuality, { measure: measure() });
+  assert.equal(find("[data-test=rail-quality-summary]")!.textContent!.trim(), "8 métriques, dont 6 absentes");
+  assert.equal(findAll("[data-test=rail-quality] li, [data-test=measure-module]").length, 0);
+});
+
+test("« Ouvrir les métriques » asks the page to open the tab", async () => {
+  const { find, emitted } = await mount(RailQuality, { measure: measure() });
+  const open = find("[data-test=rail-quality-open]") as HTMLButtonElement;
+  assert.equal(open.textContent!.trim(), "Ouvrir les métriques");
+  open.click();
+  assert.equal(emitted.open!.length, 1);
+});
+
+test("a card never measured says « pas encore mesurée », with no « absente » and nothing to open", async () => {
+  const { find } = await mount(RailQuality, { measure: null });
+  assert.equal(find("[data-test=rail-quality-open]"), null);
+  assert.equal(find("[data-test=rail-quality-none]")!.textContent!.trim(), "pas encore mesurée");
+  assert.ok(!/absente/.test(find("[data-test=rail-quality-none]")!.parentElement!.textContent!));
 });

@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cardMeasureHead, cardMeasureModules, cardMeasureNotes, cardMeasureSummary, type CardMeasure } from "./cardMeasure.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+
+const FR = tongueOf("fr");
+const EN = tongueOf("en");
+const WHEN = "30 nov., 13:06";
+const measure = (m: Partial<CardMeasure> = {}): CardMeasure => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "given", rows: [], ...m });
+
+test("the head says when, which commit, by which suite and against which card, in French", () => {
+  assert.equal(cardMeasureHead(measure(), WHEN, FR), "mesurée le 30 nov., 13:06 · 3f2a1c4 · suite rapide · contre la carte 238");
+  assert.equal(cardMeasureHead(measure({ suite: "full" }), WHEN, FR), "mesurée le 30 nov., 13:06 · 3f2a1c4 · suite complète · contre la carte 238");
+});
+
+test("the head says the same in English", () => {
+  assert.equal(cardMeasureHead(measure(), WHEN, EN), "measured 30 nov., 13:06 · 3f2a1c4 · fast suite · against card 238");
+  assert.equal(cardMeasureHead(measure({ suite: "full", reference: null }), WHEN, EN), "measured 30 nov., 13:06 · 3f2a1c4 · full suite · no reference");
+});
+
+test("a measure with no reference, or whose tree held more than its commit, says so", () => {
+  assert.equal(cardMeasureHead(measure({ reference: null }), WHEN, FR), "mesurée le 30 nov., 13:06 · 3f2a1c4 · suite rapide · sans référence");
+  assert.equal(cardMeasureHead(measure({ dirty: true }), WHEN, FR), "mesurée le 30 nov., 13:06 · 3f2a1c4, non commité · suite rapide · contre la carte 238");
+  assert.equal(cardMeasureHead(measure({ dirty: true, reference: null, suite: "full" }), WHEN, EN), "measured 30 nov., 13:06 · 3f2a1c4, uncommitted · full suite · no reference");
+});
+
+test("a measure written before the suite was kept says its reference and its suite are not recorded, and guesses neither", () => {
+  assert.equal(cardMeasureHead(measure({ suite: "", reference: null }), WHEN, FR), "mesurée le 30 nov., 13:06 · 3f2a1c4 · référence et suite non enregistrées");
+  assert.equal(cardMeasureHead(measure({ suite: "", reference: null }), WHEN, EN), "measured 30 nov., 13:06 · 3f2a1c4 · reference and suite not recorded");
+});
+
+// ---- the eight modules: a headline figure, in the brick's reading (card 259, T3)
+
+type Row = CardMeasure["rows"][number];
+const METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
+const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", ...r });
+const full = (over: Partial<Record<Row["metric"], Partial<Row>>> = {}): CardMeasure => measure({ rows: METRICS.map((k) => row(k, over[k])) });
+
+test("the eight modules come in the fixed order, each with its icon and its name", () => {
+  const modules = cardMeasureModules(full(), FR);
+  assert.deepEqual(modules.map((m) => m.metric), [...METRICS]);
+  assert.deepEqual(modules.map((m) => m.icon), ["i-lucide-text", "i-lucide-weight", "i-lucide-flame", "i-lucide-shield-check", "i-lucide-flask-conical", "i-lucide-route", "i-lucide-receipt", "i-lucide-network"]);
+  assert.deepEqual(modules.map((m) => m.label), ["Lignes nettes", "Gros fichiers qui grossissent", "Points chauds touchés", "Couverture du patch", "Tests ajoutés", "Fonctions complexes", "Dettes déclarées", "Mouvements de structure"]);
+  assert.deepEqual(cardMeasureModules(full(), EN).map((m) => m.label), ["Net lines", "Large files that grow", "Hotspots touched", "Patch coverage", "Tests added", "Complex functions", "Declared debts", "Structure moves"]);
+});
+
+test("absent, unchanged and zero are three different words, and a value is a figure", () => {
+  const [lines, , hotspots, coverage, , complexity] = cardMeasureModules(full({
+    lines: { head: 35, reads: "value" }, hotspots: { head: 0, reads: "zero" }, coverage: { reads: "absent", why: "fast" }, complexity: { head: 0, reads: "unchanged" },
+  }), FR);
+  assert.deepEqual([lines!.figure, hotspots!.figure, coverage!.figure, complexity!.figure], ["+35", "0", "absente · suite rapide", "inchangée"]);
+  assert.deepEqual([coverage!.reads, complexity!.reads, hotspots!.reads], ["absent", "unchanged", "zero"]);
+});
+
+test("the figure is signed for a gap, a count for a count, a percentage for the coverage", () => {
+  const m = cardMeasureModules(full({
+    lines: { head: -2, reads: "value" }, concentration: { head: 3, reads: "value" }, hotspots: { head: 1, reads: "value" }, coverage: { head: 66.7, reads: "value" },
+    tests: { head: 2, reads: "value" }, complexity: { head: -1.5, reads: "value" }, debts: { head: 4, reads: "value" }, structure: { head: 2, reads: "value" },
+  }), FR);
+  assert.deepEqual(m.map((x) => x.figure), ["−2", "3", "1", "66,7 %", "+2", "−1,5", "+4", "2"]);
+  assert.equal(cardMeasureModules(full({ coverage: { head: 0, reads: "zero" } }), FR)[3]!.figure, "0 %");
+});
+
+test("every cause of an absence is said, in French and in English, and a cause unknown says nothing more", () => {
+  const word = (why: Row["why"], tongue = FR) => cardMeasureModules(full({ coverage: { why } }), tongue)[3]!.figure;
+  assert.deepEqual((["fast", "unreadable", "baseless", "no_patch", ""] as const).map((w) => word(w)), ["absente · suite rapide", "absente · rapport illisible", "absente · sans référence", "absente · aucune ligne de patch", "absente"]);
+  assert.deepEqual((["fast", "unreadable", "baseless", "no_patch", ""] as const).map((w) => word(w, EN)), ["absent · fast suite", "absent · unreadable report", "absent · no reference", "absent · no patch line", "absent"]);
+});
+
+test("a screen reader hears the name, then the reading and its cause", () => {
+  const m = cardMeasureModules(full({ coverage: { why: "fast" }, lines: { head: 35, reads: "value" }, complexity: { head: 0, reads: "unchanged" } }), FR);
+  assert.equal(m[3]!.aria, "Couverture du patch : absente, suite rapide");
+  assert.equal(m[0]!.aria, "Lignes nettes : +35");
+  assert.equal(m[5]!.aria, "Fonctions complexes : inchangée");
+});
+
+test("the detail names what the card changed and where the repository stands, and never a « −0 »", () => {
+  const [lines] = cardMeasureModules(full({ lines: { head: 3, reads: "value", card: [{ name: "source_added", value: 3 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 0 }], repo: [{ name: "source", value: 4000 }, { name: "ratio", value: 1.15 }] } }), FR);
+  assert.deepEqual(lines!.detail, ["source +3", "source 4000 · ratio 1,15"]);
+  assert.ok(!lines!.detail.join(" ").includes("−0"));
+});
+
+test("the files of a metric are kept for « Lequel » and « Lesquels »", () => {
+  const [, concentration] = cardMeasureModules(full({ concentration: { head: 1, reads: "value", files: ["core/a.py"] } }), FR);
+  assert.deepEqual(concentration!.files, ["core/a.py"]);
+  assert.deepEqual([FR, EN].map((t) => [1, 2].map((n) => t.t("card.measure.which", { n }))), [["Lequel", "Lesquels"], ["Which", "Which ones"]]);
+});
+
+test("the summary counts the metrics and those that are absent, in the plural of each language", () => {
+  const some = (n: number) => measure({ rows: METRICS.map((k, i) => row(k, i < n ? {} : { head: 1, reads: "value" })) });
+  assert.deepEqual([0, 1, 2].map((n) => cardMeasureSummary(some(n), FR)), ["8 métriques, aucune absente", "8 métriques, dont 1 absente", "8 métriques, dont 2 absentes"]);
+  assert.deepEqual([0, 1, 2].map((n) => cardMeasureSummary(some(n), EN)), ["8 metrics, none absent", "8 metrics, 1 absent", "8 metrics, 2 absent"]);
+});
+
+test("a repository that counts its tests and its complexity once says each total in words", () => {
+  const [tests, complexity] = cardMeasureModules(measure({ rows: [
+    row("tests", { repo: [{ name: "total", value: 10 }, { name: "slow", value: 0 }] }),
+    row("complexity", { repo: [{ name: "total", value: 4 }] }),
+  ] }), FR);
+  assert.deepEqual(tests!.detail, ["au total 10 · de plus d'1 s 0"]);
+  assert.deepEqual(complexity!.detail, ["globale 4"]);
+});
+
+test("a measure says what its figures lack: an uncommitted tree, no base, a report that does not read or that the board does not write", () => {
+  assert.deepEqual(cardMeasureNotes(measure(), FR), []);
+  assert.equal(cardMeasureNotes(measure({ dirty: true, based: false, report: "unreadable" }), FR).length, 3);
+  assert.match(cardMeasureNotes(measure({ report: "none" }), FR)[0]!, /`report`/);
+});

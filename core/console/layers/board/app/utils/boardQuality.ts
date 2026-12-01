@@ -1,4 +1,4 @@
-// The words of a board's quality trend (ADR 0070): the brick measured every figure, this picks the series a person follows week after week
+// The words of a board's quality trend (ADR 0072): the brick measured every figure, this picks the series a person follows week after week
 // and words their last value and their gap over the window. A figure no point gives is absent, never 0. Pure.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";

@@ -528,3 +528,15 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* CardAwaiting: the header's link to the next card that awaits the Director. */
 .card-awaiting { text-decoration: none; }
 .card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
+
+/* A card's measure (ADR 0072, card 259): eight modules of one ink, no tone. Light and dark come from the ink tokens alone. */
+.card-measure__head { margin: 0 0 12px; color: var(--sk-ink2); font-size: 12.5px; }
+.card-measure__modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.card-measure__module { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink); }
+.card-measure__name { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.card-measure__figure { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.card-measure__module[data-reads="absent"] .card-measure__figure { color: var(--sk-ink2); font-size: 14px; font-weight: 600; }
+.card-measure__module[data-reads="unchanged"] .card-measure__figure { color: var(--sk-ink2); font-size: 16px; }
+.card-measure__fold { color: var(--sk-ink2); font-size: 12px; }
+.card-measure__fold summary { cursor: pointer; }
+.card-measure__fold p, .card-measure__fold ul { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }

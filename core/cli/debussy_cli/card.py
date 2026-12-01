@@ -225,8 +225,12 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
     ]
 
 
+WHY = {"fast": "fast suite", "unreadable": "unreadable report", "baseless": "no reference", "no_patch": "no patch line"}
+
+
 def measure_lines(d: CardDetail) -> list[str]:
-    """A card's measure as `card show` tells it (ADR 0070): a line per metric, in the fixed order, `card` (its delta) then `repo`, each
+    """A card's measure as `card show` tells it (ADR 0072): `not measured yet` when it has none, else where it comes from (when, which
+    commit, the suite, the reference: `reference and suite not recorded` for a line written before) and a line per metric, in the fixed order, `card` (its delta) then `repo`, each
     `absent` when the measure does not give it, `unchanged` when it gives an empty reading (a structure that did not move)."""
 
     def reading(figures: list[Any] | None) -> str:
@@ -237,7 +241,22 @@ def measure_lines(d: CardDetail) -> list[str]:
     def named(files: list[str]) -> str:
         return f" ({', '.join(files)})" if files else ""
 
-    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
+    def headline(r: Any) -> str:
+        """The head the brick gave, as the CLI words it: the raw figure, `0`, `unchanged`, or `absent` and its cause."""
+        if r.reads == "absent":
+            return f"absent ({WHY[r.why]})" if r.why else "absent"
+        return "unchanged" if r.reads == "unchanged" else str(r.head)
+
+    if d.measure is None:
+        return ["measure: not measured yet"]
+    m = d.measure
+    suite = f"{m.suite} suite" if m.suite else ""
+    if not m.suite:
+        provenance = "reference and suite not recorded"
+    else:
+        provenance = f"{suite} \u00b7 {f'against card {m.reference}' if m.reference is not None else 'no reference'}"
+    head = f"measure: measured {m.at} \u00b7 {m.commit}{', uncommitted' if m.dirty else ''} \u00b7 {provenance}"
+    return [head, *(f"  {r.metric:<13} {headline(r)}  card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in m.rows)]
 
 
 def target_line(d: CardDetail) -> str:

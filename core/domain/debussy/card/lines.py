@@ -8,7 +8,7 @@
     Comment(artifact=8, text="…")               a comment on an artifact the card holds; `Comments`, a send of several
     ReviewComment(path="a.py", line=3, text="…")  a comment on lines of the card's diff; `Review`, several
     Answer(artifact=7, question="q", option="a")  an answer to a question of a questionnaire; `Answers`, several and a closing word
-    Measure(tree, report, timings)              the card's tree measured, the core's kind `measured` (the one line defined here: it
+    Measure(tree, report, timings, suite)              the card's tree measured, the core's kind `measured` (the one line defined here: it
                                                 carries a tree of the module Git, which no route takes)
 
 What a line says of itself is held here, before the ledger is read: `permitted(line, caller)`, who may write it (`DIRECTORS`, the
@@ -59,7 +59,7 @@ DIRECTORS: Mapping[type, str] = {  # the kinds only the Director writes, and wha
 
 @dataclass(frozen=True)
 class Measure(Writes[JournalLine]):
-    """The card's tree measured (ADR 0070): a line of the core's kind `measured`, written from `tree`, what its caller read where the
+    """The card's tree measured (ADR 0072): a line of the core's kind `measured`, written from `tree`, what its caller read where the
     tests ran (pure data, no path), and told to no one. `report` is the text of the repository's report of named numbers: kept
     without being interpreted, a value that is no finite number ignored, a text that cannot be read noted on the line. `timings`
     are the seconds each step of the suite took, by step, and `total`: kept as `time.<name>`, the one figure two measures of the
@@ -68,6 +68,9 @@ class Measure(Writes[JournalLine]):
     tree: Tree
     report: str | None = None
     timings: Mapping[str, float] | None = None
+    suite: Literal["fast", "full"] = (
+        "full"  # the fast track of `debussy test --fast` is "fast"; every other step, a board's own included, "full"
+    )
 
 
 def permitted(line: Writes[object], caller: Caller) -> None:

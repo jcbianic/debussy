@@ -26,7 +26,7 @@ its verbs:
   split(key, req, caller)       the card cut into 2 to 20 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
   measure(key, tree, caller, report, timings)    the card's tree (a `Tree`, read where the tests ran) measured: a line `measured` of its journal, with the named numbers of
-                                the repository's report kept as they are; told to no one (ADR 0070)
+                                the repository's report kept as they are; told to no one (ADR 0072)
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
                                 board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
@@ -1295,9 +1295,17 @@ class Cards:
         return _Penned(lambda told, why: self._line(c, e, caller))
 
     def _measured(self, c: CardEntry, line: ln.Measure, caller: Caller, pen: _Pen, _: None) -> _Penned:
-        """The card's tree measured: one line `measured` of its journal (ADR 0070), compared with the final measures of its board's
+        """The card's tree measured: one line `measured` of its journal (ADR 0072), compared with the final measures of its board's
         cards that ended in success, read in the transaction that writes it. Told to no one."""
-        m = ms.measure(line.tree, line.report, line.timings, self._ended_measures(c))
+        ended = self._final_measures(c.board, c.id)
+        m = ms.measure(
+            line.tree,
+            line.report,
+            line.timings,
+            [j.measurement(e) for _, e in ended],
+            suite=line.suite,
+            reference=ended[0][0].id if ended else None,
+        )
         e = pen.put(j.measured(c.id, self._clock(), caller, m, c.state))
         return _Penned(lambda told, why: self._line(c, e, caller))
 
@@ -1560,11 +1568,6 @@ class Cards:
         o = self._pass.handler(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
 
-    def _ended_measures(self, card: CardEntry) -> builtins.list[ms.Measure]:
-        """The last measure of each card of the board, but this one, that ended in success (as its cycle says), the last to end first and
-        no more than the window of the hot spots: what a measure is compared with. Read in the transaction that writes it."""
-        return [j.measurement(e) for _, e in self._final_measures(card.board, card.id)]
-
     def _final_measures(self, board: str, but: int = 0) -> builtins.list[tuple[CardEntry, Entry]]:
         """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of
         the hot spots, each with the line of its last measure: its final one."""
@@ -1577,7 +1580,7 @@ class Cards:
         return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
 
     def trend(self, board: str) -> QualityTrend:
-        """What the board's repository did over its cards (`QualityTrend`, ADR 0070): the final measures of its cards that ended in
+        """What the board's repository did over its cards (`QualityTrend`, ADR 0072): the final measures of its cards that ended in
         success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
         the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
         self._cycle_for(board)
@@ -1646,8 +1649,7 @@ class Cards:
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal, doing.handler_agent),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
-            measured=j.measure_taken(m) if (m := _last_measured(journal)) else None,
-            measure=j.measure_rows(j.measurement(m) if m else None),
+            measure=j.card_measure(m) if (m := _last_measured(journal)) else None,
             split=self._split_view(split[0], split[1], read.activity, cycles) if split and cycles else None,
             targets=self._gaps(c, cycles, doing.cost_usd, now),
             seen=max((e.id for e in journal if e.id is not None), default=0),

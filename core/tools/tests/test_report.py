@@ -1,4 +1,4 @@
-"""`tools/report.py`: the named numbers of Debussy's repository (ADR 0070), computed from what the tools say, which a runner injected here
+"""`tools/report.py`: the named numbers of Debussy's repository (ADR 0072), computed from what the tools say, which a runner injected here
 plays. The script is a step of the repository, not a package: it is loaded from its file."""
 
 import importlib.util

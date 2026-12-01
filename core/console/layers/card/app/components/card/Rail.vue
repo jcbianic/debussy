@@ -74,7 +74,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
   <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
   <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over" :tone="targets.over > 0 ? 'warn' : undefined" :count-label="targets.over > 0 ? t('card.rail.targetsOver', { n: targets.over }) : undefined"><CardRailTargets :targets="detail.targets" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
-  <BaseFold name="card-rail-quality" :open="false" :title="t('card.rail.quality')" icon="i-lucide-ruler"><CardRailQuality :rows="detail.measure" /></BaseFold>
+  <BaseFold name="card-rail-quality" :open="false" :title="t('card.rail.quality')" icon="i-lucide-ruler"><CardRailQuality :measure="detail.measure" @open="emit('open', CARD_METRICS_TAB)" /></BaseFold>
   <BaseFold v-if="askable || detail.demands.length" name="card-rail-demands" :open="false" :title="t('card.rail.demands')" icon="i-lucide-hand-helping" :count="detail.demands.length">
     <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">
       <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d, tongue) }}</li>

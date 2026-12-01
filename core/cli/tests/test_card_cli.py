@@ -8,12 +8,13 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
 from debussy.card import Change, Measure, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Directors
 from debussy.kernel.text import duration
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
-from debussy_cli.card import party_cost, party_post, row_text, split_text
+from debussy_cli.card import measure_lines, party_cost, party_post, row_text, split_text
 
 
 def first(world, card="1"):
@@ -1252,36 +1253,34 @@ def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
 
 
-def test_show_tells_the_eight_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
+def measure_block(output: str) -> tuple[str, list[str]]:
+    """What `card show` says of the measure: its header (the rest of the `measure:` line) and the lines under it."""
+    lines = output.splitlines()
+    i = next(n for n, line in enumerate(lines) if line.startswith("measure:"))
+    rest = [] if lines[i].endswith("not measured yet") else lines[i + 1 :]
+    return lines[i], [line for line in rest if line.startswith("  ")]
+
+
+def test_show_says_a_card_never_measured_is_not_measured_yet_and_no_metric_absent(world, cli):
     cli("card", "create", "--title", "Une")
-    shown = cli("card", "show", "--id", "1").output.splitlines()
-    block = shown[shown.index("measure:") + 1 :]
-    assert [line.split()[0] for line in block] == [
-        "lines",
-        "concentration",
-        "hotspots",
-        "coverage",
-        "tests",
-        "complexity",
-        "debts",
-        "structure",
-    ]
-    assert all(line.endswith("card: absent  repo: absent") for line in block)
+    out = cli("card", "show", "--id", "1").output
+    assert "measure: not measured yet" in out.splitlines() and "absent" not in out
 
 
 def test_show_tells_a_structure_that_did_not_move_unchanged(world, cli):
     cli("card", "create", "--title", "Une")
     world.cards.write("1", Measure(tree_of(card_branch(world, 1)), report='{"structure.deps": 0, "structure.edges": 0}'))
-    block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
-    assert block[-1].split() == ["structure", "card:", "unchanged", "repo:", "absent"]
+    _, block = measure_block(cli("card", "show", "--id", "1").output)
+    assert block[-1].split() == ["structure", "unchanged", "card:", "unchanged", "repo:", "absent"]
 
 
 def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
     cli("card", "create", "--title", "Une")
     world.cards.write("1", Measure(tree_of(card_branch(world, 1))))
-    block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
+    _, block = measure_block(cli("card", "show", "--id", "1").output)
     assert block[0].split() == [
         "lines",
+        "2",
         "card:",
         "source_added",
         "3",
@@ -1299,8 +1298,34 @@ def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
         "ratio",
         "0.0",
     ]
-    assert block[1].split() == ["concentration", "card:", "source_grown", "0", "repo:", "source_p95", "3", "source_top5", "0.6"]
+    assert block[1].split() == ["concentration", "0", "card:", "source_grown", "0", "repo:", "source_p95", "3", "source_top5", "0.6"]
     assert block[2].endswith("card: absent  repo: absent")
+
+
+def test_show_heads_each_metric_with_its_figure_or_absent_unchanged_or_zero(world, cli):
+    cli("card", "create", "--title", "Une")
+    tree = tree_of(card_branch(world, 1))
+    report = '{"coverage.patch_covered": 0, "coverage.patch_total": 0, "complexity.python": 4}'
+    world.cards.write("1", Measure(tree, report=report, suite="fast"))
+    _, block = measure_block(cli("card", "show", "--id", "1").output)
+    head = {line.split()[0]: line.split(" card:")[0].split(None, 1)[1].strip() for line in block}
+    assert head == {
+        "lines": "2",  # a figure, raw
+        "concentration": "0",  # a counted zero
+        "hotspots": "absent (no reference)",
+        "coverage": "absent (no patch line)",
+        "tests": "absent (no reference)",
+        "complexity": "absent (no reference)",
+        "debts": "absent (no reference)",
+        "structure": "absent",
+    }
+    fast = '{"complexity.python": 4}'
+    world.cards.write("1", Measure(tree, report=fast, suite="fast"))
+    _, block = measure_block(cli("card", "show", "--id", "1").output)
+    assert next(x for x in block if x.split()[0] == "coverage").split(" card:")[0].split(None, 1)[1].strip() == "absent (fast suite)"
+    world.cards.write("1", Measure(tree, report="nope"))
+    _, block = measure_block(cli("card", "show", "--id", "1").output)
+    assert next(x for x in block if x.split()[0] == "coverage").split(" card:")[0].split(None, 1)[1].strip() == "absent (unreadable report)"
 
 
 def test_show_and_awaiting_say_why_an_handler_was_stopped_for_a_missing_tool(world, cli):
@@ -1669,3 +1694,36 @@ def test_with_several_logins_the_terminal_signs_no_one_of_them(world, cli, tmp_p
     directors.welcome(directors.invite("bob"), "un autre mot de passe")
     cli("card", "create", "--title", "Deux")
     assert [world.cards.get(n).card.requester for n in ("1", "2")] == ["director:alice", "director"]
+
+
+def test_show_heads_the_measure_with_when_the_commit_the_suite_and_the_reference(world, cli):
+    cli("card", "create", "--title", "Une")
+    repo = card_branch(world, 1)
+    tree = tree_of(repo)
+    world.at = "2026-11-30T13:06:12Z"
+    world.cards.write("1", Measure(tree, suite="fast"))
+    head, block = measure_block(cli("card", "show", "--id", "1").output)
+    assert head == f"measure: measured 2026-11-30T13:06:12Z \u00b7 {tree.commit[:7]} \u00b7 fast suite \u00b7 no reference"
+    assert len(block) == 8
+    (repo / "a.py").write_text("one\n")  # the tree now holds more than its commit
+    world.cards.write("1", Measure(tree_of(repo), suite="fast"))
+    assert f"{tree.commit[:7]}, uncommitted \u00b7 fast suite" in measure_block(cli("card", "show", "--id", "1").output)[0]
+
+
+def test_show_says_reference_and_suite_not_recorded_for_an_older_measure(world, cli):
+    cli("card", "create", "--title", "Une")
+    tree = tree_of(card_branch(world, 1))
+    world.cards.write("1", Measure(tree))
+    [e] = [x for x in Journal(world.ledger).of("card:1") if x.kind == "measured"]
+    old = {k: v for k, v in e.data.items() if k not in ("suite", "reference")}  # as a line written before card 259 has it
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(Entry("card:1", "2026-11-30T13:06:12Z", DIRECTOR, "measured", e.text, data=old, state=e.state))
+    head, block = measure_block(cli("card", "show", "--id", "1").output)
+    assert head.endswith("\u00b7 reference and suite not recorded") and len(block) == 8
+
+
+def test_show_names_the_card_a_measure_was_compared_with():
+    shown = SimpleNamespace(at="2026-11-30T13:06:12Z", commit="3f2a1c4", dirty=False, suite="full", reference=238, rows=[])
+    assert measure_lines(SimpleNamespace(measure=shown))[0] == (  # type: ignore[arg-type]
+        "measure: measured 2026-11-30T13:06:12Z \u00b7 3f2a1c4 \u00b7 full suite \u00b7 against card 238"
+    )

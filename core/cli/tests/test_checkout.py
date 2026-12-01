@@ -387,7 +387,7 @@ def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world
     assert "(`[[test]]`)" in out  # the table's name is read whole: the help's markup takes a bracket for a style unless it is escaped
 
 
-# --- the measure taken once every step passed in a card's session (ADR 0070)
+# --- the measure taken once every step passed in a card's session (ADR 0072)
 
 WORK = """
 [board]
@@ -482,6 +482,30 @@ def test_the_fast_track_measures_the_card_once_every_step_passed(world, cli, ter
     assert "measures nothing" not in r.output and "measures nothing" not in r.stderr
 
 
+def test_the_fast_track_measures_with_the_fast_suite(world, cli, terminal, repo, monkeypatch):
+    world.define("bare", WORK.split("[[test]]")[0])  # a board that declares no step: Debussy's own run, its fast track under --fast
+    world.cards.create(NewCard(title="Deux", board="bare"))
+    env = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
+    (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
+    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False: [checkout.Step("lint", ("lint",), root)])
+    committed(repo)
+    assert cli("test", "--fast", env=env).exit_code == 0
+    [line] = [e for e in Journal(world.ledger).of("card:1") if e.kind == "measured"]
+    assert j_measure(line).suite == "fast"
+
+
+def test_a_full_run_measures_with_the_full_suite(world, cli, terminal, work, repo):
+    committed(repo)
+    assert cli("test", env=work).exit_code == 0
+    assert [j_measure(e).suite for e in measures(world)] == ["full"]
+
+
+def test_a_boards_own_steps_measure_with_the_full_suite_even_with_fast(world, cli, terminal, work, repo):
+    committed(repo)
+    assert cli("test", "--fast", env=work).exit_code == 0  # the board declares its steps: no fast track, every one runs
+    assert [j_measure(e).suite for e in measures(world)] == ["full"]
+
+
 def test_a_job_that_runs_the_suite_measures_the_card_of_its_session(world, cli, terminal, work, repo):
     committed(repo)
     assert cli("test", env={**work, "DEBUSSY_JOB_ID": "9"}).exit_code == 0 and len(measures(world)) == 1
@@ -497,7 +521,7 @@ def test_a_measure_that_cannot_be_taken_is_said_and_the_tests_still_pass(world, 
     assert r.exit_code == 0 and "the tree was not measured" in r.output and measures(world) == []
 
 
-# --- the report of named numbers (ADR 0070): a step writes it, it is erased before the suite and kept by the measure as it was written
+# --- the report of named numbers (ADR 0072): a step writes it, it is erased before the suite and kept by the measure as it was written
 
 REPORT_STEP = "report"
 
@@ -564,7 +588,7 @@ def j_measure(line):
     return journal.measurement(line)
 
 
-# --- the durations of the steps (ADR 0070): a light step timed here, a heavy one by its job's run, never its wait in line
+# --- the durations of the steps (ADR 0072): a light step timed here, a heavy one by its job's run, never its wait in line
 
 
 def test_each_step_is_timed_and_a_heavy_one_counts_its_run_not_its_wait(world, cli, terminal, work, repo, monkeypatch):

@@ -299,25 +299,38 @@
       }
     },
     "measured": {
-      "never": "Card not measured",
-      "neverWhy": "The measure is written when the board's suite passes whole in the card's session, through `debussy test`. Until then, nothing here proves the tests pass.",
-      "passed": "Suite green on {commit}, committed tree",
-      "passedDirty": "Suite green on {commit}, uncommitted tree",
       "dirty": "The tree measured held more than this commit: the suite did not pass on what is committed.",
       "noBase": "No base found in the clone: what the card changed is not counted.",
       "unreadable": "The repository's measurement report does not read: its figures are missing.",
-      "noReport": "The board writes no measurement report: a test step that names its file (`report`) gives coverage, tests, complexity and debts.",
-      "absent": "Not measured"
+      "noReport": "The board writes no measurement report: a test step that names its file (`report`) gives coverage, tests, complexity and debts."
+    },
+    "measure": {
+      "at": "measured {when}",
+      "uncommitted": ", uncommitted",
+      "fast": "fast suite",
+      "full": "full suite",
+      "against": "against card {n}",
+      "noReference": "no reference",
+      "notRecorded": "reference and suite not recorded",
+      "none": "not measured yet",
+      "unreadable": "unreadable report",
+      "noPatch": "no patch line",
+      "summary": "{total} metrics, none absent | {total} metrics, {n} absent | {total} metrics, {n} absent",
+      "open": "Open the metrics",
+      "detail": "Detail",
+      "which": "Which | Which ones",
+      "name": {
+        "lines": "Net lines",
+        "concentration": "Large files that grow",
+        "hotspots": "Hotspots touched",
+        "coverage": "Patch coverage",
+        "tests": "Tests added",
+        "complexity": "Complex functions",
+        "debts": "Declared debts",
+        "structure": "Structure moves"
+      }
     },
     "quality": {
-      "lines": "Lines",
-      "concentration": "Concentration",
-      "hotspots": "Hotspots",
-      "coverage": "Coverage",
-      "tests": "Tests",
-      "complexity": "Complexity",
-      "debts": "Debts",
-      "structure": "Structure",
       "unchanged": "unchanged",
       "moved": {
         "deps": "dependencies",
@@ -342,9 +355,7 @@
       },
       "duration": "{of} duration",
       "total": "total",
-      "absent": "absent",
-      "ofCard": "{metric} · card",
-      "ofRepository": "{metric} · repository"
+      "absent": "absent"
     },
     "asks": {
       "label": "What waits for an answer",

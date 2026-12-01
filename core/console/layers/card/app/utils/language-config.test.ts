@@ -7,7 +7,8 @@ import type { CardDemand } from "./cards.ts";
 import type { CardPhase, CardRow, CardTimelineView } from "./cardTimeline.ts";
 import { cardCrumbs, cardDemandMark, cardDemandText, cardLinkState, cardOutcomeText, cardTabLabel } from "./cards.ts";
 import { cardFrictionChips, cardPhaseLabel, cardPhaseWindow, cardRowText, cardTimelineSummary, cardWaitHint } from "./cardTimeline.ts";
-import { cardQualityRows, cardRailAction, cardRailMetrics } from "./cardRail.ts";
+import { cardRailAction, cardRailMetrics } from "./cardRail.ts";
+import { cardMeasureModules, type CardMeasure } from "./cardMeasure.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -71,22 +72,20 @@ test("the rail's first gesture and the quality rows are said in English, and an 
   const detail = { card: { archived_at: null }, activity: { word: "awaits" }, awaited: [{ deposits: [{ id: 1, type: "demo" }] }], groups: [{ label: "", types: [{ type: "demo", form: "file", count: 1, versions: [{ n: 1, decision: null, deposits: [{ id: 1, type: "demo" }] }] }] }] } as unknown as Parameters<typeof cardRailAction>[0];
   assert.equal(cardRailAction(detail, {}, en)?.label, "Decide");
   assert.equal(cardRailAction(detail, {}, fr)?.label, "Décider");
-  const rows = cardQualityRows([
-    { metric: "coverage", card: [{ name: "total_delta", value: 0.2 }], repo: [{ name: "total", value: 98.4 }, { name: "patch_covered", value: 12 }], files: [] },
-    { metric: "hotspots", card: [{ name: "touched", value: 2 }], repo: [{ name: "top5_share", value: 0.93 }], files: ["a.py"] },
-    { metric: "tests", card: [{ name: "time.total_delta", value: 20 }], repo: [{ name: "slow", value: 3 }], files: [] },
-    { metric: "complexity", card: null, repo: [{ name: "python", value: 22 }], files: [] },
-    { metric: "lines", card: [{ name: "source_grown", value: 4 }, { name: "test_p95", value: 9 }], repo: null, files: [] },
-  ] as unknown as Parameters<typeof cardQualityRows>[0], en);
-  assert.deepEqual(rows.map((r) => r.label), ["Coverage", "Hotspots", "Tests", "Complexity", "Lines"]);
-  assert.equal(rows[0]!.card, "Δ overall +0,2 pt");
-  assert.equal(rows[0]!.repo, "overall 98,4 % · patch lines covered 12");
-  assert.equal(rows[1]!.card, "hotspots touched 2 (a.py)");
-  assert.equal(rows[1]!.repo, "share of the top 5 93 %");
-  assert.equal(rows[2]!.card, "Δ total duration +20 s");
-  assert.equal(rows[2]!.repo, "over 1 s 3");
-  assert.equal(rows[3]!.card, "absent");
-  assert.equal(rows[3]!.repo, "Python 22");
-  assert.equal(rows[4]!.card, "source grows above the p95 4 · test p95 9");
-  assert.equal(cardQualityRows([{ metric: "lines", card: null, repo: null, files: [] }] as unknown as Parameters<typeof cardQualityRows>[0], fr)[0]!.card, "absente");
+  const r = (metric: string, card: unknown, repo: unknown, files: string[] = [], reads = "absent") => ({ metric, card, repo, files, head: null, reads, why: "" });
+  const m = (rows: unknown[]) => ({ at: "", commit: "", dirty: false, suite: "full", reference: null, rows }) as unknown as CardMeasure;
+  const rows = cardMeasureModules(m([
+    r("coverage", [{ name: "total_delta", value: 0.2 }], [{ name: "total", value: 98.4 }, { name: "patch_covered", value: 12 }]),
+    r("hotspots", [{ name: "touched", value: 2 }], [{ name: "top5_share", value: 0.93 }], ["a.py"]),
+    r("tests", [{ name: "time.total_delta", value: 20 }], [{ name: "slow", value: 3 }]),
+    r("complexity", null, [{ name: "python", value: 22 }]),
+    r("lines", [{ name: "source_grown", value: 4 }, { name: "test_p95", value: 9 }], null),
+  ]), en);
+  assert.deepEqual(rows.map((x) => x.label), ["Patch coverage", "Hotspots touched", "Tests added", "Complex functions", "Net lines"]);
+  assert.deepEqual(rows[0]!.detail, ["Δ overall +0,2 pt", "overall 98,4 % · patch lines covered 12"]);
+  assert.deepEqual(rows[1]!.detail, ["hotspots touched 2", "share of the top 5 93 %"]);
+  assert.deepEqual(rows[2]!.detail, ["Δ total duration +20 s", "over 1 s 3"]);
+  assert.deepEqual(rows[3]!.detail, ["Python 22"]);
+  assert.deepEqual(rows[4]!.detail, ["source grows above the p95 4 · test p95 9"]);
+  assert.equal(cardMeasureModules(m([r("lines", null, null)]), fr)[0]!.figure, "absente");
 });
