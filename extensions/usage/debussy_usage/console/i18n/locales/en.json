@@ -41,7 +41,7 @@
     "unnamed": "Clicks with no name, by role",
     "unseen": "Blocks never seen",
     "drafts": "Drafts by surface",
-    "surfaceLabel": "{sent} sent · {abandoned} abandoned, {pct} %",
+    "surfaceLabel": "{sent} · {abandoned}, {pct} %",
     "surfaceDetail": "{active} active · {asked} rewordings asked, {accepted} accepted · {files} files attached",
     "commands": "Commands",
     "commandLabel": "{total} · {key} key, {palette} palette",
@@ -51,6 +51,8 @@
     "lang": "Language",
     "never": "Never clicked · {n}",
     "depthLabel": "Median depth {n} of 10",
-    "depthNone": "Median depth unknown"
+    "depthNone": "Median depth unknown",
+    "sent": "{n} sent | {n} sent",
+    "abandoned": "{n} abandoned | {n} abandoned"
   }
 }

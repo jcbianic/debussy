@@ -17,9 +17,12 @@ export type UsageFigures = {
   widths: CountFigure[]; rails: CountFigure[]; langs: CountFigure[]; never: { file: string; words: string[] }[];
 };
 
-export type UsageTone = "accent" | "warn" | "info" | "ink3";
-/** A horizontal bar made of parts, each a share (0 to 1) of the track, written in a label that says its figure in full. */
-export type UsageRow = { key: string; name: string; label: string; parts: { share: number; tone: UsageTone }[]; depth?: number | null };
+/** How a part is filled: one hue, solid or hatched (the second part of a bar). There is no warning fill: an abandon is a fact, not a signal. */
+export type UsageFill = "solid" | "hatch";
+/** A horizontal bar made of parts, each a share (0 to 1) of the track, written in a label that says its figure in full. `unseen`: a block no
+ * visit saw, a row with no part, drawn as an empty dashed track. */
+export type UsagePart = { share: number; fill: UsageFill; step?: 1 | 2 | 3; name?: string; n?: number };
+export type UsageRow = { key: string; name: string; label: string; parts: UsagePart[]; depth?: number | null; unseen?: boolean };
 /** The sentences the rows say, each written where its key is read (`t("usage.visits")` in the page), so that the catalogues see it used. */
 export type Say = {
   visits: (n: number) => string;
@@ -35,10 +38,30 @@ export const usageScale = (values: readonly number[]): number[] => {
 
 const seconds = (ms: number) => ms / 1000;
 
+/** An active time in hours (the formatter of the console's `lasting` goes on to days, « 1 j 17 h »): « 41 h 23 », « 12 min », « 40 s », « — » for none. */
+export function usageHours(ms: number): string {
+  const s = seconds(ms);
+  if (!(s > 0)) return "—";
+  if (s < 60) return `${Math.round(s)} s`;
+  const m = Math.max(1, Math.round(s / 60));
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** The sums of the page's heads, those the tiles made: nothing else is computed. */
+export function usageTotals(f: Pick<UsageFigures, "pages" | "commands" | "surfaces">) {
+  const sum = <T>(items: readonly T[], pick: (i: T) => number) => items.reduce((n, i) => n + pick(i), 0);
+  return {
+    active_ms: sum(f.pages, (p) => p.active_ms), visits: sum(f.pages, (p) => p.visits),
+    drafts: sum(f.surfaces, (s) => s.drafts), abandoned: sum(f.surfaces, (s) => s.abandoned),
+    commands: sum(f.commands, (c) => c.key + c.palette), palette: sum(f.commands, (c) => c.palette),
+  };
+}
+
 /** One row per item: a bar of its value on the scale of the greatest, labelled by `label`. */
 export function usageBarRows<T>(items: readonly T[], key: (i: T) => string, value: (i: T) => number, label: (i: T) => string): UsageRow[] {
   const shares = usageScale(items.map(value));
-  return items.map((i, n) => ({ key: key(i), name: key(i), label: label(i), parts: [{ share: shares[n]!, tone: "accent" }] }));
+  return items.map((i, n) => ({ key: key(i), name: key(i), label: label(i), parts: [{ share: shares[n]!, fill: "solid" }] }));
 }
 
 /** The pages, longest active time first, each with the median depth the server computed. */
@@ -48,9 +71,11 @@ export function usagePageRows(pages: readonly PageFigure[], say: Say, lasting: (
     .map((row, n) => ({ ...row, depth: sorted[n]!.depth }));
 }
 
-/** The seen blocks of a page: the time seen on the scale of the longest. */
-export const usageBlockRows = (blocks: PageFigure["blocks"], say: Say): UsageRow[] =>
-  usageBarRows(blocks, (b) => b.name, (b) => b.ms, (b) => `${Math.round(seconds(b.ms))} s · ${say.visits(b.visits)}`);
+/** The seen blocks of a page: the time seen on the scale of the longest, then the blocks never seen, rows with no part. */
+export const usageBlockRows = (blocks: PageFigure["blocks"], say: Say, hours: (ms: number) => string, unseen: readonly string[] = []): UsageRow[] => [
+  ...usageBarRows(blocks, (b) => b.name, (b) => b.ms, (b) => `${hours(b.ms)} · ${say.visits(b.visits)}`),
+  ...unseen.map((name) => ({ key: name, name, label: "", parts: [], unseen: true })),
+];
 
 export const usageClickRows = (clicked: PageFigure["clicked"]): UsageRow[] => usageBarRows(clicked, (c) => c.el, (c) => c.n, (c) => String(c.n));
 
@@ -60,25 +85,27 @@ export function usageCommandRows(commands: readonly CommandFigure[], say: Say): 
   const share = (n: number) => (top ? n / top : 0);
   return commands.map((c) => ({
     key: c.id, name: c.id, label: say.command(c.key + c.palette, c.key, c.palette),
-    parts: [{ share: share(c.key), tone: "accent" }, { share: share(c.palette), tone: "info" }],
+    parts: [{ share: share(c.key), fill: "solid" }, { share: share(c.palette), fill: "hatch" }],
   }));
 }
 
-/** The drafts of a surface: a bar of 100 % cut in two, sent and abandoned, the abandon rate the server's. */
-export const usageSurfaceRows = (surfaces: readonly SurfaceFigure[], say: Say): UsageRow[] =>
-  surfaces.map((s) => ({
+/** The drafts of a surface: its bar on the scale of the surface with most drafts, cut in two, sent (solid) and abandoned (hatched), the abandon rate the server's. */
+export function usageSurfaceRows(surfaces: readonly SurfaceFigure[], say: Say): UsageRow[] {
+  const top = Math.max(0, ...surfaces.map((s) => s.drafts));
+  const share = (n: number) => (top ? n / top : 0);
+  return surfaces.map((s) => ({
     key: s.surface, name: s.surface,
     label: say.surface(s.drafts - s.abandoned, s.abandoned, s.abandoned_pct),
-    parts: [{ share: (100 - s.abandoned_pct) / 100, tone: "accent" }, { share: s.abandoned_pct / 100, tone: "warn" }],
+    parts: [{ share: share(s.drafts - s.abandoned), fill: "solid" }, { share: share(s.abandoned), fill: "hatch" }],
   }));
+}
 
-/** One context bar (width, rail, language): segments of 100 %, each labelled « wide 2 ». */
+/** One context bar (width, rail, language): segments of 100 %, three steps of one hue, each named with its count. */
 export function usageSplit(name: string, counts: readonly CountFigure[]): UsageRow {
   const total = counts.reduce((sum, c) => sum + c.n, 0);
-  const tones: UsageTone[] = ["accent", "info", "ink3"];
   return {
     key: name, name, label: counts.map((c) => `${c.value} ${c.n}`).join(" · "),
-    parts: counts.map((c, n) => ({ share: total ? c.n / total : 0, tone: tones[Math.min(n, 2)]! })),
+    parts: counts.map((c, n) => ({ share: total ? c.n / total : 0, fill: "solid" as const, step: (Math.min(n, 2) + 1) as 1 | 2 | 3, name: c.value, n: c.n })),
   };
 }
 
