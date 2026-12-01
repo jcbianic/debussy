@@ -51,7 +51,6 @@ from debussy.cycle.model import (
     OUTCOMES,
     SESSION_ONLY,
     SIDES,
-    USUAL_MIN,
     WATCH_POOL,
     WATCH_TRIES,
     Activity,
@@ -102,6 +101,7 @@ from debussy.cycle.views import (
     StepView,
     WaitingView,
 )
+from debussy.kernel.usual import USUAL_MIN
 
 __all__ = [
     "AWAITS",
