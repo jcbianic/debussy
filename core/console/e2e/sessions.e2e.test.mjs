@@ -2243,6 +2243,27 @@ test("a card's handler deposits a demo, the Director decides on it from the card
     assert.ok(diff.y > course.y, "the frieze runs down its column");
     assert.ok(panel.x >= course.x + course.width, "the panel is at the right of the frieze");
   }
+  {   // the composer stays whole in the main column: never under the rail, unfolded, folded to its gutter, or a drawer under 1100 px
+    const fold = page.locator("[data-test=aside-fold]");
+    const spill = () => page.evaluate(() => {
+      const foot = document.querySelector(".chat__footer").getBoundingClientRect();
+      const rail = document.querySelector("[data-test=page-rail]").getBoundingClientRect();
+      const limit = rail.left < window.innerWidth ? rail.left : window.innerWidth;   // a drawer is out of the screen: the window is the limit
+      return Math.round(foot.right - limit);
+    });
+    try {
+      for (const w of [1200, 1600, 1000]) {
+        await page.setViewportSize({ width: w, height: 800 });
+        assert.ok(await spill() <= 0, `${w} px, the composer runs under the rail`);
+      }
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await fold.click();
+      assert.ok(await spill() <= 0, "folded to the gutter, the composer runs under the rail");
+    } finally {
+      await page.setViewportSize({ width: 1200, height: 800 });
+      if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+    }
+  }
   assert.equal(await page.locator("[data-test=card-tell]").count(), 1);   // told here, no longer from the rail
   await page.fill("[data-test=card-tell]", "Où en es-tu, handler ?");
   await page.getByRole("button", { name: "Dire au handler" }).click();
