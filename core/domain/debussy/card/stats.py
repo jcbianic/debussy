@@ -78,7 +78,7 @@ class Point:
 @dataclass(frozen=True)
 class History:
     """What the last 30 cards of one type that ended read, oldest first: `cost` of each (successes and failures), `lead` of those that
-    succeeded (seconds from birth to success). Their medians are None where nothing draws them."""
+    succeeded (seconds from birth to success)."""
 
     cost: tuple[Point, ...] = ()
     lead: tuple[Point, ...] = ()
@@ -86,14 +86,6 @@ class History:
     @property
     def cards(self) -> int:
         return len(self.cost)
-
-    @property
-    def cost_median(self) -> float | None:
-        return median(self.cost)
-
-    @property
-    def lead_median(self) -> float | None:
-        return median(self.lead)
 
 
 def history(cards: Sequence[Seen], type: str) -> History:

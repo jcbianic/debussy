@@ -213,15 +213,8 @@ def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, worl
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert [(g["measure"], g["target"], g["over"]) for g in client.get("/cards/1").json()["targets"]] == [("cost", 2.0, False)]
     work = client.get("/cards/board/auto/stats").json()["by_type"][0]
-    assert {k: work[k] for k in ("type", "label", "cards", "cost_median_usd", "cost_target_usd", "lead_median_s", "lead_target_s")} == {
-        "type": "work",
-        "label": "work",
-        "cards": 0,
-        "cost_median_usd": None,
-        "cost_target_usd": 2.0,
-        "lead_median_s": None,
-        "lead_target_s": None,
-    }
+    assert {k: work[k] for k in ("type", "label", "cards")} == {"type": "work", "label": "work", "cards": 0}
+    assert not {"cost_median_usd", "cost_target_usd", "lead_median_s", "lead_target_s"} & work.keys()  # the figures carry them now
     assert work["cost"] == {"median": None, "low": None, "high": 2.0, "n": 0, "kind": "target", "points": []}
     assert work["lead"] == {"median": None, "low": None, "high": None, "n": 0, "kind": "", "points": []}
 

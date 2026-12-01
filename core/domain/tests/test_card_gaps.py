@@ -184,8 +184,8 @@ def test_the_board_s_stats_give_each_type_its_medians_beside_its_targets(world):
     by = world.cards.stats("gaps").by_type
     row = by[0]
     assert (row.type, row.label, row.cards) == ("work", "Travail", 3)
-    assert (row.cost_median_usd, row.cost_target_usd) == (5.0, 2.0)  # successes and failures
-    assert (row.lead_median_s, row.lead_target_s) == (1230, 3600)  # successes alone: 20 and 21 min, the mean of the two
+    assert (row.cost.median, row.cost.high) == (5.0, 2.0)  # successes and failures
+    assert (row.lead.median, row.lead.high) == (1230, 3600)  # successes alone: 20 and 21 min, the mean of the two
 
 
 def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(world):
@@ -194,7 +194,7 @@ def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(worl
     world.at = at(10, 30)
     world.cards.set(str(n), Change.to_state("dropped"))
     row = world.cards.stats("gaps").by_type[0]
-    assert (row.cost_median_usd, row.lead_median_s, row.lead_target_s) == (3.0, None, 3600)
+    assert (row.cost.median, row.lead.median, row.lead.high) == (3.0, None, 3600)
 
 
 def finish(w, n, when, to="done"):
@@ -249,7 +249,6 @@ def test_a_card_finished_40_days_ago_counts_if_it_is_among_the_last_30(world):
     world.at = "2026-12-30T12:00:00Z"
     row = figures(world)
     assert (row.cards, row.cost.median, row.lead.median) == (1, 3.0, 3600)
-    assert (row.cost_median_usd, row.lead_median_s) == (3.0, 3600)  # the older fields read the same history
     assert [p.card for p in row.cost.points] == [n]
 
 

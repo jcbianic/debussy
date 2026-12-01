@@ -1317,18 +1317,13 @@ class TypeFigure(View):
 
 
 class TypeStats(View):
-    """A card type of a board, its figures: `cost` and `lead` (the history of its last 30 cards that ended, with the range each is read
-    against). The older fields read the same history: `cards` that ended among the last 30, the median cost of those (`cost_median_usd`)
-    and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the `cost_target_usd` and
-    `lead_target_s` its board sets (None: none)."""
+    """A card type of a board, its figures: `cards` that ended among its last 30, and `cost` and `lead`, each the history of its last 30 cards
+    that ended with the range it is read against (the `median`, the `target` or usual range, a `side` per point): the board's stats page
+    draws them and compares nothing."""
 
     type: str
     label: str
     cards: int
-    cost_median_usd: float | None = None
-    cost_target_usd: float | None = None
-    lead_median_s: int | None = None
-    lead_target_s: int | None = None
     cost: TypeFigure = TypeFigure()
     lead: TypeFigure = TypeFigure()
 

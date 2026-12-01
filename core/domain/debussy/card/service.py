@@ -3160,7 +3160,7 @@ class Cards:
 
     @staticmethod
     def _by_type(cycles: Cycles, seen: Sequence[st.Seen]) -> builtins.list[TypeStats]:
-        """Every type of a board, in its order (ADR 0078), each with its history, its medians and the target it is read against."""
+        """Every type of a board, in its order (ADR 0078), each with its history, its medians and the range it is read against."""
         targets = cycles.cards.targets
         cost, lead = dict(targets.cost), dict(targets.lead)
         rows = []
@@ -3171,10 +3171,6 @@ class Cards:
                     type=t.id,
                     label=t.label,
                     cards=h.cards,
-                    cost_median_usd=_rounded(h.cost_median),
-                    cost_target_usd=cost.get(t.id),
-                    lead_median_s=None if h.lead_median is None else round(h.lead_median),
-                    lead_target_s=lead.get(t.id),
                     cost=_figure(targets, t.id, h.cost, "cost", cost.get(t.id)),
                     lead=_figure(targets, t.id, h.lead, "lead", lead.get(t.id)),
                 )
