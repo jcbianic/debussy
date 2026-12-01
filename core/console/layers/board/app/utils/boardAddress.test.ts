@@ -13,6 +13,13 @@ test("a board's page shows its cards unless the URL asks for its journal, which 
   assert.deepEqual(boardTabQuery("journal"), { view: "journal" });
 });
 
+test("the delivered tab goes into the URL as ?view=delivered and an unknown value brings back the cards", () => {
+  assert.equal(boardTab({ view: "delivered" }), "delivered");
+  assert.deepEqual(boardTabQuery("delivered"), { view: "delivered" });
+  assert.equal(boardTab({ view: "livre" }), "cards");
+  assert.deepEqual(boardTabs(FR_TONGUE).map((t) => t.id), ["cards", "delivered", "journal"]);
+});
+
 test("the journal tab says what it holds: what happened to the board and to its cards", () => {
   assert.equal(boardTabs(FR_TONGUE).find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
 });

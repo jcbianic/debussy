@@ -312,6 +312,8 @@
     "tabs": {
       "cards": "Cartes",
       "cardsHint": "ses cartes, dans ses colonnes",
+      "delivered": "Livré",
+      "deliveredHint": "ce que le board a livré, par thème",
       "journal": "Journal",
       "journalHint": "ce qui est arrivé au board et à ses cartes"
     },
@@ -1230,6 +1232,16 @@
         "example": "Pour donner un type aux cartes mères, le fichier dirait :"
       },
       "defaultTag": "défaut"
+    },
+    "delivered": {
+      "noTheme": "Sans thème",
+      "empty": "Aucune carte livrée sur ce board",
+      "emptyFilter": "Aucune carte livrée ne passe ce filtre",
+      "clear": "Effacer le filtre",
+      "cards": "{n} carte | {n} cartes",
+      "reading": "Lecture du livré…",
+      "cardNo": "n° {n}",
+      "list": "Cartes de « {name} »"
     }
   }
 }

@@ -312,6 +312,8 @@
     "tabs": {
       "cards": "Cards",
       "cardsHint": "its cards, in its columns",
+      "delivered": "Delivered",
+      "deliveredHint": "what the board delivered, by theme",
       "journal": "Journal",
       "journalHint": "what happened to the board and to its cards"
     },
@@ -1230,6 +1232,16 @@
         "example": "To give the parent cards a type, the file would say:"
       },
       "defaultTag": "default"
+    },
+    "delivered": {
+      "noTheme": "No theme",
+      "empty": "No card delivered on this board",
+      "emptyFilter": "No delivered card passes this filter",
+      "clear": "Clear the filter",
+      "cards": "{n} card | {n} cards",
+      "reading": "Reading the delivered…",
+      "cardNo": "#{n}",
+      "list": "Cards of “{name}”"
     }
   }
 }
