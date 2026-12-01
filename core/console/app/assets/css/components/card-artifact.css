@@ -15,6 +15,7 @@
 .card-opt input { margin: 2px 0 0; accent-color: var(--sk-accent); }
 .card-opt[data-chosen] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
 .card-opt:has(input:disabled) { cursor: default; }
+.card-opt__why { grid-column: 2 / -1; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.45; }
 .card-opt__rec { color: var(--sk-accent); font: 650 10px/1.8 var(--sk-mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .card-stepcol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-stepcol button { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-panel-radius, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
@@ -205,3 +206,14 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 
 /* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
+/* The questions beside the card: the column of them at the left (wide), a row of chips (medium), gone (narrow: the foot says where one is). */
+.card-questions, .card-dag__main { container: card-stepper / inline-size; }
+.card-stepper[data-column] { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
+.card-stepper[data-column] > .card-stepper__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@container card-stepper (max-width: 599px) {
+  .card-stepper[data-column] { display: flex; flex-direction: column; gap: 8px; }
+  .card-stepper[data-column] .card-stepcol { flex-flow: row wrap; gap: 6px; }
+  .card-stepper[data-column] .card-stepcol button { width: auto; border-color: var(--sk-line); }
+  .card-stepper[data-column] .card-stepcol__a { display: none; }
+}
+@container card-stepper (max-width: 379px) { .card-stepper[data-column] .card-stepcol { display: none; } }

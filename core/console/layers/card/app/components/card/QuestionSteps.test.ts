@@ -131,7 +131,7 @@ test("the questions read again with other answers end the editing", async () => 
 
 test("locked: the questions can be read one by one, the options and the note are off, and nothing can be sent", async () => {
   const { find, findAll } = await mount(QuestionSteps, { ...base, locked: true });
-  const options = findAll("[data-test^=card-answer-]").filter((e) => e.tagName === "BUTTON");
+  const options = findAll("[data-test^=card-answer-]").filter((e) => e.tagName === "INPUT");
   assert.equal(options.length > 0 && options.every((o) => (o as HTMLButtonElement).disabled), true);
   assert.equal((find("textarea") as HTMLTextAreaElement).disabled, true);
   await click(find("[data-test=card-next]"));
@@ -141,8 +141,8 @@ test("locked: the questions can be read one by one, the options and the note are
   assert.equal(find("[data-test=card-closing]"), null);
 });
 
-test("`list`: the options are a list of radios, the advised one carries « Conseillée » and the label no longer says « (conseillée) »", async () => {
-  const { find, findAll } = await mount(QuestionSteps, { ...base, list: true, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
+test("the options are a list of radios, the advised one carries « Conseillée » and the label never says « (conseillée) »", async () => {
+  const { find, findAll } = await mount(QuestionSteps, { ...base, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
   assert.equal(findAll("[data-test=card-question-mobile] input[type=radio]").length, 3);   // two options, « Autre… »
   assert.match(find("label:has([data-test=card-answer-mobile-keep])")!.textContent!, /La garder\s*Conseillée/);
   assert.doesNotMatch(find("[data-test=card-question-mobile]")!.textContent!, /\(conseillée\)/);
@@ -151,10 +151,11 @@ test("`list`: the options are a list of radios, the advised one carries « Conse
   assert.equal(progress(find), "Question 2 / 2");   // a choice still moves on
 });
 
-test("without `list` the options are the buttons they were", async () => {
-  const { find } = await mount(QuestionSteps, base);
-  assert.equal(find("input[type=radio]"), null);
-  assert.match(find("[data-test=card-answer-mobile-keep]")!.textContent!, /\(conseillée\)/);
+test("the options are radios, never the buttons they were, and no column unless asked", async () => {
+  const { find, findAll } = await mount(QuestionSteps, base);
+  assert.equal(findAll("[data-test=card-question-mobile] input[type=radio]").length, 3);
+  assert.equal(find("[data-test=card-question-mobile] .card-options"), null);
+  assert.doesNotMatch(find("[data-test=card-answer-mobile-keep]")!.closest("label")!.textContent!, /\(conseillée\)/);
   assert.equal(find("[data-test=card-steps-col]"), null);
 });
 
@@ -182,12 +183,14 @@ test("`compact`: « ‹ Précédente » and « Suivante · i/N › » say where 
   assert.equal(find("[data-test=card-next]")!.textContent, "Revoir et envoyer ›");
 });
 
-test("`list`: the reason of the advice reads under the options, « Conseillée : » in bold, as the prototype has it", async () => {
-  const { find } = await mount(QuestionSteps, { ...base, list: true, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
-  const why = find("[data-test=card-question-mobile] .card-question__why")!;
-  assert.equal(why.textContent, "Conseillée : Elle sert à trier.");
-  assert.equal(why.querySelector("b")?.textContent, "Conseillée :");
+test("the advised option carries « Conseillée » and its reason in its own row, nowhere else", async () => {
+  const { find } = await mount(QuestionSteps, { ...base, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
+  const row = find("label:has([data-test=card-answer-mobile-keep])")!;
+  assert.match(row.textContent!, /Conseillée/);
+  assert.equal(row.querySelector(".card-opt__why")?.textContent, "Elle sert à trier.");
+  assert.equal(find("[data-test=card-question-mobile] .card-question__why"), null);
 });
+
 const photo = new File(["x"], "photo.png", { type: "image/png" });
 const drop = async (el: Element | null) => {
   const e = new Event("drop", { bubbles: true, cancelable: true });

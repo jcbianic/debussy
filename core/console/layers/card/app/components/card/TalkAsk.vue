@@ -29,7 +29,7 @@ const answerable = computed(() => !!props.ask.line?.answerable.length);
         <template v-if="ask.questionnaire">
           <p class="card-talk-ask__text"><b>{{ ask.text }}</b></p>
           <CardQuestionSteps
-            v-model:drafts="drafts" v-model:contexts="contexts" compact list inline shortcut :questions="ask.questionnaire.questions" :deposit="ask.questionnaire.deposit" :busy="busy ?? false"
+            v-model:drafts="drafts" v-model:contexts="contexts" compact inline shortcut :questions="ask.questionnaire.questions" :deposit="ask.questionnaire.deposit" :busy="busy ?? false"
             :send-label="t('card.questionnaire.send')" :done-label="t('card.questionnaire.done')"
             @send="(a, c, f) => emit('send', ask.id, a, c, f)" @other="(q) => emit('other', ask.id, q)"
           />

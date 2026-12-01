@@ -15,8 +15,7 @@ test("the questions come one by one with their progress, the recommended option 
   assert.equal(find("[data-test=card-question-tri]"), null);
   const mobile = find("[data-test=card-question-mobile]")!;
   assert.match(mobile.textContent!, /Garder la colonne \?Elle prend 30 %\./);
-  assert.equal(find("[data-test=card-answer-mobile-keep]")!.textContent, "La garder (conseillée)");
-  assert.match(mobile.textContent!, /Conseillée : Elle sert à trier\./);
+  assert.match(find("label:has([data-test=card-answer-mobile-keep])")!.textContent!, /La garder\s*Conseillée\s*Elle sert à trier\./);
   assert.equal(mobile.getAttribute("data-open"), null);   // answered already: the draft starts from it
   assert.equal((find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Trop large.");
   assert.equal((find("[data-test=card-prev]") as HTMLButtonElement).disabled, true);
@@ -251,16 +250,21 @@ const head = (find: (s: string) => Element | null, id: string) => parts(find(`[d
 
 test("a question is drawn as its title, its description, its folded wider context, then its options", async () => {
   const { find } = await mount(Questionnaire, { ...props, shelf: QUESTIONS_WIDE });
-  assert.deepEqual(head(find, "mobile").slice(0, 4), ["title", "card-question__context", "disclosure", "card-options"]);
+  assert.deepEqual(head(find, "mobile").slice(0, 4), ["title", "card-question__context", "disclosure", "card-opts"]);
   assert.equal(find("[data-test=card-context-mobile] button")!.getAttribute("aria-expanded"), "false");
   assert.equal(find("[data-test=card-context-mobile] .disclosure__body"), null);
+});
+
+test("the questionnaire draws the column of its questions", async () => {
+  const { find } = await mount(Questionnaire, props);
+  assert.equal(find("[data-test=card-steps-col]")!.querySelectorAll("li").length, 3);
 });
 
 test("a question with no wider context has no fold, and a description of an old line is shown as it was", async () => {
   const { find } = await mount(Questionnaire, props);
   assert.equal(find("[data-test=card-question-mobile] .disclosure"), null);
   await click(find("[data-test=card-next]"));
-  assert.deepEqual(head(find, "tri").slice(0, 2), ["title", "card-options"]);   // an empty description draws nothing
+  assert.deepEqual(head(find, "tri").slice(0, 2), ["title", "card-opts"]);   // an empty description draws nothing
 });
 
 test("the page keeps what is unfolded: a click says which question, and the keys it was given are open", async () => {
