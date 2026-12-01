@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, shallowRef, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills.ts";
 import type { PersonaView } from "../utils/assignments.ts";
 import { LIBRARY_KEYS, type AvatarView, type TemplateView } from "../utils/library.ts";
@@ -15,14 +15,14 @@ const personas = [{ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png
 const templates = [{ id: "hr", state: "to_pull", agent: "", source: "", update: "" }, { id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "" }] as TemplateView[];
 
 /** The page's composable, with a `changed` that counts, and the lists the layout would have read under their keys. */
-async function page() {
+async function page(onChange: () => void = () => {}) {
   nuxt.data.set(LIBRARY_KEYS.catalogue, { data: shallowRef(catalogue), error: shallowRef(undefined) });
   nuxt.data.set(LIBRARY_KEYS.sources, { data: shallowRef(sources), error: shallowRef(undefined) });
   nuxt.data.set(LIBRARY_KEYS.avatars, { data: shallowRef(avatars), error: shallowRef(undefined) });
   nuxt.data.set(LIBRARY_KEYS.personas, { data: shallowRef(personas), error: shallowRef(undefined) });
   nuxt.data.set(LIBRARY_KEYS.templates, { data: shallowRef(templates), error: shallowRef(undefined) });
   const changes = { n: 0 };
-  const mounted = await mountComposable(() => useLibrary(async () => { changes.n += 1; }));
+  const mounted = await mountComposable(() => useLibrary(async () => { changes.n += 1; onChange(); }));
   await settle();
   return { ...mounted, changes };
 }
@@ -192,5 +192,110 @@ test("a collection is pulled by its name alone, the brick adding what the instan
   assert.equal(await result.pullCollection("musiciens"), true);
   assert.deepEqual(gateway.to("POST /api/avatars/pull").at(-1)?.body, { avatars: [], collection: "musiciens" });
   assert.equal(changes.n, 1);
+  await unmount();
+});
+
+// Reading one source again (the row's ↻): the page's own state, kept off `busy` and `failure` which belong to the whole page.
+const setSources = (list: SkillSource[]) => { (nuxt.data.get(LIBRARY_KEYS.sources) as { data: { value: SkillSource[] } }).data.value = list; };
+const setSkills = (list: LibrarySkill[]) => { (nuxt.data.get(LIBRARY_KEYS.catalogue) as { data: { value: LibrarySkill[] } }).data.value = list; };
+const two = [...sources, { ...sources[0]!, source: "acme/t", commit: "aaa0001" }] as SkillSource[];
+
+test("reading one source again sends that source alone, and neither the page's busy nor its failure moves; the layout is told once", async () => {
+  gateway.on("POST /api/skills/sources/update", () => sources);
+  const { result, changes, unmount } = await page();
+  const during: boolean[] = [];
+  const p = result.refreshSources("acme/s");
+  during.push(result.busy.value, result.rereads.value["acme/s"]?.phase === "reading");
+  await p;
+  assert.deepEqual(during, [false, true]);
+  assert.deepEqual(gateway.to("POST /api/skills/sources/update").map((c) => c.body), [{ source: "acme/s" }]);
+  assert.equal(result.busy.value, false);
+  assert.equal(result.failure.value, "");
+  assert.equal(changes.n, 1);
+  await unmount();
+});
+
+test("a source read again and unchanged is current for three seconds, then no phase", async () => {
+  gateway.on("POST /api/skills/sources/update", () => sources);
+  const { result, unmount } = await page();
+  await result.refreshSources("acme/s");
+  assert.equal(result.rereads.value["acme/s"]?.phase, "current");
+  assert.deepEqual(result.said.value, [{ source: "acme/s", outcome: "current" }]);
+  await tick(3000);
+  assert.equal(result.rereads.value["acme/s"]?.phase, undefined);
+  await unmount();
+});
+
+test("a source that moved remembers the version it was first seen at, through a second move", async () => {
+  gateway.on("POST /api/skills/sources/update", () => sources);
+  let next = "def5678";
+  const { result, unmount } = await page(() => setSources([{ ...sources[0]!, commit: next }]));
+  await result.refreshSources("acme/s");
+  assert.equal(result.rereads.value["acme/s"]?.from, "abc1234");
+  assert.equal(result.rereads.value["acme/s"]?.phase, undefined);
+  assert.equal(result.said.value[0]?.outcome, "moved");
+  next = "0000fff";
+  await result.refreshSources("acme/s");
+  assert.equal(result.rereads.value["acme/s"]?.from, "abc1234");
+  await unmount();
+  setSources(sources);
+});
+
+test("a refusal of the brick is the row's, with its why; the page's failure stays empty and a new try clears it", async () => {
+  let refuse = true;
+  gateway.on("POST /api/skills/sources/update", () => { if (refuse) throw gateway.failure(404, "acme/s: git fetch a échoué"); return sources; });
+  const { result, changes, unmount } = await page();
+  await result.refreshSources("acme/s");
+  assert.equal(result.rereads.value["acme/s"]?.phase, "failed");
+  assert.match(result.rereads.value["acme/s"]?.why ?? "", /git fetch a échoué/);
+  assert.equal(result.failure.value, "");
+  assert.equal(result.said.value[0]?.outcome, "failed");
+  assert.equal(changes.n, 0);
+  refuse = false;
+  const p = result.refreshSources("acme/s");
+  assert.equal(result.rereads.value["acme/s"]?.why, undefined);
+  await p;
+  assert.equal(result.rereads.value["acme/s"]?.phase, "current");
+  await unmount();
+});
+
+test("a source already being read, or a page that is busy, is not asked again", async () => {
+  gateway.on("POST /api/skills/sources/update", () => sources);
+  const { result, unmount } = await page();
+  const a = result.refreshSources("acme/s");
+  await result.refreshSources("acme/s");
+  await a;
+  assert.equal(gateway.to("POST /api/skills/sources/update").length, 1);
+  await unmount();
+});
+
+test("the updates of each source count its skills, avatars and personas that moved", async () => {
+  const { result, unmount } = await page();
+  assert.deepEqual(result.updates.value, {});
+  setSkills([{ ...catalogue[0]!, state: "pulled", update: "v2" }, { ...catalogue[0]!, name: "b", state: "pulled", update: "v2" }] as LibrarySkill[]);
+  assert.deepEqual({ ...result.updates.value }, { "acme/s": 2 });
+  await unmount();
+  setSkills(catalogue);
+});
+
+test("« Vérifier » is one request for all, and each versioned source tells its outcome; a failure goes to the banner and no row changes", async () => {
+  gateway.on("POST /api/skills/sources/update", () => sources);
+  const { result, unmount } = await page(() => setSources([{ ...two[0]!, commit: "def5678" }, two[1]!]));
+  setSources(two);
+  assert.equal(await result.check(), true);
+  assert.deepEqual(gateway.to("POST /api/skills/sources/update").map((c) => c.body), [{ source: "" }]);
+  assert.equal(result.rereads.value["acme/s"]?.from, "abc1234");
+  assert.equal(result.rereads.value["acme/t"]?.phase, "current");
+  assert.deepEqual(result.said.value.map((s) => [s.source, s.outcome]), [["acme/s", "moved"], ["acme/t", "current"]]);
+  await unmount();
+});
+
+test("« Vérifier » that fails leaves its why in the page's failure and no row changes", async () => {
+  gateway.on("POST /api/skills/sources/update", () => { throw gateway.failure(404, "acme/s: git fetch a échoué"); });
+  const { result, unmount } = await page();
+  assert.equal(await result.check(), false);
+  assert.match(result.failure.value, /git fetch/);
+  assert.deepEqual(result.rereads.value, {});
+  assert.deepEqual(result.said.value, []);
   await unmount();
 });
