@@ -193,15 +193,15 @@ test("no demand from the rail for a card off a board, an archived one, or a type
 const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, kind: "target", status: "out", low: null, high: 2, n: 0, side: "high", out: true, source: "target", ...g });
 const folds = (findAll: (s: string) => Element[]) => findAll(".fold").map((f) => ({ title: f.querySelector(".fold__title")!.textContent, open: f.getAttribute("data-open"), count: f.querySelector(".fold__head b")?.textContent }));
 
-test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with no count of its own", async () => {
+test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with its count", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({}), target({ measure: "lead", value: 600, target: 900, over: false, delta: -300 })] }, busy: false, failure: "" });
   assert.deepEqual(findAll(".fold__title").map((t) => t.textContent), ["En cours", "Revue en attente", "Conversations", "Coût", "Cibles", "Métriques", "Qualité", "Réglages"]);
-  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: undefined });
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: "1" });
 });
 
-test("with every target met, « Cibles » is there, folded, and counts nothing", async () => {
+test("with every target met, « Cibles » is there, folded, and counts none", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({ over: false, delta: -1 })] }, busy: false, failure: "" });
-  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: undefined });
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: "0" });
 });
 
 test("a file dropped on the journal line goes up with the line, as its files", async () => {
@@ -285,14 +285,16 @@ test("« En cours » carries the flag « t'attend » when a decision awaits, and
   assert.equal(find("[data-test=card-rail-agents] .fold__head [data-test=fold-flag]"), null);
 });
 
-test("« Cibles » counts the targets over, in warn, and opens only when one is over", async () => {
+test("« Cibles » is an alert with the number of targets over, said in full, and none when none is over", async () => {
   const gap = (over: boolean) => ({ measure: "cost", state: "", state_label: "", value: 3, target: 2, over, delta: 1 });
-  const fold = (find: (s: string) => Element | null) => find("[data-test=card-rail-targets]")!;
-  const { find, set } = await mount(Rail, { detail: { ...withHandler(false), targets: [gap(true)] as unknown as CardDetail["targets"] }, busy: false, failure: "" });
-  const head = fold(find).querySelector(".fold__head .num")!;
-  assert.deepEqual([head.getAttribute("data-tone"), head.getAttribute("aria-label")], ["warn", "1 dépassée"]);
+  const over = (n: number) => ({ ...withHandler(false), targets: Array.from({ length: n }, () => gap(true)) as unknown as CardDetail["targets"] });
+  const num = (find: (s: string) => Element | null) => find("[data-test=card-rail-targets] .fold__head .num")!;
+  const { find, set } = await mount(Rail, { detail: over(1), busy: false, failure: "" });
+  assert.deepEqual([num(find).getAttribute("data-tone"), num(find).getAttribute("aria-label")], ["warn", "1 dépassée"]);
+  await set({ detail: over(2) });
+  assert.equal(num(find).getAttribute("aria-label"), "2 dépassées");
   await set({ detail: { ...withHandler(false), targets: [gap(false)] as unknown as CardDetail["targets"] } });
-  assert.equal(fold(find).querySelector(".fold__head .num")?.getAttribute("data-tone") ?? null, null);
+  assert.equal(num(find).getAttribute("data-tone"), null);
 });
 
 const outRow = (): CardDetail["measure"] => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: [
