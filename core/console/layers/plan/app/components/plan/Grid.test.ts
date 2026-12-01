@@ -64,6 +64,8 @@ test("the live column comes first, says « En cours », and holds the armed inta
   assert.equal(armedTile.querySelector("[data-test=plan-tile-horizon]"), null);
   assert.equal(armedTile.querySelector("[data-test=plan-tile-arm]"), null);
   assert.match(armedTile.querySelector("[data-test=plan-tile-progress]")!.textContent ?? "", /travaille/);
+  assert.match(first.querySelector("[data-test=plan-column-note]")!.textContent ?? "", /on n'y déplace rien/);
+  assert.equal(findAll("[data-test=plan-column-note]").length, 1);   // the other columns carry none
   assert.ok(find("[data-test=plan-column]"));
 });
 

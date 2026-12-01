@@ -94,3 +94,4 @@
 .plan-arm__load span { color: var(--sk-ink3); font-size: 13px; }
 .plan-arm__consequence { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .plan-arm__consequence[data-full="true"] { color: var(--sk-warn); }
+.plan-column__note { margin: 0; color: var(--sk-ink3); font-size: 12px; }
