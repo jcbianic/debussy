@@ -5,6 +5,7 @@ ledger and a real repository."""
 
 import json
 import subprocess
+from typing import Literal
 
 import pytest
 
@@ -332,7 +333,7 @@ TRACKED = BOARD + '[targets.usual]\nlines = { side = "high" }\n'  # the figure o
 def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
     """Finished cards, measured: `fast` and `full` by their suite (each touching `size` files, or `other` for the ones of the other
     suite), `bare` without a suite. Ends are one hour apart, the oldest first: the first made is the oldest."""
-    made = [("fast", size)] * fast + [("full", other)] * full
+    made: list[tuple[Literal["fast", "full"], int]] = [("fast", size)] * fast + [("full", other)] * full
     for i, (suite, files) in enumerate(made):
         c = card(w)
         touch(repo, *"abcdefg"[:files])

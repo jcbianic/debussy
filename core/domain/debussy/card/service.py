@@ -1310,8 +1310,8 @@ class Cards:
         ended = self._final_measures(c.board, c.id)
         same = self._final_measures(c.board, c.id, line.suite)  # a range never mixes the fast suite and the full one
         figures: dict[str, list[float]] = {}
-        for _, e in same:
-            for name, value in ms.figures(j.measurement(e)).items():
+        for _card, line_of in same:
+            for name, value in ms.figures(j.measurement(line_of)).items():
                 figures.setdefault(name, []).append(value)
         m = ms.measure(
             line.tree,

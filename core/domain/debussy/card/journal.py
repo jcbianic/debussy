@@ -497,9 +497,9 @@ def measure_rows(m: ms.Measure) -> list[MeasureRow]:
             row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
     for metric, head in ms.heads(m).items():
         rows[metric].head, rows[metric].reads, rows[metric].why = head.value, head.reads, head.why
-    for metric, r in m.usual.items():
-        if metric in rows:
-            rows[metric].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
+    for name, r in m.usual.items():
+        if name in rows:
+            rows[name].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
     return list(rows.values())
 
 
