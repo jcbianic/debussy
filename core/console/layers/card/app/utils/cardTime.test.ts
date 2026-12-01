@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardRailMetrics, cardTimeSplit } from "./cardTime.ts";
+import { cardTimeSplit } from "./cardTime.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 const EN_TONGUE = tongueOf("en");
@@ -30,9 +30,4 @@ test("no delay (a card that failed), or nothing yet: no split", () => {
 test("the bar's label names its parts, in French and in English", () => {
   assert.equal(cardTimeSplit(lead, FR_TONGUE)!.aria, "Travail 1 h 00, Jobs 7 min, Attente du Directeur 10 min");
   assert.equal(cardTimeSplit(lead, EN_TONGUE)!.aria, "Work 1 h 00, Jobs 7 min, Director's wait 10 min");
-});
-
-test("the metrics left to the rail are the timeline's runs, sessions and interventions", () => {
-  const m = cardRailMetrics({ runs: 9, sessions: 3, interventions: 4 } as never, FR_TONGUE);
-  assert.deepEqual(m.map((x) => [x.label, x.value]), [["Runs", "9"], ["Sessions", "3"], ["Interventions du Directeur", "4"]]);
 });

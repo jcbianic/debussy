@@ -91,7 +91,6 @@
       "newMessage": "nouveau",
       "cost": "Coût",
       "metrics": "Métriques",
-      "quality": "Qualité",
       "demands": "Demandes",
       "settings": "Réglages",
       "askTitle": "Demander des artefacts",
@@ -119,8 +118,6 @@
       "openPull": "Ouvrir la PR",
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
-      "targets": "Cibles",
-      "targetsOver": "{n} dépassée | {n} dépassées",
       "sessionsOf": "Sessions de {name}",
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes"
@@ -138,7 +135,6 @@
       "open": "Ouvrir la conversation →"
     },
     "cost": {
-      "detail": "Détail dans l'onglet Chronologie →",
       "none": "Aucun run n'a encore coûté.",
       "byWho": "Par intervenant",
       "byModel": "Par modèle",
@@ -170,10 +166,7 @@
     },
     "figures": { "allIn": "Toutes dans la plage", "others": "{n} autre dans la plage ou sans plage | {n} autres dans la plage ou sans plage", "cost": "Coût", "time": "Temps", "measure": "Mesure", "signal": "Aucun hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte", "unranged": "{unranged} sans plage, histoire insuffisante ({n}/{need})" },
     "metrics": {
-      "reading": "Lecture de la chronologie…",
-      "runs": "Runs",
-      "sessions": "Sessions",
-      "interventions": "Interventions du Directeur"
+      "reading": "Lecture de la chronologie…"
     },
     "pause": {
       "paused": "Gelée",
@@ -331,7 +324,6 @@
       "none": "pas encore mesurée",
       "unreadable": "rapport illisible",
       "noPatch": "aucune ligne de patch",
-      "summary": "{total} métriques, aucune absente | {total} métriques, dont {n} absente | {total} métriques, dont {n} absentes",
       "open": "Ouvrir les métriques",
       "short": "histoire insuffisante ({n}/{need})",
       "out": "hors plage",

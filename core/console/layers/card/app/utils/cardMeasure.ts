@@ -114,10 +114,6 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue, need: number)
   });
 }
 
-/** « 8 métriques, dont 2 absentes »: what the rail says of a measure instead of listing it. */
-export function cardMeasureSummary(m: CardMeasure, { t }: Tongue): string {
-  return t("card.measure.summary", { total: m.rows.length, n: m.rows.filter((r) => r.reads === "absent").length });
-}
 
 /** What the figures below lack and why (ADR 0072): an uncommitted tree, no base found, a report that does not read or that the board does not write. */
 export function cardMeasureNotes(m: CardMeasure, { t }: Tongue): string[] {

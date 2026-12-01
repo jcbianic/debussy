@@ -23,11 +23,3 @@ export function cardTimeSplit(lead: CardLead | null, tongue: Tongue): { total: s
   return { total: lasting(lead.total_s, tongue), aria: parts.map((p) => `${p.label} ${p.value}`).join(", "), parts };
 }
 
-/** The card's figures that its timeline gives besides its time: its runs, its sessions and the Director's interventions. */
-export function cardRailMetrics(tl: CardTimelineView, { t }: Tongue): { label: string; value: string }[] {
-  return [
-    { label: t("card.metrics.runs"), value: String(tl.runs) },
-    { label: t("card.metrics.sessions"), value: String(tl.sessions) },
-    { label: t("card.metrics.interventions"), value: String(tl.interventions) },
-  ];
-}

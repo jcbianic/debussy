@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardMeasureHead, cardMeasureModules, cardMeasureNotes, cardMeasureSummary, type CardMeasure } from "./cardMeasure.ts";
+import { cardMeasureHead, cardMeasureModules, cardMeasureNotes, type CardMeasure } from "./cardMeasure.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
@@ -84,12 +84,6 @@ test("the files of a metric are kept for « Lequel » and « Lesquels »", () =>
   const [, concentration] = cardMeasureModules(full({ concentration: { head: 1, reads: "value", files: ["core/a.py"] } }), FR, 8);
   assert.deepEqual(concentration!.files, ["core/a.py"]);
   assert.deepEqual([FR, EN].map((t) => [1, 2].map((n) => t.t("card.measure.which", { n }))), [["Lequel", "Lesquels"], ["Which", "Which ones"]]);
-});
-
-test("the summary counts the metrics and those that are absent, in the plural of each language", () => {
-  const some = (n: number) => measure({ rows: METRICS.map((k, i) => row(k, i < n ? {} : { head: 1, reads: "value" })) });
-  assert.deepEqual([0, 1, 2].map((n) => cardMeasureSummary(some(n), FR)), ["8 métriques, aucune absente", "8 métriques, dont 1 absente", "8 métriques, dont 2 absentes"]);
-  assert.deepEqual([0, 1, 2].map((n) => cardMeasureSummary(some(n), EN)), ["8 metrics, none absent", "8 metrics, 1 absent", "8 metrics, 2 absent"]);
 });
 
 test("a repository that counts its tests and its complexity once says each total in words", () => {

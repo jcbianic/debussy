@@ -498,12 +498,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-list li small { margin-left: auto; color: var(--sk-ink2); }
 /* The card's targets (ADR 0078): a block per measure on two lines, its label and its gap, then its value / target, to fit the rail at 320 px with nothing cut. A figure over its target: bold,
    `--sk-warn`, the target icon in the markup; indicative, never `--sk-bad`, no animation. */
-.rail-targets { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-.rail-targets li { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.rail-targets__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.rail-targets__gap { display: inline-flex; align-items: center; gap: 4px; text-align: right; }
-.rail-targets__figures { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
-.rail-targets [data-miss], .rail-targets li[data-miss] .rail-targets__gap { color: var(--sk-warn); font-weight: 700; }
 .rail-gates { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .rail-gates li { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .rail-gates__open, .rail-gates__hold { color: var(--sk-ink2); }

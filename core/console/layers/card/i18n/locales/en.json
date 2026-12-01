@@ -91,7 +91,6 @@
       "newMessage": "new",
       "cost": "Cost",
       "metrics": "Metrics",
-      "quality": "Quality",
       "demands": "Requests",
       "settings": "Settings",
       "askTitle": "Ask for artifacts",
@@ -119,8 +118,6 @@
       "openPull": "Open the PR",
       "where": "Where the card stands",
       "step": "step {at}/{of}",
-      "targets": "Targets",
-      "targetsOver": "{n} over | {n} over",
       "sessionsOf": "{name}'s sessions",
       "fold": "fold",
       "olderSessions": "+ {n} older"
@@ -138,7 +135,6 @@
       "open": "Open the conversation →"
     },
     "cost": {
-      "detail": "Detail in the Timeline tab →",
       "none": "No run has cost anything yet.",
       "byWho": "By who worked",
       "byModel": "By model",
@@ -170,10 +166,7 @@
     },
     "figures": { "allIn": "All in range", "others": "{n} other in range or without a range | {n} others in range or without a range", "cost": "Cost", "time": "Time", "measure": "Measure", "signal": "None out of range, among {of} figures of the card | {n} out of range, among {of} figures of the card | {n} out of range, among {of} figures of the card", "unranged": "{unranged} without a range, not enough history ({n}/{need})" },
     "metrics": {
-      "reading": "Reading the timeline…",
-      "runs": "Runs",
-      "sessions": "Sessions",
-      "interventions": "Director's interventions"
+      "reading": "Reading the timeline…"
     },
     "pause": {
       "paused": "Frozen",
@@ -331,7 +324,6 @@
       "none": "not measured yet",
       "unreadable": "unreadable report",
       "noPatch": "no patch line",
-      "summary": "{total} metrics, none absent | {total} metrics, {n} absent | {total} metrics, {n} absent",
       "open": "Open the metrics",
       "short": "not enough history ({n}/{need})",
       "out": "out of range",
