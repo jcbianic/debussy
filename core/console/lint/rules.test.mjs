@@ -286,6 +286,12 @@ test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String an
   assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", "export const q = (d: Date) => [d.toISOString(), d.getUTCHours()];\n"), []);   // they do not depend on the zone
 });
 
+test("a component reads no clock: Date.now() is refused, the page's `now` taken as a prop is not", async () => {
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const age = computed(() => Date.now() - 1);", "<p>{{ age }}</p>"))).includes("no-restricted-syntax"));
+  assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", "<p>{{ Date.now() }}</p>"))).includes("vue/no-restricted-syntax"));
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("const props = defineProps<{ now: number }>();\nconst age = computed(() => props.now - 1);", "<p>{{ age }}</p>")), []);
+});
+
 test("a read goes through useRead: a bare useAsyncData or useFetch is refused, useRead itself calls it", async () => {
   for (const [path, code] of [
     ["layers/instance/app/composables/useBad.ts", 'export const useBad = () => useAsyncData("instance", () => Promise.resolve(1));\n'],

@@ -26,13 +26,18 @@ test("the columns are Mission, Agent, Pour, Session and Coût, the Session's hea
 
 test("a mission reads by its title, else by its name, with its name, its age and, when it is, « archivée » under it", async () => {
   const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", name: "lead-8", title: "", archived: true })];
-  const { findAll } = await mount(Table, { assignments });
+  const { findAll } = await mount(Table, { assignments, now: Date.now() });
   const [titled, named] = findAll("[data-test=assignment-row]");
   assert.equal(titled!.querySelector("[data-test=assignment-what]")!.textContent, "Mène le ticket 7");
   assert.match(titled!.querySelector("[data-test=assignment-detail]")!.textContent!, /lead-7[\s\S]*il y a \d+ j/);
   assert.doesNotMatch(titled!.textContent!, /archivée/);
   assert.equal(named!.querySelector("[data-test=assignment-what]")!.textContent, "lead-8");
   assert.match(named!.querySelector("[data-test=assignment-detail]")!.textContent!, /archivée/);
+});
+
+test("a mission's age is counted to the page's time, not the clock's: the server and the browser draw the same", async () => {
+  const { find } = await mount(Table, { assignments: [assignment({})], now: Date.parse("2026-11-09T10:01:30Z") });
+  assert.match(find("[data-test=assignment-detail]")!.textContent!, /il y a 1 min/);
 });
 
 test("the agent is its name, a link to its page, and its role id is not shown", async () => {

@@ -15,6 +15,7 @@ const mistral = useAccountKey();
 const { quota, reload: reloadQuota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 watch(() => account.value?.expected, () => reloadQuota());
 await Promise.all([ready, mistral.ready]);
+const now = useNow();   // since when the quota and the key were read, drawn alike by the server and the browser
 useHead({ title: () => t("account.title") });
 </script>
 
@@ -40,12 +41,12 @@ useHead({ title: () => t("account.title") });
       <BaseFacts v-else :facts="accountFacts(account, tongue)" data-test="account-facts" />
       <AccountExpected v-if="account.logged_in" :email="account.email" :expected="account.expected" :busy="expecting" :failure="expectFailure"
                        @expect="expect" />
-      <AccountQuota v-if="account.logged_in" :quota="quota" :busy="measuring" :failure="measureFailure" @measure="measure" />
+      <AccountQuota v-if="account.logged_in" :quota="quota" :now="now" :busy="measuring" :failure="measureFailure" @measure="measure" />
       <AccountLogin v-if="!account.logged_in || account.login" :login="account.login ?? null" :starting="starting" :sending="sending"
                     :failure="loginFailure" @start="login" @send="send" />
     </template>
     <BaseNotice v-if="mistral.unreadable.value" tone="bad" icon="i-lucide-unplug">{{ mistral.unreadable.value }}</BaseNotice>
-    <AccountKey v-else-if="mistral.account.value" :account="mistral.account.value" :starting="mistral.starting.value" :sending="mistral.sending.value"
+    <AccountKey v-else-if="mistral.account.value" :now="now" :account="mistral.account.value" :starting="mistral.starting.value" :sending="mistral.sending.value"
                 :failure="mistral.loginFailure.value" :leaving="mistral.leaving.value" :logout-failure="mistral.logoutFailure.value"
                 :checking="mistral.checking.value" :check="mistral.check.value" :check-failure="mistral.checkFailure.value"
                 @start="mistral.login" @send="mistral.send" @logout="mistral.logout" @check="mistral.verify" />

@@ -19,7 +19,7 @@ const align = (id: string) => document.querySelector(`[data-test="board-settings
 const goto = async (id: string) => {
   opened[id] = true;
   await nextTick();
-  landing = { id, until: Date.now() + 6000 };
+  landing = { id, until: performance.now() + 6000 };
   align(id);
 };
 // A post's board has the one family, its identity: the page is that section, with no grid nor dock to choose among.
@@ -45,7 +45,7 @@ const read = () => {
 };
 const onScroll = () => { frame ||= requestAnimationFrame(read); };
 const onResize = () => {
-  if (landing && Date.now() < landing.until) align(landing.id);
+  if (landing && performance.now() < landing.until) align(landing.id);
   onScroll();
 };
 const leave = () => { landing = null; };   // the reader takes over: nothing is brought back

@@ -5,9 +5,9 @@ import type { CardLiveServer } from "../../utils/cards";
 import { cardServerLeft } from "../../utils/cardServer.ts";
 
 const { t } = useI18n();
-const props = defineProps<{ servers: CardLiveServer[]; busy?: boolean; now?: number }>();
+const props = defineProps<{ servers: CardLiveServer[]; busy?: boolean; now: number }>();
 const emit = defineEmits<{ stop: [card: number, type: string] }>();
-const left = (s: CardLiveServer) => cardServerLeft(s.until, props.now ?? Date.now());
+const left = (s: CardLiveServer) => cardServerLeft(s.until, props.now);
 </script>
 
 <template>

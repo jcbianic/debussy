@@ -16,7 +16,7 @@ const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
   lines?: readonly string[] | null; feedback?: readonly CardFeedbackItem[]; feedbackTo?: string; who?: Voice;
-  server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; serverFull?: CardLiveServer[]; now?: number;
+  server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; serverFull?: CardLiveServer[]; now: number;
 }>();
 const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });

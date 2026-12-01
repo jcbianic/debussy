@@ -47,9 +47,12 @@ export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShor
 export const foldSyntax = [{ selector: "VElement[rawName='BaseFold'] > VStartTag > VAttribute[directive=true][key.name.name='bind'][key.argument.name='name']",
   message: "a fold's name is a literal (ADR 0086): write name=\"<layer>-<place>-<what>\", never :name" }];
 
+// A presenter drawn by the server and hydrated by the browser reads the time it is given: the clock moves between the two.
+const CLOCK = "a component draws the page's time: take `now` (useNow, in the page) as a prop, never `Date.now()`, which moves between the server's render and the browser's";
 export const presenterSyntax = [
   ...foldSyntax,
   { selector: EFFECT_CALL, message: PRESENT },
+  { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: CLOCK },
   { selector: BRICK_CALL, message: PRESENT },
   ...keymapSyntax,
 ];

@@ -2,7 +2,7 @@
 // writes the sentences, once, for the Home and the Instance page. `why` is the one text that is not ours (another module wrote it): shown
 // as it comes. Without Vue or Nuxt.
 import type { Schemas } from "./gateway.gen";
-import { hour, lasting, localZone, type Tongue } from "./format.ts";
+import { hour, lasting, type Tongue } from "./format.ts";
 
 export type Attention = Schemas["Attention"];
 export type AttentionChange = Schemas["Change"];
@@ -31,7 +31,7 @@ export function quotaReopening(until: string, now: number, zone: string, tongue:
 const servers = (a: Attention) => a.connectors.map((c) => c.server).join(", ");
 
 /** The title and the detail of an attention ("" when it has none), from its kind and its facts. */
-export function attentionWords(a: Attention, tongue: Tongue, zone: string = localZone(), now: number = Date.now()): { title: string; detail: string } {
+export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: number): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {
     case "ledger_mismatch": {

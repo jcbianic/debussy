@@ -10,6 +10,7 @@ const owners = useOwners();   // how the shell shows whom a mission works for
 
 const { ready, data, assignments, total, bounds, at, show, resize, error } = useAssignmentList();
 await ready;
+const now = useNow();   // the missions' ages, drawn alike by the server and the browser
 </script>
 
 <template>
@@ -22,7 +23,7 @@ await ready;
     <template v-else-if="data">
       <BaseEmpty v-if="!total">{{ $t('agent.page.noAssignment') }}</BaseEmpty>
       <template v-else>
-        <AgentTable :assignments="assignments" :owners="owners" />
+        <AgentTable :assignments="assignments" :owners="owners" :now="now" />
         <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="total" :size="at.size" :sizes="PAGE_SIZES"
                    @page="show" @size="resize" />
       </template>

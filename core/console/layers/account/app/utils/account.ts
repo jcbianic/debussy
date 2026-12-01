@@ -55,7 +55,7 @@ export function keyFacts(a: AccountKey, { t, label }: Tongue): Fact[] {
 }
 
 /** What trying the key came to, in words: it works (and when), or why it does not. */
-export function checkSaid(c: AccountCheck, now: number = Date.now(), tongue: Tongue): string {
+export function checkSaid(c: AccountCheck, now: number, tongue: Tongue): string {
   const { t } = tongue;
   return c.ok ? t("account.key.checkOk", { ago: ago(c.at, now, tongue) }) : t("account.key.checkFailed", { why: c.why });
 }
@@ -136,7 +136,7 @@ export function pacingFollowed(q: AccountQuota, tongue: Tongue): string {
 export const accountTone = (level: AccountQuota["level"]): Tone => level;
 
 /** Who read it and when, in words: « lu il y a 12 min par la session alpha », « … par la sonde »; and whether it is stale. */
-export function quotaSeen(q: AccountQuota, now: number = Date.now(), tongue: Tongue): string {
+export function quotaSeen(q: AccountQuota, now: number, tongue: Tongue): string {
   const { t } = tongue;
   const r = q.reading;
   if (!r) return t("account.seen.never");

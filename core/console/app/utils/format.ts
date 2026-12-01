@@ -98,7 +98,7 @@ export const minutes = (a: string, b: string | number) => Math.round(((typeof b 
 export const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** The time between two stamps of the ledger: « 45 s », « 3 min 36 s », « 2 h 54 »; with no end, until `now`. */
-export function duration(start: string, end: string | null, now: number = Date.now(), { t }: Tongue): string {
+export function duration(start: string, end: string | null, now: number, { t }: Tongue): string {
   const from = Date.parse(start);
   const to = end === null ? now : Date.parse(end);
   if (Number.isNaN(from) || Number.isNaN(to)) return "—";
@@ -122,7 +122,7 @@ export function lasting(seconds: number, { t }: Tongue): string {
 export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
 
 /** Since when, in words: « à l'instant », « il y a 5 min », « il y a 2 h », « il y a 3 j »; « — » without a readable date. */
-export function ago(iso: string | null | undefined, now: number = Date.now(), { t }: Tongue): string {
+export function ago(iso: string | null | undefined, now: number, { t }: Tongue): string {
   const at = Date.parse(iso ?? "");
   if (Number.isNaN(at)) return "—";
   const s = Math.max(0, Math.round((now - at) / 1000));

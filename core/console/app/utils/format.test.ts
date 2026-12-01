@@ -22,9 +22,9 @@ test("shortTime reads the ledger's stamp in the zone it is given", () => {
 
 test("duration says how long between two stamps, or until now when it has not ended", () => {
   const now = Date.parse("2026-11-08T11:55:00Z");
-  assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:00:49Z", undefined, FR_TONGUE), "45 s");
-  assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:03:40Z", undefined, FR_TONGUE), "3 min 36 s");
-  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", undefined, FR_TONGUE), "2 h 54");
+  assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:00:49Z", now, FR_TONGUE), "45 s");
+  assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:03:40Z", now, FR_TONGUE), "3 min 36 s");
+  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", now, FR_TONGUE), "2 h 54");
   assert.equal(duration("2026-11-08T11:42:00Z", null, now, FR_TONGUE), "13 min 00 s");
   assert.equal(duration("n'importe quoi", null, now, FR_TONGUE), "—");
 });

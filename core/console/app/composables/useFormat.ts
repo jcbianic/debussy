@@ -20,8 +20,8 @@ export function useFormat() {
     hour: (iso: string | null | undefined) => hour(iso, zone.value),
     shortTime: (iso: string | null | undefined) => shortTime(iso, zone.value),
     dayTime: (at: string | number) => dayTime(at, zone.value, tongue.value),
-    duration: (start: string, end: string | null, now: number = Date.now()) => duration(start, end, now, tongue.value),
+    duration: (start: string, end: string | null, now: number) => duration(start, end, now, tongue.value),
     lasting: (seconds: number) => lasting(seconds, tongue.value),
-    ago: (iso: string | null | undefined, now: number = Date.now()) => ago(iso, now, tongue.value),
+    ago: (iso: string | null | undefined, now: number) => ago(iso, now, tongue.value),
   };
 }

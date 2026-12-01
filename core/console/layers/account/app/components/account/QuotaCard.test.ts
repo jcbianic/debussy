@@ -7,7 +7,7 @@ const reading = (windows: object[]) => ({ seen_at: "2026-11-09T09:00:00Z", windo
 const win = (kind: string, used: number, status = "allowed") => ({ kind, used, resets_at: "", status, reset: false, level: status === "allowed_warning" ? "warn" : "ok", target: null, pace: "unknown" });
 const NONE = { email: "", seen: "", seen_at: null, differs: false };
 const ACCOUNT = { logged_in: true, email: "jean@example.org", organization: "", plan: "max", provider: "", method: "", expires_at: "", expected: NONE, login: null };
-const base = { account: null, leaving: false, failure: "" };
+const base = { account: null, leaving: false, failure: "", get now() { return Date.now(); } };   // the page's time, the test's clock when it mounts
 const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "2026-11-09T09:00:00Z", differs: true };
 
 test("it shows each window's share, tinted by its level, and is a button, not a link", async () => {

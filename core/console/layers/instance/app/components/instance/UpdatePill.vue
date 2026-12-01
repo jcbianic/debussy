@@ -11,7 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{ check: []; apply: [version?: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const { ago } = useFormat();
+const { ago, zone } = useFormat();
 const open = ref(false);
 const verdict = computed(() => (props.update ? updateVerdict(props.update, tongue.value) : null));
 const lag = computed(() => updatePill(props.update, tongue.value));
@@ -47,7 +47,7 @@ function apply(...version: [string?]) { open.value = false; emit("apply", ...ver
         <p class="instance-pop__text" data-test="update-verdict">{{ verdict?.text ?? t("instance.update.unchecked") }}</p>
         <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, now) }) }}</p>
         <p v-if="upkeep" class="instance-pop__hint" data-test="update-ledger">{{ t("instance.update.ledger", { ledger: upkeep.ledger, reads: upkeep.reads }) }}</p>
-        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue).title }} {{ attentionWords(mismatch, tongue).detail }}</BaseNotice>
+        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, now).title }} {{ attentionWords(mismatch, tongue, zone, now).detail }}</BaseNotice>
         <BaseNotice v-if="checkError" tone="bad" icon="i-lucide-unplug">{{ checkError }}</BaseNotice>
         <BaseNotice v-if="applyError" tone="bad" icon="i-lucide-circle-alert">{{ applyError }}</BaseNotice>
         <InstanceUpdateActs :checking="checking" :updatable="about.updatable" :applying="applying" :updating="false" :versions="versions" @check="$emit('check')" @apply="apply" />

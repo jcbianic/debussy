@@ -3,9 +3,10 @@
 // restart everything (restart, update) are confirmed by a second click. Nothing to do: it says so. Their sentences are the console's (utils/attention.ts), worded from the kind.
 import type { Attention, AttentionAct } from "../../utils/instance";
 
-defineProps<{ items: readonly Attention[]; busy: AttentionAct | "" }>();
+defineProps<{ items: readonly Attention[]; busy: AttentionAct | ""; now: number }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const { zone } = useFormat();
 const emit = defineEmits<{ act: [act: AttentionAct]; copy: [text: string] }>();
 const confirming = ref<string | null>(null);
 function press(a: Attention) {
@@ -25,7 +26,7 @@ function press(a: Attention) {
     <p v-if="!items.length" class="instance-attention__none" data-test="attention-none">{{ t("instance.attention.none") }}</p>
     <ul v-else>
       <li v-for="a in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
-        <div class="instance-attention__text"><b>{{ attentionWords(a, tongue).title }}</b><span v-if="attentionWords(a, tongue).detail">{{ attentionWords(a, tongue).detail }}</span></div>
+        <div class="instance-attention__text"><b>{{ attentionWords(a, tongue, zone, now).title }}</b><span v-if="attentionWords(a, tongue, zone, now).detail">{{ attentionWords(a, tongue, zone, now).detail }}</span></div>
         <ul v-if="attentionAgents(a).length" class="instance-attention__agents">
           <li v-for="x in attentionAgents(a)" :key="x.id"><NuxtLink :to="`/agents/${encodeURIComponent(x.id)}`" data-test="attention-agent">{{ x.name }}</NuxtLink></li>
         </ul>

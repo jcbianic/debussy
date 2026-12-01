@@ -10,7 +10,7 @@ import AccountLogout from "./Logout.vue";
 const { t } = useI18n();
 const tongue = useTongue();
 defineProps<{ account: AccountKey; starting: boolean; sending: boolean; failure: string; leaving: boolean; logoutFailure: string;
-  checking: boolean; check: AccountCheck | null; checkFailure: string }>();
+  checking: boolean; check: AccountCheck | null; checkFailure: string; now: number }>();
 const emit = defineEmits<{ start: []; send: [key: string]; logout: []; check: [] }>();
 const key = ref("");
 function send() { emit("send", key.value.trim()); key.value = ""; }
@@ -26,7 +26,7 @@ function send() { emit("send", key.value.trim()); key.value = ""; }
       </div>
       <BaseFacts :facts="keyFacts(account, tongue)" data-test="account-key-facts" />
       <p class="account-hint">{{ t("account.key.notSaid") }}</p>
-      <p v-if="check" class="account-hint" data-test="account-key-checked" :data-ok="check.ok">{{ checkSaid(check, undefined, tongue) }}</p>
+      <p v-if="check" class="account-hint" data-test="account-key-checked" :data-ok="check.ok">{{ checkSaid(check, now, tongue) }}</p>
       <p class="account-hint" data-test="account-key-revoke">{{ t("account.key.notRevoked") }}</p>
       <div class="account-key__acts">
         <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-shield-check" :label="t('account.key.verify')" :title="t('account.key.verifyHint')"

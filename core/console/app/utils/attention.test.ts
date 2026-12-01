@@ -6,10 +6,11 @@ import { attentionWords, changeSaid, type Attention } from "./attention.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
+const PAST = Date.parse("2026-11-10T00:00:00Z");   // a moment after every reopening below: the quota says its hour, no span
 const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], template: "", name: "", ledger: 0, reads: 0, window: "", until: "" };
 const a = (over: object): Attention => ({ ...facts, tone: "warn", ...over }) as unknown as Attention;
 const both = (item: Attention, french: [string, string], english: [string, string]) => {
-  const f = attentionWords(item, fr), e = attentionWords(item, en);
+  const f = attentionWords(item, fr, "UTC", PAST), e = attentionWords(item, en, "UTC", PAST);
   assert.deepEqual([f.title, f.detail], french, `fr ${item.kind}`);
   assert.deepEqual([e.title, e.detail], english, `en ${item.kind}`);
 };
@@ -28,39 +29,39 @@ test("the ledger, a file that does not read, a failed cycle and a failed session
     ["Le dernier redémarrage a échoué", "Debussy est reparti sur l'ancienne définition"], ["The last restart failed", "Debussy came back on the old definition"]);
   both(a({ kind: "session_failed", status: "failed", session_name: "alpha", session_title: "L'instance Démo" }),
     ["La session de l'instance alpha s'est arrêtée en erreur", "L'instance Démo"], ["The instance's session alpha stopped on an error", "L'instance Démo"]);
-  assert.equal(attentionWords(a({ kind: "session_failed", status: "lost", session_name: "alpha" }), fr).title, "La session de l'instance alpha a été perdue (son processus a disparu)");
+  assert.equal(attentionWords(a({ kind: "session_failed", status: "lost", session_name: "alpha" }), fr, "UTC", PAST).title, "La session de l'instance alpha a été perdue (son processus a disparu)");
 });
 
 test("a pause, a budget, a held line, a missing Product and a missing session are worded in both languages", () => {
-  assert.equal(attentionWords(a({ kind: "paused" }), en).title, "Debussy is paused");
-  assert.equal(attentionWords(a({ kind: "paused" }), fr).detail, "rien de nouveau ne démarre tant que le fichier PAUSE est dans son état");
-  assert.equal(attentionWords(a({ kind: "budget" }), fr).title, "Budget atteint : rien de nouveau ne démarre");
-  assert.equal(attentionWords(a({ kind: "budget" }), en).title, "Budget reached: nothing new starts");
-  assert.equal(attentionWords(a({ kind: "budget_recomputed" }), fr).title, "Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session");
+  assert.equal(attentionWords(a({ kind: "paused" }), en, "UTC", PAST).title, "Debussy is paused");
+  assert.equal(attentionWords(a({ kind: "paused" }), fr, "UTC", PAST).detail, "rien de nouveau ne démarre tant que le fichier PAUSE est dans son état");
+  assert.equal(attentionWords(a({ kind: "budget" }), fr, "UTC", PAST).title, "Budget atteint : rien de nouveau ne démarre");
+  assert.equal(attentionWords(a({ kind: "budget" }), en, "UTC", PAST).title, "Budget reached: nothing new starts");
+  assert.equal(attentionWords(a({ kind: "budget_recomputed" }), fr, "UTC", PAST).title, "Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session");
   both(a({ kind: "pace", why: "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente" }), ["Rythme dépassé : rien de nouveau ne démarre", "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente"],
     ["Pace exceeded: nothing new starts", "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente"]);
   both(a({ kind: "queue_held", why: "machine saturée : cpu 91 % : en attente" }), ["La file des commandes longues est retenue par la machine", "machine saturée : cpu 91 % : en attente"],
     ["The line of long commands is held by the machine", "machine saturée : cpu 91 % : en attente"]);
-  assert.equal(attentionWords(a({ kind: "no_product" }), fr).detail, 'le dépôt qu\'elle fait avancer : product = "owner/name" dans debussy.toml');
-  assert.equal(attentionWords(a({ kind: "no_product" }), en).title, "The instance has no Product");
-  assert.equal(attentionWords(a({ kind: "no_session" }), en).title, "The instance has no session yet");
+  assert.equal(attentionWords(a({ kind: "no_product" }), fr, "UTC", PAST).detail, 'le dépôt qu\'elle fait avancer : product = "owner/name" dans debussy.toml');
+  assert.equal(attentionWords(a({ kind: "no_product" }), en, "UTC", PAST).title, "The instance has no Product");
+  assert.equal(attentionWords(a({ kind: "no_session" }), en, "UTC", PAST).title, "The instance has no session yet");
 });
 
 test("a closed quota is worded with its window and when it reopens, and says when no end is known", () => {
   const seven = a({ kind: "quota", tone: "bad", window: "seven_day", until: "2026-11-09T16:00:00Z" });
-  const [f, e] = [attentionWords(seven, fr, "UTC"), attentionWords(seven, en, "UTC")];
+  const [f, e] = [attentionWords(seven, fr, "UTC", PAST), attentionWords(seven, en, "UTC", PAST)];
   assert.deepEqual([f.title, f.detail], ["Quota atteint (7 jours) : rien ne démarre", "repart à 16:00"]);
   assert.deepEqual([e.title, e.detail], ["Quota reached (7 days): nothing starts", "reopens at 16:00"]);
-  assert.equal(attentionWords(a({ kind: "quota", tone: "bad", window: "five_hour", until: "" }), fr, "UTC").title, "Quota atteint (5 heures) : rien ne démarre");
-  assert.equal(attentionWords(a({ kind: "quota", tone: "bad", window: "five_hour", until: "" }), en, "UTC").detail, "no reopening time is known: Debussy reads the quota again");
-  assert.equal(attentionWords(seven, fr, "Europe/Paris").detail, "repart à 17:00");
+  assert.equal(attentionWords(a({ kind: "quota", tone: "bad", window: "five_hour", until: "" }), fr, "UTC", PAST).title, "Quota atteint (5 heures) : rien ne démarre");
+  assert.equal(attentionWords(a({ kind: "quota", tone: "bad", window: "five_hour", until: "" }), en, "UTC", PAST).detail, "no reopening time is known: Debussy reads the quota again");
+  assert.equal(attentionWords(seven, fr, "Europe/Paris", PAST).detail, "repart à 17:00");
 });
 
 test("a Debussy behind, with its plurals, and whether it can be updated from here", () => {
   both(a({ kind: "behind", by: "tag", latest: "0.2.0", count: 1, running: "0.0.0", updatable: true }), ["Debussy 0.2.0 est publié", "1 version au-dessus de 0.0.0"], ["Debussy 0.2.0 is published", "1 version above 0.0.0"]);
-  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), fr).detail, "2 versions au-dessus de 0.0.0");
-  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), en).detail, "2 versions above 0.0.0");
-  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0" }), fr).detail, "2 versions au-dessus de 0.0.0 ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici");
+  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), fr, "UTC", PAST).detail, "2 versions au-dessus de 0.0.0");
+  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), en, "UTC", PAST).detail, "2 versions above 0.0.0");
+  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0" }), fr, "UTC", PAST).detail, "2 versions au-dessus de 0.0.0 ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici");
 });
 
 test("a changed definition lists its fields, an extension's off and reconfigured marks included; agents with no file are counted", () => {
@@ -71,7 +72,7 @@ test("a changed definition lists its fields, an extension's off and reconfigured
   assert.equal(changeSaid(change({ field: "icon", running: null, defined: "logo.svg" }) as never, en), "icon: — → logo.svg");
   const one = a({ kind: "unfilled", count: 1, unfilled: [{ agent: "hr", posts: ["Poste (B)"] }] });
   both(one, ["1 agent sans fichier tenant un poste : générique", "hr (Poste (B)) : debussy instance agents pull --template hr"], ["1 agent with no file holds a post: generic", "hr (Poste (B)): debussy instance agents pull --template hr"]);
-  assert.equal(attentionWords(a({ kind: "unfilled", count: 2, unfilled: [] }), fr).title, "2 agents sans fichier tenant un poste : génériques");
+  assert.equal(attentionWords(a({ kind: "unfilled", count: 2, unfilled: [] }), fr, "UTC", PAST).title, "2 agents sans fichier tenant un poste : génériques");
   both(a({ kind: "template_changed", tone: "info", act: "library", count: 2, names: ["a.png", "b.png"] }),
     ["2 avatars ont changé dans leur source : a.png, b.png", ""],
     ["2 avatars changed in their source: a.png, b.png", ""]);
@@ -97,7 +98,7 @@ test("the connectors' lines name the servers; the agents are drawn by the page, 
     ["Connecteur nommé mais non défini dans mcp.toml : ghost", "mcp.toml : cassé"], ["Connector named but not defined in mcp.toml: ghost", "mcp.toml : cassé"]);
   both(a({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 1, agents: [lead] }),
     ["1 agent reçoit encore les connecteurs du compte", "Aucune clé mcp dans son fichier."], ["1 agent still gets the account's connectors", "No mcp key in its file."]);
-  assert.equal(attentionWords(a({ kind: "mcp_unrestricted", tone: "info", count: 3, agents: [lead] }), fr).title, "3 agents reçoivent encore les connecteurs du compte");
+  assert.equal(attentionWords(a({ kind: "mcp_unrestricted", tone: "info", count: 3, agents: [lead] }), fr, "UTC", PAST).title, "3 agents reçoivent encore les connecteurs du compte");
 });
 
 test("the quota's line counts the cards in line, says when everything resumes, and keeps its former words with none", () => {

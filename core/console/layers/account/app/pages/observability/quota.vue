@@ -14,6 +14,7 @@ const period = ref<AccountQuotaPeriod>("24h");
 const { quota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 const past = useAccountQuotaHistory(period);
 await past.ready;
+const now = useNow();   // when the windows reset, drawn alike by the server and the browser
 const { history } = past;
 </script>
 
@@ -22,7 +23,7 @@ const { history } = past;
     <template #title>{{ t("shell.observability.label") }}</template>
     <template #meta><BaseMeta class="meta--fixed"><span>{{ t("account.meta") }}</span></BaseMeta></template>
     <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
-    <AccountQuota :quota="quota" :busy="measuring" :failure="measureFailure" @measure="measure" />
+    <AccountQuota :quota="quota" :now="now" :busy="measuring" :failure="measureFailure" @measure="measure" />
     <AccountQuotaChart v-if="history" v-model="period" :history="history" />
   </AppPage>
 </template>

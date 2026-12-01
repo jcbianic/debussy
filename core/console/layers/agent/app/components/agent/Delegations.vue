@@ -21,6 +21,7 @@ const props = defineProps<{
   summaryError?: boolean;
   partner?: string;
   side?: Side | "";
+  now: number;
 }>();
 defineEmits<{ page: [among: Among, page: number]; size: [among: Among, size: number]; pick: [agent: string, side: Side | null]; clear: []; show: [] }>();
 const { t } = useI18n();
@@ -61,7 +62,7 @@ const boundsOf = (among: Among, list: AgentAssignments) => pageBounds(list.total
         <h3 class="agent-delegations-head"><span :class="`agent-arr agent-arr--${s.among}`" aria-hidden="true">{{ s.among === 'given' ? '↗' : '↙' }}</span>{{ s.head }}</h3>
         <BaseEmpty v-if="!s.n && (!partner || s.list)">{{ s.none }}</BaseEmpty>
         <template v-else-if="s.list">
-          <AgentTable :assignments="s.list.assignments" :owners="owners" />
+          <AgentTable :assignments="s.list.assignments" :owners="owners" :now="now" />
           <BasePager :page="boundsOf(s.among, s.list).page" :pages="boundsOf(s.among, s.list).pages" :from="boundsOf(s.among, s.list).from"
                      :to="boundsOf(s.among, s.list).to" :total="s.list.total" :size="at[s.among].size" :sizes="PAGE_SIZES"
                      @page="$emit('page', s.among, $event)" @size="$emit('size', s.among, $event)" />
