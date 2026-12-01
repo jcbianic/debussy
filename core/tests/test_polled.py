@@ -28,6 +28,7 @@ TOUCHING = {
     "/cards/{}/servers/{}": "l'état d'un serveur : son fichier lu, son processus et son port sondés, et ce que git dit du dossier ; toutes les 2 s tant qu'il démarre, toutes les 15 s tant qu'il tourne",
     "/agents/{}/instructions": "the agent's file read, and what git says of it (clean or not, its last commit): every 2 s while the Instance Steward commits it, then no more",
     "/cards/board/{}/clone": "the shape of a board's clone: git read from its refs, without a fetch, 3 + D processes (D: the branches drawn, at most 16): every 60 s while the page is shown",
+    "/cards/board/{}/releases": "the first tag of each delivered card: GitHub's merged pull requests (one `gh pr list`) and the clone's tags (a process a tag), read on demand once the lens opens, then every 5 minutes while it stays open",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 

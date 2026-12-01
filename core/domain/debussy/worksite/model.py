@@ -10,8 +10,8 @@ merged(reads)   the `Changes` of the branch read in each clone, the first clone'
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from debussy.git import BranchChanges, Drift, FilePatch
@@ -41,6 +41,15 @@ class Changes:
     reads: tuple[BranchChanges, ...] = ()  # what each clone said, in the order asked: its refs found or missing, and why
     fresh: tuple[bool, ...] = ()  # for each read, fetched under a minute before it (ADR 0103 D6); False: no fetch was made
     copied: tuple[str, ...] = ()  # for each read, the `owner/name` of the seat's copy it was read on; empty for a clone (ADR 0103 D6)
+
+
+@dataclass(frozen=True)
+class Released:
+    """What a repository's tags say of its merged pull requests: the `tags`, oldest first, and for each merged pull request (by number)
+    the first tag that holds its merge commit, empty when no tag does yet."""
+
+    tags: tuple[str, ...] = ()
+    pulls: Mapping[int, str] = field(default_factory=dict)
 
 
 def merged(reads: Sequence[tuple[str, BranchChanges]]) -> Changes:

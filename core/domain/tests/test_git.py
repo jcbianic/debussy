@@ -121,6 +121,35 @@ def test_a_gh_that_fails_on_a_pull_request_is_refused_and_one_that_cannot_run_is
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
 
 
+def test_gh_is_asked_once_for_the_merge_commit_of_every_merged_pull_request_of_a_repository(tmp_path):
+    said = '[{"number": 12, "mergeCommit": {"oid": "aaa"}}, {"number": 13, "mergeCommit": null}, {"number": 14, "mergeCommit": {"oid": "bbb"}}, {"mergeCommit": {"oid": "c"}}, "odd"]'
+    gh = Gh(fake_gh(tmp_path, said))
+    assert gh.merges("acme/app") == {12: "aaa", 14: "bbb"}  # a pull request without a merge commit, or without a number, is not there
+    assert (tmp_path / "args").read_text().splitlines() == [
+        "pr",
+        "list",
+        "--repo",
+        "acme/app",
+        "--state",
+        "merged",
+        "--limit",
+        "100000",
+        "--json",
+        "number,mergeCommit",
+    ]
+    (tmp_path / "args").unlink()
+    assert gh.merges("acme/app") == {12: "aaa", 14: "bbb"} and not (tmp_path / "args").exists()  # kept: a second look asks nothing
+
+
+def test_a_gh_that_cannot_say_the_merges_is_refused_or_not_found(tmp_path):
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, said="pas du json")).merges("acme/app")
+    assert (e.value.kind, e.value.why) == (Kind.REFUSED, "gh pr list --repo acme/app : une réponse illisible")
+    with pytest.raises(DomainError) as e:
+        Gh(str(tmp_path / "nowhere")).merges("acme/app")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
+
+
 def test_the_tags_a_remote_publishes_are_asked_of_git_alone(monkeypatch):
     seen = []
 

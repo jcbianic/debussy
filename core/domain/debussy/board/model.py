@@ -60,6 +60,7 @@ CORE_KINDS = (
     "created",
     "type",
     "renamed",
+    "theme",
     "split",
     "state",
     "archived",

@@ -484,6 +484,9 @@ class World:
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         self.atelier: dict[str, str] = {}  # the atelier a card's key works at (card 226); none: the seat
         self.copy_of: dict[str, Path] = {}  # where the seat's copy of a repository (`owner/name`) comes from
+        self.merges: dict[
+            str, dict[int, str]
+        ] = {}  # the merge commit of each merged pull request GitHub knows, by repository (`owner/name`)
         self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
         self.fresh_asked: list[str] = []  # what GitHub was asked anew (`fresh`): a repository for issues, an address for a pull request
         files = BoardFiles(self.folder)
@@ -528,6 +531,7 @@ class World:
             ),  # the same, read for a timeline
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
+            merges=outside(ledger, "GitHub's merged pull requests", self._merges),
             copies=self.folder.parent / "runtime" / "copies",
             where=lambda key: self.atelier.get(key, ""),
             copy_url=lambda name: f"file://{self.copy_of.get(name, self.folder.parent / 'absent')}",
@@ -618,8 +622,8 @@ class World:
     def with_servers(self, root: Path) -> Worksites:
         """The cards given a worksite at `root` where servers are launched, in a PATH-only environment, a short grace: its calls watched
         like every adapter (never with the ledger's lock held). The servers still running are stopped when the World closes."""
-        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
-        for verb in ("open", "serve", "server", "stop", "servers", "sweep"):
+        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges)
+        for verb in ("open", "serve", "server", "stop", "servers", "sweep", "releases"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
         self.cards._worksite = self.cards.servers._worksite = sites
         self._sites = (sites, root)
@@ -677,6 +681,11 @@ class World:
         if self.github_down:
             raise refused("GITHUB", self.github_down)
         return self.on_pulls.get(url)
+
+    def _merges(self, repository, fresh=False):
+        if self.github_down:
+            raise refused("GITHUB", self.github_down)
+        return dict(self.merges.get(repository, {}))
 
     def keeper(self, settings, extensions=lambda: (), upstream=None):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""

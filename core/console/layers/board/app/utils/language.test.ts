@@ -78,8 +78,8 @@ test("what waits is grouped by reason and by gesture, each said in English; its 
 });
 
 test("the board's views and its words for a new card are said in English; a post's board has requests", () => {
-  assert.deepEqual(boardTabs(en).map((t) => [t.id, t.label]), [["cards", "Cards"], ["journal", "Journal"]]);
-  assert.equal(boardTabs(en)[1]!.hint, "what happened to the board and to its cards");
+  assert.deepEqual(boardTabs(en).map((t) => [t.id, t.label]), [["cards", "Cards"], ["delivered", "Delivered"], ["journal", "Journal"]]);
+  assert.equal(boardTabs(en)[2]!.hint, "what happened to the board and to its cards");
   assert.equal(boardCardWord({ post: true }, en).new, "New request");
   assert.equal(boardCardWord({ post: false }, en).new, "New card");
   assert.match(boardUnreadableText({ problem: "x" }, en), /^Its definition no longer reads \(x\)\./);

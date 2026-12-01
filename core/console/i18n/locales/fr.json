@@ -568,6 +568,8 @@
         "boardIncident": "a signalé un incident : {text}",
         "created": "a créé la carte « {text} »",
         "renamed": "a renommé la carte : « {text} »",
+        "theme": "a classé la carte dans le thème « {text} »",
+        "themeBare": "a retiré le thème de la carte",
         "split": "a découpé la carte en sous-cartes : {text}",
         "archived": "a archivé la carte : {text}",
         "archivedBare": "a archivé la carte",

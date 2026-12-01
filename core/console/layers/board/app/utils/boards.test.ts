@@ -195,19 +195,20 @@ test("a post's board is the core's model: the sidebar and the instance's own boa
   assert.equal(BOARD_POST_MODEL_TEXT, "board.config.postModel");
 });
 
-test("the board's page declares s for its steward, e for its team and [ ] for the steward's conversations; acts come only when there is something to open", () => {
-  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.steward", ["s"]], ["board.team", ["e"]], ["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.delete", undefined]]);   // deleting has no default key
+test("the board's page declares s for its steward, e for its team, r for the release axis of its delivered cards and [ ] for the steward's conversations; acts come only when there is something to open", () => {
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.steward", ["s"]], ["board.team", ["e"]], ["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.axis", ["r"]], ["board.delete", undefined]]);   // deleting has no default key
   const seen: number[] = [];
   const asked: string[] = [];
-  const acts = boardActs({ step: (by) => seen.push(by), remove: () => asked.push("remove"), steward: () => asked.push("steward"), team: () => asked.push("team") });
+  const acts = boardActs({ step: (by) => seen.push(by), remove: () => asked.push("remove"), steward: () => asked.push("steward"), team: () => asked.push("team"), axis: () => asked.push("axis") });
   acts["board.delete"]!();
   acts["board.steward"]!();
   acts["board.team"]!();
-  assert.deepEqual(asked, ["remove", "steward", "team"]);
+  acts["board.axis"]!();
+  assert.deepEqual(asked, ["remove", "steward", "team", "axis"]);
   acts["board.talk.next"]!();
   acts["board.talk.previous"]!();
   assert.deepEqual(seen, [1, -1]);
-  assert.deepEqual(boardActs({}), { "board.steward": undefined, "board.team": undefined, "board.talk.previous": undefined, "board.talk.next": undefined, "board.delete": undefined });
+  assert.deepEqual(boardActs({}), { "board.steward": undefined, "board.team": undefined, "board.talk.previous": undefined, "board.talk.next": undefined, "board.axis": undefined, "board.delete": undefined });
 });
 
 test("a board's look form starts from its words, needs a name, and is sent trimmed", () => {

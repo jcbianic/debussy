@@ -10,6 +10,8 @@ tree a folder is in (a look at the folders, no process).
     refresh(folder)        that copy's `origin` fetched, deleted branches pruned, in 30 s at most; whether it worked, never raises (card 226)
     update(folder)         that copy put at its remote's HEAD, detached, whatever happened to the branch (a force-push, a rename)
     root(folder)           the root of the tree `folder` is in, or None when it is in none
+    tagged(repo)           each commit a tag brings and the first tag that holds it (tags in the order of their date, one `rev-list` a tag), as
+                           `{full commit id: tag}`; a commit in none is absent; empty when git cannot say
     revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
     fetch(repo, commit)    that commit had in a shallow copy, fetched from its remote when it is not there; False when it cannot be
     export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0077)
@@ -165,6 +167,38 @@ def revision(repo: Path, ref: str = "HEAD") -> str | None:
             _ANSWERS.clear()
         _ANSWERS[key] = found
     return found
+
+
+_TAGGED: dict[str, tuple[object, dict[str, str]]] = {}  # copy -> (what its tags were read under, what they said)
+
+
+def tagged(repo: Path) -> dict[str, str]:
+    """For each commit that a tag of `repo` holds, the first tag (by date) that holds it. Read by ranges, not commit by commit: the tags
+    are sorted by date, and each brings the commits no earlier tag has (`rev-list <tag> ^<each earlier>`), so a copy of N tags costs N
+    processes, whatever its history. Kept while `packed-refs` and `refs/tags` keep their mtime and inode (a tag made, fetched or deleted
+    moves one of them); a commit that is in no tag is absent. Raises nothing: git that does not answer gives an empty answer, never kept."""
+    git_dir = repo / ".git"
+    under = _stamp(git_dir / "refs" / "tags", git_dir / "packed-refs")
+    if under is None:
+        return {}
+    kept = _TAGGED.get(str(repo))
+    if kept is not None and kept[0] == under:
+        return kept[1]
+    listed = git("for-each-ref", "--sort=creatordate", "--format=%(refname:short)", "refs/tags", folder=repo)
+    if not listed.ok:
+        return {}
+    first: dict[str, str] = {}
+    earlier: list[str] = []
+    for name in listed.out.split():
+        r = git("rev-list", f"refs/tags/{name}", *(f"^refs/tags/{e}" for e in earlier), folder=repo)
+        if not r.ok:
+            return {}
+        first.update({c: name for c in r.out.split() if c not in first})
+        earlier.append(name)
+    if len(_TAGGED) >= _ANSWERS_MAX:
+        _TAGGED.clear()
+    _TAGGED[str(repo)] = (under, first)
+    return first
 
 
 def fetch(repo: Path, commit: str) -> bool:

@@ -146,6 +146,7 @@ class CardView(View):
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
     asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
     director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
+    theme: str = ""  # the subject of the product it moved forward (ADR 0111); empty: none
 
     @classmethod
     def of(
@@ -181,6 +182,7 @@ class CardView(View):
             asked_from=c.asked_from,
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
             director=c.director,
+            theme=c.theme,
         )
 
 
@@ -1363,6 +1365,65 @@ class BoardStats(View):
             running=t.running,
             by_type=by_type or [],
         )
+
+
+class DeliveredTheme(View):
+    """A cluster of the delivered (ADR 0111): a theme (`""`: no theme) and how many delivered cards carry it."""
+
+    theme: str
+    cards: int
+
+
+class DeliveredCard(View):
+    """A delivered card as the board's Delivered reads it: its theme, its type and the state it ended in (each with its label),
+    `delivered_at` when it reached it, `parent` its mother (0: none) and `asked_from` where it was asked from (empty: none)."""
+
+    id: int
+    title: str
+    theme: str
+    type: str
+    type_label: str
+    state: str
+    state_label: str
+    delivered_at: str
+    archived: bool
+    parent: int = 0
+    asked_from: str = ""
+
+
+class DeliveredParent(View):
+    """A mother of delivered cards that is not delivered herself: her `outcome` is `failure` when her board closed her, empty while
+    she is under way."""
+
+    id: int
+    title: str
+    state_label: str
+    outcome: str
+
+
+class BoardDelivered(View):
+    """What a board has delivered (`Cards.delivered`): its delivered cards (`cards`, the latest delivery first, `total` of them), the
+    `themes` they fall in (the largest first, no theme last) and the mothers of those cards that are not delivered (`parents`)."""
+
+    board: str
+    board_name: str
+    total: int
+    themes: list[DeliveredTheme]
+    cards: list[DeliveredCard]
+    parents: list[DeliveredParent]
+
+
+class BoardReleases(View):
+    """The release of each delivered card of a board (`Cards.releases`, ADR 0111): the `tags` of its repository, oldest first, and for each
+    delivered card (by number) the first tag that holds the merge commit of its pull request (the latest of its pull requests), `unreleased`
+    when it is merged and no tag holds it yet, empty when it has no merged pull request in the board's default repository. Read outside the
+    ledger, on demand: `answered` is False when GitHub or the clone did not say, and the cards are then all empty. `read_at`: when."""
+
+    board: str
+    tags: list[str]
+    cards: dict[int, str]
+    answered: bool
+    read_at: str
 
 
 class BoardLine(View):

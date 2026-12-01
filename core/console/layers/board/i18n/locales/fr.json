@@ -7,6 +7,7 @@
       "team": "Équipe du board",
       "talkPrevious": "Conversation précédente avec le Steward",
       "talkNext": "Conversation suivante avec le Steward",
+      "axis": "Axe release des cartes livrées",
       "delete": "Supprimer le board"
     },
     "percent": "{n} %",
@@ -312,6 +313,8 @@
     "tabs": {
       "cards": "Cartes",
       "cardsHint": "ses cartes, dans ses colonnes",
+      "delivered": "Livré",
+      "deliveredHint": "ce que le board a livré, par thème",
       "journal": "Journal",
       "journalHint": "ce qui est arrivé au board et à ses cartes"
     },
@@ -1230,6 +1233,52 @@
         "example": "Pour donner un type aux cartes mères, le fichier dirait :"
       },
       "defaultTag": "défaut"
+    },
+    "delivered": {
+      "noTheme": "Sans thème",
+      "empty": "Aucune carte livrée sur ce board",
+      "emptyFilter": "Aucune carte livrée ne passe ce filtre",
+      "clear": "Effacer le filtre",
+      "cards": "{n} carte | {n} cartes",
+      "reading": "Lecture du livré…",
+      "cardNo": "n° {n}",
+      "list": "Cartes de « {name} »",
+      "network": {
+        "label": "Réseau des cartes livrées",
+        "zoomIn": "Zoomer",
+        "zoomOut": "Dézoomer",
+        "fit": "Tout voir",
+        "parent": "{n} lien mère-fille | {n} liens mère-fille",
+        "origin": "{n} fil d'origine | {n} fils d'origine"
+      },
+      "shape": {
+        "label": "Forme",
+        "network": "Réseau",
+        "islands": "Îlots"
+      },
+      "filters": {
+        "theme": "Thème",
+        "type": "Type",
+        "parent": "Carte mère",
+        "release": "Release",
+        "period": "Période de livraison",
+        "count": "Cartes affichées / cartes livrées",
+        "clear": "Effacer"
+      },
+      "release": {
+        "label": "Release",
+        "unreleased": "Pas encore publiée",
+        "none": "Sans release",
+        "reading": "Lecture des releases…",
+        "unanswered": "GitHub n'a pas répondu : les cartes sont montrées sans leur release.",
+        "axis": "Axe release"
+      },
+      "mother": {
+        "none": "Sans mère",
+        "delivered": "Mère livrée",
+        "open": "Mère en cours",
+        "closed": "Mère close"
+      }
     }
   }
 }

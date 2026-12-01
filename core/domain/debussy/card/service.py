@@ -108,6 +108,7 @@ from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
 from debussy.card import clone as cl
+from debussy.card import delivered as dv
 from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import measure as ms
@@ -138,8 +139,10 @@ from debussy.card.views import (
     AwaitingBoard,
     AwaitingCard,
     AwaitingCards,
+    BoardDelivered,
     BoardLine,
     BoardLines,
+    BoardReleases,
     BoardStats,
     BoardStays,
     Born,
@@ -171,6 +174,9 @@ from debussy.card.views import (
     CostPhase,
     Decide,
     Decided,
+    DeliveredCard,
+    DeliveredParent,
+    DeliveredTheme,
     Deposited,
     DepositedFile,
     FoundCard,
@@ -388,6 +394,7 @@ class Cards:
         copies: Path | None = None,
         where: Callable[[str], str] = lambda key: "",
         copy_url: Callable[[str], str] | None = None,
+        merges: Callable[[str, bool], Mapping[int, str]] | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -397,12 +404,18 @@ class Cards:
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (the composition root's), `copy_url`: where a copy comes from
-        (default: GitHub's)."""
+        (default: GitHub's); `merges`: the merge commit of each merged pull request of a repository, by number (default: `Gh().merges`, the `gh` of this machine; its second argument is `fresh`)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(
-            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url
+            folders,
+            pulls or gh.pull,
+            env,
+            copies=copies,
+            where=where,
+            copy_url=copy_url,
+            merges=merges or (lambda repository, fresh: gh.merges(repository, fresh)),
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -530,13 +543,20 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_archived`, `_aside`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_archived`, `_aside`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
         self._own(key, caller)
         change = ch.checked(change)
-        rule = {"state": self._to_state, "type": self._to_type, "title": self._titled, "archived": self._archived, "aside": self._aside}
+        rule = {
+            "state": self._to_state,
+            "type": self._to_type,
+            "title": self._titled,
+            "theme": self._themed,
+            "archived": self._archived,
+            "aside": self._aside,
+        }
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
             c = self._need(key)
@@ -596,6 +616,21 @@ class Cards:
         self._store.set_title(c.id, change.to, at)
         told = f"Ta carte {c.id} a été renommée : « {c.title} » devient « {change.to} »."
         return _Made(at, "renamed", change.to, {"from": c.title}, then=lambda now: self._tells(now, told, caller))
+
+    def _themed(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's theme becomes one short line (ADR 0111); the journal's `theme` line keeps the old one. A theme the Director gave
+        is his alone to change. Unlike every other change it is made on an archived card too: the card was delivered, and its theme
+        is how it is found. A theme that folds like one the board's cards carry takes that spelling. Its handler is not told: the
+        card is done, and a message would wake a session for nothing."""
+        owner = d.owner(c.id)
+        if not is_director(caller) and j.directors_theme(self._journals.last([owner], ("theme",)).get(owner)):
+            raise refused("DIRECTOR_THEME", "le Directeur a donné ce thème : lui seul le change")
+        to = next((t for t in self._store.themes(c.board) if ch.fold(t) == ch.fold(change.to)), change.to) if change.to else ""
+        if c.theme == to:
+            return None
+        at = self._clock()
+        self._store.set_theme(c.id, to, at)
+        return _Made(at, "theme", to, {"from": c.theme})
 
     def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving
@@ -2917,6 +2952,88 @@ class Cards:
                 continue
             n += sum(1 for p in _every_placed(on) if p.activity.quota_cut_at and p.activity.word == "queued")
         return n
+
+    def delivered(self, board: str, query: str = "") -> BoardDelivered:
+        """What the board has delivered (`BoardDelivered`, ADR 0111): its cards at a successful end, archived ones too (but those archived
+        before they ended), in clusters by theme, and the mothers of those cards that are not delivered. `query` is the board's search,
+        applied to the cards shown; a mother is judged on the whole board. From the ledger alone: no file, no process."""
+        cycles = self._cycle_for(board)
+        outcome = cycles.cards.outcome
+        with self._lock:
+            every = self._store.listed(board=board, archived=None)
+            matching = {c.id for c in self._store.listed(board=board, query=query, archived=None)} if query else None
+            name = self._board_names([board])[board]
+        won = dv.delivered(every, outcome)
+        shown = [c for c in won if matching is None or c.id in matching]
+
+        types = {t.id: t.label for t in cycles.cards.types}
+        known = {c.id: c for c in every}
+        return BoardDelivered(
+            board=board,
+            board_name=name,
+            total=len(shown),
+            themes=[DeliveredTheme(theme=t, cards=n) for t, n in dv.clusters(shown, d.fold)],
+            cards=[
+                DeliveredCard(
+                    id=c.id,
+                    title=c.title,
+                    theme=c.theme,
+                    type=c.type,
+                    type_label=types.get(c.type, c.type),
+                    state=c.state,
+                    state_label=self._state_label(cycles, c),
+                    delivered_at=c.state_at,
+                    archived=c.archived_at is not None,
+                    parent=c.parent,
+                    asked_from=c.asked_from,
+                )
+                for c in shown
+            ],
+            parents=[
+                DeliveredParent(id=m.id, title=m.title, state_label=self._state_label(cycles, m), outcome=outcome(m.state))
+                for m in dv.mothers(shown, {c.id for c in won}, known)
+            ],
+        )
+
+    def releases(self, board: str) -> BoardReleases:
+        """The release of each delivered card of the board (`BoardReleases`, ADR 0111): the first tag of the board's default repository that
+        holds the merge commit of its pull request (the pull requests deposited on it, the latest release when it has several). Outside the
+        ledger and on demand, never with the cards: GitHub's merged pull requests in one call and the clone's tags, the lock released. GitHub
+        or the clone not answering, a board with no repository there, is `answered=False` and no card placed: the delivered view stays whole."""
+        cycles = self._cycle_for(board)
+        repositories = self._boards.repositories(board)
+        chosen = next((r for r in repositories if r.default), None)
+        with self._lock:
+            every = self._store.listed(board=board, archived=None)
+        won = dv.delivered(every, cycles.cards.outcome)
+        owners = {c.id: d.owner(c.id) for c in won}
+        deposits = self._artifacts.of_each(owners.values())
+        at = self._clock()
+        none = BoardReleases(board=board, tags=[], cards={c.id: "" for c in won}, answered=False, read_at=at)
+        if chosen is None or not chosen.present or not chosen.repository:
+            return none
+        found = self._worksite.releases(Path(chosen.path), chosen.repository)
+        if found is None:
+            return none
+        order = {t: i for i, t in enumerate(found.tags)}
+
+        def release(card: int) -> str:
+            urls = [a.deposit.url for _, a in sorted(deposits.get(owners[card], {}).items()) if is_pull(a.deposit.url)]
+            tags = [
+                found.pulls[n] for n in bs.numbers_in(urls, chosen.repository) if n in found.pulls
+            ]  # a merged pull request's tag, empty: none yet
+            if not tags:
+                return ""
+            return (
+                "unreleased" if "" in tags else max(tags, key=order.__getitem__)
+            )  # the latest: a merge no tag holds yet is later than any tag
+
+        return BoardReleases(board=board, tags=list(found.tags), cards={c.id: release(c.id) for c in won}, answered=True, read_at=at)
+
+    @staticmethod
+    def _state_label(cycles: Cycles, c: CardEntry) -> str:
+        """The label of the state a card is in, on its board's cycles."""
+        return next((s.label for s in cycles.cards.states if s.id == c.state), c.state)
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and

@@ -201,6 +201,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V24,  # 111. sessions.runner: the runner a session is born at, fixed at its birth, `''` the Hub's; the index counts a runner's sessions (ADR 0106, card 248)
     board.SCHEMA_V16,  # 112. board_routine_off: the routines a board switched off, Board's since it runs them (ADR 0065, D5); the `routine:` rows of card_off taken over
     session.SCHEMA_V25,  # 113. session_ceilings per runner: its key, the one row the Hub's, each setting signed (ADR 0106, D5, card 225)
+    card.SCHEMA_V25,  # 114. cards.theme: the subject of the product a card moved forward, one short line, empty for the cards before it (ADR 0111, card 280)
 )
 
 

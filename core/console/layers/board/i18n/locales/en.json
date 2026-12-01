@@ -7,6 +7,7 @@
       "team": "The board's team",
       "talkPrevious": "Previous conversation with the steward",
       "talkNext": "Next conversation with the steward",
+      "axis": "Release axis of the delivered cards",
       "delete": "Delete the board"
     },
     "percent": "{n}%",
@@ -312,6 +313,8 @@
     "tabs": {
       "cards": "Cards",
       "cardsHint": "its cards, in its columns",
+      "delivered": "Delivered",
+      "deliveredHint": "what the board delivered, by theme",
       "journal": "Journal",
       "journalHint": "what happened to the board and to its cards"
     },
@@ -1230,6 +1233,52 @@
         "example": "To give the parent cards a type, the file would say:"
       },
       "defaultTag": "default"
+    },
+    "delivered": {
+      "noTheme": "No theme",
+      "empty": "No card delivered on this board",
+      "emptyFilter": "No delivered card passes this filter",
+      "clear": "Clear the filter",
+      "cards": "{n} card | {n} cards",
+      "reading": "Reading the delivered…",
+      "cardNo": "#{n}",
+      "list": "Cards of “{name}”",
+      "network": {
+        "label": "Network of delivered cards",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "Fit all",
+        "parent": "{n} mother-daughter link | {n} mother-daughter links",
+        "origin": "{n} origin thread | {n} origin threads"
+      },
+      "shape": {
+        "label": "Shape",
+        "network": "Network",
+        "islands": "Islands"
+      },
+      "filters": {
+        "theme": "Theme",
+        "type": "Type",
+        "parent": "Mother card",
+        "release": "Release",
+        "period": "Delivery period",
+        "count": "Cards shown / cards delivered",
+        "clear": "Clear"
+      },
+      "release": {
+        "label": "Release",
+        "unreleased": "Not yet published",
+        "none": "No release",
+        "reading": "Reading the releases…",
+        "unanswered": "GitHub did not answer: the cards are shown without their release.",
+        "axis": "Release axis"
+      },
+      "mother": {
+        "none": "No mother",
+        "delivered": "Mother delivered",
+        "open": "Mother in progress",
+        "closed": "Mother closed"
+      }
     }
   }
 }
