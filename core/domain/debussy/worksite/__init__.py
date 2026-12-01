@@ -17,7 +17,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
 Behind it: model.py (`Place`, `Changes`, `Server`, `Record`, `judge`: pure), service.py (`Worksites`, on the disk and the module Git), copies.py
 (`Copies`, the seat's whole copies of the repositories it reads, `<root>/<owner>/<name>`, fetched at most once a minute)."""
 
-from debussy.worksite.model import Changes, Released, Server
+from debussy.worksite.model import Changes, Server
 from debussy.worksite.service import Worksites
 
-__all__ = ["Changes", "Released", "Server", "Worksites"]
+__all__ = ["Changes", "Server", "Worksites"]

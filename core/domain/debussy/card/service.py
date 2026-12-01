@@ -409,7 +409,7 @@ class Cards:
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(
-            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url, merges=merges or gh.merges
+            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url, merges=merges or (lambda repository, fresh: gh.merges(repository, fresh))
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
