@@ -25,6 +25,7 @@ const dropped = ref(false);
 const about = computed(() => { const s = dropped.value ? undefined : flow.value?.states.find((x) => x.id === selected.value); return s ? { id: s.id, label: s.label } : null; });
 watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
+const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));   // its face and its name even before it has a conversation
 const tell = async () => { message.value = aboutMessage(message.value, about.value, tongue.value); if (await c.tell(talk.target.value)) await talk.told(); };
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
 // From the rail: a conversation shown, or begun, in the panel.
@@ -63,7 +64,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :tally="talk.tally.value" @open="talk.open.value = true" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :tally="talk.tally.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
