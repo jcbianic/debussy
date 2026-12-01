@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the sessions of an agent cost over a window (a session alone, counted whole on the day it started): three figures, then a chart with a
 // point per session, the oldest on the left, doubled by a table for a screen reader; the delegations and the runs to solve fold under « Détail ».
-// The brick computed every number and `agentCosts.ts` scales the chart: this draws, and judges nothing. A point asks for its session (`pick`). Presenter.
+// The brick computed every number and `agentCosts.ts` scales the chart: this draws, and judges nothing. Under the figures, the usual range in words and, behind the points, its band: every session has the same point. A point asks for its session (`pick`). Presenter.
 import type { AgentCosts } from "../../utils/assignments";
 import { agentCostChart, agentCostFigures } from "../../utils/agentCosts.ts";
 
@@ -22,8 +22,9 @@ const detail = ref(false);
       <div class="agent-costs__figures" data-test="agent-cost-figures">
         <span v-for="f in figures" :key="f.key"><b class="num">{{ f.value }}</b><small>{{ f.label }}</small></span>
       </div>
+      <p v-if="chart" class="agent-costs__usual" data-test="agent-cost-usual">{{ chart.note }}</p>
       <div v-if="chart" data-test="agent-cost-chart">
-        <BaseLineChart :start="chart.start" :end="chart.end" :series="chart.series" :unit="chart.unit" :label="chart.label" :min="chart.min" :max="chart.max" :grid="chart.grid" @pick="emit('pick', String($event))" />
+        <BaseLineChart :start="chart.start" :end="chart.end" :series="chart.series" :unit="chart.unit" :label="chart.label" :band="chart.band" :min="chart.min" :max="chart.max" :grid="chart.grid" @pick="emit('pick', String($event))" />
         <table class="sr-only" data-test="agent-cost-table">
           <caption>{{ t('agent.costs.table') }}</caption>
           <thead><tr><th>{{ t('agent.costs.tableWhen') }}</th><th>{{ t('agent.costs.tableCost') }}</th></tr></thead>

@@ -4,9 +4,10 @@ import { mount } from "../../../../../test/mount.ts";
 import type { AgentCosts } from "../../utils/assignments.ts";
 import Costs from "./Costs.vue";
 
+const usual = (n: number) => (n >= 8 ? { low: 0.2, high: 2.6, n, need: 8 } : { low: null, high: null, n, need: 8 });
 const costs = (count: number) => ({
   agent: "lead", version: null, since: "2026-11-01", until: "2026-11-12",
-  sessions: { count, mean_usd: 2.25, median_usd: 1.5, p90_usd: 4.1, histogram: count ? [{ low: 1, high: 5, count }] : [] },
+  sessions: { count, mean_usd: 2.25, median_usd: 1.5, p90_usd: 4.1, usual: usual(count), histogram: count ? [{ low: 1, high: 5, count }] : [] },
   points: Array.from({ length: count }, (_, i) => ({ session: `s-${i + 1}`, at: `2026-11-0${i + 1}T10:00:00Z`, cost_usd: 1 + i })),
   own_usd: 6, delegated_usd: 4,
   delegations: [{ agent: "writer", agent_name: "Rédactrice", count: 1, cost_usd: 4, mean_usd: 4, share: 0.4 }],
@@ -50,4 +51,25 @@ test("a window with no session says so and draws no chart", async () => {
   assert.match(find("[data-test=agent-costs]")!.textContent!, /Aucune session/);
   assert.ok(!find(".line-chart"));
   assert.ok(!find("[data-test=agent-cost-figures]"));
+});
+
+test("with enough sessions the band is drawn behind the points and the note gives the bounds under the figures", async () => {
+  const { find, findAll } = await mount(Costs, { costs: costs(9) });
+  assert.ok(find(".line-chart__band"));
+  assert.match(find("[data-test=agent-cost-usual]")!.textContent!, /plage habituelle \$0\.20 – \$2\.60 · 9 session\(s\), 12 derniers jours/);
+  assert.equal(findAll(".line-chart__point").length, 9);
+});
+
+test("under 8 sessions the points stay with no band, and the note says the history is insufficient", async () => {
+  const { find, findAll } = await mount(Costs, { costs: costs(5) });
+  assert.ok(!find(".line-chart__band"));
+  assert.equal(findAll(".line-chart__point").length, 5);
+  assert.equal(find("[data-test=agent-cost-usual]")!.textContent!.trim(), "histoire insuffisante (5/8) sur 12 jours");
+});
+
+test("no session is judged: no « hors plage », no tone, no count of the sessions outside", async () => {
+  const { find, findAll } = await mount(Costs, { costs: costs(9) });
+  assert.doesNotMatch(find("[data-test=agent-costs]")!.outerHTML, /hors plage|out of range|data-tone/i);
+  assert.equal(findAll(".line-chart__point").filter((p) => p.getAttribute("class") !== findAll(".line-chart__point")[0]!.getAttribute("class")).length, 0);
+  assert.ok(find("[data-test=agent-cost-usual]"));
 });
