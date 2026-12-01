@@ -311,12 +311,16 @@ class Sessions:
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
+        read: dict[str, barriers.Facts] = {}  # what the barriers read of a runner: once for all those it holds, again after one it lets go
         for s in waiting:
             with self._lock:  # the barriers read a session's runner alone: once closed, no word is worth reading after
-                admission = barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner))
+                if s.runner not in read:
+                    read[s.runner] = self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)
+                admission = barriers.admit(read[s.runner])
                 s = self._keep_hold(s, admission)
                 if not isinstance(admission, barriers.Go):
                     continue
+            del read[s.runner]  # it may launch: the next one of its runner counts the runs anew
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             if r is not None and r.paused:
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
