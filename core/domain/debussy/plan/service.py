@@ -21,15 +21,21 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX, checked_title
 from debussy.plan import cut as c
-from debussy.plan import model as m
 from debussy.plan import definition, files
+from debussy.plan import model as m
 from debussy.plan.store import PlanStore
 from debussy.plan.views import Changed, ColumnView, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue, TileView
 
 
 class Plan:
     def __init__(
-        self, ledger: Ledger, *, clock: Callable[[], str] = now, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None
+        self,
+        ledger: Ledger,
+        *,
+        clock: Callable[[], str] = now,
+        file: Path | None = None,
+        boards: Boards | None = None,
+        cards: Cards | None = None,
     ):
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
@@ -55,7 +61,9 @@ class Plan:
                         source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
                         board=board.id, group=group.id, card=x.card,
                     ))  # fmt: skip
-        return PlanIssues(issues=[i for i in found.values() if f"issue:{i.source}" not in known], failure="; ".join(dict.fromkeys(failures)))
+        return PlanIssues(
+            issues=[i for i in found.values() if f"issue:{i.source}" not in known], failure="; ".join(dict.fromkeys(failures))
+        )
 
     def take(self, req: TakeIssue, caller: Caller) -> IntakeView:
         """An issue of a board's group taken into the plan, raw: from then on it is an intake like an idea, and the group offers it no more.
@@ -80,13 +88,17 @@ class Plan:
         """The plan's file read into the ledger, as the boards' folder is: a valid file becomes the definition, a missing one gives the
         defaults, a wrong one leaves the last valid definition standing and the problem is kept beside it. Idempotent."""
         found = files.read(self._file)
+        with self._lock:
+            kept, was = self._store.definition()
+        text, problem = kept, ""
+        try:
+            definition.horizons(found or "")
+            text = found or ""
+        except ValueError as e:
+            problem = str(e)
+        if (text, problem) == (kept, was):
+            return  # nothing changed: the pass writes nothing, so the ledger's mark stays
         with self._lock, self._store.transaction():
-            text, _ = self._store.definition()
-            try:
-                definition.horizons(found if found is not None else "")
-                text, problem = found or "", ""
-            except ValueError as e:
-                problem = str(e)
             self._store.define(text, problem, self._clock())
 
     def _horizons(self) -> tuple[str, ...]:

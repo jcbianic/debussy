@@ -106,7 +106,8 @@ class Debussy:
     def sweep(
         self,
     ) -> dict[
-        str, session.Swept | int | None | board.Synced | board.Opened | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime]
+        str,
+        session.Swept | int | board.Synced | board.Opened | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime] | None,
     ]:
         """The engine's pass over every brick, in order. Idempotent. Each agent brick gives Session, at the wiring, what its sessions are told at each launch
         (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told).

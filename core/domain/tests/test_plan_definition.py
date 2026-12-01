@@ -36,7 +36,7 @@ def test_the_file_declares_the_horizons_in_order(tmp_path):
 def test_a_file_that_is_wrong_leaves_the_last_valid_definition_and_says_why(tmp_path):
     plan, file = plan_on(tmp_path, 'horizons = ["q1", "q2"]\n')
     plan.sync()
-    for bad in ('horizons = ["q1", "q1"]', "horizons = [", "horizons = []", 'horizons = [1]'):
+    for bad in ('horizons = ["q1", "q1"]', "horizons = [", "horizons = []", "horizons = [1]"):
         file.write_text(bad)
         plan.sync()
         assert keys(plan) == ["q1", "q2", ""]
@@ -59,3 +59,20 @@ def test_an_horizon_the_file_no_longer_declares_drops_its_intakes_in_none_withou
     file.write_text('horizons = ["q1", "q2"]')
     plan.sync()
     assert {c.key: len(c.tiles) for c in plan.read(CUT).columns} == {"q1": 0, "q2": 1, "": 0}
+
+
+def test_a_sync_that_finds_nothing_new_writes_nothing(tmp_path):
+    ledger = open_ledger(":memory:")
+    file = tmp_path / "plan.toml"
+    file.write_text('horizons = ["q1"]\n')
+    plan = wire(ledger, file=file)
+    plan.sync()
+    written = ledger.db.total_changes
+    plan.sync()
+    assert ledger.db.total_changes == written
+    file.write_text("horizons = [")
+    plan.sync()
+    assert ledger.db.total_changes > written  # the problem is kept beside the definition
+    written = ledger.db.total_changes
+    plan.sync()
+    assert ledger.db.total_changes == written
