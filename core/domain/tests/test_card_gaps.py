@@ -367,6 +367,28 @@ def test_a_fixed_target_wins_over_the_range_a_tracked_figure_would_learn(world):
     assert (fig.kind, fig.low, fig.high, fig.n) == ("target", None, 2.0, 0)
 
 
+def test_the_range_the_stats_give_a_type_is_the_one_a_card_under_way_of_that_type_is_read_against(world):
+    world.define("gaps", BOARD + TARGETS + USUAL_COST)
+    finish_all(world, COSTS)
+    n = born(world, at(21), cost=3.0)
+    world.at = at(21, 30)
+    fig = figures(world).cost
+    cost = gaps(world, n, at(21, 30))[("cost", "")]
+    assert (cost.kind, cost.low, cost.high, cost.n) == (fig.kind, fig.low, fig.high, fig.n) == ("target", None, 2.0, 0)
+    assert cost.status == "out" and cost.value > fig.high  # the page of the card and the stats say the same bound, the card out of it
+
+
+def test_a_range_only_learned_is_on_the_stats_but_a_card_has_no_cost_gap_for_it(world):
+    """What the GapView lacks (ADR 0072, D9): a learned range gives a card no Gap, so the type's range can be compared only to `Targets.learn`."""
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS)
+    n = born(world, at(21), cost=3.0)
+    fig = figures(world).cost
+    want = learned(COSTS)
+    assert (fig.low, fig.high, fig.n) == (want.low, want.high, want.n) and fig.high is not None
+    assert ("cost", "") not in gaps(world, n, at(21, 30))
+
+
 def test_a_point_has_a_side_only_beyond_a_bound_on_the_side_the_board_watches(world):
     world.define("gaps", BOARD + USUAL_COST)
     finish_all(world, [*COSTS[:8], 0.001])  # far below the range
