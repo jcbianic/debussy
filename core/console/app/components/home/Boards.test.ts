@@ -57,3 +57,9 @@ test("a read that failed says so, and is never an empty list", async () => {
   assert.ok(find("[data-test=home-boards-failed]"));
   assert.equal(find("[data-test=home-boards-none]"), null);
 });
+
+test("no working board says so, and offers where to define one", async () => {
+  const { find } = await mount(Boards, props([]));
+  assert.match(find("[data-test=home-boards-none]")!.textContent!, /Aucun board de travail/);
+  assert.equal(find("[data-test=home-boards-define]")!.getAttribute("href"), "/instance/boards");
+});

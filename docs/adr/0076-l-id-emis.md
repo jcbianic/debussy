@@ -200,3 +200,11 @@ encore leurs ids aux fichiers : remettre ce pin dans le `pyproject.toml` de l'in
 L'étape hors ledger est retirée : `Keeper.rekey` et tout ce qui ne servait qu'elle (`Assignments.rekey`, `Boards.rekey`, `Ids.rekeyed` et
 `settle`, `instance/rekey.py`, `grammar.translated`, `poste.composed_for`, le traducteur d'ids de `kernel/`), avec leurs tests. Restent le SQL (`SCHEMA_V2`,
 `REKEYED`, la table `id_rekey`) et le plancher de T1, qui renvoie une instance d'avant la carte 58 vers la version qui sait encore donner leurs ids.
+
+## Amendement (une instance neuve, 2026-12-01)
+
+Une instance neuve ne reçoit plus de board : `debussy instance init` écrivait `boards/meta.toml`, dont l'id (`meta`) n'a jamais été émis,
+et que `board list` refusait donc à chaque lecture (D1). Adopter ce fichier au premier démarrage aurait fait renommer un fichier de
+l'instance par le core, ce que la carte 249 a retiré. `init` n'écrit plus aucun board et dit la première étape (`debussy board create
+--name`) ; l'accueil de la console, sans board de travail, mène à la page où l'on en définit un. Le board méta reste un exemple vérifié,
+`docs/examples/meta.toml`.

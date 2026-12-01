@@ -309,6 +309,9 @@ export const THREAD_NOTICE_WORDS: Record<HomeSource, MessageKey> = {
 export const THREAD_OUTCOME_WORDS: Record<"success" | "failure", MessageKey> = { success: tk("shell.home.threads.outcome.success"), failure: tk("shell.home.threads.outcome.failure") };
 
 /** The boards whose cards are threads: the instance's own (learnings) and the post boards (requests), as the list of boards says (`is_self`, `model`); a board that does not read has no state and gives none. */
+/** The boards the instance made, the posts' aside: a new instance has none, though the core gave its Instance Steward a board of requests (ADR 0051). */
+export const homeMadeBoards = <B extends { model?: string }>(boards: readonly B[]): B[] => boards.filter((b) => b.model !== "poste");
+
 export function homeThreadBoards(boards: readonly { id: string; name: string; is_self?: boolean; model?: string; states?: HomeCardBoard["states"] }[]): HomeCardBoard[] {
   return boards.filter((b) => b.is_self || b.model === "poste").map((b) => ({ id: b.id, name: b.name, is_self: !!b.is_self, states: b.states ?? [] }));
 }
