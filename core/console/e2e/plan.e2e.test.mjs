@@ -36,7 +36,7 @@ before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-plan-"));
   instance = join(tmp, "instance");
   mkdirSync(join(instance, "boards"), { recursive: true });
-  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\n');
+  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
   writeFileSync(join(instance, "boards", `${BOARD}.toml`),
     '[board]\nname = "Le plan"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   env = {
