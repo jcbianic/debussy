@@ -1719,8 +1719,16 @@ def test_a_checked_definition_is_a_graph_to_draw(world):
         (False, "success", False),
         (False, "failure", True),
     ]
-    assert w.states[2].needs == ["un artefact « Le diff »"] and w.states[0].label == "À faire"
+    assert w.states[0].label == "À faire"
     assert w.states[3].types == ["idea", "fix"] and w.states[2].types == ["fix"]  # `idea` does not go through review
+
+
+def test_the_workflow_carries_each_state_s_typed_entry(world):
+    w = world.boards.check(FLOW).workflow
+    assert [(n.kind, n.label, n.hand, n.demandable) for n in w.states[2].entry] == [("artifact", "Le diff", "handler", [])]
+    assert [s.entry for s in w.states if s.id != "review"] == [[], [], [], []]
+    kids = FLOW.replace('from = ["review"]\nend = "success"', 'from = ["review"]\nwhen = { children = "ended" }\nend = "success"')
+    assert [(n.kind, n.hand) for n in world.boards.check(kids).workflow.states[3].entry] == [("children", "children")]
 
 
 def test_the_edges_of_a_graph_name_the_types_that_take_them_and_the_ones_that_go_back(world):
