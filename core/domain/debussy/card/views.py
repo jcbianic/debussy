@@ -949,6 +949,19 @@ class GapView(View):
         return cls(measure=g.measure, state=g.state, state_label=label, value=g.value, target=g.target, over=g.over, delta=g.delta)  # type: ignore[arg-type]
 
 
+class RangeSignal(View):
+    """How many of a card's figures are out of their range (card 262), counted once, here, so the rail and the tab say the same: `out` the
+    figures that cross a bound on a side the board watches (a figure of the last measure, or a cost, a lead or a stay above its target),
+    `of` the figures read, `unranged` those with no range yet and `n` the fewest values behind one of them, `need` the values a range asks.
+    Told, never a verdict: nothing is refused for it."""
+
+    out: int = 0
+    of: int = 0
+    unranged: int = 0
+    n: int = 0
+    need: int = 8
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -990,6 +1003,7 @@ class CardDetail(View):
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
+    signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
 

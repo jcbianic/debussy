@@ -539,3 +539,42 @@ def test_being_out_refuses_nothing_and_writes_nothing(board, repo):
     detail = board.cards.get(current)
     assert out_of(board, current)[0] and detail.moves == board.cards.get(current).moves
     assert len(Journal(board.ledger).of(f"card:{current}")) == before
+
+
+def sig(w, n):
+    s = w.cards.get(n).signal
+    return (s.out, s.of, s.unranged, s.n, s.need)
+
+
+def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert sig(board, current) == (1, 1, 0, 0, 8)  # one tracked figure read, and it is out
+    take_fast(board, repo, current, "a", "b")  # a newer line: the signal follows the last measure
+    assert sig(board, current) == (0, 1, 0, 0, 8)
+
+
+def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_behind_it(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert sig(board, current) == (0, 1, 1, 3, 8)
+
+
+def test_a_card_never_measured_or_on_a_board_that_tracks_nothing_signals_nothing(board, repo):
+    current = card(board)
+    assert sig(board, current) == (0, 0, 0, 0, 8)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert sig(board, current) == (0, 0, 0, 0, 8)
+
+
+def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_measure(board, repo):
+    board.define("reference", BOARD + '[targets]\nlead = { work = "1m" }\n[targets.usual]\nlines = { side = "high" }\n')
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    board.at = "2030-01-01T00:00:00Z"
+    assert sig(board, current) == (1, 2, 0, 0, 8)  # the lead is over its target; the measure's figure is inside its range

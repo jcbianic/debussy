@@ -1687,6 +1687,9 @@ class Cards:
         ahead = cycle_rules.ahead(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
+        labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
+        figures = self._figures(c, cycles, doing.cost_usd, now)  # read once: the page's targets and its signal are these
+        measure = j.card_measure(m, cycles.cards.targets if cycles else None) if (m := _last_measured(journal)) else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         return CardDetail(
             card=self._card(c, names),
@@ -1717,17 +1720,13 @@ class Cards:
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal, doing.handler_agent),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
-            measure=j.card_measure(m, cycles.cards.targets if cycles else None) if (m := _last_measured(journal)) else None,
+            measure=measure,
+            signal=j.signal(measure, figures),
             split=self._split_view(split[0], split[1], read.activity, cycles) if split and cycles else None,
-            targets=self._gaps(c, cycles, doing.cost_usd, now),
+            targets=[GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in figures],
             seen=max((e.id for e in journal if e.id is not None), default=0),
             gate=j.gate(journal),
         )
-
-    def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> builtins.list[GapView]:
-        """The gaps of `c`, as its page shows them: each with its state's label."""
-        labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
-        return [GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in self._figures(c, cycles, cost, now)]
 
     def _figures(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
         """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
