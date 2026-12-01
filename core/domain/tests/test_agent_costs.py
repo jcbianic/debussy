@@ -139,7 +139,7 @@ def test_under_eight_sessions_there_is_no_usual_range_and_with_none_n_is_zero(wo
         lead(world, n, f"2026-11-{n:02d}", float(n))
     u = costs(world).sessions.usual
     assert (u.low, u.high, u.n, u.need) == (None, None, 7, 8)
-    nothing = costs(world, since="2026-11-30").sessions.usual
+    nothing = costs(world, since="2026-11-12").sessions.usual
     assert (nothing.low, nothing.high, nothing.n) == (None, None, 0)
 
 
