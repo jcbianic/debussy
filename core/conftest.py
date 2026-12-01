@@ -443,7 +443,6 @@ def _mistral_is_played():
     """Each test finds the played Mistral empty (it answers 404 to everything): the real one is never asked."""
     if _MISTRAL:
         _MISTRAL[0].reset()
-    yield
 
 
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests

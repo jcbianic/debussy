@@ -180,7 +180,9 @@ def test_measuring_runs_no_vibe_and_adds_no_session(world):
 def test_the_key_is_in_the_header_alone_and_nowhere_else(world, caplog):
     """The played Mistral sends the header back in every body, error ones included: the key must be in none of what comes out."""
     caplog.set_level(logging.DEBUG)
-    world.mistral.serve("billing/budget", {"vibe_budget": {"usage_percentage": 5, "initial_budget": 5, "reset_at": None, "payg_enabled": None}})
+    world.mistral.serve(
+        "billing/budget", {"vibe_budget": {"usage_percentage": 5, "initial_budget": 5, "reset_at": None, "payg_enabled": None}}
+    )
     world.mistral.serve("billing/subscription", {"vibe_payg_enabled": False})
     q = month(world)
     assert world.mistral.calls == [("billing/budget", f"Bearer {KEY}"), ("billing/subscription", f"Bearer {KEY}")]

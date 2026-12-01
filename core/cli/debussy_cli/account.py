@@ -131,7 +131,10 @@ def expect(
 @guarded
 def quota(
     fresh: Annotated[
-        bool, typer.Option("--fresh", help="Read it now (Claude Code: its probe spends a little of the quota; Mistral Vibe: free, a GET to Mistral).")
+        bool,
+        typer.Option(
+            "--fresh", help="Read it now (Claude Code: its probe spends a little of the quota; Mistral Vibe: free, a GET to Mistral)."
+        ),
     ] = False,
     harness: Harness = "",
     as_json: Json = False,
