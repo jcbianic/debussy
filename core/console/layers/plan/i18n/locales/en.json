@@ -43,7 +43,8 @@
       "by": "noted by {who}",
       "raw": "raw",
       "unclear": "to be made precise",
-      "ready": "ready"
+      "ready": "ready",
+      "blocked": "blocked"
     },
     "decide": {
       "board": "Board",
@@ -157,6 +158,17 @@
       "new": "New feature…",
       "newTitle": "Title",
       "newDestination": "Destination: what is true once it is finished"
+    },
+    "blockers": {
+      "by": "blocked by {title}",
+      "failed": "its blocker failed",
+      "remove": "Stop waiting for “{title}”",
+      "add": "Blocked by…"
+    },
+    "frontier": {
+      "title": "Frontier",
+      "hint": "The ready intakes whose blockers are all finished. Only they can be armed.",
+      "none": "Nothing to arm for now."
     }
   }
 }

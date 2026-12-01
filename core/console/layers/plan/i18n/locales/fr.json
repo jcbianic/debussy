@@ -43,7 +43,8 @@
       "by": "notée par {who}",
       "raw": "brute",
       "unclear": "à préciser",
-      "ready": "prête"
+      "ready": "prête",
+      "blocked": "bloquée"
     },
     "decide": {
       "board": "Board",
@@ -157,6 +158,17 @@
       "new": "Nouvelle feature…",
       "newTitle": "Titre",
       "newDestination": "Destination : ce qui est vrai quand elle est finie"
+    },
+    "blockers": {
+      "by": "bloquée par {title}",
+      "failed": "son bloqueur a échoué",
+      "remove": "Ne plus attendre « {title} »",
+      "add": "Bloquée par…"
+    },
+    "frontier": {
+      "title": "Frontière",
+      "hint": "Les entrées prêtes dont tous les bloqueurs sont finis. Elles seules s’arment.",
+      "none": "Rien à armer pour l’instant."
     }
   }
 }

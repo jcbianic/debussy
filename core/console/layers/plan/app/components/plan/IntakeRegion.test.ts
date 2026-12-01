@@ -43,3 +43,13 @@ test("a refusal is told in the dialog, which stays open", async () => {
   assert.match(find("[role=alert]")!.textContent ?? "", /déjà sa carte/);
   assert.equal(emitted.close, undefined);
 });
+
+test("an intake still blocked is refused with the name of what blocks it, told in the dialog", async () => {
+  serve();
+  gateway.on("POST /api/plan/intakes/3/arm", () => { throw gateway.failure(409, "intake:3 attend intake:2 « Le cadre »", "BLOCKED"); });
+  const { find, emitted } = await region();
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.match(find("[role=alert]")!.textContent ?? "", /attend .* « Le cadre »/);
+  assert.equal(emitted.close, undefined);
+});

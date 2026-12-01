@@ -41,3 +41,38 @@ test("a feature with no intake says so", async () => {
   await settle();
   assert.match(find("[data-test=plan-feature-none]")!.textContent ?? "", /Aucune entrée rattachée/);
 });
+
+const blocked = intake(4, "Attend", { blocked: true, blockers: [{ key: "intake:2", title: "À armer", phase: "", holds: true }] });
+const withFrontier = { ...FEATURE, intakes: [mine[1], blocked], frontier: ["intake:2"], progress: { total: 2, done: 0, failed: 0, working: 0, to_arm: 2 } };
+const serveFrontier = () => gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], feature: withFrontier, columns: [{ key: "now", tiles: withFrontier.intakes.map((i) => ({ kind: "intake", intake: i })) }] }));
+
+test("the frontier shows what can be armed now, and only those open an arming", async () => {
+  serveFrontier();
+  const { find, findAll } = await mount(FeatureRegion, { featureKey: "feature:3" });
+  await settle();
+  const items = findAll("[data-test=plan-frontier-item]");
+  assert.deepEqual(items.map((i) => i.textContent?.includes("À armer")), [true]);
+  assert.ok(find("[data-test=plan-frontier-arm]"));
+  const tile = findAll("[data-test=plan-tile]").find((t) => t.getAttribute("data-tile") === "intake:4")!;
+  assert.equal(tile.querySelector("[data-test=plan-tile-arm]"), null);   // the blocked one has no « Armer »…
+  assert.match(tile.textContent ?? "", /bloquée par À armer/);          // …and says why
+});
+
+test("a feature with nothing to arm says the frontier is empty", async () => {
+  gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], feature: { ...FEATURE, frontier: [] }, columns: [{ key: "now", tiles: [] }] }));
+  const { find } = await mount(FeatureRegion, { featureKey: "feature:3" });
+  await settle();
+  assert.match(find("[data-test=plan-frontier-none]")!.textContent ?? "", /Rien à armer/);
+});
+
+test("saying « bloquée par » sends the whole set of blockers and reads the plan again", async () => {
+  serveFrontier();
+  gateway.on("POST /api/plan/changes", { key: "intake:4", before: { kind: "blocked", by: [] }, after: { kind: "blocked", by: [] } });
+  const { findAll } = await mount(FeatureRegion, { featureKey: "feature:3" });
+  await settle();
+  const tile = findAll("[data-test=plan-tile]").find((t) => t.getAttribute("data-tile") === "intake:4")!;
+  (tile.querySelector("[data-test=plan-blocker-remove]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "intake:4", change: { kind: "blocked", by: [] } });
+  assert.ok(gateway.to("GET /api/plan").length >= 2);
+});
