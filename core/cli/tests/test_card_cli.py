@@ -732,6 +732,22 @@ def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
     assert "lignes 1-2" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
 
 
+def test_a_line_of_a_file_is_marked_alone_or_in_a_batch(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "notes.md"
+    f.write_text("un\ndeux\ntrois\nquatre\n")
+    n = str(world.cards.deposit("1", "demo", [f])[0].id)
+    r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--mark", "conform")
+    assert r.exit_code == 0 and ": validée" in r.output
+    batch = tmp_path / "marks.json"
+    batch.write_text(f'[{{"artifact": {n}, "line": 2, "mark": "adjust"}}, {{"artifact": {n}, "line": 4, "mark": "conform", "text": "ok"}}]')
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
+    shown = json.loads(cli("card", "show", "--id", "1", "--json").output)
+    [art] = [a for a in shown["artifacts"] if a["id"] == int(n)]
+    assert [(c["line"], c["mark"]) for c in art["comments"]] == [(1, "conform"), (2, "adjust"), (4, "conform")]
+
+
 def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
     world.add_board("self", "draft", "on-hold")
     cli("card", "create", "--title", "Le tableau", "--board", "self")

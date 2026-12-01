@@ -486,8 +486,13 @@ _Avoid_: Form, survey, poll
 
 **Captures**:
 An artifact of screenshots, each said by its key, its side (before or after) and the commit it was taken at. The Director gives a
-**feedback** on a capture, a text or a mark (*conform*, *adjust*), which moves nothing. French: *captures*, *retour*.
+**feedback** on a capture, a text or a mark (*conform*, *adjust*; see **Mark**), which moves nothing. French: *captures*, *retour*.
 _Avoid_: Screenshot set, proof, evidence
+
+**Mark**:
+The Director's appreciation on a place of an artifact, `conform` or `adjust`, with a text or without. On a capture it reads *conforme* /
+*à ajuster*; on a line of a text, *validée* / *invalidée*. A mark moves nothing: no gate, no state. One per place (a capture, a line).
+French: *marque*. _Avoid_: Verdict (a card's word, ADR 0108)
 
 **Review comment**:
 A comment of the Director on lines of a card's branch diff, sent to the handler in a batch, a **review**; it is no verdict.
