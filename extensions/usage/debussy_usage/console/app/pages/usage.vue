@@ -4,8 +4,7 @@
 // text, and what is posted when it is confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say; the text itself
 // stays below, folded. Read on demand, never polled. The page says before the click why « Analyser… » cannot.
 definePageMeta({ crumbs: [{ label: tk("usage.title") }] });
-const { t } = useI18n();
-const { lasting } = useFormat();
+const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
 const api = useUsageApi();
 const digest = ref<UsageDigest | null>(null);
@@ -16,11 +15,7 @@ const confirmingClear = ref(false);
 const previewing = ref<string | null>(null);   // the text shown, and the one that will go in the card
 const copied = ref(false);
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
-const say = {
-  visits: (n: number) => t("usage.visits", { n }, n),
-  command: (total: number, key: number, palette: number) => t("usage.commandLabel", { total, key, palette }),
-  surface: (sent: number, abandoned: number, pct: number) => t("usage.surfaceLabel", { sent, abandoned, pct }),
-};
+const say = useUsageSay();
 
 async function read() {
   try {
@@ -34,37 +29,22 @@ watch(days, () => { if (digest.value && Number(days.value) !== digest.value.days
 const windows = computed(() => usageWindows(digest.value?.kept ?? 1).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
 
 const figures = computed(() => digest.value?.figures ?? null);
-const sum = (pick: (p: PageFigure) => number) => (figures.value?.pages ?? []).reduce((total, p) => total + pick(p), 0);
-const tiles = computed(() => {
-  const f = figures.value;
-  if (!f) return [];
-  const drafts = f.surfaces.reduce((n, s) => n + s.drafts, 0);
-  const abandoned = f.surfaces.reduce((n, s) => n + s.abandoned, 0);
-  const commands = f.commands.reduce((n, c) => n + c.key + c.palette, 0);
-  const palette = f.commands.reduce((n, c) => n + c.palette, 0);
-  return [
-    { label: t("usage.tileActive"), value: lasting(sum((p) => p.active_ms) / 1000) },
-    { label: t("usage.tileVisits"), value: sum((p) => p.visits) },
-    { label: t("usage.tileDrafts"), value: t("usage.tileDraftsValue", { n: drafts, abandoned }) },
-    { label: t("usage.tileCommands"), value: t("usage.tileCommandsValue", { n: commands, palette }) },
-  ];
-});
-const byDay = computed(() => (figures.value?.by_day ?? []).map((d) => ({
-  key: d.day, label: d.day, value: d.active_ms, text: lasting(d.active_ms / 1000),
-  tip: t("usage.byDayTip", { active: lasting(d.active_ms / 1000), events: d.events }),
-})));
-const pageRows = computed(() => usagePageRows(figures.value?.pages ?? [], say, lasting));
+const totals = computed(() => usageTotals(figures.value ?? { pages: [], commands: [], surfaces: [] }));
+const hours = (s: number) => usageHours(s * 1000);
+const pageRows = computed(() => usagePageRows(figures.value?.pages ?? [], say, hours));
 const pageDetail = (name: string) => figures.value?.pages.find((p) => p.page === name);
-const surfaces = computed(() => usageSurfaceRows(figures.value?.surfaces ?? [], say));
 const surfaceDetail = (name: string) => {
   const s = figures.value?.surfaces.find((x) => x.surface === name);
-  return s ? t("usage.surfaceDetail", { active: lasting(s.active_ms / 1000), asked: s.asked, accepted: s.accepted, files: s.files }) : "";
+  return s ? t("usage.surfaceDetail", { active: usageHours(s.active_ms), asked: s.asked, accepted: s.accepted, files: s.files }) : "";
 };
+const surfaces = computed(() => usageSurfaceRows(figures.value?.surfaces ?? [], say).map((row) => ({ ...row, more: surfaceDetail(row.key) })));
 const commandRows = computed(() => usageCommandRows(figures.value?.commands ?? [], say));
 const context = computed(() => {
   const f = figures.value;
   return f ? [usageSplit(t("usage.width"), f.widths), usageSplit(t("usage.rail"), f.rails), usageSplit(t("usage.lang"), f.langs)] : [];
 });
+const beforeTrace = computed(() => !!digest.value?.since && !!figures.value?.by_day.some((d) => d.day < digest.value!.since!));
+const day = (iso: string) => new Intl.DateTimeFormat(locale.value, { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${iso}T00:00:00Z`));
 
 async function clear() {
   busy.value = true;
@@ -109,63 +89,82 @@ async function copy() {
     <template v-if="digest && figures">
       <div class="usage-bar"><BaseSegmented v-model="days" :options="windows" :label="t('usage.window')" /></div>
       <BaseNotice v-if="figures.capped" tone="warn" icon="i-lucide-triangle-alert" data-test="usage-capped">{{ t("usage.capped", { n: figures.capped }) }}</BaseNotice>
-      <BaseTiles :tiles="tiles" data-test="usage-tiles" />
       <BaseEmpty v-if="!figures.events" data-test="usage-empty">{{ t("usage.empty") }}</BaseEmpty>
       <div v-else class="usage-sections" data-test="usage-digest">
-        <section v-if="figures.days > 1" class="usage-section" data-test="usage-by-day">
-          <h3 class="usage-section__title">{{ t("usage.byDay") }}</h3>
-          <BaseBars :bars="byDay" :from="figures.first" :to="t('usage.utcDay', { day: figures.last })" :label="t('usage.byDayLabel')" />
-        </section>
-        <section class="usage-section" data-test="usage-pages">
-          <h3 class="usage-section__title">{{ t("usage.pages") }}</h3>
-          <ul class="usage-list">
-            <li v-for="row in pageRows" :key="row.key" data-test="usage-page">
-              <BaseDisclosure dense>
-                <template #label><UsageBars :rows="[row]" inline mono /></template>
-                <div v-if="pageDetail(row.key)" class="usage-detail">
-                  <template v-if="pageDetail(row.key)!.clicked.length">
-                    <h4>{{ t("usage.clicked") }}</h4>
-                    <UsageBars :rows="usageClickRows(pageDetail(row.key)!.clicked)" mono />
-                  </template>
-                  <template v-if="pageDetail(row.key)!.blocks.length">
-                    <h4>{{ t("usage.blocks") }}</h4>
-                    <UsageBars :rows="usageBlockRows(pageDetail(row.key)!.blocks, say)" mono />
-                  </template>
-                  <p v-if="pageDetail(row.key)!.unnamed.length" class="usage-note">{{ t("usage.unnamed") }} : {{ pageDetail(row.key)!.unnamed.map((u) => `${u.role} ${u.n}`).join(", ") }}</p>
-                  <template v-if="pageDetail(row.key)!.unseen.length">
-                    <h4>{{ t("usage.unseen") }}</h4>
-                    <ul class="usage-chips"><li v-for="w in pageDetail(row.key)!.unseen" :key="w">{{ w }}</li></ul>
-                  </template>
-                </div>
-              </BaseDisclosure>
-            </li>
-          </ul>
-        </section>
-        <section v-if="surfaces.length" class="usage-section" data-test="usage-drafts">
-          <h3 class="usage-section__title">{{ t("usage.drafts") }}</h3>
-          <UsageBars :rows="surfaces" mono />
-          <ul class="usage-notes"><li v-for="s in surfaces" :key="s.key"><b>{{ s.name }}</b> {{ surfaceDetail(s.key) }}</li></ul>
-        </section>
-        <section v-if="commandRows.length" class="usage-section" data-test="usage-commands">
-          <h3 class="usage-section__title">{{ t("usage.commands") }}</h3>
-          <UsageBars :rows="commandRows" mono />
-        </section>
-        <section v-if="figures.widths.length" class="usage-section" data-test="usage-context">
-          <h3 class="usage-section__title">{{ t("usage.context") }}</h3>
-          <UsageBars :rows="context" />
-        </section>
-        <BaseFold v-if="figures.never.length" name="usage-page-never" :title="t('usage.never', { n: figures.never.reduce((n, f) => n + f.words.length, 0) })" icon="i-lucide-mouse-pointer-click" :open="false">
-          <div v-for="f in figures.never" :key="f.file" class="usage-never">
-            <code>{{ f.file }}</code>
-            <ul class="usage-chips"><li v-for="w in f.words" :key="w">{{ w }}</li></ul>
+        <div class="usage-panel" role="region" :aria-label="t('usage.pages')">
+          <UsageSection v-if="figures.days > 1" :title="t('usage.byDay')" data-test="usage-by-day">
+            <template #figure><b class="num">{{ usageHours(totals.active_ms) }}</b> {{ t("usage.activeTotal") }}</template>
+            <UsageDays :days="figures.by_day" :since="digest.since" :from="day(figures.first)" :to="t('usage.utcDay', { day: day(figures.last) })" :label="t('usage.byDayLabel')" />
+            <template v-if="beforeTrace" #legend><span><i class="usage-key" data-fill="before" />{{ t("usage.beforeTrace") }}</span></template>
+          </UsageSection>
+          <UsageSection :title="t('usage.pages')" data-test="usage-pages">
+            <template #figure>
+              <span><b class="num">{{ totals.visits }}</b> {{ t("usage.visitWord", totals.visits) }}</span>
+              <span v-if="figures.days <= 1"><b class="num">{{ usageHours(totals.active_ms) }}</b> {{ t("usage.activeTotal") }}</span>
+            </template>
+            <ul class="usage-list">
+              <li v-for="row in pageRows" :key="row.key" data-test="usage-page">
+                <BaseDisclosure dense>
+                  <template #label><UsageBars class="usage-bars--pages" :rows="[row]" inline mono /></template>
+                  <div v-if="pageDetail(row.key)" class="usage-detail">
+                    <div v-if="pageDetail(row.key)!.blocks.length || pageDetail(row.key)!.unseen.length">
+                      <h3>{{ t("usage.blocks") }}</h3>
+                      <UsageBars class="usage-bars--blocks" :rows="usageBlockRows(pageDetail(row.key)!.blocks, say, usageHours, pageDetail(row.key)!.unseen)" mono />
+                    </div>
+                    <div v-if="pageDetail(row.key)!.clicked.length">
+                      <h3>{{ t("usage.clicked") }}</h3>
+                      <UsageBars class="usage-bars--clicks" :rows="usageClickRows(pageDetail(row.key)!.clicked)" mono />
+                    </div>
+                    <p v-if="pageDetail(row.key)!.unnamed.length" class="usage-note">{{ t("usage.unnamed") }} : {{ pageDetail(row.key)!.unnamed.map((u) => `${u.role} ${u.n}`).join(", ") }}</p>
+                  </div>
+                </BaseDisclosure>
+              </li>
+            </ul>
+            <template #legend>
+              <span><i class="usage-key" data-fill="solid" />{{ t("usage.scale") }}</span>
+              <span><svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><rect class="usage-depth__page" x=".5" y=".5" width="11" height="15" rx="1.5" /><rect class="usage-depth__read" x="2" y="2" width="8" height="8.4" rx=".5" /></svg>{{ t("usage.depthKey") }}</span>
+              <span><i class="usage-key" data-fill="unseen" />{{ t("usage.unseenRow") }}</span>
+            </template>
+          </UsageSection>
+        </div>
+        <div v-if="surfaces.length || commandRows.length" class="usage-duo">
+          <div v-if="surfaces.length" class="usage-panel" role="region" :aria-label="t('usage.drafts')">
+            <UsageSection :title="t('usage.drafts')" data-test="usage-drafts">
+              <template #figure><b class="num">{{ totals.drafts }}</b> {{ t("usage.draftsHead", { abandoned: t("usage.abandoned", { n: totals.abandoned }, totals.abandoned) }) }}</template>
+              <UsageBars class="usage-bars--surfaces" :rows="surfaces" mono />
+              <template #legend><span><i class="usage-key" data-fill="solid" />{{ t("usage.legendSent") }}</span><span><i class="usage-key" data-fill="hatch" />{{ t("usage.legendAbandoned") }}</span></template>
+            </UsageSection>
+          </div>
+          <div v-if="commandRows.length" class="usage-panel" role="region" :aria-label="t('usage.commands')">
+            <UsageSection :title="t('usage.commands')" data-test="usage-commands">
+              <template #figure><b class="num">{{ totals.commands }}</b> {{ t("usage.commandsHead", { palette: totals.palette }) }}</template>
+              <UsageBars class="usage-bars--commands" :rows="commandRows" mono />
+              <template #legend><span><i class="usage-key" data-fill="solid" />{{ t("usage.legendKey") }}</span><span><i class="usage-key" data-fill="hatch" />{{ t("usage.legendPalette") }}</span></template>
+            </UsageSection>
+          </div>
+        </div>
+        <div v-if="figures.widths.length" class="usage-panel" role="region" :aria-label="t('usage.context')">
+          <UsageSection :title="t('usage.context')" data-test="usage-context">
+            <template #figure>{{ totals.visits }} {{ t("usage.visitsOf") }}</template>
+            <div class="usage-ctx"><UsageSplit v-for="row in context" :key="row.key" :row="row" /></div>
+          </UsageSection>
+        </div>
+      </div>
+      <div class="usage-panel usage-panel--folds">
+        <BaseFold v-if="figures.events && figures.never.length" name="usage-page-never" :title="t('usage.never', { n: figures.never.reduce((n, f) => n + f.words.length, 0) })" icon="i-lucide-mouse-pointer-click" :open="false">
+          <div class="usage-never">
+            <template v-for="f in figures.never" :key="f.file">
+              <code>{{ f.file }}</code>
+              <ul class="usage-chips"><li v-for="w in f.words" :key="w">{{ w }}</li></ul>
+            </template>
           </div>
         </BaseFold>
+        <BaseFold name="usage-page-raw" :title="t('usage.raw')" icon="i-lucide-file-text" :open="false">
+          <p class="usage-note">{{ t("usage.rawHint") }}</p>
+          <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-copy" :label="copied ? t('usage.copied') : t('usage.copy')" data-test="usage-copy" @click="copy" />
+          <pre class="usage-raw" data-test="usage-raw">{{ digest.markdown }}</pre>
+        </BaseFold>
       </div>
-      <BaseFold name="usage-page-raw" :title="t('usage.raw')" icon="i-lucide-file-text" :open="false">
-        <p class="usage-note">{{ t("usage.rawHint") }}</p>
-        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-copy" :label="copied ? t('usage.copied') : t('usage.copy')" data-test="usage-copy" @click="copy" />
-        <pre class="usage-raw" data-test="usage-raw">{{ digest.markdown }}</pre>
-      </BaseFold>
     </template>
     <UModal :open="previewing !== null" :title="t('usage.previewTitle')" @update:open="(o: boolean) => { if (!o) previewing = null; }">
       <template #body>

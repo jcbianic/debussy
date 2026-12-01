@@ -1,47 +1,116 @@
-/* The usage page: tiles and bars drawn from the figures of the digest, the text folded below it, the preview of what « Analyser… » hands to an agent.
-   Bars are CSS: a part's width is `--sk-share` (0 to 1, set by the component). Palette tokens only, no animation. */
+/* The usage page: panels of figures, each section a title, its total beside it and a drawing, the text folded below, the preview of what
+   « Analyser… » hands to an agent. One hue draws it all (`--sk-usage-v1` the accent, two steps lighter for the parts), and a part is also said by its
+   fill (solid or hatched) and by its word: a colour never carries a fact alone. A bar's width is `--sk-share` (0 to 1) and a column's height
+   `--sk-bar`, set by the components. Palette tokens only, no animation. */
 .usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .usage-buttons { display: flex; gap: 8px; }
-.usage-sections { display: grid; gap: 24px; margin: 16px 0; min-width: 0; }
-.usage-section { min-width: 0; }
-.usage-section__title { margin: 0 0 8px; font-size: 14px; color: var(--sk-ink); }
-.usage-list, .usage-notes, .usage-chips { list-style: none; margin: 0; padding: 0; }
-.usage-notes { display: grid; gap: 2px; margin-top: 8px; color: var(--sk-ink2); font-size: 12.5px; }
+.usage-sections { display: grid; gap: 18px; margin: 16px 0 18px; min-width: 0; }
+.usage-panel { --sk-usage-v1: var(--sk-accent); --sk-usage-v2: color-mix(in oklab, var(--sk-accent) 52%, var(--sk-float)); --sk-usage-v3: color-mix(in oklab, var(--sk-accent) 24%, var(--sk-float)); --sk-usage-hatch: color-mix(in oklab, var(--sk-ink3) 55%, transparent);
+  display: grid; gap: 22px; align-content: start; min-width: 0; padding: 18px 22px 20px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.usage-panel--folds { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.usage-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+
+/* A section: the title, its total beside it, the drawing, the legend. */
+.usage-sec { display: grid; gap: 12px; min-width: 0; }
+.usage-sec + .usage-sec { padding-top: 18px; border-top: var(--sk-stroke) solid var(--sk-line); }
+.usage-sec__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }
+.usage-sec__title { margin: 0; font: 500 11px/1 var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sk-ink3); }
+.usage-sec__fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 12.5px; color: var(--sk-ink2); }
+.usage-sec__fig b { margin-right: 4px; font-size: 19px; font-weight: 600; color: var(--sk-ink); }
+.usage-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--sk-ink3); }
+.usage-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.usage-key { display: block; flex: none; width: 14px; height: 8px; border-radius: var(--sk-round); }
+.usage-key[data-fill="solid"] { background: var(--sk-usage-v1); }
+.usage-key[data-fill="hatch"] { background: repeating-linear-gradient(135deg, var(--sk-usage-v2) 0 2px, var(--sk-usage-v3) 2px 5px); }
+.usage-key[data-fill="unseen"] { border: 1px dashed var(--sk-line2); }
+.usage-key[data-fill="before"] { height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--sk-usage-hatch) 0 1.5px, transparent 1.5px 5px); }
+
+.usage-list, .usage-chips { list-style: none; margin: 0; padding: 0; }
+.usage-list > li { border-top: var(--sk-stroke) solid var(--sk-line); }
+.usage-list > li:first-child { border-top: 0; }
+.usage-list .disclosure__head { padding: 8px 0; color: var(--sk-ink); font-size: inherit; }
+.usage-list .disclosure__label { flex: 1; min-width: 0; font-weight: 400; }
+.usage-list .disclosure__body { margin: 0; padding-left: 0; }
 .usage-note { margin: 4px 0; color: var(--sk-ink2); font-size: 12.5px; }
-.usage-detail { display: grid; gap: 8px; padding: 4px 0 8px 20px; min-width: 0; }
-.usage-detail h4 { margin: 4px 0 0; font-size: 12.5px; color: var(--sk-ink2); }
+.usage-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 32px; padding: 4px 0 16px 32px; min-width: 0; }
+.usage-detail h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }
+.usage-detail .usage-note { grid-column: 1 / -1; margin: 0; }
 .usage-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.usage-chips li { font-family: var(--sk-mono, monospace); font-size: 11.5px; color: var(--sk-ink3); border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); padding: 0 6px; }
-.usage-never { display: grid; gap: 4px; margin-bottom: 8px; }
-.usage-never code { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
-.usage-raw { margin: 8px 0 12px; max-height: 50vh; overflow: auto; border: var(--sk-stroke) solid var(--sk-line); padding: 12px; font-family: var(--sk-mono, monospace); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.usage-chips li { font-family: var(--sk-font-mono); font-size: 11.5px; color: var(--sk-ink3); border: var(--sk-stroke) solid var(--sk-line); border-radius: 6px; padding: 0 6px; }
+.usage-never { display: grid; grid-template-columns: minmax(0, 30ch) minmax(0, 1fr); gap: 6px 18px; font-size: 12px; }
+.usage-never code { color: var(--sk-ink2); font: 12px var(--sk-font-mono); overflow-wrap: anywhere; }
+.usage-raw { margin: 8px 0 12px; max-height: 50vh; overflow: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: 10px; background: var(--sk-sunk); padding: 12px; font-family: var(--sk-font-mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* UsageBars: a name, its figure, a track; on a narrow screen the name and the figure above, the track under them in the whole width. */
-.usage-bars { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.usage-bars[data-inline] { display: grid; width: 100%; }
-.usage-bars__row { display: grid; grid-template-columns: minmax(8ch, 22ch) minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-width: 0; text-align: left; }
-.usage-bars__name { color: var(--sk-ink); overflow-wrap: anywhere; }
-.usage-bars__name[data-mono] { font-family: var(--sk-mono, monospace); font-size: 12.5px; }
-.usage-bars__label { grid-column: 3; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
-.usage-bars__track { grid-column: 2; grid-row: 1; display: flex; height: 8px; border-bottom: var(--sk-stroke) solid var(--sk-line); background: var(--sk-sunk); border-radius: 2px; overflow: hidden; }
-.usage-bars__part { display: block; width: calc(var(--sk-share) * 100%); min-width: 0; }
-.usage-bars__part[data-tone="accent"] { background: var(--sk-accent); }
-.usage-bars__part[data-tone="warn"] { background: var(--sk-warn); }
-.usage-bars__part[data-tone="info"] { background: var(--sk-info); }
-.usage-bars__part[data-tone="ink3"] { background: var(--sk-ink3); }
+/* UsageBars: a name, a track at the scale of the greatest, the exact figure beside it, always written. */
+.usage-bars { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.usage-bars[data-inline] { width: 100%; }
+.usage-bars__row { display: grid; grid-template-columns: 24ch minmax(0, 1fr) 16ch; align-items: center; gap: 4px 14px; min-width: 0; padding: 5px 0; text-align: left; }
+.usage-bars__name { min-width: 0; color: var(--sk-ink); overflow-wrap: anywhere; }
+.usage-bars__name[data-mono] { font-family: var(--sk-font-mono); font-size: 12.5px; }
+.usage-bars__label { grid-column: 3; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; text-align: right; }
+.usage-bars__track { grid-column: 2; grid-row: 1; display: flex; gap: 2px; height: 10px; min-width: 0; border-radius: var(--sk-round); background: var(--sk-sunk); }
+.usage-bars__part { display: block; width: calc(var(--sk-share) * 100%); min-width: 3px; height: 100%; border-radius: var(--sk-round); }
+.usage-bars__part[data-empty] { min-width: 0; }
+.usage-bars__part[data-fill="solid"] { background: var(--sk-usage-v1); }
+.usage-bars__part[data-fill="hatch"] { background: repeating-linear-gradient(135deg, var(--sk-usage-v2) 0 2px, var(--sk-usage-v3) 2px 5px); }
+.usage-bars__row[data-unseen] .usage-bars__track { background: none; border: 1px dashed var(--sk-line2); }
+.usage-bars__row[data-unseen] .usage-bars__name, .usage-bars__row[data-unseen] .usage-bars__label { color: var(--sk-ink3); }
 .usage-bars__depth { grid-column: 4; }
+.usage-bars__more { grid-column: 2 / -1; margin-top: -2px; font-size: 12px; color: var(--sk-ink3); }
+.usage-bars--pages .usage-bars__row { grid-template-columns: 26ch minmax(0, 1fr) 19ch 52px; padding: 0; }
+.usage-bars--blocks .usage-bars__row { grid-template-columns: 20ch minmax(0, 1fr) 17ch; padding: 3px 0; }
+.usage-bars--clicks .usage-bars__row { grid-template-columns: 20ch minmax(0, 1fr) 6ch; padding: 3px 0; }
+.usage-bars--blocks .usage-bars__track, .usage-bars--clicks .usage-bars__track { height: 8px; }
+.usage-bars--surfaces .usage-bars__row { grid-template-columns: 14ch minmax(0, 1fr) 26ch; }
+.usage-bars--commands .usage-bars__row { grid-template-columns: 18ch minmax(0, 1fr) 22ch; }
 
-/* UsageDepth: ten cells, the deciles of a page, filled up to the median. */
-.usage-depth { display: inline-flex; align-items: center; gap: 6px; }
-.usage-depth__cells { display: inline-flex; gap: 2px; }
-.usage-depth__cell { display: block; width: 6px; height: 10px; border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-sunk); }
-.usage-depth__cell[data-on] { background: var(--sk-accent); border-color: var(--sk-accent); }
-.usage-depth__value { color: var(--sk-ink2); font-size: 12px; min-width: 3.5ch; }
+/* UsageDepth: a page, read down to its median in tenths; with no median, a dashed empty page. */
+.usage-depth { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
+.usage-depth svg { flex: none; width: 12px; height: 16px; }
+.usage-depth__page { fill: var(--sk-sunk); stroke: var(--sk-line2); stroke-width: 1; }
+.usage-depth__read { fill: var(--sk-usage-v1); }
+.usage-depth[data-none] .usage-depth__page { fill: none; stroke-dasharray: 2 2; }
+.usage-legend .usage-depth__page { fill: var(--sk-sunk); stroke: var(--sk-line2); }
+.usage-legend .usage-depth__read { fill: var(--sk-usage-v1); }
 
-@media (max-width: 700px) {
-  .usage-bars__row { grid-template-columns: minmax(0, 1fr) auto; }
-  .usage-bars__name { grid-column: 1; grid-row: 1; }
-  .usage-bars__label { grid-column: 2; grid-row: 1; white-space: normal; text-align: right; }
+/* UsageDays: a column a day, the greatest written over it; a day with no activity keeps its base line, a day before the trace is hatched. */
+.usage-days { display: grid; gap: 6px; }
+.usage-days__plot { position: relative; display: flex; align-items: stretch; gap: 2px; height: 132px; padding-top: 18px; border-bottom: 1px solid var(--sk-line2); }
+.usage-days__col { position: relative; display: block; flex: 1 1 0; min-width: 0; cursor: default; }
+.usage-days__col::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--sk-bar) * 100%); border-radius: 4px 4px 0 0; background: var(--sk-usage-v1); }
+.usage-days__col:hover { background: color-mix(in oklab, var(--sk-ink) 6%, transparent); }
+.usage-days__col[data-kind="zero"]::before { left: 2px; right: 2px; height: 2px; bottom: 0; border-radius: var(--sk-round); background: var(--sk-line2); }
+.usage-days__col[data-kind="before"]::before { height: 100%; border-radius: 3px; opacity: .7; background: repeating-linear-gradient(135deg, var(--sk-usage-hatch) 0 1.5px, transparent 1.5px 5px); }
+.usage-days__top { position: absolute; top: 0; left: clamp(0%, calc(var(--sk-at) * 100% - 1.5em), calc(100% - 3em)); font: 600 11.5px var(--sk-font-ui); color: var(--sk-ink2); white-space: nowrap; pointer-events: none; }
+.usage-days__sr { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.usage-days__axis { display: flex; justify-content: space-between; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
+
+/* UsageSplit: a stack of 100 % in three steps of one hue, one per word, each named in its legend with its count. */
+.usage-ctx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 28px; }
+.usage-split__name { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.usage-split__bar { display: flex; gap: 2px; height: 8px; }
+.usage-split__part { display: block; flex: var(--sk-share) 1 0; border-radius: var(--sk-round); }
+.usage-split__part[data-step="1"], .usage-split__key[data-step="1"] { background: var(--sk-usage-v1); }
+.usage-split__part[data-step="2"], .usage-split__key[data-step="2"] { background: var(--sk-usage-v2); }
+.usage-split__part[data-step="3"], .usage-split__key[data-step="3"] { background: var(--sk-usage-v3); }
+.usage-split__legend { display: grid; gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--sk-ink2); }
+.usage-split__legend li { display: flex; align-items: center; gap: 6px; }
+.usage-split__key { display: block; flex: none; width: 8px; height: 8px; border-radius: var(--sk-round); }
+.usage-split__word { font-family: var(--sk-font-mono); font-size: 12.5px; }
+.usage-split__legend b { margin-left: auto; color: var(--sk-ink); font-weight: 500; }
+
+@media (max-width: 1000px) { .usage-duo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .usage-ctx, .usage-detail { grid-template-columns: minmax(0, 1fr); }
+  .usage-panel { padding: 16px; }
+  .usage-detail { padding-left: 0; }
+  .usage-never { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .usage-bars__row, .usage-bars--pages .usage-bars__row, .usage-bars--blocks .usage-bars__row, .usage-bars--clicks .usage-bars__row, .usage-bars--surfaces .usage-bars__row, .usage-bars--commands .usage-bars__row { grid-template-columns: minmax(0, 1fr) auto; }
   .usage-bars__track { grid-column: 1 / -1; grid-row: 2; }
-  .usage-bars__depth { grid-column: 1 / -1; grid-row: 3; }
+  .usage-bars__label { grid-column: 2; grid-row: 1; white-space: normal; }
+  .usage-bars__more { grid-column: 1 / -1; }
+  .usage-bars__depth { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
+  .usage-days__plot { height: 110px; }
 }

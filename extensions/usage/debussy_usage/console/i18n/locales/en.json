@@ -24,12 +24,6 @@
     "copied": "Copied",
     "empty": "Nothing traced over this period.",
     "capped": "Daily cap reached on {n} day(s): these figures are lower bounds.",
-    "tileActive": "Active time",
-    "tileVisits": "Visits",
-    "tileDrafts": "Drafts",
-    "tileCommands": "Commands",
-    "tileDraftsValue": "{n} · {abandoned} abandoned",
-    "tileCommandsValue": "{n} · {palette} by the palette",
     "byDay": "Activity by day",
     "byDayLabel": "Active time by day",
     "byDayTip": "{active}, {events} events",
@@ -39,7 +33,6 @@
     "clicked": "Most clicked",
     "blocks": "Blocks seen",
     "unnamed": "Clicks with no name, by role",
-    "unseen": "Blocks never seen",
     "drafts": "Drafts by surface",
     "surfaceLabel": "{sent} · {abandoned}, {pct} %",
     "surfaceDetail": "{active} active · {asked} rewordings asked, {accepted} accepted · {files} files attached",
@@ -56,6 +49,16 @@
     "abandoned": "{n} abandoned | {n} abandoned",
     "unseenRow": "never seen",
     "beforeTrace": "no trace yet",
-    "activeTotal": "of active time"
+    "activeTotal": "of active time",
+    "visitWord": "visit | visits",
+    "visitsOf": "visits",
+    "depthKey": "median depth: the page read down to n tenths",
+    "scale": "bars on the scale of the greatest",
+    "draftsHead": "drafts · {abandoned}",
+    "commandsHead": "commands · {palette} by the palette",
+    "legendSent": "sent",
+    "legendAbandoned": "abandoned",
+    "legendKey": "key",
+    "legendPalette": "palette"
   }
 }
