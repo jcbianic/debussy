@@ -1,0 +1,42 @@
+<script setup lang="ts">
+// The allowance of a Mistral Vibe key on the Compte page, in the key's section: the month's gauge (its share, when it starts again, and
+// whether going past it is billed by use), or why there is none (an API key pays by use; a key that may not see its usage); who read it
+// and when, and « Relire », which asks Mistral and spends nothing. No pace and no target: the month has no length to follow. A month
+// reached is said, not held: nothing here stops a session. Presenter: the page measures.
+import type { AccountQuota } from "../../utils/account";
+
+const props = defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string }>();
+defineEmits<{ measure: [] }>();
+const { t } = useI18n();
+const tongue = useTongue();
+const { zone } = useFormat();
+const shown = computed(() => allowanceOf(props.quota));
+</script>
+
+<template>
+  <section class="account-quota" data-test="account-allowance">
+    <h3>{{ t("account.quota") }}</h3>
+    <ul v-if="quota && shown === 'windows'" class="account-quota__windows">
+      <li v-for="w in quota.reading!.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
+        <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :label="quotaPct(w)" :caption="quotaLabel(w, tongue)" />
+        <p class="account-quota__resets">{{ quotaResets(w, Date.now(), zone, tongue) }}</p>
+        <p v-if="quotaBeyond(w, tongue)" class="account-quota__beyond" data-test="quota-beyond">{{ quotaBeyond(w, tongue) }}</p>
+      </li>
+    </ul>
+    <BaseNotice v-if="quota && quotaClosed(quota, Date.now(), zone, tongue)" tone="bad" icon="i-lucide-clock">{{ quotaClosed(quota, Date.now(), zone, tongue) }}</BaseNotice>
+    <p v-if="shown === 'billed'" class="account-quota__none" data-test="quota-billed"><UIcon name="i-lucide-receipt-text" class="icon-m" />{{ t("account.allowance.billed") }}</p>
+    <template v-if="shown === 'denied'">
+      <BaseNotice icon="i-lucide-eye-off" data-test="quota-denied">{{ t("account.allowance.denied") }}</BaseNotice>
+      <i18n-t keypath="account.allowance.deniedHint" tag="p" class="account-hint" data-test="quota-denied-hint">
+        <template #permission><code>see_org_inference_usage</code></template>
+      </i18n-t>
+    </template>
+    <p v-else class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, undefined, tongue) : t("account.quotaUnread") }}</p>
+    <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">{{ t("account.allowance.failed", { problem: quota.problem }) }}</BaseNotice>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+    <div>
+      <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-refresh-cw" :label="t('account.allowance.measure')" :loading="busy"
+               :title="t('account.allowance.measureHint')" data-test="quota-measure" @click="$emit('measure')" />
+    </div>
+  </section>
+</template>

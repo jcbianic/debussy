@@ -158,7 +158,13 @@
     },
     "allowance": {
       "beyond": "au-delà : facturé à l'usage",
-      "closed": "Forfait Mistral du mois atteint : {resets}."
+      "closed": "Forfait Mistral du mois atteint : {resets}.",
+      "billed": "Facturée à l'usage : pas de forfait.",
+      "denied": "Usage non lisible : la clé n'a pas le droit de le voir.",
+      "deniedHint": "Il lui faut la permission {permission}, à donner dans la console Mistral ; les sessions, elles, tournent.",
+      "failed": "La lecture chez Mistral a échoué : {problem}",
+      "measure": "Relire",
+      "measureHint": "Lit le forfait chez Mistral : ne dépense rien"
     }
   }
 }

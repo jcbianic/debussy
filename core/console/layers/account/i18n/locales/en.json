@@ -158,7 +158,13 @@
     },
     "allowance": {
       "beyond": "beyond: billed by use",
-      "closed": "Mistral monthly allowance reached: {resets}."
+      "closed": "Mistral monthly allowance reached: {resets}.",
+      "billed": "Billed by use: no allowance.",
+      "denied": "Usage not readable: the key may not see it.",
+      "deniedHint": "It needs the {permission} permission, given in the Mistral console; sessions still run.",
+      "failed": "Reading at Mistral failed: {problem}",
+      "measure": "Read again",
+      "measureHint": "Reads the allowance at Mistral: spends nothing"
     }
   }
 }
