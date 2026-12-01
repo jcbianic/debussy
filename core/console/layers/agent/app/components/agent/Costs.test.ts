@@ -7,19 +7,47 @@ import Costs from "./Costs.vue";
 const costs = (count: number) => ({
   agent: "lead", version: null, since: "2026-11-01", until: "2026-11-12",
   sessions: { count, mean_usd: 2.25, median_usd: 1.5, p90_usd: 4.1, histogram: count ? [{ low: 1, high: 5, count }] : [] },
-  own_usd: 9, delegated_usd: 0, delegations: [],
+  points: Array.from({ length: count }, (_, i) => ({ session: `s-${i + 1}`, at: `2026-11-0${i + 1}T10:00:00Z`, cost_usd: 1 + i })),
+  own_usd: 6, delegated_usd: 4,
+  delegations: [{ agent: "writer", agent_name: "Rédactrice", count: 1, cost_usd: 4, mean_usd: 4, share: 0.4 }],
   runs: { resolved: 0, mean: 0, median: 0, histogram: [], unresolved: 0, under_way: 0 },
   series: count ? [{ day: "2026-11-09", sessions: count, cost_usd: 9 }] : [],
 }) as unknown as AgentCosts;
 
-test("its figures are the brick's, with the histogram and the series under them", async () => {
+test("it shows three figures and one chart of the sessions, in place of the tiles, the histogram and the day bars", async () => {
+  const { find, findAll } = await mount(Costs, { costs: costs(4) });
+  assert.deepEqual(findAll("[data-test=agent-cost-figures] > *").map((f) => [f.querySelector("b")!.textContent, f.querySelector("small")!.textContent]), [["$10.00", "4 session(s)"], ["$1.50", "médiane par session"], ["40 %", "en délégations"]]);
+  assert.ok(find("[data-test=agent-cost-chart] .line-chart"));
+  assert.equal(findAll(".line-chart__point").length, 4);
+  assert.ok(!find("[data-test=agent-cost-histogram]"));
+  assert.ok(!find("[data-test=agent-cost-series]"));
+  assert.ok(!find("[data-test=agent-costs] > .tiles"), "the four tiles are gone");
+});
+
+test("the chart is doubled by a table a screen reader reads, a row per session", async () => {
+  const { find, findAll } = await mount(Costs, { costs: costs(3) });
+  assert.ok(find("[data-test=agent-cost-table].sr-only"));
+  assert.equal(findAll("[data-test=agent-cost-table] tbody tr").length, 3);
+  assert.match(find("[data-test=agent-cost-table] tbody tr:nth-child(2)")!.textContent!, /2 nov\., \d\d:\d\d\s*\$2\.00/);
+});
+
+test("the delegations and the runs to solve are in a fold, closed", async () => {
   const { find } = await mount(Costs, { costs: costs(4) });
-  assert.match(find(".tiles")!.textContent!, /Sessions4[\s\S]*Coût moyen\$2\.25[\s\S]*Médiane\$1\.50[\s\S]*p90\$4\.10/);
-  assert.ok(find("[data-test=agent-cost-histogram]") && find("[data-test=agent-cost-series]") && find("[data-test=agent-delegations]") && find("[data-test=agent-runs]"));
+  const fold = find("[data-test=agent-costs-detail]")!;
+  assert.equal(fold.getAttribute("data-open"), null);
+  assert.ok(fold.querySelector("[data-test=agent-delegations]") && fold.querySelector("[data-test=agent-runs]"));
+  assert.ok(!find("[data-test=agent-costs] > [data-test=agent-delegations]"));
+});
+
+test("a point asks for its session: the chart's pick is the presenter's", async () => {
+  const { findAll, emitted } = await mount(Costs, { costs: costs(3) });
+  findAll(".line-chart__point")[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  assert.deepEqual(emitted.pick, [["s-2"]]);
 });
 
 test("a window with no session says so and draws no chart", async () => {
   const { find } = await mount(Costs, { costs: costs(0) });
   assert.match(find("[data-test=agent-costs]")!.textContent!, /Aucune session/);
-  assert.equal(find(".bars"), null);
+  assert.ok(!find(".line-chart"));
+  assert.ok(!find("[data-test=agent-cost-figures]"));
 });

@@ -146,7 +146,10 @@
 
 /* AgentCosts: the figures of what a session costs, then its distribution and its evolution, a section each. */
 .agent-costs { display: flex; flex-direction: column; gap: 20px; }
-.agent-costs__tiles { grid-template-columns: repeat(4, 1fr); }
+.agent-costs__figures { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.agent-costs__figures span { display: grid; }
+.agent-costs__figures b { font-size: 21px; font-weight: 600; }
+.agent-costs__figures small { font-size: 12px; color: var(--sk-ink3); }
 .agent-costs__head { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
 .agent-costs__window { display: flex; justify-content: flex-end; }
 /* The delegations' cost: what the agent's own sessions cost and what it delegated, then each agent delegated to. */
