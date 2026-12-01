@@ -28,9 +28,11 @@ no version).
 from __future__ import annotations
 
 import builtins
+import contextlib
+import contextvars
 import json
 import tomllib
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -102,6 +104,9 @@ class Templates:
         )
         self._up = declared(shared)
         self._emitted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
+        self._one_read: contextvars.ContextVar[list[dict[str, str | None]] | None] = contextvars.ContextVar(
+            f"origins-{id(self)}", default=None
+        )  # `_reading`
 
     def _issue(self) -> str:
         """A new id for an agent, emitted (ADR 0076) and in the registry from now: drawn again while it is a file of the instance's
@@ -332,9 +337,29 @@ class Templates:
         made = self._makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
+    @contextlib.contextmanager
+    def _reading(self) -> Iterator[None]:
+        """One read (`Assignments.naming`, which opens it once): the files' origins are read at its first ask and not again until it ends;
+        a file changed during it is seen at the next."""
+        token = self._one_read.set([])
+        try:
+            yield
+        finally:
+            self._one_read.reset(token)
+
     def _origins(self) -> dict[str, str | None]:
         """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
-        source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read)."""
+        source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read).
+        Inside `_reading`, as its first ask found them."""
+        held = self._one_read.get()
+        if held:
+            return held[0]
+        found = self._origins_now()
+        if held is not None:
+            held.append(found)
+        return found
+
+    def _origins_now(self) -> dict[str, str | None]:
         pulled = {p.name: Path(p.path).stem for p in self._up.lines() if not p.own}
         found = {}
         for stem in self._read():

@@ -1241,6 +1241,10 @@ class Boards:
         until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
+        with self._agents.naming():  # the stewards at work and each board's posts name the agents: one `stat` of their files for all
+            return self._listing(query, limit, offset)
+
+    def _listing(self, query: str, limit: int, offset: int) -> BoardListing:
         with self._lock:
             matching, known = self._store.listed(query=query), self._store.ids()
             found = self._sorted(matching)[offset : offset + limit if limit else None]
@@ -1263,15 +1267,13 @@ class Boards:
             applied = {b.id: self._store.preset(b.id) for b in found}
         names = self._names(*found)
         places = self._places()
-        with self._agents.naming():  # each board names the agents of its posts: one `stat` of their files for them all
-            shown = [
+        return BoardListing(
+            boards=[
                 self._view(
                     b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id], halted[b.id], applied[b.id], places(b.id)
                 )
                 for b in found
-            ]
-        return BoardListing(
-            boards=shown,
+            ],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,

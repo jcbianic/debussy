@@ -1632,7 +1632,8 @@ class Assignments:
             return
         token = self._one_read.set([])
         try:
-            yield
+            with self.templates._reading():  # the agents' origins too, which a reference's resolution reads
+                yield
         finally:
             self._one_read.reset(token)
 
