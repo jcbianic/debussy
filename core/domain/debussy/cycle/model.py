@@ -322,9 +322,9 @@ class Reading:
     def delta(self) -> float:
         """The signed gap to the bound crossed: above the high, positive; under the low, negative; 0 inside the range or with none."""
         if self.high is not None and self.value > self.high:
-            return self.value - self.high
+            return round(self.value - self.high, 6)  # no float noise in a gap a person reads
         if self.low is not None and self.value < self.low:
-            return self.value - self.low
+            return round(self.value - self.low, 6)
         return 0
 
     @property

@@ -135,3 +135,8 @@ def test_an_absent_figure_or_an_untracked_one_reads_nothing():
 def test_a_fixed_target_wins_over_the_range_and_says_so():
     r = READS.read("debts", 12.0, UsualRange(0.0, 100.0, 20))  # the learned range would let 12 pass
     assert r is not None and (r.out, r.delta, r.source, r.low, r.high, r.n) == (True, 2.0, "target", None, 10.0, 0)
+
+
+def test_the_gap_to_a_bound_carries_no_float_noise():
+    r = Targets(usual=(Usual("coverage", "high", high=80.0),)).read("coverage", 85.3, None)
+    assert r is not None and r.delta == 5.3  # 85.3 - 80.0 is 5.299999999999997 in floats
