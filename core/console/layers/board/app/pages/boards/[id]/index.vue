@@ -61,8 +61,6 @@ const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that a
 const { ready: limitsReady, limits } = useLimits();
 if (import.meta.server) await limitsReady;   // in the browser, nothing is waited for: the page is drawn at once
 const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, () => !!search.value || !!agent.value);
-const qualityOpen = ref(false);   // folded: the trend is read when it opens, not on every visit
-const quality = useBoardQuality(computed(() => data.value?.board.id ?? ""), qualityOpen);
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
 const kinds = ref<readonly string[]>([]);   // the kinds kept (« Incidents »): beside the state, in the journal's tab and in the rail's
@@ -224,9 +222,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
         <BoardStatsFacts :stats="stats" />
         <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" name="board-page-quality" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
-        <BoardQuality :trend="quality.trend.value" />
-      </BaseFold>
+      <BoardQualityRegion v-if="!data.board.problem" :board="data.board.id" />
       <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :routines="routines" :now="now" :watch="veille.watch.value" :recruits="recruited.recruits.value" :at-work="atWork"
                      :busy="routining.busy.value" :failure="routining.failure.value" @open="openPost" @ghost="askGuard" @run="runRoutine" @switch="switchRoutine" />
       <BoardRail :detail="data" />
