@@ -152,6 +152,7 @@ __all__ = [
     "Targets",
     "Tested",
     "Usual",
+    "UsualRange",
     "Wait",
     "WaitingView",
     "Watch",

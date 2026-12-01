@@ -11,7 +11,7 @@ import pytest
 from conftest import tree_of
 from debussy.card import Change, Measure, NewCard
 from debussy.card import journal as j
-from debussy.journal import Journal
+from debussy.journal import Entry, Journal
 
 BOARD = """
 [board]
@@ -324,3 +324,86 @@ def test_the_first_measure_of_a_board_keeps_no_reference(board, repo):
     take(board, repo, first, report(10))
     assert board.cards.get(first).measure.reference is None
     assert j.measurement(last(board, first)).reference is None
+
+
+TRACKED = BOARD + '[targets.usual]\nlines = { side = "high" }\n'  # the figure of `lines` is what the card added: one per file touched
+
+
+def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
+    """Finished cards, measured: `fast` and `full` by their suite (each touching `size` files, or `other` for the ones of the other
+    suite), `bare` without a suite. Ends are one hour apart, the oldest first: the first made is the oldest."""
+    made = [("fast", size)] * fast + [("full", other)] * full
+    for i, (suite, files) in enumerate(made):
+        c = card(w)
+        touch(repo, *"abcdefg"[:files])
+        w.cards.write(c, Measure(tree_of(repo), suite=suite))
+        finish(w, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z")
+    for i in range(bare):  # a line written before suites were kept: no `suite` key
+        c = card(w)
+        w.cards.write(c, Measure(tree_of(repo), suite="fast"))
+        w.at = f"2026-12-{1 + i // 24:02d}T{i % 24:02d}:00:00Z"
+        w.cards.set(c, Change.to_state("done"))
+        [e] = [x for x in Journal(w.ledger).of(f"card:{c}") if x.kind == "measured"]
+        with w.ledger.lock, w.ledger.transaction():
+            Journal(w.ledger).write(Entry(e.owner, w.at, e.actor, "measured", e.text, data={**e.data, "suite": "", "source_added": str(size)}))
+
+
+def take_fast(w, repo, n, *touching):
+    touch(repo, *touching)
+    w.cards.write(n, Measure(tree_of(repo), suite="fast"))
+
+
+def usual_of(w, n, metric="lines"):
+    return rows_of(w, n)[metric].usual
+
+
+def test_a_measure_freezes_the_usual_range_of_its_suite_without_the_other_suite_or_itself(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9, full=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    u = usual_of(board, current)
+    assert (u.low, u.high, u.n) == (2, 2, 9)  # the nine fast cards, not the three full ones, not itself
+
+
+def test_a_rare_suite_is_not_starved_by_the_window_of_fifty(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=8, full=50)  # the fifty full cards ended after the eight fast ones
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert usual_of(board, current).n == 8
+
+
+def test_a_line_with_no_suite_enters_no_history(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3, bare=6)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert usual_of(board, current).n == 3
+
+
+def test_a_usual_range_stays_frozen_when_other_cards_end_after_it(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    before = usual_of(board, current)
+    history(board, repo, fast=5, size=5)
+    assert usual_of(board, current) == before
+
+
+def test_a_line_written_without_usual_has_no_range(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    [e] = [x for x in Journal(board.ledger).of(f"card:{current}") if x.kind == "measured"]
+    old = Entry(e.owner, e.at, e.actor, e.kind, e.text, data={k: v for k, v in e.data.items() if k != "usual"})
+    assert {r.metric: r for r in j.card_measure(old).rows}["lines"].usual is None
+
+
+def test_a_board_that_tracks_nothing_freezes_no_range(board, repo):
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert all(r.usual is None for r in board.cards.get(current).measure.rows)

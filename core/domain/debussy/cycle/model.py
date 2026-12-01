@@ -10,8 +10,8 @@ up, and its judgement, are `judge`'s."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from statistics import median
 from dataclasses import dataclass, field
+from statistics import median
 from typing import ClassVar, Literal, Protocol, get_args
 
 from debussy.artifact import ArtifactType

@@ -107,6 +107,7 @@ from debussy.card.views import (
     QualityHot,
     QualityPoint,
     QualityTrend,
+    UsualRangeView,
     VersionView,
     Visit,
     WaitingLine,
@@ -121,6 +122,7 @@ from debussy.cycle import (
     Facts,
     Line,
     StageShape,
+    UsualRange,
     WaitingView,
     Works,
     fold,
@@ -431,6 +433,8 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data |= {"deltas": json.dumps(m.deltas, separators=(",", ":"), sort_keys=True), "hot": json.dumps(m.hot, separators=(",", ":"))}
     data["hot_share"] = str(m.hot_share)
     data |= {"suite": m.suite, "reference": str(m.reference) if m.reference is not None else ""}
+    if m.usual:  # the ranges at that moment, frozen; a line written before them has no key
+        data["usual"] = json.dumps({k: [r.low, r.high, r.n] for k, r in m.usual.items()}, separators=(",", ":"), sort_keys=True)
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
 
@@ -454,6 +458,7 @@ def measurement(e: Entry) -> ms.Measure:
         float(x.get("hot_share", "0")),
         "fast" if x.get("suite") == "fast" else "full" if x.get("suite") == "full" else "",  # before card 259: no suite, "" (not recorded)
         int(x["reference"]) if x.get("reference") else None,
+        {k: UsualRange(low, high, n) for k, (low, high, n) in json.loads(x.get("usual", "{}")).items()},  # none before card 261
     )
 
 
@@ -492,6 +497,9 @@ def measure_rows(m: ms.Measure) -> list[MeasureRow]:
             row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
     for metric, head in ms.heads(m).items():
         rows[metric].head, rows[metric].reads, rows[metric].why = head.value, head.reads, head.why
+    for metric, r in m.usual.items():
+        if metric in rows:
+            rows[metric].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
     return list(rows.values())
 
 

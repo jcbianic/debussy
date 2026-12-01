@@ -822,6 +822,15 @@ class MeasureFigure(View):
     value: int | float
 
 
+class UsualRangeView(View):
+    """The usual range of a figure frozen in a measure (ADR 0078, card 261): `low` and `high`, None while the history held fewer than eight
+    values, and `n` the values it was learned from. A range says what is usual and judges nothing."""
+
+    low: float | None = None
+    high: float | None = None
+    n: int = 0
+
+
 class MeasureRow(View):
     """One of the eight metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
     `repo` the repository's own reading; each is None when the measure does not give it (never 0). `structure`'s `card` is what moved against the merge-base, [] when nothing did."""
@@ -833,6 +842,7 @@ class MeasureRow(View):
     head: int | float | None = None  # the headline figure of what the card changed (`measure.heads`); None: absent, never 0
     reads: Literal["value", "zero", "unchanged", "absent"] = "absent"
     why: Literal["", "fast", "unreadable", "baseless", "no_patch"] = ""  # why it is absent, when the measure knows
+    usual: UsualRangeView | None = None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
 
 
 class CardMeasure(View):
