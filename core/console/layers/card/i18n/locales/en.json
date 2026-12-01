@@ -305,14 +305,6 @@
       "unreadable": "The repository's measurement report does not read: its figures are missing.",
       "noReport": "The board writes no measurement report: a test step that names its file (`report`) gives coverage, tests, complexity and debts."
     },
-    "range": {
-      "within": "Within range",
-      "out": "{n} out of range",
-      "of": "of {n} figure of the card | of {n} figures of the card",
-      "unranged": "{k} without a range: not enough history ({n}/{need})",
-      "aria": "{head}, {sub}",
-      "keep": "The figures out of range"
-    },
     "measure": {
       "at": "measured {when}",
       "uncommitted": ", uncommitted",
