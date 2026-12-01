@@ -154,7 +154,7 @@ const VIEWED: Record<string, (b: BoardView) => number> = {
 
 const sum = <T>(xs: readonly T[], of: (x: T) => number) => xs.reduce((n, x) => n + of(x), 0);
 const some = (...xs: (BoardSay | false)[]): BoardSay[] => xs.filter((x): x is BoardSay => x !== false);
-const when = (n: number, key: string) => n > 0 && said(key, n);
+const when = (n: number, key: MessageKey) => n > 0 && said(key, n);
 
 /** What a family's tile reads at a glance, from the active definition: a figure and its unit, then the facts that are true of it (a fact that is nil is not said). */
 function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts"> {
