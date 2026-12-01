@@ -3,14 +3,14 @@
 // (BaseComposer, which arrives with `seed`), then « Annuler » and « Ajouter à la revue »: the comment joins the card's buffer (`add`), nothing is
 // sent. On lines, the − and + of its foot (`span`, `canShrink`, `canGrow`, `step`) shorten or lengthen the range by one unit, the way a touch
 // screen marks several lines. With `marks`, 👍 and 👎 join the foot: 👍 adds the mark at once (with the text written), 👎 arms it (a pill, « Pourquoi ? »):
-// Échap then keeps the mark alone, adding sends the reason with it; with none armed Échap cancels. Presenter.
+// `armed` opens the field with it already armed. Échap then keeps the mark alone, adding sends the reason with it; with none armed Échap cancels. Presenter.
 import type { ComposerSurface } from "~/utils/reword";
 const { t } = useI18n();
-const props = defineProps<{ head: string; label: string; placeholder: string; seed?: string; surface: ComposerSurface; marks?: boolean; span?: string; canShrink?: boolean; canGrow?: boolean }>();
+const props = defineProps<{ head: string; label: string; placeholder: string; seed?: string; surface: ComposerSurface; marks?: boolean; armed?: boolean; span?: string; canShrink?: boolean; canGrow?: boolean }>();
 const emit = defineEmits<{ add: [text: string, files: File[], mark?: "conform" | "adjust"]; cancel: []; step: [by: 1 | -1] }>();
 const draft = ref(props.seed ?? "");
 const attached = ref<File[]>([]);
-const armed = ref(false);   // 👎 was pressed: the mark waits for its reason
+const armed = ref(!!props.armed && !!props.marks);   // 👎 was pressed (or the field opened from a proposal's ✗): the mark waits for its reason
 function add(mark?: "conform" | "adjust") {
   const text = draft.value.trim();
   const m = mark ?? (armed.value ? "adjust" : undefined);

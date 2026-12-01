@@ -585,7 +585,8 @@
       "ask": "Commenter",
       "hintSelect": "Sélectionnez un passage pour le commenter",
       "hint": "Survolez et cliquez sur + · Maj+clic ou glisser pour une plage",
-      "waiting": "{n} en attente | {n} en attente"
+      "waiting": "{n} en attente | {n} en attente",
+      "tally": "{total} proposition · {open} à trancher | {total} propositions · {open} à trancher"
     },
     "recap": {
       "kept": "Ce qu'on en garde"

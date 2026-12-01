@@ -585,7 +585,8 @@
       "ask": "Comment",
       "hintSelect": "Select a passage to comment on it",
       "hint": "Hover and click + · Shift+click or drag for a range",
-      "waiting": "{n} pending | {n} pending"
+      "waiting": "{n} pending | {n} pending",
+      "tally": "{total} proposal · {open} to settle | {total} proposals · {open} to settle"
     },
     "recap": {
       "kept": "What is kept of it"

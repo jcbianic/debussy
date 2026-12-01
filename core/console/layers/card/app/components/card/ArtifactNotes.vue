@@ -10,7 +10,7 @@ const { shortTime } = useFormat();
 const { t } = useI18n();
 type Note = { line?: number; end_line?: number | null };
 type Queued = Pick<CardFeedbackItem, "line" | "end_line" | "text" | "attached" | "mark"> & { index: number };
-const props = defineProps<{ name: string; who: Voice; sent: readonly (CardArtifact["comments"][number])[]; queued: readonly Queued[]; marks?: boolean; range?: { line: number; end_line: number } | null; canShrink?: boolean; canGrow?: boolean }>();
+const props = defineProps<{ name: string; who: Voice; sent: readonly (CardArtifact["comments"][number])[]; queued: readonly Queued[]; marks?: boolean; armed?: boolean; range?: { line: number; end_line: number } | null; canShrink?: boolean; canGrow?: boolean }>();
 const emit = defineEmits<{ add: [text: string, files: File[], mark?: "conform" | "adjust"]; cancel: []; step: [by: 1 | -1]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
 const many = (c: Note) => !!c.end_line && c.end_line > (c.line ?? 0);
 /** A thread says its lines only when there are several: one line is the one right above it. */
@@ -28,7 +28,7 @@ const label = computed(() => (props.range ? `${props.name}:${cardSpanText(props.
     />
     <CardReviewForm
       v-if="range" :head="head" :label="t('card.diff.yourCommentOn', { label })" :placeholder="many(range) ? t('card.diff.placeholderRange') : t('card.diff.placeholder')" surface="file-line"
-      :span="many(range) ? t('card.diff.manyLines', { span: cardSpanText(range) }) : t('card.diff.oneLine', { line: range.line })" :marks="marks" :can-shrink="canShrink" :can-grow="canGrow"
+      :span="many(range) ? t('card.diff.manyLines', { span: cardSpanText(range) }) : t('card.diff.oneLine', { line: range.line })" :marks="marks" :armed="armed" :can-shrink="canShrink" :can-grow="canGrow"
       data-test="source-composer" @add="(text, files, mark) => emit('add', text, files, mark)" @cancel="emit('cancel')" @step="(by) => emit('step', by)"
     />
   </div>
