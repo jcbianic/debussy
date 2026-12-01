@@ -33,6 +33,8 @@ const USUAL = {
   structure: tk("board.usual.name.structure"),
 } as const satisfies Record<Schemas["UsualView"]["name"], MessageKey>;
 
+const SIDES = { high: tk("board.usual.side.high"), low: tk("board.usual.side.low"), both: tk("board.usual.side.both") } as const satisfies Record<Schemas["UsualView"]["side"], MessageKey>;
+
 const MINUS = "−";
 const NUMBERS = { fr: new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }), en: new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }) };
 const grouped = (n: number, { language }: Tongue) => NUMBERS[language].format(n).replace(/[\u202f\u00a0]/g, " ").replace("\u2212", MINUS);
@@ -92,6 +94,6 @@ export function boardQualityUsual(trend: BoardQuality, tongue: Tongue) {
       : u.low !== null ? t("board.usual.atLeast", { n: n(u.low) })
       : u.high !== null ? t("board.usual.atMost", { n: n(u.high) })
       : "";
-    return { key: u.name, label: tongue.label(USUAL[u.name]), side: t(`board.usual.side.${u.side}`), targets };
+    return { key: u.name, label: tongue.label(USUAL[u.name]), side: tongue.label(SIDES[u.side]), targets };
   });
 }
