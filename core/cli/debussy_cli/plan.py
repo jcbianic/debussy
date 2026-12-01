@@ -4,7 +4,10 @@ debussy plan idea --title … [--brief …] [--json]          an idea typed in, 
 debussy plan triage --id N --to raw|unclear|ready [--board … --type … --brief …]   sorted; ready needs a board, a type and a brief
 debussy plan drop --id N --reason …                       dropped, with why
 debussy plan merge --id N --into M                        merged into another intake
-debussy plan show [--json]                                the intakes still to triage"""
+debussy plan show [--json]                                the intakes still to triage
+debussy plan issues [--fresh] [--json]                    the issues of the boards' groups still to take in (GitHub is asked anew with --fresh)
+debussy plan take --board … [--group …] --number N        an issue taken into the plan, raw
+debussy plan place --id N --horizon … [--after M]         an intake put in a horizon, after another ("" the first place)"""
 
 from __future__ import annotations
 
@@ -12,7 +15,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.plan import Change, Cut, NewIdea, PlanView, intake_key
+from debussy.plan import Change, Cut, NewIdea, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -79,3 +82,42 @@ def merge(id: Id, into: Annotated[int, typer.Option("--into", help="The intake i
 def show(as_json: Json = False) -> None:
     """The plan's intakes still to triage."""
     output(wiring.debussy().plans.read(Cut()), as_json, show_text)
+
+
+def issues_text(p: PlanIssues) -> str:
+    lines = [f"issues ({len(p.issues)})", *(f"  {i.source}  {i.board}/{i.group}  {i.title}" for i in p.issues)]
+    return "\n".join([*lines, f"failure: {p.failure}"] if p.failure else lines)
+
+
+@app.command()
+@guarded
+def issues(
+    fresh: Annotated[bool, typer.Option(help="Ask GitHub anew: the issues are read from it, never polled.")] = False, as_json: Json = False
+) -> None:
+    """The issues of the boards' groups still to take into the plan."""
+    output(wiring.debussy().plans.issues(fresh), as_json, issues_text)
+
+
+@app.command()
+@guarded
+def take(
+    board: Annotated[str, typer.Option(help="The board whose group offers the issue.")],
+    number: Annotated[int, typer.Option(help="The issue's number.")],
+    group: Annotated[str, typer.Option(help="Its issue group (the first when empty).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Take an issue into the plan, raw: it is an intake like an idea, and its group offers it no more."""
+    debussy = wiring.debussy()
+    made = debussy.plans.take(TakeIssue(board=board, group=group, number=number), caller_of(debussy))
+    output(made, as_json, lambda i: f"issue {i.key.split(':')[1]} « {i.title} »")
+
+
+@app.command()
+@guarded
+def place(
+    id: Id,
+    horizon: Annotated[str, typer.Option(help="The horizon it goes to (empty: none).")],
+    after: Annotated[int | None, typer.Option(help="The intake it follows there (none: the first place).")] = None,
+) -> None:
+    """Put an intake in a horizon, after another: its place there, and nothing else, changes."""
+    _decide(id, Change.placed(horizon, after=intake_key(after) if after else ""), f"placed in {horizon}")

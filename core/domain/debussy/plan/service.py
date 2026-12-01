@@ -12,22 +12,69 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from debussy.board import Boards
+from debussy.card import Cards
 from debussy.kernel.caller import Caller
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import now
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_title
+from debussy.kernel.text import TITLE_MAX, checked_title
 from debussy.plan import cut as c
 from debussy.plan import model as m
 from debussy.plan import definition, files
 from debussy.plan.store import PlanStore
-from debussy.plan.views import Changed, ColumnView, IntakeView, NewIdea, PlanView, TileView
+from debussy.plan.views import Changed, ColumnView, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue, TileView
 
 
 class Plan:
-    def __init__(self, ledger: Ledger, *, clock: Callable[[], str] = now, file: Path | None = None):
+    def __init__(
+        self, ledger: Ledger, *, clock: Callable[[], str] = now, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None
+    ):
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
+        self._boards, self._cards = boards, cards
+
+    def issues(self, fresh: bool = False) -> PlanIssues:
+        """The issues of every group of every board, read on GitHub through Card (`fresh`: asked anew; never otherwise), each once, those
+        already taken into the plan left out (dropped or merged included). A group GitHub does not answer for is said in `failure`."""
+        if self._boards is None or self._cards is None:
+            return PlanIssues(issues=[])
+        with self._lock:
+            known = {i.source for i in self._store.all()}
+        found: dict[str, PlanIssue] = {}
+        failures: list[str] = []
+        for board in self._boards.list().boards:
+            for group in board.issues:
+                try:
+                    read = self._cards.armable(board.id, group.id, fresh)
+                except DomainError as e:
+                    failures.append(e.why)
+                    continue
+                for x in read.issues:
+                    found.setdefault(x.issue.ref, PlanIssue(
+                        source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
+                        board=board.id, group=group.id, card=x.card,
+                    ))  # fmt: skip
+        return PlanIssues(issues=[i for i in found.values() if f"issue:{i.source}" not in known], failure="; ".join(dict.fromkeys(failures)))
+
+    def take(self, req: TakeIssue, caller: Caller) -> IntakeView:
+        """An issue of a board's group taken into the plan, raw: from then on it is an intake like an idea, and the group offers it no more.
+        Taking one already taken gives the intake it made."""
+        if self._cards is None:
+            raise not_found("NOT_FOUND", "pas d'issue à prendre")
+        read = self._cards.armable(req.board, req.group)
+        if (x := next((x for x in read.issues if x.issue.number == req.number), None)) is None:
+            raise refused("NOT_IN_GROUP", f"l'issue #{req.number} de {read.repository} n'est pas dans le groupe « {read.group.label} »")
+        source = f"issue:{x.issue.ref}"
+        with self._lock, self._store.transaction():
+            if (had := next((i for i in self._store.all() if i.source == source), None)) is not None:
+                return IntakeView.of(had)
+            made = m.Intake(
+                id=0, source=source, title=x.issue.title.splitlines()[0][:TITLE_MAX] if x.issue.title.strip() else x.issue.ref,
+                brief=x.issue.body.strip(), created_at=self._clock(), created_by=caller_key(caller), board=read.board, grp=read.group.id,
+                seq=self._store.next_seq(),
+            )  # fmt: skip
+            return IntakeView.of(self._found(self._store.add(made)))
 
     def sync(self) -> None:
         """The plan's file read into the ledger, as the boards' folder is: a valid file becomes the definition, a missing one gives the

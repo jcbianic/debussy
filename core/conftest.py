@@ -538,7 +538,7 @@ class World:
         )  # the journal read at any scope (ADR 0070)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
-        self.plans = Plan(ledger, clock=clock)  # the plan: intakes taken in before a card is born (ADR 0110)
+        self.plans = Plan(ledger, clock=clock, boards=self.boards, cards=self.cards)  # the plan: intakes taken in before a card is born (ADR 0110)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
         for verb in (
             "start",

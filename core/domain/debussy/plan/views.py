@@ -68,3 +68,32 @@ class Changed(View):
     key: str
     before: Change
     after: Change
+
+
+class TakeIssue(View):
+    """An issue of one of a board's groups, asked to be taken into the plan (a raw intake)."""
+
+    board: str
+    group: str = ""
+    number: int
+
+
+class PlanIssue(View):
+    """An issue of a board's group not yet taken into the plan: `source` (`owner/name#12`) is what an intake of it keeps; `card` the card
+    already armed from it on its board, if any."""
+
+    source: str
+    number: int
+    title: str
+    body: str
+    url: str
+    board: str
+    group: str
+    card: int | None
+
+
+class PlanIssues(View):
+    """What the boards' groups offer to triage, and `failure`, why a group could not be read (GitHub): the rest is still there."""
+
+    issues: list[PlanIssue]
+    failure: str = ""
