@@ -58,7 +58,8 @@ test("the questions of a card, in its tab and in a box of its DAG", { timeout: 3
     assert.equal(deposit.status, 0, deposit.stderr);
   }
   browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "light" });
+  await context.addInitScript(() => localStorage.setItem("nuxt-color-mode", "system"));   // the console is dark by default: « Auto » follows the light scheme above
   await instance.signIn(context);
   const page = await context.newPage();
   const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
