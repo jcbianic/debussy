@@ -499,7 +499,7 @@ def test_trend_tells_what_the_repository_did_over_a_boards_cards(world, cli):
     out = cli("card", "trend", "--board", "auto").output
     assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
     trend = json.loads(cli("card", "trend", "--board", "auto", "--json").output)
-    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None}
+    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None, "usual": []}
     assert cli("card", "trend", "--board", "ghost").exit_code == 1
 
 
