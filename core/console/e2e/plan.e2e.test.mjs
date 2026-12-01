@@ -38,7 +38,7 @@ before(async () => {
   mkdirSync(join(instance, "boards"), { recursive: true });
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
   writeFileSync(join(instance, "boards", `${BOARD}.toml`),
-    '[board]\nname = "Le plan"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+    '[board]\nname = "Le plan"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "done"\nlabel = "Fini"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   env = {
     ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_INSTANCE: instance,
     DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_VIBE: join(here, "fake-vibe.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
@@ -227,5 +227,34 @@ test("a feature is made while ranking, a second intake joins it, the road drags 
   assert.match(await page.locator("[data-test=plan-feature-destination]").innerText(), /sans créer de carte/);
   assert.match(await page.locator("[data-test=plan-feature-progress]").innerText(), /0\/2 finies/);
   assert.equal(await page.locator("[data-test=plan-featureview] [data-test=plan-tile]").count(), 2);
+  assert.deepEqual(errors, []);
+});
+
+test("a blocked intake offers no « Armer » and says what it waits for; its blocker armed and finished by the CLI makes it armable", EACH, async () => {
+  const post = async (path, body) => (await (await gateway(path, { method: "POST", headers: json, body: JSON.stringify(body) })).json());
+  const change = (key, c) => gateway("/plan/changes", { method: "POST", headers: json, body: JSON.stringify({ key, change: c }) });
+  const ready = { kind: "triaged", triage: "ready", board: BOARD, type: "carte", brief: "Pour avancer" };
+  const feature = (await post("/plan/features", { title: "Dépendre", destination: "Ce qui attend sait pourquoi." })).key;
+  const [first, second] = [(await post("/plan/ideas", { title: "Poser le socle", brief: "b" })).key, (await post("/plan/ideas", { title: "Bâtir dessus", brief: "b" })).key];
+  for (const key of [first, second]) for (const c of [ready, { kind: "attached", feature }]) assert.equal((await change(key, c)).status, 200);
+  assert.equal((await change(second, { kind: "blocked", by: [first] })).status, 200);
+  assert.equal((await change(first, { kind: "blocked", by: [second] })).status, 409, "a cycle is refused");
+
+  await page.goto(`${BASE}/plan/features/${feature.split(":")[1]}`);
+  await hydrated();
+  const frontier = page.locator("[data-test=plan-frontier-item]");
+  await frontier.first().waitFor();
+  assert.deepEqual(await frontier.allInnerTexts().then((t) => t.map((x) => /Poser le socle/.test(x))), [true]);
+  const tile = page.locator(`[data-test=plan-tile][data-tile="${second}"]`);
+  assert.equal(await tile.locator("[data-test=plan-tile-arm]").count(), 0);
+  assert.match(await tile.locator("[data-test=plan-blocker]").innerText(), /bloquée par Poser le socle/);
+
+  const armed = await post(`/plan/intakes/${first.split(":")[1]}/arm`, {});
+  const moved = spawnSync("uv", ["run", "debussy", "card", "state", "--id", String(armed.id), "--to", "done"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(moved.status, 0, moved.stderr + moved.stdout);
+  await page.goto(`${BASE}/plan/features/${feature.split(":")[1]}`);
+  await hydrated();
+  await page.locator("[data-test=plan-frontier-item]", { hasText: "Bâtir dessus" }).waitFor();
+  assert.equal(await page.locator(`[data-test=plan-tile][data-tile="${second}"]`).locator("[data-test=plan-tile-arm]").count(), 1);
   assert.deepEqual(errors, []);
 });
