@@ -24,7 +24,7 @@ const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, i
     <section v-for="g in groups" :key="`${g.type}:${g.version}:${g.rows[0]?.flags.includes('gone')}`" class="card-buffer__group" data-test="card-buffer-group">
       <header class="card-buffer__head"><UIcon name="i-lucide-file-text" class="icon-s" /><h4>{{ t("card.feedback.group", { label: g.label, n: g.version }) }}</h4><b class="num">{{ g.rows.length }}</b></header>
       <CardReviewNote
-        v-for="r in g.rows" :key="r.index" :who="who ?? directorVoice(null)" :text="r.item.text" :mark="r.item.mark" pending :files="r.item.attached" :data-sendable="r.sendable || undefined" data-test="card-buffered"
+        v-for="r in g.rows" :key="r.index" :who="who ?? directorVoice(null)" :text="r.item.text" :mark="r.item.mark" :line="!!r.item.line" pending :files="r.item.attached" :data-sendable="r.sendable || undefined" data-test="card-buffered"
         @amend="(text, files) => emit('amend', r.index, text, files)" @discard="emit('discard', r.index)"
       >
         <template #context>

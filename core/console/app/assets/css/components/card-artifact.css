@@ -226,3 +226,10 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .card-stepper[data-column] .card-stepcol__a { display: none; }
 }
 @container card-stepper (max-width: 379px) { .card-stepper[data-column] .card-stepcol { display: none; } }
+.card-review-form__marks { display: flex; align-items: center; gap: 6px; }
+.card-review-form__judge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 8px; background: var(--sk-raised); color: var(--sk-mk); cursor: pointer; }
+.card-review-form__judge:hover, .card-review-form__judge[aria-pressed="true"] { background: color-mix(in oklab, var(--sk-mk) 14%, var(--sk-raised)); }
+.card-review-form__judge:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .card-review-form__marks { flex-basis: 100%; order: 2; }
+}

@@ -352,3 +352,38 @@ test("the − and + of the field adjust a range opened by selection", async () =
   await click(find("[data-test=source-grow]"));
   assert.equal(find("[data-test=source-span]")!.textContent, "lignes 3–7");
 });
+
+test("Formatted: a selection, « Commenter », 👎 and Échap emit the passage with its mark alone", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  await click(ask(find));
+  await click(find("[data-test=review-form-adjust]"));
+  find("[data-test=source-composer] textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", mark: "adjust" }]]);
+});
+
+test("Source: « + » then 👍 emits the line with its mark at once", async () => {
+  const { findAll, find, emitted } = await mount(ArtifactSource, of());
+  await click(rows(findAll)[2]!.querySelector("[data-test=source-add]"));
+  await click(find("[data-test=review-form-conform]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "", mark: "conform" }]]);
+});
+
+test("a diff, and a text that is not markdown, offer no 👍 👎", async () => {
+  const diff = await mount(ArtifactSource, of({ diff: true }));
+  await click(rows(diff.findAll)[2]!.querySelector("[data-test=source-add]"));
+  assert.ok(diff.find("[data-test=source-composer]"));
+  assert.equal(diff.find("[data-test=review-form-conform]"), null);
+  const plain = await mount(ArtifactSource, of({ deposit: { ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" } }));
+  await click(rows(plain.findAll)[2]!.querySelector("[data-test=source-add]"));
+  assert.ok(plain.find("[data-test=source-composer]"));
+  assert.equal(plain.find("[data-test=review-form-adjust]"), null);
+});
+
+test("a waiting mark on a line says « invalidée », a sent one too", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "conform" }] };
+  const { findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "", mark: "adjust" }] }));
+  const words = findAll(".card-thread__mark").map((m) => m.textContent!.trim());
+  assert.deepEqual(words, ["validée", "invalidée"]);
+});

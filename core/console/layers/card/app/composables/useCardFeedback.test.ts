@@ -173,3 +173,14 @@ test("a zone item is sent with its zone and no mark", async () => {
   assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Le bouton déborde", zone }]);
   await unmount();
 });
+
+test("a mark on a line is sent with its line, and two lines of a text keep both marks", async () => {
+  fresh();
+  gateway.on("POST /api/cards/8/comments", { count: 2 });
+  const { result, unmount } = await mountComposable(() => use("8"));
+  result.add(item({ text: "", line: 2, quote: "a", mark: "adjust" }));
+  result.add(item({ text: "ok", line: 4, quote: "b", mark: "conform" }));
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "", mark: "adjust", line: 2 }, { artifact: 5, text: "ok", mark: "conform", line: 4 }]);
+  await unmount();
+});

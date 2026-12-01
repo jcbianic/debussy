@@ -8,7 +8,7 @@
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
 // « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » near the end of the selection,
 // in the last unit it touches, opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
-// gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line }`), the buffer
+// gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in the buffer): both views show the same threads. One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
@@ -18,13 +18,15 @@ import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
-type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files">;
+type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;
 type Range = { line: number; end_line: number };
 const { t } = useI18n();
 
 const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; who?: Voice; diff?: boolean; formatted?: boolean }>();
 const emit = defineEmits<{ comment: [c: SourceComment]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
 const margin = computed(() => cardLineCommentable(props.form));
+/** A passage of a markdown text, not of a diff, can be validated or invalidated (👍 👎), not only commented. */
+const marks = computed(() => margin.value && !props.diff && cardArtifactIsMarkdown(props.deposit));
 const units = computed(() => cardTextUnits(props.lines, !!props.formatted));
 const director = computed<Voice>(() => props.who ?? directorVoice(null));
 const start = ref<CardUnit | null>(null);   // the last unit marked alone: where a shift-click or a drag starts
@@ -135,17 +137,17 @@ function leave() {
   composing.value = before?.composing ?? false;
   before = null;
 }
-function add(text: string, files: File[]) {
+function add(text: string, files: File[], mark?: "conform" | "adjust") {
   const r = range.value;
   if (!r) return;
-  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(files.length ? { files } : {}) });
+  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
   close();
 }
 const rows = computed(() => units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "" })));
 const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: queuedAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
 const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
-const notes = (from: number) => ({ name: props.deposit.name, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
+const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
 const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
 /** The Source view's gutter fits the longest number it says, the same for every row (the Formatted view has none). */
 const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
