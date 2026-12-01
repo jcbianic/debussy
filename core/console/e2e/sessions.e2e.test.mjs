@@ -7238,6 +7238,82 @@ test("two Directors act on one card: the journal signs each by their login, and 
   await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
 });
 
+// ---- the trend of a board is read (card 261): the band of a tracked figure, a point that names its card and opens it
+
+/** The final measures of ten finished cards, written into the ledger as `debussy card measure` would have: the first of the full suite (hollow on the trend), nine of the fast
+ * one whose `lines` are 10, 12, 11, 13, 12, 11, 14, 12 and 400 (the last far from the band, which rests at the edge of the chart). */
+const TREND_LINES = [["full", 9], ["fast", 10], ["fast", 12], ["fast", 11], ["fast", 13], ["fast", 12], ["fast", 11], ["fast", 14], ["fast", 12], ["fast", 400]];
+
+test("the trend of a board is read: the band of a tracked figure, a far value at the edge with its figure, a hover that names the card and a click that opens it", EACH, async () => {
+  writeFileSync(join(instance, "boards", "tendance.toml"),
+    '[board]\nname = "Tendance"\n[[states]]\nid = "build"\nlabel = "En cours"\n[[states]]\nid = "done"\nlabel = "Finie"\nend = "success"\n'
+    + '[[types]]\nid = "autre"\nlabel = "Autre"\n[targets.usual]\nlines = { side = "high" }\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/tendance`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const ids = [];
+  for (const [i, [suite, lines]] of TREND_LINES.entries()) {
+    const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: `Mesurée ${i + 1}`, board: "tendance" }) });
+    assert.equal(made.status, 201, await made.clone().text());
+    const { id } = await made.json();
+    ids.push(id);
+    const at = `2026-11-${String(10 + i).padStart(2, "0")}T10:00:00Z`;
+    const written = spawnSync("uv", ["run", "python", "-c", [
+      "import json, sys",
+      "from debussy.journal import Entry, Journal",
+      "from debussy.kernel.caller import DIRECTOR",
+      "from debussy.kernel.settings import Settings",
+      "from debussy.schema import open_ledger",
+      "ledger = open_ledger(Settings.from_env().ledger)",
+      "card, at, suite, added, lines = sys.argv[1:]",
+      "data = {'commit': 'c' + card, 'suite': suite, 'source_added': added, 'source_removed': '0', 'source_lines': lines, 'reference': ''}",
+      "with ledger.lock, ledger.transaction():",
+      "    Journal(ledger).write(Entry('card:' + card, at, DIRECTOR, 'measured', 'mesure', data=data, state='build'))",
+    ].join("\n"), String(id), at, suite, String(lines), String(49_000 + i * 40)], { cwd: core, env, encoding: "utf8" });
+    assert.equal(written.status, 0, written.stderr);
+    assert.equal(debussy("card", "state", "--id", String(id), "--to", "done").status, 0);
+  }
+  const before = errors.length;
+  const read = async (language) => {
+    await page.context().addCookies([{ name: "debussy-lang-demo", value: language, url: BASE }]);
+    await page.goto(`${BASE}/boards/tendance`);
+    await hydrated();
+    await openFold(language === "fr" ? "Qualité" : "Quality");
+    await page.locator("[data-test=quality-series]").first().waitFor();
+  };
+  try {
+    await read("fr");
+    const lines = page.locator("[data-test=quality-series]", { hasText: "Lignes nettes" });
+    await lines.waitFor();
+    assert.equal(await lines.locator(".line-chart__band").count(), 1, "the tracked figure has its band");
+    assert.match(await lines.innerText(), /plage habituelle 7,6 – 16,4 \(n 9\)/);
+    assert.equal(await lines.locator(".line-chart__point--hollow").count(), 1, "the point of the other suite is hollow");
+    assert.equal(await lines.locator(".line-chart__edge").count(), 1, "the far value rests at the edge, marked");
+    const names = await lines.locator(".line-chart__point title").allTextContents();
+    assert.ok(names.includes(`#${ids[9]} · 400`), `the hover names the card and its exact figure: ${names}`);
+    assert.ok(names.includes(`#${ids[0]} · 9 (non comptée)`), names.join(" | "));
+    assert.equal(await page.locator("[data-test=quality-table].sr-only table").count() >= 2, true, "a table for the screen reader");
+    // light and dark: the band is painted in both
+    for (const dark of [true, false]) {
+      await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+      const fill = await lines.locator(".line-chart__band").evaluate((el) => getComputedStyle(el).fill);
+      assert.ok(fill && fill !== "none" && !/rgba\(0, 0, 0, 0\)/.test(fill), `band fill in ${dark ? "dark" : "light"}: ${fill}`);
+    }
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    // English
+    await read("en");
+    const english = page.locator("[data-test=quality-series]", { hasText: "Net lines" });
+    assert.match(await english.innerText(), /usual range 7\.6 – 16\.4 \(n 9\)/);
+    assert.match(await english.locator(".line-chart__point title").last().textContent(), /^#\d+ · 400$/);
+    assert.match(await page.locator("[data-test=quality-table] caption").first().textContent(), /value of each card/);
+    // a click on a point opens its card
+    await english.locator(".line-chart__point").nth(2).click();
+    await page.waitForURL(`**/cards/${ids[2]}`);
+  } finally {
+    await page.context().addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);
