@@ -36,7 +36,7 @@
       "versions": "ce que l'agent était à la naissance de ses missions",
       "skills": "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance",
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
-      "costs": "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution",
+      "costs": "ce que coûte une de ses sessions : le total, la médiane, la part déléguée, une session par point",
       "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
       "connectors": "ses connecteurs MCP, leur état et leur dernier run"
     },
@@ -80,7 +80,6 @@
     },
     "cost": {
       "session": "{n} session(s)",
-      "range": "{low} à {high}",
       "runs": "{n} run(s)"
     },
     "version": {
@@ -120,16 +119,8 @@
     },
     "costs": {
       "empty": "Aucune session n'a commencé dans cette fenêtre.",
-      "sessions": "Sessions",
-      "mean": "Coût moyen",
-      "median": "Médiane",
-      "p90": "p90",
-      "distribution": "Répartition",
-      "evolution": "Évolution",
       "delegations": "Délégations",
       "runsToSolve": "Runs pour résoudre une tâche",
-      "histogram": "Répartition du coût des sessions",
-      "series": "Coût des sessions, jour par jour (jours UTC)",
       "window": "Fenêtre des coûts",
       "unreadable": "Impossible de lire les coûts de cet agent.",
       "own": "Propre",
