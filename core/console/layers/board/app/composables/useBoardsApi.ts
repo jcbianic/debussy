@@ -8,7 +8,7 @@ import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, Boar
 import type { BoardArmable, BoardArming, BoardGroupForm } from "../utils/boardArming";
 import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 import type { BoardStats } from "../utils/boardStats";
-import type { BoardDelivered } from "../utils/boardDelivered";
+import type { BoardDelivered, BoardReleases } from "../utils/boardDelivered";
 import type { BoardRoutine } from "../utils/boardRoutines";
 import type { BoardAwaiting } from "../utils/boardWaiting";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
@@ -79,6 +79,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
   /** What the board delivered, in clusters by theme (ADR 0111), narrowed by the board's search and agent: the ledger alone, read again when it moves. */
   delivered: (id: string, search = "", agent = "") => gateway<BoardDelivered>(`/api/cards/board/${encodeURIComponent(id)}/delivered`, { query: { ...(search.trim() ? { q: search.trim() } : {}), ...(agent ? { agent } : {}) } }),
+  /** The release of each delivered card (T4): the first tag of the board's repository that holds its pull request's merge commit. Outside the ledger (GitHub, git): read on demand. */
+  releases: (id: string) => gateway<BoardReleases>(`/api/cards/board/${encodeURIComponent(id)}/releases`),
   stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
   /** A board's stays state by state over 30 days (ADR 0078, D11): a read of its own that replays every journal, asked once a page. */
   stays: (id: string) => gateway<BoardStays>(`/api/cards/board/${encodeURIComponent(id)}/stays`),
