@@ -49,7 +49,7 @@ test("the deletion's confirmation is a sentence in English with the name and wha
 });
 
 test("a routine says in English when it runs, what holds it and when it last opened a card; what the brick wrote stays", async () => {
-  const declared = { id: "hygiene", label: "Hygiène d'architecture", every: 120, title: "T", type: "", brief: "", quota: "", places: 2 };
+  const declared = { id: "hygiene", label: "Hygiène d'architecture", every: 120, title: "T", type: "", brief: "", quota: "", places: 2, empty: false };
   const now = Date.parse("2026-11-10T10:18:00Z");
   const waiting = { routine: declared, on: true, card: 12, last_at: "2026-11-10T10:00:00Z", next_at: "2026-11-10T10:30:00Z", held: "waiting", why: "" };
   const off = { routine: { ...declared, id: "vite", label: "Vite" }, on: false, card: 0, last_at: "", next_at: "", held: "quota", why: "le quota dépasse « ok »" };

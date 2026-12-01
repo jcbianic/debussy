@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A board's routines, the cards it opens by itself, in its rail: each with its interval and what it asks, the card it last opened, when
-// the next is due or what holds it back (the switch, the pause, its card still at work, the quota, the places), a button that opens its
+// the next is due or what holds it back (the switch, the pause, its card still at work, a board not empty, the quota, the places), a button that opens its
 // card now and one that switches it off or on again on this machine. The brick says what holds a routine back (`held`, `why`); this
 // only draws it. Presenter: it emits the routine asked for; the page acts (useBoard).
 import type { BoardRoutine } from "../../utils/boardRoutines";
@@ -18,7 +18,7 @@ const { ago } = useFormat();
       <p class="board-routine__head">
         <b>{{ r.routine.label }}</b>
         <span class="num">{{ t('board.routines.every', { every: boardEveryText(r.routine.every, tongue) }) }}</span>
-        <BasePill v-if="r.held" :tone="r.held === 'waiting' || r.held === 'running' ? undefined : 'warn'" data-test="board-routine-held">{{ boardRoutineHeld(r.held, tongue) }}</BasePill>
+        <BasePill v-if="r.held" :tone="boardRoutineTone(r.held)" data-test="board-routine-held">{{ boardRoutineHeld(r.held, tongue) }}</BasePill>
       </p>
       <small v-if="boardRoutineAsks(r.routine, tongue)" class="board-routine__asks" data-test="board-routine-asks">{{ t('board.routines.asks', { asks: boardRoutineAsks(r.routine, tongue) }) }}</small>
       <small data-test="board-routine-next">{{ boardRoutineNext(r, now, tongue) }}</small>

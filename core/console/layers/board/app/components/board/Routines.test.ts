@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import Routines from "./Routines.vue";
 
 const NOW = Date.parse("2026-11-10T10:18:00Z");
-const declared = { id: "hygiene", label: "Hygiène d'architecture", every: 30, title: "T", type: "", brief: "", quota: "ok", places: 1 };
+const declared = { id: "hygiene", label: "Hygiène d'architecture", every: 30, title: "T", type: "", brief: "", quota: "ok", places: 1, empty: false };
 const waiting = { routine: declared, on: true, card: 12, last_at: "2026-11-10T10:00:00Z", next_at: "2026-11-10T10:30:00Z", held: "waiting", why: "prochaine à 2026-11-10T10:30:00Z" };
 const never = { routine: { ...declared, id: "vite", label: "Vite", quota: "", places: 0 }, on: false, card: 0, last_at: "", next_at: "", held: "off", why: "coupée sur cette machine" };
 const props = (more = {}) => ({ board: "flux", routines: [waiting, never], now: NOW, busy: false, failure: "", ...more });
@@ -30,6 +30,14 @@ test("a routine that never opened a card, and is switched off, says so, asks not
   assert.equal(text(find, `${r} [data-test=board-routine-never]`), "Aucune carte ouverte pour l'instant.");
   assert.equal(text(find, `${r} [data-test=board-routine-switch]`), "Réactiver");
   assert.equal(text(find, "[data-test=board-routine-hygiene] [data-test=board-routine-switch]"), "Couper");
+});
+
+test("a routine held by a board that is not empty says it in a neutral pill", async () => {
+  const held = { ...waiting, routine: { ...declared, empty: true }, held: "nonempty", why: "le board compte 1 carte ni finie ni archivée" };
+  const { find } = await mount(Routines, props({ routines: [held] }));
+  assert.equal(text(find, "[data-test=board-routine-held]"), "Board non vide");
+  assert.equal(find("[data-test=board-routine-held]")!.getAttribute("data-tone"), null);
+  assert.equal(text(find, "[data-test=board-routine-asks]"), "Demande : quota « ok » au pire · 1 place libre · board vide");
 });
 
 test("what holds a routine back is its pill and the brick's reason", async () => {

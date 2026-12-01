@@ -40,7 +40,7 @@ test("an interval and the time until an instant are said in English", () => {
 });
 
 const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutine["routine"]> = {}): BoardRoutine => ({
-  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, ...declared },
+  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, ...declared },
   on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
 });
 

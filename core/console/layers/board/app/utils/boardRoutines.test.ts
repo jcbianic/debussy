@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRoutine } from "./boardRoutines.ts";
-import { boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks } from "./boardRoutines.ts";
+import { boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardRoutineHeld, boardRoutineTone } from "./boardRoutines.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutine["routine"]> = {}): BoardRoutine => ({
-  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, ...declared },
+  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, ...declared },
   on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
 });
 
@@ -35,4 +35,12 @@ test("what a routine asks is read from its declaration, empty when it asks nothi
   assert.equal(boardRoutineAsks(routine().routine, FR_TONGUE), "");
   assert.equal(boardRoutineAsks(routine({}, { quota: "ok", places: 1 }).routine, FR_TONGUE), "quota « ok » au pire · 1 place libre");
   assert.equal(boardRoutineAsks(routine({}, { places: 2 }).routine, FR_TONGUE), "2 places libres");
+  assert.equal(boardRoutineAsks(routine({}, { empty: true }).routine, FR_TONGUE), "board vide");
+  assert.equal(boardRoutineAsks(routine({}, { quota: "ok", empty: true }).routine, FR_TONGUE), "quota « ok » au pire · board vide");
+});
+
+test("a board that is not empty holds a routine in a word, and only what works or waits is neutral, the rest warns", () => {
+  assert.equal(boardRoutineHeld("nonempty", FR_TONGUE), "Board non vide");
+  const tones = ["waiting", "running", "nonempty", "off", "paused", "quota", "places"].map((h) => boardRoutineTone(h));
+  assert.deepEqual(tones, [undefined, undefined, undefined, "warn", "warn", "warn", "warn"]);
 });

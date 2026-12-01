@@ -340,6 +340,8 @@ NAMED_ABOVE = {
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
     ("domain/debussy/git/github.py", "--state"),
+    # Git's own flag, `git checkout --detach`, which the module Git passes to git: the word is the same as `debussy run --detach`'s.
+    ("domain/debussy/git/repository.py", "--detach"),
     # Claude Code's own flag, `--agent <id>`, which its adapter passes to `claude`: the word is the same as `debussy board recruit`'s.
     ("domain/debussy/session/claude.py", "--agent"),
     # Mistral Vibe's own flag, `--agent <name>`, which its adapter passes to `vibe` (the profile of the agent's instructions and skills).

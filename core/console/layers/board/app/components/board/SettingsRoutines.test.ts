@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import SettingsRoutines from "./SettingsRoutines.vue";
 
 const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
-const routine = (id: string, more = {}) => ({ id, label: id.toUpperCase(), every: 90, title: "Ménage", type: "", brief: "Rangez", quota: "", places: 0, ...more });
+const routine = (id: string, more = {}) => ({ id, label: id.toUpperCase(), every: 90, title: "Ménage", type: "", brief: "Rangez", quota: "", places: 0, empty: false, ...more });
 const state = (r: ReturnType<typeof routine>, more = {}) => ({ routine: r, on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more });
 const RA = routine("hygiene", { quota: "ok", places: 2, type: "m" });
 const RB = routine("audit", { every: 1440 });
@@ -22,6 +22,21 @@ test("a routine says its interval, its type, its title, its brief and its condit
   assert.match(cell(r, "routines.brief"), /Rangez/);
   assert.match(cell(r, "routines.when.quota"), /ok/);
   assert.match(cell(r, "routines.when.places"), /2/);
+});
+
+test("a routine that asks an empty board says when it opens, and one that does not says no condition", async () => {
+  const RE = routine("arm", { empty: true });
+  const { find } = await mounted({ board: { id: "b", routines: [RA, RE] }, routines: [state(RA), state(RE)] });
+  assert.match(cell(item(find, "arm"), "routines.when.empty"), /ne part que si toutes les cartes sont finies ou archivées/);
+  assert.match(cell(item(find, "hygiene"), "routines.when.empty"), /aucune condition|défaut/);
+});
+
+test("a board that is not empty holds a routine in a neutral pill, the quota in a warning one", async () => {
+  const held = (h: string) => mounted({ routines: [state(RA, { held: h, why: "raison" }), state(RB)] });
+  const pill = async (h: string) => (await held(h)).find("[data-test=board-routine-held]")!;
+  assert.match(text(await pill("nonempty")), /Board non vide : raison/);
+  assert.equal((await pill("nonempty")).getAttribute("data-tone"), null);
+  assert.equal((await pill("quota")).getAttribute("data-tone"), "warn");
 });
 
 test("a routine with no condition says none of them, by default", async () => {

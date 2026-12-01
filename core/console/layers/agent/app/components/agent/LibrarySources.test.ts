@@ -62,7 +62,7 @@ test("a click on the name of a source asks to filter by it", async () => {
   assert.deepEqual(emitted.source, [["acme/skills"]]);
 });
 
-// Reading one source again, from its row (card 285): the page keeps the state (useLibrary), the row only draws it.
+// Reading one source again, from its row (285): the page keeps the state (useLibrary), the row only draws it.
 const versioned = sources[0]!;
 const rereadButton = (row: Element) => row.querySelector("[data-test=sources-reread]") as HTMLButtonElement | null;
 

@@ -64,6 +64,14 @@ def test_a_board_declares_routines_and_a_board_without_declares_none():
 def test_a_routine_needs_only_an_id_an_interval_and_a_title_and_asks_nothing_by_default():
     (r,) = parse('[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\n').routines
     assert (r.label, r.every, r.type, r.brief, r.quota, r.places) == ("r", 60, "", "", "", 0)
+    assert r.empty is False
+
+
+def test_a_routine_may_ask_for_an_empty_board(world):
+    text = '[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nempty = true\n'
+    assert parse(text).routines[0].empty is True
+    world.define("hyg", BOARD + text)
+    assert world.boards.get("hyg").board.routines[0].empty is True
 
 
 @pytest.mark.parametrize(("text", "minutes"), [("1m", 1), ("45m", 45), ("2h", 120), ("7d", 7 * 24 * 60)])
@@ -96,6 +104,8 @@ def test_an_interval_that_is_no_text_is_refused():
         ('id = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nplaces = 0', "routines[0].when.places"),
         ('id = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nplaces = 100', "routines[0].when.places"),
         ('id = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nplaces = true', "routines[0].when.places"),
+        ('id = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nempty = "yes"', "routines[0].when.empty"),
+        ('id = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nempty = 1', "routines[0].when.empty"),
         ('id = "r"\nevery = "1h"\ntitle = "T"\nwhen = "always"', "routines[0].when"),
     ],
 )

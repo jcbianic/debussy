@@ -194,6 +194,7 @@ whose grammar is this module's:
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
+    empty = true                        # only when every card of the board is done or archived (none at work, at a verdict, aside)
 
     [[repositories]]                    # optional: the repositories its cards move forward (ADR 0056); none: the instance's Product alone
     id = "app"                          # a word, unique in the board
@@ -710,7 +711,7 @@ KEYS: dict[
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
     "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
-    "routines.when": frozenset({"quota", "places"}),
+    "routines.when": frozenset({"quota", "places", "empty"}),
     "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
     "presets.paused": frozenset({"states"}),
     "repositories": frozenset({"id", "repository", "role", "default"}),
@@ -1411,6 +1412,7 @@ class _Reader:
             self.text(x.get("brief", ""), f"{at}.brief", one_line=False),
             quota,
             places,
+            self.flag(when, "empty", f"{at}.when"),
         )
 
     def presets(self, value: Any, cards: Cycle) -> tuple[Preset, ...]:

@@ -270,7 +270,7 @@ class WatchView(View):
 class RoutineView(View):
     """A routine a board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
     with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
-    no condition)."""
+    no condition), and, if `empty`, only when every card of the board is done or archived."""
 
     id: str
     label: str
@@ -280,11 +280,14 @@ class RoutineView(View):
     brief: str = ""
     quota: str = ""
     places: int = 0
+    empty: bool = False
 
 
 def routine_view(r: definition.Routine) -> RoutineView:
     """A routine the board's file declares, as it crosses the interface."""
-    return RoutineView(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
+    return RoutineView(
+        id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places, empty=r.empty
+    )
 
 
 def issue_group_view(g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
@@ -789,10 +792,14 @@ class Checked(View):
     places: dict[str, int] = {}  # the line (from 1) of each setting the text writes, by its place (`states[2].steward`): `grammar.places`
 
 
+RoutineHeld = Literal["", "off", "paused", "running", "waiting", "nonempty", "quota", "places"]
+
+
 class RoutineState(View):
     """A routine of a board and where it is (ADR 0041): what it declares (`routine`), whether it is on (the switch of this machine), the
     card it last opened (`card`, 0: none) and when (`last_at`), when it is due next (`next_at`, empty: now), and what holds it back now
-    (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `quota`, `places`; `why`
+    (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `nonempty` the board has a card
+    neither done nor archived, `quota`, `places`; `why`
     says it in words)."""
 
     routine: RoutineView
@@ -800,7 +807,7 @@ class RoutineState(View):
     card: int = 0
     last_at: str = ""
     next_at: str = ""
-    held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
+    held: RoutineHeld = ""
     why: str = ""
 
 

@@ -2587,7 +2587,7 @@ class Cards:
 
     def routined(self, board: str) -> RoutineCards:
         """What a board's routines read of its cards (ADR 0041), the ledger alone: the places its cards hold or wait for (`taken`: those
-        at work and those in line), and the newest card each routine opened, archived ones too, with whether it still works (`live`:
+        at work and those in line), how many cards live on it (`live`), and the newest card each routine opened, archived ones too, with whether it still works (`live`:
         neither archived nor at an end state). Board, which runs the routines, asks it (ADR 0065, D5)."""
         board = checked_id(board)
         turns, live = self._pass.line(board, self._cycle_for(board))
@@ -2596,6 +2596,7 @@ class Cards:
         return RoutineCards(
             board=board,
             taken=len(turns.active) + len(turns.waiting),
+            live=len(live),
             last={r: OpenedCard(card=c.id, at=c.created_at, live=c.id in live) for r, c in last.items() if c.id is not None},
         )
 

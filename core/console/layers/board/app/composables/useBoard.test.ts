@@ -166,7 +166,7 @@ test("a preset is applied by its name, and the cards and the boards' list read a
   await unmount();
 });
 
-const routine = { routine: { id: "hygiene", label: "Hygiène", every: 30, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "", held: "", why: "" };
+const routine = { routine: { id: "hygiene", label: "Hygiène", every: 30, title: "T", type: "", brief: "", quota: "", places: 0, empty: false }, on: true, card: 0, last_at: "", next_at: "", held: "", why: "" };
 const routined = async () => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1", routines: [routine.routine] }, definition: "" });
   gateway.on("GET /api/cards/board/b1", cards(1));
