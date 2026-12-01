@@ -62,6 +62,34 @@ def test_the_pass_reads_an_owner_s_word_only_for_the_sessions_the_cap_lets_throu
     assert len(asked) == 1 and small.sessions.get("b").session.status == "starting" and small.sessions.get("c").session.status == "held"
 
 
+def test_the_pass_reads_what_holds_a_runner_once_however_many_of_its_sessions_wait(world):
+    small = type(world)(cap=1)
+    tell(small, "a")
+
+    def swept(n: int) -> int:
+        for i in range(n):
+            tell(small, f"w{n}-{i}")
+        small.sessions.sweep()  # writes what holds each: the pass after it only reads
+        with small.ledger.metered() as took:
+            small.sessions.sweep()
+        return int(took.statements)
+
+    one, ten = swept(1), swept(10)
+    assert one == ten  # the cap and the runs it counts are read for the runner, not for each session it holds
+
+
+def test_a_place_the_pass_fills_is_counted_for_the_next_session_that_waits(world):
+    small = type(world)(cap=2)
+    tell(small, "a")
+    tell(small, "b")
+    tell(small, "c")
+    tell(small, "d")
+    small.agent.finish(small.agent.launches[0][0].run)
+    small.sessions.sweep()
+    assert [small.sessions.get(n).session.status for n in ("c", "d")] == ["starting", "held"]  # one place freed, one filled
+    assert small.sessions.capacity().running == 2
+
+
 def test_lowering_the_cap_stops_nobody_but_holds_the_next(world):
     tell(world, "a")
     tell(world, "b")
