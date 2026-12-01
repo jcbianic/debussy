@@ -5190,7 +5190,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
   await page.waitForURL(/window=7/);
   await costs.locator("[data-test=agent-cost-figures]").waitFor();   // read again over the other window
-  assert.match(await usual.innerText(), /sur 7 jours$/);   // the note names the window
+  await usual.filter({ hasText: /sur 7 jours$/ }).waitFor();   // the note names the window
   await points.first().click();   // a click opens the session
   await page.waitForURL(/\/observability\/sessions\/[^/]+$/);
   await page.goBack();

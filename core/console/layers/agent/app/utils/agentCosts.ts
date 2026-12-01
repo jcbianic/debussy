@@ -25,11 +25,12 @@ export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
   const { min, max } = usualDomain(c.points.map((p) => p.cost_usd), band ?? { low: null, high: null });
   const low = Math.max(0, min);
   const days = c.since ? Math.round((Date.parse(c.until) - Date.parse(c.since)) / 86_400_000) + 1 : 0;
-  const window = (key: string) => (days ? t(`agent.costs.${key}Days`, { n: days }) : t(`agent.costs.${key}All`));
+  const last = days ? t("agent.costs.lastDays", { n: days }) : t("agent.costs.lastAll");
+  const over = days ? t("agent.costs.overDays", { n: days }) : t("agent.costs.overAll");
   const bounds = usualBounds({ low: u.low !== null && u.low < 0 ? null : u.low, high: u.high }, (v) => usd(v), tongue);
   const note = enough
-    ? t("agent.costs.usual", { range: bounds, sessions: t("agent.cost.session", { n: u.n }), window: window("last") })
-    : t("agent.costs.insufficient", { note: usualInsufficient(u.n, u.need, tongue), window: window("over") });
+    ? t("agent.costs.usual", { range: bounds, sessions: t("agent.cost.session", { n: u.n }), window: last })
+    : t("agent.costs.insufficient", { note: usualInsufficient(u.n, u.need, tongue), window: over });
   const label = enough ? t("agent.costs.chartUsual", { chart: t("agent.costs.chart"), high: usd(u.high!), median: usd(c.sessions.median_usd) }) : t("agent.costs.chart");
   return {
     label,

@@ -108,7 +108,7 @@ test("the table of discussions with the steward speaks English", async () => {
 test("the costs tab speaks English: its figures, its table and its fold", async () => {
   const costs = {
     agent: "lead", version: null, since: "2026-11-01", until: "2026-11-12",
-    sessions: { count: 2, mean_usd: 2, median_usd: 2, p90_usd: 3, histogram: [] },
+    sessions: { count: 2, mean_usd: 2, median_usd: 2, p90_usd: 3, histogram: [], usual: { low: null, high: null, n: 2, need: 8 } },
     points: [{ session: "s-1", at: "2026-11-02T10:00:00Z", cost_usd: 1 }, { session: "s-2", at: "2026-11-03T10:00:00Z", cost_usd: 3 }],
     own_usd: 3, delegated_usd: 1, delegations: [], series: [],
     runs: { resolved: 0, mean: 0, median: 0, histogram: [], unresolved: 0, under_way: 0 },
@@ -122,5 +122,6 @@ test("the costs tab speaks English: its figures, its table and its fold", async 
     assert.match(find("[data-test=agent-cost-table] tbody tr")!.textContent!, /Nov 2, \d\d:\d\d\$1\.00/);
     assert.equal(find("[data-test=agent-costs-detail] .fold__title")!.textContent!.trim(), "Detail");
     assert.equal(find(".line-chart svg")!.getAttribute("aria-label"), "Cost of each session, the oldest on the left");
+    assert.equal(find("[data-test=agent-cost-usual]")!.textContent!.trim(), "insufficient history (2/8) over 12 days");
   });
 });
