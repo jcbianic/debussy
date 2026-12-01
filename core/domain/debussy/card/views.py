@@ -34,7 +34,7 @@ from debussy.cycle import (
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import key, shown
-from debussy.kernel.views import View
+from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionView
 
 
@@ -823,15 +823,6 @@ class MeasureFigure(View):
 
     name: str
     value: int | float
-
-
-class UsualRangeView(View):
-    """The usual range of a figure frozen in a measure (ADR 0078, card 261): `low` and `high`, None while the history held fewer than eight
-    values, and `n` the values it was learned from. A range says what is usual and judges nothing."""
-
-    low: float | None = None
-    high: float | None = None
-    n: int = 0
 
 
 class MeasureRow(View):
