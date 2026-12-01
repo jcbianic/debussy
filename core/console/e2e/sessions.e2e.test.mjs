@@ -3848,6 +3848,67 @@ test("the account page shows Mistral's month: « Relire » reads it, spends no s
   await page.locator("[data-test=account-key-out]").waitFor();
 });
 
+// Mistral's month in the header, next to Claude Code's: in the pill after a thin rule, as a titled group of the popover, in each state
+// the page has (the month, near, past with payment by use, reached, an API key, a refused key); and nothing in the pill without a key.
+test("the header shows Mistral's month next to Claude Code's: the pill, the popover's two groups, each state", EACH, async () => {
+  const KEY = "sk-e2e-4h8xwpqa";
+  const read = async (mode) => {   // Mistral is asked now (the forced probe spends nothing), then the console loads and reads it
+    writeFileSync(mistralMode, mode);
+    assert.equal((await gateway("/account/quota/probe?harness=vibe", { method: "POST" })).status, 200);
+    await page.goto(`${BASE}/observability/sessions`);
+    await hydrated();
+  };
+  await page.goto(`${BASE}/account`);
+  await hydrated();
+  const section = page.locator("[data-test=account-key]");
+  await section.waitFor();
+  await page.click("[data-test=account-key-start]");
+  await page.locator("[data-test=account-key-field]").fill(KEY);
+  await page.click("[data-test=account-key-send]");
+  await page.locator("[data-test=account-key-verdict]").waitFor();
+  const card = page.locator("[data-test=quota-card]");
+  const mois = page.locator("[data-test=quota-card-vibe]");
+  await read("normal");
+  await mois.waitFor();
+  assert.match(await mois.innerText(), /mois\s*42 %/);
+  assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %.*mois\s*42 %/s);
+  await card.click();
+  const pop = page.locator("[data-test=quota-pop]");
+  await page.locator("[data-test=allowance-pop-month]").waitFor();
+  assert.deepEqual(await pop.locator(".quota-pop__name").allInnerTexts(), ["Claude Code", "Mistral Vibe"]);
+  assert.match(await page.locator("[data-test=allowance-pop-seen]").innerText(), /chez Mistral/);
+  assert.match(await page.locator("[data-test=account-logout]").innerText(), /Déconnecter Claude Code/);
+  await page.keyboard.press("Escape");
+  await read("near");
+  await page.locator("[data-test=quota-card-vibe][data-tone=warn]").waitFor();
+  await read("payg");
+  await mois.filter({ hasText: "112 %" }).waitFor();
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-month]").innerText(), /au-delà : facturé à l'usage/);
+  await page.keyboard.press("Escape");
+  await read("full");
+  await mois.filter({ hasText: "100 %" }).waitFor();
+  assert.equal(await card.getAttribute("data-tone"), "bad");
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-closed]").innerText(), /Forfait Mistral du mois atteint/);
+  await page.keyboard.press("Escape");
+  await read("billed");   // an API key: the pill says nothing of Mistral, the popover says why
+  await card.waitFor();
+  assert.equal(await mois.count(), 0);
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-billed]").innerText(), /Facturée à l'usage : pas de forfait\./);
+  await page.keyboard.press("Escape");
+  await read("denied");
+  assert.equal(await mois.count(), 0);
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-denied]").innerText(), /Usage non lisible/);
+  await page.locator("[data-test=allowance-pop-account]").click();
+  await page.waitForURL(/\/account$/);
+  await section.locator("[data-test=account-logout]").click();
+  await section.locator("[data-test=account-logout-confirm]").click();
+  await page.locator("[data-test=account-key-out]").waitFor();
+});
+
 test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   const card = page.locator("[data-test=quota-card]");
