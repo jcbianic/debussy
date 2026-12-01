@@ -24,8 +24,9 @@ export function cloneNotice(state: CloneTree["state"], { t }: Tongue): string | 
 
 /** When the clone was last fetched, in words, and whether that is stale (a day, or never). */
 export function cloneFetch(fetchedAt: string, now: number, tongue: Tongue): { text: string; stale: boolean } {
+  const { t } = tongue;
   const at = Date.parse(fetchedAt);
-  if (Number.isNaN(at)) return { text: tongue.t("card.clone.neverFetched"), stale: true };
+  if (Number.isNaN(at)) return { text: t("card.clone.neverFetched"), stale: true };
   return { text: ago(fetchedAt, now, tongue), stale: now - at > STALE_FETCH_MS };
 }
 
