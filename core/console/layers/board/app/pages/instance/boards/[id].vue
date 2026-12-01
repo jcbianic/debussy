@@ -13,10 +13,12 @@ const c = useBoardConfig(id);
 const copy = useCopyId();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
-const { mode, data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
+const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
+const speaker = useDirectorSpeaker();
+const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
@@ -66,7 +68,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
     <BoardSettings v-if="boardIsPost(data.board) || mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
       <template #workflow>
-        <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
+        <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" :lit="lit" :director="director" :compact="narrow" @select="(key) => (selected = key)" @fold="c.foldZone" @light="(agent) => (lit = agent)" />
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </template>
       <template #clones>
