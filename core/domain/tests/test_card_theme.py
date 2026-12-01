@@ -6,10 +6,13 @@ import json
 
 import pytest
 
+from debussy import card as card_brick
 from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.kernel.caller import Caller, key
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS
 
 BOARD = """
 [board]
@@ -119,3 +122,14 @@ def test_a_theme_is_not_an_intervention_and_the_handler_is_not_told(themes):
     read = themes.cards.get("1")
     assert d.interventions(read.journal) == 0
     assert len(themes.sessions.get("card-1").messages) == told
+
+
+def test_a_ledger_from_before_themes_is_migrated_with_no_theme_on_any_card(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V25)], migrate=True)
+    old.db.execute(
+        "INSERT INTO cards (title, created_at, updated_at, requester_kind, requester_ref) VALUES ('Une', 't', 't', 'director', '')"
+    )
+    del old
+    migrated = Ledger(path, MIGRATIONS, migrate=True)
+    assert [r["theme"] for r in migrated.db.execute("SELECT theme FROM cards")] == [""]

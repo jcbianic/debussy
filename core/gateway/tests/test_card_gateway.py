@@ -538,6 +538,19 @@ def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or
     assert client.post("/cards/1/title", json={"title": "Autre"}).status_code == 409
 
 
+def test_a_card_takes_its_theme_through_its_route_even_archived_and_the_views_carry_it(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Idée", "board": "self"})
+    got = client.post("/cards/1/theme", json={"to": "La conversation"})
+    assert got.status_code == 200 and got.json()["theme"] == "La conversation"
+    assert client.get("/cards/1").json()["card"]["theme"] == "La conversation"
+    assert client.post("/cards/1/theme", json={"to": "x" * 41}).status_code == 422
+    assert client.post("/cards/9/theme", json={"to": "Autre"}).status_code == 404
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/theme", json={"to": "Le quota"}).json()["theme"] == "Le quota"
+    assert client.post("/cards/1/theme", json={"to": ""}).json()["theme"] == ""
+
+
 def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture_is_404(client, world, tmp_path):
     world.define(
         "auto",
