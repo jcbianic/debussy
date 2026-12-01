@@ -125,6 +125,7 @@ test("the workflow of a board, who steps in at each state and what it takes to e
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: Number(process.env.DEMO_WIDTH) || 1440, height: Number(process.env.DEMO_HEIGHT) || 1000 } });
   await instance.signIn(context);
+  if (process.env.DEMO_LIGHT) await context.addInitScript(() => localStorage.setItem("nuxt-color-mode", "light"));   // the theme of the prototype's first view
   const page = await context.newPage();
   await page.goto(`${instance.url}/instance/boards/${BOARD}`);
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
