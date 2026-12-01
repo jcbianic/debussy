@@ -10,6 +10,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 from uuid import uuid4
 
 from debussy.artifact.model import (
@@ -18,6 +19,7 @@ from debussy.artifact.model import (
     ArtifactType,
     Deposit,
     Node,
+    Proposal,
     Question,
     Shot,
     checked_url,
@@ -28,6 +30,7 @@ from debussy.artifact.model import (
     is_image,
     manifest,
     named_files,
+    proposals,
     prototype,
     questionnaire,
     served,
@@ -95,11 +98,25 @@ class Artifacts:
         found, sha = _checked(type, files, commit)
         kept: list[str] = []
         try:
-            for f, *_ in found:
-                kept.append(self._media.keep(ref, f))
+            for r in found:
+                kept.append(self._media.keep(ref, r.file))
             yield [
-                (f.name, Deposit(type.id, n, q, token, shot=s, interactive=interactive, commit=sha, nodes=nodes, dropped=dropped))
-                for (f, q, s, nodes, dropped), n in zip(found, kept, strict=True)
+                (
+                    r.file.name,
+                    Deposit(
+                        type.id,
+                        n,
+                        r.questions,
+                        token,
+                        shot=r.shot,
+                        interactive=interactive,
+                        commit=sha,
+                        nodes=r.nodes,
+                        dropped=r.dropped,
+                        proposals=r.proposals,
+                    ),
+                )
+                for r, n in zip(found, kept, strict=True)
             ]
         except BaseException:
             for n in kept:
@@ -178,28 +195,52 @@ def _from_folder(t: ArtifactType, folder: Path) -> list[Path]:
     return [toml[0], *(f for f in top if f.name in named)]
 
 
-def _checked(
-    t: ArtifactType, files: Sequence[Path], commit: str = ""
-) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None, tuple[Node, ...], tuple[str, ...]]], str]:
-    """The files of a deposit checked by the form of `t`, each with what its form reads from it (a questionnaire's questions, a
-    capture's shot, a dag's boxes and the boxes it drops), and the commit captures declare; a mistake is refused. Captures drop their
-    manifest: it is not kept."""
+class _Read(NamedTuple):
+    """A file of a deposit and what its form reads from it: a questionnaire's questions, a capture's shot, a dag's boxes and the boxes
+    it drops, a markdown file's proposals."""
+
+    file: Path
+    questions: tuple[Question, ...] = ()
+    shot: Shot | None = None
+    nodes: tuple[Node, ...] = ()
+    dropped: tuple[str, ...] = ()
+    proposals: tuple[Proposal, ...] = ()
+
+
+def _proposals(f: Path) -> tuple[Proposal, ...]:
+    """The proposals of a markdown file; a file that is not one, or not text, has none."""
+    if f.suffix.lower() != ".md":
+        return ()
+    if not f.is_file():
+        raise not_found("FILE", f"pas de fichier {f}")
+    try:
+        return proposals(f.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        return ()
+    except OSError as e:
+        raise invalid("FILE", f"{f} : {e.strerror}") from None
+
+
+def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[list[_Read], str]:
+    """The files of a deposit checked by the form of `t`, each with what its form reads from it (`_Read`), and the commit captures
+    declare; a mistake is refused. Captures drop their manifest: it is not kept."""
     for f in files:
         diagram(f.name, _size(f))
     if t.form == "captures":
         shots, sha = _captures(t, files, commit)
-        return [(f, (), s, (), ()) for f, s in shots.items()], sha  # in the manifest's order: the flow's, not the command line's
+        return [_Read(f, shot=s) for f, s in shots.items()], sha  # in the manifest's order: the flow's, not the command line's
     if t.form == "dag":
         if len(files) != 1:
             raise invalid("DAG", f"{t.label} : un DAG est un seul fichier TOML, toujours entier")
         nodes, dropped = dag(read_text(files[0]))
-        return [(files[0], (), None, nodes, dropped)], ""
+        return [_Read(files[0], nodes=nodes, dropped=dropped)], ""
     if t.form == "prototype":
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{t.label} : un prototype est un seul fichier .html")
         prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
-    asked = [questionnaire(read_text(f)) if t.form == "questionnaire" else () for f in files]
-    return [(f, q, None, (), ()) for f, q in zip(files, asked, strict=True)], ""
+    if t.form == "questionnaire":
+        return [_Read(f, questionnaire(read_text(f))) for f in files], ""
+    return [_Read(f, proposals=_proposals(f) if t.form == "file" else ()) for f in files], ""
 
 
 def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[dict[Path, Shot], str]:

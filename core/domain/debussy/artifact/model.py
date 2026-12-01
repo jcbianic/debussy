@@ -107,6 +107,16 @@ class Node:
 
 
 @dataclass(frozen=True)
+class Proposal:
+    """A proposal of a markdown file, to be settled: the bullet that opens with its marker `[Pn]` (`id`, `Pn`), the line it stands on
+    (from 1) and what it says after the marker."""
+
+    id: str
+    line: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Proof:
     """A key of a proof plan: what a capture proves (a screen), what to expect of it, and the configs it is asked in (each canonical,
     `axis=value,…` by axis name; empty: the plan has no axes)."""
@@ -160,6 +170,7 @@ class Deposit:
     nodes: tuple[Node, ...] = ()  # a dag: its boxes, in the order of its file (its questions are theirs, not `questions`)
     dropped: tuple[str, ...] = ()  # a dag: the boxes its writer drops
     path: str = ""  # a server: the page the Director's tab opens on (starts with `/`), kept in `content`; `commit` is its version
+    proposals: tuple[Proposal, ...] = ()  # a markdown file: its bullets that open with `[Pn]`, read at the deposit and kept in `content`
 
     @property
     def every_question(self) -> tuple[Question, ...]:
@@ -290,6 +301,8 @@ def content(d: Deposit) -> str:
         found["dropped"] = list(d.dropped)
     if d.path:
         found["path"] = d.path
+    if d.proposals:
+        found["proposals"] = [{"id": p.id, "line": p.line, "text": p.text} for p in d.proposals]
     if d.plan:
         found["plan"] = {
             "axes": {a: list(v) for a, v in d.plan.axes},
@@ -328,7 +341,27 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
         ),
         dropped=tuple(x.get("dropped", ())),
         path=x.get("path", ""),
+        proposals=tuple(Proposal(p["id"], p["line"], p["text"]) for p in x.get("proposals", ())),
     )
+
+
+_PROPOSAL = re.compile(r"[-*] \[(P\d+)\]\s+(.*\S)\s*")
+_FENCE = re.compile(r"(```|~~~)")
+
+
+def proposals(text: str) -> tuple[Proposal, ...]:
+    """The proposals of a markdown text: its bullets (`-` or `*`) whose first word is `[P<n>]`, outside a fenced block, in the order
+    of the file. A `Pn` that stands twice is refused (`PROPOSAL`) with both lines: its identity is what makes it a marker."""
+    found: dict[str, Proposal] = {}
+    fenced = ""
+    for n, line in enumerate(text.splitlines(), 1):
+        if m := _FENCE.match(line.lstrip()):
+            fenced = "" if fenced == m.group(1) else fenced or m.group(1)
+        elif not fenced and (m := _PROPOSAL.fullmatch(line.strip())):
+            if m.group(1) in found:
+                raise invalid("PROPOSAL", f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un repère ne se réemploie pas")
+            found[m.group(1)] = Proposal(m.group(1), n, m.group(2))
+    return tuple(found.values())
 
 
 def _question_data(q: Question) -> dict[str, Any]:
