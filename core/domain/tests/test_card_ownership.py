@@ -140,6 +140,7 @@ CHANGES = {
     "state": Change.to_state("build"),
     "type": Change.to_type("fix"),
     "title": Change.titled("Autre titre"),
+    "theme": Change.themed("La conversation"),
     "archived": Change.archived(),
     "back in the lists": Change.archived(on=False),
     "aside": Change.aside(),
