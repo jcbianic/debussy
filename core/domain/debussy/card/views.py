@@ -1328,6 +1328,24 @@ class BoardLines(View):
     boards: list[BoardLine] = []
 
 
+class CardProgress(View):
+    """How far a card has come, read for a brick above that follows it (`Cards.progress`), computed and never kept: its state, its column on
+    its board, its activity word (empty: archived, or on a board that no longer reads), its outcome (`success` or `failure` at an end
+    state of its board, empty in progress), whether it is archived, the issue it was armed from (empty: none) and, for a parent card, how
+    many of its sub-cards not archived ended well (`sub_done`), ended badly (`sub_failed`) and how many there are (`sub_total`)."""
+
+    id: int
+    state: str
+    column: str = ""
+    word: str = ""
+    outcome: str = ""
+    archived: bool = False
+    issue: str = ""
+    sub_done: int = 0
+    sub_failed: int = 0
+    sub_total: int = 0
+
+
 class CardCounts(View):
     """How many cards not archived each board has, by state (`{board: {state: count}}`), and how many of them await the Director (`awaiting`, a board with none or paused
     absent): what the console's sidebar draws."""
