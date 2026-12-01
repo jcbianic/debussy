@@ -8,12 +8,13 @@ A decision is read and written in one transaction, under the ledger's lock. Noth
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
 from debussy.board import Boards
-from debussy.card import Cards
+from debussy.card import Arm, Cards, CardView, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import now
@@ -39,6 +40,7 @@ class Plan:
     ):
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
+        self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
 
     def issues(self, fresh: bool = False) -> PlanIssues:
         """The issues of every group of every board, read on GitHub through Card (`fresh`: asked anew; never otherwise), each once, those
@@ -83,6 +85,28 @@ class Plan:
                 seq=self._store.next_seq(),
             )  # fmt: skip
             return IntakeView.of(self._found(self._store.add(made)))
+
+    def arm(self, key: str, caller: Caller) -> CardView:
+        """A ready intake born as a card, by Card's common creation: `NewCard` for an idea, `Arm` for an issue. Once: an intake that has its
+        card is refused (ARMED), so is one not ready (NOT_READY). The intake then reads its card's state, which no change of the plan can
+        undo. One arming at a time, under a lock of its own (the ledger's is not held while Card reaches GitHub)."""
+        if self._cards is None:
+            raise not_found("NOT_FOUND", "pas de carte à armer")
+        with self._arming:
+            with self._lock:
+                i = self._found(m.number(key))
+            if i.card is not None:
+                raise refused("ARMED", f"{key} a déjà sa carte : #{i.card}")
+            if i.triage != "ready":
+                raise refused("NOT_READY", "seule une entrée prête s'arme")
+            if i.source == "idea":
+                born = NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type)
+            else:
+                born = Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type)
+            card = self._cards.create(born, caller)
+            with self._lock, self._store.transaction():
+                self._store.update(replace(self._found(i.id), card=card.id))
+            return card
 
     def sync(self) -> None:
         """The plan's file read into the ledger, as the boards' folder is: a valid file becomes the definition, a missing one gives the
