@@ -6990,7 +6990,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
   const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
   for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
-  const pages = ["/", `/boards/${garde}`, `/boards/${garde}/stats`, `/boards/${garde}/cards?state=delivered`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
+  const pages = ["/", `/boards/${garde}`, `/boards/${garde}?view=delivered`, `/boards/${garde}/stats`, `/boards/${garde}/cards?state=delivered`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
     `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/agents", `/agents/${verdi}`, `/agents/${autreVerdi}`,
     "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`, `/instance/boards/${garde}?vue=fichier`];
   for (const path of pages) {
