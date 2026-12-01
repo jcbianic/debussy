@@ -190,6 +190,15 @@ class TestStepView(View):
         return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy, report=s.report)
 
 
+class TargetView(View):
+    """One of a board's targets (`[targets]`, ADR 0078): the `measure` (`cost`, in dollars; `lead`, in seconds; `stay`, in seconds) it sets, `on`
+    the card type (cost, lead) or the state (stay) it is set on, and its `value`. Indicative: nothing is refused for it."""
+
+    measure: Literal["cost", "lead", "stay"]
+    on: str
+    value: float
+
+
 class ServerRunView(View):
     """The command a type's artifact of the form `server` launches without a recipe (ADR 0097, the former form), as the file writes it: `argv`, run without a shell in
     `cwd` of the work folder of `repository` (empty: the default one)."""
@@ -363,6 +372,9 @@ class BoardView(View):
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0099)
     watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
+    tests: list[TestStepView] = []  # the steps `debussy test` runs for its cards, in its file's order (`[[test]]`, ADR 0052)
+    targets: list[TargetView] = []  # its indicative figures: cost and lead by type, stay by state, in that order (`[targets]`, ADR 0078)
+    split_parent: str = ""  # the type a split gives its card (`[split] parent`, ADR 0069); empty: it keeps its own
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
@@ -407,7 +419,10 @@ class BoardView(View):
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
         place: tuple[str, int] = ("", 0),
+        groups: Sequence[d.IssueGroup] = (),
     ) -> BoardView:
+        """`groups`: its issue groups, which the ledger keeps whatever the file reads like; with no file to read, no repository is
+        known to them, so each names the one it was set with."""
         return cls(
             id=b.id,
             name=b.name,
@@ -418,6 +433,7 @@ class BoardView(View):
             start="",
             states=[],
             columns=[],
+            issues=[issue_group_view(g) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
@@ -474,6 +490,13 @@ class BoardView(View):
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
+            tests=[TestStepView.of(s) for s in x.tests],
+            targets=[
+                *(TargetView(measure="cost", on=on, value=v) for on, v in x.targets.cost),
+                *(TargetView(measure="lead", on=on, value=v) for on, v in x.targets.lead),
+                *(TargetView(measure="stay", on=on, value=v) for on, v in x.targets.stay),
+            ],
+            split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
             former=list(x.former),
@@ -719,7 +742,7 @@ class Workflow(View):
     types: list[WorkflowType]
 
     @classmethod
-    def of(cls, board: definition.Definition, text: str) -> Workflow:
+    def of(cls, board: definition.Definition, places: Mapping[str, int]) -> Workflow:
         x = board.cards
         ranks, edges = x.workflow()
         stage_of = {s: c.id for c in board.columns for s in c.states}
@@ -730,8 +753,6 @@ class Workflow(View):
             if a != b:
                 types = gathered.setdefault((a, b), [])
                 types.extend(t for t in e.types if t not in types)
-        lines = definition.state_lines(text)
-        found = lines if len(lines) == len(x.states) else [0] * len(x.states)
         return cls(
             states=[
                 WorkflowState(
@@ -741,7 +762,7 @@ class Workflow(View):
                     start=s.id == x.start,
                     end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
                     rank=ranks[s.id],
-                    line=found[i],
+                    line=places.get(f"states[{i}]", 0),
                     anywhere=s.sources is None,
                     needs=[x.describe(c) for c in s.when],
                     types=[t.id for t in x.types if x.on_path(t, s.id)],
@@ -765,6 +786,7 @@ class Checked(View):
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
     former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
+    places: dict[str, int] = {}  # the line (from 1) of each setting the text writes, by its place (`states[2].steward`): `grammar.places`
 
 
 class RoutineState(View):

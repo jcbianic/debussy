@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, tick, startEach } from "../../../../test/composable.ts";
 import { useBoardConfig } from "./useBoardConfig.ts";
 
 startEach(import.meta.url);
@@ -168,5 +168,112 @@ test("folding a zone lets go of what was selected inside it, a state or a link t
     assert.equal(result.selected.value === "", selected === "" || gone, selected);
     result.foldZone("one");
   }
+  await unmount();
+});
+
+const placed = (places: Record<string, number>) => ({ name: "b", start: "a", states: ["a"], workflow: { states: [], edges: [], types: [] }, places });
+
+test("places are those of the active definition, not of the draft: the draft's typing does not ask for them again", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", file("active"));
+  gateway.on("POST /api/boards/check", (req: { body: { text: string } }) => req.body.text === "active" ? placed({ "board.name": 2 }) : placed({ "board.name": 9 }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.deepEqual(result.places.value, { "board.name": 2 });
+  result.draft.value = "typed";
+  await tick(600);
+  assert.deepEqual(result.places.value, { "board.name": 2 });
+  await unmount();
+});
+
+test("places are read again when the active definition changes", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", (req: { body: { text: string } }) => placed({ [req.body.text]: 1 }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.deepEqual(result.places.value, { v1: 1 });
+  gateway.on("GET /api/boards/b1", board("v2"));
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.refresh();
+  await tick(0);
+  assert.deepEqual(result.places.value, { v2: 1 });
+  await unmount();
+});
+
+test("a link into the file exists only while the editor shows the active definition, and the file is the one adopted", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", file("active"));
+  gateway.on("POST /api/boards/check", placed({ board: 1 }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.equal(result.linked.value, true);
+  result.draft.value = "typed";
+  assert.equal(result.linked.value, false);
+  result.reset();
+  assert.equal(result.linked.value, true);
+  gateway.on("GET /api/boards/b1/file", { status: "changed", text: "other" });
+  await result.reread();
+  assert.equal(result.linked.value, false);
+  await unmount();
+});
+
+test("a refused check leaves no places and says why; no link", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", file("active"));
+  gateway.on("POST /api/boards/check", () => { throw gateway.failure(422, "board.name : manque"); });
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.equal(result.places.value, null);
+  assert.notEqual(result.placesProblem.value, "");
+  assert.equal(result.linked.value, false);
+  await unmount();
+});
+
+test("?vue=fichier is the file mode; any other value, or none, is the view", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  assert.equal(result.mode.value, "view");
+  nuxt.route.query = { vue: "fichier" };
+  assert.equal(result.mode.value, "file");
+  nuxt.route.query = { vue: "autre" };
+  assert.equal(result.mode.value, "view");
+  await unmount();
+});
+
+test("choosing a mode writes it in the address, keeping the rest of it; the view leaves none", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  nuxt.route.query = { x: "1" };
+  const { result, unmount } = await open();
+  await result.setMode("file");
+  assert.deepEqual(nuxt.route.query, { x: "1", vue: "fichier" });
+  await result.setMode("view");
+  assert.deepEqual(nuxt.route.query, { x: "1" });
+  await unmount();
+});
+
+test("revealing a line goes to the file mode, where the editor is, and sets the cursor", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  result.reveal(7);
+  assert.equal(result.cursor.value?.line, 7);
+  assert.equal(nuxt.route.query.vue, "fichier");
+  await unmount();
+});
+
+test("when its read is ready (the server's last word), the places are those of the definition and the draft is the file's: the client renders the same", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", placed({ "board.name": 3 }));
+  let atReady: { places: unknown; draft: string; dirty: boolean } | undefined;
+  const { unmount } = await mountComposable(() => {
+    const c = useBoardConfig(ref("b1"));
+    void c.ready.then(() => { atReady = { places: c.places.value, draft: c.draft.value, dirty: c.dirty.value }; });
+    return c;
+  });
+  assert.deepEqual(atReady, { places: { "board.name": 3 }, draft: "v1", dirty: false });
   await unmount();
 });

@@ -1,3 +1,5 @@
+import type { BoardMode } from "../utils/boardSettings";
+
 // A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
 // definition, the form of an issue group, and its acts (save the definition, speak to its steward, designate the path of its clone,
@@ -16,11 +18,30 @@ export function useBoardConfig(id: Ref<string>) {
   // An active definition that changes (an edit, the engine's pass adopting the file) changes what the file is beside it.
   watch(() => data.value?.definition, (now, before) => { if (before !== undefined && now !== before) void reread(); });
 
+  // The places of the active definition (never the draft's): what says which setting is written, and where, so that a link into the file
+  // only exists for what the file says. Asked of the brick once, on the server too, and again when the definition changes.
+  const definition = computed(() => data.value?.definition ?? null);
+  const tongue = useTongue();
+  const placed = useAsyncData(
+    () => `board-places-${id.value}`,   // not the definition's: it is not known yet when the server first asks, and the client's key must be the server's
+    async () => {
+      await detail.ready;   // the definition is read first, on the server as in the browser
+      if (definition.value === null) return { places: null, problem: "" };
+      try { return { places: (await api.check(definition.value)).places, problem: "" }; }
+      catch (e) { return { places: null, problem: errorText(e, tongue.value) }; }
+    },
+    { watch: [definition] },
+  );
+  const places = computed<Record<string, number> | null>(() => placed.data.value?.places ?? null);
+  const placesProblem = computed(() => placed.data.value?.problem ?? "");
+
   // The definition's draft: the text to edit, taken from the file; it follows the file read again while it is not edited.
   const source = computed(() => (data.value && file.value ? boardDraft(data.value.definition, file.value) : null));
   const draft = ref("");
   const dirty = computed(() => source.value !== null && draft.value !== source.value);
   watch(source, (now, before) => { if (now !== null) draft.value = boardNextDraft(draft.value, before ?? null, now); }, { immediate: true });
+  /** A link "in the file" may be shown: the editor holds the active definition itself, read, and the file is not one waiting to be adopted. */
+  const linked = computed(() => places.value !== null && draft.value === definition.value && file.value?.status !== "changed");
   const reset = () => { if (source.value !== null) draft.value = source.value; };
 
   // The draft's workflow, asked of the brick once the typing pauses; an answer that comes after a newer ask is dropped.
@@ -51,7 +72,16 @@ export function useBoardConfig(id: Ref<string>) {
   }, { immediate: true });   // the draft may already be there: the first read takes it from the file at once
   onScopeDispose(() => clearTimeout(timer));
   /** The editor's cursor goes to a line of the draft (`at` tells two asks for one line apart). */
-  const reveal = (line: number) => { if (line) cursor.value = { line, at: Date.now() }; };
+  const reveal = (line: number) => { if (line) { cursor.value = { line, at: Date.now() }; void setMode("file"); } };
+
+  // The page's two modes, in the address (`?vue=fichier`): the view by default, the file (its editor alone) when asked, and when a line is to be shown.
+  const route = useRoute();
+  const router = useRouter();
+  const mode = computed<BoardMode>(() => (route.query.vue === "fichier" ? "file" : "view"));
+  const setMode = async (to: BoardMode) => {
+    const { vue: _, ...rest } = route.query;
+    await router.replace({ query: to === "file" ? { ...rest, vue: "fichier" } : rest });
+  };
 
   const editing = useAct();
   const telling = useAct();
@@ -77,6 +107,7 @@ export function useBoardConfig(id: Ref<string>) {
   const removeGroup = (group: string) => grouping.run(async () => { await api.ungroup(id.value, group); await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
+  // The draft is taken from the file here too, for the server's watchers never run again: it renders as the client's first render does.
+  const ready = Promise.all([detail.ready, filed, placed]).then(() => { if (draft.value === "" && source.value !== null) draft.value = source.value; });
+  return { mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
 }

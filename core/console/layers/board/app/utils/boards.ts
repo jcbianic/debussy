@@ -61,17 +61,6 @@ export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> 
   name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
-/** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */
-export function boardRepositoryFacts(b: BoardView, { t }: Tongue): { label: string; value: string; mono: boolean }[] {
-  const all = b.repositories;
-  if (!all.length) return [{ label: t("board.repositoryFacts.label"), value: t("board.repositoryFacts.none"), mono: false }];
-  return all.map((r) => ({
-    label: all.length > 1 ? t("board.repositoryFacts.labelOf", { id: r.id }) : t("board.repositoryFacts.label"),
-    value: r.repository + (r.product ? t("board.repositoryFacts.product") : "") + (all.length > 1 && r.default ? t("board.repositoryFacts.default") : "") + (r.role ? ` — ${r.role}` : ""),
-    mono: true,
-  }));
-}
-
 /** The repository a board's cards move forward first (owner/name); empty when there is none. */
 export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 

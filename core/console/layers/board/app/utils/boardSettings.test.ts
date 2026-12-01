@@ -1,0 +1,225 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { BoardFile } from "./boards.ts";
+import { boardFamilyOf, boardHealth, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally } from "./boardSettings.ts";
+
+const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
+const board = (more = {}) => ({ problem: "", migration: "", former: [], ...more });
+const health = (f: BoardFile | null, more = {}, dirty = false, refused = "") => boardHealth({ file: f, board: board(more), dirty, refused });
+
+test("a file that reads and a definition alike are healthy, with nothing to say", () => {
+  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", refused: "", draft: false, migration: "", former: [] });
+});
+
+test("a file read but not adopted yet, or missing, asks for attention; an invalid one is bad, and says why", () => {
+  assert.equal(health(file("changed")).tone, "warn");
+  assert.equal(health(file("missing")).tone, "warn");
+  const bad = health(file("invalid", "states[1].from : inconnu"));
+  assert.equal(bad.tone, "bad");
+  assert.equal(bad.status, "invalid");
+  assert.equal(bad.problem, "states[1].from : inconnu");
+});
+
+test("an active definition that no longer reads is bad, whatever the file says", () => {
+  const h = health(file("same"), { problem: "decisions : se déclare dans un type de carte" });
+  assert.equal(h.tone, "bad");
+  assert.equal(h.problem, "decisions : se déclare dans un type de carte");
+});
+
+test("a draft waiting for a save warns, the view still showing the active definition", () => {
+  const h = health(file("same"), {}, true);
+  assert.equal(h.tone, "warn");
+  assert.equal(h.draft, true);
+});
+
+test("a migration or a former form warns and is carried to the banner", () => {
+  const former = [{ place: "types[0].legacy", now: "handler" }];
+  const h = health(file("same"), { migration: "[[repositories]]", former });
+  assert.equal(h.tone, "warn");
+  assert.equal(h.migration, "[[repositories]]");
+  assert.deepEqual(h.former, former);
+});
+
+test("an active definition whose check was refused warns and says why; an unreadable one has no check to refuse", () => {
+  const h = health(file("same"), {}, false, "agent : « zz » n'est plus déclaré");
+  assert.equal(h.tone, "warn");
+  assert.equal(h.refused, "agent : « zz » n'est plus déclaré");
+  const bad = health(file("same"), { problem: "x" }, false, "x");
+  assert.equal(bad.tone, "bad");
+  assert.equal(bad.refused, "");
+  assert.equal(health(file("same")).refused, "");
+});
+
+test("a file not read yet is not an alarm", () => {
+  assert.equal(health(null).tone, "ok");
+});
+
+// The families of the page: one per table of the file, and the two read across (the posts held, the groups of issues).
+const detail = (more = {}, board = {}) => ({
+  board: { post: false, problem: "", migration: "", former: [], states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
+  clones: [],
+  ...more,
+}) as unknown as Parameters<typeof boardSettings>[0];
+const fam = (list: ReturnType<typeof boardSettings>, id: string) => list.find((f) => f.id === id)!;
+
+test("the family of a place is read in one function, whatever the form of the place", () => {
+  const of = boardFamilyOf;
+  assert.equal(of("board"), "board");
+  assert.equal(of("board.name"), "board");
+  assert.equal(of("states[2]"), "states");
+  assert.equal(of("states[2].sort.by"), "states");
+  assert.equal(of("types[0].artifacts[1]"), "types");
+  assert.equal(of("types[0].legacy"), "types");
+  assert.equal(of("routines[0].when"), "routines");
+  assert.equal(of("presets[1].states.build"), "presets");
+  assert.equal(of("targets.stay.landing"), "targets");
+  assert.equal(of("test[0]"), "test");
+  assert.equal(of("watch.pool"), "watch");
+  assert.equal(of("split.parent"), "split");
+  assert.equal(of("nothing.here"), null);
+});
+
+test("the line of a setting is the one of its place, 0 when the file does not declare it", () => {
+  assert.equal(boardLine({ "watch.pool": 12 }, "watch.pool"), 12);
+  assert.equal(boardLine({ "watch.pool": 12 }, "watch.tries"), 0);
+  assert.equal(boardLine(null, "watch.pool"), 0);
+});
+
+test("the families come in the order of the file, then the two read across", () => {
+  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "activity", "watch", "split", "targets", "routines", "presets", "test", "posts", "groups"]);
+});
+
+test("a table with a place is set, with its entries counted from the places; the others are by default", () => {
+  const list = boardSettings(detail(), { board: 1, "board.name": 2, "states[0]": 4, "states[1]": 8, "test[0]": 20, "test[1]": 25, "watch": 30, "watch.pool": 31 }, [], []);
+  assert.deepEqual([fam(list, "states").status, fam(list, "states").count, fam(list, "states").entries, fam(list, "states").line], ["set", 2, [4, 8], 4]);
+  assert.deepEqual([fam(list, "test").status, fam(list, "test").count, fam(list, "test").entries], ["set", 2, [20, 25]]);
+  assert.deepEqual([fam(list, "watch").status, fam(list, "watch").count, fam(list, "watch").line], ["set", 1, 30]);
+  assert.deepEqual([fam(list, "targets").status, fam(list, "targets").count, fam(list, "targets").line], ["default", 0, 0]);
+});
+
+test("a migration, a former form, an absent clone or a held routine is a warning on its family", () => {
+  const former = [{ place: "types[0].legacy", now: "handler" }];
+  const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { migration: "[[repositories]]", former }), { "types[0]": 3, "repositories[0]": 9 }, [], [{ held: "paused" }] as never);
+  assert.equal(fam(list, "types").status, "warn");
+  assert.deepEqual(fam(list, "types").alerts.map((a) => a.kind), ["former"]);
+  assert.equal(fam(list, "repositories").status, "warn");
+  assert.deepEqual(fam(list, "repositories").alerts.map((a) => a.kind), ["migration", "clone"]);
+  assert.equal(fam(list, "routines").status, "warn");
+  assert.equal(fam(list, "states").status, "default");
+});
+
+test("a routine that only waits or runs is not held back", () => {
+  const list = boardSettings(detail(), { "routines[0]": 3 }, [], [{ held: "waiting" }, { held: "running" }] as never);
+  assert.equal(fam(list, "routines").status, "set");
+});
+
+test("the posts are set when someone holds one, the groups when there is one", () => {
+  const some = boardSettings(detail({}, { issues: [{}] }), {}, [{ posts: ["handler"] }] as never, []);
+  assert.deepEqual([fam(some, "posts").status, fam(some, "posts").count, fam(some, "groups").status, fam(some, "groups").count], ["set", 1, "set", 1]);
+  const none = boardSettings(detail(), {}, [{ posts: [] }] as never, []);
+  assert.deepEqual([fam(none, "posts").status, fam(none, "groups").status], ["default", "default"]);
+});
+
+test("a definition that does not read marks bad the one family its problem names, leaves the others unchecked, and the two read across alone", () => {
+  const list = boardSettings(detail({}, { problem: "decisions : se déclare dans un type de carte" }), null, [], []);
+  assert.equal(fam(list, "types").status, "bad");
+  assert.ok(list.filter((f) => f.id !== "posts" && f.id !== "groups" && f.id !== "types" && f.id !== "board").every((f) => f.status === "unchecked"));
+  assert.equal(fam(list, "groups").status, "default");
+});
+
+test("a problem that names a place is its family's (`types[1].states[2]`, `watch.pool`); one that names none leaves every family unchecked", () => {
+  assert.equal(fam(boardSettings(detail({}, { problem: "types[1].states[2] : « qa » inconnu" }), null, [], []), "types").status, "bad");
+  assert.equal(fam(boardSettings(detail({}, { problem: "watch.pool : 0" }), null, [], []), "watch").status, "bad");
+  const none = boardSettings(detail({}, { problem: "le fichier est vide" }), null, [], []);
+  assert.ok(none.filter((f) => f.id !== "posts" && f.id !== "groups" && f.id !== "board").every((f) => f.status === "unchecked"));
+});
+
+test("a post's board shows its identity alone: no other family, whatever its file says", () => {
+  const list = boardSettings(detail({}, { post: true, issues: [{}] }), {}, [{ posts: ["handler"] }] as never, []);
+  assert.deepEqual(list.map((f) => [f.id, f.status]), [["board", "set"]]);
+});
+
+test("an unreadable definition keeps what the ledger knows: its groups are counted and set", () => {
+  const list = boardSettings(detail({}, { problem: "x", issues: [{}, {}] }), null, [], []);
+  assert.deepEqual([fam(list, "groups").status, fam(list, "groups").count], ["set", 2]);
+});
+
+test("a definition that reads but whose check was refused keeps its values and wears no pastille of set or default", () => {
+  const list = boardSettings(detail({}, { states: [{}, {}], routines: [{}], issues: [{}] }), null, [], []);
+  assert.deepEqual([fam(list, "states").status, fam(list, "states").count], ["unchecked", 2]);
+  assert.deepEqual([fam(list, "watch").status, fam(list, "targets").status], ["unchecked", "unchecked"]);
+  assert.equal(fam(list, "groups").status, "set");   // this machine's, not the file's
+});
+
+test("without places, a list is counted from the view", () => {
+  const list = boardSettings(detail({}, { states: [{}, {}], routines: [{}] }), null, [], []);
+  assert.deepEqual([fam(list, "states").count, fam(list, "routines").count], [2, 1]);
+});
+
+test("without places, the families the view carries as a table or a value are counted from it too: tests, targets, the split, the activity", () => {
+  const list = boardSettings(detail({}, { tests: [{}, {}], targets: [{}], split_parent: "epic", watch: { pool: 5, stalled: 30, steward: { agent_name: "m" } } }), null, [], []);
+  assert.deepEqual(["test", "targets", "split", "activity", "watch"].map((id) => fam(list, id).count), [2, 1, 1, 1, 1]);
+  assert.deepEqual(["test", "targets", "split"].map((id) => fam(boardSettings(detail(), null, [], []), id).count), [0, 0, 0]);
+});
+
+// What a tile says at a glance: a figure with its unit, and short facts; never the bare count of tables (« Identité 1 »).
+const says = (f: { facts: { key: string; n?: number }[] }) => f.facts.map((x) => [x.key.replace("board.settings.facts.", ""), x.n]);
+const figure = (f: { figure: { value: string | number; unit?: { key: string; n?: number } } }) => [f.figure.value, f.figure.unit?.key.replace("board.settings.figure.", ""), f.figure.unit?.n];
+
+test("a tile's figure is what the family measures, not the number of its tables: the states counted, the delay before a card is late, the minutes before an alert", () => {
+  const states = [{ start: true }, { end: "success", steward: { agent: "a" }, when: "artifact x" }, { end: "failure", steward: { agent: "b" }, when: "decision y" }, {}];
+  const list = boardSettings(detail({}, { states, activity: { first: "awaits", late: 60 }, watch: { pool: 5, stalled: 30, steward: { agent_name: "milhaud" } }, targets: [{}, {}, {}], tests: [{}, {}] }), { board: 1, "states[0]": 4, "activity.late": 9, watch: 12, "targets": 14, "test[0]": 20 }, [], []);
+  assert.deepEqual(figure(fam(list, "states")), [4, "states", 4]);
+  assert.deepEqual(figure(fam(list, "activity")), [60, "late", undefined]);
+  assert.deepEqual(figure(fam(list, "watch")), ["30m", "alert", undefined]);
+  assert.deepEqual(figure(fam(list, "targets")), [3, "targets", 3]);
+  assert.deepEqual(figure(fam(list, "test")), [2, "test", 2]);
+  assert.deepEqual(says(fam(list, "states")), [["start", 1], ["ends", 2], ["conditions", 2], ["stewards", 2]]);
+});
+
+test("a family the file does not declare has a dash for a figure, and no fact", () => {
+  const list = boardSettings(detail(), { board: 1 }, [], []);
+  assert.deepEqual(figure(fam(list, "targets")), ["—", undefined, undefined]);
+  assert.deepEqual(figure(fam(list, "activity")), ["—", undefined, undefined]);
+  assert.deepEqual(fam(list, "split").facts, []);
+});
+
+test("a family that is not checked has a dash for a figure too", () => {
+  const list = boardSettings(detail({}, { problem: "decisions : x", states: [{}, {}] }), null, [], []);
+  assert.deepEqual(figure(fam(list, "states")), ["—", undefined, undefined]);
+});
+
+test("the types' facts count their artifacts, their decisions and their journal kinds", () => {
+  const types = [{ artifacts: [{}, {}], decisions: [{}], journal: [] }, { artifacts: [{}], decisions: [], journal: [{}] }];
+  const list = boardSettings(detail({}, { types }), { "types[0]": 3, "types[1]": 9 }, [], []);
+  assert.deepEqual(figure(fam(list, "types")), [2, "types", 2]);
+  assert.deepEqual(says(fam(list, "types")), [["artifacts", 3], ["decisions", 1], ["journal", 1]]);
+});
+
+test("the tally counts the families of the file alone: those set, those by default, those to look at", () => {
+  const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: ["handler"] }] as never, []);
+  assert.deepEqual(boardTally(list), { families: 13, set: 4, default: 9 });   // board, repositories (warn: it is set), states, targets; the groups and the posts are not the file's
+});
+
+test("the alerts of every family are listed in the order of the families, each with its family and its status", () => {
+  const former = [{ place: "types[0].legacy", now: "handler" }];
+  const list = boardSettings(detail({ clones: [{ repository: "docs", path: "/x", present: false, designated: false }] }, { former }), { "types[0]": 3, "repositories[0]": 9 }, [], []);
+  assert.deepEqual(boardAlerts(list), [{ family: "repositories", status: "warn", kind: "clone", place: "docs" }, { family: "types", status: "warn", kind: "former", place: "types[0].legacy" }]);
+  assert.deepEqual(boardAlerts(boardSettings(detail(), {}, [], [])), []);
+});
+
+// The dock: shown once the heading of the detail has scrolled under the line, its current chip the last section whose top has passed the line.
+const tops = [{ id: "board", top: -300 }, { id: "repositories", top: -40 }, { id: "recipes", top: 90 }, { id: "states", top: 400 }];
+
+test("the dock stays hidden while the detail's heading is still below the line, and shows once it has passed", () => {
+  assert.deepEqual(boardDockAt(300, tops, 110), { shown: false, current: "recipes" });
+  assert.equal(boardDockAt(110, tops, 110).shown, false);
+  assert.equal(boardDockAt(109, tops, 110).shown, true);
+});
+
+test("the current chip is the last section whose top is at or above the line, none before the first", () => {
+  assert.equal(boardDockAt(0, tops, 110).current, "recipes");
+  assert.equal(boardDockAt(0, tops, 400).current, "states");
+  assert.equal(boardDockAt(0, tops, -500).current, "");
+  assert.equal(boardDockAt(0, [], 110).current, "");
+});

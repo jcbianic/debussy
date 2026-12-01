@@ -177,10 +177,10 @@
       "see": "See the definition",
       "late": "Delay",
       "lateText": "after {n} min waiting for the Director",
-      "posts": "Posts",
-      "recipes": "Recipes",
       "clone": "Clone",
-      "cloneSee": "See the clone"
+      "cloneSee": "See the clone",
+      "posts": "Posts",
+      "file": "File"
     },
     "peek": {
       "awaits": "A conversation waits for you",
@@ -510,19 +510,14 @@
       "briefHelp": "its path among the board's states, when to choose it; the board's Steward writes it in its file"
     },
     "repository": {
-      "title": "Repository",
-      "cloneOf": "Clone {repository}",
-      "clone": "Clone",
-      "migration": "Its file still says {key} in {table}: to migrate. Write this instead:",
       "designate": "Designate a path",
       "designateHelp": "absolute; empty: in the instance's runtime",
       "pathPlaceholder": "/path/to/the/clone",
-      "designateButton": "Designate"
+      "designateButton": "Designate",
+      "designateOne": "Designate another path",
+      "designateOther": "Designate another path ({repository})"
     },
     "repositoryFacts": {
-      "label": "Repository",
-      "labelOf": "Repository {id}",
-      "none": "none: neither its file nor the instance names one",
       "product": " (the instance's Product)",
       "default": " (default)"
     },
@@ -561,7 +556,8 @@
       "milestoneLabel": "Milestone",
       "statusPlaceholder": "status: Todo, In progress…",
       "statusLabel": "Status on the project",
-      "set": "Set"
+      "set": "Set",
+      "add": "Add a group"
     },
     "issue": {
       "states": {
@@ -796,7 +792,7 @@
       "nobody": "Nobody to talk to: it is not born yet."
     },
     "definition": {
-      "grammar": "[board]                       name (requis), description\n                              icon = \"…\", color = \"…\"   (its look, among those Debussy knows)\n                              self = true   (the instance's board, the one that carries its repository; one at most)\n                              steward = \"…\"   (the Board Steward's post; without: board-steward, the core's; false: none; the former key master is still read for one version)\n                              recruits = [\"…\"]   (the team's agents that hold no post; the holders are part of it without being listed)\n                              model = \"poste\"   (takes the core's model; the file then says only name, description, icon, color)\n[[repositories]]              id (one word), repository = \"owner/name\", role, default = true   (one default only; without: the Product)\n[[recipes]]                   id (one word), label, run = \"…\" (without a shell; {port} for a server), cwd, repository, skill, ready = \"3m\" (1m to 30m: a server's time to answer)   (the commands the board names once; an artifact type cites one: form = \"server\", recipe = \"…\")\n[[states]]                    id (one word), label, start = true, from = [\"…\"]   (without from: from anywhere)\n                              when = {'{'} artifact = \"…\" {'}'} or {'{'} decision = \"…\" {'}'}   (a list: all of them)\n                              end = \"success\" or \"failure\"   (an end state: a card has ended there, and how)\n                              fold = true   (its cards are shown folded on one line by default)\n                              sort = {'{'} by = \"entered\" {'}'} or {'{'} activity = [\"asks\", \"awaits\", \"running\", \"idle\"] {'}'}   (the order of its cards; without: the highest first)\n                              demandable = [\"…\"]   (the artifact types the Director may ask for to enter it)\n                              sort = {'{'} activity = [\"asks\", …], by = \"newest\" or \"entered\" {'}'}   (the order of its cards on the board's page: the activity words that go first, then the sort within a group)\n                              steward = \"…\"   (the Stage Steward's post, told of every card that enters; the former key master is still read for one version)\n                              steward_after = \"7d\"   (with steward: told only after this stay, 1m to 7d)\n                              steward_relieve_after = 5   (with steward: its steward is relieved after that many cards entered the state, at rest, or at its context threshold if that comes first; without: the threshold alone)\n[[columns]]                   id, label, states = [\"…\"]   (without: one column per state)\n[[types]]                     id, label, states = [\"…\"]   (the card types and their path; without a type: no card)\n                              from = {'{'} état = [\"…\"] {'}'}   (replaces the board's, for its cards)\n                              handler = \"…\"        (the Handler's post of its cards; the former key orchestrator is still read for one version; its long form: {'{'} agents = \"…\", brief = \"…\", threshold = 60 {'}'} : the brief is the work to do at this post)\n[[types.artifacts]]           id, label, group, form = \"questionnaire\"   (the artifact types of its cards, by category)\n                              description = \"…\"   (what it must hold, 600 characters at most)\n                              interactive = \"optional\"   (never, optional or always: its deposit holds the verdict until the answer)\n                              skill = \"demo\"   (the recipe: the skill of the agent that knows how to produce and deposit this artifact)\n                              axes = {'{'} device = [\"…\"] {'}'}, default = {'{'} device = \"…\" {'}'}   (with form = \"captures\": the axes of a capture, and the reference config)\n                              optional = true   (optional: the card shows it only after its first deposit; nothing can require it)\n[[types.decisions]]           id, label, on = [\"…\"], by = \"director\", options = [{'{'} id, label, green, note {'}'}]\n[[types.journal]]             id, label, by = \"director\" or \"session\", answers = \"…\"   (the kind it answers: a line of that kind waits for its answer)\n[activity]                    first = \"awaits\" or \"failed\", late = 60   (who goes first; the Director's wait counted late, in minutes)\n[watch]                       steward = \"…\", stalled = \"30m\" (1m to 7d), silent = \"45m\" (optional), pool = 5 (1 to 20)   (the task stewards: told of a card whose handler\n                              has stopped without a word for more than stalled, or works without writing to the journal for more than silent; each keeps pool cards at most; steward: the Task Steward's post)\n[split]                       parent = \"…\"   (the type of parent cards: a card that is split takes it, if its state is on its path; without [split], it keeps its type)\n[targets]                     cost = {'{'} m = 8 {'}'}, lead = {'{'} m = \"2d\" {'}'}, stay = {'{'} landing = \"15m\" {'}'}   (indicative targets, nothing is refused: the cost in dollars and the delivery lead time\n                              (1m to 90d) per card type, the stay in a state (1m to 7d, never an end state) per state; a card that goes over them is reported to the board's steward)\n[targets.usual]               coverage = {'{'} side = \"low\", low = 80 {'}'}   (the figures the board tracks, one per name: cost, lead, stay, lines, concentration, hotspots, coverage, tests, complexity, debts, structure; side = \"high\", \"low\" or \"both\" is required; low and high, optional targets on that side, low < high, in the figure's unit: coverage of the patch in %, 80 and not 0.8; cost, lead and stay take none here, theirs stay in [targets]; no message to the steward)\n[[routines]]                  id, label, every = \"30m\" (1m to 7d), type, title, brief   (a card the board opens by itself, at a regular interval)\n[routines.when]               quota = \"ok\" or \"warn\" (the quota at worst), places = 1   (conditions, all required; without: always)\n[[presets]]                   id, label, capacity   (a named setting of the board's pace, applied at once)\n[presets.states]              build = 1, …   (a state's capacity; 0 lifts it; the other states stay as they are)\n[presets.paused]              states = [\"…\"]   (the paused states; the others resume)\n[[test]]                      id, run, cwd, heavy = true, report = \"…\"   (the steps of `debussy test`, in order; run without a shell; heavy: through the queue;\n                              report: the file of named numbers the step writes for the measure, its failure fails nothing)\n\nA post takes an agent (\"ravel\"), a list ([\"ravel\", \"satie\"]: equal shares) or weights ({'{'} ravel = 2, satie = 1 {'}'}),\neach assignment it gives draws its agent at random, by the weights.\nA condition concerns only the cards whose type declares what it reads. A card goes\nonly along its type's path; off its path, it can go anywhere on it.",
+      "grammar": "[board]                       name (requis), description\n                              icon = \"…\", color = \"…\"   (its look, among those Debussy knows)\n                              self = true   (the instance's board, the one that carries its repository; one at most)\n                              steward = \"…\"   (the Board Steward's post; without: board-steward, the core's; false: none; the former key master is still read for one version)\n                              recruits = [\"…\"]   (the team's agents that hold no post; the holders are part of it without being listed)\n                              model = \"poste\"   (takes the core's model; the file then says only name, description, icon, color)\n[[repositories]]              id (one word), repository = \"owner/name\", role, default = true   (one default only; without: the Product)\n[[recipes]]                   id (one word), label, run = \"…\" (without a shell; {port} for a server), cwd, repository, skill, ready = \"3m\" (1m to 30m: a server's time to answer)   (the commands the board names once; an artifact type cites one: form = \"server\", recipe = \"…\")\n[[states]]                    id (one word), label, start = true, from = [\"…\"]   (without from: from anywhere)\n                              when = {'{'} artifact = \"…\" {'}'} or {'{'} decision = \"…\" {'}'}   (a list: all of them)\n                              end = \"success\" or \"failure\"   (an end state: a card has ended there, and how)\n                              fold = true   (its cards are shown folded on one line by default)\n                              demandable = [\"…\"]   (the artifact types the Director may ask for to enter it)\n                              sort = {'{'} activity = [\"asks\", …], by = \"newest\" or \"entered\" {'}'}   (the order of its cards on the board's page: the activity words that go first, then the sort within a group)\n                              steward = \"…\"   (the Stage Steward's post, told of every card that enters; the former key master is still read for one version)\n                              steward_after = \"7d\"   (with steward: told only after this stay, 1m to 7d)\n                              steward_relieve_after = 5   (with steward: its steward is relieved after that many cards entered the state, at rest, or at its context threshold if that comes first; without: the threshold alone)\n[[columns]]                   id, label, states = [\"…\"], drain = true   (its header says how long it would take to empty it; without: one column per state)\n[[types]]                     id, label, states = [\"…\"]   (the card types and their path; without a type: no card)\n                              from = {'{'} état = [\"…\"] {'}'}   (replaces the board's, for its cards)\n                              handler = \"…\"        (the Handler's post of its cards; the former key orchestrator is still read for one version; its long form: {'{'} agents = \"…\", brief = \"…\", threshold = 60 {'}'} : the brief is the work to do at this post)\n[[types.artifacts]]           id, label, group, form = \"questionnaire\", recipe = \"…\"   (the artifact types of its cards, by category)\n                              description = \"…\"   (what it must hold, 600 characters at most)\n                              interactive = \"optional\"   (never, optional or always: its deposit holds the verdict until the answer)\n                              skill = \"demo\"   (the recipe: the skill of the agent that knows how to produce and deposit this artifact)\n                              axes = {'{'} device = [\"…\"] {'}'}, default = {'{'} device = \"…\" {'}'}   (with form = \"captures\": the axes of a capture, and the reference config)\n                              optional = true   (optional: the card shows it only after its first deposit; nothing can require it)\n[[types.decisions]]           id, label, on = [\"…\"], by = \"director\", options = [{'{'} id, label, green, note {'}'}]\n[[types.journal]]             id, label, by = \"director\" or \"session\", answers = \"…\"   (the kind it answers: a line of that kind waits for its answer)\n[activity]                    first = \"awaits\" or \"failed\", late = 60   (who goes first; the Director's wait counted late, in minutes)\n[watch]                       steward = \"…\", stalled = \"30m\" (1m to 7d), silent = \"45m\" (optional), pool = 5 (1 to 20), tries = 2 (1 to 5)   (the task stewards: told of a card whose handler\n                              has stopped without a word for more than stalled, or works without writing to the journal for more than silent; each keeps pool cards at most; steward: the Task Steward's post)\n[split]                       parent = \"…\"   (the type of parent cards: a card that is split takes it, if its state is on its path; without [split], it keeps its type)\n[targets]                     cost = {'{'} m = 8 {'}'}, lead = {'{'} m = \"2d\" {'}'}, stay = {'{'} landing = \"15m\" {'}'}   (indicative targets, nothing is refused: the cost in dollars and the delivery lead time\n                              (1m to 90d) per card type, the stay in a state (1m to 7d, never an end state) per state; a card that goes over them is reported to the board's steward)\n[targets.usual]               coverage = {'{'} side = \"low\", low = 80 {'}'}   (the figures the board tracks, one per name: cost, lead, stay, lines, concentration, hotspots, coverage, tests, complexity, debts, structure; side = \"high\", \"low\" or \"both\" is required; low and high, optional targets on that side, low < high, in the figure's unit: coverage of the patch in %, 80 and not 0.8; cost, lead and stay take none here, theirs stay in [targets]; no message to the steward)\n[[routines]]                  id, label, every = \"30m\" (1m to 7d), type, title, brief   (a card the board opens by itself, at a regular interval)\n[routines.when]               quota = \"ok\" or \"warn\" (the quota at worst), places = 1   (conditions, all required; without: always)\n[[presets]]                   id, label, capacity   (a named setting of the board's pace, applied at once)\n[presets.states]              build = 1, …   (a state's capacity; 0 lifts it; the other states stay as they are)\n[presets.paused]              states = [\"…\"]   (the paused states; the others resume)\n[[test]]                      id, run, cwd, heavy = true, report = \"…\"   (the steps of `debussy test`, in order; run without a shell; heavy: through the queue;\n                              report: the file of named numbers the step writes for the measure, its failure fails nothing)\n\nA post takes an agent (\"ravel\"), a list ([\"ravel\", \"satie\"]: equal shares) or weights ({'{'} ravel = 2, satie = 1 {'}'}),\neach assignment it gives draws its agent at random, by the weights.\nA condition concerns only the cards whose type declares what it reads. A card goes\nonly along its type's path; off its path, it can go anywhere on it.",
       "label": "Board definition (TOML)",
       "save": "Save",
       "reset": "Back to the file",
@@ -810,8 +806,7 @@
       "fileChanged": "changed",
       "fileMissing": "missing",
       "reread": "Read the file again",
-      "cards": "Its cards",
-      "workflow": "Workflow"
+      "cards": "Its cards"
     },
     "awaiting": {
       "label": "{n} card waits for you | {n} cards wait for you",
@@ -910,11 +905,7 @@
       "older": "{n} older relief | {n} older reliefs",
       "out": "{n} relief outside the window of the last 20 cards | {n} reliefs outside the window of the last 20 cards"
     },
-    "recipes": {
-      "cwd": "in {cwd}",
-      "ready": "ready within {n} s",
-      "citedBy": "cited by {by}"
-    },
+    "recipes": {},
     "evolutions": {
       "label": "Evolutions asked from this board",
       "title": "Evolutions",
@@ -928,6 +919,307 @@
       "back": "Back to the conversations",
       "requestEmpty": "Your message opens a card on the instance's own board. Its handler answers you in this panel.",
       "reading": "The conversation is being read."
+    },
+    "settings": {
+      "minutes": "{n} min",
+      "activity": {
+        "first": "Comes first",
+        "late": "Late card",
+        "never": "never",
+        "words": {
+          "awaits": "the card that awaits the Director",
+          "failed": "the card whose handler failed"
+        }
+      },
+      "watch": {
+        "steward": "Task Steward post",
+        "stalled": "Card stood still for",
+        "pool": "Cards kept per post",
+        "tries": "Tries before warning the Director"
+      },
+      "routines": {
+        "every": "Every",
+        "type": "Card type",
+        "firstType": "the board's first type",
+        "noCondition": "no condition",
+        "title": "Title",
+        "brief": "Brief",
+        "quota": "Quota condition",
+        "places": "Places condition",
+        "switch": "Switch",
+        "on": "on",
+        "off": "off on this machine",
+        "setOnBoard": "switched off on the board's page"
+      },
+      "mode": {
+        "label": "Page mode",
+        "view": "View",
+        "file": "File"
+      },
+      "health": {
+        "same": "The file reads: the active definition is its own.",
+        "changed": "The file was edited by hand: the engine's next pass adopts it.",
+        "invalid": "The file does not read: the board stays on its last valid definition.",
+        "missing": "The file is missing: the board keeps its last definition.",
+        "since": "Active definition of {when}",
+        "draft": "Draft not saved: the view shows the active definition, not the draft.",
+        "migration": "The file still says [board] repository: write it as [[repositories]].",
+        "formerNow": "former form, to write: {now}",
+        "formerRemove": "former form, to remove",
+        "tally": "{families} families · {set} set · {default} by default",
+        "nolinkUnreadable": "No link into the file: its definition does not read.",
+        "nolinkRefused": "The active definition's check is refused ({reason}): no link into the file, the values are the view's.",
+        "goto": "Go to the section"
+      },
+      "family": {
+        "board": "Identity",
+        "repositories": "Repositories",
+        "recipes": "Recipes",
+        "states": "States",
+        "columns": "Columns",
+        "types": "Card types",
+        "activity": "Activity",
+        "watch": "Watch",
+        "split": "Split",
+        "targets": "Targets",
+        "routines": "Routines",
+        "presets": "Presets",
+        "test": "Tests",
+        "posts": "Posts",
+        "groups": "Issue groups"
+      },
+      "none": {
+        "board": "The board's name is the only required key.",
+        "repositories": "The instance's Product repository, alone.",
+        "recipes": "No recipe: no artifact type cites one.",
+        "states": "A board declares at least one state.",
+        "columns": "One column per state.",
+        "types": "No type: the board takes no card.",
+        "activity": "The engine's default activity weighting.",
+        "watch": "No watch: nobody is told of a card that stopped.",
+        "split": "No parent type: a card that is split does not become one.",
+        "targets": "No target: nothing is expected of stays, cost or lead time.",
+        "routines": "No routine: the board opens no card by itself.",
+        "presets": "No preset: the pace is set by hand, on the board's page.",
+        "test": "No step declared: in a Debussy repository, `debussy test` runs Debussy's own steps; elsewhere, nothing.",
+        "posts": "No post is held.",
+        "groups": "No issue group: no card is armed from an issue."
+      },
+      "status": {
+        "set": "set",
+        "default": "default",
+        "warn": "to watch",
+        "bad": "in error",
+        "unchecked": "unchecked"
+      },
+      "toc": {
+        "label": "Settings contents"
+      },
+      "grid": {
+        "label": "The families of settings",
+        "file": "The file",
+        "fileNote": "in the order of its grammar",
+        "elsewhere": "Elsewhere",
+        "elsewhereNote": "read across · this machine",
+        "elsewhereLabel": "What the board reads elsewhere than in its file"
+      },
+      "undeclared": "not declared",
+      "unchecked": "the file cannot be read",
+      "line": "line {line}",
+      "tile": {
+        "label": "{family}: {figure}, {status}"
+      },
+      "source": {
+        "machine": "this machine",
+        "instance": "instance"
+      },
+      "byDefault": "by default",
+      "setOnBoard": "set on the board's page",
+      "identity": {
+        "name": "Name",
+        "description": "Description",
+        "icon": "Icon",
+        "color": "Colour",
+        "self": "Instance board",
+        "model": "Model",
+        "steward": "Board Steward",
+        "recruits": "Team",
+        "group": "Group",
+        "none": "none",
+        "yes": "yes",
+        "no": "no",
+        "own": "its own definition",
+        "noSteward": "none (steward = false)",
+        "bounded": "bounded: {n} agents",
+        "unbounded": "not bounded",
+        "descriptionDefault": "no description",
+        "iconDefault": "the engine's icon",
+        "colorDefault": "no colour",
+        "selfDefault": "not the instance's board",
+        "modelDefault": "the board declares its own definition",
+        "stewardDefault": "the engine's Board Steward",
+        "recruitsDefault": "the whole instance's team"
+      },
+      "posts": {
+        "board": "Board Steward",
+        "stage": "Stage Steward {name}",
+        "task": "Task Steward",
+        "handler": "Handler {name}",
+        "team": "The team"
+      },
+      "states": {
+        "label": "The board's states",
+        "id": "State",
+        "from": "From",
+        "when": "Entry",
+        "demandable": "may be asked for:",
+        "steward": "Stage Steward",
+        "line": "Line",
+        "start": "start",
+        "anywhere": "from anywhere",
+        "cards": "Cards",
+        "endSuccess": "end: success",
+        "endFailure": "end: failure",
+        "folded": "folded"
+      },
+      "columns": {
+        "label": "The board's columns",
+        "id": "Column",
+        "name": "Label",
+        "states": "States",
+        "drain": "Drain"
+      },
+      "pace": {
+        "capacity": "Board capacity",
+        "noLimit": "no limit",
+        "cards": "{n} cards at a time",
+        "paused": "Board pause",
+        "pausedOn": "paused",
+        "pausedOff": "not paused",
+        "preset": "Preset applied",
+        "noPreset": "none",
+        "modified": "modified since",
+        "presetId": "Preset",
+        "presetLabel": "Label"
+      },
+      "repositories": {
+        "role": "Role",
+        "label": "The board's repositories",
+        "col": "Repository",
+        "cloneCol": "Clone on this machine",
+        "line": "Line",
+        "present": "present",
+        "absent": "missing"
+      },
+      "recipes": {
+        "id": "Id",
+        "label": "Label",
+        "run": "Command",
+        "cwd": "Folder",
+        "repository": "Repository",
+        "ready": "Start-up delay",
+        "skill": "Skill",
+        "citedBy": "Cited by",
+        "cwdDefault": "the root of the repository",
+        "repositoryDefault": "the board's default repository",
+        "readyDefault": "the Chantier's delay",
+        "skillDefault": "no skill",
+        "seconds": "{n} s"
+      },
+      "figure": {
+        "self": "the instance's board",
+        "repositories": "repository | repositories",
+        "recipes": "recipe | recipes",
+        "states": "state | states",
+        "columns": "column | columns",
+        "types": "type | types",
+        "late": "min before late",
+        "alert": "before an alert",
+        "targets": "target | targets",
+        "routines": "routine | routines",
+        "presets": "preset | presets",
+        "test": "step | steps",
+        "agents": "agent | agents",
+        "groups": "group | groups"
+      },
+      "facts": {
+        "identity": "name, description, look",
+        "recruits": "{n} recruit with no post | {n} recruits with no post",
+        "defaultRepository": "{n} by default",
+        "clonesAbsent": "{n} clone missing | {n} clones missing",
+        "servers": "{n} server | {n} servers",
+        "start": "{n} start | {n} starts",
+        "ends": "{n} end | {n} ends",
+        "conditions": "{n} condition | {n} conditions",
+        "stewards": "{n} steward | {n} stewards",
+        "drain": "{n} drain | {n} drains",
+        "artifacts": "{n} artifact | {n} artifacts",
+        "decisions": "{n} decision | {n} decisions",
+        "journal": "{n} journal | {n} journals",
+        "first": "first: {first}",
+        "pool": "pool {n}",
+        "steward": "{name}",
+        "cost": "cost {n}",
+        "lead": "lead {n}",
+        "stay": "stay {n}",
+        "held": "{n} held back | {n} held back",
+        "preset": "active: {name}",
+        "heavy": "{n} heavy | {n} heavy"
+      },
+      "alert": {
+        "clone": "Repository {place}: no clone on this machine",
+        "routine": "A routine is held back",
+        "migration": "The file still says [board] repository",
+        "former": "Former form: {place}"
+      },
+      "detail": "The detail",
+      "foldAll": "Fold all",
+      "unfoldAll": "Unfold all",
+      "lineShort": "L{line}",
+      "lineTitle": "See in the file, line {line}",
+      "types": {
+        "label": "The board's card types",
+        "type": "Type",
+        "path": "Path",
+        "handler": "Handler",
+        "artifacts": "Artifacts",
+        "decisions": "Decisions · journal",
+        "line": "Line",
+        "pathText": "{n} / {total} states",
+        "server": "server",
+        "captures": "captures",
+        "axes": "{n} axis | {n} axes",
+        "optional": "optional",
+        "interactive": "interactive",
+        "interactiveOptional": "interactive: optional",
+        "on": "on {artifacts}"
+      },
+      "targets": {
+        "label": "The board's targets",
+        "target": "Target",
+        "on": "On",
+        "value": "Value",
+        "cost": "Cost",
+        "lead": "Lead time",
+        "stay": "Stay",
+        "hint": "Indicative: nothing is refused, a card that goes over is flagged to the board's steward."
+      },
+      "test": {
+        "label": "The board's test steps",
+        "step": "Step",
+        "run": "Command",
+        "cwd": "Where",
+        "report": "Report",
+        "noreport": "none",
+        "line": "Line",
+        "root": "repository's root",
+        "heavy": "heavy: through the queue"
+      },
+      "split": {
+        "parent": "Type of a split card",
+        "example": "To give the parent cards a type, the file would say:"
+      },
+      "defaultTag": "default"
     }
   }
 }

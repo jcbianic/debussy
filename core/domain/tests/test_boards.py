@@ -1322,6 +1322,18 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
     assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
 
+def test_an_unreadable_board_still_serves_its_issue_groups_in_the_ledgers_order(world):
+    grouped(world)
+    world.outdate("b", OLD)
+    view = world.boards.get("b").board
+    assert view.problem
+    assert [(g.id, g.state, g.criteria) for g in view.issues] == [
+        ("backlog", "open", "ouvertes · assignées à vous (@me) · milestone « v5 »"),
+        ("closed", "closed", "fermées"),
+    ]
+    assert [g.id for g in next(x for x in world.boards.list().boards if x.id == "b").issues] == ["backlog", "closed"]
+
+
 def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_gone(world):
     grouped(world)
     assert kind_of(lambda: world.boards.group("b", GroupIssues(id="b", assignee="pas un login"))) == (Kind.INVALID, "ASSIGNEE")
@@ -1781,9 +1793,10 @@ def test_a_board_without_columns_is_flat_a_stage_per_state_and_an_edge_per_from(
     assert [(e.source, e.target, e.types, e.back) for e in w.stage_edges] == [(e.source, e.target, e.types, e.back) for e in w.edges]
 
 
-def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
+def test_the_lines_of_states_skip_a_header_that_is_in_a_text(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
-    assert [s.line for s in world.boards.check(text).workflow.states] == [0]
+    assert [s.line for s in world.boards.check(text).workflow.states] == [6]
+    assert world.boards.check(text).places["states[0]"] == 6
 
 
 def test_a_board_whose_columns_hold_one_state_each_is_flat_whatever_their_names(world):

@@ -23,11 +23,6 @@ test("the rail leads to the board's definition, and no longer repeats its id, it
   assert.equal(find("[data-test=board-sessions]"), null);
 });
 
-test("on the definition's own page, the rail does not lead to itself", async () => {
-  const { find } = await mount(Rail, { detail: detail(), here: true });
-  assert.equal(find("[data-test=board-definition-link]"), null);
-});
-
 test("a late card is said, and the rail no longer says who keeps the cards: the Veille does", async () => {
   const watched = detail();
   watched.board.watch = { steward: post("task-steward", "watcher"), pool: 5, stalled: 30, tries: 2 };
@@ -39,42 +34,46 @@ test("a late card is said, and the rail no longer says who keeps the cards: the 
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde|Retard/);
 });
 
-const holder = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), posts, department: "", working: false, has_face: false, cards: 0, reliefs: 0 });
-
-test("on its definition's page, the posts held are in a fold called Postes that starts folded, each holder leading to its page with the posts it holds", async () => {
-  const recruits = [holder("lead", ["Board Steward", "Task Steward"]), holder("guest", []), holder("builder", ["Stage Steward todo"])];
-  const { find, findAll } = await mount(Rail, { detail: detail(), here: true, recruits });
-  const fold = find("[data-test=board-agents]")!.closest("section")!;
-  assert.equal(fold.getAttribute("data-open"), null);   // folded
-  assert.match(fold.textContent!, /Postes/);
-  assert.doesNotMatch(fold.textContent!, /Agents du board/);
-  assert.equal(fold.querySelector(".fold__head b")!.textContent, "2");   // the holders: a recruit with no post holds none
-  assert.deepEqual(findAll("[data-test=board-agents] a").map((a) => a.getAttribute("href")), ["/agents/lead", "/agents/builder"]);
-  const rows = findAll("[data-test=board-agents] li");
-  assert.match(rows[0]!.textContent!, /LEAD[\s\S]*Board Steward, Task Steward/);   // the posts as the brick labels them, no « function »
-  assert.doesNotMatch(find("[data-test=board-agents]")!.textContent!, /board-steward/);
-  assert.equal(find("[data-test=board-recruit-add]"), null);   // a post is filled from Configurer, not from the Recrues fold
-});
-
-test("without a holder, the Postes fold is not drawn", async () => {
-  const { find } = await mount(Rail, { detail: detail(), here: true, recruits: [holder("guest", [])] });
-  assert.equal(find("[data-test=board-agents]"), null);
-});
-
-test("on the board's page the agents are its recruits, not a fold of the rail", async () => {
-  const { find } = await mount(Rail, { detail: detail() });
-  assert.equal(find("[data-test=board-agents]"), null);
-});
-
-test("the rail has a fold Recettes with its count only when the board names recipes", async () => {
-  const none = await mount(Rail, { detail: detail() });
-  assert.equal(none.find("[data-test=board-recipes]"), null);
+test("the recipes are the section Recettes' of the definition's page, not the rail's", async () => {
   const named = detail();
   named.board.recipes = [{ id: "p", label: "Parcours", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }];
-  const { find } = await mount(Rail, { detail: named });
-  const fold = find("[data-test=board-recipes]")!.closest("section")!;
-  assert.match(fold.textContent!, /Recettes/);
-  assert.match(fold.textContent!, /Parcours/);
+  const { find } = await mount(Rail, { detail: named, here: true, recruits: [] });
+  assert.equal(find("[data-test=board-recipes]"), null);
+  assert.equal(find("[data-test=board-rail-recipes]"), null);
+});
+
+const recruits = [{ agent: "ravel", agent_name: "Ravel", posts: ["Stage Steward ×2", "Handler"] }, { agent: "poulenc", agent_name: "Poulenc", posts: [] }, { agent: "satie", agent_name: "Satie", posts: ["Handler"] }];
+
+test("on the definition's page the rail does not lead to the page it is on, and keeps the Définition fold: the active definition's date and the late cards", async () => {
+  const late = detail();
+  late.board.activity.late = 60;
+  const { find } = await mount(Rail, { detail: late, here: true, recruits: [] });
+  assert.equal(find("[data-test=board-definition-link]"), null);
+  assert.match(find("[data-test=board-facts]")!.textContent!, /Définition/);
+  assert.match(find("[data-test=board-facts]")!.textContent!, /Retard\s*après 60 min/);
+});
+
+test("the Définition fold says how the file stands, which the banner alone said before", async () => {
+  const { find, set } = await mount(Rail, { detail: detail(), here: true, recruits: [], file: { path: "/i/boards/flux.toml", status: "same", problem: "", text: "" } });
+  assert.match(find("[data-test=board-facts]")!.textContent!, /Fichier\s*à jour : la définition active est celle du fichier/);
+  await set({ file: { path: "/i/boards/flux.toml", status: "changed", problem: "", text: "" } });
+  assert.match(find("[data-test=board-facts]")!.textContent!, /Fichier\s*[^]*modifié/);
+});
+
+test("the Postes fold is folded by default and counts the agents that hold a post, each with the posts it holds; it is the definition's page's alone", async () => {
+  const { find, findAll } = await mount(Rail, { detail: detail(), here: true, recruits });
+  const fold = find("[data-test=board-rail-posts]")!;
+  assert.equal(fold.getAttribute("data-open"), null);
+  assert.equal(fold.querySelector(".fold__head .num")!.textContent, "2");
+  assert.deepEqual(findAll("[data-test=board-agents] li").map((li) => li.textContent!.replace(/\s+/g, " ").trim()), ["RavelStage Steward ×2, Handler", "SatieHandler"]);
+  assert.equal(findAll("[data-test=board-agents] a")[0]!.getAttribute("href"), "/agents/ravel");
+  const there = await mount(Rail, { detail: detail(), recruits });
+  assert.equal(there.find("[data-test=board-rail-posts]"), null);
+});
+
+test("a board whose posts nobody holds has no Postes fold", async () => {
+  const { find } = await mount(Rail, { detail: detail(), here: true, recruits: [recruits[1]] });
+  assert.equal(find("[data-test=board-rail-posts]"), null);
 });
 
 test("a board that has a repository leads to its clone's page; one that has none shows no fold", async () => {

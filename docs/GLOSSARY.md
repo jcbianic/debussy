@@ -577,6 +577,13 @@ to enter each, its end states, its card types, its repositories and its steward.
 French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
+**Place (in a board's file)**:
+Where the file writes a setting, named in the grammar's own words (`board.name`, `states[2].steward`, `types[0].artifacts[1]`,
+`routines[0].when`) and given with its line, from 1 (`Checked.places`, `grammar.places`). The word of an error's location and of a
+former form's (`Former.place`). Not the place of a line in a journal, nor the group and rank of a board in its list.
+_Avoid_: Path, location
+French: *lieu*.
+
 **Definition**:
 The text of a board's file, read and checked whole: the ledger keeps the last valid one, so a file edited into a mistake leaves the
 board as it was. French: *définition*.

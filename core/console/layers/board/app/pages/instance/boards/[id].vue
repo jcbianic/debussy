@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// A board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit, under the workflow it draws (and,
-// when it no longer reads, why, to repair it) and its issue groups (this machine's, kept by the ledger: what its cards are armed from);
-// in the rail, its steward's conversations (which open its panel), its facts and the agents that hold a post of it,
-// its repository and its clone. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
+// A board's configuration, a page of the instance (reached from the list of its boards), in two modes (`?vue=`): the view, what the board is set to do,
+// and the file, its definition to edit (and, when it no longer reads, why, to repair it); the workflow it draws is a section of the view, which follows the draft; a banner above both says how the
+// file stands and, while a draft waits, that the view shows the active definition. Its issue groups (this machine's, kept by the ledger: what its cards are armed from);
+// in the rail, its steward's conversations (which open its panel), its definition (the date of the active one, how its file stands, the cards late) and its posts held (folded): its repositories, their clones and its recipes are sections of the view. In the file's mode, the file alone: its path, its state and its text; the drawing, the groups and the clones are sections of the view. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
 
@@ -13,7 +13,7 @@ const c = useBoardConfig(id);
 const copy = useCopyId();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
-const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
+const { mode, data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
@@ -23,11 +23,20 @@ const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
 // Its team, for the posts held (the Postes fold of the rail): the same read as the board's page, from the board's own route.
 const team = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
-await Promise.all([c.ready, team.ready]);
+const routined = useBoardRoutines(id, c.data, c.ready);   // the same read as the board's page: one key
+await Promise.all([c.ready, team.ready, routined.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
-const tongue = useTongue();
+const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value }) : null));
+const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
+// What the view says: a family per table of the file (its status, its count, its lines), over the active definition's places; a routine held makes its family warn.
+const families = computed(() => (data.value ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
+const tally = computed(() => boardTally(families.value));
+const alerts = computed(() => boardAlerts(families.value));
+const settings = useTemplateRef("settings");
+// From the banner: to a family's section, from the file's mode too.
+const gotoFamily = async (id: string) => { if (mode.value !== "view") await c.setMode("view"); await nextTick(); settings.value?.goto(id); };
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
 useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name
@@ -49,23 +58,32 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
-    <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
-    <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
-    <BoardIssueGroups v-if="!boardIsPost(data.board)"
-      v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
-      @set="c.setGroup" @remove="c.removeGroup"
-    />
-    <div v-if="!boardIsPost(data.board)" class="board-configure">
-      <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
-      <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
+    <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" :alerts="alerts" @save="c.save" @reset="c.reset" @goto="gotoFamily" />
+    <div v-if="!boardIsPost(data.board) && file" class="board-settings__tools" data-test="board-tools">
+      <BaseSegmented :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
+      <BoardSettingsLegend v-if="mode === 'view'" :statuses="families.map((f) => f.status)" />
     </div>
-    <template #rail>
-      <BaseFold name="board-config-workflow" :title="t('board.config.workflow')" icon="i-lucide-workflow">
+    <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
+    <BoardSettings v-if="boardIsPost(data.board) || mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
+      <template #workflow>
+        <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
-      </BaseFold>
+      </template>
+      <template #clones>
+        <BoardRepository v-model:paths="paths" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
+      </template>
+      <template #groups>
+        <BoardIssueGroups
+          v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
+          @set="c.setGroup" @remove="c.removeGroup"
+        />
+      </template>
+    </BoardSettings>
+    <BaseNotice v-if="!boardIsPost(data.board) && mode === 'file' && flowProblem" tone="bad" icon="i-lucide-circle-alert" data-test="board-flow-problem">{{ flowProblem }}</BaseNotice>
+    <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
+    <template #rail>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRail :detail="data" :recruits="team.recruits.value" here />
-      <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
+      <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"

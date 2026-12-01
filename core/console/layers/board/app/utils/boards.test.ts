@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardView } from "./boards.ts";
-import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
+import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD, state } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -63,19 +63,6 @@ test("a board whose cards await the Director wears their number as a warning bad
   assert.equal(boardNavItems([BOARD], null, FR_TONGUE)[0]!.badge, undefined);   // not read yet
   assert.equal(boardNavItems([UNREADABLE], counts({ flux: 2 }), FR_TONGUE)[0]!.badge, undefined);   // a board that does not read
   assert.equal(boardNavItems([{ ...BOARD, paused: true }], counts({ flux: 2 }), FR_TONGUE)[0]!.badge, undefined);   // a paused board, dimmed on one line
-});
-
-test("a board's repositories, in words: one as the repository, several each with its id and its role", () => {
-  const app = { id: "app", repository: "acme/app", role: "l'app mobile", default: true, product: false };
-  const api = { id: "api", repository: "acme/api", role: "", default: false, product: false };
-  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app] }, FR_TONGUE), [{ label: "Dépôt", value: "acme/app — l'app mobile", mono: true }]);
-  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app, api] }, FR_TONGUE), [
-    { label: "Dépôt app", value: "acme/app (par défaut) — l'app mobile", mono: true },
-    { label: "Dépôt api", value: "acme/api", mono: true },
-  ]);
-  const product = { id: "product", repository: "acme/p", role: "", default: true, product: true };
-  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [product] }, FR_TONGUE), [{ label: "Dépôt", value: "acme/p (le Product de l'instance)", mono: true }]);
-  assert.match(boardRepositoryFacts({ ...BOARD, repositories: [] }, FR_TONGUE)[0]!.value as string, /^aucun/);
 });
 
 test("a board's clone, in words", () => {

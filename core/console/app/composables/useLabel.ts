@@ -5,7 +5,7 @@ import type { Tongue } from "../utils/format";
 
 export function useLabel() {
   const { t } = useI18n();
-  return (key: MessageKey, params?: Record<string, unknown>) => (params ? t(key, params) : t(key));
+  return (key: MessageKey, params?: Record<string, unknown>, count?: number) => (count !== undefined ? t(key, params ?? {}, count) : params ? t(key, params) : t(key));
 }
 
 /** The reader's language and how to say a message in it, for the pure utils that write text (they take it as a parameter, like `format.ts`). */
