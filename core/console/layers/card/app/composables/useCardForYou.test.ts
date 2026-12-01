@@ -15,8 +15,8 @@ const news = () => ({ taken: ref(""), opened: ref(false), arrived: ref<string[]>
 
 test("the first render lists the brick's entries, with no watcher waited for: the server draws them, and the browser hydrates onto them", async () => {
   const { result, unmount } = await mountComposable(() => useCardForYou(() => "1", () => detail(), news()));
-  assert.deepEqual(result.forYou.value.map((i) => i.kind), ["decision", "questions", "conversation", "conversation"]);
-  assert.equal(result.forYou.value[2]!.label, "Le handler");
+  assert.deepEqual(result.forYou.value.map((i) => i.kind), ["answer", "decision", "conversation"]);
+  assert.equal(result.forYou.value[2]!.key, "conversation:14");
   await unmount();
 });
 

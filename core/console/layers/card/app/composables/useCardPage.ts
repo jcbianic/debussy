@@ -1,4 +1,4 @@
-// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: what a decision awaits, else the talk if its handler said what is not read, `useCardSeen`),
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: the first entry of « À toi », `cardOpening`),
 // its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
@@ -16,9 +16,10 @@ export function useCardPage(id: Ref<string>) {
   const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value, { pieces: () => pieces.value, shown: () => shownPiece.value });
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
   const opening = ref<string | null>(null);
-  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? cardDefaultTab(data.value?.groups ?? [], seen.opened.value)));
+  const opens = (news: CardNews) => (data.value ? cardOpening(data.value, news) : CARD_JOURNAL_TAB);   // the first entry of « À toi », from the same news as its first list (useCardForYou)
+  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? opens({ talk: false, pieces: [] })));
   watch(id, () => { opening.value = null; });
-  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = cardDefaultTab(data.value?.groups ?? [], seen.opened.value); });
+  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = opens({ talk: seen.opened.value, pieces: seen.arrived.value }); });
   watch(tab, (t) => { talking.value = t === CARD_TALK_TAB; }, { immediate: true });
   /** Opens a tab; the address keeps it. */
   const setTab = (t: string) => {

@@ -11,7 +11,7 @@ import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
 import type { CardAnswers, CardChange, CardChoice, CardRefusal, CardDiffSource, CardDetail, CardLinkState, CardReply, CardReviewComment, CardCost, CardRecap } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
-import type { CardForYouEntry } from "../../utils/cardCourse";
+import type { CardForYouEntry } from "../../utils/cardForYou";
 import type { CardPrototypeMessage } from "../../utils/cardPrototype";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";

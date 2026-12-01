@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardForYouEntry } from "../../utils/cardCourse.ts";
+import type { CardForYouEntry } from "../../utils/cardForYou.ts";
 import ForYou from "./ForYou.vue";
 
 const item = (key: string, kind: CardForYouEntry["kind"], tab: string, more: Partial<CardForYouEntry> = {}): CardForYouEntry => ({ key, kind, tab, label: `L ${key}`, sub: `S ${key}`, done: false, ...more });
-const LIST = [item("decision:v", "decision", "demo"), item("questions:q", "questions", "questions"), item("piece:pr", "piece", "pr")];
+const LIST = [item("decision:v", "decision", "demo"), item("answer:q", "answer", "questions"), item("piece:pr", "piece", "pr")];
 const text = (el: Element) => [...el.children].map((c) => c.textContent!.trim()).filter(Boolean).join(" ");
 
 test("« À toi » lists its entries, numbered, each with what it is and why it waits; the head counts them", async () => {
   const { find, findAll } = await mount(ForYou, { items: LIST, active: "demo" });
-  assert.deepEqual(findAll("[data-test=card-foryou-item]").map(text), ["1 L decision:v S decision:v", "2 L questions:q S questions:q", "3 L piece:pr S piece:pr"]);
+  assert.deepEqual(findAll("[data-test=card-foryou-item]").map(text), ["1 L decision:v S decision:v", "2 L answer:q S answer:q", "3 L piece:pr S piece:pr"]);
   assert.equal(text(find("[data-test=card-foryou-head]")!), "3", "the head: its title, then the count");
   assert.match(find("[data-test=card-foryou-head]")!.textContent!, /À toi/);
   assert.equal(find("[data-test=card-foryou-tidy]"), null, "nothing to tidy");
@@ -26,7 +26,7 @@ test("a click asks for the view of the entry; the one open is marked as the curr
 });
 
 test("an entry dealt with stays where it is, ticked, with what became of it in place of why it waited; « Ranger » sends it away", async () => {
-  const list = [item("a", "piece", "pr", { done: true }), item("b", "questions", "questions", { done: true }), item("c", "decision", "demo")];
+  const list = [item("a", "piece", "pr", { done: true }), item("b", "answer", "questions", { done: true }), item("c", "decision", "demo")];
   const { find, findAll, emitted } = await mount(ForYou, { items: list, active: "pr" });
   const rows = findAll("[data-test=card-foryou-item]");
   assert.equal(rows.length, 3, "no entry left the list");

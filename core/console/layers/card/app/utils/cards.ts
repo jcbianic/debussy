@@ -118,24 +118,8 @@ export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.par
  *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
 export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
 
-/** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype not yet decided and newer than what a
- *  decision awaits on), else the type a decision awaits, else the talk when its handler said something not read yet, else the type deposited last,
- *  else its journal. */
-export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
-  const shelves = groups.flatMap((g) => g.types);
-  const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
-  const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
-  const verdict = shelves.find((s) => s.awaited && s.count > 0);
-  // A prototype has no verdict of its own, so it stays "undecided" for good: it asks for the Director only while it is newer than what a
-  // verdict awaits on, or, when none awaits, than every other deposit.
-  const prototype = shelves.find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null && (verdict ? last(s) > last(verdict) : deposited[0] === s));
-  const asked = cardAnswerAwaited(groups)[0] ?? prototype ?? verdict;
-  if (!asked && unread) return CARD_TALK_TAB;
-  return (asked ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
-}
-
-/** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */
-export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback = cardDefaultTab(groups)): string {
+/** The tab `?vue=` asks for when the card has it, else `fallback` (the tab the card opens on, `cardOpening`). */
+export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback: string): string {
   const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_METRICS_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }

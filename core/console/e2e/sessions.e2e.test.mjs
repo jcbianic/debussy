@@ -7162,9 +7162,10 @@ test("a question of the handler is a bubble in the conversation, the field answe
   assert.equal(debussy("card", "write", "--id", String(id), "--kind", "question", "Une page ou deux ?").status, 0);
   await page.goto(`${BASE}/cards/${id}`);
   await hydrated();
-  await page.click("[data-test=card-tab-echange]");
+  await page.locator(".card-split[data-talk]").waitFor();   // the card opens on the conversation by itself: the question is the first entry of « À toi »
   const ask = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]");
-  await ask.waitFor();   // the question is a bubble at the end of the conversation, whether or not the thread is there yet
+  await ask.waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-284-question-echange.png") });   // for a demo, not a check   // the question is a bubble at the end of the conversation, whether or not the thread is there yet
   assert.match(await ask.innerText(), /Attend ta réponse[\s\S]*Une page ou deux \?/);
   assert.equal(await page.locator("[data-test=card-waiting]").count(), 0, "the foot does not repeat it on the conversation");
   assert.equal(await page.locator("[data-test=card-talk-chip]").count(), 1);
@@ -7186,6 +7187,33 @@ test("a question of the handler is a bubble in the conversation, the field answe
   await page.waitForURL(/echange/);
   await page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "Et le tri ?" }).waitFor();
   assert.equal(await page.locator("[data-test=card-waiting]").count(), 0);
+});
+
+test("`?vue=` wins over the tab a card opens on, even with a verdict awaited", EACH, async () => {
+  const board = await boardNamed("Vue", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Vue"\n'));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une vue demandée", board }) })).json();
+  const demo = join(tmp, `vue-${id}.png`);
+  writeFileSync(demo, PIXEL);
+  const schema = join(tmp, `vue-${id}.svg`);
+  writeFileSync(schema, '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="white"/></svg>');
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
+  assert.equal(deposit.status, 0, deposit.stderr);
+  await page.goto(`${BASE}/cards/${id}`);
+  await page.locator("[data-test=card-tab-demo][aria-selected=true]").waitFor();   // the verdict's piece, by default
+  await page.goto(`${BASE}/cards/${id}?vue=diff`);
+  await hydrated();
+  await page.locator("[data-test=card-tab-diff][aria-selected=true]").waitFor();
+});
+
+test("a validation with no before / after (the demo is optional) opens the card on its journal, and « À toi » leads with « Validation »", EACH, async () => {
+  const board = await boardNamed("Sans preuve", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Sans preuve"\n').replace('label = "La démo"', 'label = "La démo"\noptional = true'));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une validation sans captures", board }) })).json();
+  assert.equal((await (await gateway(`/cards/${id}`)).json()).awaited.length, 1, "the Validation is awaited with nothing deposited");
+  await page.goto(`${BASE}/cards/${id}`);
+  await hydrated();
+  await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-284-validation-journal.png") });   // for a demo, not a check
+  assert.match(await page.locator("[data-test=card-foryou-item]").first().innerText(), /Validation/);
 });
 
 test("a questionnaire is a bubble in the conversation: an option is chosen there, « Autre… » is written in the field, and the answers go from the thread", EACH, async () => {
