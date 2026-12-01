@@ -52,7 +52,7 @@ before(async () => {
     DEBUSSY_GH: join(core, "console", "e2e", "fake-gh.py"), DEBUSSY_INSTANCE: instance,
     PYTHONPATH: [join(here, ".."), join(here, "installed"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
   };
-  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
@@ -286,10 +286,16 @@ test("each section is read on its drawing with its exact figure written beside i
   await page.goto("about:blank");
   for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
   const errors = [];
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  page.on("pageerror", (e) => errors.push(String(e)));
+  const [name, value] = cookie.split("=");
+  const shared = page;
+  let reader;   // a fresh browser context a language: a page that was drawn in another one carries its state over
   const read = async (tongue) => {
-    await page.context().addCookies([{ name: "debussy-lang-demo", value: tongue, url: BASE }]);
+    await reader?.close();
+    reader = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    await reader.addCookies([{ name, value, url: BASE }, { name: "debussy-lang-demo", value: tongue, url: BASE }]);
+    page = await reader.newPage();
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`${BASE}/usage`);
     await hydrated();
     await page.locator("[data-test=usage-digest]").waitFor();
@@ -303,8 +309,8 @@ test("each section is read on its drawing with its exact figure written beside i
       assert.match(await row.locator(".usage-bars__label").innerText(), /\d/, "each bar has its exact figure written beside it");
       assert.equal(await row.locator(".usage-bars__track").getAttribute("aria-hidden"), "true");
     }
-    assert.equal(await page.locator("[data-tone=warn]").count(), 0, "no warning tone");
-    assert.equal(await page.locator("[data-test=usage-bars] [data-tone]").count(), 0);
+    assert.equal(await page.locator("[data-test=usage-digest] [data-tone=warn]").count(), 0, "no warning tone in what the page draws (the shell's own header may warn of the machine)");
+    assert.equal(await page.locator("[data-test=usage-digest] .usage-bars__part[data-tone]").count(), 0, "a part has a fill, never a tone");
     for (const test of ["usage-by-day", "usage-context"]) {
       const section = page.locator(`[data-test=${test}]`);
       if (await section.count()) {
@@ -319,5 +325,7 @@ test("each section is read on its drawing with its exact figure written beside i
       }
     }
   }
+  await reader.close();
+  page = shared;
   assert.deepEqual(errors, [], "no console error");
 });
