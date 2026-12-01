@@ -3700,11 +3700,12 @@ class Cards:
         its state. `cycles`: the one cycle of the board, when the caller holds it; `known`: journals already read, by owner. A card with
         none is left out."""
         mine = [c for c in cards if c.board]
-        sub = self._store.sub_states(c.id for c in mine)
+        sub = self._store.sub_states(c.id for c in mine) if mine else {}
         read = {c.id: cycles or self._cycle_for(c.board) for c in mine if c.id in sub}
         work = {d.owner(n): n for c in mine if c.id in sub for n, state, _ in sub[c.id] if not read[c.id].cards.outcome(state)}
         lines = {o: v for o, v in (known or {}).items() if o in work}
-        lines |= self._journals.of_each([o for o in work if o not in lines], ("artifact", "decision"))
+        if unread := [o for o in work if o not in lines]:
+            lines |= self._journals.of_each(unread, ("artifact", "decision"))
         found: dict[int, tuple[Child, ...]] = {}
         for c in mine:
             if c.id in sub:
