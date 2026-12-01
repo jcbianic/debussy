@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
 
@@ -85,7 +85,14 @@ export default withNuxt(
   {
     name: "debussy/components-present",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
+    ignores: ["**/*Region.vue"],
     rules: { "no-restricted-syntax": ["error", ...presenterSyntax], "vue/no-restricted-syntax": ["error", ...presenterSyntax] },
+  },
+  {
+    // A region (ADR 0104 D3) calls its layer's composables: layer-calls keeps it from another layer's.
+    name: "debussy/regions-act-through-their-layer",
+    files: ["app/components/**/*Region.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*Region.vue`)],
+    rules: { "no-restricted-syntax": ["error", ...regionSyntax], "vue/no-restricted-syntax": ["error", ...regionSyntax] },
   },
   {
     // A layer's components bind no key either: presenterSyntax holds it there.

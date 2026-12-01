@@ -1,5 +1,6 @@
 // The console's architecture rules, held by ESLint (eslint.config.mjs):
-//   - a component presents: it neither reads, reads again, acts nor navigates (the page orchestrates);
+//   - a component presents: it neither reads, reads again, acts nor navigates (the page orchestrates), but a region (`<Name>Region.vue`,
+//     ADR 0104 D3), which acts through its layer's composables (`use<Brick><Name>`): it reaches the gateway by none else, and binds no key;
 //   - the shell (app/) names no brick, except the layout, the front's composition root;
 //   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
 //   - a layer calls neither the composable (`use<Other>`) nor the component (`<Other…>`) of another layer: Nuxt auto-imports them
@@ -51,6 +52,12 @@ export const presenterSyntax = [
   ...foldSyntax,
   { selector: EFFECT_CALL, message: PRESENT },
   { selector: BRICK_CALL, message: PRESENT },
+  ...keymapSyntax,
+];
+/** A region (ADR 0104 D3) acts through its layer's composables: it may call them (`layer-calls` keeps it to its own layer), never the gateway, a read or a navigation itself, and binds no key. */
+export const regionSyntax = [
+  ...foldSyntax,
+  { selector: EFFECT_CALL, message: "a region acts through its layer's composables (use<Brick><Name>), never the gateway, a read or a navigation itself" },
   ...keymapSyntax,
 ];
 export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }, ...foldSyntax];
