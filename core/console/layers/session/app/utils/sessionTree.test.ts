@@ -306,3 +306,13 @@ test("a session of the tree is drawn by its label, its name staying its address"
   const column = sequence(labelled, buildPairs(labelled), "UTC", undefined, undefined, FR_TONGUE).columns.find((c) => c.id === "a")!;
   assert.equal(column.full, "Verdi · steward d'étape landing · Debussy");
 });
+
+test("a named Director is the one Director of the tree: their column, their pair and their colour, never an outsider's (ADR 0102)", () => {
+  const named: Tree = { ...tree, messages: tree.messages.map((m) => (m.id === 1 ? { ...m, sender: "director:jc", sender_name: "jc" } : m)) };
+  assert.deepEqual(buildPairs(named).map((p) => `${p.kind}:${p.a}>${p.b}`), buildPairs(tree).map((p) => `${p.kind}:${p.a}>${p.b}`));
+  const layout = sequence(named, buildPairs(named), "UTC", undefined, undefined, FR_TONGUE);
+  assert.deepEqual(layout.columns.map((c) => c.id), ["director", "lead", "ia", "rev", "ib", "x1"]);
+  assert.equal(layout.arrows[0]!.from, "director");
+  assert.equal(layout.arrows[0]!.hue, "director");
+  assert.equal(partiesOf(named, FR_TONGUE).has("director:jc"), false);
+});

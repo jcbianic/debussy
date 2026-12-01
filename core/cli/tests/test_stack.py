@@ -20,9 +20,9 @@ def settings(tmp_path, **env):
     return stack.Site.of(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), **env}))
 
 
-def console(tmp_path, *, modules=True, built_for=None):
-    """A console in a checkout at `tmp_path`, its dependencies installed from its lockfile (`modules`) and built for `built_for` from
-    its sources as they are."""
+def console(tmp_path, *, modules=True, built=False):
+    """A console in a checkout at `tmp_path`, its dependencies installed from its lockfile (`modules`) and, if `built`, built from its
+    sources as they are."""
     c = tmp_path / "core" / "console"
     (c / "app").mkdir(parents=True)
     (c / "app" / "app.vue").write_text("<template />")
@@ -30,17 +30,17 @@ def console(tmp_path, *, modules=True, built_for=None):
     if modules:
         (c / "node_modules").mkdir()
         (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
-    if built_for is not None:
+    if built:
         (c / ".output" / "server").mkdir(parents=True)
         (c / ".output" / "server" / "index.mjs").write_text("")
-        (c / ".output" / stack.MARKER).write_text(f"{built_for} {stack.sources_key(c)}")
+        (c / ".output" / stack.MARKER).write_text(stack.sources_key(c))
     return c
 
 
 # ---- the plan
 
 
-def test_a_fresh_checkout_installs_then_builds_for_the_gateway_address(tmp_path):
+def test_a_fresh_checkout_installs_then_builds_from_its_sources(tmp_path):
     s = settings(tmp_path)
     console(tmp_path, modules=False)
     steps = stack.prepare_steps(s)
@@ -48,14 +48,11 @@ def test_a_fresh_checkout_installs_then_builds_for_the_gateway_address(tmp_path)
     assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
     c = tmp_path / "core" / "console"
     assert steps[0].marker == (c / "node_modules" / stack.LOCKED, stack.lock_key(c))
-    assert steps[1].env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151"} and steps[1].marker == (
-        c / ".output" / ".core-url",
-        f"http://127.0.0.1:3151 {stack.sources_key(c)}",
-    )
+    assert steps[1].env == {} and steps[1].marker == (c / ".output" / ".built-from", stack.sources_key(c))
 
 
 def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     (c / "layers" / "instance").mkdir(parents=True)
     (c / "layers" / "instance" / "nuxt.config.ts").write_text("export default {}")  # a pull brought a layer
     assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
@@ -74,12 +71,12 @@ def with_layer(tmp_path, files=None):
 
 
 def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     s, layer = with_layer(tmp_path)
     assert [x.name for x in stack.prepare_steps(s)] == ["build"]  # turning an extension on rebuilds
     [build] = stack.prepare_steps(s)
-    assert build.env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151", stack.LAYERS: str(layer)}
-    assert build.marker == (c / ".output" / ".core-url", f"http://127.0.0.1:3151 {stack.sources_key(c, s.layers)}")
+    assert build.env == {stack.LAYERS: str(layer)}
+    assert build.marker == (c / ".output" / ".built-from", stack.sources_key(c, s.layers))
     [dev] = [x for x in stack.commands(s, dev=True) if x.name == "console"]
     assert dev.env[stack.LAYERS] == str(layer)
     [nxt] = stack.next_console_steps(s)
@@ -87,7 +84,7 @@ def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_pa
 
 
 def test_a_layer_of_an_extension_turned_off_leaves_the_build_as_it_was(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     s = settings(tmp_path)
     assert stack.prepare_steps(s) == [] and stack.LAYERS not in stack.prepare_steps(s, build=True)[0].env
     assert stack.sources_key(c) == stack.sources_key(c, ())
@@ -105,29 +102,76 @@ def test_the_key_of_the_sources_follows_the_layers_files_and_their_place(tmp_pat
 
 
 def test_dependencies_from_another_lockfile_are_installed_again(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     (c / "pnpm-lock.yaml").write_text("lock v2")
     assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["install", "build"]
 
 
 def test_an_up_to_date_build_is_not_redone(tmp_path):
-    console(tmp_path, built_for="http://127.0.0.1:3151")
+    console(tmp_path, built=True)
     assert stack.prepare_steps(settings(tmp_path)) == []
 
 
-def test_a_build_for_another_gateway_address_is_redone(tmp_path):
-    console(tmp_path, built_for="http://127.0.0.1:9999")
-    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
+def test_a_build_serves_any_gateway_address_which_the_console_reads_when_it_runs(tmp_path):
+    console(tmp_path, built=True)
+    s = settings(tmp_path, DEBUSSY_GATEWAY_PORT="9999")
+    assert stack.prepare_steps(s) == []  # another port, the same build: an e2e on a free port builds once
+    [co] = [x for x in stack.commands(s) if x.name == "console"]
+    assert co.env["NUXT_CORE_URL"] == "http://127.0.0.1:9999"
 
 
 def test_build_flag_forces_the_build(tmp_path):
-    console(tmp_path, built_for="http://127.0.0.1:3151")
+    console(tmp_path, built=True)
     assert [x.name for x in stack.prepare_steps(settings(tmp_path), build=True)] == ["build"]
 
 
 def test_a_build_without_its_marker_is_redone(tmp_path):
-    c = console(tmp_path, built_for="x")
+    c = console(tmp_path, built=True)
     (c / ".output" / stack.MARKER).unlink()
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
+
+
+def built_with(s, text):
+    """`.output` as a build of `s`'s sources would leave it, its server saying `text`."""
+    out = s.console_dir / ".output"
+    (out / "server").mkdir(parents=True, exist_ok=True)
+    (out / "server" / "index.mjs").write_text(text)
+    (out / stack.MARKER).write_text(stack.built_for(s))
+
+
+def test_a_build_from_other_layers_is_set_aside_and_serves_again_when_they_do(tmp_path):
+    c = console(tmp_path)
+    plain = settings(tmp_path)
+    layered, _ = with_layer(tmp_path)
+    built_with(plain, "plain")
+    assert not stack.reuse_console(plain) and stack.prepare_steps(plain) == []  # these sources' build serves: nothing moves
+    assert not stack.reuse_console(layered)  # nothing aside for the layer: the plain build is set aside, the layered one is built
+    assert not (c / ".output").exists() and [x.name for x in stack.prepare_steps(layered)] == ["build"]
+    built_with(layered, "layered")
+    assert stack.reuse_console(plain)  # back to the plain sources: their build serves again, nothing is built
+    assert (c / ".output" / "server" / "index.mjs").read_text() == "plain" and stack.prepare_steps(plain) == []
+    assert stack.reuse_console(layered) and (c / ".output" / "server" / "index.mjs").read_text() == "layered"
+
+
+def test_at_most_two_builds_stay_aside_the_oldest_goes(tmp_path):
+    c = console(tmp_path)
+    sites = [replace(settings(tmp_path), layers=(tmp_path / f"layer{i}",)) for i in range(4)]
+    for i, s in enumerate(sites):
+        (tmp_path / f"layer{i}").mkdir()
+        (tmp_path / f"layer{i}" / "x.ts").write_text(str(i))
+        stack.reuse_console(s)
+        built_with(s, str(i))
+    stack.reuse_console(settings(tmp_path))
+    kept = sorted(p.name for p in (c / stack.ASIDE).iterdir())
+    assert kept == sorted(stack.built_for(s) for s in sites[2:])
+
+
+def test_a_build_with_a_marker_of_an_older_form_is_not_set_aside(tmp_path):
+    c = console(tmp_path)
+    (c / ".output" / "server").mkdir(parents=True)
+    (c / ".output" / "server" / "index.mjs").write_text("")
+    (c / ".output" / stack.MARKER).write_text("http://127.0.0.1:3151 0123456789abcdef")  # the gateway's address, once part of it
+    assert not stack.reuse_console(settings(tmp_path)) and not (c / stack.ASIDE).exists()
     assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
 
 
@@ -150,7 +194,7 @@ def test_the_services_start_gateway_first(tmp_path):
         and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "runtime")
     )
     assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
-    assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
+    assert co.env["PORT"] == "4001" and co.env["NUXT_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
     assert co.env["NITRO_SHUTDOWN_TIMEOUT"] == "1000", (
         "the stream a browser holds (/api/changes) never ends: the stop waits a second for it"
     )
@@ -207,7 +251,7 @@ def test_the_services_listen_where_the_file_says(tmp_path):
     s = settings(tmp_path, **an_instance(tmp_path, "[ports]\ngateway = 3251\nconsole = 3250\n"))
     gw, co = stack.commands(s)
     assert gw.env["DEBUSSY_GATEWAY_PORT"] == "3251" and gw.url == "http://127.0.0.1:3251/health"
-    assert co.env["PORT"] == "3250" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:3251"
+    assert co.env["PORT"] == "3250" and co.env["NUXT_CORE_URL"] == "http://127.0.0.1:3251"
 
 
 @pytest.mark.parametrize("given", ["0", "65536", "abc", "-1", "3.5"])
@@ -260,7 +304,7 @@ def test_the_console_listens_on_the_address_and_the_gateway_on_loopback(tmp_path
     gw, co = stack.commands(s)
     assert co.env["HOST"] == PRIVATE and co.url == f"http://{PRIVATE}:3150"
     assert gw.url == "http://127.0.0.1:3151/health" and "HOST" not in gw.env  # the gateway's listen is loopback in its own main
-    assert co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:3151"  # the console reaches it there, and builds for it
+    assert co.env["NUXT_CORE_URL"] == "http://127.0.0.1:3151"  # the console reaches it there
     assert co.env["DEBUSSY_CONSOLE_HOSTS"] == f"{PRIVATE}:3150"  # `Host`: the address and the port listened on, nothing else
 
 
@@ -476,7 +520,7 @@ def test_down_ignores_a_process_that_is_already_gone(tmp_path):
 
 def test_prepare_runs_steps_in_order_and_writes_the_marker(tmp_path):
     f = Fakes(tmp_path)
-    marker = tmp_path / "out" / ".core-url"
+    marker = tmp_path / "out" / stack.MARKER
     f.stack.run(
         [Command("install", ("pnpm", "install"), tmp_path), Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "http://g"))]
     )
@@ -486,7 +530,7 @@ def test_prepare_runs_steps_in_order_and_writes_the_marker(tmp_path):
 def test_a_failing_step_stops_the_start_with_its_log_and_writes_no_marker(tmp_path):
     f = Fakes(tmp_path)
     f.rc = 1
-    marker = tmp_path / "out" / ".core-url"
+    marker = tmp_path / "out" / stack.MARKER
     with pytest.raises(StartError, match="build failed \\(exit 1\\)"):
         f.stack.run([Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "x"))])
     assert not marker.exists()
@@ -678,7 +722,7 @@ def test_wait_stops_for_a_restart_asked(tmp_path):
 
 
 def test_the_next_console_is_built_aside_only_when_its_sources_changed(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     s = settings(tmp_path)
     assert stack.next_console_steps(s) == []  # the console that serves is the sources' already
     (c / "app" / "app.vue").write_text("<template>v2</template>")  # a pull changed it
@@ -689,7 +733,7 @@ def test_the_next_console_is_built_aside_only_when_its_sources_changed(tmp_path)
 
 
 def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     s = settings(tmp_path)
     stack.switch_console(s)  # nothing built aside: nothing moves
     assert (c / ".output" / "server" / "index.mjs").is_file()
@@ -701,17 +745,17 @@ def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(
 
 
 def test_a_next_build_left_by_an_interrupted_update_is_not_switched_in(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     s = settings(tmp_path)
     (c / stack.NEXT / "server").mkdir(parents=True)
     (c / stack.NEXT / "server" / "index.mjs").write_text("stale")
-    (c / stack.NEXT / stack.MARKER).write_text("http://127.0.0.1:3151 0000000000000000")  # built for other sources
+    (c / stack.NEXT / stack.MARKER).write_text("0000000000000000")  # built for other sources
     stack.switch_console(s)
     assert (c / ".output" / "server" / "index.mjs").read_text() == "" and not (c / stack.NEXT).exists()  # what serves stays
 
 
 def test_an_update_starts_without_the_next_build_an_interrupted_one_left(tmp_path):
-    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    c = console(tmp_path, built=True)
     s = settings(tmp_path)
     (c / stack.NEXT).mkdir()
     (c / stack.NEXT / "leftover").write_text("x")

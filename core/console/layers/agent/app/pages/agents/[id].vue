@@ -20,7 +20,8 @@ const period = computed(() => costWindow(route.query));
 const version = computed(() => agentVersion(route.query));   // the version open in its Versions view
 const showVersion = (n: number | null) => router.push({ query: { ...agentTabQuery("versions"), ...(n ? { version: String(n) } : {}) } });   // a step of its own: back leads to the list
 const { ready, data, error, refresh: refreshPage } = useAgent(id);
-const instructions = useAgentInstructions(id, refreshPage, () => tab.value === "instructions");
+// read only when the instance writes the agent a file: with none (a post of the core), there is nothing to read and its text says so (404 otherwise)
+const instructions = useAgentInstructions(id, refreshPage, () => tab.value === "instructions" && !!data.value?.file);
 const { t } = useI18n();
 const leaves = () => !instructions.dirty.value || window.confirm(t("agent.instructions.abandon"));   // a changed draft is not lost without being asked
 const showTab = (to: AgentTab) => { if (to !== "instructions" && !leaves()) return; return router.replace({ query: { ...agentTabQuery(to), ...(to === "costs" ? costWindowQuery(period.value) : {}) } }); };

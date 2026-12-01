@@ -1,5 +1,5 @@
 // Debussy's console: Nuxt 4 + Nuxt UI, the palettes and styles of the V2 console. It only relays the gateway
-// (/api/** -> CONSOLE_CORE_URL, read at build, by server/api/[...path].ts), with no business rule.
+// (/api/** -> the gateway, by server/api/[...path].ts: its address is read when the console runs, `NUXT_CORE_URL`), with no business rule.
 // app/ is the shell (layout, sidebar, header, the Director's door, the curtain, the page Observabilité, the keyboard, the language, base
 // components, ALL the CSS); each brick is a Nuxt layer in layers/<brick>/, registered on its own. A layer's page declares itself in its meta
 // (`observability`: a tab of that page; `library`: a kind of the Library), which the shell reads from the router.
@@ -8,8 +8,6 @@ import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_PALETTE, DEFAULT_STYLE, PALETTES, STYLES } from "./app/utils/appearance";
 import { curtainHtml } from "./app/utils/curtain";
-
-const core = process.env.CONSOLE_CORE_URL ?? "http://127.0.0.1:3151";
 
 // Cold start: `/` is drawn in the browser (ssr: false), behind the curtain that the first byte carries. Nuxt takes this template out when the
 // app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script sets <html data-palette data-style>
@@ -47,7 +45,7 @@ export default defineNuxtConfig({
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
   // /api/** is relayed by server/api/[...path].ts (after the Host and Origin check), not by a route rule: those run before the middleware.
-  runtimeConfig: { coreUrl: core },
+  runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
   routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
   experimental: { spaLoadingTemplateLocation: "body" },

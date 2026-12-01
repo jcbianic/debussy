@@ -37,7 +37,12 @@ let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "";
 const SELF = "sefbrd", DRAFT = "brw1nn";
 let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0076), read once it is asked for
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
-const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
+// A synchronous `debussy` (spawnSync) holds the event loop: a kept-alive socket may outlive the gateway's keep-alive meanwhile, and the next request
+// finds it closed before any answer (UND_ERR_SOCKET), which nothing retries for a POST. That one request is asked again, on a new socket.
+const gateway = async (path, init = {}) => {
+  const ask = () => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
+  try { return await ask(); } catch (e) { if (e?.cause?.code !== "UND_ERR_SOCKET") throw e; return ask(); }
+};
 const json = { "content-type": "application/json" };
 
 async function until(url, what) {
@@ -77,7 +82,7 @@ before(async () => {
   for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", [...NO_SIGN, "tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
   // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment).
   const product = join(aside, "github", "acme", "demo.git");
-  execFileSync("git", ["init", "-q", product]);
+  execFileSync("git", ["init", "-q", "-b", "main", product]);   // its trunk named here, not by the machine's init.defaultBranch
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
@@ -146,6 +151,9 @@ async function atSession(name) {
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
 /** Wait until the page is hydrated: what the server drew answers clicks only from then on. */
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+/** Wait until what moves has stopped: the next frame drawn, then every animation and transition that ends (the curtain's scene loops) ended. */
+const atRest = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  .then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));
 // A card's Diff: the frieze draws it only in a result stage (a type with a decision), the address always opens it.
 const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -229,6 +237,7 @@ test("an invitation: the Director chooses their password at /welcome, and the co
   const visit = await context.newPage();
   await visit.goto(`${BASE}/welcome#${secret}`);
   await visit.locator("[data-test=director-welcome]").waitFor();
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // typed before hydration, the form would be drawn again empty
   await visit.fill("[data-test=welcome-password]", "le mot de passe de bob");
   await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
   await visit.click("[data-test=welcome-give]");
@@ -236,6 +245,9 @@ test("an invitation: the Director chooses their password at /welcome, and the co
   const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
   assert.equal(again.status, 401);   // an invitation serves once
   await context.close();
+  // bob goes: with jc alone active, the terminal's `debussy` signs as jc, as the tests after this one expect (cli/common.py)
+  const revoked = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('bob')"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(revoked.status, 0, revoked.stderr);
 });
 
 // What a browser forbids a page to write (`Host`, `Origin`), said by a raw request to the console as served (ADR 0107 D7): the check runs
@@ -344,7 +356,7 @@ test("the instance's language is the page's for a browser with no cookie, a cook
   // The door is there as soon as the server has drawn it: the language is read once the browser has hydrated it (and a next visit does not interrupt it).
   const lang = async () => { await door.goto(`${BASE}/login`); await door.locator("[data-test=director-door]").waitFor(); await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false); return door.locator("html").getAttribute("lang"); };
   try {
-    assert.deepEqual(await open(), { director: false, asks: "login", instance: "demo", language: "fr" });
+    assert.deepEqual(await open(), { director: false, login: "", asks: "login", instance: "demo", language: "fr" });
     assert.equal(await lang(), "fr");
     writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
     assert.deepEqual(await reload(), ["language"]);   // applied at once, nothing waits for a restart
@@ -617,7 +629,7 @@ test("the index shows the session's characteristics: thread, folder, model, cost
   const peek = page.locator("[data-test=peek]");
   assert.match(await peek.locator("[data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   assert.match(await peek.innerText(), /Owner\s+director/);
-  assert.match(await peek.innerText(), /Demandée par\s+director/);
+  assert.match(await peek.innerText(), /Demandée par\s+jc/);   // the Director who asked, by their login (ADR 0102)
   await page.click("[data-test=peek-close]");
   await page.locator("[data-test=state]").waitFor();
 });
@@ -1159,7 +1171,7 @@ test("the header says on every page which Debussy runs and that a newer one is p
   assert.match(await pop.locator("[data-test=update-verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
   await pop.locator("[data-test=check]").click();
   await pop.locator(".instance-pop__hint", { hasText: "Vérifié à l'instant" }).waitFor();
-  assert.ok(await pop.locator("[data-test=apply]").isVisible());   // from a checkout, the console may update it; not clicked: it would pull
+  assert.equal(await pop.locator("[data-test=apply]").count(), 0);   // a checkout is never updated by the console (ADR 0064 D2)
   await pop.locator("[data-test=update-pop-link]").click();
   await page.waitForURL(/\/instance$/);
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);   // already known there too
@@ -1174,13 +1186,13 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   assert.ok(identity.includes(`Debussy ${RUNNING} · checkout`));   // the e2e runs Debussy from its checkout
   assert.equal(await page.locator("[data-test=product]").getAttribute("href"), "https://github.com/acme/demo");
   assert.match(await page.locator("[data-test=definition]").innerText(), /appliquée[\s\S]*Nom\s+Démo[\s\S]*Product\s+acme\/demo/);
-  // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet, and its
+  // What waits, the most pressing first: Debussy is behind (a checkout, which the console never updates), the instance has no session yet, and its
   // steward holds a post with no file (a template to pull).
   assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session", "attention-unfilled"]);
   assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --template instance-steward/);
   assert.match(await page.locator("[data-test=attention-behind]").innerText(), /Debussy 99\.0\.0 est publié/);
-  assert.ok(await page.locator("[data-test=attention-act-update]").isVisible());   // not clicked: it would pull
-  assert.ok(await page.locator("[data-test=apply]").isVisible());
+  assert.equal(await page.locator("[data-test=attention-act-update]").count(), 0);   // a checkout is never updated by the console (ADR 0064 D2)
+  assert.equal(await page.locator("[data-test=apply]").count(), 0);
   await page.click("[data-test=check]");
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
   assert.match(await page.locator("[data-test=rail-engine]").innerText(), /Suit\s+…\/debussy-e2e-aside-\w+\/upstream/);   // the source checked
@@ -1286,7 +1298,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await brief.locator("[data-test=clamp-toggle]").click();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   const meta = await page.locator(".page-head [data-test=card-meta]").innerText();   // the number and the type: the board is the icon and the trail's, the creator the rail's
-  assert.match(meta, /^n° 1\s+Carte$/);
+  assert.match(meta, /^n° 1\s+Carte\s+Directeur jc$/);   // and the Director it is held for (card 222)
   assert.doesNotMatch(meta, /board|créée par/);
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
@@ -1698,6 +1710,7 @@ test("asking for a board starts its Board Steward in the instance's repository, 
   }
   assert.match(fluxId, /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/);
   await atSession(`steward-${fluxId}`);
+  await unfold();   // the brief is in what the start told, folded above the text
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its steward writes it
   await page.goto(`${BASE}/instance/boards`);
@@ -1947,7 +1960,13 @@ test("a board's steward has several conversations: a new one is begun, each is r
 });
 
 // The tabs of a board are in its header, or, once the page has scrolled and the header is compact, in its compact copy: the one in view.
-const showTab = (name) => page.locator("[data-test=board-tab], [data-test=board-tab-compact]").locator("button:visible", { hasText: name }).first().click();
+// Scrolling one into view may turn the header compact under the click, which then waits on a copy now hidden: the one in view is asked again.
+const showTab = async (name) => {
+  for (let i = 0; ; i++) {
+    try { return await page.locator("[data-test=board-tab], [data-test=board-tab-compact]").locator("button:visible", { hasText: name }).first().click({ timeout: 3000 }); }
+    catch (e) { if (i === 3) throw e; }
+  }
+};
 
 test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", EACH, async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
@@ -2326,7 +2345,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.evaluate(() => { delete document.documentElement.dataset.style; });
   // Its Diff tab: the diff is its branch's alone, and this card has none (its handler's edits are no diff): nothing to review.
   await openDiff();
-  await page.locator("[data-test=card-changes]").getByText("Pas de branche : rien à relire.").waitFor();
+  await page.locator("[data-test=card-changes] [data-test=card-repo-notice]").waitFor();   // its repository says why there is nothing (card 226)
   assert.equal(await page.locator("[data-test=card-change]").count(), 0);
   // Its Échange: the conversation with its handler, opened from the rail's Conversations fold (the frieze has no line for it), in the panel, and a message told from it appears in the thread.
   assert.equal(await page.locator("[data-test=card-tab-talk]").count(), 0);
@@ -2350,10 +2369,12 @@ test("a card's handler deposits a demo, the Director decides on it from the card
     try {
       for (const w of [1200, 1600, 1000]) {
         await page.setViewportSize({ width: w, height: 800 });
+        await atRest();   // under 1100 px the rail slides away into its drawer: measured once it is there
         assert.ok(await spill() <= 0, `${w} px, the composer runs under the rail`);
       }
       await page.setViewportSize({ width: 1200, height: 800 });
       await fold.click();
+      await atRest();
       assert.ok(await spill() <= 0, "folded to the gutter, the composer runs under the rail");
     } finally {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -2451,7 +2472,12 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
   await page.fill("[data-test=card-note-validation]", "Bien reçu.");
-  await page.click("[data-test=card-option-validation-ok]");   // « Validé » goes with the note written
+  // The new demo came by a read of the ledger, not one the Director made: the verdict is refused STALE and said, the note kept (ADR 0102)…
+  const refusedFrom = errors.length;
+  await page.click("[data-test=card-option-validation-ok]");
+  await page.locator("[data-test=card-stale]").waitFor();
+  errors.splice(refusedFrom).forEach((e) => assert.match(e, /status of 409 .*\/decisions\)/));   // the refusal, which the browser said
+  await page.click("[data-test=card-option-validation-ok]");   // …read now: « Validé » goes with the note written
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
   const kept = (await (await gateway(`/cards/${id}`)).json()).decisions.at(-1);
   assert.equal(kept.option, "ok");
@@ -3190,7 +3216,7 @@ test("a board's issue group is set on its configuration, not in its file", EACH,
 test("a card is armed from one issue of the group, seen before it is armed; it keeps the issue, which then shows its card", EACH, async () => {
   await page.goto(`${BASE}/boards/produit`);
   await hydrated();
-  await page.locator("[data-test=board-state-framing] [data-test=board-arm]").waitFor();   // under « Nouvelle carte », in the birth state, not in the header
+  await page.locator("[data-test=board-column-framing] [data-test=board-arm]").waitFor();   // under « Nouvelle carte », at the head of the birth column (card 229), not in the header
   assert.equal(await page.locator("[data-test=board-arm]").count(), 1);
   assert.equal(await page.locator("[data-test=board-new-card] + [data-test=board-arm]").count(), 1);
   await page.click("[data-test=board-arm]");
@@ -3373,6 +3399,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
 
 test("an icon sent from the page and a definition changed are announced, and the restart from the page applies them and is followed", EACH, async () => {
   await page.goto(`${BASE}/instance`);
+  await hydrated();   // a file chosen before the page is hydrated is sent by no one
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>';
   await page.setInputFiles("[data-test=instance-icon-file]", { name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
   const changed = page.locator("[data-test=attention-changed]");
@@ -4719,6 +4746,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   const framing = join(tmp, "framing.md");
   writeFileSync(framing, "# Le cadrage\n");
   assert.equal(debussy("card", "artifact", "--id", id, "--type", "framing", "--file", framing).status, 0);
+  await page.reload();   // the Director reads the card the deposit changed: a decision on what was not read is refused, STALE (ADR 0102)
   const verdict = page.locator("[data-test=card-decisions]");
   await verdict.waitFor();
   await shot("3-verdict-replie");
@@ -4727,6 +4755,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await verdict.locator("[data-test=ask-shots] .ask__lock").click();
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");
+  await openFold("Demandes");   // the reload folded it again
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
   assert.match(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
   // « Construction » opens (the framing came after its demand, the prototype is only optional); « À valider » waits for the captures.
@@ -5094,24 +5123,36 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=product]").waitFor();
   await hydrated();   // a node added before the page is hydrated is a mismatch, which Vue drops: the page would not scroll
-  await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
-  await page.evaluate(() => scrollTo(0, 400));
-  await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
-  // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it.
-  await page.locator(".page-title").click();
-  const before = await page.evaluate(() => scrollY);
-  await page.keyboard.press("Tab");
-  const reached = await page.evaluate(() => document.activeElement?.matches("[data-test=product]") ?? false);
-  assert.ok(reached, "Tab did not reach the product's link");
-  const seen = await page.evaluate(() => {
-    const link = document.querySelector("[data-test=product]");
-    const r = link.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { top: r.top, bottom: r.bottom, width: r.width, hit: link.contains(hit), scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: document.querySelector(".page-head").getBoundingClientRect().bottom };
+  // A wedge makes the page scroll; a read the page polls may draw its column again and drop it, so it is put back each time.
+  await page.evaluate(() => {
+    const wedge = document.createElement("div");
+    wedge.style.height = "2000px";
+    const keep = () => { if (!wedge.isConnected) document.querySelector(".page__main")?.append(wedge); };
+    window.__wedge = new MutationObserver(keep);
+    window.__wedge.observe(document.body, { childList: true, subtree: true });
+    keep();
   });
-  assert.ok(seen.compact, `the header is no more compact: the scroll went from ${before} to ${seen.scroll}`);
-  assert.ok(seen.hit, "what is at the link's place is not the link: it is clipped");
-  assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
+  try {
+    await page.evaluate(() => scrollTo(0, 400));
+    await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
+    // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it.
+    await page.locator(".page-title").click();
+    const before = await page.evaluate(() => scrollY);
+    await page.keyboard.press("Tab");
+    const reached = await page.evaluate(() => document.activeElement?.matches("[data-test=product]") ?? false);
+    assert.ok(reached, "Tab did not reach the product's link");
+    const seen = await page.evaluate(() => {
+      const link = document.querySelector("[data-test=product]");
+      const r = link.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { top: r.top, bottom: r.bottom, width: r.width, hit: link.contains(hit), scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: document.querySelector(".page-head").getBoundingClientRect().bottom };
+    });
+    assert.ok(seen.compact, `the header is no more compact: the scroll went from ${before} to ${seen.scroll}`);
+    assert.ok(seen.hit, "what is at the link's place is not the link: it is clipped");
+    assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
+  } finally {
+    await page.evaluate(() => window.__wedge?.disconnect());   // the next pages are left as they are drawn
+  }
 });
 
 test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", EACH, async () => {
@@ -5251,7 +5292,7 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
-test("an agent's page names whom each action talks to: « Converser » and « Faire évoluer ▾ », their helps shown, their panels titled by the interlocutor", EACH, async () => {
+test("an agent's page names whom each action talks to: « Converser » and « Faire évoluer ▾ », their helps shown, each opening on its interlocutor", EACH, async () => {
   await page.goto(`${BASE}/agents/air`);
   await hydrated();
   const actions = page.locator(".page-head");
@@ -5261,12 +5302,14 @@ test("an agent's page names whom each action talks to: « Converser » and « Fa
   const panel = page.locator("[role=dialog][data-side=right]");   // the side panel: the menu's own content is a dialog too
   await page.locator("[data-test=agent-evolve]").click();
   const items = page.locator("[data-test=agent-evolve-items]");
-  await items.getByText("Rien n'est modifié ; une décision devient une demande suivie à part.").waitFor();
+  await items.getByText("Ouvre une demande suivie, avec son handler, où vous êtes mené.").waitFor();
   await items.getByText("Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement.").waitFor();
-  await items.getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
-  await panel.getByText("Avec le steward · à propos de AIR").waitFor();
+  await items.getByRole("menuitem", { name: /Demander une évolution/ }).click();   // a request on the instance's own board (ADR 0101)
+  const asked = page.locator("[data-test=ask-evolution][data-from='agent:air']");
+  await asked.waitFor();
+  assert.match(await asked.locator("[data-test=ask-evolution-to]").innerText(), /Auto-amélioration[\s\S]*AIR/);   // to the board that receives it, from this agent
   await page.keyboard.press("Escape");
-  await panel.waitFor({ state: "detached" });
+  await asked.waitFor({ state: "detached" });
   await page.locator("[data-test=talk-open]").click();
   await panel.getByText("Conversation avec AIR").waitFor();
   await page.keyboard.press("Escape");
@@ -5277,20 +5320,11 @@ test("an agent's page names whom each action talks to: « Converser » and « Fa
   await page.keyboard.press("Escape");
 });
 
-test("the discussions with the steward are listed on the agent's page: one is begun from « Faire évoluer », and reopened from its row after a reload", EACH, async () => {
-  await page.goto(`${BASE}/agents/air`);
-  await hydrated();
-  await page.locator("[data-test=agent-evolve]").click();
-  await page.locator("[data-test=agent-evolve-items]").getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
+test("the discussions with the steward are listed on the agent's page, and one is reopened from its row", EACH, async () => {
+  // Begun with the steward about the agent (the menu now asks for an evolution, card 206): the page lists what was begun.
+  assert.equal((await gateway("/agents/air/discuss", { method: "POST", headers: json, body: JSON.stringify({ text: "Que penses-tu d'AIR ?" }) })).status, 201);
   const panel = page.locator("[role=dialog][data-side=right]");
-  await panel.locator("[data-test=talk]").fill("Que penses-tu d'AIR ?");
-  const posted = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/agents/air/discuss"));   // the proof that the steward is the one spoken to
-  await panel.getByRole("button", { name: "Dire au steward" }).click();
-  await posted;
-  await panel.locator("[data-test=chat] [data-test=bubble]").getByText("Que penses-tu d'AIR ?", { exact: true }).waitFor();
-  await page.keyboard.press("Escape");
-  await panel.waitFor({ state: "detached" });
-  await page.reload();
+  await page.goto(`${BASE}/agents/air`);
   await hydrated();
   const rows = page.locator("[data-test=agent-discussions] [data-test=discussion-row]");
   await rows.first().waitFor();
@@ -5679,7 +5713,7 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   const shown = await page.locator("[data-test=card-change]").allInnerTexts();
   assert.equal(shown.length, 2);
   assert.match(shown[0], /^a\.py/);
-  assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
+  assert.match(shown[1], /^api\/src\s+x\.py/);   // a file's folder, then its name (card 201): the second repository's id leads the folder
 });
 
 test("from the rail of a board of two repositories, the clone's page dates the last fetch, counts the branches and passes from one repository to the other", EACH, async () => {
@@ -5713,11 +5747,11 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   assert.equal(await page.locator("[data-test=clone-path]").innerText(), paths.demo);
   assert.match(await page.locator("[data-test=clone-fetch]").innerText(), /Dernier fetch · jamais/);   // a clone made by `git clone` has no FETCH_HEAD: the page says so
   await page.locator("[data-test=clone-graph]").waitFor();   // the tree is drawn in the browser
-  assert.equal(await page.locator("[data-test=clone-leaf]").count(), 2);
+  assert.equal(await page.locator("[data-test=clone-leaf]").count(), 1);   // a leaf per branch but the trunk, work-a: the trunk's is its own
   assert.ok(await page.locator("[data-test=clone-trunk-leaf]").isVisible(), "the trunk's head is drawn");
   assert.equal(await page.locator("[data-test=clone-leaf]", { hasText: "work-a" }).count(), 1);
   assert.match(await page.locator("[data-test=clone-count-rest]").innerText(), /\d/);
-  assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Branches\s*2/);
+  assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Tronc\s*main[\s\S]*Branches\s*1\b/);   // the trunk apart, work-a
   // The keyboard: j walks the branches, Enter opens the panel of the one chosen, with its worktree's path, and Échap closes it.
   const chosen = () => page.evaluate(() => document.querySelector("[role=treeitem][aria-selected=true]")?.getAttribute("aria-label"));
   for (let i = 0; i < 3 && (await chosen()) !== "work-a"; i++) await page.keyboard.press("j");
@@ -5736,13 +5770,14 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   await page.setViewportSize({ width: 375, height: 800 });   // a phone: the tree stays vertical, in the window
   await page.waitForFunction(() => document.querySelector("[data-test=clone-graph]")?.getAttribute("data-narrow") !== null);
   const box = await page.locator("[data-test=clone-graph]").boundingBox();
-  assert.ok(box.height > box.width, `taller than wide: ${box.width}x${box.height}`);
+  // that it stays vertical is proven on a tree of several branches (cardCloneLayout.test.ts): this one has a single branch
   assert.ok(box.width <= 375, `fits the window: ${box.width}`);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator("[data-test=clone-repository]").selectOption("api");   // the other repository: its clone, its own path
   await page.waitForFunction((path) => document.querySelector("[data-test=clone-path]")?.textContent === path, paths.api);
   assert.match(page.url(), /repository=api/);
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=clone-leaf]").length === 1);
+  await page.locator("[data-test=clone-trunk-leaf]").waitFor();
+  assert.equal(await page.locator("[data-test=clone-leaf]").count(), 0);   // its trunk alone: no branch beside it
 });
 
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
@@ -6454,6 +6489,10 @@ test("an agent's Skills tab by the keyboard: « / » searches, Enter opens the s
   await screen.waitFor({ state: "detached" });
   await page.locator("[data-test=agent-skills-installed] [data-skill=relecture]").waitFor();
   assert.equal(await onCard(), "relecture", "the focus is back on the card, now among the installed");
+  // What it wrote goes, as the test above does: the Library's counts after it are its sources' alone.
+  writeFileSync(file, readFileSync(file, "utf8").replace(/^skills = \["relecture"\]\n/m, ""));
+  const dropped = debussy("skills", "drop", "--skill", "relecture", "--skill", "tri");
+  assert.equal(dropped.status, 0, dropped.stderr);
 });
 
 test("one bar on the eight views of the Library: the current tab, the old addresses, the header kept as it scrolls, a row that scrolls at 390 px", EACH, async () => {
@@ -7173,7 +7212,8 @@ test("a board whose definition no longer reads says why and keeps what the ledge
 
 test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
 
-test("the console shows no emitted id: no page of the Director's reads one of the registry's", EACH, async () => {
+// Eighteen pages, each read whole once the network rests: its own limit, which EACH's for one gesture is not.
+test("the console shows no emitted id: no page of the Director's reads one of the registry's", { timeout: 300_000 }, async () => {
   // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
   const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
   const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
@@ -7247,7 +7287,8 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     };
     await page.locator(".card-rel__summary").waitFor();
     assert.ok(Math.abs((await under(".card-rel__summary")) - 12) <= 1, `the summary stands 12px under the star: ${await under(".card-rel__summary")}px`);
-    await star.locator("[data-test=relations-ring][data-kind=tools]").first().click();
+    // pressed from the keyboard: a click at the middle of a ring falls in its hole, on the star's svg
+    await star.locator("[data-test=relations-ring][data-kind=tools]").first().press("Enter");
     await page.locator(".card-rel__used").waitFor();
     assert.ok(Math.abs((await under(".card-rel__used")) - 12) <= 1, `the instruments' panel stands 12px under the star: ${await under(".card-rel__used")}px`);
   } finally {
