@@ -9,10 +9,10 @@ const branch = (name: string, worktree = ""): CloneBranch => ({ name, side: work
 const tree = (state: CloneTree["state"], extra: Partial<CloneTree> = {}) => ({ board: "b", state, branches: [], others: [], detached: [], at_work: 0, at_rest: 0, ...extra }) as CloneTree;
 
 test("a state with nothing to draw has its notice, and a read one has none", () => {
-  assert.equal(cloneNotice("absent"), "card.clone.absent");
-  assert.equal(cloneNotice("missing"), "card.clone.missing");
-  assert.equal(cloneNotice("mute"), "card.clone.mute");
-  assert.equal(cloneNotice("read"), null);
+  assert.match(cloneNotice("absent", FR)!, /pas de dépôt/);
+  assert.match(cloneNotice("missing", FR)!, /introuvable/);
+  assert.match(cloneNotice("mute", FR)!, /Git n'a pas répondu/);
+  assert.equal(cloneNotice("read", FR), null);
 });
 
 test("the last fetch is dated, and warns after a day or when there never was one", () => {
@@ -38,12 +38,12 @@ test("a mute reading shows the last good one, stale; any other shows itself", ()
 });
 
 test("a worktree is said by one glyph, the gravest thing it says first", () => {
-  const w = (extra: Partial<Parameters<typeof cloneWorktree>[0]> = {}) => cloneWorktree({ path: "/w", answered: true, missing: false, modified: 0, conflict: false, operation: "", ...extra });
-  assert.deepEqual(w(), { glyph: "✓", key: "card.clone.worktree.clean", n: 0, tone: "ok" });
-  assert.deepEqual(w({ modified: 4 }), { glyph: "●", key: "card.clone.worktree.modified", n: 4, tone: "warn" });
-  assert.equal(w({ modified: 4, operation: "rebase" }).key, "card.clone.worktree.rebase");
+  const w = (extra: Partial<Parameters<typeof cloneWorktree>[0]> = {}) => cloneWorktree({ path: "/w", answered: true, missing: false, modified: 0, conflict: false, operation: "", ...extra }, FR);
+  assert.deepEqual(w(), { glyph: "✓", text: "propre", tone: "ok" });
+  assert.deepEqual(w({ modified: 4 }), { glyph: "●", text: "4 fichiers modifiés", tone: "warn" });
+  assert.equal(w({ modified: 4, operation: "rebase" }).text, "rebase en cours");
   assert.equal(w({ operation: "merge" }).glyph, "⚠");
-  assert.equal(w({ conflict: true, operation: "rebase" }).key, "card.clone.worktree.conflict");
+  assert.equal(w({ conflict: true, operation: "rebase" }).text, "conflit");
   assert.equal(w({ answered: false }).glyph, "?");
   assert.equal(w({ missing: true, answered: false }).glyph, "⊘", "a folder that is gone is not git being mute");
 });

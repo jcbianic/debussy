@@ -18,7 +18,7 @@ const { ready, error, refresh, state, tree, stale } = useCardClone(board, reposi
 await ready;
 useHead({ title: () => t("shell.titleIn", { page: t("card.clone.title"), section: tree.value?.board_name ?? "" }) });
 useCrumbs(() => tree.value ? [{ label: tree.value.board_name, to: boardPath(board.value) }, { label: t("card.clone.title") }] : undefined);
-const notice = computed(() => (state.value ? cloneNotice(state.value) : null));
+const notice = computed(() => (state.value ? cloneNotice(state.value, tongue.value) : null));
 const drawn = computed(() => (tree.value?.state === "read" || stale.value ? tree.value : undefined));
 const fetched = computed(() => cloneFetch(drawn.value?.fetched_at ?? "", now.value, tongue.value));
 const counts = computed(() => (drawn.value ? cloneCounts(drawn.value) : undefined));
@@ -41,7 +41,7 @@ const copy = async (path: string) => {
     <BaseNotice v-if="error && !tree" tone="bad" icon="i-lucide-unplug">{{ t("card.state.noGateway") }}</BaseNotice>
     <USkeleton v-else-if="!tree" class="clone-skeleton" :aria-label="t('card.clone.loading')" data-test="clone-loading" />
     <template v-else>
-      <BaseNotice v-if="notice" :tone="state === 'mute' ? 'warn' : 'info'" icon="i-lucide-git-branch" data-test="clone-notice" :data-state="state">{{ t(notice) }}</BaseNotice>
+      <BaseNotice v-if="notice" :tone="state === 'mute' ? 'warn' : 'info'" icon="i-lucide-git-branch" data-test="clone-notice" :data-state="state">{{ notice }}</BaseNotice>
       <section v-if="drawn && counts" class="clone" :data-stale="stale || undefined" data-test="clone">
         <p class="clone-line">
           <code class="clone-path" data-test="clone-path">{{ drawn.path }}</code>

@@ -7,6 +7,7 @@ import { shortPath } from "../../../../../app/utils/format.ts";
 
 defineProps<{ branches: readonly CloneBranch[]; label: string; now: number }>();
 const { t } = useI18n();
+const tongue = useTongue();
 const { ago } = useFormat();
 </script>
 
@@ -29,7 +30,7 @@ const { ago } = useFormat();
       </span>
       <span class="clone-row__worktree" data-test="clone-worktree">
         <template v-if="b.worktree">
-          <span v-if="b.state" class="clone-row__state" :data-tone="cloneWorktree(b.state).tone" :title="t(cloneWorktree(b.state).key, { n: cloneWorktree(b.state).n })">{{ cloneWorktree(b.state).glyph }}</span>
+          <span v-if="b.state" class="clone-row__state" :data-tone="cloneWorktree(b.state, tongue).tone" :title="cloneWorktree(b.state, tongue).text">{{ cloneWorktree(b.state, tongue).glyph }}</span>
           <code :title="b.worktree">{{ shortPath(b.worktree) }}</code>
         </template>
       </span>

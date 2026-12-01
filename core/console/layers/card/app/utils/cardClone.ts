@@ -3,7 +3,6 @@
 // choice of the ones drawn and their order are the brick's: nothing of them is computed here. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { ago, type Tongue } from "../../../../app/utils/format.ts";
-import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 export type CloneTree = Schemas["CloneTree"];
 export type CloneBranch = Schemas["CloneBranch"];
@@ -15,9 +14,13 @@ export const CLONE_PERIOD_MS = 60_000;
 /** A fetch older than this is said as a warning: the ↑ and ↓ measure remote refs the clone has not updated since. */
 export const STALE_FETCH_MS = 24 * 3_600_000;
 
-/** The notice of a state with nothing to draw: the board has no repository, its clone is not there, git did not answer; none when read. */
-export const cloneNotice = (state: CloneTree["state"]): MessageKey | null =>
-  ({ absent: tk("card.clone.absent"), missing: tk("card.clone.missing"), mute: tk("card.clone.mute"), read: null })[state];
+/** The notice of a state with nothing to draw (or, when git is mute, to draw from memory): the board has no repository, its clone is not
+ *  there, git did not answer; none when read. */
+export function cloneNotice(state: CloneTree["state"], { t }: Tongue): string | null {
+  if (state === "absent") return t("card.clone.absent");
+  if (state === "missing") return t("card.clone.missing");
+  return state === "mute" ? t("card.clone.mute") : null;
+}
 
 /** When the clone was last fetched, in words, and whether that is stale (a day, or never). */
 export function cloneFetch(fetchedAt: string, now: number, tongue: Tongue): { text: string; stale: boolean } {
@@ -38,13 +41,14 @@ export function cloneShown(latest: CloneTree | undefined, kept: CloneTree | unde
   return latest?.state === "mute" && kept ? { tree: kept, stale: true } : { tree: latest, stale: false };
 }
 
-/** What a worktree's reading says, as a glyph, the sentence that spells it (`n`: its parameter) and a tone: ⊘ the folder is gone, ? git did not
- *  answer in it, ⚠ a conflict or a rebase or a merge under way, ● files modified, ✓ clean. */
-export function cloneWorktree(w: CloneWorktree): { glyph: string; key: MessageKey; n: number; tone: "ok" | "warn" | "bad" | "" } {
-  if (w.missing) return { glyph: "⊘", key: tk("card.clone.worktree.missing"), n: 0, tone: "bad" };
-  if (!w.answered) return { glyph: "?", key: tk("card.clone.worktree.mute"), n: 0, tone: "" };
-  if (w.conflict) return { glyph: "⚠", key: tk("card.clone.worktree.conflict"), n: 0, tone: "bad" };
-  if (w.operation) return { glyph: "⚠", key: w.operation === "rebase" ? tk("card.clone.worktree.rebase") : tk("card.clone.worktree.merge"), n: 0, tone: "warn" };
-  if (w.modified) return { glyph: "●", key: tk("card.clone.worktree.modified"), n: w.modified, tone: "warn" };
-  return { glyph: "✓", key: tk("card.clone.worktree.clean"), n: 0, tone: "ok" };
+/** What a worktree's reading says, as a glyph, the sentence that spells it and a tone: ⊘ the folder is gone, ? git did not answer in it, ⚠ a
+ *  conflict or a rebase or a merge under way, ● files modified, ✓ clean. */
+export function cloneWorktree(w: CloneWorktree, { t }: Tongue): { glyph: string; text: string; tone: "ok" | "warn" | "bad" | "" } {
+  if (w.missing) return { glyph: "⊘", text: t("card.clone.worktree.missing"), tone: "bad" };
+  if (!w.answered) return { glyph: "?", text: t("card.clone.worktree.mute"), tone: "" };
+  if (w.conflict) return { glyph: "⚠", text: t("card.clone.worktree.conflict"), tone: "bad" };
+  if (w.operation === "rebase") return { glyph: "⚠", text: t("card.clone.worktree.rebase"), tone: "warn" };
+  if (w.operation === "merge") return { glyph: "⚠", text: t("card.clone.worktree.merge"), tone: "warn" };
+  if (w.modified) return { glyph: "●", text: t("card.clone.worktree.modified", { n: w.modified }), tone: "warn" };
+  return { glyph: "✓", text: t("card.clone.worktree.clean"), tone: "ok" };
 }
