@@ -14,6 +14,7 @@ from debussy.agent import rewording
 from debussy.agent.identity import Agent, Persona
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
+from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
 from debussy.session import Attachment, SessionState, SessionView
@@ -63,7 +64,7 @@ class AssignmentTell(BaseModel):
 
 
 class Delegation(BaseModel):
-    """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0071, D2): `to`, that agent's id; `brief`, what the
+    """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0071, D2): `to`, that agent: its id, else its title, else the name of its persona (`Assignments.delegate` resolves it); `brief`, what the
     delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
     brick names it); `title`, what its sessions are for; `cwd`, the folder its sessions work in, absolute (none: the caller's
     assignment's; ADR 0075 D4)."""
@@ -80,7 +81,10 @@ class Delegation(BaseModel):
     @field_validator("to")
     @classmethod
     def _to(cls, v: str) -> str:
-        return d.checked_agent(v.strip())
+        word = v.strip()
+        if not word:
+            raise invalid("AGENT", "donnez un agent : son id, son titre ou le nom de sa persona")
+        return word
 
     @field_validator("title")
     @classmethod

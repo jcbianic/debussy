@@ -148,8 +148,71 @@ def test_only_the_session_of_an_assignment_delegates(line):
     assert (kind, code) == (Kind.REFUSED, "NO_ASSIGNMENT") and "seule" in why
 
 
-def test_a_delegation_says_to_which_agent_in_words_agent_knows():
-    assert kind_of(lambda: Delegation(to="Satie Erik", text="x"))[:2] == (Kind.INVALID, "AGENT")
+def test_a_delegation_names_an_agent_by_a_word_and_none_is_no_agent():
+    assert kind_of(lambda: Delegation(to="  ", text="x"))[:2] == (Kind.INVALID, "AGENT")
+    assert Delegation(to=" Product Owner ", text="x").to == "Product Owner"
+
+
+def titled(w, **titles):
+    """The agents of `line` given a title each (`agents/<id>.toml`)."""
+    for id, title in titles.items():
+        (w.folder.parent / "agents" / f"{id}.toml").write_text(f'title = "{title}"\n')
+
+
+def persona(w, **names):
+    """The persona each agent is cast as: `personas/<id>.toml` (a name) and a line of `cast.toml`."""
+    root = w.folder.parent
+    (root / "personas").mkdir(exist_ok=True)
+    for id, name in names.items():
+        (root / "personas" / f"{id}.toml").write_text(f'name = "{name}"\n')
+    (root / "cast.toml").write_text("".join(f'{id} = "{id}"\n' for id in names))
+
+
+def delegated_to(w, word, caller):
+    return w.assignments.get(w.assignments.delegate(Delegation(to=word, text="x"), caller).name).assignment.role
+
+
+def test_a_title_names_its_agent_whatever_its_case(line):
+    titled(line, satie="Developer")
+    ravel = playing(line, "ravel")
+    assert delegated_to(line, "developer", ravel) == "satie"
+    assert delegated_to(line, "DEVELOPER", ravel) == "satie"
+
+
+def test_a_persona_names_its_agent_when_no_title_does(line):
+    persona(line, poulenc="Vivaldi")
+    assert delegated_to(line, "vivaldi", playing(line, "ravel")) == "poulenc"
+
+
+def test_a_title_comes_before_a_persona_and_an_id_before_both(line):
+    titled(line, satie="Faure")  # a title that is also the id of another agent, and a persona of a third
+    persona(line, poulenc="Satie")
+    ravel = playing(line, "ravel")
+    assert delegated_to(line, "faure", ravel) == "faure"
+    assert delegated_to(line, "satie", ravel) == "satie"
+    assert delegated_to(line, "Faure", ravel) == "satie"  # no id of that case: the title
+
+
+def test_a_title_several_agents_carry_is_refused_listing_their_ids_and_never_chosen(line):
+    titled(line, satie="Prover", poulenc="prover", faure="Developer")
+    ravel = playing(line, "ravel")
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="Prover", text="x"), ravel))
+    assert (kind, code) == (Kind.REFUSED, "AMBIGUOUS_AGENT")
+    assert "poulenc, satie" in why and "faure" not in why
+    assert line.assignments.list(owner=line.assignments.get("ravel-7").assignment.key).total == 0
+    assert delegated_to(line, "satie", ravel) == "satie"  # its id is always taken
+
+
+def test_a_persona_several_agents_play_is_refused_and_does_not_fall_to_another_level(line):
+    persona(line, satie="Clara", poulenc="Clara")
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="clara", text="x"), playing(line, "ravel")))
+    assert (kind, code) == (Kind.REFUSED, "AMBIGUOUS_AGENT") and "poulenc, satie" in why
+
+
+def test_a_word_no_agent_answers_to_is_unknown_as_before(line):
+    titled(line, satie="Developer")
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="designer", text="x"), playing(line, "ravel")))
+    assert (kind, code) == (Kind.REFUSED, "UNKNOWN_AGENT") and "designer" in why
 
 
 def test_an_agents_page_counts_its_delegations_and_agent_assignments_pages_them_newest_first_each_with_its_current_session(line):

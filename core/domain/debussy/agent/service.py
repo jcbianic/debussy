@@ -329,8 +329,7 @@ class Assignments:
         if not mine:
             raise refused("NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas d'où déléguer")
         known = self.declared()
-        if req.to not in known:
-            raise refused("UNKNOWN_AGENT", f"l'agent {req.to} n'est déclaré nulle part : les agents connus sont {', '.join(known)}")
+        to = self._resolved(req.to, known)
         with self._lock:
             chain, root = self._chain(mine[0])
             name = req.name.strip()
@@ -338,22 +337,20 @@ class Assignments:
             resumed = (
                 found is not None and not found.archived and found.entry.name == name and found.entry.owner == d.parse_owner(_own(mine[0]))
             )
-        if req.to in chain:
-            raise refused(
-                "IN_CHAIN", f"{req.to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois"
-            )
+        if to in chain:
+            raise refused("IN_CHAIN", f"{to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois")
         if req.cwd and not Path(req.cwd).is_absolute():
             raise invalid("CWD", f"le dossier d'une délégation est un chemin absolu, pas {req.cwd!r}")
         team = None if resumed else self._team(root)  # the lock released: the port reads the bricks above
-        if team is not None and req.to not in team:
+        if team is not None and to not in team:
             allowed = [a for a in team if a not in chain]
             raise refused(
                 "OUT_OF_TEAM",
-                f"{req.to} n'est pas de l'équipe de {root} : les agents permis sont "
+                f"{to} n'est pas de l'équipe de {root} : les agents permis sont "
                 f"{', '.join(allowed) or 'aucun'}. Pour un autre agent, pose la question au Directeur.",
             )
         birth = Birth(
-            role=req.to,
+            role=to,
             owner=_own(mine[0]),
             title=req.title,
             cwd=req.cwd or mine[0].entry.cwd,
@@ -1613,6 +1610,25 @@ class Assignments:
         """What is wrong in the instance's cast (`cast.toml`, `personas/`), for the instance's attention: worked out with the names, a
         `stat` each while no file changed. Nothing in it stops a launch."""
         return self._personas().miscast
+
+    def _resolved(self, word: str, known: Sequence[str]) -> str:
+        """The agent a delegation's `to` names: an id first, else a title (case aside), else the name of a persona (case aside), the
+        first of these that finds anyone. Several agents at that level are refused (AMBIGUOUS_AGENT, listing their ids): never a silent
+        pick, and never a fall to the next level. None: UNKNOWN_AGENT."""
+        if word in known:
+            return word
+        worked = self._personas()
+        wanted = word.casefold()
+        for what, by_id in (("le titre", worked.titles), ("la persona", worked.persona_names)):
+            found = sorted(id for id in known if by_id.get(id, "").casefold() == wanted)
+            if len(found) == 1:
+                return found[0]
+            if found:
+                raise refused(
+                    "AMBIGUOUS_AGENT",
+                    f"{what} {word!r} est porté par plusieurs agents : {', '.join(found)} ; nommez l'un d'eux par son id",
+                )
+        raise refused("UNKNOWN_AGENT", f"l'agent {word} n'est déclaré nulle part : les agents connus sont {', '.join(known)}")
 
     def _persona_name(self, id: str) -> str:
         """What a person reads of the agent `id` (`agent_names`)."""
