@@ -3820,7 +3820,7 @@ test("the account page shows Mistral's month: « Relire » reads it, spends no s
   const before = await sessions();
   await section.locator("[data-test=quota-month]", { hasText: "42 %" }).waitFor();   // read after the login, with no click
   assert.match(await section.locator("[data-test=quota-seen]").innerText(), /chez Mistral/);
-  assert.equal(await page.locator("[data-test=quota-pacing]").count(), 0);   // no pace for Mistral
+  assert.equal(await section.locator("[data-test=quota-pacing]").count(), 0);   // no pace for Mistral (Claude Code's section, above, has its own)
   writeFileSync(mistralMode, "near");
   await section.locator("[data-test=quota-measure]").click();   // « Relire »
   await section.locator("[data-test=quota-month]", { hasText: "88 %" }).waitFor();
