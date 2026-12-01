@@ -169,6 +169,21 @@
       "title": "Frontière",
       "hint": "Les entrées prêtes dont tous les bloqueurs sont finis. Elles seules s’arment.",
       "none": "Rien à armer pour l’instant."
+    },
+    "release": {
+      "open": "En cours",
+      "ready": "Prête",
+      "delivered": "Livrée",
+      "reopened": "Rouverte",
+      "deliver": "Marquer livrée",
+      "title": "Releases",
+      "hint": "Les features rangées dans une release en prennent l'horizon. Elle est prête quand chaque entrée est finie ; seul le Directeur la livre, et elle se fige.",
+      "none": "Aucune release à livrer.",
+      "name": "Nom",
+      "date": "Date indicative",
+      "add": "Ajouter",
+      "reopenedHint": "Livrée, puis une carte a été rouverte : rien n'est réécrit.",
+      "namePlaceholder": "Ex. 1.0"
     }
   }
 }

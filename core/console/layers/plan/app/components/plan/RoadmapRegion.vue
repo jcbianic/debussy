@@ -21,6 +21,7 @@ const arming = ref("");   // the ready intake whose arming is open: its region r
       <nav class="plan-cuts" :aria-label="t('plan.road.group')" data-test="plan-cuts">
         <NuxtLink v-for="c in cuts" :key="c.id" :to="c.to" class="plan-cut" :aria-current="c.active ? 'true' : undefined" data-test="plan-cut">{{ c.label }}</NuxtLink>
       </nav>
+      <PlanReleaseRegion v-if="cut.columns === 'release'" />
       <PlanGrid :columns="columns" :rows="rows" :by="cut.rows" @place="road.place" @arm="arming = $event" />
       <PlanIntakeRegion v-if="arming" :intake-key="arming" @close="arming = ''; void road.refresh()" />
     </template>

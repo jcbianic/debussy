@@ -13,6 +13,7 @@ export type PlanArming = Schemas["PlanArming"];
 export type PlanBlocker = Schemas["BlockerView"];
 export type PlanProgress = NonNullable<PlanIntake["progress"]>;
 export type PlanFeatureView = Schemas["FeatureView"];
+export type PlanRelease = Schemas["ReleaseView"];
 export type PlanTile = PlanView["columns"][number]["tiles"][number];
 export type PlanRow = NonNullable<PlanView["rows"]>[number];
 
@@ -80,3 +81,10 @@ export interface PlanMotive { id: string; note: string }
 const PHASE_WORDS: Record<string, MessageKey> = { working: tk("plan.phase.working"), finished: tk("plan.phase.finished"), failed: tk("plan.phase.failed"), archived: tk("plan.phase.archived") };
 /** The word of what an armed intake reads of its card (working, finished, failed, archived); the phase itself when the plan has one this console does not know. */
 export const planPhaseWord = (phase: string): MessageKey | null => PHASE_WORDS[phase] ?? null;
+
+const RELEASE_WORDS: Record<string, MessageKey> = { open: tk("plan.release.open"), ready: tk("plan.release.ready"), delivered: tk("plan.release.delivered"), reopened: tk("plan.release.reopened") };
+/** The word of a release's state (open, ready, delivered, reopened); the state itself when the plan has one this console does not know. */
+export const planReleaseWord = (state: string): MessageKey | null => RELEASE_WORDS[state] ?? null;
+
+/** What the plan reads at the cut by release, with no rows: the one cut the releases' region reads, and the key of its poll (the road's, at that cut). */
+export const PLAN_RELEASE_CUT = { columns: "release", rows: "none", scope: "all" } as const;

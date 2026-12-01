@@ -125,3 +125,13 @@
 .plan-featureview__intakes { display: grid; gap: 8px; }
 .plan-decide__new { display: grid; gap: 8px; margin-left: 90px; }
 .plan-input { width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-surface); color: var(--sk-ink); font: inherit; }
+.plan-releases { display: grid; gap: 10px; }
+.plan-releases__list { display: grid; gap: 8px; }
+.plan-releases__add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-release { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--sk-line2); border-left: 3px solid var(--sk-info); border-radius: 12px; background: var(--sk-raised); }
+.plan-release[data-state="ready"] { border-left-color: var(--sk-ok); }
+.plan-release[data-state="reopened"] { border-left-color: var(--sk-warn); }
+.plan-release__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.plan-release__name { margin: 0; font-size: 15px; font-weight: 600; }
+.plan-release__date { color: var(--sk-ink2); font-size: 12.5px; }
+.plan-release__state { margin-left: auto; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }

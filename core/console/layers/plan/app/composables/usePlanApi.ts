@@ -2,7 +2,7 @@
 // on come from the board's own route (/boards), asked by this layer, never through the board layer. Only the brick's other composables call
 // it; the pages and the regions go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { PlanArming, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanView } from "../utils/plan";
+import type { PlanArming, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanRelease, PlanView } from "../utils/plan";
 import { planNumber } from "../utils/plan";
 
 export const usePlanApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -16,7 +16,11 @@ export const usePlanApi = (gateway = useGateway()) => ({   // with the Director'
   idea: (body: { title: string; brief: string }) => gateway<PlanIntake>("/api/plan/ideas", { method: "POST", body }),
   /** A feature made: a title and its destination, in no horizon until it is placed. */
   feature: (body: { title: string; destination: string }) => gateway<PlanFeatureView>("/api/plan/features", { method: "POST", body }),
-  /** One decision on an intake or a feature (`feature:N`, which is only placed); answers the change that undoes it. */
+  /** A release made: a name and an indicative date (`AAAA-MM-JJ`, or empty); filled by changes (`feature:N` filed) and delivered by the Director. */
+  release: (body: { name: string; date: string }) => gateway<PlanRelease>("/api/plan/releases", { method: "POST", body }),
+  /** Who the door says is looking: the console is the Director's, and says whether it is, and under which login. */
+  director: () => gateway<Schemas["Director"]>("/api/director"),
+  /** One decision on an intake or a feature (`feature:N`, placed or filed in a release; `release:N`, placed or delivered); answers the change that undoes it. */
   change: (key: string, change: PlanChange) => gateway<PlanChanged>("/api/plan/changes", { method: "POST", body: { key, change } }),
   /** The load of the board a ready intake would be armed on: read when the arming opens, never polled. */
   arming: (key: string) => gateway<PlanArming>(`/api/plan/intakes/${planNumber(key)}/arming`),
