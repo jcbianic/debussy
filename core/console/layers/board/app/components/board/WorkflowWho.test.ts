@@ -44,7 +44,7 @@ test("the agent lit is pressed; a second press is the parent's to read", async (
 
 test("a recruit that holds no post and stands on no state is listed apart, as a warning; with none, a zero", async () => {
   const none = await mount(WorkflowWho, props());
-  assert.equal(none.find("[data-level=none] .board-who__text")!.textContent, "Sans état déclaré");
+  assert.equal(none.find("[data-level=none] .board-who__text")!.textContent, "Sans état");
   assert.equal(none.find("[data-level=none]")!.hasAttribute("data-warn"), false);
   assert.match(none.find("[data-level=none] .who__zero")!.textContent!, /0/);
   const idle = await mount(WorkflowWho, props({ flow: { ...flow, unplaced: ["tchai"] } }));

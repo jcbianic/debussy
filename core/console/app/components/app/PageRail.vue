@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A page's rail, drawn by AppPage alone: its head (its button alone: the panel's cross at narrow width, above it the one that
-// folds it into a gutter and unfolds it; its label names the aside, and is not drawn), its gutter (an icon per section, BaseFold, which declares itself to it, with its flag or its alert count and its full name),
+// folds it into a gutter and unfolds it; its label names the aside, and is drawn only as a panel's title, at narrow width), its gutter (an icon per section, BaseFold, which declares itself to it, with its flag or its alert count and its full name),
 // then its content. A click on an icon opens its section alone in a popover beside the gutter (`popover="manual"`, in the top layer, out of the rail's overflow); the rail stays folded, only its head's button unfolds it. The
 // section's body is moved there by BaseFold, not copied. Every rail has this grammar with nothing to wire; the decisions are rail.ts's (`toggle`, `railEscapes`, `railOutside`, `railRefocus`, `railPlace`).
 defineProps<{ label: string }>();
@@ -74,6 +74,7 @@ function step(e: KeyboardEvent) {
   <aside id="page-rail" class="page__rail" :data-drawer="aside.open.value || undefined" :role="aside.narrow.value ? 'dialog' : undefined"
          :aria-modal="aside.narrow.value && aside.open.value ? 'true' : undefined" :aria-label="label" data-test="page-rail">
     <div class="page__rail-head">
+      <b v-if="aside.narrow.value" class="page__rail-title">{{ label }}</b>
       <button v-if="aside.narrow.value" type="button" class="page__close" :aria-label="$t('shell.rail.closePanel')" @click="aside.open.value = false"><UIcon name="i-lucide-x" class="icon-l" /></button>
       <button v-else type="button" class="page__close" :aria-label="asideFolded(aside) ? $t('shell.rail.unfoldPanel') : $t('shell.rail.foldPanel')" aria-controls="page-rail"
               :aria-expanded="!asideFolded(aside)" data-test="aside-fold" @click="asideToggle(aside)">

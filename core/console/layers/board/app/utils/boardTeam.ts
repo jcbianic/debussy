@@ -85,6 +85,12 @@ export const boardPeekCards = <C>(cards: readonly C[]) => ({ shown: cards.slice(
 export type BoardPresence = "working" | "quiet";
 export const boardPresence = (atWork: readonly string[] | null | undefined, agent: string): BoardPresence | undefined => (atWork ? (atWork.includes(agent) ? "working" : "quiet") : undefined);
 
+/** An agent's state read from a board's team (each recruit says whether a session of its works): none while the team does not list it. */
+export const boardAgentPresence = (team: readonly { agent: string; working: boolean }[], agent: string): BoardPresence | undefined => {
+  const found = team.find((r) => r.agent === agent);
+  return found ? (found.working ? "working" : "quiet") : undefined;
+};
+
 /** The two words that say it, always the same ones. */
 export const BOARD_PRESENCE: Record<BoardPresence, MessageKey> = { working: tk("board.presence.working"), quiet: tk("board.presence.quiet") };
 export const boardPresenceText = (p: BoardPresence | undefined, { label }: Tongue): string => (p ? label(BOARD_PRESENCE[p]) : "");

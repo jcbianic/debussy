@@ -65,8 +65,8 @@ test("lighting an agent lights the states it stands on, the Director's the gates
 
 test("who steps in on a state, by level: on the state (the Director, a post, the recruits), through its type (its handler, with the types it leads) and on the whole board", () => {
   const at = (id: string, type = "") => flowPresence(flow, flow.states.find((s) => s.id === id)!, type).map((p) => [p.level, p.agent, p.kind, p.types.join("+")]);
-  assert.deepEqual(at("plan"), [["state", "dir", "director", ""], ["state", "farrenc", "recruit", ""], ["type", "bach", "handler", "work"], ["board", "beethoven", "steward", ""]]);
-  assert.deepEqual(at("landing"), [["state", "dir", "director", ""], ["state", "schubert", "post", ""], ["type", "bach", "handler", "work+quick"], ["board", "beethoven", "steward", ""]]);
+  assert.deepEqual(at("plan"), [["state", "farrenc", "recruit", ""], ["state", "dir", "director", ""], ["type", "bach", "handler", "work"], ["board", "beethoven", "steward", ""]]);
+  assert.deepEqual(at("landing"), [["state", "schubert", "post", ""], ["state", "dir", "director", ""], ["type", "bach", "handler", "work+quick"], ["board", "beethoven", "steward", ""]]);
   assert.deepEqual(at("framing").map((p) => p[0]), ["state", "state", "type", "board"]);
 });
 

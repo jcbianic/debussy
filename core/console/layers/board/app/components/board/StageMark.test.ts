@@ -54,7 +54,7 @@ test("the mark shows the agent's face and its state in place of its name, the na
   assert.equal(text(find, "[data-test=board-stage-presence]"), "au travail");
   assert.match(mark.getAttribute("title")!, /Lander/);
   await set({ presence: "quiet" });
-  assert.equal(text(find, "[data-test=board-stage-presence]"), "silencieux");
+  assert.equal(text(find, "[data-test=board-stage-presence]"), "au repos");
   await set({ presence: undefined });
   assert.equal(find("[data-test=board-stage-presence]"), null);
 });
