@@ -3,18 +3,31 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import StatsTypes from "./StatsTypes.vue";
 
+const none = { median: null, low: null, high: null, n: 0, kind: "" as const, points: [] };
 const by_type = [
-  { type: "m", label: "Moyenne", cards: 3, cost_median_usd: 1.8, cost_target_usd: 2, lead_median_s: 7200, lead_target_s: 3600 },
-  { type: "s", label: "Petite", cards: 0, cost_median_usd: null, cost_target_usd: 1, lead_median_s: null, lead_target_s: null },
+  { type: "m", label: "Moyenne", cards: 2,
+    cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.5, side: "below" as const }, { card: 4, value: 2.1, side: "above" as const }] },
+    lead: { ...none, median: 7200, points: [{ card: 3, value: 7200, side: "" as const }] } },
+  { type: "s", label: "Petite", cards: 0, cost: none, lead: none },
 ];
 
-test("a block per type, each median beside its target, the one over its target marked", async () => {
+test("a block per type in the brick's order, a cost cell then a lead cell, each with its median and its range", async () => {
   const { findAll } = await mount(StatsTypes, { types: by_type });
-  const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll(".board-types__row")].map((r) => r.textContent!.replace(/\s+/g, " ").trim())]);
-  assert.deepEqual(rows, [["Moyenne", "Coût$1.80 / $2.00", "Délai2 h 00 / 1 h 00"], ["Petite", "Coût—", "Délai—"]]);
-  assert.deepEqual(findAll("[data-miss]").map((c) => c.textContent), ["2 h 00 / 1 h 00"]);
+  const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll("[data-test=type-spread]")].map((c) => c.querySelector("[data-test=type-median]")!.textContent + " " + c.querySelector("[data-test=type-range]")!.textContent)]);
+  assert.deepEqual(rows, [["Moyenne", "$1.80 cible ≤ $2.00", "2 h 00 non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
 });
 
-test("no type with a target draws nothing", async () => {
+test("the point the brick marks is the diamond, and nothing is marked `data-miss`", async () => {
+  const { findAll, find } = await mount(StatsTypes, { types: by_type });
+  assert.deepEqual(findAll("[data-test=board-stats-types] a[data-flag]").map((a) => a.getAttribute("title")), ["Carte 4 · $2.10"]);
+  assert.equal(find("[data-miss]"), null);
+});
+
+test("a type with no finished card says so in each cell", async () => {
+  const { findAll } = await mount(StatsTypes, { types: [by_type[1]] });
+  assert.deepEqual(findAll("[data-test=type-none]").map((p) => p.textContent), ["Aucune carte terminée", "Aucune carte terminée"]);
+});
+
+test("a board with no type draws nothing", async () => {
   assert.equal((await mount(StatsTypes, { types: [] })).find("[data-test=board-stats-types]"), null);
 });

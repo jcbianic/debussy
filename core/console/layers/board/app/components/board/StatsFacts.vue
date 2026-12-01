@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What a board has cost and delivered, as facts: the cost by window, the mean per finished card, the median delivery and the failure
-// rate over 30 days, the cards by outcome. The brick computed them (`boardStatsFacts` words them). When the board sets targets (ADR 0078), under them
-// « Par type »: a block per type, its median cost and lead stacked, each beside its target, a median over it marked (a table would cut at the rail's width). Presenter.
+// rate over 30 days, the cards by outcome. The brick computed them (`boardStatsFacts` words them). Under them « Par type » (ADR 0078): a block per
+// type, its cost and its lead each with their median, their range and a point per card. Presenter.
 import type { BoardStats } from "../../utils/boardStats";
 
 const props = defineProps<{ stats: BoardStats | null }>();

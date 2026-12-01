@@ -29,29 +29,24 @@ test("what has nothing to be drawn from shows « — », and no read yet says so
   assert.equal(find("[data-test=board-stats-none]"), null);
 });
 
+const none = { median: null, low: null, high: null, n: 0, kind: "" as const, points: [] };
 const by_type = [
-  { type: "m", label: "Moyenne", cards: 3, cost_median_usd: 1.8, cost_target_usd: 2, lead_median_s: 7200, lead_target_s: 3600 },
-  { type: "s", label: "Petite", cards: 0, cost_median_usd: null, cost_target_usd: 1, lead_median_s: null, lead_target_s: null },
+  { type: "m", label: "Moyenne", cards: 3, cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.8, side: "below" as const }] }, lead: { ...none, median: 7200, points: [{ card: 3, value: 7200, side: "" as const }] } },
+  { type: "s", label: "Petite", cards: 0, cost: none, lead: none },
 ];
 
-test("a board that sets targets shows « Par type » under its facts: each median beside its target, over it marked, no target titled", async () => {
+test("a board shows « Par type » under its facts, a cell per cost and per lead: the median, the range in words, the points; a type with no card says so", async () => {
   const { find, findAll } = await mount(StatsFacts, { stats: { ...stats, by_type } });
   assert.equal(findAll("dl dt").length, 9);
   assert.equal(find("table"), null);   // each type is a block, its cost and its lead stacked: nothing to cut at the rail's width
-  const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll(".board-types__row")].map((r) => r.textContent!.replace(/\s+/g, " ").trim())]);
-  assert.deepEqual(rows, [["Moyenne", "Coût$1.80 / $2.00", "Délai2 h 00 / 1 h 00"], ["Petite", "Coût—", "Délai—"]]);
-  const marked = findAll("[data-test=board-stats-types] [data-miss]");
-  assert.deepEqual(marked.map((c) => c.textContent), ["2 h 00 / 1 h 00"]);   // the cost is under its target
-  assert.ok(find("[data-test=board-stats-types]"));
+  const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll("[data-test=type-spread]")].map((c) => c.querySelector("[data-test=type-median]")!.textContent + " " + c.querySelector("[data-test=type-range]")!.textContent)]);
+  assert.deepEqual(rows, [["Moyenne", "$1.80 cible ≤ $2.00", "2 h 00 non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
+  assert.equal(findAll("[data-test=type-points] li").length, 2);
+  assert.equal(findAll("[data-test=type-none]").length, 2);
+  assert.equal(find("[data-miss]"), null);
 });
 
-test("a median with no target shows its target « — », titled", async () => {
-  const { find } = await mount(StatsFacts, { stats: { ...stats, by_type: [{ ...by_type[0]!, cost_target_usd: null }] } });
-  const cell = find("[data-test=board-stats-types] .board-types__row span")!;
-  assert.deepEqual([cell.textContent, cell.getAttribute("title")], ["$1.80 / —", "sans cible"]);
-});
-
-test("a board with no targets draws its facts and nothing more", async () => {
+test("a board with no type draws its facts and nothing more", async () => {
   const { find, findAll } = await mount(StatsFacts, { stats: { ...stats, by_type: [] } });
   assert.equal(find("[data-test=board-stats-types]"), null);
   assert.equal(find("table"), null);

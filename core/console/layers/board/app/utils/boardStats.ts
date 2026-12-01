@@ -1,6 +1,7 @@
-// A board's figures, without Vue or Nuxt: its facts, its targets by type and the stays of its cards in its states. Tested by `pnpm test`.
+// A board's figures, without Vue or Nuxt: its facts, its types and the stays of its cards in its states. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { rangeScale } from "../../../../app/utils/rangeScale.ts";
 
 export type BoardStats = Schemas["BoardStats"];
 
@@ -20,18 +21,48 @@ export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
   ];
 }
 
-/** A board's types that have a target as the rail's « Par type » rows (ADR 0078): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
- * no card ended, the target « — » (titled « sans cible ») when the board sets none; `miss`: the median is above its target, the one comparison here: the aggregate
- * warns no one. */
-export function boardTargetRows(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
+/** A board's types as its stats draw them (ADR 0078): per type, a cell for the cost and one for the lead. The brick says everything (the median, the range
+ * and its kind, each point's side, the cards): nothing is compared or computed here but a position in % (`rangeScale`), and words. A point is flagged (a
+ * diamond) when the brick gives it the side `above`, whatever its value; the median shown is the brick's. The latest card of the type, its last point, is
+ * the current one. A cell with no card has `empty`: the page says so, it draws no chart. `range` is « plage habituelle a – b », « cible ≤ x », « histoire
+ * insuffisante (n/8) » or « non suivie » (a figure the board does not follow: its median and its points, no band). */
+export function boardTypeCells(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
   const { t } = tongue;
-  const cell = (median: number | null, target: number | null, say: (n: number) => string) => ({
-    text: median === null ? "—" : `${say(median)} / ${target === null ? "—" : say(target)}`,
-    miss: median !== null && target !== null && median > target,
-    title: median !== null && target === null ? t("board.stats.noTarget") : "",
-  });
-  return types.map((r) => ({ type: r.type, label: r.label, cost: cell(r.cost_median_usd, r.cost_target_usd, usd), lead: cell(r.lead_median_s, r.lead_target_s, (n) => lasting(n, tongue)) }));
+  const cell = (r: BoardStats["by_type"][number], measure: "cost" | "lead") => {
+    const f = r[measure];
+    const say = (n: number) => (measure === "cost" ? usd(n) : lasting(n, tongue));
+    const named = t(measure === "cost" ? "board.stats.typeCost" : "board.stats.typeLead");
+    const bounded = f.low !== null || f.high !== null;
+    const range = f.kind === "target" ? t("board.stats.rangeTarget", { high: say(f.high!) })
+      : f.kind === "usual" && bounded ? t("board.stats.rangeUsual", { low: say(f.low ?? f.high!), high: say(f.high ?? f.low!) })
+      : f.kind === "usual" ? t("board.stats.rangeShort", { n: f.n })
+      : t("board.stats.rangeNone");
+    const scale = rangeScale(f.kind === "" ? { low: null, high: null } : { low: f.low, high: f.high }, f.points.map((p) => p.value));
+    const band = f.kind === "" || !bounded ? null : scale.band;
+    const at = f.median === null ? null : scale.place(f.median);
+    const last = f.points.length - 1;
+    const points = f.points.map((p, i) => {
+      const value = say(p.value);
+      const where = scale.place(p.value);
+      const flag = p.side === "above";
+      return {
+        card: p.card, pct: where.pct, pinned: where.pinned, flag, recent: i === last,
+        title: t("board.stats.pointTitle", { card: p.card, value }),
+        reading: flag ? t("board.stats.pointAbove", { card: p.card, value }) : t("board.stats.pointReading", { card: p.card, value }),
+      };
+    });
+    const median = f.median === null ? null : say(f.median);
+    return {
+      measure, name: named, median, range, band, empty: f.points.length === 0, points,
+      median_pct: at ? at.pct : null,
+      sentence: t("board.stats.sentence", { measure: named, type: r.label, median: median ?? "—", range, n: f.points.length }),
+    };
+  };
+  return types.map((r) => ({ type: r.type, label: r.label, cells: [cell(r, "cost"), cell(r, "lead")] }));
 }
+
+/** One cell of a type: its cost or its lead. */
+export type BoardTypeCell = ReturnType<typeof boardTypeCells>[number]["cells"][number];
 
 export type BoardStays = Schemas["BoardStays"];
 

@@ -1,23 +1,84 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardStats } from "./boardStats.ts";
-import { boardTargetRows } from "./boardStats.ts";
+import { boardTypeCells } from "./boardStats.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
+const EN_TONGUE = tongueOf("en");
 
-test("a board's types with a target are worded one row each: the median beside its target, over it marked", () => {
-  const type = (t: Partial<BoardStats["by_type"][number]>): BoardStats["by_type"][number] => ({ type: "m", label: "Moyenne", cards: 3, cost_median_usd: 1.8, cost_target_usd: 2, lead_median_s: 7200, lead_target_s: 3600, ...t });
-  assert.deepEqual(boardTargetRows([], FR_TONGUE), []);
-  const rows = boardTargetRows([type({}), type({ type: "s", label: "Petite", cost_median_usd: 2.5, lead_median_s: null }), type({ type: "l", label: "Grande", cost_target_usd: null, lead_target_s: null, cards: 0, cost_median_usd: null, lead_median_s: null })], FR_TONGUE);
-  assert.deepEqual(rows.map((r) => [r.label, r.cost.text, r.cost.miss, r.lead.text, r.lead.miss]), [
-    ["Moyenne", "$1.80 / $2.00", false, "2 h 00 / 1 h 00", true],
-    ["Petite", "$2.50 / $2.00", true, "—", false],
-    ["Grande", "—", false, "—", false],
+type Type = BoardStats["by_type"][number];
+type Figure = Type["cost"];
+const figure = (f: Partial<Figure> = {}): Figure => ({ median: null, low: null, high: null, n: 0, kind: "", points: [], ...f });
+const type = (t: Partial<Type> = {}): Type => ({ type: "m", label: "Moyenne", cards: 0, cost: figure(), lead: figure(), ...t });
+const cost = (t: Type) => boardTypeCells([t], FR_TONGUE)[0]!.cells[0]!;
+
+test("a type has a cost cell then a lead cell, the median worded, the types in the brick's order", () => {
+  const rows = boardTypeCells([type({ cards: 2, cost: figure({ median: 1.8, points: [{ card: 4, value: 1.5, side: "" }, { card: 7, value: 2.1, side: "" }] }), lead: figure({ median: 7200, points: [{ card: 4, value: 7000, side: "" }] }) }), type({ type: "s", label: "Petite" })], FR_TONGUE);
+  assert.deepEqual(rows.map((r) => [r.type, r.label, r.cells.map((c) => [c.measure, c.median])]), [
+    ["m", "Moyenne", [["cost", "$1.80"], ["lead", "2 h 00"]]],
+    ["s", "Petite", [["cost", null], ["lead", null]]],
   ]);
 });
 
-test("a type with no target for a measure shows its median alone, its target « — » titled « sans cible »", () => {
-  const [row] = boardTargetRows([{ type: "m", label: "Moyenne", cards: 2, cost_median_usd: 1.8, cost_target_usd: null, lead_median_s: 600, lead_target_s: 900 }], FR_TONGUE);
-  assert.deepEqual([row!.cost.text, row!.cost.title, row!.cost.miss], ["$1.80 / —", "sans cible", false]);
-  assert.deepEqual([row!.lead.text, row!.lead.title], ["10 min / 15 min", ""]);
+test("the range is worded four ways, in French and in English", () => {
+  const usual = figure({ kind: "usual", low: 1, high: 3, n: 9, median: 2, points: [{ card: 1, value: 2, side: "" }] });
+  const target = figure({ kind: "target", high: 2, median: 1.8, points: [{ card: 1, value: 1.8, side: "below" }] });
+  const short = figure({ kind: "usual", n: 5, median: 2, points: [{ card: 1, value: 2, side: "" }] });
+  const none = figure({ median: 2, points: [{ card: 1, value: 2, side: "" }] });
+  const words = (tongue: typeof FR_TONGUE) => [usual, target, short, none].map((f) => boardTypeCells([type({ cost: f })], tongue)[0]!.cells[0]!.range);
+  assert.deepEqual(words(FR_TONGUE), ["plage habituelle $1.00 – $3.00", "cible ≤ $2.00", "histoire insuffisante (5/8)", "non suivie"]);
+  assert.deepEqual(words(EN_TONGUE), ["usual range $1.00 – $3.00", "target ≤ $2.00", "not enough history (5/8)", "not followed"]);
+});
+
+test("a lead is worded as a duration", () => {
+  const [, lead] = boardTypeCells([type({ lead: figure({ kind: "target", high: 3600, median: 1800, points: [{ card: 1, value: 1800, side: "below" }] }) })], FR_TONGUE)[0]!.cells;
+  assert.deepEqual([lead!.median, lead!.range], ["30 min", "cible ≤ 1 h 00"]);
+});
+
+test("contradiction: a point beyond `high` that the brick gives no side stays a round point", () => {
+  const c = cost(type({ cost: figure({ kind: "usual", low: 1, high: 2, n: 9, median: 1.5, points: [{ card: 1, value: 1.5, side: "" }, { card: 2, value: 9, side: "" }] }) }));
+  assert.deepEqual(c.points.map((p) => p.flag), [false, false]);
+});
+
+test("contradiction: a point inside the band that the brick says is above becomes a diamond", () => {
+  const c = cost(type({ cost: figure({ kind: "usual", low: 1, high: 2, n: 9, median: 1.5, points: [{ card: 1, value: 1.5, side: "above" }, { card: 2, value: 1.6, side: "" }] }) }));
+  assert.deepEqual(c.points.map((p) => p.flag), [true, false]);
+});
+
+test("contradiction: the median shown is the brick's, though it is not the points' own", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: 5, median: 4, points: [{ card: 1, value: 1, side: "below" }, { card: 2, value: 1, side: "below" }] }) }));
+  assert.equal(c.median, "$4.00");
+});
+
+test("a figure the board does not follow has its median and its points, no band, no flag", () => {
+  const c = cost(type({ cost: figure({ median: 2, points: [{ card: 1, value: 1, side: "" }, { card: 2, value: 3, side: "" }] }) }));
+  assert.deepEqual([c.range, c.band, c.points.map((p) => p.flag)], ["non suivie", null, [false, false]]);
+});
+
+test("a range gives a band, a target a band from the start of the scale", () => {
+  const usual = cost(type({ cost: figure({ kind: "usual", low: 1, high: 2, n: 9, median: 1.5, points: [{ card: 1, value: 1.5, side: "" }] }) }));
+  assert.ok(usual.band && usual.band.left > 0);
+  const target = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 1, value: 1.5, side: "below" }] }) }));
+  assert.equal(target.band!.left, 0);
+});
+
+test("a short history has no band", () => {
+  assert.equal(cost(type({ cost: figure({ kind: "usual", n: 3, median: 1, points: [{ card: 1, value: 1, side: "" }] }) })).band, null);
+});
+
+test("the latest card of the type, the last point, is the current one; a far value is pinned", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below" }, { card: 9, value: 900, side: "above" }] }) }));
+  assert.deepEqual(c.points.map((p) => [p.card, p.recent, p.pinned]), [[3, false, false], [9, true, true]]);
+});
+
+test("each point names its card and its value, and its side in words only when the brick gives one", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below" }, { card: 9, value: 2.5, side: "above" }] }) }));
+  assert.deepEqual(c.points.map((p) => [p.title, p.reading]), [["Carte 3 · $1.00", "carte 3, $1.00"], ["Carte 9 · $2.50", "carte 9, $2.50, au-dessus"]]);
+});
+
+test("a cell says itself in one sentence, and says nothing to draw when no card ended", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below" }] }) }));
+  assert.equal(c.sentence, "Coût, Moyenne : médiane $1.50, cible ≤ $2.00, 1 carte");
+  const empty = cost(type());
+  assert.deepEqual([empty.empty, empty.median, empty.points, empty.band], [true, null, [], null]);
 });

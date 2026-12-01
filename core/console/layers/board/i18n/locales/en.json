@@ -285,7 +285,17 @@
       "running": "Running",
       "typeCost": "Cost",
       "typeLead": "Lead time",
-      "noTarget": "no target"
+      "noTarget": "no target",
+      "rangeUsual": "usual range {low} – {high}",
+      "rangeTarget": "target ≤ {high}",
+      "rangeShort": "not enough history ({n}/8)",
+      "rangeNone": "not followed",
+      "pointTitle": "Card {card} · {value}",
+      "pointReading": "card {card}, {value}",
+      "pointAbove": "card {card}, {value}, above",
+      "sentence": "{measure}, {type}: median {median}, {range}, {n} card | {measure}, {type}: median {median}, {range}, {n} cards",
+      "typeNone": "No card finished",
+      "pointsList": "Finished cards, oldest to latest"
     },
     "table": {
       "board": "Board",

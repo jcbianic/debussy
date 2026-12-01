@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { boardTypeCells } from "../../utils/boardStats.ts";
+import { tongueOf } from "../../../../../test/i18n.ts";
+import TypeSpread from "./TypeSpread.vue";
+
+const figure = { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.2, side: "below" as const }, { card: 9, value: 2.6, side: "above" as const }] };
+const cells = (cost = figure) => boardTypeCells([{ type: "m", label: "Moyenne", cards: 2, cost, lead: { median: null, low: null, high: null, n: 0, kind: "", points: [] } }], tongueOf("fr"))[0]!.cells;
+
+test("a cell says its median and its range, and itself in a sentence for a screen reader", async () => {
+  const { find } = await mount(TypeSpread, { cell: cells()[0] });
+  assert.equal(find("[data-test=type-median]")!.textContent, "$1.80");
+  assert.equal(find("[data-test=type-range]")!.textContent, "cible ≤ $2.00");
+  assert.equal(find("[role=img]")!.getAttribute("aria-label"), "Coût, Moyenne : médiane $1.80, cible ≤ $2.00, 2 cartes");
+});
+
+test("the points are a list a screen reader reads, oldest first, the marked one with its side in words", async () => {
+  const { find, findAll } = await mount(TypeSpread, { cell: cells()[0] });
+  assert.equal(find("[data-test=type-points]")!.getAttribute("aria-label"), "Cartes terminées, de la plus ancienne à la plus récente");
+  assert.deepEqual(findAll("[data-test=type-points] li").map((li) => li.textContent), ["carte 3, $1.20", "carte 9, $2.60, au-dessus"]);
+});
+
+test("a point names its card and its value in its bubble, opens its card, and the latest is ringed; the brick's mark is the diamond", async () => {
+  const { findAll } = await mount(TypeSpread, { cell: cells()[0] });
+  const links = findAll("[data-test=type-points] a");
+  assert.deepEqual(links.map((a) => a.getAttribute("title")), ["Carte 3 · $1.20", "Carte 9 · $2.60"]);
+  assert.deepEqual(links.map((a) => a.getAttribute("href") ?? a.getAttribute("to")), ["/cards/3", "/cards/9"]);
+  assert.deepEqual(links.map((a) => a.hasAttribute("data-recent")), [false, true]);
+  assert.deepEqual(links.map((a) => a.hasAttribute("data-flag")), [false, true]);
+});
+
+test("the band and the median's tick are drawn when there is a range; no `data-miss` anywhere", async () => {
+  const { find } = await mount(TypeSpread, { cell: cells()[0] });
+  assert.ok(find("[data-test=type-band]") && find("[data-test=type-tick]"));
+  assert.equal(find("[data-miss]"), null);
+});
+
+test("a type with no finished card keeps a message, never an empty chart", async () => {
+  const { find } = await mount(TypeSpread, { cell: cells()[1] });
+  assert.equal(find("[data-test=type-none]")!.textContent, "Aucune carte terminée");
+  assert.equal(find("[data-test=type-points]"), null);
+  assert.equal(find("[data-test=type-median]")!.textContent, "—");
+});
