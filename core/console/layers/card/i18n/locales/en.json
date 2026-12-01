@@ -1091,6 +1091,15 @@
       "missing": "The clone of this repository is not on this host.",
       "mute": "Git did not answer: the last reading is kept, greyed.",
       "loading": "Reading the clone…",
+      "tree": {
+        "work": "At work",
+        "workHint": "worktree open",
+        "rest": "At rest",
+        "restHint": "no worktree",
+        "trunkHint": "trunk · default",
+        "root": "clone's root",
+        "others": "{n} others"
+      },
       "trunk": "Trunk",
       "others": "Other branches",
       "none": "No branch.",

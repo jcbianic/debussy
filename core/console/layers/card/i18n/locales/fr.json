@@ -1091,6 +1091,15 @@
       "missing": "Le clone de ce dépôt est introuvable sur cet hôte.",
       "mute": "Git n'a pas répondu : la dernière lecture est gardée, grisée.",
       "loading": "Lecture du clone…",
+      "tree": {
+        "work": "En travail",
+        "workHint": "worktree ouvert",
+        "rest": "Au repos",
+        "restHint": "sans worktree",
+        "trunkHint": "tronc · par défaut",
+        "root": "racine du clone",
+        "others": "{n} autres"
+      },
       "trunk": "Tronc",
       "others": "Autres branches",
       "none": "Aucune branche.",
