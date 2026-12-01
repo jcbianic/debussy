@@ -61,3 +61,69 @@ test("a click on the name of a source asks to filter by it", async () => {
   by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
   assert.deepEqual(emitted.source, [["acme/skills"]]);
 });
+
+// Reading one source again, from its row (card 285): the page keeps the state (useLibrary), the row only draws it.
+const versioned = sources[0]!;
+const rereadButton = (row: Element) => row.querySelector("[data-test=sources-reread]") as HTMLButtonElement | null;
+
+test("a source with a version has its ↻ always drawn, named; a folder has none", async () => {
+  const { findAll } = await mount(LibrarySources, { sources });
+  const [acme, folder] = findAll("[data-test=library-source]");
+  const b = rereadButton(acme!)!;
+  assert.equal(b.getAttribute("title"), "Relire");
+  assert.equal(b.getAttribute("aria-label"), "Relire acme/skills");
+  assert.equal(b.dataset.state, "idle");
+  assert.equal(rereadButton(folder!), null);
+});
+
+test("a click on ↻ asks for that source; the page being busy greys them all; only the row being read says it", async () => {
+  const two = [versioned, { ...versioned, source: "acme/t" }] as SkillSource[];
+  const { findAll, emitted, set } = await mount(LibrarySources, { sources: two, busy: false });
+  rereadButton(findAll("[data-test=library-source]")[1]!)!.click();
+  assert.deepEqual(emitted.refresh, [["acme/t"]]);
+  await set({ busy: true });
+  assert.ok(findAll("[data-test=sources-reread]").every((b) => (b as HTMLButtonElement).disabled));
+  await set({ busy: false, rereads: { "acme/skills": { phase: "reading" } } });
+  const [a, t] = findAll("[data-test=library-source]").map(rereadButton);
+  assert.equal(a!.dataset.state, "reading");
+  assert.equal(a!.getAttribute("aria-busy"), "true");
+  assert.match(a!.textContent!, /…/);
+  assert.equal(t!.dataset.state, "idle");
+  assert.equal(t!.textContent!.trim(), "");
+});
+
+test("current says so, a move says from which version to which, a failure says why under the name and a click tries again", async () => {
+  const { findAll, emitted, set } = await mount(LibrarySources, { sources, rereads: { "acme/skills": { phase: "current" } } });
+  const row = () => findAll("[data-test=library-source]")[0]!;
+  assert.equal(rereadButton(row())!.dataset.state, "current");
+  await set({ rereads: { "acme/skills": { from: "def5678" } } });
+  assert.equal(cells(row())[0], "@def5678@abc1234");   // the arrow between them is an icon
+  await set({ rereads: { "acme/skills": { phase: "failed", why: "repository not found" } } });
+  assert.equal(rereadButton(row())!.dataset.state, "failed");
+  assert.match(row().querySelector(".agent-error")!.textContent!, /Relecture impossible : repository not found/);
+  rereadButton(row())!.click();
+  assert.deepEqual(emitted.refresh, [["acme/skills"]]);
+});
+
+test("a source with updates carries ↑N, a link to the updates filtered on it; none at zero", async () => {
+  const two = [versioned, { ...versioned, source: "acme/t" }] as SkillSource[];
+  const { findAll } = await mount(LibrarySources, { sources: two, updates: { "acme/skills": 3, "acme/t": 0 } });
+  const [a, t] = findAll("[data-test=library-source]");
+  const pill = a!.querySelector("[data-test=sources-updates]")!;
+  assert.match(pill.textContent!, /3/);
+  assert.equal(pill.getAttribute("href") ?? pill.getAttribute("to"), "/library/updates?source=acme%2Fskills");
+  assert.equal(t!.querySelector("[data-test=sources-updates]"), null);
+});
+
+test("the outcomes are said in a polite live region", async () => {
+  const { find, set } = await mount(LibrarySources, { sources, updates: { "acme/skills": 3 } });
+  const live = find("[data-test=sources-live]")!;
+  assert.equal(live.getAttribute("aria-live"), "polite");
+  assert.ok(live.classList.contains("sr-only"));
+  await set({ said: [{ source: "acme/skills", outcome: "current" }] });
+  assert.equal(live.textContent!.trim(), "acme/skills : à jour");
+  await set({ said: [{ source: "acme/skills", outcome: "moved" }] });
+  assert.equal(live.textContent!.trim(), "acme/skills : 3 mises à jour");
+  await set({ said: [{ source: "acme/skills", outcome: "failed", why: "refusé" }] });
+  assert.equal(live.textContent!.trim(), "acme/skills : relecture impossible, refusé");
+});

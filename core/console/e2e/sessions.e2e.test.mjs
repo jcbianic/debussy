@@ -6535,6 +6535,34 @@ test("after Vérifier on Sources, Boards is up to date: a board that came into a
   }
 });
 
+test("on Sources, the ↻ of a row reads that source alone: one request for it, the row shows its version moving, and the page is not busy", EACH, async () => {
+  const upstream = join(tmp, "upstream");
+  const undo = handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n' }, upstream);
+  const copy = join(upstream, "acme--templates");
+  const bodies = [];
+  const onRequest = (r) => { if (r.method() === "POST" && r.url().endsWith("/api/skills/sources/update")) bodies.push(r.postData()); };
+  try {
+    await page.goto(`${BASE}/library/sources`);
+    await hydrated();
+    const row = page.locator("[data-test=library-source]").filter({ hasText: "acme/templates" });
+    const before = (await row.locator(".src-ver").innerText()).trim().replace(/^@/, "").split(/\s/)[0];
+    writeFileSync(join(copy, "boards/audit.toml"), '[board]\nname = "Audit"\n');
+    execFileSync("git", ["add", "."], { cwd: copy });
+    execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "audit"], { cwd: copy });
+    page.on("request", onRequest);
+    await row.locator("[data-test=sources-reread]").click();
+    await row.locator(".src-ver__new").waitFor();
+    assert.deepEqual(bodies.map((b) => JSON.parse(b)), [{ source: "acme/templates" }]);
+    assert.equal((await row.locator(".src-ver__old").innerText()).trim(), `@${before}`);
+    assert.notEqual((await row.locator(".src-ver__new").innerText()).trim(), `@${before}`);
+    assert.notEqual(await page.locator("[data-test=skills-check]").getAttribute("data-loading"), "true", "the page's Vérifier never turned");
+  } finally {
+    page.off("request", onRequest);
+    writeFileSync(join(instance, "library.toml"), "");
+    undo();
+  }
+});
+
 test("the Library's skins: a palette and a style pulled from /library/skins are chosen in Appearance and dress <html>; a style that no longer reads is offered no more", EACH, async () => {
   // A source acme/templates, a repository git finds in place of github.com/acme/ (as acme/demo), offering a palette and a style, plugged as the
   // Director does it. The palette gives the colours of Estampe (every token, both modes); the style is Partition's, its corners and its depth changed.
