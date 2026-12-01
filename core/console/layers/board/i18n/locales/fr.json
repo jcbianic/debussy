@@ -1249,9 +1249,18 @@
         "theme": "Thème",
         "type": "Type",
         "parent": "Carte mère",
+        "release": "Release",
         "period": "Période de livraison",
         "count": "Cartes affichées / cartes livrées",
         "clear": "Effacer"
+      },
+      "release": {
+        "label": "Release",
+        "unreleased": "Pas encore publiée",
+        "none": "Sans release",
+        "reading": "Lecture des releases…",
+        "unanswered": "GitHub n'a pas répondu : les cartes sont montrées sans leur release.",
+        "axis": "Axe release"
       },
       "mother": {
         "none": "Sans mère",

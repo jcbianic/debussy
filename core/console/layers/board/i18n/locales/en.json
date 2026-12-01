@@ -1249,9 +1249,18 @@
         "theme": "Theme",
         "type": "Type",
         "parent": "Mother card",
+        "release": "Release",
         "period": "Delivery period",
         "count": "Cards shown / cards delivered",
         "clear": "Clear"
+      },
+      "release": {
+        "label": "Release",
+        "unreleased": "Not yet published",
+        "none": "No release",
+        "reading": "Reading the releases…",
+        "unanswered": "GitHub did not answer: the cards are shown without their release.",
+        "axis": "Release axis"
       },
       "mother": {
         "none": "No mother",

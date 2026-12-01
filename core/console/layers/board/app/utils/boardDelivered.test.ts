@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, deliveredQuery, passes, counts, deliveredDays, type BoardDelivered, type DeliveredCard } from "./boardDelivered.ts";
+import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, deliveredQuery, passes, counts, deliveredDays, deliveredOptions, narrowDelivered, withReleases, releaseAxis, type BoardDelivered, type DeliveredCard } from "./boardDelivered.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -53,7 +53,7 @@ const board = (cards: DeliveredCard[], parents: BoardDelivered["parents"] = []):
 
 test("the filter makes the round trip through the URL, and ignores what it does not know", () => {
   const f = deliveredFilter({ theme: "A,B", from: "2026-11-02", to: "2026-11-09", type: "work,fix", parent: "none,open", shape: "x" });
-  assert.deepEqual(f, { themes: ["A", "B"], from: "2026-11-02", to: "2026-11-09", types: ["work", "fix"], parents: ["none", "open"] });
+  assert.deepEqual(f, { themes: ["A", "B"], from: "2026-11-02", to: "2026-11-09", types: ["work", "fix"], parents: ["none", "open"], releases: [] });
   assert.deepEqual(deliveredFilter(deliveredQuery(f)), f);
   assert.deepEqual(deliveredQuery(NONE), {});
   assert.deepEqual(deliveredFilter({ parent: "weird,closed", from: "demain", to: "2026-13-45" }), { ...NONE, parents: ["closed"] });
@@ -92,4 +92,49 @@ test("the mother's state: none, delivered, open (outcome empty) or closed (failu
   );
   const ids = (parent: string) => v.cards.filter((c) => passes(c, v, { ...NONE, parents: [parent as never] }, "UTC")).map((c) => c.id);
   assert.deepEqual([ids("none"), ids("delivered"), ids("open"), ids("closed")], [[1], [2], [3], [4]]);
+});
+
+// ── The release lens (T4) ──
+const READ = { board: "flux", tags: ["v1", "v2"], cards: { 1: "v1", 2: "v2", 3: "unreleased", 4: "" }, answered: true, read_at: "2026-11-20T10:00:00Z" };
+const four = () => board([mk(1, { theme: "A" }), mk(2, { theme: "A" }), mk(3, { theme: "B" }), mk(4, { theme: "B" })]);
+
+test("`release=` makes the round trip through the URL, the card with none being `none`", () => {
+  const f = deliveredFilter({ release: "v1,none,unreleased" });
+  assert.deepEqual(f.releases, ["v1", "none", "unreleased"]);
+  assert.deepEqual(deliveredFilter(deliveredQuery(f)), f);
+  assert.deepEqual(deliveredQuery({ ...NONE, releases: ["v2"] }), { release: "v2" });
+});
+
+test("a reading puts its release on each card (an empty one is `none`) and names the tags; a card it does not know has none", () => {
+  const v = withReleases(four(), { ...READ, cards: { 1: "v1", 2: "v2", 3: "unreleased", 4: "" } });
+  assert.deepEqual(v.cards.map((c) => c.release), ["v1", "v2", "unreleased", "none"]);
+  assert.deepEqual(v.release_tags, ["v1", "v2"]);
+});
+
+test("a view with no reading, or one that was not answered, stays whole whatever the release filter says", () => {
+  const f = { ...NONE, releases: ["v1"] };
+  for (const v of [withReleases(four(), null), withReleases(four(), { ...READ, answered: false })]) {
+    assert.equal(v.release_tags, undefined);
+    assert.equal(narrowDelivered(v, f, "UTC").cards.length, 4);
+  }
+});
+
+test("the release filter narrows the cards (choices OR), and each option counts the cards it would give", () => {
+  const v = withReleases(four(), READ);
+  const f = { ...NONE, releases: ["v1", "unreleased"] };
+  assert.deepEqual(narrowDelivered(v, f, "UTC").cards.map((c) => c.id), [1, 3]);
+  assert.equal(counts(v, f, "release", "v2", "UTC"), 1);
+  assert.equal(counts(v, { ...f, themes: ["A"] }, "release", "unreleased", "UTC"), 0);   // the other filters are kept
+});
+
+test("the options are the tags oldest first, then « pas encore publiée », then « sans release »; none while nothing was read", () => {
+  const v = withReleases(four(), READ);
+  assert.deepEqual(deliveredOptions(v, NONE, "UTC", FR_TONGUE).release.map((o) => [o.value, o.label, o.count]), [["v1", "v1", 1], ["v2", "v2", 1], ["unreleased", "Pas encore publiée", 1], ["none", "Sans release", 1]]);
+  assert.deepEqual(deliveredOptions(four(), NONE, "UTC", FR_TONGUE).release, []);
+});
+
+test("the axis is the tags, then not yet published, then without release, and each card's release", () => {
+  const axis = releaseAxis(withReleases(four(), READ));
+  assert.deepEqual(axis, { columns: ["v1", "v2", "unreleased", "none"], of: { 1: "v1", 2: "v2", 3: "unreleased", 4: "none" } });
+  assert.equal(releaseAxis(four()), undefined);
 });
