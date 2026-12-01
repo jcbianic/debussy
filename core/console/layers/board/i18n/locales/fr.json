@@ -1208,6 +1208,8 @@
         "step": "Étape",
         "run": "Commande",
         "cwd": "Où",
+        "report": "Rapport",
+        "noreport": "aucun",
         "line": "Ligne",
         "root": "racine du dépôt",
         "heavy": "lourde : par la file"

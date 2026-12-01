@@ -1,6 +1,8 @@
 // What the board's configuration page says of its settings, as a model without a screen (the presenters read it, they do not decide it):
 // the health of the board's file (the banner above both modes), the places of its settings and the families the view groups them in.
-import type { BoardDetail, BoardFile, BoardRecruit, BoardRoutine, BoardView } from "./boards";
+import type { BoardDetail, BoardFile, BoardView } from "./boards";
+import type { BoardRecruit } from "./boardTeam";
+import type { BoardRoutine } from "./boardRoutines";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The page's two modes: what the board is configured to do (`view`), and its file with the drawing over it (`file`). */

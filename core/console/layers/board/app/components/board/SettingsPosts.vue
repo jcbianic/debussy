@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The section Postes: who holds each post the board's file names (its Board Steward, a Stage Steward per state, its Task Steward, a Handler per type), by the
 // holder's name and a link to its page, then the team: each recruit that holds a post, with the posts as the brick labels them. Presenter.
-import type { BoardRecruit, BoardView } from "../../utils/boards";
+import type { BoardView } from "../../utils/boards";
+import type { BoardRecruit } from "../../utils/boardTeam";
 
 const props = defineProps<{ board: BoardView; recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "posts">[] }>();
 const { t } = useI18n();

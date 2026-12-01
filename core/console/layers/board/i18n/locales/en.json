@@ -1208,6 +1208,8 @@
         "step": "Step",
         "run": "Command",
         "cwd": "Where",
+        "report": "Report",
+        "noreport": "none",
         "line": "Line",
         "root": "repository's root",
         "heavy": "heavy: through the queue"

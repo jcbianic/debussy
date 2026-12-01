@@ -2,7 +2,8 @@
 // The section Routines: each routine the file declares, the cards the board opens by itself: its interval, its type, its title and brief, its conditions (the account's quota, the places
 // left), each as the view says it with the line it is written on; then the switch of this machine, read only (« se coupe sur la page du board »), and what holds the routine back
 // as the brick says it (`held`, `why`). Presenter: the routines' acts are the board's page's.
-import type { BoardRoutine, BoardView } from "../../utils/boards";
+import type { BoardView } from "../../utils/boards";
+import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{ board: Pick<BoardView, "id" | "routines">; routines: readonly BoardRoutine[]; places: Record<string, number> | null; linked: boolean }>();
 defineEmits<{ reveal: [line: number] }>();

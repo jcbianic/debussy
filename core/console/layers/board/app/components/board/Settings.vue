@@ -3,7 +3,9 @@
 // section per family, folded (`hidden="until-found"`: ⌘F still finds and opens them). A section says which tables of the grammar it shows (`data-grammar`), whether the file declares
 // any (`data-declared`), and, when it does not, what the default does; when it does, its entries, each with its line and, while the file is the one the editor shows
 // (`linked`), a link to it. The drawing and the groups of issues act, so the page lends them as slots. Presenter: it reveals a line, it does not act.
-import type { BoardDetail, BoardRecruit, BoardRoutine } from "../../utils/boards";
+import type { BoardDetail } from "../../utils/boards";
+import type { BoardRecruit } from "../../utils/boardTeam";
+import type { BoardRoutine } from "../../utils/boardRoutines";
 import type { BoardFamily, BoardFamilyId } from "../../utils/boardSettings";
 
 const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[]; routines: readonly BoardRoutine[] }>();
