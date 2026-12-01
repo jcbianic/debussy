@@ -9,7 +9,7 @@ const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { decideOpen, consequences, unfoldVerdict, metricsOpen, talking, talked, talk, pausing, relieving, data, error, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, stale, dismissStale, asking, demand, answering, answer, replying, reply, telling, message, files, tell, chat, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, newPieces, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, texts, sources, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined, joinMessage, joinFiles, joinTell, joining } = page;
+const { decideOpen, consequences, unfoldVerdict, metricsOpen, talking, talked, talk, pausing, relieving, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, deciding, decide, stale, dismissStale, asking, demand, answering, answer, replying, reply, telling, message, files, tell, chat, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, newPieces, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, texts, sources, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined, joinMessage, joinFiles, joinTell, joining } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const { live, marked, arrive } = useCardArrival();
@@ -51,6 +51,9 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       @want="wantInstruments" @tab="setTab" @tidy="tidy" @file="diff.select" @diff-act="diff.act" @reread="diff.read" @review="diff.enqueue" @send-review="diff.send" @discard-review="diff.discard" @amend-review="diff.amend" @tell="tell" @join-tell="joinTell" @session="(id) => navigateTo(sessionPath({ id }))" @decide="decide" @close-stale="dismissStale" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @send-feedback="feedback.send" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
     <template #rail>
+      <BaseFold name="card-theme" :title="t('card.theme.title')" icon="i-lucide-tag">
+        <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" @set="theming.set" />
+      </BaseFold>
       <CardRail
         v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :feedback="feedback.rows.value" :feedback-to="feedback.to.value" :feedback-who="reviewer" :feedback-sending="feedback.sending.value" :feedback-failure="feedback.sendFailure.value" :evolve="evolution.available.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"
         :ask-failure="asking.failure.value" :writing="writing.busy.value"

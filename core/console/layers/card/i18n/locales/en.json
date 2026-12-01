@@ -183,6 +183,12 @@
       "reason": "Reason for the freeze",
       "confirm": "Confirm the freeze"
     },
+    "theme": {
+      "title": "Theme",
+      "none": "No theme",
+      "field": "The card's theme",
+      "save": "Save the theme"
+    },
     "rename": {
       "field": "Card title",
       "save": "Save the title",
