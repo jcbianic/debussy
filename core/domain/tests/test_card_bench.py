@@ -1,8 +1,6 @@
 """A card's handler is told its bench, the folder of the instance that is the card's alone (card 296): its absolute path, as data, never its
 working folder. Through `Cards`, the handler born with the card."""
 
-from pathlib import Path
-
 from debussy.card import NewCard
 
 BOARD = """
