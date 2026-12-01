@@ -3,11 +3,13 @@
 not to the Mac's keychain. The version is the pinned one: a Vibe that moved is a contract to read again, not a test to silence."""
 
 import hashlib
+import json
 import re
 import shutil
 import stat
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -68,12 +70,11 @@ print(model.model_validate_json(text).model_dump_json())
 """
 
 
-def parse_billing(kind: str, path: Path) -> dict:
-    import json
-
+def parse_billing(kind: str, path: Path) -> dict[str, Any]:
     r = subprocess.run([interpreter(), "-I", "-c", PARSE_BILLING, kind, str(path)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout)
+    parsed: dict[str, Any] = json.loads(r.stdout)
+    return parsed
 
 
 def test_the_observed_budget_is_a_percentage_from_0_to_100_with_a_utc_reset():
