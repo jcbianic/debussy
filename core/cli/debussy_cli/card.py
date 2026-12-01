@@ -1331,7 +1331,10 @@ def comment(
     ] = None,
     mark: Annotated[
         Mark | None,
-        typer.Option("--mark", help="Mark a capture's key and config at its commit (conform, adjust), or a line of a text (read: validée, invalidée); the Director alone."),
+        typer.Option(
+            "--mark",
+            help="Mark a capture's key and config at its commit (conform, adjust), or a line of a text (read: validée, invalidée); the Director alone.",
+        ),
     ] = None,
     box: Annotated[
         str, typer.Option("--box", help="The id of a box of a dag the comment is on: it sends nothing and settles nothing.")
