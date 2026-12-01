@@ -7205,6 +7205,17 @@ test("`?vue=` wins over the tab a card opens on, even with a verdict awaited", E
   await page.locator("[data-test=card-tab-diff][aria-selected=true]").waitFor();
 });
 
+test("a validation with no before / after (the demo is optional) opens the card on its journal, and « À toi » leads with « Validation »", EACH, async () => {
+  const board = await boardNamed("Sans preuve", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Sans preuve"\n').replace('label = "La démo"', 'label = "La démo"\noptional = true'));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une validation sans captures", board }) })).json();
+  assert.equal((await (await gateway(`/cards/${id}`)).json()).awaited.length, 1, "the Validation is awaited with nothing deposited");
+  await page.goto(`${BASE}/cards/${id}`);
+  await hydrated();
+  await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-284-validation-journal.png") });   // for a demo, not a check
+  assert.match(await page.locator("[data-test=card-foryou-item]").first().innerText(), /Validation/);
+});
+
 test("a questionnaire is a bubble in the conversation: an option is chosen there, « Autre… » is written in the field, and the answers go from the thread", EACH, async () => {
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un choix en cours de route", board: "livraison" }) })).json();
   const file = join(tmp, `choice-${id}.toml`);
