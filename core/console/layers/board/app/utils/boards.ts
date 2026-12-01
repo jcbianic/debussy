@@ -11,6 +11,8 @@ import { type BoardPresence, boardPresenceText } from "./boardTeam.ts";
 
 export type BoardState = Schemas["StateView"];
 export type BoardView = Schemas["BoardView"];
+/** A board as the list shows it: a board with `hidden`, whether the one who reads the list hid it from their sidebar (card 287). */
+export type ListedBoard = Schemas["ListedBoard"];
 export type BoardFile = Schemas["FileView"];
 export type BoardDetail = Schemas["BoardDetail"];
 export type BoardListing = Schemas["BoardListing"];

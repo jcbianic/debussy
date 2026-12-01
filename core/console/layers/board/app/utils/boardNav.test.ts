@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardView } from "./boards.ts";
 import { boardSelfTag } from "./boards.ts";
-import { BOARDS_NAV, boardNavItems, boardPipeline } from "./boardNav.ts";
+import { BOARDS_NAV, boardNav, boardNavItems, boardPipeline } from "./boardNav.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -66,3 +66,46 @@ test("a post's board between two groups does not break them: the groups are read
   assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider]), [["board-a", "G", undefined], ["board-b", undefined, undefined]]);
 });
 
+
+// A board a Director hid leaves their sidebar, not the palette nor the shortcuts (card 287).
+const listed = (id: string, more: Partial<BoardView> & { hidden?: boolean } = {}) => ({ ...BOARD, id, name: id, ...more }) as BoardView & { hidden: boolean };
+const entries = (r: { items: { id: string }[] }) => r.items.map((i) => i.id);
+
+test("a hidden board leaves the entries, its group's heading goes with the last of its group, the dividers are recomputed, and g b goes to the first board shown", () => {
+  const at = (id: string, group: string, group_rank: number, hidden = false) => listed(id, { group, group_rank, hidden });
+  const boards = [at("a", "Inklyne", 0, true), at("b", "Inklyne", 0), at("c", "", 1), at("d", "", 2), at("e", "Autre", 3, true)];
+  const { items } = boardNav(boards, undefined, FR_TONGUE);
+  assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider, i.keys]), [
+    ["board-b", "Inklyne", undefined, ["g b"]],   // the group keeps its heading through b, and g b moves to the first shown
+    ["board-c", undefined, true, undefined],
+    ["board-d", undefined, true, undefined],
+    ["boards", undefined, undefined, undefined],   // « Gérer les boards »: the heading of "Autre" fell with its only board
+  ]);
+  const gone = boardNav([at("a", "Inklyne", 0, true), at("b", "", 1)], undefined, FR_TONGUE).items;
+  assert.deepEqual(gone.map((i) => [i.id, i.heading, i.divider]), [["board-b", undefined, undefined], ["boards", undefined, undefined]]);   // no heading, no divider before the first
+});
+
+test("a hidden board stays a destination apart: its path, no key, no title, no badge, no pipeline", () => {
+  const { items, apart } = boardNav([listed("a", { hidden: true, group: "G", color: "teal" }), listed("b")], { boards: { a: { todo: 2 } }, awaiting: { a: 3 } }, FR_TONGUE);
+  assert.deepEqual(apart, [{ id: "board-a", to: "/boards/a", match: "/boards/a", label: "a", icon: "i-lucide-kanban", tint: "teal" }]);
+  assert.ok(!entries({ items }).includes("board-a"));
+  assert.deepEqual(boardNav([listed("a")], undefined, FR_TONGUE).apart, []);
+});
+
+test("« Gérer les boards » says how many are hidden, and that all are when none is left, keeping the section's entry", () => {
+  const manage = (boards: ReturnType<typeof listed>[]) => boardNav(boards, undefined, FR_TONGUE).items.at(-1)!;
+  assert.deepEqual([manage([listed("a")]).label, manage([listed("a")]).hint], ["Gérer les boards", undefined]);
+  assert.equal(manage([listed("a", { hidden: true }), listed("b", { hidden: true }), listed("c")]).hint, "2 masqués");
+  assert.equal(manage([listed("a", { hidden: true }), listed("b")]).hint, "1 masqué");
+  const all = boardNav([listed("a", { hidden: true }), listed("b", { hidden: true })], undefined, FR_TONGUE);
+  assert.deepEqual(all.items.map((i) => [i.id, i.hint]), [["boards", "tous masqués de votre barre"]]);
+  assert.deepEqual(boardNav([], undefined, FR_TONGUE).items.map((i) => [i.id, i.hint]), [["boards", undefined]]);   // no board at all: nothing to say
+  assert.equal(boardNav([listed("p", { post: true, hidden: true })], undefined, FR_TONGUE).items.at(-1)!.hint, undefined);   // a post's board is not the Director's to hide
+});
+
+test("hidden and paused are two things: a shown paused board keeps `paused`, a hidden one never takes it, and posts' boards are in neither list", () => {
+  const { items, apart } = boardNav([listed("a", { paused: true }), listed("b", { paused: true, hidden: true }), listed("p", { post: true })], undefined, FR_TONGUE);
+  assert.equal(items.find((i) => i.id === "board-a")!.paused, true);
+  assert.equal("paused" in apart[0]!, false);
+  assert.deepEqual([...items, ...apart].map((i) => i.id).filter((id) => id === "board-p"), []);
+});

@@ -2,7 +2,10 @@
 // « Gérer les boards » entry says. Without Vue or Nuxt, so `pnpm test` runs it under Node.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
-import { boardIcon, boardPath, boardSelfTag, boardsOwn, type BoardCounts, type BoardView } from "./boards.ts";
+import { boardIcon, boardPath, boardSelfTag, boardsOwn, type BoardCounts, type BoardView, type ListedBoard } from "./boards.ts";
+
+/** A board of the list; `hidden` is the reader's, and absent where the list is not the reader's (then none is hidden). */
+type Listed = BoardView & Partial<Pick<ListedBoard, "hidden">>;
 
 /** A board's cards spread by state in its columns' order (its definition's), empty states included, each placed along the flow. */
 export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
@@ -15,8 +18,8 @@ export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: 
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
  * shows how many and how they are spread, and how many await the Director (a warning badge); the groups the instance sets (`[[groups]]`) are marked by a heading for a named group, a divider
  * between unnamed ones; the instance's own board (`is_self`) wears a `self` tag; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
-export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null, { t }: Tongue): NavItem[] =>
-  boardsOwn(boards).map((b, n, own) => {
+export const boardNavItems = (boards: readonly Listed[], counts: Readonly<BoardCounts> | null = null, { t }: Tongue): NavItem[] =>
+  boardsOwn(boards).filter((b) => !b.hidden).map((b, n, own) => {
     const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
     const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
@@ -32,3 +35,16 @@ export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<Boa
  * its command is `go.instance.boards`, from its address. */
 export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match: "/instance/boards", label: "Gérer les boards", icon: "i-lucide-kanban" };
 
+
+/** The Boards section as a Director reads it: `items`, the boards they keep in their bar then « Gérer les boards » (saying how many are hidden, or that
+ * all are), and `apart`, the boards they hid: no longer in the bar, but still destinations (the palette, the instance's `[shortcuts.go]`), with no
+ * heading, key, badge nor pipeline. A post's board is in neither: it is not the Director's to hide. */
+export function boardNav(boards: readonly Listed[], counts: Readonly<BoardCounts> | null, tongue: Tongue): { items: NavItem[]; apart: NavItem[] } {
+  const own = boardsOwn(boards);
+  const hidden = own.filter((b) => b.hidden);
+  const hint = hidden.length === 0 ? undefined : hidden.length === own.length ? tongue.t("board.nav.allHidden") : tongue.t("board.nav.hidden", { n: hidden.length });
+  return {
+    items: [...boardNavItems(boards, counts, tongue), { ...BOARDS_NAV, label: tongue.t("board.nav.manage"), ...(hint && { hint }) }],
+    apart: hidden.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }) })),
+  };
+}

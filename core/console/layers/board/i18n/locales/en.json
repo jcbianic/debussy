@@ -297,7 +297,15 @@
       "states": "States",
       "definition": "Definition",
       "actions": "Actions",
-      "remove": "Delete the board {name}"
+      "remove": "Delete the board {name}",
+      "bar": "In my bar",
+      "barHint": "For you alone",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "show": "Show {name} in my bar",
+      "hide": "Hide {name} from my bar: it keeps running",
+      "paused": "paused",
+      "pausedHint": "Stopped for everyone: no card moves"
     },
     "tools": {
       "label": "Board tools",
@@ -650,7 +658,9 @@
       "manage": "Manage boards",
       "cards": "{n} card | {n} cards",
       "awaiting": "{n} card awaits you | {n} cards await you"
-    },
+,
+      "hidden": "{n} hidden | {n} hidden",
+      "allHidden": "all hidden from your bar"    },
     "list": {
       "title": "Boards",
       "count": "{n} boards | {n} board | {n} boards",
