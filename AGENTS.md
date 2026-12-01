@@ -38,6 +38,7 @@ ADRs and the design notes.
     core/domain/debussy/runners/        the module Runners, below Session, above the kernel (ADR 0106; not a brick: it names none): the register of the runners, the Hub's among them
     core/domain/debussy/timing/         the relevé, neither brick nor module (card 162, ADR 0100): the time the instance spends, counted for the agent that optimises; the standard library alone
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
+    core/domain/debussy/plan/           the Plan brick, above Board and Card, beside the instance's module (ADR 0110): intakes, features, dependencies, releases, horizons; arms a card, moves none
     core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; not a brick, no table): above Board in the layers, names no Card; the runtime is read, not its own
     core/domain/debussy/runtime/        the module runtime, beside Agent (ADR 0064; not a brick: it names none): the Debussy that runs for an instance on this host
     core/domain/debussy/account/        the Account brick, beside Board (ADR 0020): the account of each harness's CLI the sessions run under, the quota's history, the account the instance expects
@@ -49,6 +50,7 @@ ADRs and the design notes.
     core/console/layers/agent/          the Agent brick's Nuxt layer (ADR 0028): the page Agents, the instance's Library, the tab Missions of Observabilité
     core/console/layers/board/          the Board brick's Nuxt layer (ADR 0017): a board's cards, its team and its rail; the kind `board` of the Library (ADR 0093)
     core/console/layers/card/           the Card brick's Nuxt layer (ADR 0014): a card's page, its rail, its artifacts and its diff, its servers (ADR 0097)
+    core/console/layers/plan/           the Plan brick's Nuxt layer (ADR 0110): the page Planification, born in regions (ADR 0104)
     core/console/layers/host/           the Host brick's Nuxt layer (ADR 0019): the tab Machine of Observabilité, and the header's card
     core/console/layers/queue/          the Queue brick's Nuxt layer (ADR 0052): the tab File of Observabilité
     core/console/layers/instance/       the instance's layer, shaped like a brick's, not one (ADR 0015): its pages, among them the Library's Skins
@@ -65,7 +67,7 @@ package is imported (`from debussy.session import Sessions, Tell`), never its fi
 settings)`), which `build.py` calls. The CLI and the gateway parse, call the brick and print; the console relays the gateway, its pages
 orchestrate and its components present. Bricks stack, each naming only those below it: Session at the bottom with Host and Queue beside
 it, Agent and Account above Session, Card above Agent, Board above Card (which reads its board through a port, `card/board.py`, until
-the pass is Board's: ADR 0065); the instance's module names Session, Agent, Board and the
+the pass is Board's: ADR 0065); Plan above Board, beside the instance's module, naming Card and Board, named by none (ADR 0110); the instance's module names Session, Agent, Board and the
 runtime, never Card (contracts of `lint-imports`).
 
 ## How to design
