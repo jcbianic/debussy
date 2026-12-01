@@ -897,6 +897,7 @@ def test_the_guard_of_a_rule_written_twice_bites():
 # shrinks. An adapter tested alone at a seam its `wire` does not open is a fair entry; a pure rule or a store reached directly is a test
 # to move to the interface. `core/tests` reads the shape of the code, not its behaviour: it is not counted.
 REACHED_BY_TESTS: dict[str, set[str]] = {
+    "plan": {"graph"},  # the pure graph of dependencies, its cycles tabled over bare numbers (card 265, T07)
     "host": {
         "probe"
     },  # the probe on a made-up /proc and a made-up /sys and a made-up Mac: its seams (`proc`, `sys`, `run`), which `wire` does not open
