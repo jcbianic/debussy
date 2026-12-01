@@ -22,10 +22,10 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX, checked_title
 from debussy.plan import cut as c
-from debussy.plan import definition, files
+from debussy.plan import definition, files, progress
 from debussy.plan import model as m
 from debussy.plan.store import PlanStore
-from debussy.plan.views import Changed, ColumnView, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue, TileView
+from debussy.plan.views import Changed, ColumnView, IntakeProgress, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue, TileView
 
 
 class Plan:
@@ -134,11 +134,36 @@ class Plan:
         with self._lock:
             intakes, (_, problem), horizons = self._store.all(), self._store.definition(), self._horizons()
         alive = [i for i in intakes if i.triage not in ("dropped", "merged")]
+        seen = self._progress(alive)  # one batch of Card's, the ledger alone
+        views = {i.id: IntakeView.of(i, seen.get(i.id)) for i in alive}
+        armed = [v for i in alive if (v := views[i.id]).progress is not None or v.card is not None]
         columns = [
-            ColumnView(key=h, tiles=[TileView(kind="intake", intake=IntakeView.of(i)) for i in alive if _horizon(i, horizons) == h])
-            for h in (*horizons, "")
-        ]
-        return PlanView(cut=cut, columns=columns, triage=[IntakeView.of(i) for i in alive if i.triage == "raw"], problem=problem)
+            ColumnView(key=definition.LIVE, live=True, tiles=[TileView(kind="intake", intake=v) for v in armed]),
+            *(
+                ColumnView(key=h, tiles=[TileView(kind="intake", intake=views[i.id]) for i in alive if views[i.id] not in armed and _horizon(i, horizons) == h])
+                for h in (*horizons, "")
+            ),
+        ]  # fmt: skip
+        raw = [views[i.id] for i in alive if i.triage == "raw" and views[i.id] not in armed]
+        return PlanView(cut=cut, columns=columns, triage=raw, problem=problem)
+
+    def _progress(self, alive: list[m.Intake]) -> dict[int, IntakeProgress]:
+        """What each armed intake reads of its card, by the intake's number: a card the plan wrote down, or the card an issue was armed
+        from on its board (found by the issue). One batch for all of them; none when there is no Card."""
+        if self._cards is None:
+            return {}
+        ids = [i.card for i in alive if i.card is not None]
+        issues = [i.source.removeprefix("issue:") for i in alive if i.card is None and i.source.startswith("issue:")]
+        if not ids and not issues:
+            return {}
+        found = self._cards.progress(ids=ids, issues=issues)
+        by_issue = {p.issue: p for p in found.values() if p.issue}
+        made = {}
+        for i in alive:
+            p = found.get(i.card) if i.card is not None else by_issue.get(i.source.removeprefix("issue:"))
+            if p is not None:
+                made[i.id] = progress.of(p)
+        return made
 
     def create(self, new: NewIdea, caller: Caller) -> IntakeView:
         title = checked_title(new.title, required=True)

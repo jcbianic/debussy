@@ -17,7 +17,7 @@ def plan_on(tmp_path, text=None):
 
 
 def keys(plan):
-    return [c.key for c in plan.read(CUT).columns]
+    return [c.key for c in plan.read(CUT).columns if not c.live]
 
 
 def test_without_a_file_the_horizons_are_the_three_defaults(tmp_path):
@@ -53,12 +53,12 @@ def test_an_horizon_the_file_no_longer_declares_drops_its_intakes_in_none_withou
     plan.set(a, PlanChange.placed("q2"), DIRECTOR)
     file.write_text('horizons = ["q1"]')
     plan.sync()
-    cols = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(CUT).columns}
+    cols = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(CUT).columns if not c.live}
     assert cols == {"q1": [], "": [a]}
     assert plan.read(CUT).triage[0].horizon == "q2"
     file.write_text('horizons = ["q1", "q2"]')
     plan.sync()
-    assert {c.key: len(c.tiles) for c in plan.read(CUT).columns} == {"q1": 0, "q2": 1, "": 0}
+    assert {c.key: len(c.tiles) for c in plan.read(CUT).columns if not c.live} == {"q1": 0, "q2": 1, "": 0}
 
 
 def test_a_sync_that_finds_nothing_new_writes_nothing(tmp_path):
@@ -76,3 +76,9 @@ def test_a_sync_that_finds_nothing_new_writes_nothing(tmp_path):
     written = ledger.db.total_changes
     plan.sync()
     assert ledger.db.total_changes == written
+
+
+def test_live_is_not_an_horizon_the_file_may_declare(tmp_path):
+    plan, _ = plan_on(tmp_path, 'horizons = ["q1", "live"]\n')
+    plan.sync()
+    assert keys(plan) == ["now", "next", "later", ""] and "live" in plan.read(CUT).problem

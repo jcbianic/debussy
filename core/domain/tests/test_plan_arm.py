@@ -124,3 +124,63 @@ def test_an_issue_armed_twice_is_refused_by_card_once_armed_from_the_board(w):
     w.cards.create(Arm(board="p", issue=12))  # armed from the board, behind the plan's back
     refused(w, key, Kind.REFUSED, "ARMED")
     assert len(w.cards.list().cards) == 1
+
+
+def tables(w):
+    return [tuple(r) for t in ("plan_intakes", "plan_definition") for r in w.ledger.db.execute(f"SELECT * FROM {t} ORDER BY 1")]
+
+
+def test_an_intake_without_a_card_has_no_progress(w):
+    assert seen(w, ready_idea(w)).progress is None
+
+
+def test_an_armed_intake_says_where_its_card_is_and_a_finished_card_finishes_it_without_a_write_of_the_plan(w):
+    key = ready_idea(w)
+    card = w.plans.arm(key, DIRECTOR)
+    at = seen(w, key).progress
+    assert (at.card, at.phase, at.state) == (card.id, "working", "framing") and at.word
+    w.cards.set(str(card.id), Change.to_state("done"))
+    before = tables(w)
+    assert seen(w, key).progress.phase == "finished"
+    assert tables(w) == before  # computed from the card, never kept
+
+
+def test_a_card_that_ends_in_failure_makes_the_intake_failed(w):
+    key = ready_idea(w)
+    w.cards.set(str(w.plans.arm(key, DIRECTOR).id), Change.to_state("closed"))
+    assert seen(w, key).progress.phase == "failed"
+
+
+def test_an_archived_card_is_said_archived_neither_finished_nor_working(w):
+    key = ready_idea(w)
+    w.cards.set(str(w.plans.arm(key, DIRECTOR).id), Change.archived(reason="en double"))
+    assert seen(w, key).progress.phase == "archived"
+
+
+def test_an_issue_armed_from_the_board_makes_its_intake_armed_without_a_write_of_the_plan(w):
+    key = ready_issue(w)
+    card = w.cards.create(Arm(board="p", issue=12))
+    before = tables(w)
+    got = seen(w, key)
+    assert (got.card, got.progress.card, got.progress.phase) == (None, card.id, "working")
+    assert tables(w) == before
+
+
+def test_a_parent_card_shows_its_sub_cards_in_detail(w):
+    key = ready_idea(w)
+    mother = w.plans.arm(key, DIRECTOR).id
+    made = w.cards.split(str(mother), Split(cards=[SubCard(title=t) for t in ("a", "b", "c", "d", "e")]))
+    for m in made[:2]:
+        w.cards.set(str(m.id), Change.to_state("done"))
+    p = seen(w, key).progress
+    assert (p.sub_done, p.sub_failed, p.sub_total) == (2, 0, 5)
+
+
+def test_the_armed_intakes_are_in_the_live_column_and_leave_their_horizon(w):
+    key = ready_idea(w)
+    w.plans.set(key, PlanChange.placed("now"), DIRECTOR)
+    other = ready_idea(w, "Une autre")
+    w.plans.arm(key, DIRECTOR)
+    cols = {c.key: [t.intake.key for t in c.tiles] for c in w.plans.read(Cut()).columns}
+    assert cols["live"] == [key] and cols["now"] == [] and cols[""] == [other]
+    assert next(c for c in w.plans.read(Cut()).columns if c.key == "live").live
