@@ -171,7 +171,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
-    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.delivered.value" :failure="delivered.failure.value" :filtered="!!search.trim()" @clear="search = ''" />
+    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
