@@ -483,9 +483,7 @@ def test_a_skill_pinned_at_a_commit_its_library_no_longer_holds_is_not_downloade
     library.update("acme/skills", DIRECTOR)  # does not raise
     assert not (tmp_path / "rt" / "library" / "pulled" / f"tdd@{old[:12]}").exists()
     library.catalogue()  # does not raise
-    assert library.show("tdd").text.endswith(
-        "Rewritten.\n"
-    )  # observed, not fixed: it falls back on what the source holds now (card 285 R3)
+    assert library.show("tdd").text.endswith("Rewritten.\n")  # observed, not fixed: it falls back on what the source holds now (285 R3)
     assert by_name(library)["tdd"].update == ""
 
 

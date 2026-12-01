@@ -645,8 +645,8 @@ def test_an_update_follows_a_force_push_of_the_default_branch(tmp_path):
 
 
 def test_an_update_follows_the_default_branch_once_renamed(tmp_path):
-    _, copy, g = an_origin(tmp_path, branch="master")
-    g("branch", "-m", "master", "main")
+    _, copy, g = an_origin(tmp_path, branch="trunk")
+    g("branch", "-m", "trunk", "main")
     g("commit", "-q", "--allow-empty", "-m", "two")
     update(copy)
     assert revision(copy) == g("rev-parse", "HEAD")
