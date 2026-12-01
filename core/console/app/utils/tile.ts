@@ -33,14 +33,17 @@ export interface TileFaces { handler: TileAgent | null; others: TileAgent[]; mor
 export const TILE_FACES = 3;
 
 /** The faces of a card's tile: its handler (from `team`, quiet in the reader's words when no session of the card runs; none when the team does not know it),
- * then the agents at work on it in the brick's order, `TILE_FACES` at most with the handler counted, the rest in `more`. An agent of the team is drawn from
- * the team, at work; one off the team by the name the brick gave, linked to its session (`to`). */
-export function tileFaces(p: Pick<PlacedActivity, "handler_agent" | "active" | "at_work">, team: Record<string, TileAgent>, presence: { working: string; quiet: string }, sessionTo: (id: string) => string): TileFaces {
+ * then every other participant in the brick's order, `TILE_FACES` at most with the handler counted, the rest in `more`. A participant at work (`at_work`)
+ * is drawn at work, the others quiet. An agent of the team is drawn from the team; one off the team by the name the brick gave, linked to its session (`to`). */
+export function tileFaces(p: Pick<PlacedActivity, "handler_agent" | "active" | "at_work" | "participants">, team: Record<string, TileAgent>, presence: { working: string; quiet: string }, sessionTo: (id: string) => string): TileFaces {
   const known = team[p.handler_agent];
   const handler: TileAgent | null = known && known.presence === "working" && !p.active ? { ...known, presence: "quiet", state: presence.quiet } : (known ?? null);
-  const all = p.at_work.map((x): TileAgent => {
+  const working = new Set(p.at_work.map((x) => x.agent));
+  const all = p.participants.map((x): TileAgent => {
     const member = team[x.agent];
-    return member ? { ...member, state: presence.working, presence: "working" } : { id: x.agent, name: x.agent_name, has_face: false, state: "", to: sessionTo(x.session) };
+    const at = working.has(x.agent);
+    if (!member) return { id: x.agent, name: x.agent_name, has_face: false, state: "", to: sessionTo(x.session) };
+    return at ? { ...member, state: presence.working, presence: "working" } : { ...member, state: presence.quiet, presence: "quiet" };
   });
   const room = TILE_FACES - (handler ? 1 : 0);
   return { handler, others: all.slice(0, room), more: all.slice(room) };

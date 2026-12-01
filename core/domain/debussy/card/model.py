@@ -896,19 +896,32 @@ class Lent(Protocol):
     def cut_at(self) -> str: ...
 
 
-def agents_at_work(sessions: Iterable[Lent], handler_agent: str) -> list[tuple[str, str]]:
-    """The agents at work on a card besides its handler, as `(agent, session)`: a session an assignment owns (not one given to the card
-    by hand) that starts or runs, or whose tree works, puts its role at work. Each agent once, on its newest session, the first to come
-    first (its first session at work, then its id)."""
+def _assigned(sessions: Iterable[Lent], handler_agent: str, only_working: bool) -> list[tuple[str, str]]:
+    """`(agent, session)` of the roles of the sessions an assignment owns (not one given to the card by hand) besides the handler, each agent
+    once on its newest session, the first to come first (its first session, then its id); `only_working` keeps the sessions that start or
+    run, or whose tree works."""
     first: dict[str, Lent] = {}
     newest: dict[str, Lent] = {}
     for s in sorted(sessions, key=lambda s: (s.started_at, s.id)):
-        if s.owner.partition(":")[0] != "assignment" or not (s.status in ("starting", "running") or s.tree_active > 0):
+        if s.owner.partition(":")[0] != "assignment" or not s.role or s.role == handler_agent:
             continue
-        if s.role and s.role != handler_agent:
-            first.setdefault(s.role, s)
-            newest[s.role] = s
+        if only_working and not (s.status in ("starting", "running") or s.tree_active > 0):
+            continue
+        first.setdefault(s.role, s)
+        newest[s.role] = s
     return [(a, newest[a].id) for a in first]
+
+
+def agents_at_work(sessions: Iterable[Lent], handler_agent: str) -> list[tuple[str, str]]:
+    """The agents at work on a card besides its handler, as `(agent, session)`: a session an assignment owns that starts or runs, or whose
+    tree works, puts its role at work. Each agent once, on its newest session at work."""
+    return _assigned(sessions, handler_agent, True)
+
+
+def participants(sessions: Iterable[Lent], handler_agent: str) -> list[tuple[str, str]]:
+    """Every agent that took part in a card besides its handler, as `(agent, session)`, at work or finished: the roles of all the sessions
+    its assignments own, each once on its newest session, the first to come first."""
+    return _assigned(sessions, handler_agent, False)
 
 
 @dataclass(frozen=True)

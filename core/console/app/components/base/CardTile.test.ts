@@ -10,7 +10,7 @@ const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
-  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0,
+  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0,
   deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [],
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
@@ -352,7 +352,7 @@ test("a card with an agent at its handler shows it: face, name and state, in pla
 
 test("a handler and two delegations at work show three faces, the handler first; a click on a delegated face opens that agent", async () => {
   const { findAll, find, emitted } = await mount(CardTile, props(placed({ ...RUNNING, active: 3 }), faces(RAVEL, [VERDI, BACH])));
-  assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Agents à l'œuvre");
+  assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Intervenants de la carte");
   const all = findAll("[data-test=board-card-face], [data-test=board-card-agent]");
   assert.deepEqual(all.map((x) => x.getAttribute("data-test")), ["board-card-agent", "board-card-face", "board-card-face"]);
   assert.equal(findAll("[data-test=board-card-face]").length, 2);
@@ -420,7 +420,7 @@ test("faces and pills are named in English too", async () => {
   await inLanguage("en", async () => {
     const { find, findAll } = await mount(CardTile, props(placed({ ...RUNNING, deposited: [{ id: "framing", label: "Framing", count: 0 }, { id: "plan", label: "Plan", count: 2 }] }),
       { ...faces({ ...RAVEL, state: "at work" }, [OUTSIDER, { ...VERDI, state: "at work" }], [{ ...BACH, state: "at work" }]), depositTo })); 
-    assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Agents at work");
+    assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Agents on the card");
     assert.equal(find("[data-test=board-card-face]")!.getAttribute("aria-label"), "Open Zoé's session (outside the team)");
     assert.equal(find("[data-test=board-card-more]")!.getAttribute("aria-label"), "Also at work: Bach");
     const [none, plan] = findAll(".cardtile__deposit");

@@ -323,6 +323,19 @@ def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_ru
         assert (a.word, a.active) == ("idle", 0)  # it rests again once the delegation does
 
 
+def test_an_agent_that_finished_its_delegation_stays_a_participant_at_rest(act):
+    c = new(act)
+    end_run(act)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    told = act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert ([x.agent for x in a.at_work], [x.agent for x in a.participants]) == (["reviewer"], ["reviewer"])
+    act.agent.finish(act.sessions.get("relecture").runs[-1].id)
+    act.sessions.sweep()
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.at_work, [(x.agent, x.session) for x in a.participants]) == ([], [("reviewer", told.session)])
+
+
 def test_a_relieved_handler_s_sub_sessions_still_at_work_keep_the_card_running(act):
     c = new(act)
     end_run(act)

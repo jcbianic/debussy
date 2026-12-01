@@ -342,7 +342,7 @@
       },
       "agentTalk": "Parler à {name}",
       "agentTalkState": "Parler à {name} ({state})",
-      "agentsAtWork": "Agents à l'œuvre",
+      "agentsAtWork": "Intervenants de la carte",
       "more": "+{n}",
       "moreTitle": "Aussi à l'œuvre : {names}",
       "depositOpen": "Ouvrir {label}, {n} fichier | Ouvrir {label}, {n} fichiers",
