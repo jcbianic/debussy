@@ -1120,7 +1120,7 @@ def test_a_run_for_a_runner_is_never_launched_on_this_machine(world):
     from debussy.session.harnesses import Harnesses
 
     runner = world.runners.join("jc", "laptop").id
-    world.sessions._runner = Harnesses({"claude": world.agent})
+    world.sessions._runner = Harnesses([world.agent])
     tell(world, "alpha", "bonjour", Start(cwd="runtime:work/1", runner=runner))
     detail = world.sessions.get("alpha")
     assert world.agent.launches == []
