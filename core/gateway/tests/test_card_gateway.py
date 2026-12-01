@@ -166,6 +166,13 @@ def test_what_a_board_has_delivered_is_served_in_clusters_and_a_board_unknown_is
     assert client.get("/cards/board/ghost/delivered").status_code == 404
 
 
+def test_the_release_of_the_delivered_cards_is_served_and_says_when_nothing_could_be_read(client, world):
+    world.define("auto", AUTO)  # no repository: no tag to read
+    found = client.get("/cards/board/auto/releases").json()
+    assert (found["board"], found["tags"], found["cards"], found["answered"]) == ("auto", [], {}, False) and found["read_at"]
+    assert client.get("/cards/board/ghost/releases").status_code == 404
+
+
 def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     world.define("auto", AUTO)
     assert client.get("/cards/board/auto/stats").json() == {
