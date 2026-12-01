@@ -267,6 +267,17 @@ def test_the_trend_of_a_board_with_no_measure_is_empty_and_a_ghost_board_is_not_
         board.cards.trend("ghost")
 
 
+def test_the_trend_lists_the_tracked_figures_even_with_no_card_measured(world):
+    world.define("reference", BOARD + '[targets.usual]\ndebts = { side = "high" }\ncoverage = { side = "low", low = 80 }\n')
+    t = world.cards.trend("reference")
+    assert t.points == []
+    assert [(u.name, u.side, u.low, u.high) for u in t.usual] == [("coverage", "low", 80, None), ("debts", "high", None, None)]
+
+
+def test_a_board_without_usual_has_an_empty_list(board):
+    assert board.cards.trend("reference").usual == []
+
+
 def test_the_median_duration_reads_every_measure_of_the_board_of_the_last_seven_days(board, repo):
     cards = [card(board) for _ in range(5)]
     for n, at, total in zip(

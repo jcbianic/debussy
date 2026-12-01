@@ -101,6 +101,7 @@ from debussy.card.births import Learn, RoutineRun
 from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state, post_of
 from debussy.card.change import Change
 from debussy.card.lines import Measure
+from debussy.card.measure import TRACKABLE
 from debussy.card.model import DENIED, ENTRY_KINDS, Job
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
@@ -268,6 +269,7 @@ __all__ = [
     "SCHEMA_V22",
     "SCHEMA_V23",
     "SCHEMA_V24",
+    "TRACKABLE",
     "WORD",
     "AgentWork",
     "Answer",

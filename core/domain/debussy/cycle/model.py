@@ -250,14 +250,31 @@ class Gap:
         return self.value - self.target
 
 
+type Side = Literal["high", "low", "both"]
+SIDES: tuple[Side, ...] = get_args(Side.__value__)  # the sides a tracked figure may be watched on
+
+
+@dataclass(frozen=True)
+class Usual:
+    """A figure the board tracks (ADR 0078, amendment of card 260): its `name`, one of the vocabulary Card gives, which Cycle does not
+    know; the `side` that worries; and at most two targets set by hand, in the figure's unit (None: none)."""
+
+    name: str
+    side: Side
+    low: float | None = None
+    high: float | None = None
+
+
 @dataclass(frozen=True)
 class Targets:
-    """A board's targets (ADR 0078): `cost` in dollars and `lead` in seconds by card type, `stay` in seconds by state. Indicative:
-    nothing is refused, held back or moved for them. False when the board sets none."""
+    """A board's targets (ADR 0078): `cost` in dollars and `lead` in seconds by card type, `stay` in seconds by state, and the figures it
+    tracks (`usual`, in the vocabulary's order). Indicative: nothing is refused, held back or moved for them. False without cost, lead
+    or stay: `usual` alone asks nothing of the pass (D5, D10)."""
 
     cost: tuple[tuple[str, float], ...] = ()
     lead: tuple[tuple[str, int], ...] = ()
     stay: tuple[tuple[str, int], ...] = ()
+    usual: tuple[Usual, ...] = ()
 
     def __bool__(self) -> bool:
         return bool(self.cost or self.lead or self.stay)

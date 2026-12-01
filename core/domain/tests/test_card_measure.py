@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from conftest import tree_of
-from debussy.card import Change, Measure, NewCard
+from debussy.card import TRACKABLE, Change, Measure, NewCard
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.card.model import CardEntry
@@ -543,3 +543,20 @@ def test_a_card_measure_row_carries_its_head_its_reading_and_why_it_is_absent(tw
     assert (rows["lines"].head, rows["lines"].reads, rows["lines"].why) == (2, "value", "")  # +3 source, -1 test
     assert (rows["coverage"].head, rows["coverage"].reads, rows["coverage"].why) == (None, "absent", "fast")
     assert named(rows["lines"].repo) and rows["lines"].card  # the card's and the repository's readings stay
+
+
+def test_the_trackable_figures_are_cost_lead_stay_then_the_eight_metrics():
+    assert TRACKABLE == (
+        "cost",
+        "lead",
+        "stay",
+        "lines",
+        "concentration",
+        "hotspots",
+        "coverage",
+        "tests",
+        "complexity",
+        "debts",
+        "structure",
+    )
+    assert len(set(TRACKABLE)) == 11

@@ -5,7 +5,7 @@ import { useBoardQuality } from "./useBoardQuality.ts";
 
 startEach(import.meta.url);
 
-const TREND = { board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null };
+const TREND = { board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null, usual: [] };
 const hide = (hidden: boolean) => {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));

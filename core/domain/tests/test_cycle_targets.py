@@ -1,6 +1,6 @@
 """A board's targets (ADR 0078): what the module Cycle says of a figure against its target, pure; and `Cycles` carrying them."""
 
-from debussy.cycle import Cycle, Cycles, State, Targets
+from debussy.cycle import Cycle, Cycles, State, Targets, Usual
 from debussy.cycle import model as c
 
 TARGETS = Targets(cost=(("m", 8.0),), lead=(("m", 172800),), stay=(("landing", 900),))
@@ -38,3 +38,13 @@ def test_the_cycles_of_a_board_carry_its_targets():
     assert Cycles.of(cycle).cards.targets == Targets()
     assert Cycles.of(cycle, targets=TARGETS).cards.targets == TARGETS
     assert c.Gap("cost", "", 1.0, 2.0).delta == -1.0
+
+
+def test_usual_alone_is_no_target():
+    assert not Targets(usual=(Usual("coverage", "low"),))
+
+
+def test_the_rules_keep_tracked_figures_with_no_target():
+    targets = Targets(usual=(Usual("coverage", "low", low=80.0),))
+    rules = Cycles.of(Cycle("a", (State("a", "A"),), ""), targets=targets).cards
+    assert rules.targets.usual == targets.usual

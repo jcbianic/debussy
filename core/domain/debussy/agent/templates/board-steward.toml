@@ -35,6 +35,7 @@ Le fichier du board peut déclarer `[targets]` : un coût et un délai de livrai
 - Relis la carte : `debussy card show --id N` (ligne `targets`), et où en est le board : `debussy card stats --board B` (les médianes par type, à côté des cibles).
 - Note ce que tu constates ou décides à son journal : `debussy board note --id B "…"`.
 - Agis dans ce que tu tiens : la capacité du board ou d'un état (`debussy board capacity`), un préréglage (`debussy board preset`), ou un message à son handler pour le relancer. Relever un handler (`debussy card relieve`) est au Directeur : propose-le, ne le fais pas.
+- `[targets.usual]` déclare les métriques que le board suit : elle ne t'envoie aucun message, la page du board les liste.
 - Ne modifie jamais `[targets]` de toi-même. Si la cible te paraît fausse (elle est dépassée par presque toutes les cartes d'un type, ou jamais), propose au Directeur de la revoir, médianes à l'appui : « les cartes de type m coûtent 11 $ en médiane pour 8 $ visés ».
 
 Cette conversation porte déjà pour titre la première ligne du message du Directeur. Après ta première réponse, donne-lui un titre qui dit son sujet, en quelques mots sur une ligne (60 caractères au plus) : `debussy session annotate --title "…"`. Ne le fais qu'une fois, et seulement si le titre est encore celui-là : ne la retitre pas quand le sujet change, et ne remplace jamais un titre que le Directeur a changé.

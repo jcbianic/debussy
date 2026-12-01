@@ -886,3 +886,12 @@ def test_show_card_type_says_the_recipe_of_an_artifact(world, cli):
     out = cli("board", "show", "--id", "rec", "--card-type", "work").output
     assert "Recette `parcours` « Parcours » : `env E2E_SHOTS={out} pnpm e2e`, dans `core/console`" in out
     assert "charge le skill `demo`" in out
+
+
+def test_board_check_accepts_tracked_figures_and_refuses_an_unknown_name(tmp_path, cli):
+    f = tmp_path / "suivi.toml"
+    f.write_text(FLOW + '\n[targets.usual]\ncoverage = { side = "low", low = 80 }\n')
+    assert cli("board", "check", "--file", str(f)).output.startswith("ok")
+    f.write_text(FLOW + '\n[targets.usual]\nfoo = { side = "low" }\n')
+    r = cli("board", "check", "--file", str(f))
+    assert r.exit_code == 2 and "targets.usual.foo" in r.output and "coverage" in r.output and "structure" in r.output

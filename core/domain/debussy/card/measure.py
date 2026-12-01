@@ -29,6 +29,25 @@ KINDS = ("source", "test")
 type Suite = Literal["fast", "full"]  # the suite a measure was taken by: the fast track of `debussy test --fast`, or the rest
 type Metric = Literal["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
 METRICS: tuple[Metric, ...] = get_args(Metric.__value__)  # the eight, in the order a card shows them
+type Tracked = Literal["cost", "lead", "stay"] | Metric
+TRACKABLE: tuple[Tracked, ...] = ("cost", "lead", "stay", *METRICS)
+"""The closed vocabulary of the figures a board may track (ADR 0078, amendment of card 260), in the order a card shows them. Each name
+is one figure, in one unit, which a target set by hand is written in:
+
+- `cost`: the card's cost in dollars, its sub-cards included (ADR 0078, D4);
+- `lead`: the delivery time, from the card's birth to its success (D3);
+- `stay`: the net stay in a state (D2), read state by state;
+- `lines`: net lines, those the card added less those it removed (lines);
+- `concentration`: the large files that grow (a count);
+- `hotspots`: the hot spots the card touches (a count);
+- `coverage`: the coverage of the card's patch, in percent from 0 to 100: 80 is written 80, not 0.8;
+- `tests`: the tests the card adds (a count);
+- `complexity`: the complex functions (a count);
+- `debts`: the declared debts (a count);
+- `structure`: the moves of structure (a count).
+
+The lead figure of each metric is what the card changes, never the repository's total. A name the repository's report does not give
+yet is accepted all the same: it is listed, with no value invented (ADR 0072, D4)."""
 CODE = frozenset(
     (".py .pyi .ts .tsx .js .jsx .mjs .cjs .vue .css .scss .go .rs .java .kt .rb .php .c .h .cc .cpp .hpp .cs .swift .sh .sql").split()  # noqa: SIM905
 )  # a closed list: a file with another extension (a doc, a lockfile, a configuration) is not measured

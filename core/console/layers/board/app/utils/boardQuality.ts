@@ -18,6 +18,23 @@ const SERIES = [
   { key: "concentration.source_top5", label: tk("board.quality.series.concentration"), unit: "share" },
 ] as const satisfies readonly { key: string; label: MessageKey; unit: string }[];
 
+// The label of each name the brick tracks; a name added there breaks the typecheck here.
+const USUAL = {
+  cost: tk("board.usual.name.cost"),
+  lead: tk("board.usual.name.lead"),
+  stay: tk("board.usual.name.stay"),
+  lines: tk("board.usual.name.lines"),
+  concentration: tk("board.usual.name.concentration"),
+  hotspots: tk("board.usual.name.hotspots"),
+  coverage: tk("board.usual.name.coverage"),
+  tests: tk("board.usual.name.tests"),
+  complexity: tk("board.usual.name.complexity"),
+  debts: tk("board.usual.name.debts"),
+  structure: tk("board.usual.name.structure"),
+} as const satisfies Record<Schemas["UsualView"]["name"], MessageKey>;
+
+const SIDES = { high: tk("board.usual.side.high"), low: tk("board.usual.side.low"), both: tk("board.usual.side.both") } as const satisfies Record<Schemas["UsualView"]["side"], MessageKey>;
+
 const MINUS = "−";
 const NUMBERS = { fr: new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }), en: new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }) };
 const grouped = (n: number, { language }: Tongue) => NUMBERS[language].format(n).replace(/[\u202f\u00a0]/g, " ").replace("\u2212", MINUS);
@@ -64,4 +81,19 @@ export function boardQualityHot(trend: BoardQuality, tongue: Tongue) {
     spots: trend.hot.slice(0, 5).map((h) => ({ path: h.path, weight: `${h.cards} × ${grouped(h.lines, tongue)}` })),
     share: trend.hot.length ? t("board.percent", { n: Math.round(trend.hot_share * 100) }) : "",
   };
+}
+
+/** The figures the board tracks, each with its label, the side that worries and its targets (« ≥ 80 % », « 80 – 95 % »; "" with none). Only the coverage is a percent. */
+export function boardQualityUsual(trend: BoardQuality, tongue: Tongue) {
+  const { t } = tongue;
+  return trend.usual.map((u) => {
+    const unit = u.name === "coverage" ? "%" : "";
+    const n = (v: number) => worded(unit, v, tongue);
+    const targets =
+      u.low !== null && u.high !== null ? t("board.usual.between", { low: grouped(u.low, tongue), high: n(u.high) })
+      : u.low !== null ? t("board.usual.atLeast", { n: n(u.low) })
+      : u.high !== null ? t("board.usual.atMost", { n: n(u.high) })
+      : "";
+    return { key: u.name, label: tongue.label(USUAL[u.name]), side: tongue.label(SIDES[u.side]), targets };
+  });
 }

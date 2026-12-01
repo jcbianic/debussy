@@ -619,6 +619,12 @@ An indicative figure a board's file sets for its cards, such as a cost, a lead o
 against it, and nothing is refused for it (ADR 0078). French: *cible*, *écart*, *séjour*.
 _Avoid_: Objective, SLA, KPI, budget
 
+**Tracked figure**:
+A metric a board's file declares it follows (`[targets.usual]`, ADR 0078), taken from Card's closed vocabulary, with the **side** that worries
+(high, low or both) and, if wanted, a **target** set by hand. It asks nothing of the pass and sends no message. French: *métrique suivie*,
+*côté*. The usual range stays reserved to what card 261 computes.
+_Avoid_: KPI
+
 **Arm**:
 Creating a card from a GitHub issue, through the same creation as any card (ADR 0029). French: *armer*.
 _Avoid_: Import, sync

@@ -79,6 +79,15 @@ et reconstruit leur timeline ; les autres cartes, et tout board sans colonne `dr
 0,29 s sur un ledger synthétique de 100 cartes sorties, 10 sessions et 20 runs chacune. Repli, si un board réel le dépasse : ne lire que les
 30 passages clos les plus récents de la fenêtre.
 
+*Amendement du 2026-11-30* (carte 260, les métriques suivies). `[targets]` gagne une quatrième clé, `usual` : une table par métrique que le
+board suit. Son nom est pris dans un vocabulaire fermé que Card donne (`TRACKABLE` : `cost`, `lead`, `stay` et les huit métriques de la
+mesure, ADR 0072). Chaque entrée déclare son côté, requis (`side` = `high`, `low` ou `both`), et au plus deux cibles fixées à la main
+(`low`, `high`), dans l'unité du chiffre, du seul côté surveillé, avec `low` < `high`. Le coût, le délai et le séjour s'y suivent mais n'y
+prennent pas de cible : la leur reste par type ou par état, pour qu'une borne ne se fixe que d'une façon. Cycle range la déclaration
+(`Targets.usual`, `Usual`) sans connaître le vocabulaire ; la grammaire du board la valide. D5 et D10 ne changent pas : `usual` seul ne rend
+pas `Targets` vrai, le pass n'en lit rien et le Board Steward n'en reçoit aucun message. La plage habituelle et la règle qui y lit un écart
+viennent avec la carte 261 (amendement de l'ADR 0072, D9).
+
 ## La forme
 
 ```toml
@@ -86,14 +95,20 @@ et reconstruit leur timeline ; les autres cartes, et tout board sans colonne `dr
 cost = { s = 2, m = 8, l = 20 }   # dollars, au-dessus de 0, par id de type
 lead = { m = "2d" }               # de 1m à 90d, par id de type
 stay = { landing = "15m" }        # de 1m à 7d, par id d'état qui n'est pas un état de fin
+
+[targets.usual]                   # amendement de la carte 260 : les métriques suivies, une table par nom de `TRACKABLE`
+coverage = { side = "low", low = 80 }   # côté requis (high, low, both) ; cibles facultatives, en % ici : 80, pas 0.8
+debts = { side = "high" }
 ```
 
-Les trois clés sont facultatives, la table aussi : un board sans `[targets]` se comporte exactement comme avant. La taille d'une carte
+Les quatre clés sont facultatives, la table aussi : un board sans `[targets]` se comporte exactement comme avant. La taille d'une carte
 est son type (carte 81) ; le core n'a pas besoin d'un mot de plus, et les cibles marchent avec n'importe quel id de type.
 
 `debussy board check` refuse, avec un `why` en français qui nomme l'endroit (`targets.stay.landing : …`) : une clé inconnue, un type ou
 un état que le board ne déclare pas, un `stay` sur un état de fin (une carte qui y est est finie, elle n'y séjourne plus), un coût
-nul, négatif, infini, booléen ou en texte, une durée hors bornes ou qui n'est pas écrite `30m`, `2h`, `1d`. Le délai de livraison
+nul, négatif, infini, booléen ou en texte, une durée hors bornes ou qui n'est pas écrite `30m`, `2h`, `1d`. Pour `usual` : un nom hors du vocabulaire (le message le liste),
+une entrée qui n'est pas une table, une clé inconnue, un côté absent ou hors des trois, une cible sur `cost`, `lead` ou `stay` (le message
+renvoie vers `targets.<nom>`), une cible qui n'est pas un nombre fini, une cible du côté non surveillé, `low` ≥ `high`. Le délai de livraison
 monte à 90 jours : il court sur toute la vie d'une carte, là où un séjour ne dépasse pas une semaine, comme `steward_after`.
 
 ## Ce qui n'est pas décidé ici

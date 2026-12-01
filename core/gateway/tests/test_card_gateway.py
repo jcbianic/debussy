@@ -214,8 +214,17 @@ def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
         "hot": [],
         "hot_share": 0,
         "time_median_s": None,
+        "usual": [],
     }
     assert client.get("/cards/board/ghost/quality").status_code == 404
+
+
+def test_the_tracked_figures_of_a_board_are_served_with_its_trend(client, world):
+    world.define("auto", AUTO + '[targets.usual]\ncoverage = { side = "both", low = 80, high = 95 }\ndebts = { side = "high" }\n')
+    assert client.get("/cards/board/auto/quality").json()["usual"] == [
+        {"name": "coverage", "side": "both", "low": 80, "high": 95},
+        {"name": "debts", "side": "high", "low": None, "high": None},
+    ]
 
 
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
