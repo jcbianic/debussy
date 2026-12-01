@@ -64,7 +64,7 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
     </svg>
 
     <div class="clone-sides" :style="{ height: `${layout.header}px` }" role="presentation">
-      <div class="clone-side clone-side--work" :style="{ right: `${layout.width - Math.min(layout.lRight, layout.tx - (narrow ? 34 : 96))}px` }" data-test="clone-side-work">
+      <div class="clone-side clone-side--work" :style="{ right: `${layout.width - Math.min(layout.lRight, layout.tx - (narrow ? 46 : 96))}px` }" data-test="clone-side-work">
         <UIcon name="i-lucide-folder-open" class="icon-s" />
         <span class="clone-side__label"><b>{{ t("card.clone.tree.work") }}</b><small v-if="!narrow">{{ t("card.clone.tree.workHint") }}</small></span>
         <span class="clone-side__count" data-test="clone-count-work">{{ tree.at_work }}</span>
@@ -72,7 +72,7 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
       <div class="clone-side clone-side--trunk" :style="{ left: `${layout.tx}px` }">
         <b><UIcon name="i-lucide-star" class="icon-s" /> {{ tree.trunk }}</b><small v-if="!narrow">{{ t("card.clone.tree.trunkHint") }}</small>
       </div>
-      <div class="clone-side clone-side--rest" :style="{ left: `${Math.max(layout.rLeft, layout.tx + (narrow ? 34 : 96))}px` }" data-test="clone-side-rest">
+      <div class="clone-side clone-side--rest" :style="{ left: `${Math.max(layout.rLeft, layout.tx + (narrow ? 46 : 96))}px` }" data-test="clone-side-rest">
         <UIcon name="i-lucide-moon" class="icon-s" />
         <span class="clone-side__label"><b>{{ t("card.clone.tree.rest") }}</b><small v-if="!narrow">{{ t("card.clone.tree.restHint") }}</small></span>
         <span class="clone-side__count" data-test="clone-count-rest">{{ tree.at_rest }}</span>

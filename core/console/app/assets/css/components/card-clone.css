@@ -94,7 +94,7 @@
 .clone-leaf__ind[data-tone="info"] { color: var(--sk-info); }
 .clone-leaf__ind[data-tone="warn"] { color: var(--sk-warn); }
 .clone-leaf__ind[data-tone="bad"] { color: var(--sk-bad); }
-.clone-tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 22px; padding: 0 8px 0 6px; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink2); font: 12px var(--sk-mono, monospace); }
+.clone-tag { display: inline-flex; white-space: nowrap; overflow: hidden; align-items: center; gap: 6px; max-width: 100%; height: 22px; padding: 0 8px 0 6px; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink2); font: 12px var(--sk-mono, monospace); }
 .clone-tag code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; min-width: 0; }
 .clone-tag [data-tone="ok"], .clone-tag[data-tone="ok"] > span:first-child { color: var(--sk-ok); }
 .clone-tag[data-tone="warn"] > span:first-child { color: var(--sk-warn); }
