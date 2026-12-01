@@ -159,6 +159,9 @@ says why for each entry, and only shrinks.
   and is named in `TOUCHING`. A brick above Session reads it through `find`, `capacity` and `names`, never `list`.
   `test_what_the_console_polls_touches_nothing_outside_the_ledger`, `test_a_polled_read_outside_the_ledger_says_so_and_only_it_does`,
   `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`, and the lock guard of `core/conftest.py`.
+- **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
+  `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
+  that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the
   curtain's scene alone loops); a hidden tab reads and ticks nothing, and a read that answers the same draws nothing again (`whileShown`,
   `keepSame` in `app/utils/polling.ts`). Stylelint, `usePolledRead.test.ts`, `useNow.test.ts`.

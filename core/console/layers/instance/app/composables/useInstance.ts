@@ -2,7 +2,7 @@
 // updates (useInstanceUpdate).
 export function useInstance() {
   const api = useInstanceApi();
-  const asyncData = useAsyncData("instance", () => api.about());
+  const asyncData = useRead("instance", () => api.about());
   const { data: about, error } = asyncData;
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);

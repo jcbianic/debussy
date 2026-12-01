@@ -13,7 +13,7 @@ export function useQueueChosen(jobs: Ref<readonly QueueJob[] | undefined>) {
     return router.replace({ query: n === null ? rest : { ...rest, job: String(n) } });
   };
   const listed = computed(() => jobs.value?.find((j) => j.id === id.value));
-  const older = useAsyncData(
+  const older = useRead(
     () => `queue-job-${id.value}`,
     async (): Promise<{ job: QueueJob | null; missing: boolean }> => {
       if (id.value === null || listed.value) return { job: null, missing: false };

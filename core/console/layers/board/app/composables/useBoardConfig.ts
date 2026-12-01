@@ -11,7 +11,7 @@ export function useBoardConfig(id: Ref<string>) {
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   const { data, error, refresh } = detail;
 
-  const filed = useAsyncData(() => `board-file-${id.value}`, () => api.file(id.value), { watch: [id] });
+  const filed = useRead(() => `board-file-${id.value}`, () => api.file(id.value), { watch: [id] });
   const file = computed(() => filed.data.value ?? null);
   /** The file read again: what the Director asks, after an edit by hand or by a session. */
   const reread = () => filed.refresh();
@@ -22,7 +22,7 @@ export function useBoardConfig(id: Ref<string>) {
   // only exists for what the file says. Asked of the brick once, on the server too, and again when the definition changes.
   const definition = computed(() => data.value?.definition ?? null);
   const tongue = useTongue();
-  const placed = useAsyncData(
+  const placed = useRead(
     () => `board-places-${id.value}`,   // not the definition's: it is not known yet when the server first asks, and the client's key must be the server's
     async () => {
       await detail.ready;   // the definition is read first, on the server as in the browser

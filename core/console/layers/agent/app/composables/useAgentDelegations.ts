@@ -25,7 +25,7 @@ export function useAgentDelegations(id: Ref<string>, shown: Ref<boolean>) {
     const { at } = page;
     const held: { data?: Ref<AgentAssignments | null | undefined>; read?: string } = {};
     let stale = false;
-    const asyncData = useAsyncData(
+    const asyncData = useRead(
       () => `agent-delegations-${among}-${id.value}`,
       async () => {
         const wanted = `${at.value.page}/${at.value.size}/${partner.value}`;
@@ -48,7 +48,7 @@ export function useAgentDelegations(id: Ref<string>, shown: Ref<boolean>) {
   const received = list("received");
   let summaryStale = false;
   const heldSummary: { data?: Ref<AgentDelegations | null | undefined> } = {};
-  const summary = useAsyncData(
+  const summary = useRead(
     () => `agent-delegations-summary-${id.value}`,
     async () => {
       if (!shown.value || (heldSummary.data?.value && !summaryStale)) return heldSummary.data?.value ?? null;

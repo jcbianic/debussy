@@ -7,7 +7,7 @@ export function useAgentDocuments(id: Ref<string>, shown: Ref<boolean>) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
   const held: { data?: Ref<DocumentList | null | undefined> } = {};
-  const reading = useAsyncData(
+  const reading = useRead(
     () => `agent-documents-${id.value}`,
     async () => (shown.value ? keepSame(held.data?.value, await api.documents(id.value)) : (held.data?.value ?? null)),
     { watch: [shown], lazy: true, server: false },

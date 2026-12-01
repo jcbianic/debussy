@@ -4,7 +4,7 @@
 // never writes debussy.toml: the agent does.
 export function useInstanceExtensions() {
   const api = useInstanceApi();
-  const asyncData = useAsyncData("instance-extensions", () => api.extensions());
+  const asyncData = useRead("instance-extensions", () => api.extensions());
   const { data: extensions, refresh } = asyncData;
   const talking = ref<string | null | undefined>(undefined);   // whom the composer is open for: an extension's name, null the extensions in general, undefined none
   const draft = ref("");

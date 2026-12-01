@@ -4,7 +4,7 @@
 export function useAccountKey() {
   const tongue = useTongue();
   const api = useAccountApi();
-  const asyncData = useAsyncData("account-key", () => api.showKey());
+  const asyncData = useRead("account-key", () => api.showKey());
   const { data: account, error, refresh } = asyncData;
   const unreadable = computed(() => (error.value ? errorText(error.value, tongue.value) : ""));
 

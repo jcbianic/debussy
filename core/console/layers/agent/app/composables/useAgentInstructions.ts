@@ -15,7 +15,7 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
   const busy = ref(false);
   const message = ref("");   // the commit's message, offered filled in and optional
   const held: { data?: Ref<Instructions | null | undefined> } = {};
-  const read = useAsyncData(
+  const read = useRead(
     () => `agent-instructions-${id.value}`,
     async () => (shown() ? keepSame(held.data?.value, await api.instructions(id.value)) : null),
     { watch: [id, shown], lazy: true, server: false },

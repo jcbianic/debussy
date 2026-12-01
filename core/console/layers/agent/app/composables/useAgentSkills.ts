@@ -11,7 +11,7 @@ export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () =>
 
   function read<T>(name: string, fn: () => Promise<T>) {
     const held: { data?: Ref<T | null | undefined> } = {};
-    const reading = useAsyncData(
+    const reading = useRead(
       () => `agent-skills-${name}-${id.value}`,
       async () => (shown.value ? keepSame(held.data?.value, await fn()) : (held.data?.value ?? null)),
       { watch: [shown], lazy: true, server: false },

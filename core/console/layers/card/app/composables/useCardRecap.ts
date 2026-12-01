@@ -6,7 +6,7 @@ export function useCardRecap(id: Ref<string>, recappedAt: () => string | undefin
   const api = useCardsApi();
   const held: { data?: Ref<CardRecap | null | undefined> } = {};
   const written = computed(() => recappedAt() ?? "");
-  const asyncData = useAsyncData(
+  const asyncData = useRead(
     () => `card-recap-${id.value}`,
     async () => (written.value ? keepSame(held.data?.value, await api.recap(id.value)) : null),
     { watch: [id, written], lazy: true, server: false },

@@ -8,7 +8,7 @@ export function useCardServer(id: () => string, type: () => string, shown: () =>
   const api = useCardsApi();
   const { busy, failure: refusal, run } = useAct();
   const held: { data?: Ref<CardServerState | null | undefined> } = {};
-  const asyncData = useAsyncData(
+  const asyncData = useRead(
     () => `card-server-${id()}-${type()}`,
     async () => (shown() ? keepSame(held.data?.value, await api.server(id(), type())) : null),
     { watch: [id, type, shown], lazy: true, server: false },

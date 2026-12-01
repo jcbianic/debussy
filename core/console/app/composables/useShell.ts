@@ -121,7 +121,7 @@ export function useAppearance() {
   const paletteCookie = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
   const styleCookie = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
   const gateway = useGateway();
-  const read = <T>(what: "palettes" | "styles", chosen: string | null) => useAsyncData<T[]>(what, () => gateway<T[]>(`/api/${what}`).catch(() => []), {
+  const read = <T>(what: "palettes" | "styles", chosen: string | null) => useRead<T[], T[]>(what, () => gateway<T[]>(`/api/${what}`).catch(() => []), {
     default: () => [], lazy: true, immediate: isLibrary(chosen),
   });
   const pulledPalettes = read<PulledPalette>("palettes", paletteCookie.value), pulledStyles = read<PulledStyle>("styles", styleCookie.value);

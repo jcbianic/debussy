@@ -7,7 +7,7 @@
 export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true, boardName: MaybeRefOrGetter<string> = "") {
   const tongue = useTongue();
   const api = useBoardsApi();
-  const recruited = useAsyncData(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), { default: () => [] });
+  const recruited = useRead(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), { default: () => [] });
   // A change of its definition reads them again; its first stamp (the board read once the page opens) is none.
   watch(() => toValue(changed), (now, was) => { if (was) void recruited.refresh(); });
   const recruits = recruited.data;
@@ -52,7 +52,7 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const message = ref("");
   const telling = useAct();
   const retitling = useAct();
-  const { data: detail, refresh: reload } = useAsyncData(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruitTalks(toValue(board), agent.value) : Promise.resolve(null)), { watch: [agent] });
+  const { data: detail, refresh: reload } = useRead(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruitTalks(toValue(board), agent.value) : Promise.resolve(null)), { watch: [agent] });
 
   const conversations = computed(() => detail.value?.conversations ?? []);
   // The conversation by default is the newest not archived (the brick lists them newest first), as `tell` aims at it.

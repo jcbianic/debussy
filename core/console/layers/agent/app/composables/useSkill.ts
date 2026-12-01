@@ -6,8 +6,8 @@ import type { SkillDetail } from "../utils/agentSkills";
 export function useSkill(name: Ref<string>) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
-  const detail = useAsyncData<SkillDetail>(() => `skill-${name.value}`, () => api.skill(name.value), { server: false, lazy: true, watch: [name] });
-  const agents = useAsyncData<AgentListing>("skill-agents", () => api.agents(), { server: false, lazy: true });
+  const detail = useRead<SkillDetail>(() => `skill-${name.value}`, () => api.skill(name.value), { server: false, lazy: true, watch: [name] });
+  const agents = useRead<AgentListing>("skill-agents", () => api.agents(), { server: false, lazy: true });
 
   /** Returns true when the act went through. */
   async function act(fn: () => Promise<unknown>): Promise<boolean> {

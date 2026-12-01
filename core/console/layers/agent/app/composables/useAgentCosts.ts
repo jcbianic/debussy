@@ -5,7 +5,7 @@ import { toCostsQuery, type AgentCosts, type CostWindow } from "../utils/assignm
 export function useAgentCosts(id: Ref<string>, window: Ref<CostWindow>, shown: Ref<boolean>) {
   const api = useAssignmentsApi();
   const held: { data?: Ref<AgentCosts | null | undefined> } = {};
-  const asyncData = useAsyncData(
+  const asyncData = useRead(
     () => `agent-costs-${id.value}-${window.value}`,
     async () => (shown.value ? keepSame(held.data?.value, await api.costs(id.value, toCostsQuery(window.value))) : (held.data?.value ?? null)),
     { watch: [shown], lazy: true, server: false },

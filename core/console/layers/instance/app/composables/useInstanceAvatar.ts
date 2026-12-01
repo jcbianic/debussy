@@ -2,7 +2,7 @@
 // changes with each act, in the image's address, for it to be read again where it is drawn.
 export function useInstanceAvatar() {
   const api = useInstanceApi();
-  const asyncData = useAsyncData("director-persona", () => api.persona());
+  const asyncData = useRead("director-persona", () => api.persona());
   const { data: persona } = asyncData;
   const stamp = ref(0);
   const sending = useAct();

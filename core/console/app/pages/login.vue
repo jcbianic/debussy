@@ -11,7 +11,7 @@ useAppearance();   // the palette and the style remembered, as the shell would s
 const route = useRoute();
 const tongue = useTongue();
 const gateway = useGateway();
-const { data: door, error: unread, refresh } = await useAsyncData("director", () => gateway<Schemas["Director"]>("/api/director"));
+const { data: door, error: unread, refresh } = await useRead("director", () => gateway<Schemas["Director"]>("/api/director"));
 const asks = computed(() => door.value?.asks ?? "key");
 // Without a gateway there is no form that could succeed: the scene says so, and « Réessayer » reads /api/director again (card 178).
 const reach = useReachable();

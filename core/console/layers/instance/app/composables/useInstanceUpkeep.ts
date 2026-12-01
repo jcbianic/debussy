@@ -7,7 +7,7 @@ import { nextInstanceTransition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
-  const asyncData = useAsyncData("instance-upkeep", () => api.upkeep());
+  const asyncData = useRead("instance-upkeep", () => api.upkeep());
   const { data: upkeep } = asyncData;
   const transition = useInstanceTransition();
   async function poll() {

@@ -6,7 +6,7 @@ export function useCardCost(id: Ref<string>, shown: Ref<boolean>, moved: () => u
   const api = useCardsApi();
   const held: { data?: Ref<CardCost | null | undefined> } = {};
   const changed = computed(() => JSON.stringify(moved()));
-  const asyncData = useAsyncData(
+  const asyncData = useRead(
     () => `card-cost-${id.value}`,
     async () => (shown.value ? keepSame(held.data?.value, await api.cost(id.value)) : (held.data?.value ?? null)),
     { watch: [shown, changed], lazy: true, server: false },
