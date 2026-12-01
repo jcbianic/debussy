@@ -2301,7 +2301,10 @@ def test_the_usual_range_is_computed_in_the_kernel_alone():
         str(p.relative_to(CORE.parent if root.name == "extensions" else CORE)): p.read_text(encoding="utf-8")
         for root in roots
         for p in root.rglob("*")
-        if p.suffix in {".py", ".ts", ".vue", ".mjs"} and "node_modules" not in p.parts and ".nuxt" not in p.parts and ".output" not in p.parts
+        if p.suffix in {".py", ".ts", ".vue", ".mjs"}
+        and "node_modules" not in p.parts
+        and ".nuxt" not in p.parts
+        and ".output" not in p.parts
     }
     assert "domain/debussy/kernel/usual.py" in sources and HAMPEL_CONSTANT in sources["domain/debussy/kernel/usual.py"]
     assert not hampel_copies(sources), "a Hampel computed outside kernel/usual.py (ADR 0078, D12): call `usual_range`"
