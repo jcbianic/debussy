@@ -193,3 +193,18 @@ const trace = usePolledRead("trace", () => api.trace(id), { outside: true });
     (first, one), (second, two) = polled_reads(text)
     assert one == {("useThingsApi", "list")} and "outside" not in first
     assert two == {("useThingsApi", "trace")} and "outside: true" in second
+
+
+def test_the_load_asked_when_arming_opens_touches_nothing_outside_the_ledger(world, demo):
+    """`GET /plan/intakes/{id}/arming` is read once when the arming opens (never polled), and, like a polled read, from the ledger alone."""
+    from debussy.plan import NewIdea, PlanChange
+
+    world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nhandler = "card-handler"\n')
+    key = world.plans.create(NewIdea(title="Un tri", brief="x"), DIRECTOR).key
+    world.plans.set(key, PlanChange.triaged("ready", board="b", type="card", brief="x"), DIRECTOR)
+    url = f"/plan/intakes/{key.split(':')[1]}/arming"
+    assert demo.get(url).status_code == 200  # warm
+    with touching() as t:
+        assert demo.get(url).status_code == 200
+    assert sorted(set(t)) == []
+    assert "/plan/intakes/{}/arming" not in polled_routes()  # and the console does not poll it

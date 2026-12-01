@@ -46,13 +46,13 @@ def w(world):
 
 
 def ready_idea(w, title="Un tri des idées", brief="Pour ne pas les perdre") -> str:
-    key = w.plans.create(NewIdea(title=title, brief=brief), DIRECTOR).key
+    key: str = w.plans.create(NewIdea(title=title, brief=brief), DIRECTOR).key
     w.plans.set(key, PlanChange.triaged("ready", board="p", type="idea", brief=brief), DIRECTOR)
     return key
 
 
 def ready_issue(w) -> str:
-    key = w.plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key
+    key: str = w.plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key
     w.plans.set(key, PlanChange.triaged("ready", board="p", type="idea", brief="Une page qui liste les cartes."), DIRECTOR)
     return key
 
@@ -184,3 +184,30 @@ def test_the_armed_intakes_are_in_the_live_column_and_leave_their_horizon(w):
     cols = {c.key: [t.intake.key for t in c.tiles] for c in w.plans.read(Cut()).columns}
     assert cols["live"] == [key] and cols["now"] == [] and cols[""] == [other]
     assert next(c for c in w.plans.read(Cut()).columns if c.key == "live").live
+
+
+def test_arming_tells_the_load_of_the_board_the_intake_would_be_armed_on(w):
+    from debussy.board import SetCapacity
+
+    w.boards.set_capacity("p", SetCapacity(value=1))
+    key = ready_idea(w)
+    empty = w.plans.arming(key)
+    assert (empty.board, empty.board_name, empty.capacity, empty.running, empty.queued, empty.full) == ("p", "Produit", 1, 0, 0, False)
+    w.plans.arm(ready_idea(w, "Une première"), DIRECTOR)
+    busy = w.plans.arming(key)
+    assert (busy.running + busy.queued, busy.full) == (1, True)
+
+
+def test_arming_of_an_intake_not_ready_or_unknown_is_refused(w):
+    raw = w.plans.create(NewIdea(title="Brute"), DIRECTOR).key
+    for key, code in ((raw, "NOT_READY"), ("intake:99", "NOT_FOUND")):
+        with pytest.raises(DomainError) as e:
+            w.plans.arming(key)
+        assert e.value.code == code
+
+
+def test_arming_reads_the_ledger_alone(w):
+    key = ready_idea(w)
+    asked, fresh = list(w.github_asked), list(w.fresh_asked)
+    w.plans.arming(key)
+    assert (w.github_asked, w.fresh_asked) == (asked, fresh) and w.lock_free()

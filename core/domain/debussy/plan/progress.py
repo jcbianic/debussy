@@ -6,7 +6,7 @@ kept: the plan holds the card's number and nothing of its state."""
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Literal, Protocol
 
 from debussy.plan.views import IntakeProgress
 
@@ -25,7 +25,7 @@ class CardRead(Protocol):
     sub_total: int
 
 
-def phase(p: CardRead) -> str:
+def phase(p: CardRead) -> Literal["working", "finished", "failed", "archived"]:
     """`finished`, `failed`, `archived` or `working`: an end state wins over the archive, which only says a card not ended was put away."""
     if p.outcome == "success":
         return "finished"

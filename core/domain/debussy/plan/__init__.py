@@ -1,6 +1,5 @@
 """plan: the Plan brick, what the Director means to do before a card is born (ADR 0110): the ideas taken in and sorted, then, slice by
-slice, the issues, the features, the dependencies and the releases. It names no Session; it makes no card and moves none (the arming of
-a card, a later slice, goes through Card's creation). Its state is the ledger's `plan_*` tables, written by its store alone.
+slice, the issues, the features, the dependencies and the releases. It names no Session; it makes a card only by arming a ready intake, through Card's creation, and moves none. Its state is the ledger's `plan_*` tables, written by its store alone.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
@@ -14,11 +13,14 @@ another brick, an extension):
     intake_key(3)           `intake:3`, how an intake is addressed
     plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
+    plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on (the ledger alone, asked when the arming opens)
+    plans.arm("intake:3", caller)   the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
+                            an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`) read into the ledger, the last valid definition standing
     wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
     SCHEMA_V1               its tables, an entry of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), cut.py (the closed list of cuts: pure),
+Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card: pure), cut.py (the closed list of cuts: pure),
 definition.py (the horizons, as a file says them: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
 `kernel.errors.DomainError`s."""
 
@@ -33,7 +35,7 @@ from debussy.plan.cut import Cut
 from debussy.plan.model import PlanChange, intake_key
 from debussy.plan.service import Plan
 from debussy.plan.store import SCHEMA_V1
-from debussy.plan.views import Changed, IntakeView, NewIdea, PlanIssues, PlanView, TakeIssue
+from debussy.plan.views import Changed, IntakeView, NewIdea, PlanArming, PlanIssues, PlanView, TakeIssue
 
 
 def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None) -> Plan:
@@ -49,6 +51,7 @@ __all__ = [
     "IntakeView",
     "NewIdea",
     "Plan",
+    "PlanArming",
     "PlanChange",
     "PlanIssues",
     "PlanView",

@@ -66,3 +66,16 @@ def test_issues_are_listed_taken_and_an_intake_is_placed_in_a_horizon(world, cli
     assert cli("plan", "place", "--id", "1", "--horizon", "never").exit_code == 2
     world.github_down = "gh auth login"
     assert "gh auth login" in cli("plan", "issues").output
+
+
+def test_arm_makes_a_card_of_a_ready_intake_once_and_a_raw_one_is_refused(world, cli):
+    world.define("p", '[board]\nname = "Produit"\n\n[[types]]\nid = "idea"\n\n[[states]]\nid = "framing"\n')
+    idea(cli), idea(cli, "B")
+    assert cli("plan", "arm", "--id", "1").exit_code == 3  # still raw
+    assert cli("plan", "triage", "--id", "1", "--to", "ready", "--board", "p", "--type", "idea").exit_code == 0
+    done = cli("plan", "arm", "--id", "1")
+    assert done.exit_code == 0 and done.output.strip() == "1 armed: card 1 « Un tri des idées » on p"
+    assert [c.title for c in world.cards.list().cards] == ["Un tri des idées"]
+    assert cli("plan", "arm", "--id", "1").exit_code == 3  # armed already
+    assert cli("plan", "arm", "--id", "9").exit_code == 1
+    assert json.loads(cli("plan", "show", "--json").output)["columns"][0]["tiles"][0]["intake"]["card"] == 1

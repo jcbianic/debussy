@@ -25,7 +25,19 @@ from debussy.plan import cut as c
 from debussy.plan import definition, files, progress
 from debussy.plan import model as m
 from debussy.plan.store import PlanStore
-from debussy.plan.views import Changed, ColumnView, IntakeProgress, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue, TileView
+from debussy.plan.views import (
+    Changed,
+    ColumnView,
+    IntakeProgress,
+    IntakeView,
+    NewIdea,
+    PlanArming,
+    PlanIssue,
+    PlanIssues,
+    PlanView,
+    TakeIssue,
+    TileView,
+)
 
 
 class Plan:
@@ -99,14 +111,37 @@ class Plan:
                 raise refused("ARMED", f"{key} a déjà sa carte : #{i.card}")
             if i.triage != "ready":
                 raise refused("NOT_READY", "seule une entrée prête s'arme")
-            if i.source == "idea":
-                born = NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type)
-            else:
-                born = Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type)
+            born: NewCard | Arm = (
+                NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type)
+                if i.source == "idea"
+                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type)
+            )
             card = self._cards.create(born, caller)
             with self._lock, self._store.transaction():
                 self._store.update(replace(self._found(i.id), card=card.id))
             return card
+
+    def arming(self, key: str) -> PlanArming:
+        """What arming `key` would meet: the load of the board it would be armed on, its place (`capacity`, 0: no limit), what works and what
+        waits there. Asked when the Director opens the arming, never polled; the ledger alone."""
+        if self._cards is None or self._boards is None:
+            raise not_found("NOT_FOUND", "pas de board où armer")
+        with self._lock:
+            i = self._found(m.number(key))
+        if i.card is not None:
+            raise refused("ARMED", f"{key} a déjà sa carte : #{i.card}")
+        if i.triage != "ready":
+            raise refused("NOT_READY", "seule une entrée prête s'arme")
+        line = next((b for b in self._cards.lines().boards if b.board == i.board), None)
+        if line is None:
+            raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
+        if line.problem:
+            raise refused("BOARD_PROBLEM", f"le board {line.board_name} ne se lit plus : {line.problem}")
+        capacity = self._boards.capacity(i.board)
+        return PlanArming(
+            key=key, board=line.board, board_name=line.board_name, capacity=capacity, running=line.running, queued=line.queued,
+            full=0 < capacity <= line.running, paused=line.paused,
+        )  # fmt: skip
 
     def sync(self) -> None:
         """The plan's file read into the ledger, as the boards' folder is: a valid file becomes the definition, a missing one gives the

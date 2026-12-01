@@ -5,14 +5,14 @@ IDEA = {"title": "Un tri des idées", "brief": "Pour ne pas les perdre"}
 
 def test_the_plan_is_read_with_its_columns_in_order_and_what_waits_to_be_sorted(client):
     empty = client.get("/plan").json()
-    assert [c["key"] for c in empty["columns"]] == ["now", "next", "later", ""]
+    assert [c["key"] for c in empty["columns"]] == ["live", "now", "next", "later", ""]
     assert empty["triage"] == []
     made = client.post("/plan/ideas", json=IDEA)
     assert made.status_code == 201
     assert (made.json()["key"], made.json()["triage"], made.json()["card"]) == ("intake:1", "raw", None)
     got = client.get("/plan").json()
     assert [i["key"] for i in got["triage"]] == ["intake:1"]
-    assert got["columns"][3]["tiles"][0] == {"kind": "intake", "intake": got["triage"][0]}
+    assert got["columns"][4]["tiles"][0] == {"kind": "intake", "intake": got["triage"][0]}
 
 
 def test_an_idea_signed_as_the_one_who_typed_it_in(client):

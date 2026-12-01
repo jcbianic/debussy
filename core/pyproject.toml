@@ -197,7 +197,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
 name = "A brick's pure rules that read a brick below touch no file, no process, no adapter themselves"
 type = "forbidden"
 allow_indirect_imports = true
-source_modules = ["debussy.plan.model", "debussy.plan.cut", "debussy.plan.definition", "debussy.plan.views", "debussy.board.prompts", "debussy.agent.model", "debussy.agent.identity", "debussy.agent.skills", "debussy.agent.learning", "debussy.agent.views", "debussy.agent.fiche", "debussy.board.model", "debussy.board.definition",
+source_modules = ["debussy.plan.model", "debussy.plan.cut", "debussy.plan.definition", "debussy.plan.progress", "debussy.plan.views", "debussy.board.prompts", "debussy.agent.model", "debussy.agent.identity", "debussy.agent.skills", "debussy.agent.learning", "debussy.agent.views", "debussy.agent.fiche", "debussy.board.model", "debussy.board.definition",
     "debussy.board.grammar", "debussy.board.preview", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
     "debussy.card.recap", "debussy.card.relations", "debussy.card.prune", "debussy.card.change", "debussy.card.births", "debussy.card.lines", "debussy.card.measure", "debussy.card.boxes", "debussy.card.proposals", "debussy.card.branches", "debussy.card.clone", "debussy.card.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.board",
     "debussy.instance.attention", "debussy.instance.extensions", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.course", "debussy.cycle.views", "debussy.cycle.rules", "debussy.worksite.model"]

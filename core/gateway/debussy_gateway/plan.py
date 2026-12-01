@@ -4,6 +4,9 @@ GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows
                                    ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit
 GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
+GET  /plan/intakes/{id}/arming     the load of the board a ready intake would be armed on (`PlanArming`): asked when the Director opens the arming, the ledger alone;
+                                   409 `NOT_READY` or `ARMED`, 404 for an unknown intake
+POST /plan/intakes/{id}/arm        a ready intake armed: its card is born, by Card's creation (201, the card); 409 `NOT_READY`, `ARMED`, 404 for an unknown intake
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
 POST /plan/changes                 one decision on an intake (`key`, `change`): answers `Changed`, whose `before` undoes it; 422 for a refusal, 404 for an unknown intake"""
 
@@ -15,7 +18,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.plan import Changed, Cut, IntakeView, NewIdea, PlanChange, PlanIssues, PlanView, TakeIssue
+from debussy.card import CardView
+from debussy.plan import Changed, Cut, IntakeView, NewIdea, PlanArming, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_gateway.director import Who
 
 
@@ -38,6 +42,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/issues", response_model=IntakeView, status_code=201)
     def take_issue(body: TakeIssue, who: Who) -> IntakeView:
         return bricks().plans.take(body, who)
+
+    @r.get("/intakes/{id}/arming", response_model=PlanArming)
+    def get_arming(id: int) -> PlanArming:
+        return bricks().plans.arming(intake_key(id))
+
+    @r.post("/intakes/{id}/arm", response_model=CardView, status_code=201)
+    def arm_intake(id: int, who: Who) -> CardView:
+        return bricks().plans.arm(intake_key(id), who)
 
     @r.post("/ideas", response_model=IntakeView, status_code=201)
     def create_idea(body: NewIdea, who: Who) -> IntakeView:

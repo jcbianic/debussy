@@ -7,6 +7,7 @@ debussy plan merge --id N --into M                        merged into another in
 debussy plan show [--json]                                the intakes still to triage
 debussy plan issues [--fresh] [--json]                    the issues of the boards' groups still to take in (GitHub is asked anew with --fresh)
 debussy plan take --board … [--group …] --number N        an issue taken into the plan, raw
+debussy plan arm --id N [--json]                          a ready intake armed: its card is born, once (an idea by a new card, an issue by arming it)
 debussy plan place --id N --horizon … [--after M]         an intake put in a horizon, after another ("" the first place)"""
 
 from __future__ import annotations
@@ -110,6 +111,15 @@ def take(
     debussy = wiring.debussy()
     made = debussy.plans.take(TakeIssue(board=board, group=group, number=number), caller_of(debussy))
     output(made, as_json, lambda i: f"issue {i.key.split(':')[1]} « {i.title} »")
+
+
+@app.command()
+@guarded
+def arm(id: Id, as_json: Json = False) -> None:
+    """Arm a ready intake: its card is born on its board, by the common creation. An intake not ready or already armed is refused (exit 3)."""
+    debussy = wiring.debussy()
+    card = debussy.plans.arm(intake_key(id), caller_of(debussy))
+    output(card, as_json, lambda c: f"{id} armed: card {c.id} « {c.title} » on {c.board}")
 
 
 @app.command()
