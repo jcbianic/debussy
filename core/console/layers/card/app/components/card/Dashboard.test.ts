@@ -698,7 +698,7 @@ test("an option chosen in the conversation is the one the questionnaire's tab sh
   await set({ tab: "questions", answerDrafts: drafts });
   const keep = find("[data-test=card-questionnaire] [data-test=card-answer-mobile-keep]")!;
   const drop = find("[data-test=card-questionnaire] [data-test=card-answer-mobile-drop]")!;
-  assert.deepEqual([keep.getAttribute("variant"), drop.getAttribute("variant")], ["solid", "outline"], "the tab draws « keep » as chosen");
+  assert.deepEqual([(keep as HTMLInputElement).checked, (drop as HTMLInputElement).checked], [true, false], "the tab draws « keep » as chosen");
   await set({ tab: CARD_TALK_TAB, answerDrafts: { "12": { mobile: { option: "drop", other: false, note: "" } } } });
   assert.equal((find("[data-test=card-ask-12] [data-test=card-answer-mobile-drop]") as HTMLInputElement).checked, true);
 });
