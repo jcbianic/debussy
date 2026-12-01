@@ -15,14 +15,19 @@ import shutil
 import subprocess
 import sqlite3
 import sys
+import time
 import tomllib
+import uuid
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from debussy.kernel.work import CONTEXT, Work
 from debussy.session.claude import ClaudeLocal
+from debussy.session.places import keyed
+from debussy.session.runner import Launch
 from debussy.session.views import Kit
+from debussy.session.vibe import VibeLocal
 
 SEED = 299
 CONDITIONS = "ABCD"
@@ -245,3 +250,147 @@ def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
         folder = Path(workdir) / "runs" / cell.id
         if not (folder / "record.json").is_file():
             write_record(folder, bench.play(cell))
+
+
+@dataclass(frozen=True)
+class Where:
+    """Where the bench works and what it borrows from the instance: the folder of work (kits, runs; outside the repository), the instance's
+    folder (its agents and skills), its runtime (the pulled skills), and the Claude and Vibe folders its runs get (their login and key)."""
+
+    workdir: Path
+    instance: Path = Path("/Users/jcbianic/projects/perso/medicis")
+    runtime: Path = Path("/Users/jcbianic/.local/state/debussy/medicis")
+
+    @property
+    def claude_dir(self) -> Path:
+        return self.instance / ".claude-instance"
+
+    @property
+    def vibe_dir(self) -> Path:
+        return self.instance / ".vibe-instance"
+
+    @property
+    def ledger(self) -> Path:
+        return self.runtime / "debussy.sqlite"
+
+    @property
+    def roots(self) -> dict[str, str]:
+        return {"instance": str(self.instance), "runtime": str(self.runtime), "bench": str(Path(self.workdir).resolve())}
+
+
+class Bench:
+    """The one seam that touches the world (section 3 of the plan): `play(cell)` lays the toy repository out, composes the kit of the
+    condition, launches by the product's own adapter of the role's harness, waits, and gathers the proofs into a `Record`."""
+
+    def __init__(self, where: Where, *, timeout: float = 1200, poll: float = 3):
+        self.where, self.timeout, self.poll = where, timeout, poll
+
+    def play(self, cell: Cell) -> Record:
+        w = self.where
+        folder = Path(w.workdir) / "runs" / cell.id
+        shutil.rmtree(folder, ignore_errors=True)  # a folder with no `record.json` is a run that was lost
+        task = f"{cell.role}-{cell.task}"
+        repo = toy(task, folder / "toy")
+        base = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        frozen = json.loads((Path(w.workdir) / "kits" / f"{ROLES[cell.role]['agent']}.json").read_text())
+        kit = kit_for(frozen, cell, (FIXTURES / "contexte.md").read_text())
+        work = BenchWork(folder)
+        harness = ROLES[cell.role]["harness"]
+        launch = Launch(
+            session=str(uuid.uuid4()),
+            run=cell.id,
+            told=((tasks()[task]["message"], ()),),
+            cwd=keyed(str(repo.resolve()), w.roots),
+            model=kit.model,
+            effort=kit.effort,
+            harness=harness,
+            kit=kit,
+        )
+        logs = folder / "logs"
+        started = time.monotonic()
+        if harness == "claude":
+            adapter = ClaudeBench(logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots)
+            argv, profile = adapter.translate(kit), ""
+            before: set[Path] = set()
+        else:
+            adapter = VibeLocal(logs, work=work, vibe_dir=w.vibe_dir, roots=w.roots)
+            before = _files(w.vibe_dir / "agents", w.vibe_dir / "skill-sets")
+            argv = adapter.translate(launch)
+            profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
+        ref = adapter.launch(launch)
+        timed_out = False
+        while True:
+            events = adapter.observe(ref, steps=10**6)
+            if not events.alive:
+                break
+            if time.monotonic() - started > self.timeout:
+                adapter.kill(ref)
+                timed_out = True
+            time.sleep(self.poll)
+        events = adapter.observe(ref, steps=10**6)
+        _git(repo, "add", "-A")
+        diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True).stdout
+        manifest = sorted(_files(w.vibe_dir / "agents", w.vibe_dir / "skill-sets") - before)
+        if harness == "claude":
+            manifest += sorted((w.claude_dir / "projects").glob(f"*/{launch.session}.jsonl"))
+        _note(Path(w.workdir) / "manifest.json", cell.id, [str(x) for x in manifest])
+        stubs = folder / "stubs.jsonl"
+        return Record(
+            cell=cell.id,
+            persona=kit.persona,
+            final=events.summary.result,
+            cost=events.summary.cost,
+            kit=kit.model_dump(),
+            harness=harness,
+            argv=argv,
+            profile=profile,
+            diff=diff,
+            steps=[[x.kind, x.text] for x in events.steps],
+            models=[m.model for m in events.summary.models],
+            exit_code=events.exit_code,
+            timed_out=timed_out,
+            seconds=round(time.monotonic() - started, 1),
+            stubs=[json.loads(x) for x in stubs.read_text().splitlines()] if stubs.is_file() else [],
+        )
+
+
+def _files(*folders: Path) -> set[Path]:
+    return {p for f in folders for p in f.rglob("*") if p.is_file()} if folders else set()
+
+
+def _note(path: Path, cell: str, written: list[str]) -> None:
+    """The manifest of what a run wrote outside the work folder (D3): kept to be removed at the end, and nothing else."""
+    data = json.loads(path.read_text()) if path.is_file() else {}
+    data[cell] = written
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1))
+    tmp.replace(path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
+    ap.add_argument("command", choices=["freeze", "run"])
+    ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
+    ap.add_argument("--instance", type=Path, default=Where.instance)
+    ap.add_argument("--runtime", type=Path, default=Where.runtime)
+    ap.add_argument("--only", help="one cell, e.g. dev-1-A-1; `smoke` for the three of the smoke")
+    a = ap.parse_args(argv)
+    where = Where(a.workdir, a.instance, a.runtime)
+    if a.command == "freeze":
+        freeze(where.ledger, where.instance, where.workdir / "kits")
+        return 0
+    cells = matrix()
+    if a.only == "smoke":
+        cells = smoke()
+    elif a.only:
+        cells = [c for c in cells if c.id == a.only]
+        if not cells:
+            ap.error(f"cellule inconnue : {a.only}")
+    run_cells(cells, Bench(where), where.workdir)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
