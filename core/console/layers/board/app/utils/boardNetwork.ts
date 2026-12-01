@@ -13,15 +13,21 @@ export interface NetworkNode extends Point { id: number; theme: string }
 export interface NetworkGhost extends Point { id: number }
 export interface NetworkLink { kind: "parent" | "origin"; from: number; to: number; x1: number; y1: number; x2: number; y2: number }
 export interface NetworkHull { theme: string; count: number; points: Point[]; label: Point }
+/** The release axis: the columns asked for, left to right (a release no drawn card is in has none), and each card's release. */
+export interface ReleaseAxis { columns: string[]; of: Record<number, string> }
+export interface NetworkColumn { release: string; x0: number; x1: number; x: number; count: number }
 export interface Network {
   width: number; height: number; radius: number;
   nodes: NetworkNode[]; ghosts: NetworkGhost[]; links: NetworkLink[]; hulls: NetworkHull[]; anchors: Record<string, Point>;
+  columns: NetworkColumn[];   // one per release with the axis, none without
 }
 
 const WIDTH = 1000;
 const HEIGHT = 700;
 const RADIUS = 5;
 const ITERATIONS = 320;
+const COLUMN = 90;   // the width of a release's column, and what each card adds (by the root of their number)
+const ROW = 130;     // the height of a theme's band with the release axis
 const PAD = 14;   // how far a hull stands from its outermost nodes
 
 function random(seed: number): () => number {   // mulberry32
@@ -57,27 +63,48 @@ const originOf = (asked: string): number => {
   return m ? Number(m[1]) : 0;
 };
 
-export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], themes: NetworkTheme[], { seed = 1 }: { seed?: number } = {}): Network {
+export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], themes: NetworkTheme[], { seed = 1, axis }: { seed?: number; axis?: ReleaseAxis } = {}): Network {
   const rnd = random(seed);
-  const cx = WIDTH / 2, cy = HEIGHT / 2;
   const names = themes.map((t) => t.theme).filter((t) => cards.some((c) => c.theme === t));
+  const columns: NetworkColumn[] = [];
+  if (axis) {   // the world is as wide as its columns and as high as its bands
+    let x = 0;
+    for (const release of axis.columns) {
+      const count = cards.filter((c) => axis.of[c.id] === release).length;
+      if (!count) continue;
+      const w = COLUMN + Math.sqrt(count) * 28;
+      columns.push({ release, x0: x, x1: x + w, x: x + w / 2, count });
+      x += w;
+    }
+  }
+  const W = axis ? Math.max(WIDTH / 2, columns.at(-1)?.x1 ?? 0) : WIDTH;
+  const H = axis ? Math.max(HEIGHT / 2, names.length * ROW) : HEIGHT;
+  const cx = W / 2, cy = H / 2;
   const anchors: Record<string, Point> = {};
   names.forEach((t, i) => {
-    anchors[t] = names.length === 1 ? { x: cx, y: cy } : {
-      x: cx + Math.cos((2 * Math.PI * i) / names.length - Math.PI / 2) * WIDTH * 0.32,
-      y: cy + Math.sin((2 * Math.PI * i) / names.length - Math.PI / 2) * HEIGHT * 0.32,
+    anchors[t] = axis ? { x: cx, y: ROW * (i + 0.5) } : names.length === 1 ? { x: cx, y: cy } : {
+      x: cx + Math.cos((2 * Math.PI * i) / names.length - Math.PI / 2) * W * 0.32,
+      y: cy + Math.sin((2 * Math.PI * i) / names.length - Math.PI / 2) * H * 0.32,
     };
   });
+  const columnOf = new Map(columns.map((c) => [c.release, c]));
+  /** Where a card is pulled: its theme's anchor, or with the axis the crossing of its release's column and its theme's band. */
+  const anchorOf = (c: NetworkCard): Point => {
+    const a = anchors[c.theme] ?? { x: cx, y: cy };
+    const col = axis ? columnOf.get(axis.of[c.id] ?? "") : undefined;
+    return col ? { x: col.x, y: a.y } : a;
+  };
 
   const delivered = new Map(cards.map((c) => [c.id, c]));
   const known = new Set(parents.map((p) => p.id));
   type Sim = Point & { id: number; theme: string | null; vx: number; vy: number; fixed: boolean };
   const sims: Sim[] = cards.map((c) => {
-    const a = anchors[c.theme] ?? { x: cx, y: cy };
+    const a = anchorOf(c);
     const lone = cards.length === 1;
     return { id: c.id, theme: c.theme, x: lone ? cx : a.x + (rnd() - 0.5) * 60, y: lone ? cy : a.y + (rnd() - 0.5) * 60, vx: 0, vy: 0, fixed: lone };
   });
   const byId = new Map(sims.map((s) => [s.id, s]));
+  const cardById = new Map(cards.map((c) => [c.id, c]));
 
   const ghostIds = [...new Set(cards.map((c) => c.parent).filter((p) => p && !delivered.has(p) && known.has(p)))];
   const ghostSims: Sim[] = ghostIds.map((id) => ({ id, theme: null, x: cx + (rnd() - 0.5) * 60, y: cy + (rnd() - 0.5) * 60, vx: 0, vy: 0, fixed: false }));
@@ -103,8 +130,8 @@ export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], th
         ay = ds.reduce((n, d) => n + d.y, 0) / (ds.length || 1) || cy;
         k = 0.05;
       } else {
-        const a = anchors[s.theme] ?? { x: cx, y: cy };
-        ax = a.x; ay = a.y; k = 0.06;
+        const a = anchorOf(cardById.get(s.id)!);
+        ax = a.x; ay = a.y; k = axis ? 0.12 : 0.06;
       }
       s.vx += (ax - s.x) * k;
       s.vy += (ay - s.y) * k;
@@ -163,5 +190,5 @@ export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], th
     const points = hull(around);
     return { theme, count: mine.length, points, label: { x: mine.reduce((s, n) => s + n.x, 0) / mine.length, y: Math.min(...points.map((p) => p.y)) - 6 } };
   });
-  return { width: WIDTH, height: HEIGHT, radius: RADIUS, nodes, ghosts, links, hulls, anchors };
+  return { width: W, height: H, radius: RADIUS, nodes, ghosts, links, hulls, anchors, columns };
 }

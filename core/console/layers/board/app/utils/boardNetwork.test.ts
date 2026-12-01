@@ -69,3 +69,27 @@ test("no card, no drawing", () => {
   const out = layoutNetwork([], [], [], { seed: 1 });
   assert.deepEqual([out.nodes, out.links, out.hulls, out.ghosts], [[], [], [], []]);
 });
+
+// ── The release axis (T4): one column per release, a band per theme ──
+const RELEASED = { A: ["v1", "v2"], B: ["unreleased", "none"] };
+const byRelease = (cards: NetworkCard[]) => ({ columns: ["v1", "v2", "unreleased", "none"], of: Object.fromEntries(cards.map((c, i) => [c.id, [...RELEASED.A, ...RELEASED.B][i % 4]!])) });
+
+test("the release axis puts the columns in the order given and each node in its column", () => {
+  const cards = many(40);
+  const axis = byRelease(cards);
+  const { nodes, columns } = layoutNetwork(cards, [], themes(["A", "B", "C"]), { seed: 1, axis });
+  assert.deepEqual(columns.map((c) => c.release), ["v1", "v2", "unreleased", "none"]);
+  assert.deepEqual(columns.map((c) => c.count), [10, 10, 10, 10]);
+  for (let i = 1; i < columns.length; i++) assert.ok(columns[i]!.x0 >= columns[i - 1]!.x1 - 0.001, "columns follow each other left to right");
+  for (const n of nodes) {
+    const col = columns.find((c) => c.release === axis.of[n.id])!;
+    assert.ok(n.x >= col.x0 - 1 && n.x <= col.x1 + 1, `card ${n.id} in the column of ${col.release}`);
+  }
+});
+
+test("a release no drawn card is in has no column, and without an axis there are none", () => {
+  const cards = [card(1, "A"), card(2, "A")];
+  const { columns } = layoutNetwork(cards, [], themes(["A"]), { axis: { columns: ["v1", "v2", "none"], of: { 1: "v2", 2: "v2" } } });
+  assert.deepEqual(columns.map((c) => c.release), ["v2"]);
+  assert.deepEqual(layoutNetwork(cards, [], themes(["A"])).columns, []);
+});
