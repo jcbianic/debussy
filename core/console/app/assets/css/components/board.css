@@ -295,7 +295,7 @@
 .board-settings__detail { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 26px 2px 8px; }
 .board-settings__detail h2 { margin: 0; color: var(--sk-ink3); font: 600 10.5px/1.2 var(--sk-font-mono); letter-spacing: var(--sk-label-tracking, .16em); text-transform: uppercase; }
 .board-settings__sections { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.board-fold { border: var(--sk-stroke) solid var(--sk-line); border-radius: 12px; background: var(--sk-surface); scroll-margin-top: calc(var(--sk-dock-compact) + 46px + 12px); }
+.board-fold { border: var(--sk-stroke) solid var(--sk-line); border-radius: 12px; background: var(--sk-surface); scroll-margin-top: 50px; }   /* the dock's height and a gap: the header's is the page's `scroll-padding-top` (page.css) */
 .board-fold[data-status="bad"] { border-color: var(--sk-bad); }
 .board-fold[data-status="warn"] { border-color: color-mix(in oklab, var(--sk-warn) 55%, transparent); }
 .board-fold__bar { margin: 0; font: inherit; }
