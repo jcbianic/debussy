@@ -11,7 +11,7 @@ test("the header draws three faces with their state, then « +N »; a face opens
   const { find, findAll, emitted } = await mount(RecruitPills, { shown, more: 1, all: 5, working: 1, atWork: ["satie"] });
   const faces = findAll("[data-test=board-recruit-pills] [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
-  assert.deepEqual(faces.map((f) => f.getAttribute("aria-label")), ["Parler à SATIE (au travail)", "Parler à LUCIE (silencieux)", "Parler à FAURE (silencieux)"]);
+  assert.deepEqual(faces.map((f) => f.getAttribute("aria-label")), ["Parler à SATIE (au travail)", "Parler à LUCIE (au repos)", "Parler à FAURE (au repos)"]);
   (faces[1] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["lucie"]]);
   const more = find("[data-test=board-recruit-more]")!;

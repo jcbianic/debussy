@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardFlow } from "../../utils/boards.ts";
 import Workflow from "./Workflow.vue";
@@ -188,10 +189,10 @@ test("the band above the drawing lights through the page, and the legend under i
 test("the facts of a state say who steps in, level by level, with a way to each agent's page, and never the bare word « Vous »", async () => {
   const { find, findAll } = await mount(WorkflowFacts, { flow: cast, selected: "plan", type: "work", director: { name: "Jean", face: "/api/director/avatar" } });
   const rows = findAll("[data-test=board-flow-who] li").map((li) => (li.className === "who-list__sep" ? li.textContent!.trim() : [...li.children].map((c) => c.textContent!.trim()).filter(Boolean).join(" ")));
-  assert.deepEqual(rows, ["VousGo · Réviser · Abandonner « Verdict de cadrage »", "FARRENC recrue", "par son type", "BACH handler · work", "sur tout le board", "BEETHOVEN Board Steward · veille"]);
+  assert.deepEqual(rows, ["FARRENC recrue", "VousGo · Réviser · Abandonner « Verdict de cadrage »", "par son type", "BACH handler · work", "sur tout le board", "BEETHOVEN Board Steward · veille"]);
   assert.equal(find("[data-test=board-flow-who] a")!.getAttribute("href"), "/agents/farrenc");
   const again = await mount(WorkflowFacts, { flow: cast, selected: "implement", type: "work", director });
-  assert.match(again.find("[data-test=board-flow-who] li")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
+  assert.match(again.find("[data-test=board-flow-who] li.who-list__dir")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
 });
 
 test("a state nobody is declared on says so, and still shows its type's handler", async () => {
@@ -225,4 +226,10 @@ test("who steps in says the options of the Director's verdict, the one that open
   const { find, findAll } = await mount(WorkflowFacts, { flow: cast, selected: "plan", type: "work", director });
   assert.deepEqual(findAll("[data-test=board-flow-who] .who-list__opts").map((o) => o.textContent!.replace(/\s+/g, " ").trim()), ["Go · Réviser · Abandonner"]);
   assert.equal(find("[data-test=board-flow-who] .who-list__opts b")!.textContent, "Go");
+});
+
+test("the name of the state chosen is in bold in its facts, and its box is outlined thick in the accent", () => {
+  const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
+  assert.match(css, /\.board-flow-facts h3 \{[^}]*font-weight: 600/);
+  assert.match(css, /\.board-flow__node\[data-selected\] \.board-flow__box \{ stroke-width: 3; stroke: var\(--sk-accent\); \}/);
 });

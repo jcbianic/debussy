@@ -28,7 +28,7 @@ test("the name leads to the agent's page", async () => {
 
 test("a live conversation says whether its agent works or is quiet", async () => {
   const quiet = await mount(TalkHead, props());
-  assert.equal(quiet.find("[data-test=talk-head-state]")!.textContent, "silencieux");
+  assert.equal(quiet.find("[data-test=talk-head-state]")!.textContent, "au repos");
   assert.equal(quiet.find("[data-test=talk-head]")!.getAttribute("data-working"), null);
   const busy = await mount(TalkHead, props({ head: live({ working: true }) }));
   assert.equal(busy.find("[data-test=talk-head-state]")!.textContent, "au travail");

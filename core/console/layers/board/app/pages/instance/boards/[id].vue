@@ -64,7 +64,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :tally="talk.tally.value" @open="talk.open.value = true" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :presence="boardAgentPresence(team.recruits.value, flow?.steward ?? '')" :tally="talk.tally.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>

@@ -90,14 +90,14 @@ export function flowAria(flow: BoardFlow, s: WorkflowState, type: string, direct
 
 export type FlowPresence = { level: "state" | "type" | "board"; agent: string; kind: "director" | "post" | "recruit" | "handler" | "steward"; types: string[]; verdicts: FlowVerdict[] };
 
-/** Who steps in on a state, by the level they step in at: on the state itself (the Director where it asks a verdict, its Stage Steward, its recruits), through its type (the handler of
+/** Who steps in on a state, by the level they step in at: on the state itself (its Stage Steward, its recruits, then the Director where it asks a verdict), through its type (the handler of
  *  each type whose path crosses it, with those types), on the whole board (its Board Steward, the watch's if another). `type`: the card type chosen, for the Director's verdict. */
 export function flowPresence(flow: BoardFlow, s: WorkflowState, type: string): FlowPresence[] {
   const verdicts = flowVerdicts(flow, s.id, type);
   const handlers = flow.types.filter((t) => t.handler && t.states.includes(s.id)).reduce((by, t) => by.set(t.handler, [...(by.get(t.handler) ?? []), t.id]), new Map<string, string[]>());
   return [
-    ...(verdicts.length ? [{ level: "state" as const, agent: DIRECTOR, kind: "director" as const, types: [], verdicts }] : []),
     ...flowWho(s).map((p) => ({ level: "state" as const, agent: p.agent, kind: p.kind, types: [], verdicts: [] })),
+    ...(verdicts.length ? [{ level: "state" as const, agent: DIRECTOR, kind: "director" as const, types: [], verdicts }] : []),
     ...[...handlers].map(([agent, types]) => ({ level: "type" as const, agent, kind: "handler" as const, types, verdicts: [] })),
     ...flowBand(flow).board.map((b) => ({ level: "board" as const, agent: b.agent, kind: "steward" as const, types: [], verdicts: [] })),
   ];

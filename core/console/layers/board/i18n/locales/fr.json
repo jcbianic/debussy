@@ -628,7 +628,7 @@
       "who": { "you": "Vous", "post": "{name} (Stage Steward)", "recruit": "{name} (recrue)", "verdict": "vous, « {verdict} »", "same": "vous, même verdict qu'à l'entrée de {state}" },
       "tab": { "same": "même verdict qu'en {state}", "tip": "« {verdict} » : votre verdict ouvre {state}", "sameTip": "Même verdict qu'à l'entrée de {state} : « {verdict} »" },
       "face": { "post": "{name}, Stage Steward", "recruit": "{name}, recrue" },
-      "band": { "minutes": "{n}m", "label": "Qui intervient sur ce board", "board": "Sur tout le board", "state": "Sur un état", "none": "Sans état déclaré", "noneTitle": "Chaque recrue de l'équipe est déclarée sur un état", "steward": "Board Steward", "watch": "Veille : une carte arrêtée {n} min lui est signalée", "posts": "{name} : Board Steward, et Task Steward de la veille", "states": "{n} état | {n} états", "light": "allumer ses états", "roleDirector": "le Directeur : vos verdicts", "rolePost": "Stage Steward", "roleRecruit": "recrue" },
+      "band": { "minutes": "{n}m", "label": "Qui intervient sur ce board", "board": "Sur tout le board", "state": "Sur un état", "none": "Sans état", "noneTitle": "Chaque recrue de l'équipe est déclarée sur un état", "steward": "Board Steward", "watch": "Veille : une carte arrêtée {n} min lui est signalée", "posts": "{name} : Board Steward, et Task Steward de la veille", "states": "{n} état | {n} états", "light": "allumer ses états", "roleDirector": "le Directeur : vos verdicts", "rolePost": "Stage Steward", "roleRecruit": "recrue" },
       "handler": { "title": "{name}, handler du type {type} : il mène ses cartes sur {n} états" },
       "lit": { "give": "Rendre le dessin", "label": "{name} : {n} état allumé. Rendre le dessin | {name} : {n} états allumés. Rendre le dessin" },
       "legend": { "verdict": "votre verdict", "same": "même verdict", "post": "poste", "recruit": "recrue", "enter": "Pour entrer :", "piece": "pièce", "demand": "exigeable par vous", "children": "sous-cartes" },
@@ -707,7 +707,7 @@
     },
     "presence": {
       "working": "au travail",
-      "quiet": "silencieux"
+      "quiet": "au repos"
     },
     "stewardPill": {
       "talk": "Parler au Board Steward du board {board} ({name})",

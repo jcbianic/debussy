@@ -166,7 +166,7 @@ test("in English, a handed card and the figures over their target are said in En
 
 const EN_TONGUE = tongueOf("en");
 const TEAM: Record<string, TileAgent> = Object.fromEntries(["ravel", "satie", "verdi", "bach", "liszt"].map((id) => [id, { id, name: id[0]!.toUpperCase() + id.slice(1), has_face: false, state: "" }]));
-const WORDS = { working: "au travail", quiet: "silencieux" };
+const WORDS = { working: "au travail", quiet: "au repos" };
 const atWork = (...agents: string[]) => agents.map((agent) => ({ agent, agent_name: agent, session: `s-${agent}` }));
 const sessionTo = (id: string) => `/sessions/${id}`;
 const faces = (activity: Partial<PlacedActivity>, team = TEAM, words = WORDS) => tileFaces({ ...QUIET, participants: activity.at_work ?? [], ...activity }, team, words, sessionTo);
@@ -196,7 +196,7 @@ test("an agent of the team is drawn from the team, at work; one off the team by 
 test("every participant is drawn, those who finished quiet, those at work at work, the handler first, three faces at most", () => {
   const all = atWork("satie", "verdi", "bach");
   const f = faces({ handler_agent: "ravel", active: 1, at_work: atWork("verdi"), participants: all });
-  assert.deepEqual(f.others.map((x) => [x.id, x.presence, x.state]), [["satie", "quiet", "silencieux"], ["verdi", "working", "au travail"]]);
+  assert.deepEqual(f.others.map((x) => [x.id, x.presence, x.state]), [["satie", "quiet", "au repos"], ["verdi", "working", "au travail"]]);
   assert.deepEqual(f.more.map((x) => [x.id, x.presence]), [["bach", "quiet"]]);
   assert.deepEqual(faces({ participants: all }).others.map((x) => x.presence), ["quiet", "quiet", "quiet"]);   // all finished: none at work
 });
@@ -206,7 +206,7 @@ test("a handler with no session at work is quiet, in the reader's words", () => 
   assert.equal(faces({ handler_agent: "ravel", active: 1 }, working).handler?.state, "au travail");
   const fr = faces({ handler_agent: "ravel", active: 0 }, working, { working: tongueOf("fr").t("board.presence.working"), quiet: tongueOf("fr").t("board.presence.quiet") });
   const en = faces({ handler_agent: "ravel", active: 0 }, working, { working: EN_TONGUE.t("board.presence.working"), quiet: EN_TONGUE.t("board.presence.quiet") });
-  assert.deepEqual([fr.handler?.presence, fr.handler?.state, en.handler?.state], ["quiet", "silencieux", "quiet"]);
+  assert.deepEqual([fr.handler?.presence, fr.handler?.state, en.handler?.state], ["quiet", "au repos", "quiet"]);
   assert.equal(faces({ handler_agent: "nobody", active: 1 }).handler, null);   // a handler off the team is not drawn
 });
 

@@ -387,9 +387,9 @@ test("an agent off the team shows its initial and links to its session", async (
 });
 
 test("the sessions' count stays only when the row is empty", async () => {
-  const quietRavel: TileAgent = { ...RAVEL, state: "silencieux", presence: "quiet" };
+  const quietRavel: TileAgent = { ...RAVEL, state: "au repos", presence: "quiet" };
   const alone = await mount(CardTile, props(placed({ handler: "id-12", handler_name: "card-12", handler_agent: "ravel" }), faces(quietRavel)));
-  assert.equal(text(alone.find("[data-test=board-card-agent] span:not(.persona__face)")), "silencieux");
+  assert.equal(text(alone.find("[data-test=board-card-agent] span:not(.persona__face)")), "au repos");
   assert.equal(alone.find("[data-test=board-card-agent]")!.getAttribute("data-presence"), "quiet");
   assert.equal(alone.find("[title='Ses sessions au travail']"), null);
   const headless = await mount(CardTile, props(placed({ active: 2 }), faces(null, [VERDI])));

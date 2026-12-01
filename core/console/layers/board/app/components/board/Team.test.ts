@@ -14,7 +14,7 @@ test("the team lists every agent with its posts and its state, the Steward first
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(find("[data-test=board-team]")!.getAttribute("aria-label"), "Équipe du board");
   assert.equal(rows.length, 2);
-  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward\s*silencieux/);   // the Steward heads the list
+  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward\s*au repos/);   // the Steward heads the list
   assert.match(rows[1]!.textContent!, /SATIE\s*Stage Steward todo, Stage Steward done\s*au travail/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);

@@ -51,7 +51,7 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
         <p class="who-h"><UIcon name="i-lucide-users" class="icon-s" />{{ t('board.flowFacts.who.title') }}</p>
         <ul class="who-list" data-test="board-flow-who">
           <template v-for="p in at('state')" :key="p.agent">
-            <li v-if="p.kind === 'director'">
+            <li v-if="p.kind === 'director'" class="who-list__dir">
               <span class="dir" :data-same="p.verdicts.every((v) => v.same) ? '' : undefined"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
               <span>
                 <b>{{ t('board.flow.who.you') }}</b>
