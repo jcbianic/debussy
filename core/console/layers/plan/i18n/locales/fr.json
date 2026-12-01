@@ -25,8 +25,7 @@
       "titlePlaceholder": "Ce que c'est, en une ligne",
       "briefLabel": "Brief",
       "briefPlaceholder": "À quoi ça sert, en quelques mots (facultatif)",
-      "submit": "Noter",
-      "cancel": "Annuler"
+      "submit": "Noter"
     },
     "empty": {
       "firstTitle": "Rien n'arrive encore ici",
@@ -56,13 +55,11 @@
       "rank": "Ranger : prête",
       "clarify": "À préciser",
       "merge": "Fusionner",
-      "drop": "Écarter",
-      "busy": "En cours…"
+      "drop": "Écarter"
     },
     "merge": {
       "title": "Fusionner dans quelle entrée ?",
       "none": "Il n'y a pas d'autre entrée où la fusionner.",
-      "submit": "Fusionner",
       "cancel": "Garder"
     },
     "drop": {
@@ -80,7 +77,6 @@
       "clarified": "Mise à préciser.",
       "merged": "Fusionnée dans « {into} ».",
       "dropped": "Écartée : {reason}",
-      "captured": "Idée notée.",
       "undo": "Annuler",
       "undone": "Décision annulée."
     },

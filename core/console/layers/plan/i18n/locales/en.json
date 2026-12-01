@@ -25,8 +25,7 @@
       "titlePlaceholder": "What it is, in a line",
       "briefLabel": "Brief",
       "briefPlaceholder": "What it is for, in a few words (optional)",
-      "submit": "Note it",
-      "cancel": "Cancel"
+      "submit": "Note it"
     },
     "empty": {
       "firstTitle": "Nothing arrives here yet",
@@ -56,13 +55,11 @@
       "rank": "Rank: ready",
       "clarify": "To be made precise",
       "merge": "Merge",
-      "drop": "Drop",
-      "busy": "Working…"
+      "drop": "Drop"
     },
     "merge": {
       "title": "Merge into which intake?",
       "none": "There is no other intake to merge it into.",
-      "submit": "Merge",
       "cancel": "Keep"
     },
     "drop": {
@@ -80,7 +77,6 @@
       "clarified": "Set to be made precise.",
       "merged": "Merged into “{into}”.",
       "dropped": "Dropped: {reason}",
-      "captured": "Idea noted.",
       "undo": "Undo",
       "undone": "Decision undone."
     },
