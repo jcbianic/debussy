@@ -37,8 +37,7 @@
     },
     "list": {
       "label": "Entrées à trier",
-      "ideas": "Idées",
-      "ago": "il y a {age}"
+      "ideas": "Idées"
     },
     "intake": {
       "idea": "Idée",
