@@ -159,4 +159,11 @@ test("the workflow of a board, who steps in at each state and what it takes to e
     await page.locator("[data-test=board-flow-state-plan]").scrollIntoViewIfNeeded();
   } else await page.waitForTimeout(600);
   await shot("5-talk", "workflow-talk", "La conversation avec le Steward, à côté du dessin", "Le dessin reste visible et cliquable ; le rail est replié, la navigation en icônes.");
+  if (Number(process.env.DEMO_WIDTH) >= 1100 && process.env.DEMO_STEWARD) {   // the steward born by a first message: its pill says its state
+    await page.locator("[data-test=board-talk] textarea, textarea[data-test=board-talk]").first().fill("Où en est le board ?");
+    await page.keyboard.press("Enter");
+    await page.locator("[data-test=board-steward-presence]").waitFor({ timeout: 60_000 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await shot("7-steward", "workflow-steward", "Le Board Steward né, sa pastille dit son état", "Visage, nom et « au repos » dans la carte d'en-tête.");
+  }
 });
