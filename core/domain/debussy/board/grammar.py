@@ -239,7 +239,7 @@ Task Steward or a Handler; checked when the file is checked, edited or adopted, 
 (`parse(text, agents=...)`). A post has one agent: every assignment it gives is that agent's (ADR 0042, D3, D4, amended); a list of
 agents or a table of weights is refused.
 
-A condition (`when`) is one of five forms, the first two naming what at least one card type declares, and
+A condition (`when`) is one of six forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
 the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's handler

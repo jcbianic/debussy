@@ -564,7 +564,8 @@ class Cards:
             self._pass.stage(now.board, caller, ARCHIVED_PER_PASS)
             self._pass.wakes(now.board, caller)
             if now.parent:
-                self._pass.reunions(now.board, caller)  # the last sub-card to end tells its parent card's handler
+                # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
+                self._pass.reunions(now.board, caller)
 
         return _Made(at, "state", change.to, then=moved if c.board else None)
 

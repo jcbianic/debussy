@@ -761,6 +761,20 @@ def test_a_mother_enters_ongoing_only_once_her_go_is_green_and_each_sub_card_is_
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
+def test_a_sub_card_that_redeposits_its_framing_after_its_go_no_longer_counts(framed):
+    mother_in_go(framed, "A", "B")
+    frame(framed, 2)
+    frame(framed, 3)
+    f = framed.tmp / "again.md"
+    f.write_text("cadrage revu")
+    framed.cards.deposit("3", "framing", [f], DIRECTOR)
+    err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
+    assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
+    assert "3 ne l'a pas" in err.why
+    frame(framed, 3)
+    assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
+
+
 def test_an_archived_sub_card_leaves_the_count(framed):
     mother_in_go(framed, "A", "B")
     frame(framed, 2)
