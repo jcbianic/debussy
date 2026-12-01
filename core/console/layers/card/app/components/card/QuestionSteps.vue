@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The steps of a set of questions, drawn wherever a questionnaire is: the questions asked one by one (previous, next, « n / N »), then a recap.
 // The Director composes a draft here: an option, a free text (« Autre… », which is an answer on its own: no option, a note), or an option
-// with a note. A click on an option moves on to the next question (the last one opens the recap); a text typed with no option chosen
+// with a note. A click on an option ticks it and stays on the question (the bubble, `inline`, still moves on at once); a text typed with no option chosen
 // chooses « Autre… »; the footer's button moves on (« Suivant », « Récapitulatif » on the last question or when the question was reached from the recap: it is named for where it leads). Nothing leaves before the recap: one `send` carries every answer, once all the questions have
 // one, and the closing word (empty if none) with the files that go with the send (one list, the closing composer's). Once every question asked has an answer, it is read only (`doneLabel`); « Modifier mes réponses »
 // reopens the steps, the only way to send again. `locked`: the questions are read and nothing is answered or sent (a box of a dag that waits for another). The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
@@ -59,7 +59,7 @@ function advance() {
   step.value = fromRecap.value ? steps.value.length : Math.min(step.value + 1, steps.value.length);
   fromRecap.value = false;
 }
-const choose = (id: string, option: string) => { patch(id, { option, other: false }); advance(); };
+const choose = (id: string, option: string) => { patch(id, { option, other: false }); if (props.inline) advance(); };
 /** A text typed with no option chosen (or after « Autre… ») is the free answer; after an option, it stays that option's note. */
 const type = (id: string, note: string) => { drafts.value = { ...drafts.value, [id]: cardDraftTyped(draftOf(id), note) }; };
 /** « Autre… »: inline, the field below the thread writes the text (`other`); elsewhere the note field below the options does. */

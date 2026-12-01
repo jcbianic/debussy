@@ -21,7 +21,9 @@ test("the head says the box's state, its title and how many of its questions are
 test("the questions are the steps, the send names the box, and one send carries every answer of it", async () => {
   const { find, emitted } = await mount(DagBox, base("canal"));
   await click(find("[data-test=card-answer-canal1-x]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-canal2-y]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-send]")!.textContent, "Envoyer la boîte");
   await click(find("[data-test=card-send]"));
   const [answers, closing] = emitted.send![0]! as [{ question: string; option: string; note: string }[], string];
@@ -41,6 +43,7 @@ test("a reopened box arrives filled with the answers kept on the questions that 
   assert.equal((find("[data-test=card-answer-note-canal1]") as HTMLTextAreaElement).value, "Déjà dit.");
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-canal2-x]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-send]"));
   const [answers] = emitted.send![0]! as [{ question: string; option: string; note: string }[]];
   assert.deepEqual(answers[0], { question: "canal1", option: "y", note: "Déjà dit." });

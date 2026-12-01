@@ -29,9 +29,11 @@ test("the questions come one by one with their progress, the recommended option 
 test("nothing is sent while the Director composes; the recap sends every answer at once, once all the questions have one", async () => {
   const { find, emitted } = await mount(Questionnaire, props);
   await click(find("[data-test=card-answer-mobile-keep]"));
-  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 2");   // one click moves on
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 2");   // « Suivant » moves on
   await type(find("[data-test=card-answer-note-tri]"), " Comme partout. ");
   await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Récapitulatif");   // the last one opens the recap, sends nothing
   assert.match(find("[data-test=card-recap-tri]")!.textContent!, /Activité \(Comme partout\.\)/);
   assert.equal(emitted.answer, undefined);
@@ -45,7 +47,9 @@ test("nothing is sent while the Director composes; the recap sends every answer 
 test("the recap sends the closing word with the answers, trimmed", async () => {
   const { find, emitted } = await mount(Questionnaire, props);
   await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
   await type(find("[data-test=card-closing]"), "  Merci, on part là-dessus. ");
   await click(find("[data-test=card-send]"));
   const sent = emitted.answer![0]![0] as { answers: unknown[]; closing?: string };
@@ -56,10 +60,13 @@ test("the recap sends the closing word with the answers, trimmed", async () => {
 test("from the recap, « Modifier » leads to the question, and a new choice leads back to the recap", async () => {
   const { find } = await mount(Questionnaire, props);
   await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-recap-mobile] button"));   // « Modifier »
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
   await click(find("[data-test=card-answer-mobile-drop]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Récapitulatif");
   assert.match(find("[data-test=card-recap-mobile]")!.textContent!, /La retirer/);
 });
@@ -112,13 +119,17 @@ test("a question that follows an option shows when the draft chose it, and the c
   const { find, emitted } = await mount(Questionnaire, { ...props, shelf: BRANCHING });
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");   // « pourquoi » is not asked yet
   await click(find("[data-test=card-answer-mobile-drop]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 3");   // the click opened « pourquoi » and went to it
   assert.ok(find("[data-test=card-question-pourquoi]"));
   await click(find("[data-test=card-answer-pourquoi-wide]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Récapitulatif");
   await click(find("[data-test=card-recap-mobile] button"));
   await click(find("[data-test=card-answer-mobile-keep]"));   // the branch closes: « pourquoi » leaves the draft
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Récapitulatif");
   assert.equal(find("[data-test=card-recap-pourquoi]"), null);
   await click(find("[data-test=card-send]"));
@@ -159,7 +170,9 @@ test("« Modifier mes réponses » reopens the steps from the answers given; the
   assert.equal(find("[data-test=card-edit]"), null);
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
   assert.equal((find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Trop large.");
-  await click(find("[data-test=card-answer-mobile-keep]"));   // one click moves on to the next question
+  await click(find("[data-test=card-answer-mobile-keep]"));   // a choice stays on the question
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 2");
   await click(find("[data-test=card-next]"));
   assert.equal((find("[data-test=card-send]") as HTMLButtonElement).disabled, false);
@@ -174,6 +187,7 @@ test("cancelling goes back to the read only answers and drops the draft", async 
   const { find } = await mount(Questionnaire, done);
   await click(find("[data-test=card-edit]"));
   await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-cancel]"));
   assert.ok(find("[data-test=card-done]"));
   assert.match(find("[data-test=card-answered-mobile]")!.textContent!, /La retirer/);
@@ -224,6 +238,7 @@ test("draft comes from props: a page that is given the drafts shows them, and a 
   const first = await mount(Questionnaire, props);
   await type(first.find("[data-test=card-answer-note-mobile]"), "Plus étroite.");
   await click(first.find("[data-test=card-answer-mobile-keep]"));
+  await click(first.find("[data-test=card-next]"));
   const drafts = first.emitted["update:drafts"]!.at(-1)![0] as Record<string, Record<string, unknown>>;
   assert.deepEqual(drafts, { 12: { mobile: { option: "keep", other: false, note: "Plus étroite." } } });
   const again = await mount(Questionnaire, { ...props, drafts });
