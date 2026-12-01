@@ -688,6 +688,13 @@ class BoardListing(View):
     pending: list[Pending] = []
 
 
+class WorkflowOption(View):
+    """An option of a decision: its `label`, and whether it is `green` (it opens the condition)."""
+
+    label: str
+    green: bool
+
+
 class WorkflowNeed(View):
     """One condition of a state's entry, read without a card (`cycle.Need`): its `kind`, its `label` as the file writes it, whose `hand`
     it is and, for a `demanded`, the labels of the types the Director may demand."""
@@ -698,6 +705,10 @@ class WorkflowNeed(View):
     demandable: list[str] = []
     form: str = ""  # the form of the artifact an `artifact` takes (its icon on the drawing)
     forms: list[str] = []  # the form of each of `demandable`, in order
+    id: str = ""  # the id the file writes: of the artifact, or of the decision (`ids`: of each `demandable`)
+    ids: list[str] = []
+    judges: list[str] = []  # a decision: the labels of the artifacts it is taken on
+    options: list[WorkflowOption] = []  # a decision: what it offers
 
 
 class WorkflowAgent(View):
@@ -841,6 +852,10 @@ class Workflow(View):
                                 "demandable": list(n.demandable),
                                 "form": n.form,
                                 "forms": list(n.forms),
+                                "id": n.id,
+                                "ids": list(n.ids),
+                                "judges": list(n.judges),
+                                "options": [{"label": label, "green": green} for label, green in n.options],
                             }
                         )
                         for n in x.entry(s.id)

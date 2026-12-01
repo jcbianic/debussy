@@ -64,7 +64,8 @@ class Need:
     """One condition of a state's entry, read without a card (`Cycle.entry`): its `kind` (`artifact`, `decision`, `demanded`, `children`,
     `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
     (`director`, `handler`, `children`) and, for `demanded`, the labels of the types the Director may demand (`demandable`). `form`: the
-    form of the artifact an `artifact` takes (`forms`: of each `demandable`, in order), what the console draws as the icon of a piece."""
+    form of the artifact an `artifact` takes (`forms`: of each `demandable`, in order), what the console draws as the icon of a piece; `id`, `ids`, `judges` and
+    `options` say the file's ids and, for a decision, what it judges and what it offers, which the console writes beside the line of the file that asks them."""
 
     kind: str
     label: str
@@ -72,6 +73,10 @@ class Need:
     demandable: tuple[str, ...] = ()
     form: str = ""
     forms: tuple[str, ...] = ()
+    id: str = ""  # the id the file writes: of the artifact, or of the decision (`ids`: of each `demandable`)
+    ids: tuple[str, ...] = ()
+    judges: tuple[str, ...] = ()  # a decision: the labels of the artifacts it is taken on
+    options: tuple[tuple[str, bool], ...] = ()  # a decision: its options' labels, and whether each opens the condition (green)
 
 
 class Verdict(NamedTuple):
@@ -286,9 +291,17 @@ class Cycle:
         def need(c: Condition) -> Need:
             match c:
                 case Deposited(type=a):
-                    return Need("artifact", label("artifact", a), self._hand(c), form=form(a))
+                    return Need("artifact", label("artifact", a), self._hand(c), form=form(a), id=a)
                 case Decided(decision=x):
-                    return Need("decision", label("decision", x), self._hand(c))
+                    d = next((d for t in self.types if (d := t.decision(x))), None)
+                    return Need(
+                        "decision",
+                        label("decision", x),
+                        self._hand(c),
+                        id=x,
+                        judges=tuple(label("artifact", a) for a in d.on) if d else (),
+                        options=tuple((o.label, o.green) for o in d.options) if d else (),
+                    )
                 case Demanded():
                     return Need(
                         "demanded",
@@ -296,6 +309,7 @@ class Cycle:
                         self._hand(c),
                         tuple(label("artifact", a) for a in s.demandable),
                         forms=tuple(form(a) for a in s.demandable),
+                        ids=tuple(s.demandable),
                     )
                 case ChildrenEnded():
                     return Need("children", "", self._hand(c))
