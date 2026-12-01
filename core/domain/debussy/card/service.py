@@ -2923,7 +2923,7 @@ class Cards:
             board=board,
             board_name=name,
             total=len(shown),
-            themes=[DeliveredTheme(theme=t, cards=n) for t, n in dv.clusters(shown)],
+            themes=[DeliveredTheme(theme=t, cards=n) for t, n in dv.clusters(shown, d.fold)],
             cards=[
                 DeliveredCard(
                     id=c.id,
