@@ -13,7 +13,7 @@ const { t } = useI18n();
 const horizons = computed(() => props.columns.filter((c) => !c.live).map((c) => ({ key: c.key, label: planHorizonWord(tongue.value, c.key) })));
 const bands = computed(() => (props.rows.length ? props.rows : [{ key: "", name: "", feature: null }]));
 const tilesOf = (c: PlanView["columns"][number], row: string) => (props.rows.length ? c.tiles.filter((t) => t.row === row) : c.tiles);
-const rowName = (r: { key: string; name?: string }) => r.key ? r.name : t(props.by === "board" ? "plan.road.noBoard" : "plan.road.noFeature");
+const rowName = (r: { key: string; name?: string }) => r.key ? r.name : props.by === "board" ? t("plan.road.noBoard") : t("plan.road.noFeature");
 const place = (key: string, horizon: string, over = "") => emit("place", key, horizon, planAfter(props.columns, horizon, key, over));
 const drop = (e: DragEvent, horizon: string) => {
   const key = e.dataTransfer?.getData("text/plain") ?? "";
