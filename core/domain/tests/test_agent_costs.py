@@ -263,3 +263,18 @@ def test_the_queries_of_costs_do_not_depend_on_the_number_of_sessions(world):
         lead(world, n, "2026-11-09", 2.0)
     assert len(queries(world, lambda: costs(world))) == few
     assert costs(world).sessions.count == 8
+
+
+def test_points_are_the_sessions_of_the_window_oldest_first_with_their_id_and_follow_the_version_filter(world):
+    declare(world, 'skills = ["tdd"]\n')
+    lead(world, 0, "2026-09-01", 99.0)
+    lead(world, 1, "2026-11-03", 1.5)
+    declare(world, 'skills = ["tdd", "pr"]\n')
+    lead(world, 2, "2026-11-01", 2.5)
+    lead(world, 3, "2026-11-09", 0.5)
+    got = costs(world)
+    assert [(p.at[:10], p.cost_usd) for p in got.points] == [("2026-11-01", 2.5), ("2026-11-03", 1.5), ("2026-11-09", 0.5)]
+    assert len(got.points) == got.sessions.count
+    assert all(p.session and p.session == world.sessions.get(p.session).session.id for p in got.points)
+    assert [p.cost_usd for p in costs(world, version=2).points] == [2.5, 0.5]
+    assert costs(world, since="2026-11-12").points == []
