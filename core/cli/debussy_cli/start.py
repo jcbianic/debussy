@@ -49,7 +49,7 @@ from debussy_cli.instance_agents import commands
 @guarded
 def start(
     dev: Annotated[bool, typer.Option("--dev", help="Run the console in dev mode (hot reload) instead of its build.")] = False,
-    rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
+    rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build of these sources exists.")] = False,
     no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
     init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledger, apply its migrations, and stop.")] = False,
     verbose: Annotated[
@@ -290,6 +290,8 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
                 raise stack.StartError("--dev runs the console from Debussy's checkout, and this Debussy is installed")
             if stack.stage_console(s):
                 typer.echo(f"console: the sources of debussy {debussy_version()} laid out in {s.console_dir}")
+            if not dev and not rebuild and stack.reuse_console(s):
+                typer.echo(f"console: the build of these sources set aside serves again ({s.console_dir / stack.SERVED})")
             st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
         st.up(stack.commands(s, dev=dev, console=console))
     except stack.StartError as e:

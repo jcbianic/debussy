@@ -28,4 +28,4 @@ A brick lives in four places, always the same: `domain/debussy/<brick>/`, `cli/d
 to add one. `tests/test_architecture.py` checks that every brick is whole.
 
 The gateway or the console alone, without `debussy start`: `uv run python -m debussy_gateway.app`, or `cd console && pnpm dev`. The
-console reads the gateway's address (`CONSOLE_CORE_URL`) at build time.
+console reads the gateway's address (`NUXT_CORE_URL`, 3151 by default) when it runs.

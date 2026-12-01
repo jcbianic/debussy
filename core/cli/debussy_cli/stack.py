@@ -10,9 +10,10 @@ only service that may listen off loopback (ADR 0107): `listen_refusal`, pure, sa
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
 clock and the probe are injected, so the tests run it on fakes and once on a real process.
 
-The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
-and a build for another address is redone, as is a build from other sources (`sources_key`: after a pull, a change, a new version),
-and the dependencies are installed again when the lockfile changes (`lock_key`). The console is built with the layers of the extensions the
+The console reads the gateway's address when it runs (`NUXT_CORE_URL`), so a build serves any gateway: a marker in the build says
+which sources it was made from, and a build from other sources (`sources_key`: after a pull, a change, a new version) is redone,
+and the dependencies are installed again when the lockfile changes (`lock_key`). A build from other sources is set aside rather than
+lost (`reuse_console`), and serves again when its sources do: an e2e that alternates two sets of layers builds each once. The console is built with the layers of the extensions the
 instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0057 D10), whose sources are part of `sources_key`. In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
 dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
 state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
@@ -53,9 +54,11 @@ from debussy.kernel.instance import (
 )
 from debussy.kernel.settings import Settings, console_dir
 
-MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
+MARKER = ".built-from"  # in a build: the fingerprint of the sources it was made from
 SERVED = ".output"  # in the console's folder: the build that serves
 NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
+ASIDE = "node_modules/.cache/debussy-builds"  # the builds made from other sources (other layers), each at its fingerprint, until they serve again
+KEPT_ASIDE = 2  # builds kept aside at most, the latest set aside first: an e2e alternates two sets of layers
 LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
 SOURCES = (
     "app",
@@ -144,9 +147,14 @@ class Site:
         return console_dir(self.home, self.runtime)
 
     @property
+    def build_env(self) -> dict[str, str]:
+        """What the console's build reads of the site: the extensions' layers, if any."""
+        return {LAYERS: os.pathsep.join(map(str, self.layers))} if self.layers else {}
+
+    @property
     def console_env(self) -> dict[str, str]:
-        """What the console's build and dev server read of the site: the gateway's address and, if any, the extensions' layers."""
-        return {"CONSOLE_CORE_URL": self.gateway_url} | ({LAYERS: os.pathsep.join(map(str, self.layers))} if self.layers else {})
+        """What the console reads of the site when it runs (built or in dev): the gateway's address, and the layers."""
+        return {"NUXT_CORE_URL": self.gateway_url} | self.build_env
 
     @property
     def logs(self) -> Path:
@@ -265,8 +273,8 @@ def lock_key(c: Path) -> str:
 
 
 def built_for(s: Site) -> str:
-    """What a build is made for: the gateway's address, and the sources as they are."""
-    return f"{s.gateway_url} {sources_key(s.console_dir, s.layers)}"
+    """What a build is made for: the sources as they are, with the layers."""
+    return sources_key(s.console_dir, s.layers)
 
 
 def next_console_steps(s: Site) -> list[Command]:
@@ -281,14 +289,14 @@ def next_console_steps(s: Site) -> list[Command]:
     marker = c / ".output" / MARKER
     if not marker.is_file() or marker.read_text().strip() != built_for(s):
         nxt = c / NEXT
-        env = {**s.console_env, "CONSOLE_OUTPUT_DIR": str(nxt)}
+        env = {**s.build_env, "CONSOLE_OUTPUT_DIR": str(nxt)}
         steps.append(Command("build", ("pnpm", "build"), c, env, marker=(nxt / MARKER, built_for(s))))
     return steps
 
 
 def switch_console(s: Site) -> None:
     """Put the console built aside (`NEXT`) in place of the one that served; nothing built aside, nothing moves, and a build aside that
-    is not for these sources and this gateway (`built_for`) is dropped, not switched in. Everything is down."""
+    is not for these sources (`built_for`) is dropped, not switched in. Everything is down."""
     c = s.console_dir
     if (c / NEXT).is_dir():
         marker = c / NEXT / MARKER
@@ -299,6 +307,31 @@ def switch_console(s: Site) -> None:
             shutil.rmtree(c / NEXT, ignore_errors=True)
 
 
+def reuse_console(s: Site) -> bool:
+    """Before a start: a build made from other sources is set aside (`ASIDE`, at its fingerprint), and one made from these sources, if
+    one was set aside, takes its place; at most `KEPT_ASIDE` stay aside. True when a build set aside serves again, and nothing is built."""
+    c, want = s.console_dir, built_for(s)
+    served, aside = c / SERVED, c / ASIDE
+    marker = served / MARKER
+    made_from = marker.read_text().strip() if marker.is_file() else None
+    if made_from == want:
+        return False
+    if made_from and made_from.isalnum() and (served / "server" / "index.mjs").is_file():  # a fingerprint, not an older marker
+        aside.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(aside / made_from, ignore_errors=True)
+        served.rename(aside / made_from)
+        os.utime(aside / made_from)  # the latest set aside is the last to go
+    kept = aside / want
+    reused = (kept / "server" / "index.mjs").is_file()
+    if reused:
+        shutil.rmtree(served, ignore_errors=True)
+        kept.rename(served)
+    if aside.is_dir():
+        for old in sorted(aside.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)[KEPT_ASIDE:]:
+            shutil.rmtree(old, ignore_errors=True)
+    return reused
+
+
 def install_step(s: Site) -> Command:
     """The console's dependencies, as its lockfile pins them (the marker says which lockfile)."""
     c = s.console_dir
@@ -306,13 +339,13 @@ def install_step(s: Site) -> Command:
 
 
 def build_step(s: Site) -> Command:
-    """The console's build, for this gateway address and these sources (the marker says which)."""
+    """The console's build, for these sources (the marker says which)."""
     marker = s.console_dir / ".output" / MARKER
-    return Command("build", ("pnpm", "build"), s.console_dir, s.console_env, marker=(marker, built_for(s)))
+    return Command("build", ("pnpm", "build"), s.console_dir, s.build_env, marker=(marker, built_for(s)))
 
 
 def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
-    """What the console needs before it can run: its dependencies, and (not in dev) a build made for this gateway address."""
+    """What the console needs before it can run: its dependencies, and (not in dev) a build made from these sources."""
     c = s.console_dir
     steps = []
     locked = c / "node_modules" / LOCKED

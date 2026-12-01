@@ -4,7 +4,7 @@
 // any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { hour, minutes, usd, type Tongue } from "../../../../app/utils/format.ts";
-import { DIRECTOR, roleHue, roleHues } from "../../../../app/utils/role.ts";
+import { DIRECTOR, isDirectorKey, roleHue, roleHues } from "../../../../app/utils/role.ts";
 
 export type TreeRun = Schemas["TreeRun"];
 export type TreeNode = Schemas["TreeNode"];
@@ -18,6 +18,10 @@ const nodeCost = (s: TreeNode, { t }: Tongue): string => (s.tree_cost_usd > s.co
 /** The colour slot of a party: the Director keeps its own, a session or an outsider takes its role's, as the view's `hues` gave it. */
 const partyHue = (p: Party | undefined, hues: Map<string, string>): string => (p?.id === DIRECTOR ? "director" : hues.get(p?.role ?? "") ?? roleHue(p?.role ?? ""));
 
+/** The party a message comes from: every Director, anonymous or named (`director:alice`), is the one Director of the tree (ADR 0102); the
+ * message keeps its `sender_name`, which says which. */
+const speaker = (m: TreeMessage): string => (isDirectorKey(m.sender) ? DIRECTOR : m.sender);
+
 /** Who speaks or is spoken to: the Director, a session of the tree, or someone outside the tree (their name, without a role). */
 export interface Party { id: string; name: string; role: string; title: string; inTree: boolean; cost?: string }
 
@@ -25,7 +29,7 @@ export function partiesOf(tree: Tree, tongue: Tongue): Map<string, Party> {
   const { t } = tongue;
   const out = new Map<string, Party>([[DIRECTOR, { id: DIRECTOR, name: t("session.tree.director"), role: "", title: t("session.tree.console"), inTree: false }]]);
   for (const s of tree.sessions) out.set(s.id, { id: s.id, name: s.label || s.name, role: s.role, title: s.title, inTree: true, cost: nodeCost(s, tongue) });
-  for (const m of tree.messages) if (!out.has(m.sender)) out.set(m.sender, { id: m.sender, name: m.sender_name, role: "", title: t("session.tree.outside"), inTree: false });
+  for (const m of tree.messages) if (!out.has(speaker(m))) out.set(speaker(m), { id: speaker(m), name: m.sender_name, role: "", title: t("session.tree.outside"), inTree: false });
   return out;
 }
 
@@ -46,14 +50,14 @@ const sameParties = (p: Pair, a: string, b: string) => keyOf(p.a, p.b) === keyOf
 export function buildPairs(tree: Tree): Pair[] {
   const pairs: Pair[] = tree.links.map((l, i) => ({ a: l.owner, b: l.session, kind: "link", link: i }));
   for (const m of tree.messages) {
-    if (m.link !== null || pairs.some((p) => p.kind !== "link" && sameParties(p, m.sender, m.session))) continue;
-    pairs.push({ a: m.sender, b: m.session, kind: m.sender === DIRECTOR ? "director" : "side" });
+    if (m.link !== null || pairs.some((p) => p.kind !== "link" && sameParties(p, speaker(m), m.session))) continue;
+    pairs.push({ a: speaker(m), b: m.session, kind: speaker(m) === DIRECTOR ? "director" : "side" });
   }
   return pairs;
 }
 
 /** The index of the pair where a message is shown: its link, or the grouping of its parties. */
-const pairOf = (pairs: Pair[], m: TreeMessage) => (m.link !== null ? m.link : pairs.findIndex((p) => p.kind !== "link" && sameParties(p, m.sender, m.session)));
+const pairOf = (pairs: Pair[], m: TreeMessage) => (m.link !== null ? m.link : pairs.findIndex((p) => p.kind !== "link" && sameParties(p, speaker(m), m.session)));
 
 /** The index of the pair of two parties (either way round), -1 if they said nothing to each other. */
 export const pairIndex = (pairs: Pair[], a: string, b: string) => pairs.findIndex((p) => sameParties(p, a, b));
@@ -84,7 +88,7 @@ function linkItems(tree: Tree, link: TreeLink): Item[] {
 /** What a pair said to each other, in order: a link as the brick made it; otherwise these two parties' messages outside any link. */
 export function pairItems(tree: Tree, p: Pair): Item[] {
   if (p.link !== undefined) return linkItems(tree, tree.links[p.link]!);
-  return tree.messages.filter((m) => m.link === null && sameParties(p, m.sender, m.session)).map((m): Item => ({ kind: "msg", id: messageId(m), at: m.at, message: m }));
+  return tree.messages.filter((m) => m.link === null && sameParties(p, speaker(m), m.session)).map((m): Item => ({ kind: "msg", id: messageId(m), at: m.at, message: m }));
 }
 
 /** ↓ messages from a to b (from the owner to the sub-session, for a link: the brick's counts), ↑ from b to a, and the results. */
@@ -94,7 +98,7 @@ export function pairCounts(tree: Tree, p: Pair): { down: number; up: number; res
     return { down: l.down, up: l.up, res: l.results };
   }
   const said = pairItems(tree, p).flatMap((i) => (i.kind === "msg" ? [i.message] : []));
-  return { down: said.filter((m) => m.sender === p.a).length, up: said.filter((m) => m.sender === p.b).length, res: 0 };
+  return { down: said.filter((m) => speaker(m) === p.a).length, up: said.filter((m) => speaker(m) === p.b).length, res: 0 };
 }
 
 export const countsText = (c: { down: number; up: number; res: number }, { t }: Tongue) => `↓${c.down} ↑${c.up}` + (c.res ? ` · ${t("session.tree.results", { n: c.res })}` : "");
@@ -125,10 +129,10 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string,
       return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: t("session.tree.resultOf", { name: i.session.label || i.session.name, n: i.run.n }), wait: "", pending: false, hue: hues.get(i.session.role) ?? roleHue(i.session.role), body: i.run.result };
     }
     const m = i.message;
-    const dir = p.kind === "link" ? (m.sender === p.a ? "↓" : "↑") : "→";
+    const dir = p.kind === "link" ? (speaker(m) === p.a ? "↓" : "↑") : "→";
     const route = `${m.sender_name}${m.sender_run ? ` · run ${m.sender_run}` : ""} → ${name(m.session)}${m.run ? ` · run ${m.run}` : ""}`;
     const waited = m.delivered_at === null ? (now === undefined ? t("session.tree.waiting") : t("session.tree.waitingSince", { n: minutes(m.at, now) })) : minutes(m.at, m.delivered_at) >= 2 ? t("session.tree.readAt", { at: hour(m.delivered_at, zone), n: minutes(m.at, m.delivered_at) }) : "";
-    return { id: i.id, kind: "msg", dir, time: hour(m.at, zone), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender), hues), body: m.body };
+    return { id: i.id, kind: "msg", dir, time: hour(m.at, zone), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(speaker(m)), hues), body: m.body };
   });
   return { index, total: pairs.length, kind: p.kind, title: `${name(p.a)} ⇄ ${name(p.b)}`, what, summary: `${what} · ${countsText(pairCounts(tree, p), tongue)}`, items };
 }
@@ -197,7 +201,7 @@ export function sequence(tree: Tree, pairs: Pair[], zone: string, now: number | 
     }),
   );
   const arrows = events.map((e, i): Arrow => {
-    const from = e.kind === "msg" ? e.m.sender : e.s.id;
+    const from = e.kind === "msg" ? speaker(e.m) : e.s.id;
     const to = e.kind === "msg" ? e.m.session : tree.links[e.link]!.owner;   // the link's owner: the session that carries it, whoever owns it
     const dir = cx(to) > cx(from) ? 1 : -1;
     const x1 = cx(from) + dir * 7, x2 = cx(to) - dir * 8;

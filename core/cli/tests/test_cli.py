@@ -971,6 +971,22 @@ def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkey
     assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
 
 
+def test_start_puts_back_the_build_of_its_sources_set_aside_and_builds_nothing(monkeypatch, tmp_path, installed_verb, FakeStack):
+    src = tmp_path / "wheel"
+    (src / "app").mkdir(parents=True)
+    monkeypatch.setattr(stack, "SHIPPED", src)
+    installed_verb(FakeStack(), "start")  # lays the sources out
+    c = tmp_path / "state" / "console"
+    kept = c / stack.ASIDE / stack.sources_key(c)  # a build of these sources, set aside when another one served
+    (kept / "server").mkdir(parents=True)
+    (kept / "server" / "index.mjs").write_text("")
+    (kept / stack.MARKER).write_text(stack.sources_key(c))
+    fake = FakeStack()
+    r = installed_verb(fake, "start")
+    assert r.exit_code == 0 and "set aside serves again" in r.output and (c / ".output" / "server" / "index.mjs").is_file()
+    assert "build" not in fake.calls[0][1]
+
+
 def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_pin(installed_verb, FakeStack):
     r = installed_verb(FakeStack(), "start", "--dev")
     assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
