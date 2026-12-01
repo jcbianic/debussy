@@ -59,7 +59,7 @@
         a reason required; exit 3 while it works (WORKING) or its post is off (OFF), 1 for a post or a steward not born
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
-        next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
+        next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the board not empty, the quota, the places)
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
     debussy board routine on|off --id ID --routine R [--json]
@@ -726,7 +726,9 @@ def stewards_text(x: Stewards) -> str:
 
 def routine_text(x: RoutineState) -> str:
     r = x.routine
-    asks = ", ".join([*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else [])])
+    asks = ", ".join(
+        [*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else []), *(["empty board"] if r.empty else [])]
+    )
     line = f"{r.id} « {r.label} »: every {every_text(r.every)}, {'on' if x.on else 'off'}" + (f", asks {asks}" if asks else "")
     line += f"; last card {x.card} at {x.last_at}, next {x.next_at}" if x.card else "; never opened a card"
     return line + (f"; held: {x.held} ({x.why})" if x.held else "; nothing holds it")

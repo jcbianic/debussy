@@ -601,6 +601,19 @@ def test_a_boards_routines_are_said_run_and_switched(world, cli):
     assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["id"] == "hygiene"
 
 
+def test_a_routine_that_asks_an_empty_board_says_it_and_what_holds_it(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[[routines]]\nid = "arm"\nevery = "1h"\ntitle = "Armer"\n[routines.when]\nempty = true\n',
+    )
+    world.at = "2026-11-10T10:00:00Z"
+    world.cards.create(NewCard(title="Une carte", board="b"))
+    out = cli("board", "routines", "--id", "b").output
+    assert "asks empty board" in out and out.strip().endswith("held: nonempty (le board compte 1 carte ni finie ni archivée)")
+    assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["empty"] is True
+
+
 def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
     world.define("b", ROUTINES)
     world.define("nu", LIVRAISON)
