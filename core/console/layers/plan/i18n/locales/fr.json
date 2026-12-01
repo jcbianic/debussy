@@ -91,8 +91,19 @@
       "capture": "noter une idée"
     },
     "road": {
-      "title": "La feuille de route arrive",
-      "text": "Les horizons, et ce qu'on y range, se dessinent ici dans la prochaine étape."
+      "label": "Les horizons",
+      "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur la carte.",
+      "none": "Sans horizon",
+      "move": "Horizon de l'entrée",
+      "horizons": {
+        "now": "Maintenant",
+        "next": "Ensuite",
+        "later": "Plus tard"
+      },
+      "empty": "Rien n'est encore rangé : rangez des entrées au tri, elles viennent ici.",
+      "problem": "Le fichier des horizons n'est pas lu : {why}. La dernière définition valide reste en service.",
+      "moved": "Entrée placée dans « {horizon} ».",
+      "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra."
     },
     "nav": {
       "label": "Planification"

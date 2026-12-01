@@ -91,8 +91,19 @@
       "capture": "note an idea"
     },
     "road": {
-      "title": "The roadmap is coming",
-      "text": "The horizons, and what is ranked in them, are drawn here in the next step."
+      "label": "The horizons",
+      "hint": "Drag an intake from one horizon to another, or pick its horizon on the card.",
+      "none": "No horizon",
+      "move": "The intake's horizon",
+      "horizons": {
+        "now": "Now",
+        "next": "Next",
+        "later": "Later"
+      },
+      "empty": "Nothing is placed yet: rank intakes in the triage and they come here.",
+      "problem": "The horizons file is not read: {why}. The last valid definition stays in use.",
+      "moved": "Intake placed in “{horizon}”.",
+      "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back."
     },
     "nav": {
       "label": "Planning"
