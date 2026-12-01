@@ -67,6 +67,7 @@ from debussy.artifact import (
 from debussy.card import boxes
 from debussy.card import measure as ms
 from debussy.card import timeline as tl
+from debussy.card.proposals import standing
 from debussy.card.model import (
     ANCHOR_MAX,
     CardEntry,
@@ -390,11 +391,12 @@ def source_lines(text: str) -> list[str]:
 LINE_MARKS = {"conform": "validée", "adjust": "invalidée"}  # a mark on a line of a text; on a capture they read `mark_said`'s
 
 
-def line_said(name: str, line: int, anchor: str, text: str, end: int = 0, mark: Mark | None = None) -> str:
+def line_said(name: str, line: int, anchor: str, text: str, end: int = 0, mark: Mark | None = None, marker: str = "") -> str:
     """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's): its mark
-    in words (`LINE_MARKS`) and its text, either alone or both."""
+    in words (`LINE_MARKS`) and its text, either alone or both; `marker`, the `Pn` the first line carries, is cited after the line."""
     words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), f"« {text} »" if text else "") if w)
-    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)} (« {anchor} ») : {words}"
+    cited = f" [{marker}]" if marker else ""
+    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)}{cited} (« {anchor} ») : {words}"
 
 
 ADJUST_NOTE = (
@@ -887,6 +889,7 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
         notes.follow.get(a.place),
         notes.made.get(a.place),
         words.recipes.get(notes.made.get(a.place, {}).get("recipe", ""), ""),
+        standing(a.deposit.proposals, notes.comments.get(a.place, [])),
     )
 
 

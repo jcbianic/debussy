@@ -234,7 +234,8 @@ def _on_line(s: Stamp, r: Comment, a: Artifact | None, source: Sequence[str], li
     anchor = source[r.line - 1][:TEXT_MAX]
     name = a.name if a else ""
     entry = line(mark=r.mark, line=r.line, anchor=anchor, end=end, name=name)
-    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark), "line", r.mark)
+    marker = next((x.id for x in a.deposit.proposals if x.line == r.line), "") if a else ""
+    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark, marker), "line", r.mark)
 
 
 def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], line: Callable[..., Entry]) -> Remark:

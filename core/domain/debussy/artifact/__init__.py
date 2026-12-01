@@ -45,7 +45,7 @@ from debussy.artifact.model import (
 )
 from debussy.artifact.service import Artifacts
 from debussy.artifact.store import SCHEMA_V1
-from debussy.artifact.views import AnswerView, ArtifactFile, ArtifactSource, ArtifactView, CommentView, Mark, ProofView, Zone, proofs
+from debussy.artifact.views import AnswerView, ArtifactFile, ArtifactSource, ArtifactView, CommentView, Mark, ProofView, ProposalView, Zone, proofs
 
 __all__ = [
     "AXES_MAX",
@@ -68,6 +68,7 @@ __all__ = [
     "Mark",
     "NodeState",
     "ProofView",
+    "ProposalView",
     "Version",
     "Zone",
     "address",
