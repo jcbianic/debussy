@@ -157,3 +157,8 @@ def test_the_lines_are_those_of_the_text_whatever_its_line_ends():
 @pytest.mark.parametrize("text", ["", "[", "[[states]\nid = ", 'a = """', "x = { y = ", "= 1\n[[]]"])
 def test_a_text_that_does_not_read_gives_places_without_raising(text):
     assert isinstance(places(text), dict)
+
+
+def test_a_state_s_recruits_have_the_line_of_their_key():
+    text = '[board]\nname = "B"\nrecruits = ["a"]\n[[states]]\nid = "todo"\nrecruits = ["a"]\n'
+    assert places(text)["states[0].recruits"] == 6
