@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Capacity as CapacityView } from "../../utils/sessions.ts";
 import Capacity from "./Capacity.vue";
 
-const CAPACITY: CapacityView = { running: 1, cap: 4, waiting: 2, paused: false, budget_usd: null, period: "day", spent: 0, budget_held: false, budget_recomputed: false, pace_held: "" };
+const CAPACITY: CapacityView = { running: 1, cap: 4, waiting: 2, paused: false, budget_usd: null, period: "day", spent: 0, budget_held: false, budget_recomputed: false, pace_held: "", runner: "" };
 const draw = (more: Partial<CapacityView> = {}) => mount(Capacity, { capacity: { ...CAPACITY, ...more } });
 
 test("the runs, the messages waiting and the pause are drawn", async () => {
