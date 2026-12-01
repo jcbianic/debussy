@@ -1783,6 +1783,7 @@ def test_trend_says_each_tracked_figure_with_its_suite_its_band_and_its_points(w
     assert lines["suite"] == "fast" and lines["range"]["n"] == 9 and len(lines["points"]) == 9
     assert lines["points"][0].keys() == {"card", "at", "value", "counted"}
     assert next(u for u in shown if u["name"] == "coverage")["points"] == []
-    assert f"lines (high) \u00b7 fast suite \u00b7 {lines['range']['low']:.1f}\u2013{lines['range']['high']:.1f} (n 9) \u00b7 9 points, 9 counted" in (
-        cli("card", "trend", "--board", "plage").output
+    assert (
+        f"lines (high) \u00b7 fast suite \u00b7 {lines['range']['low']:.1f}\u2013{lines['range']['high']:.1f} (n 9) \u00b7 9 points, 9 counted"
+        in (cli("card", "trend", "--board", "plage").output)
     )

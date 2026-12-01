@@ -224,7 +224,15 @@ def test_the_tracked_figures_of_a_board_are_served_with_its_trend(client, world)
     world.define("auto", AUTO + '[targets.usual]\ncoverage = { side = "both", low = 80, high = 95 }\ndebts = { side = "high" }\n')
     assert client.get("/cards/board/auto/quality").json()["usual"] == [
         {"name": "coverage", "side": "both", "low": 80, "high": 95, "suite": "", "range": {"low": 80, "high": 95, "n": 0}, "points": []},
-        {"name": "debts", "side": "high", "low": None, "high": None, "suite": "", "range": {"low": None, "high": None, "n": 0}, "points": []},
+        {
+            "name": "debts",
+            "side": "high",
+            "low": None,
+            "high": None,
+            "suite": "",
+            "range": {"low": None, "high": None, "n": 0},
+            "points": [],
+        },
     ]
 
 
@@ -1182,5 +1190,7 @@ def test_the_trend_serves_the_suite_the_band_and_the_points_of_a_tracked_figure(
     body = client.get("/cards/board/auto/quality").json()
     assert body["range_min"] == 8
     cost, coverage = body["usual"]  # in the vocabulary's order
-    assert coverage["suite"] == "" and coverage["points"] == [] and coverage["range"] == {"low": 80, "high": 95, "n": 0}  # a fixed target is the band
+    assert (
+        coverage["suite"] == "" and coverage["points"] == [] and coverage["range"] == {"low": 80, "high": 95, "n": 0}
+    )  # a fixed target is the band
     assert cost["range"] is None and cost["points"] == []

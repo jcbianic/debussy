@@ -210,7 +210,6 @@ from debussy.card.views import (
     Timeline,
     TurnsView,
     TypeStats,
-    UsualView,
     WaitingCard,
     WaitingCards,
     WaitReason,
