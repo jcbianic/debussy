@@ -224,5 +224,6 @@ export const quotaBeyond = (w: AccountQuotaWindow, { t }: Tongue): string => (w.
 /** A month's allowance reached, with no payment by use to go past it: when it starts again, in a sentence; "" for any other state. */
 export function quotaClosed(q: AccountQuota, now: number, zone: string, tongue: Tongue): string {
   if (q.closed?.kind !== "month") return "";
-  return tongue.t("account.allowance.closed", { resets: quotaResets({ resets_at: q.closed.until }, now, zone, tongue) });
+  const { t } = tongue;
+  return t("account.allowance.closed", { resets: quotaResets({ resets_at: q.closed.until }, now, zone, tongue) });
 }
