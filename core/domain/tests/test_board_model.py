@@ -1701,7 +1701,8 @@ def test_the_children_condition_has_one_form(when, where):
 # ---- { children = { decision = "<id>" } } (card 274)
 
 FRAMED = minimal(
-    TYPE + '[[types.artifacts]]\nid = "framing"\n[[types.decisions]]\nid = "framing"\non = ["framing"]\noptions = [{ id = "go", green = true }]\n',
+    TYPE
+    + '[[types.artifacts]]\nid = "framing"\n[[types.decisions]]\nid = "framing"\non = ["framing"]\noptions = [{ id = "go", green = true }]\n',
     states='[[states]]\nid = "framing"\n[[states]]\nid = "ongoing"\nwhen = { children = { decision = "framing" } }\n[[states]]\nid = "done"\nend = "success"\n',
 )
 

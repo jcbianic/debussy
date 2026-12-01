@@ -3,7 +3,7 @@
 import pytest
 
 from debussy.board import grammar
-from debussy.cycle import Child, ChildrenDecided, Cycles, Facts
+from debussy.cycle import Child, Cycles, Facts
 from debussy.kernel.errors import DomainError
 
 # A board with decisions: a card is framed, a decision on its framing lets it be built, a demo and its validation deliver it.
@@ -147,7 +147,12 @@ def test_sub_cards_at_work_hold_the_gate_and_are_numbered():
 
 
 def test_sub_cards_without_the_decision_hold_the_gate_and_are_numbered():
-    facts = Facts("framing", {"framing": 2}, {"framing": ("go", 3)}, children=(Child(12, "", ("framing",)), Child(14, "", ()), Child(15, "success", ("framing",))))
+    facts = Facts(
+        "framing",
+        {"framing": 2},
+        {"framing": ("go", 3)},
+        children=(Child(12, "", ("framing",)), Child(14, "", ()), Child(15, "success", ("framing",))),
+    )
     (hold,) = held(facts, FRAMED)["build"].holds
     assert (hold.who, hold.what) == ("children", "sous-cartes sans « Verdict de cadrage » vert : 12")
 

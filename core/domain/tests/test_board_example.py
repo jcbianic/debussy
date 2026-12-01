@@ -235,7 +235,7 @@ def test_a_large_card_goes_on_once_its_sub_cards_are_framed(world, tmp_path):
     from debussy.card import Split, SubCard
 
     s = Sized(world, tmp_path, "l")
-    first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="m"), SubCard(title="Deux", type="s")])))
+    first, _ = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="m"), SubCard(title="Deux", type="s")])))
     s.refused("ongoing")  # the medium one is not framed
     s.deposit("framing", str(first))
     s.decide_on(str(first), "framing", "go")

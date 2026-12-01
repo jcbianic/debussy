@@ -750,7 +750,10 @@ def test_a_mother_enters_ongoing_only_once_her_go_is_green_and_each_sub_card_is_
     frame(framed, 2)
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
-    assert err.why == "pour entrer dans ongoing, il faut que toutes ses sous-cartes aient une décision verte « Verdict de cadrage » : 3 ne l'a pas"
+    assert (
+        err.why
+        == "pour entrer dans ongoing, il faut que toutes ses sous-cartes aient une décision verte « Verdict de cadrage » : 3 ne l'a pas"
+    )
     frame(framed, 3)
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
