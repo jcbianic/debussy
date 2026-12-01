@@ -933,6 +933,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "prune",
         "recap",
         "relations",
+        "stats",
         "store",
         "timeline",
     },  # its pure rules and its store, past the package

@@ -288,6 +288,8 @@ def type_lines(s: BoardStats) -> list[str]:
     """Each type of a board with a target: its medians beside its targets, `-` where there is none."""
     rows = []
     for t in s.by_type:
+        if t.cost_target_usd is None and t.lead_target_s is None:
+            continue
         cost = "-" if t.cost_median_usd is None else f"${t.cost_median_usd:.2f}"
         cost_target = "-" if t.cost_target_usd is None else f"${t.cost_target_usd:.2f}"
         lead = "-" if t.lead_median_s is None else duration(t.lead_median_s)
