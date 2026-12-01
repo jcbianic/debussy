@@ -323,6 +323,9 @@
       "noPatch": "no patch line",
       "summary": "{total} metrics, none absent | {total} metrics, {n} absent | {total} metrics, {n} absent",
       "open": "Open the metrics",
+      "out": "out of range",
+      "usual": "usual range",
+      "target": "target",
       "detail": "Detail",
       "which": "Which | Which ones",
       "name": {

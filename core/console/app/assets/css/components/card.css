@@ -536,6 +536,10 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-measure__figure { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .card-measure__module[data-reads="absent"] .card-measure__figure { color: var(--sk-ink2); font-size: 14px; font-weight: 600; }
 .card-measure__module[data-reads="unchanged"] .card-measure__figure { color: var(--sk-ink2); font-size: 16px; }
+.card-measure__module[data-out] { border-color: var(--sk-warn); }
+.card-measure__out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12px; }
+.card-measure__module[data-out] .card-measure__out-word { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); font-weight: 700; }
+.card-measure__module[data-out] .card-measure__bounds { color: var(--sk-ink2); }
 .card-measure__fold { color: var(--sk-ink2); font-size: 12px; }
 .card-measure__fold summary { cursor: pointer; }
 .card-measure__fold p, .card-measure__fold ul { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }

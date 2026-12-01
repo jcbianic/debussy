@@ -156,3 +156,8 @@ def test_the_refusals_list_what_to_write():
     assert "targets.cost" in refusal('[targets.usual]\ncost = { side = "high", high = 5 }\n')
     assert "targets.lead" in refusal('[targets.usual]\nlead = { side = "high", high = 5 }\n')
     assert "targets.stay" in refusal('[targets.usual]\nstay = { side = "high", high = 5 }\n')
+
+
+def test_a_tracked_figure_with_an_unknown_key_is_refused_by_name():
+    why = refusal('[targets.usual]\ncoverage = { side = "low", lows = 80 }\n')
+    assert "targets.usual.coverage.lows" in why and "clé inconnue" in why

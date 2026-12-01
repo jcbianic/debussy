@@ -67,13 +67,20 @@ const GAPS = new Set<Metric>(["lines", "tests", "complexity", "debts"]); // the 
 
 /** One of the eight modules of a measure, worded: its icon and name, its headline figure (`figure`, which is also what the tab draws), the
  * brick's `reads` kept for the style, what a screen reader hears (`aria`), the detail and the files folded under the figure. */
-export type CardMeasureModule = { metric: Metric; icon: string; label: string; figure: string; reads: CardMeasureRow["reads"]; aria: string; detail: string[]; files: string[] };
+export type CardMeasureModule = { metric: Metric; icon: string; label: string; figure: string; reads: CardMeasureRow["reads"]; aria: string; detail: string[]; files: string[]; out: boolean; outWord: string; bounds: string };
 
 /** The eight modules of a measure in their fixed order. The head, its reading and its cause are the brick's (`measure.heads`): this only
  * chooses the words, the sign, the count or the percentage. */
 export function cardMeasureModules(m: CardMeasure, tongue: Tongue): CardMeasureModule[] {
   const { t, label } = tongue;
   const num = (v: number) => String(v).replace(".", ",");
+  /** The bounds a figure was read against, in its own unit: « plage habituelle 40 – 2600 », « cible ≤ 10 ». Only said for a figure `out`. */
+  const bounds = (r: CardMeasureRow) => {
+    const u = r.usual;
+    const unit = r.metric === "coverage" ? " %" : "";
+    const span = !u ? "" : u.low !== null && u.high !== null ? `${num(u.low)} – ${num(u.high)}${unit}` : u.high !== null ? `≤ ${num(u.high)}${unit}` : u.low !== null ? `≥ ${num(u.low)}${unit}` : "";
+    return span ? `${t(r.source === "target" ? "card.measure.target" : "card.measure.usual")} ${span}` : "";
+  };
   return m.rows.map((r) => {
     const cause = r.why ? label(CAUSES[r.why]) : "";
     const absent = [t("card.quality.absent"), cause].filter(Boolean).join(" · ");
@@ -83,9 +90,13 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue): CardMeasureM
       : GAPS.has(r.metric) ? signed(r.head ?? 0)
       : num(r.head ?? 0);
     const words = (figures: CardMeasureRow["card"], skipZero = false) => (figures ?? []).filter((f) => !(skipZero && f.value === 0)).map((f) => cardQualityFigure(f, r.metric, tongue)).join(" · ");
+    // `out` is the brick's word (Cycle): the console words it and never compares a value with a bound
+    const outWord = r.out ? `${t("card.measure.out")}, ${signed(r.delta)}` : "";
+    const span = r.out ? bounds(r) : "";
+    const said = `${label(NAMES[r.metric])} : ${r.reads === "absent" ? [t("card.quality.absent"), cause].filter(Boolean).join(", ") : figure}`;
     return {
-      metric: r.metric, icon: ICONS[r.metric], label: label(NAMES[r.metric]), figure, reads: r.reads,
-      aria: `${label(NAMES[r.metric])} : ${r.reads === "absent" ? [t("card.quality.absent"), cause].filter(Boolean).join(", ") : figure}`,
+      metric: r.metric, icon: ICONS[r.metric], label: label(NAMES[r.metric]), figure, reads: r.reads, out: r.out, outWord, bounds: span,
+      aria: r.out ? `${said} ; ${[span, outWord].filter(Boolean).join(", ")}` : said,
       detail: [words(r.card, true), words(r.repo)].filter(Boolean), files: r.files,
     };
   });

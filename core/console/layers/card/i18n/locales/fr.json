@@ -323,6 +323,9 @@
       "noPatch": "aucune ligne de patch",
       "summary": "{total} métriques, aucune absente | {total} métriques, dont {n} absente | {total} métriques, dont {n} absentes",
       "open": "Ouvrir les métriques",
+      "out": "hors plage",
+      "usual": "plage habituelle",
+      "target": "cible",
       "detail": "Détail",
       "which": "Lequel | Lesquels",
       "name": {

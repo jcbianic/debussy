@@ -48,12 +48,36 @@ test("the files are folded under « Lesquels », « Lequel » for one, and the d
   assert.equal(one.find("[data-test=measure-files] summary")!.textContent!.trim(), "Lequel");
 });
 
-test("no tone: no attribute of tone, no notice, and the style names no ok or warn colour", async () => {
+const css = () => readFileSync(resolve(import.meta.dirname, "../../../../../app/assets/css/components/card.css"), "utf8").split("\n").filter((l) => l.startsWith(".card-measure"));
+const out = measure({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12 }, side: "high", source: "usual", out: true, delta: 192 } });
+
+test("a figure that is out carries the tone, the icon and the words together, and says it to a screen reader", async () => {
+  const { findAll } = await mount(MeasureReadings, { measure: out });
+  const [lines] = findAll("[data-test=measure-module]");
+  assert.equal(lines!.getAttribute("data-out"), "");
+  const word = lines!.querySelector("[data-test=measure-out]")!;
+  assert.equal(word.textContent!.replace(/\s+/g, " ").trim(), "hors plage, +192");
+  assert.equal(word.querySelector("[data-icon]")!.getAttribute("data-icon"), "i-lucide-triangle-alert", "an icon, so that the colour never speaks alone");
+  assert.equal(lines!.querySelector("[data-test=measure-bounds]")!.textContent!.trim(), "plage habituelle 40 – 2600");
+  assert.equal(lines!.getAttribute("aria-label"), "Lignes nettes : +2792 ; plage habituelle 40 – 2600, hors plage, +192");
+  assert.equal(findAll("[data-out]").length, 1, "the seven others carry nothing");
+});
+
+test("a value beyond its bound that the brick does not say out shows nothing: the console compares nothing", async () => {
+  const beyond = measure({ lines: { head: 99999, reads: "value", usual: { low: 40, high: 2600, n: 12 }, side: "high", source: "usual", out: false } });
+  const { findAll } = await mount(MeasureReadings, { measure: beyond });
+  assert.equal(findAll("[data-out], [data-test=measure-out], [data-test=measure-bounds]").length, 0);
+});
+
+test("a measure with no figure out has no tone, no notice and no alert icon", async () => {
   const { find } = await mount(MeasureReadings, { measure: some });
-  assert.ok(!/data-tone|tone=|notice/.test(find(".card-measure")!.outerHTML));
-  const css = readFileSync(resolve(import.meta.dirname, "../../../../../app/assets/css/components/card.css"), "utf8");
-  const ours = css.split("\n").filter((l) => l.startsWith(".card-measure"));
-  assert.ok(ours.length > 0 && !ours.some((l) => /--sk-(ok|warn|bad|danger)/.test(l)));
+  assert.ok(!/data-tone|tone=|notice|data-out|alert/.test(find(".card-measure")!.outerHTML));
+});
+
+test("the tone is the warning one, set on the attribute alone, and the shape is the same in the light and the dark palettes", () => {
+  const rules = css().filter((l) => l.includes("[data-out]"));
+  assert.ok(rules.length > 0 && rules.every((l) => !/#|rgb|hsl/.test(l)) && rules.some((l) => l.includes("--sk-warn")));
+  assert.ok(!css().filter((l) => !l.includes("[data-out]")).some((l) => /--sk-(ok|warn|bad|danger)/.test(l)));
 });
 
 test("a card never measured says « pas encore mesurée » and no module", async () => {

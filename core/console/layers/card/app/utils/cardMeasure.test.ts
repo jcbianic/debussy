@@ -33,7 +33,7 @@ test("a measure written before the suite was kept says its reference and its sui
 
 type Row = CardMeasure["rows"][number];
 const METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
-const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, ...r });
+const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, out: false, delta: 0, side: null, source: "", ...r });
 const full = (over: Partial<Record<Row["metric"], Partial<Row>>> = {}): CardMeasure => measure({ rows: METRICS.map((k) => row(k, over[k])) });
 
 test("the eight modules come in the fixed order, each with its icon and its name", () => {
@@ -105,4 +105,30 @@ test("a measure says what its figures lack: an uncommitted tree, no base, a repo
   assert.deepEqual(cardMeasureNotes(measure(), FR), []);
   assert.equal(cardMeasureNotes(measure({ dirty: true, based: false, report: "unreadable" }), FR).length, 3);
   assert.match(cardMeasureNotes(measure({ report: "none" }), FR)[0]!, /`report`/);
+});
+
+// ---- a figure out of its range (card 262, T1): the console reads `out` and never compares
+
+const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12 }, side: "high", source: "usual", ...r } }), FR)[0]!;
+
+test("a figure the brick says is out says « hors plage » with its gap and where its bound comes from, and a screen reader hears it", () => {
+  const m = lines({ out: true, delta: 192 });
+  assert.deepEqual([m.out, m.outWord, m.bounds], [true, "hors plage, +192", "plage habituelle 40 – 2600"]);
+  assert.equal(m.aria, "Lignes nettes : +2792 ; plage habituelle 40 – 2600, hors plage, +192");
+});
+
+test("the same in English, and a fixed target is called a target", () => {
+  const [m] = cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: null, high: 2600, n: 0 }, side: "high", source: "target", out: true, delta: 192 } }), EN);
+  assert.deepEqual([m!.outWord, m!.bounds], ["out of range, +192", "target ≤ 2600"]);
+  assert.equal(m!.aria, "Net lines : +2792 ; target ≤ 2600, out of range, +192");
+});
+
+test("under the low bound the gap is negative", () => {
+  assert.equal(lines({ head: 10, out: true, delta: -30 }).outWord, "hors plage, −30");
+});
+
+test("a value beyond the bound that the brick does not say is out shows no signal: the console compares nothing", () => {
+  const m = lines({ head: 99999, out: false, delta: 0 });
+  assert.deepEqual([m.out, m.outWord, m.bounds], [false, "", ""]);
+  assert.equal(m.aria, "Lignes nettes : +99999");
 });
