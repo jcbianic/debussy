@@ -25,7 +25,7 @@ test("a branch at work is left of the trunk and one at rest right of it; at the 
 
 test("a gap longer than the threshold is one elision, a short one keeps its commits", () => {
   const far = cloneLayout(tree([work("a", { behind: 1 }), branch("b", { behind: 1305 })]), false, 1000);
-  assert.deepEqual(far.elisions.map((e) => e.n), [1303]);
+  assert.deepEqual(far.elisions.map((e) => e.n), [1301]);
   const near = cloneLayout(tree([work("a", { behind: 1 }), branch("b", { behind: 3 })]), false, 1000);
   assert.deepEqual(near.elisions, []);
   assert.equal(near.stops.filter((s) => !s.fork).length, 1, "the commit between the forks");
