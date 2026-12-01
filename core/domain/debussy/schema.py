@@ -203,6 +203,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V25,  # 113. session_ceilings per runner: its key, the one row the Hub's, each setting signed (ADR 0106, D5, card 225)
     plan.SCHEMA_V1,  # 114. plan_intakes, plan_definition: the ideas taken into the plan and sorted, the horizons' last valid definition (ADR 0110, card 265)
     plan.SCHEMA_V2,  # 115. plan_features, plan_blocks, plan_intakes.feature: the features that gather intakes under a destination, and the dependencies' table (ADR 0110, card 265)
+    plan.SCHEMA_V3,  # 116. plan_releases, plan_features.release: the releases that gather features, ordered, delivered by the Director (ADR 0110, card 265)
 )
 
 

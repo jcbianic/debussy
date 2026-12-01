@@ -4,7 +4,7 @@ An intake is an idea (or, later, an issue) taken into the plan before any card i
 *unclear*, *ready* (needs a board, a type and a brief), *dropped* (needs a reason) and *merged* (into another intake, never itself, a
 dropped one or a merged one). Everything else about it is computed, never kept.
 
-A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`, `attached`, `blocked`). None of them names a
+A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`, `attached`, `blocked`, `filed`, `delivered`). None of them names a
 card, so that undoing a decision never undoes an arming: the type says it. Applying one gives the intake it makes, or a refusal; the
 `PlanChange` that undoes it is `restoring(before)`."""
 
@@ -50,8 +50,35 @@ class Feature:
     id: int
     title: str
     destination: str
+    horizon: str = ""  # its own, kept only while it is in no release: a release gives its own
+    seq: int = 0
+    release: int | None = None
+
+
+@dataclass(frozen=True)
+class Release:
+    """Features gathered for a delivery: ordered, with an indicative date, in a horizon. *Ready* is computed from its intakes; *delivered*
+    is the Director's act, and from then the composition is frozen."""
+
+    id: int
+    name: str
+    date: str = ""
     horizon: str = ""
     seq: int = 0
+    delivered_at: str = ""
+    delivered_by: str = ""
+
+
+def release_key(n: int) -> str:
+    return f"release:{n}"
+
+
+def release_number(text: str) -> int:
+    """The number a release's key says, or NOT_FOUND."""
+    kind, _, n = text.partition(":")
+    if kind != "release" or not n.isdigit():
+        raise not_found("NOT_FOUND", f"pas de release {text!r}")
+    return int(n)
 
 
 def feature_key(n: int) -> str:
@@ -88,7 +115,7 @@ class PlanChange(View):
 
     model_config = ConfigDict(frozen=True)
 
-    kind: Literal["triaged", "dropped", "merged", "placed", "attached", "blocked"]
+    kind: Literal["triaged", "dropped", "merged", "placed", "attached", "blocked", "filed", "delivered"]
     triage: str = ""
     board: str | None = None
     type: str | None = None
@@ -99,6 +126,7 @@ class PlanChange(View):
     horizon: str = ""
     after: str = ""  # the key of the intake (or feature) it follows in its horizon, `` the first place
     feature: str = ""  # the key of the feature it is attached to, `` none
+    release: str = ""  # the key of the release a feature is filed in, `` none
     by: tuple[str, ...] = ()  # the keys of the intakes that block it: all of them, a decision replaces the set
 
     @classmethod
@@ -121,6 +149,16 @@ class PlanChange(View):
     def attached(cls, feature: str, *, horizon: str = "", after: str = "") -> PlanChange:
         """Attached to `feature`, whose horizon it takes (its own is dropped); `feature` empty, detached, and it is put in `horizon` after `after`."""
         return cls(kind="attached", feature=feature, horizon=horizon, after=after)
+
+    @classmethod
+    def filed(cls, release: str, *, horizon: str = "", after: str = "") -> PlanChange:
+        """A feature filed in `release`, whose horizon it takes (its own goes); `release` empty, taken out, and put in `horizon` after `after`."""
+        return cls(kind="filed", release=release, horizon=horizon, after=after)
+
+    @classmethod
+    def delivered(cls) -> PlanChange:
+        """A release delivered: the Director's act alone, and it freezes the release's composition."""
+        return cls(kind="delivered")
 
     @classmethod
     def blocked_by(cls, *keys: str) -> PlanChange:
@@ -153,7 +191,7 @@ def applied(i: Intake, change: PlanChange, peers: dict[int, Intake]) -> Intake:
         return replace(i, triage="dropped", reason=reason, done_by=change.done_by, merged_into=None)
     if change.kind == "merged":
         return _merged(i, number(change.into), peers)
-    return i  # `placed`, `attached` and `blocked` move the order, the container and the graph, which are the service's: it holds every intake of the horizon
+    return i  # `placed`, `attached`, `blocked`, `filed` and `delivered` move the order, the container and the graph, which are the service's: it holds every intake of the horizon
 
 
 def _triaged(i: Intake, change: PlanChange) -> Intake:

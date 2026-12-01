@@ -11,6 +11,9 @@ debussy plan arm --id N [--json]                          a ready intake armed: 
 debussy plan feature add --title … [--destination …] [--json]   a feature: a title and what is true once its intakes are finished
 debussy plan attach --id N --feature M                    an intake attached to a feature, whose horizon it takes
 debussy plan block --id N [--by M …]                      an intake made to wait for others (the set is replaced; none: it waits for nothing)
+debussy plan release add --name … [--date AAAA-MM-JJ] [--json]   a release: features gathered for a delivery, ordered, with an indicative date
+debussy plan release attach --feature N --release M       a feature filed in a release, whose horizon it takes (`--release 0`: taken out)
+debussy plan release deliver --id N                       a release delivered: the Director's alone (exit 3 for a session); it freezes the release
 debussy plan place --id N --horizon … [--after M]         an intake put in a horizon, after another ("" the first place)"""
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.plan import Cut, NewFeature, NewIdea, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
+from debussy.plan import Cut, NewFeature, NewIdea, NewRelease, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -30,6 +33,9 @@ app = typer.Typer(
 
 feature_app = typer.Typer(help="The plan's features: intakes gathered under a destination.", no_args_is_help=True)
 app.add_typer(feature_app, name="feature")
+
+release_app = typer.Typer(help="The plan's releases: features gathered for a delivery, delivered by the Director.", no_args_is_help=True)
+app.add_typer(release_app, name="release")
 
 Id = Annotated[int, typer.Option("--id", help="The intake's number.")]
 
@@ -168,3 +174,37 @@ def feature_add(
 def attach(id: Id, feature: Annotated[int, typer.Option("--feature", help="The feature's number.")]) -> None:
     """Attach an intake to a feature: its own horizon goes, it takes the feature's."""
     _decide(id, PlanChange.attached(f"feature:{feature}"), f"attached to feature {feature}")
+
+
+@release_app.command("add")
+@guarded
+def release_add(
+    name: Annotated[str, typer.Option(help="What the release is called.")],
+    date: Annotated[str, typer.Option(help="Its indicative date, AAAA-MM-JJ.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Make a release: it gathers features, last in the order."""
+    debussy = wiring.debussy()
+    made = debussy.plans.create(NewRelease(name=name, date=date), caller_of(debussy))
+    output(made, as_json, lambda r: f"release {r.key.split(':')[1]} « {r.name} »")
+
+
+@release_app.command("attach")
+@guarded
+def release_attach(
+    feature: Annotated[int, typer.Option("--feature", help="The feature's number.")],
+    release: Annotated[int, typer.Option("--release", help="The release's number; 0 takes the feature out of its release.")],
+) -> None:
+    """File a feature in a release: its own horizon goes, it takes the release's. A delivered release is frozen (exit 3)."""
+    debussy = wiring.debussy()
+    debussy.plans.set(f"feature:{feature}", PlanChange.filed(f"release:{release}" if release else ""), caller_of(debussy))
+    typer.echo(f"feature {feature} filed in release {release}" if release else f"feature {feature} taken out of its release")
+
+
+@release_app.command("deliver")
+@guarded
+def release_deliver(id: Annotated[int, typer.Option("--id", help="The release's number.")]) -> None:
+    """Mark a release delivered: the Director's alone (exit 3 for a session), once. It freezes the release and leaves the plan's read."""
+    debussy = wiring.debussy()
+    debussy.plans.set(f"release:{id}", PlanChange.delivered(), caller_of(debussy))
+    typer.echo(f"release {id} delivered")

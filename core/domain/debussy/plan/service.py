@@ -3,6 +3,7 @@
   read(cut)                    the plan at a cut: its columns, one tile per intake still alive, and the intakes still raw. The ledger alone
   create(NewIdea, caller)      an idea typed in: a raw intake, no card
   set(key, change, caller)     one decision (`model.PlanChange`), kept whole or refused; it answers `Changed`, whose `before` undoes it
+                               (a delivery is the Director's alone and is not undone)
 
 A decision is read and written in one transaction, under the ledger's lock. Nothing here makes a card."""
 
@@ -16,9 +17,9 @@ from typing import overload
 
 from debussy.board import Boards
 from debussy.card import Arm, Cards, CardView, NewCard
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.caller import key as caller_key
-from debussy.kernel.clock import now
+from debussy.kernel.clock import instant, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX, checked_title
@@ -35,10 +36,12 @@ from debussy.plan.views import (
     IntakeView,
     NewFeature,
     NewIdea,
+    NewRelease,
     PlanArming,
     PlanIssue,
     PlanIssues,
     PlanView,
+    ReleaseView,
     RowView,
     TakeIssue,
     TileView,
@@ -204,13 +207,18 @@ class Plan:
         is there, empty or not, with the one for what has none."""
         c.checked(cut)
         with self._lock:
-            intakes, (_, problem), horizons, features, blocks = (
+            intakes, (_, problem), horizons, features, blocks, releases = (
                 self._store.all(),
                 self._store.definition(),
                 self._horizons(),
                 self._store.features(),
                 self._store.blocks(),
+                self._store.releases(),
             )
+        by_rel = {r.id: r for r in releases}
+        features = [
+            replace(f, horizon=by_rel[f.release].horizon if f.release is not None else f.horizon) for f in features
+        ]  # the release's horizon wins
         by_id = {f.id: f for f in features}
         scope = None
         if cut.scope != "all" and (scope := by_id.get(m.feature_number(cut.scope))) is None:
@@ -231,18 +239,33 @@ class Plan:
                 f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None, [v.key for v in held[f.id] if v.frontier]
             )
 
+        made = [
+            ReleaseView.of(
+                r, progress.release_state(bool(r.delivered_at), p), p, [m.feature_key(f.id) for f in features if f.release == r.id]
+            )
+            for r in releases
+            for p in [progress.of_feature([v for f in features if f.release == r.id for v in held[f.id]])]
+        ]
+        out = {r.key for r in made if r.state == "delivered"}  # a delivered release leaves the read: its features and their intakes with it
+        gone = {f.id for f in features if f.release is not None and m.release_key(f.release) in out}
+        features = [f for f in features if f.id not in gone]
+        alive = [i for i in alive if i.feature not in gone]
+
         boards = (
             [(b.board, b.board_name) for b in self._cards.lines().boards] if self._cards is not None and cut.rows == "board" else []
         )  # the ledger alone
         row = _row_of(cut.rows, boards)
         whole = cut.rows == "none" and scope is None  # the features are tiles themselves
         visible = [i for i in alive if scope is None or i.feature == scope.id]
+        shown_releases = [r for r in made if r.state != "delivered"]
+        axis = [r.key for r in shown_releases] if cut.columns == "release" else list(horizons)
+        home = _home(cut.columns, horizons)
 
         def column(h: str) -> ColumnView:
-            tiles = [TileView(kind="feature", feature=shown(f)) for f in features if whole and _declared(f.horizon, horizons) == h]
+            tiles = [TileView(kind="feature", feature=shown(f)) for f in features if whole and home(f, "") == h]
             tiles += [
                 TileView(kind="intake", intake=views[i.id], row=row(i)) for i in visible
-                if i.id not in armed and (i.feature is None or not whole) and _declared(views[i.id].horizon, horizons) == h
+                if i.id not in armed and (i.feature is None or not whole) and home(by_id[i.feature] if i.feature is not None else None, i.horizon) == h
             ]  # fmt: skip
             return ColumnView(key=h, tiles=tiles)
 
@@ -257,8 +280,8 @@ class Plan:
             else [RowView(key=k, name=n) for k, n in boards]
         )
         return PlanView(
-            cut=cut, columns=[live, *(column(h) for h in (*horizons, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
-            feature=shown(scope) if scope else None, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
+            cut=cut, columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
+            feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
 
     def _progress(self, alive: list[m.Intake]) -> dict[int, IntakeProgress]:
@@ -283,9 +306,25 @@ class Plan:
     def create(self, new: NewIdea, caller: Caller) -> IntakeView: ...
     @overload
     def create(self, new: NewFeature, caller: Caller) -> FeatureView: ...
-    def create(self, new: NewIdea | NewFeature, caller: Caller) -> IntakeView | FeatureView:
-        """An idea typed in (a raw intake, no card) or a feature (a title and its destination, in no horizon yet)."""
-        title = checked_title(new.title, required=True)
+    @overload
+    def create(self, new: NewRelease, caller: Caller) -> ReleaseView: ...
+    def create(self, new: NewIdea | NewFeature | NewRelease, caller: Caller) -> IntakeView | FeatureView | ReleaseView:
+        """An idea typed in (a raw intake, no card), a feature (a title and its destination, in no horizon yet) or a release (a name and an
+        indicative date, last in the order)."""
+        title = checked_title(new.name if isinstance(new, NewRelease) else new.title, required=True)
+        if isinstance(new, NewRelease):
+            when = new.date.strip()
+            try:
+                if when:
+                    instant(f"{when}T00:00:00")
+                    if len(when) != 10:
+                        raise ValueError(when)
+            except ValueError:
+                raise invalid("DATE", f"une date indicative s'écrit AAAA-MM-JJ, pas {when!r}") from None
+            with self._lock, self._store.transaction():
+                return ReleaseView.of(
+                    self._release(self._store.add_release(m.Release(id=0, name=title, date=when, seq=self._store.next_release_seq())))
+                )
         if isinstance(new, NewFeature):
             with self._lock, self._store.transaction():
                 gathered = m.Feature(id=0, title=title, destination=new.destination.strip(), seq=self._store.next_feature_seq())
@@ -301,8 +340,11 @@ class Plan:
         if change.kind == "blocked":
             self._unarmed(key)
         with self._lock, self._store.transaction():
-            if key.startswith("feature:"):
-                undo = self._feature_placed(m.feature_number(key), change)
+            if key.startswith("release:"):
+                undo = self._release_changed(m.release_number(key), change, caller)
+            elif key.startswith("feature:"):
+                n = m.feature_number(key)
+                undo = self._filed(n, change) if change.kind == "filed" else self._feature_placed(n, change)
             else:
                 before, everyone = self._found(m.number(key)), {i.id: i for i in self._store.all()}
                 if change.kind == "blocked":
@@ -349,6 +391,55 @@ class Plan:
             raise not_found("NOT_FOUND", f"pas d'entrée {m.intake_key(n)!r}")
         return i
 
+    def _release(self, n: int) -> m.Release:
+        if (r := self._store.release(n)) is None:
+            raise not_found("NOT_FOUND", f"pas de release {m.release_key(n)!r}")
+        return r
+
+    def _open(self, n: int) -> m.Release:
+        """The release `n` while it may still be composed, or DELIVERED: a delivery freezes its features."""
+        if (r := self._release(n)).delivered_at:
+            raise refused("DELIVERED", f"{m.release_key(n)} est livrée : sa composition est figée")
+        return r
+
+    def _release_changed(self, n: int, change: m.PlanChange, caller: Caller) -> m.PlanChange:
+        """A release put in a horizon, or delivered: the Director's act alone (DIRECTOR), once, which freezes it. A delivery is not undone."""
+        if change.kind == "delivered":
+            if not is_director(caller):
+                raise refused("DIRECTOR", "livrer une release est l'acte du Directeur")
+            r = self._open(n)
+            self._store.update_release(replace(r, delivered_at=self._clock(), delivered_by=caller_key(caller)))
+            return change
+        if change.kind != "placed":
+            raise invalid("CHANGE", "une release se place ou se livre, rien d'autre")
+        r = self._open(n)
+        self._known(change.horizon)
+        self._store.update_release(replace(r, horizon=change.horizon))
+        return m.PlanChange.placed(r.horizon)
+
+    def _filed(self, n: int, change: m.PlanChange) -> m.PlanChange:
+        """A feature filed in a release, whose horizon it takes (its own goes), or taken out and put in the horizon the change says. Refused
+        once the release it leaves or joins is delivered (DELIVERED). The change that puts it back."""
+        f = self._feature(n)
+        if f.release is not None:
+            self._open(f.release)
+            undo = m.PlanChange.filed(m.release_key(f.release))
+        else:
+            back = m.position(n, f.horizon, _forder({x.id: x for x in self._store.features()}, f.horizon), m.feature_key)
+            undo = m.PlanChange.filed("", horizon=back.horizon, after=back.after)
+        if change.release:
+            self._store.update_feature(replace(f, release=self._open(m.release_number(change.release)).id, horizon=""))
+            return undo
+        self._known(change.horizon)
+        features = {x.id: x for x in self._store.features()}
+        after = m.feature_number(change.after) if change.after else None
+        into = _forder(features, change.horizon)
+        if after is not None and (after == n or after not in into):
+            raise invalid("AFTER", "la place demandée n'est pas dans cet horizon")
+        self._store.update_feature(replace(f, release=None, horizon=change.horizon))
+        self._number_features(m.inserted(into, n, after))
+        return undo
+
     def _feature(self, n: int) -> m.Feature:
         if (f := self._store.feature(n)) is None:
             raise not_found("NOT_FOUND", f"pas de feature {m.feature_key(n)!r}")
@@ -378,6 +469,9 @@ class Plan:
     def _attached(self, i: m.Intake, change: m.PlanChange, everyone: dict[int, m.Intake]) -> m.PlanChange:
         """`i` attached to a feature, whose horizon it takes: its own goes in the same transaction. Detached (no feature), it is put in the
         horizon the change says, in none by default. The change that puts it back: the feature it had, else its horizon and its place."""
+        for held in (i.feature, m.feature_number(change.feature) if change.feature else None):
+            if held is not None and (r := self._feature(held).release) is not None:
+                self._open(r)  # the composition of a delivered release is frozen down to its intakes
         if i.feature is not None:
             undo = m.PlanChange.attached(m.feature_key(i.feature))
         else:
@@ -398,10 +492,12 @@ class Plan:
     def _feature_placed(self, n: int, change: m.PlanChange) -> m.PlanChange:
         """A feature put in a horizon after another feature of it: what it holds goes with it, nothing else is written."""
         if change.kind != "placed":
-            raise invalid("CHANGE", "une feature se place, rien d'autre")
+            raise invalid("CHANGE", "une feature se place ou se range, rien d'autre")
         self._known(change.horizon)
         features = {f.id: f for f in self._store.features()}
         f = self._feature(n)
+        if f.release is not None:
+            raise refused("CONTAINED", "une feature d'une release prend l'horizon de sa release")
         after = m.feature_number(change.after) if change.after else None
         order = _forder(features, f.horizon)
         undo = m.position(n, f.horizon, order, m.feature_key)
@@ -426,6 +522,13 @@ class Plan:
 def _merged(everyone: list[m.Intake]) -> dict[int, int]:
     """Who stands for whom: each merged intake, the one it joined."""
     return {i.id: i.merged_into for i in everyone if i.triage == "merged" and i.merged_into is not None}
+
+
+def _home(columns: str, horizons: tuple[str, ...]) -> Callable[[m.Feature | None, str], str]:
+    """The column a feature sits in (an intake follows its feature, else its own horizon `own`): its release's key, or its horizon, by the axis."""
+    if columns == "release":
+        return lambda f, own: m.release_key(f.release) if f is not None and f.release is not None else ""
+    return lambda f, own: _declared(f.horizon if f is not None else own, horizons)
 
 
 def _declared(horizon: str, horizons: tuple[str, ...]) -> str:

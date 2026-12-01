@@ -31,7 +31,7 @@ def test_an_intake_is_in_its_horizon_in_the_order_it_was_placed_and_else_in_none
 @pytest.mark.parametrize(
     "cut",
     [
-        Cut(columns="release", rows="none", scope="all"),
+        Cut(columns="release", rows="none", scope="feature:1"),
         Cut(columns="horizon", rows="feature", scope="feature:1"),
         Cut(columns="horizon", rows="none", scope="board:p"),
         Cut(columns="horizon", rows="none", scope="feature:"),

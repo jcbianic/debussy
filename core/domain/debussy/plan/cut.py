@@ -10,8 +10,8 @@ from pydantic import ConfigDict
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import View
 
-# T1: horizon by none; T2: horizon by feature, horizon by board, and the view of one feature (`feature:<id>`); later slices add theirs here, each by decision (ADR 0110, D8)
-ALLOWED = {("horizon", "none", "all"), ("horizon", "feature", "all"), ("horizon", "board", "all")}
+# T1: horizon by none; T2: horizon by feature, horizon by board, and the view of one feature (`feature:<id>`); T3: the same by release; later slices add theirs here, each by decision (ADR 0110, D8)
+ALLOWED = {(c, r, "all") for c in ("horizon", "release") for r in ("none", "feature", "board")}
 
 
 class Cut(View):

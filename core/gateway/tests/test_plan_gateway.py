@@ -42,7 +42,7 @@ def test_a_refused_decision_has_its_code_and_an_unknown_intake_is_404(client):
 
 
 def test_a_cut_the_plan_does_not_admit_is_422(client):
-    refused = client.get("/plan", params={"columns": "release"})
+    refused = client.get("/plan", params={"columns": "board"})
     assert (refused.status_code, refused.json()["code"]) == (422, "CUT")
 
 
@@ -68,3 +68,22 @@ def test_a_feature_without_a_title_is_422_and_an_unknown_one_is_404(client):
     gone = client.post("/plan/changes", json={"key": "feature:9", "change": {"kind": "placed", "horizon": "now"}})
     assert (gone.status_code, gone.json()["code"]) == (404, "NOT_FOUND")
     assert client.get("/plan", params={"scope": "feature:9"}).status_code == 404
+
+
+def test_a_release_is_made_filled_read_and_delivered_and_leaves_the_read(client):
+    made = client.post("/plan/releases", json={"name": "1.0", "date": "2027-03-01"})
+    assert (made.status_code, made.json()["key"], made.json()["state"]) == (201, "release:1", "open")
+    assert client.post("/plan/releases", json={"name": " "}).status_code == 422
+    assert client.post("/plan/releases", json={"name": "x", "date": "bientôt"}).json()["code"] == "DATE"
+    client.post("/plan/features", json={"title": "Un tri"})
+    filed = client.post("/plan/changes", json={"key": "feature:1", "change": {"kind": "filed", "release": "release:1"}})
+    assert filed.status_code == 200
+    seen = client.get("/plan", params={"columns": "release"}).json()
+    assert [c["key"] for c in seen["columns"]] == ["live", "release:1", ""]
+    assert [(r["key"], r["features"]) for r in seen["releases"]] == [("release:1", ["feature:1"])]
+    delivered = client.post("/plan/changes", json={"key": "release:1", "change": {"kind": "delivered"}})
+    assert delivered.status_code == 200
+    assert client.get("/plan", params={"columns": "release"}).json()["releases"] == []
+    again = client.post("/plan/changes", json={"key": "release:1", "change": {"kind": "delivered"}})
+    assert (again.status_code, again.json()["code"]) == (409, "DELIVERED")
+    assert client.post("/plan/changes", json={"key": "release:9", "change": {"kind": "delivered"}}).status_code == 404

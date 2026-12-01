@@ -101,3 +101,20 @@ def test_an_intake_is_blocked_by_others_and_a_cycle_or_an_armed_intake_is_refuse
     assert cli("plan", "block", "--id", "1", "--by", "9").exit_code == 1
     cleared = cli("plan", "block", "--id", "1")  # no --by: blocked by nothing
     assert cleared.exit_code == 0 and cleared.output.strip() == "1 blocked by nothing"
+
+
+def test_a_release_is_added_a_feature_filed_in_it_and_only_the_director_delivers_it(world, cli, spawn):
+    cli("plan", "feature", "add", "--title", "Un tri")
+    made = cli("plan", "release", "add", "--name", "1.0", "--date", "2027-03-01")
+    assert made.exit_code == 0 and made.output.strip() == "release 1 « 1.0 »"
+    assert json.loads(cli("plan", "release", "add", "--name", "2.0", "--json").output)["key"] == "release:2"
+    assert cli("plan", "release", "add", "--name", "x", "--date", "bientôt").exit_code == 2
+    ok = cli("plan", "release", "attach", "--feature", "1", "--release", "1")
+    assert ok.exit_code == 0 and ok.output.strip() == "feature 1 filed in release 1"
+    assert cli("plan", "release", "attach", "--feature", "1", "--release", "9").exit_code == 1
+    sid = spawn().session
+    assert cli("plan", "release", "deliver", "--id", "1", env={"DEBUSSY_SESSION_ID": sid}).exit_code == 3
+    done = cli("plan", "release", "deliver", "--id", "1")
+    assert done.exit_code == 0 and done.output.strip() == "release 1 delivered"
+    assert cli("plan", "release", "deliver", "--id", "1").exit_code == 3
+    assert cli("plan", "release", "attach", "--feature", "1", "--release", "2").exit_code == 3  # frozen
