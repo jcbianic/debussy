@@ -590,7 +590,14 @@ class SessionCosts(View):
     @classmethod
     def of(cls, x: d.Distribution, usual: UsualRange) -> SessionCosts:
         return cls.model_validate(
-            {"count": x.count, "mean_usd": x.mean_usd, "median_usd": x.median_usd, "p90_usd": x.p90_usd, "histogram": x.histogram, "usual": usual}
+            {
+                "count": x.count,
+                "mean_usd": x.mean_usd,
+                "median_usd": x.median_usd,
+                "p90_usd": x.p90_usd,
+                "histogram": x.histogram,
+                "usual": usual,
+            }
         )
 
 
