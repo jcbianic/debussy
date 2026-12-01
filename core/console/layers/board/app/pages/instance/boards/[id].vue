@@ -19,6 +19,7 @@ const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
 const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
+const { docked } = useDockedTalk(talk.open);   // above 1100 px the conversation is a column beside the drawing, which stays within reach
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
@@ -60,6 +61,12 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
+    <template #rail>
+      <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
+      <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
+    </template>
+    <div class="board-dock" :data-docked="docked || undefined">
+    <div class="board-dock__main">
     <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" :alerts="alerts" @save="c.save" @reset="c.reset" @resume="c.resume" @goto="gotoFamily" />
     <div v-if="!boardIsPost(data.board) && file" class="board-settings__tools" data-test="board-tools">
       <BaseSegmented :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
@@ -69,7 +76,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BoardSettings v-if="boardIsPost(data.board) || mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
       <template #workflow>
         <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" :lit="lit" :director="director" :compact="narrow" @select="(key) => (selected = key)" @fold="c.foldZone" @light="(agent) => (lit = agent)" />
-        <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
+        <BoardWorkflowFacts :flow="flow" :selected="selected" :type="flowType" :director="director" @reveal="c.reveal" />
       </template>
       <template #clones>
         <BoardRepository v-model:paths="paths" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
@@ -83,13 +90,11 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </BoardSettings>
     <BaseNotice v-if="!boardIsPost(data.board) && mode === 'file' && flowProblem" tone="bad" icon="i-lucide-circle-alert" data-test="board-flow-problem">{{ flowProblem }}</BaseNotice>
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
-    <template #rail>
-      <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
-    </template>
+    </div>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow" :docked="docked"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
+    </div>
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t('board.page.notFound', { id }) }}</BaseNotice>

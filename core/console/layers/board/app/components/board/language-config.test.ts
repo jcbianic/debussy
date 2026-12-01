@@ -36,11 +36,12 @@ test("the repositories' table says the clone's state, and the fold the way to de
 });
 
 test("what the workflow's selection requires is said in English, and says what to click before any is selected", async () => {
-  const flow = { states: [{ id: "todo", label: "To do", line: 2, start: true, end: "", anywhere: false, entry: [], types: [] }], edges: [] } as unknown;
+  const flow = { states: [{ id: "todo", label: "To do", line: 2, start: true, end: "", anywhere: false, entry: [], types: [], steward: "", recruits: [] }], edges: [], types: [], steward: "", watch: null, agents: [], unplaced: [] } as unknown;
+  const facts = { type: "", director: { name: "Jean", face: null } };
   await inLanguage("en", async () => {
-    const empty = await mount(WorkflowFacts, { flow, selected: "" });
+    const empty = await mount(WorkflowFacts, { flow, selected: "", ...facts });
     assert.equal(text(empty.find, ".board-none"), "Click a state or a link of the drawing to read what it requires.");
-    const one = await mount(WorkflowFacts, { flow, selected: "todo" });
+    const one = await mount(WorkflowFacts, { flow, selected: "todo", ...facts });
     assert.match(text(one.find, "[data-test=board-flow-facts]"), /A card is born there\..*Show it in the text/);
   });
 });
