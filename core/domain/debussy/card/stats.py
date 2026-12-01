@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
+from debussy.cycle.model import Gap
 from debussy.kernel.clock import instant, seconds, shifted
 
 DAY, WEEK, MONTH = 86_400, 7 * 86_400, 30 * 86_400
@@ -145,11 +146,16 @@ class Span:
     active: int = 0  # `Split.active`: read from the runs, so only for the cards the drain asks
 
 
+SAME_S = 30  # a change of the median under this many seconds is no change
+
+
 @dataclass(frozen=True)
 class Stay:
     """What the entries into one state ended within 30 days: how many (`entries`, `returns` of them into a state the card had been in),
     the median and the p90 of their net time, the median of the 30 days before, the median raw time, the share of the raw time the
-    Director was awaited or the card put aside, the state's target and the entries above it. None where nothing draws it."""
+    Director was awaited or the card put aside, the state's target and the entries above it, the `net_change_s` of the median to the one
+    before and its `change` (`same` under `SAME_S`, else `up` or `down`), and `p90_over`: the p90 is above the target, read on its `Gap`.
+    None where nothing draws it."""
 
     state: str
     entries: int = 0
@@ -161,6 +167,9 @@ class Stay:
     wait_share: float | None = None
     target: int | None = None
     over: int | None = None
+    net_change_s: int | None = None
+    change: str | None = None
+    p90_over: bool | None = None
 
 
 def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mapping[str, int], now: str) -> list[Stay]:
@@ -183,18 +192,23 @@ def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mappi
         net, raw = _median(nets), _median(raws)
         earlier = _median([p.net for p, now_, _ in found[state] if not now_])
         limit = targets.get(state)
+        p90 = sorted(nets)[math.ceil(0.9 * len(nets)) - 1] if nets else None
+        shift = None if net is None or earlier is None else round(net) - round(earlier)
         out.append(
             Stay(
                 state=state,
                 entries=len(mine),
                 returns=sum(r for _, r in mine),
                 net_median=None if net is None else round(net),
-                net_p90=sorted(nets)[math.ceil(0.9 * len(nets)) - 1] if nets else None,
+                net_p90=p90,
                 net_median_before=None if earlier is None else round(earlier),
                 raw_median=None if raw is None else round(raw),
                 wait_share=sum(p.wait for p, _ in mine) / sum(raws) if sum(raws) else None,
                 target=limit,
                 over=None if limit is None or not nets else sum(n > limit for n in nets),
+                net_change_s=shift,
+                change=None if shift is None else "same" if abs(shift) < SAME_S else "up" if shift > 0 else "down",
+                p90_over=None if limit is None or p90 is None else Gap("stay", state, p90, limit).over,
             )
         )
     return out

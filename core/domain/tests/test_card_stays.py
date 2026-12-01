@@ -297,3 +297,46 @@ def test_the_stays_read_every_card_s_journal_at_once(world):
 
     one = reads(1)
     assert reads(3) == one  # four cards in all: the count does not grow with them
+
+
+def _two_windows(world, before_s: int, now_s: int, extra: str = ""):
+    """One entry in build ending last month (`before_s` of net time) and one ending this month (`now_s`)."""
+    world.define("stays", BOARD + extra)
+    for month, day, secs in ((10, 5, before_s), (11, 10, now_s)):
+        n = born(world, at(day, 9, month=month))
+        move(world, n, "build", at(day, 10, month=month))
+        move(world, n, "landing", f"2026-{month:02d}-{day:02d}T{10 + secs // 3600:02d}:{secs % 3600 // 60:02d}:{secs % 60:02d}Z")
+    return stays(world)["build"]
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "net", "change"),
+    [(3600, 3600 + 29, 29, "same"), (3600, 3600 - 29, -29, "same"), (3600, 3600 + 30, 30, "up"), (3600, 3600 - 30, -30, "down"), (3600, 3600, 0, "same")],
+)
+def test_the_change_to_the_30_days_before_is_same_under_30_seconds_else_up_or_down(world, before, now, net, change):
+    row = _two_windows(world, before, now)
+    assert (row.net_change_s, row.change) == (net, change)
+
+
+def test_without_a_median_of_the_30_days_before_there_is_no_change(world):
+    world.define("stays", BOARD)
+    n = born(world, at(10, 9))
+    move(world, n, "build", at(10, 10))
+    move(world, n, "landing", at(10, 11))
+    row = stays(world)["build"]
+    assert (row.net_change_s, row.change) == (None, None)
+
+
+def test_the_p90_is_over_when_the_state_s_target_gap_says_so(world):
+    row = _two_windows(world, 3600, 7200, "[targets]\nstay = { build = '1h' }\n")
+    assert row.p90_over is True
+
+
+def test_the_p90_is_not_over_under_its_target_or_when_met_exactly(world):
+    assert _two_windows(world, 3600, 3600, "[targets]\nstay = { build = '1h' }\n").p90_over is False
+
+
+def test_without_a_target_or_an_entry_p90_over_is_none(world):
+    assert _two_windows(world, 3600, 7200).p90_over is None
+    world.define("stays", BOARD + "[targets]\nstay = { landing = '30m' }\n")
+    assert stays(world)["landing"].p90_over is None

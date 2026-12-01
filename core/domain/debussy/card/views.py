@@ -1338,7 +1338,8 @@ class StateStays(View):
     a state the card had been in; the median and the p90 of their net time (`net_median_s`, `net_p90_s`: work and system, the Director's
     wait and the pause left out), the median net time of the 30 days before (`net_median_before_s`), the median raw time
     (`raw_median_s`) and `wait_share`, the share of the raw time the Director was awaited or the card put aside; the state's `target_s`
-    and the entries above it (`over`). None where nothing draws it, `over` too when the state has no target."""
+    and the entries above it (`over`); `net_change_s`, the median net time less the one before, and `change` (`same` under 30 s, else `up` or
+    `down`); `p90_over`, the p90 above the target (its gap). None where nothing draws it, `over` and `p90_over` too when the state has no target."""
 
     state: str
     label: str
@@ -1351,6 +1352,9 @@ class StateStays(View):
     wait_share: float | None = None
     target_s: int | None = None
     over: int | None = None
+    net_change_s: int | None = None
+    change: Literal["same", "up", "down"] | None = None
+    p90_over: bool | None = None
 
     @classmethod
     def of(cls, x: st.Stay, label: str) -> StateStays:
@@ -1366,6 +1370,9 @@ class StateStays(View):
             wait_share=x.wait_share,
             target_s=x.target,
             over=x.over,
+            net_change_s=x.net_change_s,
+            change=x.change,  # type: ignore[arg-type]
+            p90_over=x.p90_over,
         )
 
 
