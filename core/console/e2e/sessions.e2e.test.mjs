@@ -2826,12 +2826,16 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
   try {
     const clara = await browserOf();
     await clara.goto(`${BASE}/welcome#${secret}`);
+    await clara.locator("[data-test=director-welcome]").waitFor();
+    await hydratedIn(clara);
     await clara.fill("[data-test=welcome-password]", "le mot de passe de clara");
     await clara.fill("[data-test=welcome-again]", "le mot de passe de clara");
     await clara.click("[data-test=welcome-give]");
     await clara.locator("[data-test=director-who]", { hasText: "Clara" }).waitFor();
     const other = await browserOf();   // jc, elsewhere
     await other.goto(`${BASE}/login`);
+    await other.locator("[data-test=director-login]").waitFor();
+    await hydratedIn(other);
     await other.fill("[data-test=director-login]", "jc");
     await other.fill("[data-test=director-password]", "un mot de passe");
     await other.click("[data-test=director-give]");
