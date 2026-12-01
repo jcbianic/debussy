@@ -1413,6 +1413,19 @@ class BoardDelivered(View):
     parents: list[DeliveredParent]
 
 
+class BoardReleases(View):
+    """The release of each delivered card of a board (`Cards.releases`, ADR 0111): the `tags` of its repository, oldest first, and for each
+    delivered card (by number) the first tag that holds the merge commit of its pull request (the latest of its pull requests), `unreleased`
+    when it is merged and no tag holds it yet, empty when it has no merged pull request in the board's default repository. Read outside the
+    ledger, on demand: `answered` is False when GitHub or the clone did not say, and the cards are then all empty. `read_at`: when."""
+
+    board: str
+    tags: list[str]
+    cards: dict[int, str]
+    answered: bool
+    read_at: str
+
+
 class BoardLine(View):
     """A working board on one line (card 205): `awaiting` the cards that wait for the Director (the rule of `awaiting`, none on a paused
     board), `running` those at work (`running`, `handed`), `queued` those the machine holds (`queued`, `unstarted`), `failed` those whose

@@ -6,6 +6,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.changes("work-12", [("", clone)])      # what a branch changed in each clone (`Changes`)
     sites.tree(path)                             # what git says of a tree now
     sites.clone(path, drawn)                     # the shape of a clone (its trunk, its branches, the worktrees `drawn` names), no fetch, no lock
+    sites.releases(clone, "owner/name")          # the release of each merged pull request: the first tag of the clone that holds its merge commit
     sites.pull(url, fresh)                       # the state of a pull request, kept a minute by the module Git, anew if `fresh`
     sites.clear("12")                            # the owner's folder gone, but the work folders whose work is not pushed: those kept, by path
     sites.serve("12", "app", run, cwd)           # a server launched on a work folder (`Server`), its port the OS's; `server` reads it, `stop` ends it
@@ -16,7 +17,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
 Behind it: model.py (`Place`, `Changes`, `Server`, `Record`, `judge`: pure), service.py (`Worksites`, on the disk and the module Git), copies.py
 (`Copies`, the seat's whole copies of the repositories it reads, `<root>/<owner>/<name>`, fetched at most once a minute)."""
 
-from debussy.worksite.model import Changes, Server
+from debussy.worksite.model import Changes, Released, Server
 from debussy.worksite.service import Worksites
 
-__all__ = ["Changes", "Server", "Worksites"]
+__all__ = ["Changes", "Released", "Server", "Worksites"]

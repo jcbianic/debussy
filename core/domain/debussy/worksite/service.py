@@ -6,6 +6,7 @@ of no ledger held: it has none.
     changes(key, asked)           what each head changed against its base, `(prefix, name, clone, head, base)`, read now: on the seat's copy of
                                   `name` for a key at an atelier, else on the clone (ADR 0103 D6)
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
+    releases(clone, repository)   the first tag of the clone that holds the merge commit of each merged pull request (`Released`); None when not said
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds but the work not pushed: the folders kept, by path
     serve(key, name, run, at)     a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
@@ -41,7 +42,7 @@ from debussy.git import Pull, Ref, Topology, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.worksite import model as m
 from debussy.worksite.copies import Copies, github
-from debussy.worksite.model import Changes, Drifted, Place, Record, Server, gap, merged
+from debussy.worksite.model import Changes, Drifted, Place, Record, Released, Server, gap, merged
 
 _WORD = re.compile(r"[A-Za-z0-9_.-]+")
 _LEADER = [
@@ -64,10 +65,12 @@ class Worksites:
         copies: Path | None = None,
         where: Callable[[str], str] = lambda key: "",
         copy_url: Callable[[str], str] | None = None,
+        merges: Callable[[str, bool], Mapping[int, str]] = lambda repository, fresh: {},
     ):
         """`env`: the environment a server is launched with (asked at each launch); `grace`, `within`: the seconds a group gets to end
         before it is killed, and a server to answer before it has failed. `copies`: where the seat keeps its copies of the repositories
-        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from (None: GitHub's)."""
+        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from (None: GitHub's). `merges(repository, fresh)`: the merge commit of each merged pull request of a repository, by number."""
+        self._merges = merges
         self._root, self._pulls, self._env, self._grace, self._within = root, pulls, env, grace, within
         self._copies = Copies(copies, copy_url or github) if copies is not None else None
         self._where = where
@@ -132,6 +135,21 @@ class Worksites:
             return self._pulls(url, fresh)
         except DomainError:
             return None
+
+    def releases(self, clone: Path, repository: str, fresh: bool = False) -> Released | None:
+        """The release of each merged pull request of `repository` (`owner/name`): the first tag of `clone` that holds its merge commit, the
+        clone fetched first if it is a minute old (no prune). Two reads, GitHub's merges (one call) and git's tags (one process a tag), the
+        lock of no ledger held. None when either cannot be said: `gh` is not there or refuses, the clone is not."""
+        if self._copies is not None:
+            self._copies.fresh(clone)
+        try:
+            merges = self._merges(repository, fresh)
+        except DomainError:
+            return None
+        if not git.is_repository(clone):
+            return None
+        tagged = git.tagged(clone)
+        return Released(tuple(dict.fromkeys(tagged.values())), {n: tagged.get(commit, "") for n, commit in merges.items()})
 
     def clear(self, key: str) -> list[str]:
         """The owner's folder gone, with what it holds (its work folders and what was made in them): its owner is deleted, and its

@@ -140,6 +140,7 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardDelivered,
+    BoardReleases,
     BoardLine,
     BoardLines,
     BoardStats,
@@ -393,6 +394,7 @@ class Cards:
         copies: Path | None = None,
         where: Callable[[str], str] = lambda key: "",
         copy_url: Callable[[str], str] | None = None,
+        merges: Callable[[str, bool], Mapping[int, str]] | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -402,12 +404,12 @@ class Cards:
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (the composition root's), `copy_url`: where a copy comes from
-        (default: GitHub's)."""
+        (default: GitHub's); `merges`: the merge commit of each merged pull request of a repository, by number (default: `Gh().merges`, the `gh` of this machine; its second argument is `fresh`)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(
-            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url
+            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url, merges=merges or gh.merges
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -2986,6 +2988,37 @@ class Cards:
                 for m in dv.mothers(shown, {c.id for c in won}, known)
             ],
         )
+
+    def releases(self, board: str) -> BoardReleases:
+        """The release of each delivered card of the board (`BoardReleases`, ADR 0111): the first tag of the board's default repository that
+        holds the merge commit of its pull request (the pull requests deposited on it, the latest release when it has several). Outside the
+        ledger and on demand, never with the cards: GitHub's merged pull requests in one call and the clone's tags, the lock released. GitHub
+        or the clone not answering, a board with no repository there, is `answered=False` and no card placed: the delivered view stays whole."""
+        cycles = self._cycle_for(board)
+        repositories = self._boards.repositories(board)
+        chosen = next((r for r in repositories if r.default), None)
+        with self._lock:
+            every = self._store.listed(board=board, archived=None)
+        won = dv.delivered(every, cycles.cards.outcome)
+        owners = {c.id: d.owner(c.id) for c in won}
+        deposits = self._artifacts.of_each(owners.values())
+        at = self._clock()
+        none = BoardReleases(board=board, tags=[], cards={c.id: "" for c in won}, answered=False, read_at=at)
+        if chosen is None or not chosen.present or not chosen.repository:
+            return none
+        found = self._worksite.releases(Path(chosen.path), chosen.repository)
+        if found is None:
+            return none
+        order = {t: i for i, t in enumerate(found.tags)}
+
+        def release(card: int) -> str:
+            urls = [a.deposit.url for _, a in sorted(deposits.get(owners[card], {}).items()) if is_pull(a.deposit.url)]
+            tags = [found.pulls[n] for n in bs.numbers_in(urls, chosen.repository) if n in found.pulls]  # a merged pull request's tag, empty: none yet
+            if not tags:
+                return ""
+            return "unreleased" if "" in tags else max(tags, key=order.__getitem__)  # the latest: a merge no tag holds yet is later than any tag
+
+        return BoardReleases(board=board, tags=list(found.tags), cards={c.id: release(c.id) for c in won}, answered=True, read_at=at)
 
     @staticmethod
     def _state_label(cycles: Cycles, c: CardEntry) -> str:
