@@ -11,7 +11,7 @@ const detail = (): BoardDetail => ({
     states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, steward: null, demandable: [] }], columns: [], types: [], issues: [],
     steward: post("board-steward", "lead"), recipes: [], activity: { first: "awaits", late: 0 }, repositories: [], migration: "", problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
   },
-  definition: "", clone: { path: "", present: false, designated: false }, steward: null, conversations: [], sessions: [], journal: [],
+  definition: "", clones: [], clone: { path: "", present: false, designated: false }, steward: null, conversations: [], sessions: [], journal: [],
 } as unknown as BoardDetail);
 
 test("the rail leads to the board's definition, and no longer repeats its id, its birth, its author, its states or its sessions", async () => {
@@ -75,4 +75,13 @@ test("the rail has a fold Recettes with its count only when the board names reci
   const fold = find("[data-test=board-recipes]")!.closest("section")!;
   assert.match(fold.textContent!, /Recettes/);
   assert.match(fold.textContent!, /Parcours/);
+});
+
+test("a board that has a repository leads to its clone's page; one that has none shows no fold", async () => {
+  const { find } = await mount(Rail, { detail: detail() });
+  assert.equal(find("[data-test=board-clone-link]"), null);
+  const cloned = detail();
+  cloned.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
+  const withClone = await mount(Rail, { detail: cloned });
+  assert.equal(withClone.find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
 });

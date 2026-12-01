@@ -107,6 +107,7 @@ from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
+from debussy.card import clone as cl
 from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import measure as ms
@@ -160,6 +161,7 @@ from debussy.card.views import (
     CardsOnBoard,
     CardSplit,
     CardView,
+    CloneTree,
     ColumnDrain,
     Commented,
     Comments,
@@ -229,7 +231,7 @@ from debussy.cycle import (
     Sort,
     WaitingView,
 )
-from debussy.git import Gh, Issue, Pull, is_pull
+from debussy.git import Gh, Issue, Pull, Ref, is_pull
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -1817,6 +1819,55 @@ class Cards:
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
             ],
         )
+
+    def clone(self, board: str, repository: str = "") -> CloneTree:
+        """The shape of the clone of one of the board's repositories (the default one unless `repository` says), read from its refs with the
+        lock released and never fetched: its trunk and its branches, each at work or at rest. A board with no repository is `absent`, a clone
+        that is not there `missing`, a git that does not answer `mute`; a repository the board does not have is refused."""
+        rules = self._boards.rules(board)
+        repositories = self._boards.repositories(board)
+        ids = [r.id for r in repositories]
+        chosen = next((r for r in repositories if (r.id == repository if repository else r.default)), None)
+        if repository and chosen is None:
+            raise not_found("REPOSITORY", f"board {board} : pas de dépôt {repository!r} ; ses dépôts : {', '.join(ids) or 'aucun'}")
+        at = self._clock()
+        if chosen is None:
+            return cl.unread(board, rules.name, "absent", "", ids, "", at)
+        if not chosen.present:
+            return cl.unread(board, rules.name, "missing", chosen.id, ids, chosen.path, at)
+        cards, heads = self._tied(board, chosen.id, chosen.default, chosen.path)
+        shape = self._worksite.clone(Path(chosen.path), lambda t: cl.drawn(t, cards), heads)
+        if not shape.answered:
+            return cl.unread(board, rules.name, "mute", chosen.id, ids, chosen.path, at)
+        return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, cards, at)
+
+    def _tied(self, board: str, repository: str, default: bool, path: str) -> tuple[builtins.list[cl.Tied], builtins.list[Ref]]:
+        """Every card of the board, finished and archived ones too, with the head it asks of this clone (`branches.wanted`, GitHub never
+        asked) in the same order, and for an open card its live sessions, reached through its assignments (never the console's page of
+        sessions) and its pull request deposited. The ledger alone, the lock released."""
+        live, reached = self._walk(board)
+        with self._lock:
+            every = self._store.listed(board=board, archived=None)
+        owners = [d.owner(c.id) for c in every]
+        declared = self._journals.of_each(owners, ("branch",))
+        deposits = self._artifacts.of_each(d.owner(c.id) for c in live)
+        titles = {r.id: r.repository for r in self._boards.repositories(board)}
+        whose = {
+            o: c.id for c in live for o in (d.owner(c.id), *(a.key for a in reached[d.owner(c.id)].assignments))
+        }  # who owns sessions, by card
+        mine: dict[int, builtins.list[SessionView]] = {}
+        for v in self._sessions.find(owners=list(whose), archived=False) if whose else ():  # no owner would ask for every session
+            if v.status in cl.ALIVE and v.owner in whose:
+                mine.setdefault(whose[v.owner], []).append(v)
+        opened = {c.id for c in live}
+        cards, heads = [], []
+        for c, owner in zip(every, owners, strict=True):
+            [w] = bs.wanted(c.id, [(repository, default, path)], j.declared(declared[owner]))
+            urls = [a.deposit.url for _, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
+            pull = bs.pulls_of(urls, titles).get(repository, "")
+            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull))
+            heads.append(w.head)
+        return cards, heads
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""

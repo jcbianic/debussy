@@ -17,6 +17,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   awaiting: () => gateway<CardsAwaiting>("/api/cards/awaiting"),
   /** Every working board on one line (awaiting, running, queued, failed, delivered over 7 days): the ledger alone, one call. */
   lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),
+  /** The shape of a board's clone (the default repository unless `repository`), read from its refs, never fetched: outside the ledger, read again by the page's period. */
+  clone: (board: string, repository = "") => gateway<Schemas["CloneTree"]>(`/api/cards/board/${encodeURIComponent(board)}/clone`, { query: { repository: repository || undefined } }),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart. */
   diff: (id: string) => gateway<CardDiff>(`${at(id)}/diff`),

@@ -79,6 +79,14 @@ def test_a_tree_is_what_git_says_of_it_and_nothing_where_it_says_nothing(tmp_pat
     assert Worksites(None).tree(tmp_path / "nowhere") is None
 
 
+def test_a_clone_is_what_git_says_of_its_branches_and_does_not_answer_where_there_is_none(tmp_path):
+    repo = a_clone(tmp_path / "repo", "work-7")
+    shape = Worksites(None).clone(repo)
+    assert (shape.answered, shape.trunk, shape.current) == (True, "main", "work-7")
+    assert [(b.name, b.ahead, b.behind) for b in shape.branches] == [("work-7", 1, 0)]
+    assert Worksites(None).clone(tmp_path / "nowhere").answered is False
+
+
 def test_a_pull_request_s_state_is_read_now_and_none_when_it_cannot_be_said(tmp_path):
     def pulls(url: str, fresh: bool) -> Pull | None:
         if "down" in url:
@@ -427,3 +435,10 @@ def test_what_is_kept_is_all_that_stays_of_the_owner_s_folder(tmp_path):
     clean = a_pushed_work(sites, tmp_path, "12", "web")
     assert sites.clear("12") == [str(kept)] and kept.is_dir() and not clean.exists()
     assert Worksites(None).clear("12") == []
+
+
+def test_a_clone_is_read_with_the_worktrees_of_the_branches_asked(tmp_path):
+    root = a_clone(tmp_path / "root", "work-7")
+    t = Worksites(None).clone(root, lambda shape: [b.name for b in shape.branches])
+    assert t.answered and t.root is not None and t.root.path == str(root)
+    assert Worksites(None).clone(root).root is not None and not Worksites(None).clone(tmp_path / "nowhere").answered

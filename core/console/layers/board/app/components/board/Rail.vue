@@ -23,6 +23,9 @@ const agentsOpen = ref(false);
     <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">{{ t('board.rail.see') }}</NuxtLink></p>
     <BaseFacts :facts="facts" data-test="board-facts" />
   </BaseFold>
+  <BaseFold v-if="detail.clones.length" name="board-rail-clone" :title="t('board.rail.clone')" icon="i-lucide-git-branch" :count="detail.clones.length">
+    <p class="board-none"><NuxtLink :to="boardClonePath(board.id)" class="board-link" data-test="board-clone-link">{{ t('board.rail.cloneSee') }}</NuxtLink></p>
+  </BaseFold>
   <BaseFold v-if="board.recipes.length" name="board-rail-recipes" :title="t('board.rail.recipes')" icon="i-lucide-scroll-text" :count="board.recipes.length">
     <BoardRecipes :recipes="board.recipes" />
   </BaseFold>

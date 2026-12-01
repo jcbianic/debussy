@@ -154,7 +154,9 @@
       "late": "Delay",
       "lateText": "after {n} min waiting for the Director",
       "posts": "Posts",
-      "recipes": "Recipes"
+      "recipes": "Recipes",
+      "clone": "Clone",
+      "cloneSee": "See the clone"
     },
     "peek": {
       "awaits": "A conversation waits for you",

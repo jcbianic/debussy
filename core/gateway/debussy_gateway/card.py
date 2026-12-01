@@ -24,6 +24,7 @@ GET    /cards/home?session=                      where a session belongs: its ca
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
+GET    /cards/board/{board}/clone?repository=    the shape of a board's clone, read from its refs and never fetched (outside the ledger: git)
 GET    /cards/stats                              every working board on one line (awaiting, running, queued, failed, delivered over 7 days; a post's board and the instance's own have none): the Home's, the ledger alone
 GET    /cards/awaiting?board=                    the cards not archived that await the Director, every board or one, the longest wait first, each board's tally
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
@@ -106,6 +107,7 @@ from debussy.card import (
     CardsOnBoard,
     CardView,
     Change,
+    CloneTree,
     Comment,
     Commented,
     Comments,
@@ -242,6 +244,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
         return bricks().cards.stats(board)
+
+    @r.get("/board/{board}/clone", response_model=CloneTree)
+    def board_clone(board: str, repository: str = "") -> CloneTree:
+        return bricks().cards.clone(board, repository)
 
     @r.get("/board/{board}/stays", response_model=BoardStays)
     def board_stays(board: str) -> BoardStays:

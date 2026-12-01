@@ -1122,3 +1122,40 @@ def test_every_working_board_has_a_line_and_stats_is_not_taken_for_a_card(client
         False,
         "",
     )
+
+
+CLONED = """
+[board]
+name = "Cloned"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[repositories]]
+id = "app"
+repository = "acme/app"
+default = true
+
+[[repositories]]
+id = "api"
+repository = "acme/api"
+"""
+
+
+def test_a_boards_clone_is_read_by_repository_and_an_unknown_board_or_repository_is_a_404(client, world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("cloned", CLONED)
+    assert client.get("/cards/board/cloned/clone").json()["state"] == "missing"  # not cloned yet: said, not raised
+    world.clone("cloned"), world.clone("cloned", repository="api")
+    got = client.get("/cards/board/cloned/clone")
+    assert got.status_code == 200
+    body = got.json()
+    assert (body["state"], body["board_name"], body["repository"], body["repositories"]) == ("read", "Cloned", "app", ["app", "api"])
+    assert client.get("/cards/board/cloned/clone", params={"repository": "api"}).json()["repository"] == "api"
+    assert client.get("/cards/board/cloned/clone", params={"repository": "nope"}).status_code == 404
+    assert client.get("/cards/board/nobody/clone").status_code == 404  # and `clone` is not taken for a card's id

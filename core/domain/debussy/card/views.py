@@ -1942,3 +1942,71 @@ class CardInstruments(View):
     mcp_timed: bool = True  # every MCP call carries its own stamp (true when there is none)
     board_runs: int = 0  # a steward's card runs shared with the board: not counted above (not the party's: that adds the unpriced)
     servers_of_board: bool = False  # a steward's servers: the status of its latest `init` read, said of the board
+
+
+class CloneWorktree(View):
+    """What is read of one worktree of a clone: `answered` False when git did not answer in it, `missing` when its folder is gone,
+    `modified` the files changed (untracked ones too), `conflict` a file in conflict, `operation` a `rebase` or a `merge` under way."""
+
+    path: str
+    answered: bool = True
+    missing: bool = False
+    modified: int = 0
+    conflict: bool = False
+    operation: Literal["", "rebase", "merge"] = ""
+
+
+class CloneDetached(View):
+    """A worktree of a clone whose HEAD is on no branch: its path and its commit. It is listed, never drawn."""
+
+    path: str
+    commit: str
+
+
+class CloneBranch(View):
+    """A branch of a clone (`CloneTree`): its `side` (`work`: it has a worktree, an open card or a live session; `rest`: none of them), whether it is the one checked out at
+    the clone's root, its commits ahead of (`ahead`) and behind (`behind`) the trunk, the remote branch it follows (`upstream`, empty for
+    none; `gone`: deleted there; `unpushed`: its commits not there) and its last commit."""
+
+    name: str
+    side: Literal["work", "rest"]
+    current: bool = False
+    commit: str = ""
+    subject: str = ""
+    committed_at: str = ""
+    ahead: int = 0
+    behind: int = 0
+    upstream: str = ""
+    gone: bool = False
+    unpushed: int = 0
+    worktree: str = ""
+    state: CloneWorktree | None = None  # what is read of that worktree; None when it has none or the branch is not drawn
+    card: int = 0  # the card tied to the branch (its declared head, else the prefix `card-<n>`), 0 for none
+    card_title: str = ""
+    pull_url: str = ""  # the pull request deposited on that card, empty for none
+    sessions: list[SessionView] = []  # the live sessions of an open card: its handler's and its delegations' (held, starting, running)
+
+
+class CloneTree(View):
+    """The shape of the clone of a board's repository (`Cards.clone`), read from its refs and never fetched. `state`: `absent` (the board has
+    no repository), `missing` (its clone is not there), `mute` (git did not answer), `read`. `trunk` is the default branch (`trunk_from`:
+    `origin`, or `head`: the branch of the root, the clone has no `origin/HEAD`). `branches`: the ones drawn, in the order of the
+    drawing (at most 15); `others`: the rest; `at_work` and `at_rest` count them all."""
+
+    board: str
+    board_name: str = ""
+    repository: str = ""
+    repositories: list[str] = []
+    path: str = ""
+    state: Literal["absent", "missing", "mute", "read"]
+    trunk: str = ""
+    trunk_from: str = ""
+    head: str = ""
+    fetched_at: str = ""
+    read_at: str = ""
+    branches: list[CloneBranch] = []
+    others: list[CloneBranch] = []
+    at_work: int = 0
+    at_rest: int = 0
+    root: CloneWorktree | None = None  # the clone's root, read
+    detached: list[CloneDetached] = []  # the worktrees on no branch

@@ -27,6 +27,7 @@ TOUCHING = {
     "/queue/jobs/{}/output": "what a job wrote, read from its file by its end, bounded to 1 MiB: every 2 s while the pane is open on a running job, else when the job is chosen or its state changes",
     "/cards/{}/servers/{}": "l'état d'un serveur : son fichier lu, son processus et son port sondés, et ce que git dit du dossier ; toutes les 2 s tant qu'il démarre, toutes les 15 s tant qu'il tourne",
     "/agents/{}/instructions": "the agent's file read, and what git says of it (clean or not, its last commit): every 2 s while the Instance Steward commits it, then no more",
+    "/cards/board/{}/clone": "the shape of a board's clone: git read from its refs, without a fetch, 3 + D processes (D: the branches drawn, at most 16): every 60 s while the page is shown",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 
@@ -97,11 +98,14 @@ def polled_routes() -> set[str]:
 
 
 def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, tmp_path):
+    world.remote("acme/b")  # the board's repository, cloned: the clone's shape is read from it
     world.define(  # its cards have an handler: a card's tree is read from it
         "b",
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n'
-        '[[types.artifacts]]\nid = "app"\nform = "server"\nrun = "true"\n',  # a card's server: its state is read from a file, a process and a port
+        '[[types.artifacts]]\nid = "app"\nform = "server"\nrun = "true"\n'  # a card's server: its state is read from a file, a process and a port
+        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n',
     )
+    world.clone("b")
     world.with_servers(tmp_path / "servers")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     agent = world.folder.parent / "agents" / "card-handler.toml"

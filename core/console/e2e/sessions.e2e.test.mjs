@@ -5393,6 +5393,69 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
 });
 
+test("from the rail of a board of two repositories, the clone's page dates the last fetch, counts the branches and passes from one repository to the other", EACH, async () => {
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
+  const api = join(aside, "github", "acme", "api.git");   // the second repository, as in « a board of two repositories »
+  if (!existsSync(api)) {
+    execFileSync("git", ["init", "-q", api]);
+    gitIn(api, "commit", "-q", "--allow-empty", "-m", "a");
+  }
+  writeFileSync(join(instance, "boards", "twin.toml"),
+    '[board]\nname = "Twin"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n'
+    + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  let board;
+  for (let i = 0; i < 150 && !board; i++) {   // the engine's pass registers the file
+    const r = await gateway("/boards/twin");
+    if (r.ok) board = await r.json(); else await new Promise((r2) => setTimeout(r2, 200));
+  }
+  const clones = join(tmp, "runtime", "clones");
+  for (const [repository, dir] of [["demo", "twin"], ["api", "twin+api"]]) {   // what an agent does: each repository cloned apart
+    execFileSync("git", ["clone", "-q", join(aside, "github", "acme", `${repository}.git`), join(clones, dir)]);
+  }
+  gitIn(join(clones, "twin"), "branch", "work-a");   // a second branch
+  gitIn(join(clones, "twin"), "worktree", "add", "-q", join(tmp, "wt-twin"), "work-a");   // with a worktree: at work, and a path to show
+  const paths = Object.fromEntries((await (await gateway("/boards/twin")).json()).clones.map((c) => [c.repository, c.path]));
+  const [name, value] = cookie.split("=");
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  await page.goto(`${BASE}/boards/twin`);
+  await page.locator("[data-test=board-clone-link]").click();   // the rail's fold leads to the page
+  await page.locator("[data-test=clone]").waitFor();
+  assert.match(page.url(), /\/boards\/twin\/clone$/);
+  assert.equal(await page.locator("[data-test=clone-path]").innerText(), paths.demo);
+  assert.match(await page.locator("[data-test=clone-fetch]").innerText(), /Dernier fetch · jamais/);   // a clone made by `git clone` has no FETCH_HEAD: the page says so
+  await page.locator("[data-test=clone-graph]").waitFor();   // the tree is drawn in the browser
+  assert.equal(await page.locator("[data-test=clone-leaf]").count(), 2);
+  assert.ok(await page.locator("[data-test=clone-trunk-leaf]").isVisible(), "the trunk's head is drawn");
+  assert.equal(await page.locator("[data-test=clone-leaf]", { hasText: "work-a" }).count(), 1);
+  assert.match(await page.locator("[data-test=clone-count-rest]").innerText(), /\d/);
+  assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Branches\s*2/);
+  // The keyboard: j walks the branches, Enter opens the panel of the one chosen, with its worktree's path, and Échap closes it.
+  const chosen = () => page.evaluate(() => document.querySelector("[role=treeitem][aria-selected=true]")?.getAttribute("aria-label"));
+  for (let i = 0; i < 3 && (await chosen()) !== "work-a"; i++) await page.keyboard.press("j");
+  assert.equal(await chosen(), "work-a");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-test=clone-panel]").waitFor();
+  assert.match(await page.locator("[data-test=panel-path]").innerText(), /wt-twin$/);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("[data-test=clone-panel]"));
+  // The filter: f goes to it, a word dims the branches that do not answer, and Échap clears it.
+  await page.keyboard.press("f");
+  await page.keyboard.type("zzz-nothing");
+  await page.locator("[data-test=clone-nomatch]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("[data-test=clone-nomatch]"));
+  await page.setViewportSize({ width: 375, height: 800 });   // a phone: the tree stays vertical, in the window
+  await page.waitForFunction(() => document.querySelector("[data-test=clone-graph]")?.getAttribute("data-narrow") !== null);
+  const box = await page.locator("[data-test=clone-graph]").boundingBox();
+  assert.ok(box.height > box.width, `taller than wide: ${box.width}x${box.height}`);
+  assert.ok(box.width <= 375, `fits the window: ${box.width}`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator("[data-test=clone-repository]").selectOption("api");   // the other repository: its clone, its own path
+  await page.waitForFunction((path) => document.querySelector("[data-test=clone-path]")?.textContent === path, paths.api);
+  assert.match(page.url(), /repository=api/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=clone-leaf]").length === 1);
+});
+
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
   const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
