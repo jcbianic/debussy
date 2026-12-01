@@ -599,7 +599,11 @@ def an_origin(tmp_path, branch="main"):
 
 
 def refs(copy):
-    return set(subprocess.run(["git", "-C", str(copy), "for-each-ref", "--format=%(refname)"], check=True, capture_output=True, text=True).stdout.split())
+    return set(
+        subprocess.run(
+            ["git", "-C", str(copy), "for-each-ref", "--format=%(refname)"], check=True, capture_output=True, text=True
+        ).stdout.split()
+    )
 
 
 def test_an_update_follows_a_force_push_of_the_default_branch(tmp_path):
@@ -643,7 +647,9 @@ def test_a_fetch_that_works_but_a_checkout_that_fails_is_not_found_and_says_why(
     monkeypatch.setattr(subprocess, "run", failing_checkout)
     with pytest.raises(DomainError) as e:
         update(copy)
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and e.value.why.startswith(f"{copy}: ") and "checkout" in e.value.why
+    assert (
+        (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and e.value.why.startswith(f"{copy}: ") and "checkout" in e.value.why
+    )
 
 
 def test_fetching_an_older_commit_leaves_fetch_head_as_it_was(tmp_path):
