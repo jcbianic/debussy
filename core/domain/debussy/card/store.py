@@ -224,6 +224,11 @@ SCHEMA_V24 = """
     ALTER TABLE cards ADD COLUMN director TEXT NOT NULL DEFAULT '';
 """
 
+# The card's theme (ADR 0111): the subject of the product it moved forward, one short name; empty: none. The cards before it have none.
+SCHEMA_V25 = """
+    ALTER TABLE cards ADD COLUMN theme TEXT NOT NULL DEFAULT '';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -343,6 +348,14 @@ class CardStore:
 
     def set_type(self, id: int, type: str, at: str) -> None:
         self._db.execute("UPDATE cards SET type=?, updated_at=? WHERE id=?", (type, at, id))
+
+    def set_theme(self, id: int, theme: str, at: str) -> None:
+        self._db.execute("UPDATE cards SET theme=?, updated_at=? WHERE id=?", (theme, at, id))
+
+    def themes(self, board: str) -> list[str]:
+        """The themes the cards of the board carry, archived ones included, each once, in a stable order."""
+        sql = "SELECT DISTINCT theme FROM cards WHERE board=? AND theme<>'' ORDER BY theme"
+        return [r[0] for r in self._db.execute(sql, (board,))]
 
     def set_title(self, id: int, title: str, at: str) -> None:
         self._db.execute("UPDATE cards SET title=?, updated_at=? WHERE id=?", (title, at, id))
@@ -569,4 +582,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         learns=r["learns"],
         asked_from=r["asked_from"],
         director=r["director"],
+        theme=r["theme"],
     )

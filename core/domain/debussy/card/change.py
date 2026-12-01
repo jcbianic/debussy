@@ -3,17 +3,19 @@
     Change.to_state("build")            its state becomes a word its board admits
     Change.to_type("fix")               its type, one its board declares whose path holds its state (ADR 0030)
     Change.titled("Le tableau")         its title, one line
+    Change.themed("La conversation")    its theme, one short line (ADR 0111); empty: none
     Change.archived(reason="en double") out of the lists and off its board; `on=False`: back
     Change.aside(reason="plus tard")    put aside, the Director's alone (ADR 0059); `on=False`: back at work
 
 What a change says of itself is held here, before the ledger is read: `permitted(change, caller)`, who may ask it (aside is the
 Director's alone, `model.director_only`), and `checked(change)`, its value as it is kept (a well-formed word, a title of one line, a
-reason trimmed and bounded). What depends on the card (its board admits the state, its type's path holds it, the Director gave its
-title, it is archived already) is the service's, in its transaction. `Field` is every field a change names: the ownership rule's test
+reason trimmed and bounded, a theme of one folded line). What depends on the card (its board admits the state, its type's path holds it, the Director gave its
+title or its theme, it is archived already) is the service's, in its transaction. `Field` is every field a change names: the ownership rule's test
 walks it, so a new change is guarded as it is born."""
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -23,13 +25,14 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 
-Field = Literal["state", "type", "title", "archived", "aside"]
+Field = Literal["state", "type", "title", "theme", "archived", "aside"]
+THEME_MAX = 40  # a theme is a name, not a sentence
 
 
 @dataclass(frozen=True)
 class Change:
     """One field of a card's record and what it becomes: `to` for a word or a title, `on` for a flag, `reason` for the journal. Built
-    by its five constructors, one per field, never by hand."""
+    by its six constructors, one per field, never by hand."""
 
     field: Field
     to: str = ""
@@ -49,6 +52,10 @@ class Change:
         return cls("title", title)
 
     @classmethod
+    def themed(cls, theme: str) -> Change:
+        return cls("theme", theme)
+
+    @classmethod
     def archived(cls, *, on: bool = True, reason: str = "") -> Change:
         return cls("archived", on=on, reason=reason)
 
@@ -63,12 +70,31 @@ def permitted(change: Change, caller: Caller) -> None:
         director_only(caller, "mettre une carte en pause" if change.on else "reprendre une carte")
 
 
+def checked_theme(text: str) -> str:
+    """A theme as it is kept: its whitespace folded to single spaces, `THEME_MAX` characters at most, on one line; empty is allowed
+    (no theme). INVALID otherwise."""
+    if "\n" in text.strip() or "\r" in text.strip():
+        raise invalid("TEXT", "un thème tient sur une ligne")
+    text = " ".join(text.split())
+    if len(text) > THEME_MAX:
+        raise invalid("TEXT", f"un thème : {THEME_MAX} caractères au plus")
+    return text
+
+
+def fold(theme: str) -> str:
+    """A theme as a comparison reads it: lower case, no accent, single spaces. Two spellings that fold alike are one theme."""
+    plain = unicodedata.normalize("NFKD", theme)
+    return " ".join("".join(ch for ch in plain if not unicodedata.combining(ch)).casefold().split())
+
+
 def checked(change: Change) -> Change:
     """The change with its value as it is kept, or INVALID: a well-formed word, a title of one line, a reason trimmed and bounded."""
     if change.field in ("state", "type"):
         return replace(change, to=checked_state(change.to))
     if change.field == "title":
         return replace(change, to=checked_title(change.to, required=True))
+    if change.field == "theme":
+        return replace(change, to=checked_theme(change.to))
     if change.field == "archived":
         return replace(change, reason=change.reason.strip())
     why = change.reason.strip() if change.on else ""

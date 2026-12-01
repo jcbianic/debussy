@@ -146,6 +146,7 @@ class CardView(View):
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
     asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
     director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
+    theme: str = ""  # the subject of the product it moved forward (ADR 0111); empty: none
 
     @classmethod
     def of(
@@ -181,6 +182,7 @@ class CardView(View):
             asked_from=c.asked_from,
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
             director=c.director,
+            theme=c.theme,
         )
 
 

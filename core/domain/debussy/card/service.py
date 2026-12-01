@@ -529,13 +529,13 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_archived`, `_aside`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_archived`, `_aside`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
         self._own(key, caller)
         change = ch.checked(change)
-        rule = {"state": self._to_state, "type": self._to_type, "title": self._titled, "archived": self._archived, "aside": self._aside}
+        rule = {"state": self._to_state, "type": self._to_type, "title": self._titled, "theme": self._themed, "archived": self._archived, "aside": self._aside}
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
             c = self._need(key)
@@ -595,6 +595,21 @@ class Cards:
         self._store.set_title(c.id, change.to, at)
         told = f"Ta carte {c.id} a été renommée : « {c.title} » devient « {change.to} »."
         return _Made(at, "renamed", change.to, {"from": c.title}, then=lambda now: self._tells(now, told, caller))
+
+    def _themed(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's theme becomes one short line (ADR 0111); the journal's `theme` line keeps the old one. A theme the Director gave
+        is his alone to change. Unlike every other change it is made on an archived card too: the card was delivered, and its theme
+        is how it is found. A theme that folds like one the board's cards carry takes that spelling. Its handler is not told: the
+        card is done, and a message would wake a session for nothing."""
+        owner = d.owner(c.id)
+        if not is_director(caller) and j.directors_theme(self._journals.last([owner], ("theme",)).get(owner)):
+            raise refused("DIRECTOR_THEME", "le Directeur a donné ce thème : lui seul le change")
+        to = next((t for t in self._store.themes(c.board) if ch.fold(t) == ch.fold(change.to)), change.to) if change.to else ""
+        if c.theme == to:
+            return None
+        at = self._clock()
+        self._store.set_theme(c.id, to, at)
+        return _Made(at, "theme", to, {"from": c.theme})
 
     def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving

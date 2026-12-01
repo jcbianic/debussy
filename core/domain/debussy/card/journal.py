@@ -145,6 +145,7 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "state": "moves",
     "type": "edits",
     "renamed": "edits",
+    "theme": "edits",
     "archived": "holds",
     "unarchived": "holds",
     "paused": "holds",
@@ -185,6 +186,11 @@ def gate(lines: Iterable[Entry]) -> int:
 def titled(lines: Iterable[Entry]) -> Entry | None:
     """The line that gave the card its title now: the last of its `created` and `renamed` lines."""
     return next((e for e in reversed(list(lines)) if e.kind in TITLED), None)
+
+
+def directors_theme(line: Entry | None) -> bool:
+    """Whether the card's theme is one the Director gave: the last `theme` line is his. Only he changes it."""
+    return line is not None and is_director(line.actor)
 
 
 def provisional(line: Entry | None) -> bool:
