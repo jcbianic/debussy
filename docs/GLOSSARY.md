@@ -560,6 +560,11 @@ have ended (ADR 0069). It may declare a branch its sub-cards take as their defau
 never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
 
+**Theme**:
+The subject of the product a card moved forward: one short name, one per card, that an agent gives and the Director corrects; the
+Director's own stands (ADR 0111). A card with none is « sans thème ». French: *thème*.
+_Avoid_: Tag, label, category, epic
+
 **Recap**:
 What a finished card keeps of itself: the words its archivist wrote and the figures Debussy computed (ADR 0055). French: *récap*.
 _Avoid_: Summary, report, post-mortem

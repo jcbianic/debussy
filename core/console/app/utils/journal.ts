@@ -74,6 +74,7 @@ export function journalLineText(l: Said, tongue: Tongue): string {
   if (l.owner && journalOwner({ owner: l.owner }).kind === "board") return boardText(l, tongue);
   if (l.kind === "created") return t("shell.journal.line.created", { text });
   if (l.kind === "renamed") return t("shell.journal.line.renamed", { text });
+  if (l.kind === "theme") return text ? t("shell.journal.line.theme", { text }) : t("shell.journal.line.themeBare");
   if (l.kind === "split") return t("shell.journal.line.split", { text: text.split(" : ").pop() });
   if (l.kind === "archived") return text ? t("shell.journal.line.archived", { text }) : t("shell.journal.line.archivedBare");
   if (l.kind === "unarchived") return text ? t("shell.journal.line.unarchived", { text }) : t("shell.journal.line.unarchivedBare");
@@ -107,7 +108,7 @@ const ROLE_ICONS: Record<JournalLine["role"], string> = {
 const KIND_ICONS: Record<string, string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", watch: "i-lucide-bell-ring", staged: "i-lucide-handshake", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
+  type: "i-lucide-shapes", watch: "i-lucide-bell-ring", staged: "i-lucide-handshake", renamed: "i-lucide-pencil-line", theme: "i-lucide-tag", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
 };
 /** A line's icon, by its role (a row of a timeline, which has none, by its kind). */
 export const journalLineIcon = (l: { kind: string; role?: JournalLine["role"] }) => (l.role ? ROLE_ICONS[l.role] : KIND_ICONS[l.kind]) ?? "i-lucide-dot";

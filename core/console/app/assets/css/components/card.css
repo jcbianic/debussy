@@ -540,3 +540,11 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-measure__fold { color: var(--sk-ink2); font-size: 12px; }
 .card-measure__fold summary { cursor: pointer; }
 .card-measure__fold p, .card-measure__fold ul { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+
+/* A card's theme in its rail (ADR 0111): the theme, or its absence in the muted ink, and the field that changes it. */
+.cardtheme { display: grid; gap: 6px; }
+.cardtheme__theme { font-weight: 600; overflow-wrap: anywhere; }
+.cardtheme__theme[data-none] { color: var(--sk-ink3); font-weight: 400; }
+.cardtheme__edit { display: flex; align-items: center; gap: 6px; }
+.cardtheme__field { flex: 1 1 auto; min-width: 0; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
+.cardtheme__failure { color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); }
