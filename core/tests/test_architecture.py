@@ -677,8 +677,8 @@ INTERFACE = {
     ),  # card 248 (T4.2a, ADR 0106): the register: HUB, PROTOCOL, SCHEMA_V1, Joined, RunnerView, Runners, wire; its verbs list, of, join, and usable (T4.2a, 1.2: whether a session may be born at a runner, which Session asks at each start)
     "worksite": (
         3,
-        13,
-    ),  # card 280 (T4): + releases: the release of each merged pull request of a repository (the module Git's two reads joined), which Card asks and no agent can; card 254 (T1a): + clone: Card reads Git by the Chantier, never itself (ADR 0083 D6); card 182 (T3): + servers, sweep: the servers that live under the root, and every record judged by the pass (end of life, pid reused, orphan taken again, address listened on; ADR 0097); card 182 (T2): + drift: a work folder against the commit deposited, through the module Git (ADR 0097); Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083); card 182 (T1): + Server, serve, server, stop: a process launched on a work folder, in a group of its own, its port the OS's, read and judged on demand, ended by its group (ADR 0097)
+        14,
+    ),  # card 296: + bench: a card's own folder in the instance, ignored by git, a pointer in its brief and never its cwd (ADR 0083); card 280 (T4): + releases: the release of each merged pull request of a repository (the module Git's two reads joined), which Card asks and no agent can; card 254 (T1a): + clone: Card reads Git by the Chantier, never itself (ADR 0083 D6); card 182 (T3): + servers, sweep: the servers that live under the root, and every record judged by the pass (end of life, pid reused, orphan taken again, address listened on; ADR 0097); card 182 (T2): + drift: a work folder against the commit deposited, through the module Git (ADR 0097); Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083); card 182 (T1): + Server, serve, server, stop: a process launched on a work folder, in a group of its own, its port the OS's, read and judged on demand, ended by its group (ADR 0097)
 }
 
 

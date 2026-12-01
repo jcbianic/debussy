@@ -157,10 +157,12 @@ class Pass:
         worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
         clones = self._boards.repositories(c.board) if c.board else []
         told = d.repositories_brief(c, clones)
+        bench = d.bench_brief(self._worksite.bench(str(c.id)))  # the card's bench, with or without a worksite: a pointer, never its cwd (card 296)
         place = self._worksite.open(str(c.id), [r.id for r in clones])
         if place is None:
-            return self._boards.workdir(c.board), told
-        return place.home, "\n\n".join(x for x in (told, d.workplaces_brief(c, list(zip(clones, place.works, strict=True)))) if x)
+            return self._boards.workdir(c.board), "\n\n".join(x for x in (told, bench) if x)
+        works = d.workplaces_brief(c, list(zip(clones, place.works, strict=True)))
+        return place.home, "\n\n".join(x for x in (told, works, bench) if x)
 
     def provisional(self, c: CardEntry) -> bool:
         """Whether the card's title is still the one derived from its brief, now: read when its handler starts, so a card the

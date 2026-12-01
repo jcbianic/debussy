@@ -1,8 +1,10 @@
 """service: `Worksites`, where each owner works apart from every other (ADR 0083). It touches the disk and asks the module Git, the lock
 of no ledger held: it has none.
 
-    Worksites(root, pulls=)       `root`: where each owner has its folder (None: no folder is made); `pulls`: a pull request's state
+    Worksites(root, pulls=)       `root`: where each owner has its folder (None: no folder is made); `pulls`: a pull request's state; `benches`: where
+                                  each owner's bench is (None: none)
     open(key, repositories)       the owner's folder and a work folder per repository, made now, empty; None when none can be made
+    bench(key)                    the owner's bench, `<benches>/<key>`, made now, ignored by git whatever repository it stands in; empty when none
     changes(key, asked)           what each head changed against its base, `(prefix, name, clone, head, base)`, read now: on the seat's copy of
                                   `name` for a key at an atelier, else on the clone (ADR 0103 D6)
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
@@ -66,11 +68,13 @@ class Worksites:
         where: Callable[[str], str] = lambda key: "",
         copy_url: Callable[[str], str] | None = None,
         merges: Callable[[str, bool], Mapping[int, str]] = lambda repository, fresh: {},
+        benches: Path | None = None,
     ):
         """`env`: the environment a server is launched with (asked at each launch); `grace`, `within`: the seconds a group gets to end
         before it is killed, and a server to answer before it has failed. `copies`: where the seat keeps its copies of the repositories
         (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from (None: GitHub's). `merges(repository, fresh)`: the merge commit of each merged pull request of a repository, by number."""
         self._merges = merges
+        self._benches = benches
         self._root, self._pulls, self._env, self._grace, self._within = root, pulls, env, grace, within
         self._copies = Copies(copies, copy_url or github) if copies is not None else None
         self._where = where
@@ -89,6 +93,22 @@ class Worksites:
         except OSError:
             return None
         return Place(home=str(home), works=tuple(map(str, works)))
+
+    def bench(self, key: str) -> str:
+        """The owner's bench, `<benches>/<key>`, made if it is not there, never emptied: a folder of its own, apart from its work folders, that
+        needs no root and no repository. `<benches>/.gitignore` (`*`) is written when it is missing and never rewritten, so that no
+        repository the benches stand in sees them. Empty, and nothing said, when there are no benches or a folder cannot be made."""
+        if self._benches is None:
+            return ""
+        home = self._benches / key
+        try:
+            home.mkdir(parents=True, exist_ok=True)
+            ignore = self._benches / ".gitignore"
+            if not ignore.exists():
+                ignore.write_text("*\n")
+        except OSError:
+            return ""
+        return str(home)
 
     def changes(self, key: str, asked: Sequence[tuple[str, str, Path, Ref, Ref]]) -> Changes:
         """What each head changed against its base, repository by repository `(prefix, name, clone, head, base)`, the prefix being the one
