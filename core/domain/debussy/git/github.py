@@ -3,6 +3,7 @@ this machine: Debussy keeps no token of it. The only file of the core that asks 
 
     Gh("gh").issues("acme/app", "open", "@me", "v5")   the issues of a repository by their state, their assignee (empty: anyone) and
                                           their milestone (empty: any), as `gh issue list` gives them: the newest first, `LIMIT` at most
+    Gh("gh").merges(repository)           the merge commit of every merged pull request of a repository, `{number: commit}`, in one question
     Gh("gh").pull(url)                    the state, title, head and base of the pull request at `url`, or None when `url` is not one of
                                           GitHub's (nothing is asked then)
 
@@ -27,6 +28,7 @@ from debussy.kernel.errors import not_found, refused
 
 GH = "gh"  # the command line of GitHub, unless the environment names another (DEBUSSY_GH)
 LIMIT = 100
+MERGED_LIMIT = 100000  # `gh pr list` pages itself up to this many: a repository's merged pull requests, all of them
 TIMEOUT = 30.0
 TTL = 60.0  # seconds what `gh` said is kept in memory
 FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems"
@@ -76,6 +78,29 @@ class Gh:
             str(found.get("headRefName") or "").strip(),
             str(found.get("baseRefName") or "").strip(),
         )
+
+    def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
+        """The merge commit of every merged pull request of `repository`, `{number: full commit id}`, in one `gh pr list` (which pages
+        itself), not one question a pull request. A pull request with no merge commit is not there. Kept `TTL` seconds, `fresh` reads anew.
+        Raises as `issues` does when `gh` cannot say."""
+        return self._read(("merges", repository), fresh, lambda: self._merges(repository))  # type: ignore[no-any-return]
+
+    def _merges(self, repository: str) -> dict[int, str]:
+        what = f"gh pr list --repo {repository}"
+        said = self._run(["pr", "list", "--repo", repository, "--state", "merged", "--limit", str(MERGED_LIMIT), "--json", "number,mergeCommit"], what)
+        try:
+            found = json.loads(said or "[]")
+        except ValueError:
+            raise refused("GITHUB", f"{what} : une réponse illisible") from None
+        out: dict[int, str] = {}
+        for x in found if isinstance(found, list) else ():
+            if not isinstance(x, dict):
+                continue
+            commit = x.get("mergeCommit")
+            oid = commit.get("oid") if isinstance(commit, dict) else None
+            if isinstance(x.get("number"), int) and isinstance(oid, str) and oid:
+                out[x["number"]] = oid
+        return out
 
     def _read(self, key: tuple[str, ...], fresh: bool, ask: Callable[[], Any]) -> Any:
         """What was kept for `key` if younger than the ttl and not `fresh`; else `ask()`, run unlocked, kept, the expired purged."""
