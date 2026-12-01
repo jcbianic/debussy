@@ -97,13 +97,34 @@
       "horizons": {
         "now": "Maintenant",
         "next": "Ensuite",
-        "later": "Plus tard"
+        "later": "Plus tard",
+        "live": "En cours"
       },
       "empty": "Rien n'est encore rangé : rangez des entrées au tri, elles viennent ici.",
       "problem": "Le fichier des horizons n'est pas lu : {why}. La dernière définition valide reste en service.",
       "moved": "Entrée placée dans « {horizon} ».",
       "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra."
     },
+    "arm": {
+      "action": "Armer",
+      "title": "Armer « {title} »",
+      "loadLimited": "{running}/{capacity} en cours · {queued} dans la file",
+      "loadFree": "{running} en cours, sans limite · {queued} dans la file",
+      "free": "La carte naîtra et son handler partira tout de suite.",
+      "full": "Le board est plein : la carte naîtra et attendra une place.",
+      "paused": "Le board est en pause : la carte naîtra et attendra.",
+      "confirm": "Armer la carte",
+      "cancel": "Annuler",
+      "done": "Carte #{id} armée sur {board}."
+    },
+    "phase": {
+      "working": "travaille",
+      "finished": "finie",
+      "failed": "échouée",
+      "archived": "archivée"
+    },
+    "subs": "{done}/{total} sous-cartes",
+    "live": "Les cartes armées, lues sur leurs boards : on n'y déplace rien.",
     "nav": {
       "label": "Planification"
     },

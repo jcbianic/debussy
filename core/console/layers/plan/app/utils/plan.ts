@@ -9,6 +9,11 @@ export type PlanChange = Schemas["PlanChange-Input"];
 export type PlanChanged = Schemas["Changed"];
 export type PlanIssue = Schemas["PlanIssue"];
 export type PlanIssues = Schemas["PlanIssues"];
+export type PlanArming = Schemas["PlanArming"];
+export type PlanProgress = NonNullable<PlanIntake["progress"]>;
+
+/** The number an intake's key says (`intake:3`), what the routes of one intake are addressed by. */
+export const planNumber = (key: string): string => key.split(":")[1] ?? "";
 
 /** A board that can take a card, with the types of card it knows: what « ranger » chooses among. */
 export interface PlanBoard { id: string; name: string; types: { id: string; label: string }[] }
