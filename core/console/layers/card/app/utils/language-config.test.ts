@@ -7,7 +7,8 @@ import type { CardDemand } from "./cards.ts";
 import type { CardPhase, CardRow, CardTimelineView } from "./cardTimeline.ts";
 import { cardCrumbs, cardDemandMark, cardDemandText, cardLinkState, cardOutcomeText, cardTabLabel } from "./cards.ts";
 import { cardFrictionChips, cardPhaseLabel, cardPhaseWindow, cardRowText, cardTimelineSummary, cardWaitHint } from "./cardTimeline.ts";
-import { cardRailAction, cardRailMetrics } from "./cardRail.ts";
+import { cardRailAction } from "./cardRail.ts";
+import { cardRailMetrics, cardTimeSplit } from "./cardTime.ts";
 import { cardMeasureModules, type CardMeasure } from "./cardMeasure.ts";
 
 const fr = tongueOf("fr");
@@ -52,8 +53,11 @@ test("the timeline's sentence, its phases and its rows are said in English", () 
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "failed" }), en), "card-1 · run 2 failed");
   assert.equal(cardRowText(row({ kind: "wait", text: "Verdict", open: true }), en), "Director's wait: Verdict (ongoing)");
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "odd" }), en), "card-1 · run 2 odd", "a status the console does not know is shown as it is");
-  assert.deepEqual(cardRailMetrics(timeline({}), en).map((m) => m.label), ["Work time", "Job execution", "Job queue", "Director's wait", "System", "Runs", "Sessions", "Director's interventions"]);
-  assert.equal(cardRailMetrics(timeline({}), fr)[0]!.label, "Temps de travail");
+  assert.deepEqual(cardRailMetrics(timeline({}), en).map((m) => m.label), ["Runs", "Sessions", "Director's interventions"]);
+  assert.equal(cardRailMetrics(timeline({}), fr)[0]!.label, "Runs");
+  const lead = { work_s: 60, job_run_s: 60, job_queued_s: 0, wait_s: 60, system_s: 60, total_s: 240 };
+  assert.deepEqual(cardTimeSplit(lead, en)!.parts.map((p) => p.label), ["Work", "Jobs", "Director's wait", "System"]);
+  assert.deepEqual(cardTimeSplit(lead, fr)!.parts.map((p) => p.label), ["Travail", "Jobs", "Attente du Directeur", "Système"]);
 });
 
 test("a demand, an outcome, a pull request's state, a tab and a trail are said in English", () => {
