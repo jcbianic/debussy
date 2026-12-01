@@ -21,6 +21,7 @@ POST   /agents/{id}/learn                       {among?, last?}  a card of the i
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its activity;
                                                  `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
+GET    /cards/board/{board}/delivered            what a board has delivered, in clusters by theme (?q=): the ledger alone
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
@@ -95,6 +96,7 @@ from debussy.card import (
     Ask,
     AwaitingCards,
     BoardLines,
+    BoardDelivered,
     BoardStats,
     BoardStays,
     CardCost,
@@ -241,6 +243,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/awaiting", response_model=AwaitingCards)
     def awaiting_cards(who: Who, board: str = "") -> AwaitingCards:
         return bricks().cards.awaiting(board, who)
+
+    @r.get("/board/{board}/delivered", response_model=BoardDelivered)
+    def board_delivered(board: str, q: str = "") -> BoardDelivered:
+        return bricks().cards.delivered(board, q)
 
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:

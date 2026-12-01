@@ -21,6 +21,7 @@ another brick, an extension):
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
+    cards.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
@@ -89,6 +90,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
     each one serves), the process being the module Chantier's.
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
+`delivered.py`: which cards a board has delivered, in which order, and their mothers not delivered, pure (ADR 0111).
 """
 
 from __future__ import annotations
@@ -142,6 +144,7 @@ from debussy.card.views import (
     Ask,
     AwaitingCards,
     BoardLines,
+    BoardDelivered,
     BoardStats,
     BoardStays,
     Branch,
@@ -157,6 +160,9 @@ from debussy.card.views import (
     CardsOnBoard,
     CardSplit,
     CardView,
+    DeliveredCard,
+    DeliveredParent,
+    DeliveredTheme,
     CloneBranch,
     CloneTree,
     CloneWorktree,
@@ -283,6 +289,7 @@ __all__ = [
     "Ask",
     "AwaitingCards",
     "BoardLines",
+    "BoardDelivered",
     "BoardStats",
     "BoardStays",
     "Branch",
@@ -297,6 +304,9 @@ __all__ = [
     "CardRelations",
     "CardSplit",
     "CardView",
+    "DeliveredCard",
+    "DeliveredParent",
+    "DeliveredTheme",
     "Cards",
     "CardsOnBoard",
     "Change",
