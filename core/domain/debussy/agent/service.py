@@ -147,6 +147,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.kernel.usual import usual_range
 from debussy.library import FILE, Upstream
 from debussy.session import (
     Attachment,
@@ -1242,8 +1243,8 @@ class Assignments:
             )
 
     def costs(self, id: str, since: str | None = None, until: str | None = None, version: int | None = None) -> AgentCosts:
-        """What a session of `id` costs: the mean, the median, the p90 and the histogram of the cost of its sessions, and their cost
-        day by day, and what its delegations cost (given in the window, by the day they were born, the tree of each: its own sessions and
+        """What a session of `id` costs: the mean, the median, the p90 and the histogram of the cost of its sessions, their usual range
+        (kernel.usual) and their cost day by day, and what its delegations cost (given in the window, by the day they were born, the tree of each: its own sessions and
         what it delegated in its turn) beside its own sessions. A session alone (its sub-sessions and delegations are other sessions), counted whole on the day it started, in the
         window `since`..`until` (days, both included; by default the last `d.DEFAULT_DAYS` days up to today, `since=""` from the first
         session), of the assignments born of `version` (`AgentVersion.number`) when given. The ledger and the files that say an agent
@@ -1278,7 +1279,7 @@ class Assignments:
             version=version,
             since=first,
             until=last,
-            sessions=SessionCosts.of(d.distribution([c for _, c in chosen])),
+            sessions=SessionCosts.of(d.distribution([c for _, c in chosen]), usual_range([c for _, c in chosen])),
             series=[CostDay.of(x) for x in d.series(chosen, first, last)],
             own_usd=own,
             delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),

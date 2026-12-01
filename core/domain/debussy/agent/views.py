@@ -15,7 +15,8 @@ from debussy.agent.identity import Agent, Persona
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
-from debussy.kernel.views import View
+from debussy.kernel.usual import UsualRange
+from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionState, SessionView
 
 
@@ -584,10 +585,13 @@ class SessionCosts(View):
     median_usd: float
     p90_usd: float
     histogram: list[CostBin]
+    usual: UsualRangeView
 
     @classmethod
-    def of(cls, x: d.Distribution) -> SessionCosts:
-        return cls.model_validate(x)
+    def of(cls, x: d.Distribution, usual: UsualRange) -> SessionCosts:
+        return cls.model_validate(
+            {"count": x.count, "mean_usd": x.mean_usd, "median_usd": x.median_usd, "p90_usd": x.p90_usd, "histogram": x.histogram, "usual": usual}
+        )
 
 
 class CostDay(View):

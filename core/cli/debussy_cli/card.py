@@ -263,7 +263,7 @@ def measure_lines(d: CardDetail) -> list[str]:
     if ranges := [
         f"{r.metric} {u.low:.1f}\u2013{u.high:.1f} (n {u.n})"
         if u.low is not None and u.high is not None
-        else f"{r.metric}: insufficient history ({u.n}/8)"
+        else f"{r.metric}: insufficient history ({u.n}/{u.need})"
         for r in m.rows
         if (u := r.usual)
     ]:  # the ranges frozen when the line was written; none for a line before them or a board tracking nothing
@@ -812,7 +812,7 @@ def tracked_lines(t: QualityTrend) -> list[str]:
             continue
         r, counted = u.range, sum(p.counted for p in u.points)
         if r.low is None and r.high is None:
-            band = f"insufficient history ({r.n}/{t.range_min})"
+            band = f"insufficient history ({r.n}/{r.need})"
         elif r.n == 0:  # a fixed target, no history behind it
             band = f"target {'-' if r.low is None else f'{r.low:g}'}\u2013{'-' if r.high is None else f'{r.high:g}'}"
         else:

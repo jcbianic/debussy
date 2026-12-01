@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
+from debussy.kernel.usual import USUAL_MIN
+
 
 class View(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True, from_attributes=True)
@@ -37,3 +39,4 @@ class UsualRangeView(View):
     low: float | None = None
     high: float | None = None
     n: int = 0
+    need: int = USUAL_MIN  # the values a figure needs for a range: the readers do not copy the rule

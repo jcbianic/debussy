@@ -919,7 +919,6 @@ class QualityTrend(View):
     hot_share: float = 0.0
     time_median_s: float | None = None
     usual: list[UsualView] = []
-    range_min: int = USUAL_MIN  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
 
 
 class GapView(View):
