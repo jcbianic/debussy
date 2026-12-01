@@ -7,6 +7,7 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 export type CloneTree = Schemas["CloneTree"];
 export type CloneBranch = Schemas["CloneBranch"];
+export type CloneWorktree = Schemas["CloneWorktree"];
 
 /** How often the page reads the clone again: git is asked, outside the ledger, so no more than once a minute. */
 export const CLONE_PERIOD_MS = 60_000;
@@ -35,4 +36,15 @@ export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "detac
 export function cloneShown(latest: CloneTree | undefined, kept: CloneTree | undefined): { tree: CloneTree | undefined; stale: boolean } {
   if (latest?.state === "read") return { tree: latest, stale: false };
   return latest?.state === "mute" && kept ? { tree: kept, stale: true } : { tree: latest, stale: false };
+}
+
+/** What a worktree's reading says, as a glyph, the sentence that spells it (`n`: its parameter) and a tone: ⊘ the folder is gone, ? git did not
+ *  answer in it, ⚠ a conflict or a rebase or a merge under way, ● files modified, ✓ clean. */
+export function cloneWorktree(w: CloneWorktree): { glyph: string; key: MessageKey; n: number; tone: "ok" | "warn" | "bad" | "" } {
+  if (w.missing) return { glyph: "⊘", key: tk("card.clone.worktree.missing"), n: 0, tone: "bad" };
+  if (!w.answered) return { glyph: "?", key: tk("card.clone.worktree.mute"), n: 0, tone: "" };
+  if (w.conflict) return { glyph: "⚠", key: tk("card.clone.worktree.conflict"), n: 0, tone: "bad" };
+  if (w.operation) return { glyph: "⚠", key: w.operation === "rebase" ? tk("card.clone.worktree.rebase") : tk("card.clone.worktree.merge"), n: 0, tone: "warn" };
+  if (w.modified) return { glyph: "●", key: tk("card.clone.worktree.modified"), n: w.modified, tone: "warn" };
+  return { glyph: "✓", key: tk("card.clone.worktree.clean"), n: 0, tone: "ok" };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneCounts, cloneFetch, cloneNotice, cloneShown, type CloneBranch, type CloneTree } from "./cardClone.ts";
+import { cloneCounts, cloneWorktree, cloneFetch, cloneNotice, cloneShown, type CloneBranch, type CloneTree } from "./cardClone.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
@@ -35,4 +35,15 @@ test("a mute reading shows the last good one, stale; any other shows itself", ()
   assert.deepEqual(cloneShown(good, tree("read")), { tree: good, stale: false });
   assert.deepEqual(cloneShown(tree("missing"), good), { tree: tree("missing"), stale: false }, "a clone that is gone is not drawn from memory");
   assert.deepEqual(cloneShown(undefined, undefined), { tree: undefined, stale: false });
+});
+
+test("a worktree is said by one glyph, the gravest thing it says first", () => {
+  const w = (extra: Partial<Parameters<typeof cloneWorktree>[0]> = {}) => cloneWorktree({ path: "/w", answered: true, missing: false, modified: 0, conflict: false, operation: "", ...extra });
+  assert.deepEqual(w(), { glyph: "✓", key: "card.clone.worktree.clean", n: 0, tone: "ok" });
+  assert.deepEqual(w({ modified: 4 }), { glyph: "●", key: "card.clone.worktree.modified", n: 4, tone: "warn" });
+  assert.equal(w({ modified: 4, operation: "rebase" }).key, "card.clone.worktree.rebase");
+  assert.equal(w({ operation: "merge" }).glyph, "⚠");
+  assert.equal(w({ conflict: true, operation: "rebase" }).key, "card.clone.worktree.conflict");
+  assert.equal(w({ answered: false }).glyph, "?");
+  assert.equal(w({ missing: true, answered: false }).glyph, "⊘", "a folder that is gone is not git being mute");
 });

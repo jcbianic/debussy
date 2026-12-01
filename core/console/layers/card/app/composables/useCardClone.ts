@@ -3,7 +3,7 @@
 // then says is an old one (greyed); `state` is what the latest reading said. A kept reading belongs to the board and repository it was read
 // for. Nothing is computed here of the clone itself: the brick says which branches, at which side (utils/cardClone.ts).
 import { shallowRef } from "vue";
-import { CLONE_PERIOD_MS, cloneShown, type CloneTree } from "../utils/cardClone";
+import { CLONE_PERIOD_MS, cloneShown, type CloneTree } from "../utils/cardClone.ts";
 
 export function useCardClone(board: MaybeRefOrGetter<string>, repository: MaybeRefOrGetter<string>) {
   const api = useCardsApi();
