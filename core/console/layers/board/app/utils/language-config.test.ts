@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { boardCloneText, boardFileText, boardNavItems, boardSources, type BoardView } from "./boards.ts";
+import { boardCloneText, boardFileText, boardSources, type BoardView } from "./boards.ts";
+import { boardNavItems } from "./boardNav.ts";
 import { boardIssueFacts, boardIssueStateText } from "./boardArming.ts";
 import { flowFacts } from "./boardWorkflow.ts";
 

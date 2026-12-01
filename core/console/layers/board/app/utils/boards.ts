@@ -7,7 +7,6 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 import { askBody, emptyAsk, type AskForm } from "../../../../app/utils/ask.ts";
 import type { PageCommands } from "~/utils/keys";
 import { tk } from "../../../../app/utils/i18n.ts";
-import type { NavItem, PipelineSegment } from "~/utils/nav";
 import { type BoardPresence, boardPresenceText } from "./boardTeam.ts";
 
 export type BoardState = Schemas["StateView"];
@@ -97,13 +96,6 @@ export function boardRemovalText(r: Pick<BoardRemoval, "cards">, { t }: Tongue):
 /** Every board's cards not archived, counted by state, and those that await the Director (GET /cards/counts, the brick's count): what the sidebar draws. */
 export type BoardCounts = Schemas["CardCounts"];
 
-/** A board's cards spread by state in its columns' order (its definition's), empty states included, each placed along the flow. */
-export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
-  const labels = new Map(b.states.map((s) => [s.id, s.label]));
-  const states = b.columns.flatMap((c) => c.states);
-  return states.map((s, i) => ({ id: s, label: labels.get(s) ?? s, n: counts[s] ?? 0, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
-}
-
 /** A post's board (ADR 0051): its definition is the core's model, and its cards are the requests made of the post. */
 export const boardIsPost = (b: Pick<BoardView, "post">): boolean => b.post;
 
@@ -125,29 +117,8 @@ export const BOARD_POST_MODEL_TEXT = tk("board.config.postModel");
 /** The cards that await the Director on every board, as the brick counts them (a paused board is left out by the brick); 0 until they are read. What the Home's badge counts away from the Home. */
 export const boardAwaitingTotal = (counts: Readonly<BoardCounts> | null): number => Object.values(counts?.awaiting ?? {}).reduce((n, k) => n + k, 0);
 
-/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
- * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
- * shows how many and how they are spread, and how many await the Director (a warning badge); the groups the instance sets (`[[groups]]`) are marked by a heading for a named group, a divider
- * between unnamed ones; the instance's own board (`is_self`) wears a `self` tag; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
-export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null, { t }: Tongue): NavItem[] =>
-  boardsOwn(boards).map((b, n, own) => {
-    const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
-    const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
-    const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
-    const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
-    const hint = b.problem ? t("board.unreadableShort") : paused ? "" : by ? t("board.nav.cards", { n: total }) : "";
-    const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;   // a group begins here (the brick says which: `group_rank`)
-    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
-      ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),
-      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: t("board.nav.awaiting", { n: waiting }) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
-  });
-
 /** The word on the instance's own board (its file says `self = true`), in the sidebar and in the table of the instance's boards. */
 export const boardSelfTag = "self";
-
-/** « Gérer les boards », the last entry of the Boards section: the page of the instance's boards (asking for one, configuring each). No key of its own;
- * its command is `go.instance.boards`, from its address. */
-export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match: "/instance/boards", label: "Gérer les boards", icon: "i-lucide-kanban" };
 
 /** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
  * its cards wait for its file to be repaired, which its steward helps with. Empty: it reads. */
