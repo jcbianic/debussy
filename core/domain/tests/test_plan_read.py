@@ -10,11 +10,11 @@ from debussy.plan import Cut, NewIdea, PlanChange, wire
 from debussy.schema import open_ledger
 
 
-def test_the_horizon_cut_has_its_three_columns_in_order_and_one_for_what_has_none_even_empty():
+def test_the_horizon_cut_has_the_live_column_first_then_its_three_columns_and_one_for_what_has_none_even_empty():
     plan = wire(open_ledger(":memory:"))
     grid = plan.read(Cut(columns="horizon", rows="none", scope="all"))
-    assert [c.key for c in grid.columns] == ["now", "next", "later", ""]
-    assert [c.tiles for c in grid.columns] == [[], [], [], []]
+    assert [c.key for c in grid.columns] == ["live", "now", "next", "later", ""]
+    assert [c.tiles for c in grid.columns] == [[], [], [], [], []]
     assert grid.triage == []
 
 
@@ -25,7 +25,7 @@ def test_an_intake_is_in_its_horizon_in_the_order_it_was_placed_and_else_in_none
     plan.set(a, PlanChange.placed("next", after=""), DIRECTOR)
     plan.set(b, PlanChange.placed("next", after=""), DIRECTOR)
     keys = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(cut).columns}
-    assert keys == {"now": [], "next": [b, a], "later": [], "": [c]}
+    assert keys == {"live": [], "now": [], "next": [b, a], "later": [], "": [c]}
 
 
 @pytest.mark.parametrize(
@@ -48,10 +48,10 @@ def test_placing_an_intake_changes_its_horizon_and_its_place_and_nothing_else_of
     a = world.plans.create(NewIdea(title="A"), DIRECTOR).key
     world.plans.set(a, PlanChange.triaged("ready", board="self", type="feature", brief="b"), DIRECTOR)
     cards_before = world.ledger.db.execute("SELECT * FROM cards").fetchall()
-    before = world.plans.read(Cut()).columns[3].tiles[0].intake
+    before = world.plans.read(Cut()).columns[4].tiles[0].intake
     undo = world.plans.set(a, PlanChange.placed("next"), DIRECTOR).before
     after = next(t.intake for c in world.plans.read(Cut()).columns if c.key == "next" for t in c.tiles)
     assert after.model_dump() == before.model_dump() | {"horizon": "next"}
     assert world.ledger.db.execute("SELECT * FROM cards").fetchall() == cards_before
     world.plans.set(a, undo, DIRECTOR)
-    assert world.plans.read(Cut()).columns[3].tiles[0].intake == before
+    assert world.plans.read(Cut()).columns[4].tiles[0].intake == before

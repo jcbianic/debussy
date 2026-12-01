@@ -1,0 +1,41 @@
+"""progress: what an intake says of its card, folded from what Card reads of it (`CardProgress`). Pure.
+
+An armed intake is *working* while its card is not at an end state, *finished* when the card ended in success, *failed* when it ended in
+failure, and *archived* when the card was put away without ending: that is neither finished nor working. Computed at each reading, never
+kept: the plan holds the card's number and nothing of its state."""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+from debussy.plan.views import IntakeProgress
+
+
+class CardRead(Protocol):
+    """What the plan asks of a `CardProgress` (Card's view, which its interface does not export): these fields, read."""
+
+    id: int
+    state: str
+    column: str
+    word: str
+    outcome: str
+    archived: bool
+    sub_done: int
+    sub_failed: int
+    sub_total: int
+
+
+def phase(p: CardRead) -> str:
+    """`finished`, `failed`, `archived` or `working`: an end state wins over the archive, which only says a card not ended was put away."""
+    if p.outcome == "success":
+        return "finished"
+    if p.outcome == "failure":
+        return "failed"
+    return "archived" if p.archived else "working"
+
+
+def of(p: CardRead) -> IntakeProgress:
+    return IntakeProgress(
+        card=p.id, phase=phase(p), state=p.state, column=p.column, word=p.word,
+        sub_done=p.sub_done, sub_failed=p.sub_failed, sub_total=p.sub_total,
+    )  # fmt: skip

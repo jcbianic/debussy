@@ -8,6 +8,7 @@ from __future__ import annotations
 import tomllib
 
 DEFAULT = ("now", "next", "later")
+LIVE = "live"  # the key of the column of the armed intakes, read from their cards: no horizon may bear it
 
 
 def horizons(text: str) -> tuple[str, ...]:
@@ -18,6 +19,8 @@ def horizons(text: str) -> tuple[str, ...]:
         raise ValueError(f"le fichier n'est pas du TOML : {e}") from e
     if not isinstance(found, list) or not found or not all(isinstance(h, str) and h.strip() for h in found):
         raise ValueError("`horizons` est une liste non vide de noms")
+    if LIVE in found:
+        raise ValueError(f"« {LIVE} » est la colonne des cartes armées : ce n'est pas un horizon")
     if len(set(found)) != len(found):
         raise ValueError("un horizon n'est déclaré qu'une fois")
     return tuple(found)

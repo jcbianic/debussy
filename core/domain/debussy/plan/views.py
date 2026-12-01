@@ -9,6 +9,20 @@ from debussy.plan.cut import Cut
 from debussy.plan.model import Intake, PlanChange, intake_key, name_of
 
 
+class IntakeProgress(View):
+    """What an armed intake reads of its card, computed at each reading (`progress.py`): the card, its phase (`working`, `finished`,
+    `failed` or `archived`), its state, its column and activity word on its board, and its sub-cards counted when it is a parent."""
+
+    card: int
+    phase: Literal["working", "finished", "failed", "archived"]
+    state: str
+    column: str = ""
+    word: str = ""
+    sub_done: int = 0
+    sub_failed: int = 0
+    sub_total: int = 0
+
+
 class IntakeView(View):
     key: str
     source: str
@@ -26,13 +40,15 @@ class IntakeView(View):
     created_at: str
     created_by: str
     created_by_name: str
+    progress: IntakeProgress | None = None  # its card's state, when it is armed (read from Card, never kept)
 
     @classmethod
-    def of(cls, i: Intake) -> IntakeView:
+    def of(cls, i: Intake, progress: IntakeProgress | None = None) -> IntakeView:
         return cls(
             key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, group=i.grp, type=i.type, triage=i.triage,
             reason=i.reason, done_by=i.done_by, merged_into=intake_key(i.merged_into) if i.merged_into is not None else "", card=i.card,
             horizon=i.horizon, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
+            progress=progress,
         )  # fmt: skip
 
 
@@ -44,7 +60,8 @@ class TileView(View):
 
 
 class ColumnView(View):
-    key: str  # a horizon's key; empty for what has none
+    key: str  # a horizon's key; empty for what has none; `live` for the armed intakes, whose column is read, never dropped on
+    live: bool = False
     tiles: list[TileView]
 
 
