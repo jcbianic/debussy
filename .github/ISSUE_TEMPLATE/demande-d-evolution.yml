@@ -1,0 +1,49 @@
+name: Demande d'évolution
+description: Un manque du produit Debussy (une règle, un verbe ou une garde du core à changer, ou un bug), après avoir écarté l'usage, la version, la config et les extensions.
+labels: [via-instance, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce formulaire sert à remonter ce qui relève du **produit**. Ne mettez ici ni nom de projet, ni code, ni chemin, ni branche, ni extrait de conversation.
+        Français et anglais sont acceptés. Le formulaire ne promet ni délai ni réponse : le Directeur de Debussy trie.
+  - type: input
+    id: version
+    attributes:
+      label: Version de Debussy
+      description: Celle que donne `debussy --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+      description: Ce qui manque, dit avec les mots du glossaire.
+    validations:
+      required: true
+  - type: dropdown
+    id: echelon
+    attributes:
+      label: Échelon retenu
+      description: Seul l'échelon 5 relève de cette page.
+      options:
+        - 5. Produit (une règle, un verbe ou une garde du core à changer, ou un bug)
+    validations:
+      required: true
+  - type: textarea
+    id: essaye
+    attributes:
+      label: Essayé aux échelons 3 et 4
+      description: Ce que vous avez tenté par la config (échelon 3) et par une extension (échelon 4), et pourquoi cela ne répond pas.
+    validations:
+      required: true
+  - type: textarea
+    id: refus
+    attributes:
+      label: Refus rencontrés
+      description: Les codes de refus rencontrés, tels quels.
+  - type: textarea
+    id: contournement
+    attributes:
+      label: Contournement
+      description: Ce que vous faites en attendant, le cas échéant.
