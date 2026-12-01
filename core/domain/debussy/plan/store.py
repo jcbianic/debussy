@@ -1,7 +1,8 @@
 """store: the Plan brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as
-`model.Intake`. It writes only its own tables, `plan_intakes` and `plan_definition`.
+`model.Intake`. It writes only its own tables, `plan_intakes`, `plan_features`, `plan_blocks` and `plan_definition`.
 
     store.add(intake) -> int          store.get(n); store.all()          the intakes, in the order the plan keeps (`seq`, then number)
+    store.add_feature(f) -> int; store.feature(n); store.features(); store.update_feature(f)   the features, in order (`seq`, then number)
     store.update(intake)              store.next_seq()                   store.transaction()
     store.definition() -> (text, problem); store.define(text, problem, at)   the last valid definition of the plan's file"""
 
@@ -11,7 +12,7 @@ import sqlite3
 from contextlib import AbstractContextManager
 
 from debussy.kernel.sqlite import Ledger
-from debussy.plan.model import Intake
+from debussy.plan.model import Feature, Intake
 
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. SCHEMA_V1 holds the whole form
 # of an intake of the first slice (`card`, `horizon` and `seq` included), so that the pull requests that fill it add no migration.
@@ -26,9 +27,21 @@ SCHEMA_V1 = """
     CREATE TABLE plan_definition (text TEXT NOT NULL, read_at TEXT NOT NULL, problem TEXT NOT NULL DEFAULT '');
 """
 
+# SCHEMA_V2 is the whole form of the second slice (features and dependencies), so that the pull requests that fill it add no migration:
+# `plan_blocks` is the dependencies' table, read and written from the next one.
+SCHEMA_V2 = """
+    CREATE TABLE plan_features (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, destination TEXT NOT NULL DEFAULT '', horizon TEXT NOT NULL DEFAULT '',
+      seq INTEGER NOT NULL);
+    CREATE TABLE plan_blocks (
+      intake INTEGER NOT NULL REFERENCES plan_intakes(id), blocker INTEGER NOT NULL REFERENCES plan_intakes(id),
+      PRIMARY KEY (intake, blocker));
+    ALTER TABLE plan_intakes ADD COLUMN feature INTEGER REFERENCES plan_features(id);
+"""
+
 _FIELDS = (
     "source", "board", "grp", "type", "title", "brief", "triage", "reason", "done_by", "merged_into", "card", "horizon", "seq",
-    "created_at", "created_by",
+    "created_at", "created_by", "feature",
 )  # fmt: skip
 
 
@@ -52,6 +65,26 @@ class PlanStore:
 
     def all(self) -> list[Intake]:
         return [_intake(r) for r in self._db.execute("SELECT * FROM plan_intakes ORDER BY seq, id")]
+
+    def add_feature(self, f: Feature) -> int:
+        sql = "INSERT INTO plan_features (title, destination, horizon, seq) VALUES (?, ?, ?, ?)"
+        return int(self._db.execute(sql, (f.title, f.destination, f.horizon, f.seq)).lastrowid or 0)
+
+    def feature(self, n: int) -> Feature | None:
+        r = self._db.execute("SELECT * FROM plan_features WHERE id = ?", (n,)).fetchone()
+        return Feature(**dict(r)) if r else None
+
+    def features(self) -> list[Feature]:
+        return [Feature(**dict(r)) for r in self._db.execute("SELECT * FROM plan_features ORDER BY seq, id")]
+
+    def update_feature(self, f: Feature) -> None:
+        self._db.execute(
+            "UPDATE plan_features SET title = ?, destination = ?, horizon = ?, seq = ? WHERE id = ?",
+            (f.title, f.destination, f.horizon, f.seq, f.id),
+        )
+
+    def next_feature_seq(self) -> int:
+        return int(self._db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM plan_features").fetchone()[0])
 
     def next_seq(self) -> int:
         return int(self._db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM plan_intakes").fetchone()[0])

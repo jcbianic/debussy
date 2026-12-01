@@ -10,7 +10,8 @@ from pydantic import ConfigDict
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import View
 
-ALLOWED = {("horizon", "none", "all")}  # T1; later slices add theirs here, each by decision (ADR 0110, D8)
+# T1: horizon by none; T2: horizon by feature, horizon by board, and the view of one feature (`feature:<id>`); later slices add theirs here, each by decision (ADR 0110, D8)
+ALLOWED = {("horizon", "none", "all"), ("horizon", "feature", "all"), ("horizon", "board", "all")}
 
 
 class Cut(View):
@@ -23,6 +24,8 @@ class Cut(View):
 
 def checked(cut: Cut) -> Cut:
     """The cut itself when the plan admits it, else INVALID."""
-    if (cut.columns, cut.rows, cut.scope) not in ALLOWED:
+    if (cut.columns, cut.rows, cut.scope) not in ALLOWED and not (
+        (cut.columns, cut.rows) == ("horizon", "none") and cut.scope.removeprefix("feature:").isdigit() and cut.scope.startswith("feature:")
+    ):
         raise invalid("CUT", f"coupe non admise : {cut.columns} par {cut.rows} ({cut.scope})")
     return cut

@@ -4,12 +4,13 @@ An intake is an idea (or, later, an issue) taken into the plan before any card i
 *unclear*, *ready* (needs a board, a type and a brief), *dropped* (needs a reason) and *merged* (into another intake, never itself, a
 dropped one or a merged one). Everything else about it is computed, never kept.
 
-A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`). None of them names a
+A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`, `attached`). None of them names a
 card, so that undoing a decision never undoes an arming: the type says it. Applying one gives the intake it makes, or a refusal; the
 `PlanChange` that undoes it is `restoring(before)`."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -37,8 +38,32 @@ class Intake:
     done_by: int | None = None  # the card that did the work of a dropped intake
     merged_into: int | None = None
     card: int | None = None  # the card it was armed into: only arming writes it
+    horizon: str = ""  # its own, kept only while it has no feature: a feature gives its own (`feature`)
+    seq: int = 0
+    feature: int | None = None
+
+
+@dataclass(frozen=True)
+class Feature:
+    """Intakes gathered under a destination: what is true once they are finished. It keeps its own horizon, and its intakes take it."""
+
+    id: int
+    title: str
+    destination: str
     horizon: str = ""
     seq: int = 0
+
+
+def feature_key(n: int) -> str:
+    return f"feature:{n}"
+
+
+def feature_number(text: str) -> int:
+    """The number a feature's key says, or NOT_FOUND."""
+    kind, _, n = text.partition(":")
+    if kind != "feature" or not n.isdigit():
+        raise not_found("NOT_FOUND", f"pas de feature {text!r}")
+    return int(n)
 
 
 def intake_key(n: int) -> str:
@@ -63,7 +88,7 @@ class PlanChange(View):
 
     model_config = ConfigDict(frozen=True)
 
-    kind: Literal["triaged", "dropped", "merged", "placed"]
+    kind: Literal["triaged", "dropped", "merged", "placed", "attached"]
     triage: str = ""
     board: str | None = None
     type: str | None = None
@@ -72,7 +97,8 @@ class PlanChange(View):
     done_by: int | None = None
     into: str = ""  # the key of the intake it is merged into
     horizon: str = ""
-    after: str = ""  # the key of the intake it follows in its horizon, `` the first place
+    after: str = ""  # the key of the intake (or feature) it follows in its horizon, `` the first place
+    feature: str = ""  # the key of the feature it is attached to, `` none
 
     @classmethod
     def triaged(cls, triage: str, *, board: str | None = None, type: str | None = None, brief: str | None = None) -> PlanChange:
@@ -90,6 +116,11 @@ class PlanChange(View):
     def placed(cls, horizon: str, *, after: str = "") -> PlanChange:
         return cls(kind="placed", horizon=horizon, after=after)
 
+    @classmethod
+    def attached(cls, feature: str, *, horizon: str = "", after: str = "") -> PlanChange:
+        """Attached to `feature`, whose horizon it takes (its own is dropped); `feature` empty, detached, and it is put in `horizon` after `after`."""
+        return cls(kind="attached", feature=feature, horizon=horizon, after=after)
+
 
 def restoring(i: Intake) -> PlanChange:
     """The change that gives back `i` as it is: what `set` hands back to undo a triage decision."""
@@ -100,10 +131,10 @@ def restoring(i: Intake) -> PlanChange:
     return PlanChange.triaged(i.triage, board=i.board, type=i.type, brief=i.brief)
 
 
-def position(i: Intake, order: list[int]) -> PlanChange:
-    """The placement that gives `i` back its place among `order` (its horizon's intakes, in order)."""
-    at = order.index(i.id)
-    return PlanChange.placed(i.horizon, after=intake_key(order[at - 1]) if at else "")
+def position(n: int, horizon: str, order: list[int], key: Callable[[int], str] = intake_key) -> PlanChange:
+    """The placement that gives `n` back its place among `order` (its horizon's intakes or features, in order)."""
+    at = order.index(n)
+    return PlanChange.placed(horizon, after=key(order[at - 1]) if at else "")
 
 
 def applied(i: Intake, change: PlanChange, peers: dict[int, Intake]) -> Intake:
@@ -116,7 +147,7 @@ def applied(i: Intake, change: PlanChange, peers: dict[int, Intake]) -> Intake:
         return replace(i, triage="dropped", reason=reason, done_by=change.done_by, merged_into=None)
     if change.kind == "merged":
         return _merged(i, number(change.into), peers)
-    return i  # `placed` moves the order, which is the service's: it holds every intake of the horizon
+    return i  # `placed` and `attached` move the order and the container, which are the service's: it holds every intake of the horizon
 
 
 def _triaged(i: Intake, change: PlanChange) -> Intake:
