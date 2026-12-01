@@ -988,6 +988,8 @@
         "missing": "The file is missing: the board keeps its last definition.",
         "since": "Active definition of {when}",
         "draft": "Draft not saved: the view shows the active definition, not the draft.",
+        "stale": "The file changed while you were editing: saving would overwrite that change.",
+        "resume": "Take the file back",
         "migration": "The file still says [board] repository: write it as [[repositories]].",
         "formerNow": "former form, to write: {now}",
         "formerRemove": "former form, to remove",

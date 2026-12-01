@@ -28,7 +28,7 @@ await Promise.all([c.ready, team.ready, routined.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
-const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value }) : null));
+const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value, stale: c.stale.value }) : null));
 const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
 // What the view says: a family per table of the file (its status, its count, its lines), over the active definition's places; a routine held makes its family warn.
 const families = computed(() => (data.value ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
@@ -58,7 +58,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
-    <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" :alerts="alerts" @save="c.save" @reset="c.reset" @goto="gotoFamily" />
+    <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" :alerts="alerts" @save="c.save" @reset="c.reset" @resume="c.resume" @goto="gotoFamily" />
     <div v-if="!boardIsPost(data.board) && file" class="board-settings__tools" data-test="board-tools">
       <BaseSegmented :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
       <BoardSettingsLegend v-if="mode === 'view'" :statuses="families.map((f) => f.status)" />
