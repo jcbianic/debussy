@@ -450,6 +450,17 @@ class CardStore:
                 found.setdefault(r["issue"], r["id"])
         return found
 
+    def issued(self, issues: Iterable[str]) -> dict[str, int]:
+        """The card of each of these issues, archived ones too, a card not archived first (the first of those, if ever there were two)."""
+        refs = list(issues)
+        found: dict[str, int] = {}
+        if refs:
+            marks = ",".join("?" * len(refs))
+            sql = f"SELECT issue, id FROM cards WHERE issue != '' AND issue IN ({marks}) ORDER BY archived_at IS NOT NULL, id"
+            for r in self._db.execute(sql, refs):
+                found.setdefault(r["issue"], r["id"])
+        return found
+
     def learning(self, agent: str) -> list[CardEntry]:
         """The cards not archived that make `agent` learn, in order (`learns != ''` is the WHERE of the partial index `cards_learns`)."""
         sql = "SELECT * FROM cards WHERE archived_at IS NULL AND learns != '' AND learns=? ORDER BY id"

@@ -158,6 +158,7 @@ from debussy.card.views import (
     CardDiff,
     CardInstruments,
     CardLinks,
+    CardProgress,
     CardListing,
     CardRelations,
     CardsAtState,
@@ -2882,6 +2883,43 @@ class Cards:
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
         return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting(caller=caller).boards.items()})
+
+    def progress(self, ids: Sequence[int] = (), issues: Sequence[str] = ()) -> dict[int, CardProgress]:
+        """How far each card has come (`CardProgress`), by number, for the cards named by their number (`ids`) or by the issue they were armed
+        from (`issues`, `owner/name#12`), archived ones too; a number or an issue no card answers to is left out, without a fault. One
+        batch for any number of cards, a board's rules and activity read once per board: the ledger alone, never GitHub, never a journal
+        beyond what activity reads. A parent card counts its sub-cards not archived at the end states of its own board."""
+        with self._lock:
+            by_issue = self._store.issued(issues)
+            found = self._store.listed(ids={*ids, *by_issue.values()}, archived=None)
+            kids = self._store.sub_states(c.id for c in found)
+        by_board: dict[str, builtins.list[CardEntry]] = {}
+        for c in found:
+            by_board.setdefault(c.board, []).append(c)
+        made: dict[int, CardProgress] = {}
+        for board, cards in by_board.items():
+            try:
+                cycles = self._cycle_for(board) if board else None
+            except DomainError:  # a board that no longer reads: no outcome, no column, no activity
+                cycles = None
+            live = [c for c in cards if c.archived_at is None]
+            doing = self._read_activity(board, cycles, live).activity if live and cycles is not None else {}
+            for c in cards:
+                at = cycles.cards.outcome if cycles is not None else lambda _: ""
+                ended = [at(state) for _, state in kids.get(c.id, ())]
+                made[c.id] = CardProgress(
+                    id=c.id,
+                    state=c.state,
+                    column=next((col.id for col in cycles.columns if c.state in col.states), "") if cycles is not None else "",
+                    word=doing[c.id].word if c.id in doing else "",
+                    outcome=at(c.state),
+                    archived=c.archived_at is not None,
+                    issue=c.issue,
+                    sub_done=ended.count("success"),
+                    sub_failed=ended.count("failure"),
+                    sub_total=len(ended),
+                )
+        return dict(sorted(made.items()))
 
     def lines(self, caller: Caller = DIRECTOR) -> BoardLines:
         """Each working board on one line (`BoardLine`), by board id (the console orders them as it orders its boards): a post's board and the instance's own
