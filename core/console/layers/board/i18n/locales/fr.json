@@ -629,6 +629,7 @@
       "from": "On y vient de : {from}.",
       "noState": "aucun état",
       "entry": "Pour y entrer, {hand} : {needs}.",
+      "group": "{hand} : {needs}",
       "hand": { "director": "vous", "handler": "le handler", "children": "les sous-cartes" },
       "need": { "artifact": "un artefact « {label} »", "decision": "un verdict vert « {label} »", "demandedAll": "les artefacts que vous avez demandés", "demanded": "exigeable par vous : {types}", "children": "toutes ses sous-cartes terminées", "tested": "des tests verts" },
       "and": " et ",

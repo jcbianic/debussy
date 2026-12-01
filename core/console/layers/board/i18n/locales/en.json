@@ -629,6 +629,7 @@
       "from": "It is entered from: {from}.",
       "noState": "no state",
       "entry": "To enter, {hand}: {needs}.",
+      "group": "{hand}: {needs}",
       "hand": { "director": "you", "handler": "the handler", "children": "the sub-cards" },
       "need": { "artifact": "an artifact “{label}”", "decision": "a green verdict “{label}”", "demandedAll": "the artifacts you demanded", "demanded": "demandable by you: {types}", "children": "all its sub-cards ended", "tested": "green tests" },
       "and": " and ",

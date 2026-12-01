@@ -133,17 +133,18 @@ const NEEDS = {
 };
 
 /** What it takes to enter a state, one phrase per hand (you, the handler, the sub-cards), in the catalogue's words; the file's own labels stay as written. Empty: nothing. */
-export function entryWords(state: BoardFlow["states"][number], { t }: Tongue): { hand: string; needs: string }[] {
+export function entryWords(state: BoardFlow["states"][number], { t, label }: Pick<Tongue, "t" | "label">): { hand: string; needs: string }[] {
   const word = (n: BoardFlow["states"][number]["entry"][number]) =>
-    n.kind === "demanded" && n.demandable.length ? t("board.flowFacts.need.demanded", { types: n.demandable.join(", ") }) : t(NEEDS[n.kind], { label: n.label });
-  return HANDS.flatMap(({ hand, label }) => {
+    n.kind === "demanded" && n.demandable.length ? t("board.flowFacts.need.demanded", { types: n.demandable.join(", ") }) : label(NEEDS[n.kind], { label: n.label });
+  return HANDS.flatMap(({ hand, label: title }) => {
     const own = state.entry.filter((n) => n.hand === hand);
-    return own.length ? [{ hand: t(label), needs: own.map(word).join(t("board.flowFacts.and")) }] : [];
+    return own.length ? [{ hand: label(title), needs: own.map(word).join(t("board.flowFacts.and")) }] : [];
   });
 }
 
 /** What a selected state or link says, for the rail: a line per fact, in words. */
-export function flowFacts(flow: BoardFlow, selected: string, { t }: Tongue): { title: string; lines: string[]; line: number } | null {
+export function flowFacts(flow: BoardFlow, selected: string, tongue: Tongue): { title: string; lines: string[]; line: number } | null {
+  const { t } = tongue;
   const s = flow.states.find((x) => x.id === selected);
   if (s) {
     const from = flow.edges.filter((e) => e.target === s.id).map((e) => e.source);
@@ -153,7 +154,7 @@ export function flowFacts(flow: BoardFlow, selected: string, { t }: Tongue): { t
         ...(s.start ? [t("board.flowFacts.born")] : []),
         ...(s.end ? [s.end === "success" ? t("board.flowFacts.endSuccess") : t("board.flowFacts.endFailure")] : []),
         s.anywhere ? t("board.flowFacts.anywhere") : t("board.flowFacts.from", { from: from.join(", ") || t("board.flowFacts.noState") }),
-        ...(s.entry.length ? entryWords(s, { t }).map((w) => t("board.flowFacts.entry", w)) : [t("board.flowFacts.nothing")]),
+        ...(s.entry.length ? entryWords(s, tongue).map((w) => t("board.flowFacts.entry", w)) : [t("board.flowFacts.nothing")]),
         ...(s.types.length ? [t("board.flowFacts.types", { types: s.types.join(", ") })] : []),
       ],
     };
@@ -166,7 +167,7 @@ export function flowFacts(flow: BoardFlow, selected: string, { t }: Tongue): { t
     lines: [
       ...(e.back ? [t("board.flowFacts.back")] : []),
       e.types.length ? t("board.flowFacts.edgeTypes", { types: e.types.join(", ") }) : t("board.flowFacts.edgeNoType"),
-      ...(to?.entry.length ? [t("board.flowFacts.enter", { state: to.label, needs: entryWords(to, { t }).map((w) => `${w.hand} : ${w.needs}`).join(" ; ") })] : []),
+      ...(to?.entry.length ? [t("board.flowFacts.enter", { state: to.label, needs: entryWords(to, tongue).map((w) => t("board.flowFacts.group", w)).join(" ; ") })] : []),
     ],
   };
 }
