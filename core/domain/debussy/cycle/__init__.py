@@ -13,6 +13,8 @@ Its interface is this package:
     rules.targets.gaps(type, state, cost=, lead_s=, stay_s=)    # a board's targets (ADR 0078), `Targets`: each figure read against its
                                                    # target; a `Gap` says whether it is `over` and by how much (`delta`); `.usual`: the figures
                                                    # it tracks, `Usual`, the `SIDES` that worry (ADR 0078, card 260)
+    rules.targets.learn(history)                   # the `UsualRange` (low, high, n) of each tracked figure with no fixed target, from its history,
+                                                   # most recent first: Hampel over the last 30, none under 8 (ADR 0078, card 261)
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
@@ -33,7 +35,7 @@ Its interface is this package:
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,
                                                    # the last decision of each, the last demand for each state (`Facts`)
 
-    Cycle, State, CardType, Column, Post, Activity, Watch, Sort, Targets, Usual, Gap, the conditions    what a board's grammar builds a cycle of
+    Cycle, State, CardType, Column, Post, Activity, Watch, Sort, Targets, Usual, UsualRange, Gap, the conditions    what a board's grammar builds a cycle of
 
 Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), course.py (the shape of a type's course), views.py (what crosses the
 interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
@@ -73,6 +75,7 @@ from debussy.cycle.model import (
     Targets,
     Tested,
     Usual,
+    UsualRange,
     Wait,
     Watch,
     Works,
@@ -149,6 +152,7 @@ __all__ = [
     "Targets",
     "Tested",
     "Usual",
+    "UsualRange",
     "Wait",
     "WaitingView",
     "Watch",

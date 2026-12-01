@@ -212,3 +212,16 @@ def test_a_board_without_targets_has_no_type_in_its_stats(world):
     world.define("gaps", BOARD)
     born(world, at(10))
     assert world.cards.stats("gaps").by_type == []
+
+
+def test_a_usual_range_changes_no_gap_and_leaves_the_pass_silent(world):
+    """A range is not a target (ADR 0072, D9): a board that learns a range reads the same gaps as one that tracks nothing."""
+    world.define("gaps", BOARD + TARGETS + '[targets.usual]\nlines = { side = "high" }\n')
+    n = born(world, at(10), cost=3.0)
+    tracked = gaps(world, n, at(11, 30))
+    world.define("gaps", BOARD + TARGETS)
+    assert {k: (g.value, g.target, g.over) for k, g in tracked.items()} == {
+        k: (g.value, g.target, g.over) for k, g in gaps(world, n, at(11, 30)).items()
+    }
+    world.define("gaps", BOARD + '[targets.usual]\nlines = { side = "high" }\n')
+    assert gaps(world, n, at(11, 30)) == {}  # alone, a tracked figure asks nothing of the card nor of the pass

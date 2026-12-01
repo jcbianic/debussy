@@ -210,7 +210,6 @@ from debussy.card.views import (
     Timeline,
     TurnsView,
     TypeStats,
-    UsualView,
     WaitingCard,
     WaitingCards,
     WaitReason,
@@ -1308,6 +1307,11 @@ class Cards:
         """The card's tree measured: one line `measured` of its journal (ADR 0072), compared with the final measures of its board's
         cards that ended in success, read in the transaction that writes it. Told to no one."""
         ended = self._final_measures(c.board, c.id)
+        same = self._final_measures(c.board, c.id, line.suite)  # a range never mixes the fast suite and the full one
+        figures: dict[str, list[float]] = {}
+        for _card, line_of in same:
+            for name, value in ms.figures(j.measurement(line_of)).items():
+                figures.setdefault(name, []).append(value)
         m = ms.measure(
             line.tree,
             line.report,
@@ -1315,6 +1319,7 @@ class Cards:
             [j.measurement(e) for _, e in ended],
             suite=line.suite,
             reference=ended[0][0].id if ended else None,
+            usual=self._cycle_for(c.board).cards.targets.learn(figures) if c.board else None,
         )
         e = pen.put(j.measured(c.id, self._clock(), caller, m, c.state))
         return _Penned(lambda told, why: self._line(c, e, caller))
@@ -1578,24 +1583,29 @@ class Cards:
         o = self._pass.handler(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
 
-    def _final_measures(self, board: str, but: int = 0) -> builtins.list[tuple[CardEntry, Entry]]:
+    def _final_measures(self, board: str, but: int = 0, suite: str | None = None) -> builtins.list[tuple[CardEntry, Entry]]:
         """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of
-        the hot spots, each with the line of its last measure: its final one."""
+        the hot spots, each with the line of its last measure: its final one. With a `suite`, only those taken by it (a line with none
+        is in no suite), chosen before the window so that a rare suite is not starved by the other."""
         if not board:
             return []
         outcome = self._cycle_for(board).cards.outcome
         ended = [x for x in self._store.listed(board=board, archived=None) if x.id != but and outcome(x.state) == "success"]
         ended.sort(key=lambda x: (x.state_at, x.id), reverse=True)
         found = self._journals.last([d.owner(x.id) for x in ended], ["measured"])
-        return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
+        return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found and (suite is None or found[o].data.get("suite") == suite)][
+            : ms.WINDOW
+        ]
 
     def trend(self, board: str) -> QualityTrend:
         """What the board's repository did over its cards (`QualityTrend`, ADR 0072): the final measures of its cards that ended in
         success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
         the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
-        usual = self._cycle_for(board).cards.targets.usual
+        targets = self._cycle_for(board).cards.targets
         with self._lock:
             ended = self._final_measures(board)
+            suite = str(ended[0][1].data.get("suite") or "") if ended else ""  # the suite the next measure is likely taken by
+            same = self._final_measures(board, suite=suite) if suite else []  # a line with no suite is in no history
             every = self._journals.of_each([d.owner(x.id) for x in self._store.listed(board=board, archived=None)], ["measured"])
         now_ = self._clock()
         times = [
@@ -1604,7 +1614,15 @@ class Cards:
             for e in lines
             if seconds(e.at, now_) <= st.WEEK and f"{ms.TIME}total" in (m := j.measurement(e)).report
         ]
-        mine = [UsualView(name=u.name, side=u.side, low=u.low, high=u.high) for u in usual]  # type: ignore[arg-type]
+        history: dict[str, list[float]] = {}
+        for _, line in same:
+            for name, value in ms.figures(j.measurement(line)).items():
+                history.setdefault(name, []).append(value)
+        learned = targets.learn(history)
+        mine = [
+            j.tracked(u, suite if suite in ("fast", "full") else "", learned.get(u.name), ended, same)  # type: ignore[arg-type]
+            for u in targets.usual
+        ]
         return j.quality(board, ended, times).model_copy(update={"usual": mine})
 
     # ------------------------------------------------------------------------------------------------------------------- reads

@@ -59,10 +59,11 @@ function imports(source, filename, { values, composables, components, stubs, nux
   const template = descriptor.template?.content ?? "";
   const named = new Map();
   const lines = [];
+  const region = /Region\.vue$/.test(filename);   // a region reads and acts (ADR 0104 D3): all the composables, run against the stand-ins of test/nuxt.ts
   for (const word of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
     if (word in declared) continue;
     if (nuxt.has(word)) named.set(url("test/nuxt.ts"), [...(named.get(url("test/nuxt.ts")) ?? []), word]);   // `useRoute`, as a presenter may read the address
-    else if (PURE_COMPOSABLES.has(word) && composables.has(word)) lines.push(`import { ${word} } from "${composables.get(word)}";`);
+    else if ((PURE_COMPOSABLES.has(word) || region) && composables.has(word)) lines.push(`import { ${word} } from "${composables.get(word)}";`);
     else if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
     else if (/^[A-Z]/.test(word) && new RegExp(`<${word}[\\s/>]`).test(template)) {
       if (components.has(word)) lines.push(`import ${word} from "${components.get(word)}";`);

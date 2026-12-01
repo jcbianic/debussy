@@ -5,13 +5,14 @@ ledger and a real repository."""
 
 import json
 import subprocess
+from typing import Literal
 
 import pytest
 
 from conftest import tree_of
 from debussy.card import Change, Measure, NewCard
 from debussy.card import journal as j
-from debussy.journal import Journal
+from debussy.journal import Entry, Journal
 
 BOARD = """
 [board]
@@ -324,3 +325,167 @@ def test_the_first_measure_of_a_board_keeps_no_reference(board, repo):
     take(board, repo, first, report(10))
     assert board.cards.get(first).measure.reference is None
     assert j.measurement(last(board, first)).reference is None
+
+
+TRACKED = BOARD + '[targets.usual]\nlines = { side = "high" }\n'  # the figure of `lines` is what the card added: one per file touched
+
+
+def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
+    """Finished cards, measured: `fast` and `full` by their suite (each touching `size` files, or `other` for the ones of the other
+    suite), `bare` without a suite. Ends are one hour apart, the oldest first: the first made is the oldest."""
+    made: list[tuple[Literal["fast", "full"], int]] = [("fast", size)] * fast + [("full", other)] * full
+    for i, (suite, files) in enumerate(made):
+        c = card(w)
+        touch(repo, *"abcdefg"[:files])
+        w.cards.write(c, Measure(tree_of(repo), suite=suite))
+        finish(w, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z")
+    for i in range(bare):  # a line written before suites were kept: no `suite` key
+        c = card(w)
+        w.cards.write(c, Measure(tree_of(repo), suite="fast"))
+        w.at = f"2026-12-{1 + i // 24:02d}T{i % 24:02d}:00:00Z"
+        w.cards.set(c, Change.to_state("done"))
+        [e] = [x for x in Journal(w.ledger).of(f"card:{c}") if x.kind == "measured"]
+        with w.ledger.lock, w.ledger.transaction():
+            Journal(w.ledger).write(
+                Entry(e.owner, w.at, e.actor, "measured", e.text, data={**e.data, "suite": "", "source_added": str(size)})
+            )
+
+
+def take_fast(w, repo, n, *touching):
+    touch(repo, *touching)
+    w.cards.write(n, Measure(tree_of(repo), suite="fast"))
+
+
+def usual_of(w, n, metric="lines"):
+    return rows_of(w, n)[metric].usual
+
+
+def test_a_measure_freezes_the_usual_range_of_its_suite_without_the_other_suite_or_itself(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9, full=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    u = usual_of(board, current)
+    assert (u.low, u.high, u.n) == (2, 2, 9)  # the nine fast cards, not the three full ones, not itself
+
+
+def test_a_rare_suite_is_not_starved_by_the_window_of_fifty(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=8, full=50)  # the fifty full cards ended after the eight fast ones
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert usual_of(board, current).n == 8
+
+
+def test_a_line_with_no_suite_enters_no_history(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3, bare=6)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert usual_of(board, current).n == 3
+
+
+def test_a_usual_range_stays_frozen_when_other_cards_end_after_it(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    before = usual_of(board, current)
+    history(board, repo, fast=5, size=5)
+    assert usual_of(board, current) == before
+
+
+def test_a_line_written_without_usual_has_no_range(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    [e] = [x for x in Journal(board.ledger).of(f"card:{current}") if x.kind == "measured"]
+    old = Entry(e.owner, e.at, e.actor, e.kind, e.text, data={k: v for k, v in e.data.items() if k != "usual"})
+    assert {r.metric: r for r in j.card_measure(old).rows}["lines"].usual is None
+
+
+def test_a_board_that_tracks_nothing_freezes_no_range(board, repo):
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert all(r.usual is None for r in board.cards.get(current).measure.rows)
+
+
+def tracked_of(w, name="lines"):
+    return next(u for u in w.cards.trend("reference").usual if u.name == name)
+
+
+def test_the_trend_bands_a_tracked_figure_with_what_learn_gives_on_its_suite_and_leaves_the_other_suite_out(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=10, full=2)
+    last_fast = card(board)
+    take_fast(board, repo, last_fast, "a", "b")
+    finish(board, last_fast, "2026-12-01T00:00:00Z")  # the last to end is a fast one: the suite of the band
+    t = tracked_of(board)
+    assert t.suite == "fast"
+    assert (t.range.low, t.range.high, t.range.n) == (2, 2, 11)  # the eleven fast cards of 2 files
+    assert len(t.points) == 13 and [p.counted for p in t.points].count(False) == 2
+    assert [p.value for p in t.points if not p.counted] == [3, 3]  # the two full ones
+
+
+def test_the_points_of_a_tracked_figure_run_oldest_first_with_their_card_their_end_and_their_value(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3, full=1)
+    t = tracked_of(board)
+    assert [p.value for p in t.points] == [2, 2, 2, 3]
+    assert [p.at for p in t.points] == [f"2026-11-01T0{i}:00:00Z" for i in range(4)]
+    assert [p.counted for p in t.points] == [False, False, False, True]  # the board's suite is the last card's, the full one
+    assert t.suite == "full"
+
+
+def test_a_line_with_no_suite_is_never_counted_and_a_range_short_of_eight_is_empty(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, bare=2)
+    t = tracked_of(board)
+    assert t.suite == ""
+    assert t.range.low is None and t.range.high is None and t.range.n == 0
+    assert not any(p.counted for p in t.points)
+    for i in range(5):  # five fast cards end after the bare ones: the board's suite is the fast one, with too few cards
+        c = card(board)
+        take_fast(board, repo, c, "a", "b")
+        finish(board, c, f"2026-12-10T0{i}:00:00Z")
+    t = tracked_of(board)
+    assert t.suite == "fast" and (t.range.low, t.range.high, t.range.n) == (None, None, 5)  # five fast cards: short of eight
+
+
+def test_a_fixed_target_is_the_band_with_no_history_behind_it(board, repo):
+    board.define("reference", BOARD + '[targets.usual]\nlines = { side = "high", high = 5 }\n')
+    history(board, repo, fast=10)
+    t = tracked_of(board)
+    assert (t.range.low, t.range.high, t.range.n) == (None, 5, 0)
+    assert len(t.points) == 10 and all(p.counted for p in t.points)  # the suite's points are drawn full under a fixed target
+    c = card(board)
+    touch(repo, "a")
+    board.cards.write(c, Measure(tree_of(repo), suite="full"))
+    finish(board, c, "2026-12-05T00:00:00Z")
+    assert [p.counted for p in tracked_of(board).points].count(False) == 10  # the board's suite is now the full one: the fast ones are out
+
+
+def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_with_no_history(world):
+    world.define("reference", TRACKED)
+    t = tracked_of(world)
+    assert t.points == [] and t.suite == "" and (t.range.low, t.range.high, t.range.n) == (None, None, 0)
+    assert world.cards.trend("reference").range_min == 8
+
+
+def test_cost_lead_and_stay_have_no_range_and_no_points_in_the_trend(board, repo):
+    board.define("reference", BOARD + '[targets.usual]\ncost = { side = "high" }\n')
+    history(board, repo, fast=3)
+    t = tracked_of(board, "cost")
+    assert t.range is None and t.points == []
+
+
+def test_without_a_tracked_figure_the_trend_is_what_it_was(board, repo):
+    for i, lines in enumerate((49000, 49400)):
+        c = card(board)
+        measured_at(board, repo, c, f"2026-11-0{i + 1}T08:00:00Z", report(lines))
+        finish(board, c, f"2026-11-0{i + 1}T12:00:00Z")
+    t = board.cards.trend("reference")
+    assert t.usual == [] and [p.values["complexity.python"] for p in t.points] == [49000, 49400]
+    assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual", "range_min"}

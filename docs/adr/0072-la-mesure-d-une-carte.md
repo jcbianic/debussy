@@ -111,7 +111,24 @@ appli web, ses tests par `npm test`) n'avait que les lignes et la concentration,
 - Chaque métrique a un **chiffre de tête**, ce que la carte change, calculé une fois par la brique (`measure.heads`). Il se lit d'une
   de quatre façons : une valeur ; `0`, une valeur lue nulle ; « inchangée », un écart nul ; « absente », avec sa cause quand la mesure
   la connaît (suite rapide, rapport illisible, sans référence, aucune ligne de patch). D4 tient.
-- Aucun seuil, aucun ton : D9 ne bouge pas. La plage vient avec la carte 261.
+- Aucun seuil, aucun ton : D9 ne bouge pas. La plage vient avec la carte 261 (amendement plus bas).
+
+## Amendement (carte 261) : la plage habituelle figée
+
+- **D9, précisé : une plage n'est pas un seuil.** La plage habituelle d'un chiffre suivi par le board (ADR 0078, D12) dit ce qui est
+  normal sur ce board ; elle ne juge rien. Aucune transition n'est refusée, aucun ton n'est donné, aucun message ne part au steward : la
+  plage se montre, la tendance la dessine, et seule une décision à part (carte 4 de la carte 256) pourra en lire un écart. Elle ne rend
+  pas `Targets` vrai et le pass n'en lit rien.
+- **La plage est figée dans la ligne `measured`** (`usual` : par chiffre, `[bas, haut, n]`, `null` sous 8 valeurs), comme l'est la
+  référence (D6) : elle dit contre quoi la carte a été mesurée, même si l'histoire a bougé depuis. Seule la plage est figée ; le côté
+  qui inquiète se lit dans le board à la lecture. Une ligne écrite avant n'en a jamais : elle n'est ni réécrite ni recalculée.
+- **L'histoire d'une plage** est choisie par Card : les mesures finales (D8) des cartes du même board finies en succès, **de la même
+  suite** (jamais une suite rapide mêlée à une complète), la carte mesurée exclue ; une ligne sans suite n'entre dans aucune histoire. Le
+  filtre précède la coupe de la fenêtre, pour qu'une suite rare ne soit pas affamée par l'autre. Le chiffre d'une carte est le chiffre de
+  tête (`measure.figures`, au-dessus de `heads`) : une seule définition, à l'écriture comme à la lecture.
+- **D8, étendu : la tendance porte aussi ce que la carte change.** Elle ne porte plus seulement le niveau du dépôt (les points de
+  `QualityPoint`) : elle porte, par chiffre suivi, le chiffre de tête de chaque carte (ticket 2 de la carte 261), sans coût en runs.
+- Les amendements se renvoient : la règle qui calcule la plage est l'ADR 0078, D12.
 
 ## Amendement à l'ADR 0063, D3
 
@@ -123,7 +140,8 @@ aussi notée dans l'ADR 0063.
 ## Les mots
 
 *Measurement* / mesure, *measurement report* / rapport de mesure, *baseline* / référence, *hotspot* / point chaud, *trend* / tendance
-(glossaire). On évite *score*, *grade*, *KPI*, *dette technique* (seules les dettes que le dépôt a déclarées sont comptées).
+(glossaire), *usual range* / plage habituelle (carte 261). On évite *score*, *grade*, *KPI*, *dette technique* (seules les dettes que le dépôt a déclarées
+sont comptées), et pour la plage : *seuil*, *intervalle de confiance*, *anomalie* (une plage est apprise et ne juge pas).
 
 ## Hors périmètre, repoussé
 

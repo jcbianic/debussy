@@ -822,6 +822,15 @@ class MeasureFigure(View):
     value: int | float
 
 
+class UsualRangeView(View):
+    """The usual range of a figure frozen in a measure (ADR 0078, card 261): `low` and `high`, None while the history held fewer than eight
+    values, and `n` the values it was learned from. A range says what is usual and judges nothing."""
+
+    low: float | None = None
+    high: float | None = None
+    n: int = 0
+
+
 class MeasureRow(View):
     """One of the eight metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
     `repo` the repository's own reading; each is None when the measure does not give it (never 0). `structure`'s `card` is what moved against the merge-base, [] when nothing did."""
@@ -833,6 +842,9 @@ class MeasureRow(View):
     head: int | float | None = None  # the headline figure of what the card changed (`measure.heads`); None: absent, never 0
     reads: Literal["value", "zero", "unchanged", "absent"] = "absent"
     why: Literal["", "fast", "unreadable", "baseless", "no_patch"] = ""  # why it is absent, when the measure knows
+    usual: UsualRangeView | None = (
+        None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
+    )
 
 
 class CardMeasure(View):
@@ -868,14 +880,30 @@ class QualityPoint(View):
     values: dict[str, int | float]
 
 
+class UsualPoint(View):
+    """A card's figure on the trend of a tracked figure (card 261): `counted` when it is among the values its band was learned from
+    (its suite, the thirty most recent); false for the other suite, a line with no suite, or one beyond the thirty."""
+
+    card: int
+    at: str
+    value: float
+    counted: bool
+
+
 class UsualView(View):
     """A figure the board tracks (ADR 0078, card 260): its `name` in Card's vocabulary, the `side` that worries and the targets fixed by
-    hand, in the unit of the figure (None: none). Literal like `GapView.measure`: the view takes no type of Cycle."""
+    hand, in the unit of the figure (None: none). Literal like `GapView.measure`: the view takes no type of Cycle. From card 261 it
+    carries its trend: the `suite` the board's last measure was taken by, the `range` now (the one the next measure will freeze, or the
+    fixed target with `n` 0; no low and no high: insufficient history; None for the cost, the lead and the stay, which have no trend
+    here) and its `points`, the oldest first."""
 
     name: Tracked
     side: Literal["high", "low", "both"]
     low: float | None = None
     high: float | None = None
+    suite: Literal["fast", "full", ""] = ""
+    range: UsualRangeView | None = None
+    points: list[UsualPoint] = []
 
 
 class QualityTrend(View):
@@ -890,6 +918,7 @@ class QualityTrend(View):
     hot_share: float = 0.0
     time_median_s: float | None = None
     usual: list[UsualView] = []
+    range_min: int = 8  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
 
 
 class GapView(View):

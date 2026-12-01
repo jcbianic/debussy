@@ -256,7 +256,16 @@ def measure_lines(d: CardDetail) -> list[str]:
     else:
         provenance = f"{suite} \u00b7 {f'against card {m.reference}' if m.reference is not None else 'no reference'}"
     head = f"measure: measured {m.at} \u00b7 {m.commit}{', uncommitted' if m.dirty else ''} \u00b7 {provenance}"
-    return [head, *(f"  {r.metric:<13} {headline(r)}  card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in m.rows)]
+    rows = [f"  {r.metric:<13} {headline(r)}  card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in m.rows]
+    if ranges := [
+        f"{r.metric} {u.low:.1f}\u2013{u.high:.1f} (n {u.n})"
+        if u.low is not None and u.high is not None
+        else f"{r.metric}: insufficient history ({u.n}/8)"
+        for r in m.rows
+        if (u := r.usual)
+    ]:  # the ranges frozen when the line was written; none for a line before them or a board tracking nothing
+        rows.append(f"  {'usual range':<13} " + " \u00b7 ".join(ranges))
+    return [head, *rows]
 
 
 def target_line(d: CardDetail) -> str:
@@ -788,6 +797,28 @@ def clone(
     output(wiring.debussy().cards.clone(board, repository), as_json, lambda t: "\n".join(clone_lines(t)))
 
 
+def tracked_lines(t: QualityTrend) -> list[str]:
+    """One line per figure the board tracks: its suite, its band (the fixed target, or the range the next measure will freeze, or what
+    history is missing) and how many of its points were counted. The cost, the lead and the stay have no trend here."""
+
+    lines = []
+    for u in t.usual:
+        head = f"{u.name} ({u.side})"
+        if u.range is None:
+            lines.append(f"{head} \u00b7 no trend here")
+            continue
+        r, counted = u.range, sum(p.counted for p in u.points)
+        if r.low is None and r.high is None:
+            band = f"insufficient history ({r.n}/{t.range_min})"
+        elif r.n == 0:  # a fixed target, no history behind it
+            band = f"target {'-' if r.low is None else f'{r.low:g}'}\u2013{'-' if r.high is None else f'{r.high:g}'}"
+        else:
+            band = f"{r.low:.1f}\u2013{r.high:.1f} (n {r.n})"
+        suite = [f"{u.suite} suite"] if u.suite else []
+        lines.append(" \u00b7 ".join([head, *suite, band, f"{len(u.points)} points, {counted} counted"]))
+    return lines
+
+
 @app.command()
 @guarded
 def trend(board: Board = "", as_json: Json = False) -> None:
@@ -803,6 +834,7 @@ def trend(board: Board = "", as_json: Json = False) -> None:
             [
                 *rows,
                 f"-- {len(t.points)} point(s) on {t.board}",
+                *tracked_lines(t),
                 *([f"hot spots ({t.hot_share:.0%} of the weight)", *spots] if t.hot else []),
                 f"debussy test   {median} (median, 7 d)",
             ]

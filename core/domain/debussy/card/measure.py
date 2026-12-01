@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
+from debussy.cycle import UsualRange
 from debussy.git import Tree
 
 KINDS = ("source", "test")
@@ -103,6 +104,9 @@ class Measure:
     hot_share: float = 0.0  # their share of the weight of every file the window touched
     suite: Suite | Literal[""] = ""  # the suite it was taken by (card 259); "": a line written before it was kept, not recorded
     reference: int | None = None  # the card it was compared with (the first of the window); None: none, or not recorded
+    usual: Mapping[str, UsualRange] = field(
+        default_factory=dict
+    )  # the usual range of each tracked figure when it was taken (card 261); none: no range
 
 
 def _is_test(path: str) -> bool:
@@ -185,6 +189,7 @@ def measure(
     *,
     suite: Suite = "full",
     reference: int | None = None,
+    usual: Mapping[str, UsualRange] | None = None,
 ) -> Measure:
     """`window`: the final measures of the cards of the board that ended in success, the last one first (the reference is the first,
     `reference` the number of its card). `suite` is the one the measure is taken by."""
@@ -218,6 +223,7 @@ def measure(
         share,
         suite,
         reference,
+        dict(usual or {}),
     )
 
 
@@ -276,6 +282,12 @@ def heads(m: Measure) -> dict[Metric, Head]:
         "debts": _gap(m, "debts", ("lists", "escapes")),
         "structure": _head(sum(1 for v in moved if v), "unchanged") if moved else _absent("unreadable" if m.unreadable else ""),
     }
+
+
+def figures(m: Measure) -> dict[str, float]:
+    """The figure of each metric a measure gives, by name: its headline, and none for a metric it does not give. The one definition of a
+    card's figure, at the writing of a range and at its reading (ADR 0072, card 261)."""
+    return {k: h.value for k, h in heads(m).items() if h.value is not None}
 
 
 def said(m: Measure) -> str:

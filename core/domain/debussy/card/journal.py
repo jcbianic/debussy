@@ -107,6 +107,9 @@ from debussy.card.views import (
     QualityHot,
     QualityPoint,
     QualityTrend,
+    UsualPoint,
+    UsualRangeView,
+    UsualView,
     VersionView,
     Visit,
     WaitingLine,
@@ -121,6 +124,8 @@ from debussy.cycle import (
     Facts,
     Line,
     StageShape,
+    Usual,
+    UsualRange,
     WaitingView,
     Works,
     fold,
@@ -431,6 +436,8 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data |= {"deltas": json.dumps(m.deltas, separators=(",", ":"), sort_keys=True), "hot": json.dumps(m.hot, separators=(",", ":"))}
     data["hot_share"] = str(m.hot_share)
     data |= {"suite": m.suite, "reference": str(m.reference) if m.reference is not None else ""}
+    if m.usual:  # the ranges at that moment, frozen; a line written before them has no key
+        data["usual"] = json.dumps({k: [r.low, r.high, r.n] for k, r in m.usual.items()}, separators=(",", ":"), sort_keys=True)
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
 
@@ -454,6 +461,7 @@ def measurement(e: Entry) -> ms.Measure:
         float(x.get("hot_share", "0")),
         "fast" if x.get("suite") == "fast" else "full" if x.get("suite") == "full" else "",  # before card 259: no suite, "" (not recorded)
         int(x["reference"]) if x.get("reference") else None,
+        {k: UsualRange(low, high, n) for k, (low, high, n) in json.loads(x.get("usual", "{}")).items()},  # none before card 261
     )
 
 
@@ -492,6 +500,9 @@ def measure_rows(m: ms.Measure) -> list[MeasureRow]:
             row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
     for metric, head in ms.heads(m).items():
         rows[metric].head, rows[metric].reads, rows[metric].why = head.value, head.reads, head.why
+    for name, r in m.usual.items():
+        if name in rows:
+            rows[name].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
     return list(rows.values())
 
 
@@ -524,6 +535,36 @@ def quality(board: str, ended: Sequence[tuple[CardEntry, Entry]], durations: Seq
     return QualityTrend(
         board=board, points=points, hot=hot, hot_share=share, time_median_s=round(median(durations), 1) if durations else None
     )
+
+
+def tracked(
+    u: Usual,
+    suite: Literal["fast", "full", ""],
+    learned: UsualRange | None,
+    ended: Sequence[tuple[CardEntry, Entry]],
+    same: Sequence[tuple[CardEntry, Entry]],
+) -> UsualView:
+    """A figure the board tracks, with its trend (card 261): its band now (the `learned` range of the next measure, or the fixed target,
+    with no history behind it) and its points, the oldest end first, counted when among the thirty most recent of `same`, the
+    measures of the board's suite, that gave the figure. The cost, the lead and the stay have neither band nor points here."""
+    named = UsualView(name=u.name, side=u.side, low=u.low, high=u.high, suite=suite)  # type: ignore[arg-type]
+    if u.name not in ms.METRICS:
+        return named
+    gave = [c.id for c, line in same if u.name in ms.figures(measurement(line))]  # the most recent first
+    fixed = u.low is not None or u.high is not None
+    counted = set(
+        gave if fixed else gave[: learned.n] if learned else ()
+    )  # a fixed target counts its suite whole; a learned band, what it was drawn from
+    points = [
+        UsualPoint(card=c.id, at=c.state_at, value=figs[u.name], counted=c.id in counted)
+        for c, line in sorted(ended, key=lambda x: (x[0].state_at, x[0].id))
+        if u.name in (figs := ms.figures(measurement(line)))
+    ]
+    if u.low is not None or u.high is not None:
+        band = UsualRangeView(low=u.low, high=u.high, n=0)
+    else:
+        band = UsualRangeView(low=learned.low, high=learned.high, n=learned.n) if learned else UsualRangeView()
+    return named.model_copy(update={"range": band, "points": points})
 
 
 def _repo_values(m: ms.Measure) -> dict[str, int | float]:
