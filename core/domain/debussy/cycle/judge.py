@@ -15,6 +15,8 @@ from debussy.cycle.model import (
     OFF,
     OTHERS,
     CardType,
+    Child,
+    ChildrenDecided,
     ChildrenEnded,
     Condition,
     Decided,
@@ -29,6 +31,7 @@ from debussy.cycle.model import (
     Waiting,
     Wanted,
     brief,
+    green,
     holds,
     lacking,
     may_write,
@@ -164,6 +167,8 @@ class Cycle:
                 return "les artefacts que le Directeur en a demandés"
             case ChildrenEnded():
                 return "toutes ses sous-cartes terminées"
+            case ChildrenDecided(decision=x):
+                return f"toutes ses sous-cartes avec une décision verte « {self._label(x)} »"
             case Tested():
                 return "des tests verts, mesurés depuis son entrée dans l'état"
 
@@ -175,7 +180,24 @@ class Cycle:
         if isinstance(c, ChildrenEnded):
             at_work = ", ".join(str(n) for n in f._children_at_work)
             return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
+        if isinstance(c, ChildrenDecided):
+            lacks = ", ".join(str(n) for n in f._children_undecided(c.decision))
+            return f"que toutes ses sous-cartes aient une décision verte « {self._label(c.decision)} » : {lacks} {'ne l' + chr(39) + 'ont pas' if ',' in lacks else 'ne l' + chr(39) + 'a pas'}"
         return self.describe(c)
+
+    def _label(self, decision: str) -> str:
+        """The label of a decision, by its id, in the first type that declares it."""
+        dx = next((y for t in self.types if (y := t.decision(decision))), None)
+        return dx.label if dx else decision
+
+    def children(self, kids: Sequence[tuple[int, Facts]]) -> tuple[Child, ...]:
+        """The sub-cards as their parent's board reads them, from each one's number and facts: its outcome, and the decisions its type
+        declares that are not green and fresh. A type the board no longer declares declares none (the sub-card counts as framed)."""
+        out = []
+        for n, f in kids:
+            t = self.type(f.type)
+            out.append(Child(n, self.outcome(f.state), tuple(x.id for x in t.decisions if not green(x, f)) if t else ()))
+        return tuple(out)
 
     def _briefs(self, t: CardType, c: Condition, f: Facts, to: str) -> list[str]:
         """What the artifact types a failed condition asks must hold, a line each (`brief`), for those that have a description."""
@@ -253,6 +275,9 @@ class Cycle:
             case ChildrenEnded():
                 at_work = ", ".join(str(n) for n in f._children_at_work)
                 return Hold("children", f"sous-cartes en cours : {at_work}")
+            case ChildrenDecided(decision=x):
+                lacks = ", ".join(str(n) for n in f._children_undecided(x))
+                return Hold("children", f"sous-cartes sans « {self._label(x)} » vert : {lacks}")
             case Decided(decision=name) if (x := t.decision(name)) is not None:
                 if self._taken(t, name, f):
                     last = f.decisions[name][0]

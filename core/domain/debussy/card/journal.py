@@ -113,6 +113,7 @@ from debussy.card.views import (
 )
 from debussy.cycle import (
     ArtifactTypeView,
+    Child,
     ColumnView,
     Cycles,
     DecisionShape,
@@ -634,7 +635,7 @@ def review_message(branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) 
 
 
 def facts(
-    state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[tuple[int, str], ...] = ()
+    state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[Child, ...] = ()
 ) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it

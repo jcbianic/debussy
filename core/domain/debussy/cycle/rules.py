@@ -324,6 +324,10 @@ class CycleRules:
         """How a card at `state` has finished: "success", "failure", or "" (in progress) (`judge.Cycle.outcome`)."""
         return self._cycle.outcome(state)
 
+    def children(self, kids: Sequence[tuple[int, d.Facts]]) -> tuple[d.Child, ...]:
+        """The sub-cards as their parent's board reads them, from each one's number and facts (`judge.Cycle.children`)."""
+        return self._cycle.children(kids)
+
     def post(self, type: str = "") -> str:
         """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""
         return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))

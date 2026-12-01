@@ -3,7 +3,8 @@ its parent's number from its birth. Through the interface, on an in-memory ledge
 
 import pytest
 
-from debussy.card import SCHEMA_V17, Change, NewCard, Split, SubCard
+from conftest import seen_of
+from debussy.card import SCHEMA_V17, Change, Decide, NewCard, Split, SubCard
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -664,3 +665,135 @@ def test_a_retyped_mother_is_told_when_its_last_sub_card_ends_and_enters_deliver
     assert len(woke(mothers)) == 1
     mothers.cards.set("1", Change.to_state("go"))
     assert mothers.cards.set("1", Change.to_state("delivered")).state == "delivered"
+
+
+# ---------------------------------------------------------------------------------- { children = { decision } } (card 274)
+
+ONGOING = """
+[board]
+name = "En cours"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[types]]
+id = "large"
+label = "Large"
+handler = "card-handler"
+states = ["framing", "go", "ongoing", "done"]
+from = { done = ["ongoing"] }
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "go"
+from = ["framing"]
+when = { decision = "framing" }
+
+[[states]]
+id = "ongoing"
+from = ["go"]
+when = [{ decision = "framing" }, { children = { decision = "framing" } }]
+
+[[states]]
+id = "done"
+end = "success"
+
+[split]
+parent = "large"
+"""
+
+
+@pytest.fixture
+def framed(world, tmp_path):
+    world.define("cut", ONGOING)
+    world.mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
+    world.tmp = tmp_path
+    return world
+
+
+def frame(w, card):
+    """The card's framing deposited and the Director's Go on it."""
+    f = w.tmp / f"framing-{card}.md"
+    f.write_text("cadrage")
+    w.cards.deposit(str(card), "framing", [f], DIRECTOR)
+    w.cards.write(str(card), Decide(decision="framing", option="go", note="", seen=seen_of(w.cards, card)), DIRECTOR)
+
+
+def mother_in_go(w, *titles):
+    w.cards.split("1", pieces(*titles))
+    frame(w, 1)
+    w.cards.set("1", Change.to_state("go"))
+
+
+def test_a_mother_enters_ongoing_only_once_her_go_is_green_and_each_sub_card_is_framed(framed):
+    mother_in_go(framed, "A", "B")
+    frame(framed, 2)
+    err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
+    assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
+    assert err.why == "pour entrer dans ongoing, il faut que toutes ses sous-cartes aient une décision verte « Verdict de cadrage » : 3 ne l'a pas"
+    frame(framed, 3)
+    assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
+
+
+def test_an_archived_sub_card_leaves_the_count(framed):
+    mother_in_go(framed, "A", "B")
+    frame(framed, 2)
+    framed.cards.set("3", Change.archived())
+    assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
+
+
+def test_a_go_on_a_mother_does_not_tell_her_that_the_gate_of_her_sub_cards_opened(framed):
+    framed.cards.split("1", pieces("A", "B"))
+    f = framed.tmp / "m.md"
+    f.write_text("cadrage")
+    framed.cards.deposit("1", "framing", [f], DIRECTOR)
+    framed.cards.write("1", Decide(decision="framing", option="go", note="", seen=seen_of(framed.cards, 1)), DIRECTOR)
+    told = [b for b in bodies(framed, "card-1") if b.startswith("Décision")]
+    assert told and all("ongoing" not in b for b in told)
+
+
+def test_the_board_page_reads_the_journals_of_the_sub_cards_at_once(framed, monkeypatch):
+    from debussy.journal import Journal
+
+    calls = []
+    real = Journal.of_each
+
+    def spy(self, owners, kinds=None, actor=None):
+        calls.append(list(owners))
+        return real(self, owners, kinds, actor)
+
+    monkeypatch.setattr(Journal, "of_each", spy)
+
+    def reads(kids):
+        calls.clear()
+        framed.cards.on_board("cut")
+        return len([o for o in calls if any(k in o for k in kids)]), len(calls)
+
+    framed.cards.split("1", pieces("A", "B"))
+    few = reads(["card:2", "card:3"])
+    framed.cards.create(NewCard(title="Autre", board="cut"))
+    made = framed.cards.split("4", pieces(*[f"S{i}" for i in range(20)]))
+    for k in made:
+        frame(framed, k.id)
+    many = reads([f"card:{k.id}" for k in made])
+    assert few[0] >= 1 and many == (few[0], few[1])

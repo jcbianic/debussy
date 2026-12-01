@@ -246,7 +246,8 @@ the last deposit of each artifact it is on (in the journal's order). A decision 
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
 conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
-state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. `{ tested = true }` holds when the card's tree was measured clean (`debussy test`, every step passed) after the card entered its state (card 187, T4); nothing else is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+state, whatever its outcome (ADR 0069, D7), and when the card has none. `{ children = { decision = "<id>" } }` holds when each of them either is at an end state or has that
+decision green and fresh, so `ended` implies it (card 274); no other value is read. `{ tested = true }` holds when the card's tree was measured clean (`debussy test`, every step passed) after the card entered its state (card 187, T4); nothing else is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
@@ -320,6 +321,7 @@ from debussy.cycle import (
     Activity,
     ActivityWord,
     CardType,
+    ChildrenDecided,
     ChildrenEnded,
     Column,
     Condition,
@@ -1147,16 +1149,24 @@ class _Reader:
             raise self.bad(
                 at,
                 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
-                " ou { tested = true }",
+                ' ou { children = { decision = "<id>" } } ou { tested = true }',
             )
         if "tested" in c:
             if c["tested"] is not True:
                 raise self.bad(f"{at}.tested", "true : des tests verts, mesurés depuis l'entrée dans l'état")
             return Tested()
         if "children" in c:
-            if c["children"] != "ended":
-                raise self.bad(f"{at}.children", '"ended" : toutes les sous-cartes de la carte sont à un état de fin')
-            return ChildrenEnded()
+            kids = c["children"]
+            if kids == "ended":
+                return ChildrenEnded()
+            if isinstance(kids, dict) and set(kids) == {"decision"}:
+                what = "une décision d'un type de carte ([[types.decisions]])"
+                return ChildrenDecided(self.ref(kids["decision"], f"{at}.children.decision", self.decision_ids, what))
+            raise self.bad(
+                f"{at}.children",
+                '"ended" (toutes les sous-cartes de la carte sont à un état de fin) ou { decision = "<id>" } '
+                "(chacune a cette décision verte, ou est à un état de fin)",
+            )
         if "demanded" in c:
             if c["demanded"] is not True:
                 raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")

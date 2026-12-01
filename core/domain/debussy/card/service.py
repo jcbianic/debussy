@@ -225,6 +225,7 @@ from debussy.cycle import (
     DIRECTOR_ONLY,
     DIRECTOR_WORDS,
     ArtifactTypeView,
+    Child,
     Cycles,
     DecisionView,
     Facts,
@@ -553,8 +554,7 @@ class Cards:
         if c.state == change.to:
             return None
         if c.board:
-            kids = self._store.sub_states([c.id]).get(c.id, [])
-            self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), change.to)
+            self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id)), change.to)
         at = self._clock()
         self._store.set_state(c.id, change.to, at)
 
@@ -1604,11 +1604,11 @@ class Cards:
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
-            kids = self._store.sub_states([c.id]).get(c.id, [])
+            facts = self._facts(c, journal, held)
         reach = self._reach(c.id)
         below = [s for depth, _, mine in reach.assigned if depth for s in mine]  # in no session's tree
         handler = reach.own.current()  # the agent it owns, of the role its type named at its birth
-        facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
+        cycles = self._cycle_for(c.board) if c.board else None  # read once
         split = self._split_members(c)
         read = self._read_activity(c.board, cycles, [c, *(split[1] if split else [])])  # the one reading of activity, the line whole
         doing = read.activity[c.id]
@@ -2229,7 +2229,7 @@ class Cards:
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *rules.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
-            kids = self._store.sub_states(c.id for c in cards)
+            family = self._families(cards, rules, weighed)
             told = self._store.told("watch", (c.id for c in cards))
             staged = self._store.told("stage", (c.id for c in cards))
             missed = self._missed(cards, cycles)
@@ -2240,7 +2240,7 @@ class Cards:
                 everyone = population if population is not None else self._store.listed(board=board, outside=ends)
                 line |= {c.id: c for c in everyone if c.id not in line}
             aside = self._store.paused([*line, *(c.id for c in cards)])
-        facts = {c.id: self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], kids.get(c.id, ()), rules) for c in cards}
+        facts = {c.id: self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family.get(c.id, ()), rules) for c in cards}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
         asked = {c.id: rules.cards.waiting(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
         reach = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the sessions given by hand, its assignments', its delegations'
@@ -3689,19 +3689,44 @@ class Cards:
         awaited = cycles.cards.awaited
         return j.awaits(journal, held, c.type, lambda f: tuple(x.label for x in awaited(f)))
 
+    def _families(
+        self,
+        cards: Iterable[CardEntry],
+        cycles: Cycles | None = None,
+        known: Mapping[str, Sequence[Entry]] | None = None,
+    ) -> dict[int, tuple[Child, ...]]:
+        """The sub-cards not archived of each of `cards` as its board reads them (`Cycle.children`), in one place: a read of the
+        sub-cards' states, then one read of the journals (artifacts and decisions) of those still at work, an end state needing only
+        its state. `cycles`: the one cycle of the board, when the caller holds it; `known`: journals already read, by owner. A card with
+        none is left out."""
+        mine = [c for c in cards if c.board]
+        sub = self._store.sub_states(c.id for c in mine)
+        read = {c.id: cycles or self._cycle_for(c.board) for c in mine if c.id in sub}
+        work = {d.owner(n): n for c in mine if c.id in sub for n, state, _ in sub[c.id] if not read[c.id].cards.outcome(state)}
+        lines = {o: v for o, v in (known or {}).items() if o in work}
+        lines |= self._journals.of_each([o for o in work if o not in lines], ("artifact", "decision"))
+        found: dict[int, tuple[Child, ...]] = {}
+        for c in mine:
+            if c.id in sub:
+                found[c.id] = read[c.id].cards.children(
+                    [(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]]
+                )
+        return found
+
     def _facts(
         self,
         c: CardEntry,
         journal: Iterable[Entry],
         held: Mapping[int, Artifact],
-        kids: Sequence[tuple[int, str]] = (),
+        family: Sequence[Child] | None = None,
         cycles: Cycles | None = None,
     ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
-        hold: `held`), and its sub-cards not archived (`kids`: each with its state, read by the caller) each with its outcome."""
-        outcome = (cycles or self._cycle_for(c.board)).cards.outcome if kids and c.board else None
-        children = tuple((n, outcome(state)) for n, state in kids) if outcome else ()
-        return j.facts(c.state, journal, held, c.type, children)
+        hold: `held`), and its sub-cards not archived as the board reads them (`family`: read by the caller who holds them already; else
+        read here, `_families`, the one place that reads them)."""
+        if family is None:
+            family = self._families([c], cycles).get(c.id, ())
+        return j.facts(c.state, journal, held, c.type, tuple(family))
 
     def _words(self, cards: Iterable[CardEntry], known: Mapping[str, Cycles] | None = None) -> dict[tuple[str, str], Words]:
         """What each board of these cards and each of their types declare now, by (board, type): the board's states, the type's types of
