@@ -149,6 +149,15 @@ class Sized:
     def decide(self, decision, option):
         self.world.cards.write(self.c, Decide(seen=seen_of(self.world.cards, self.c), decision=decision, option=option), DIRECTOR)
 
+    def decide_on(self, card, decision, option):
+        self.world.cards.write(card, Decide(seen=seen_of(self.world.cards, card), decision=decision, option=option), DIRECTOR)
+
+    def frame_all(self, *cards):
+        for n in cards:
+            if self.world.cards.get(str(n)).card.type == "m":
+                self.deposit("framing", str(n))
+                self.decide_on(str(n), "framing", "go")
+
     def awaited(self):
         return [x.id for x in self.world.cards.get(self.c).awaited]
 
@@ -211,6 +220,8 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     s = Sized(world, tmp_path, "l")
     s.refused("build")  # not on its path
     first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="s"), SubCard(title="Deux", type="m")])))
+    s.frame_all(first, second)
+    assert s.move("ongoing") == "ongoing"
     s.refused("validation")  # both sub-cards work
     s.move("closed", str(first))
     s.refused("validation")  # one still works
@@ -218,6 +229,17 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     assert s.move("validation") == "validation"
     s.refused("build")
     assert s.move("delivered") == "delivered"
+
+
+def test_a_large_card_goes_on_once_its_sub_cards_are_framed(world, tmp_path):
+    from debussy.card import Split, SubCard
+
+    s = Sized(world, tmp_path, "l")
+    first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="m"), SubCard(title="Deux", type="s")])))
+    s.refused("ongoing")  # the medium one is not framed
+    s.deposit("framing", str(first))
+    s.decide_on(str(first), "framing", "go")
+    assert s.move("ongoing") == "ongoing"  # a small one has no framing verdict: it counts
 
 
 META = EXAMPLES / "meta.toml"  # the example of a board whose cards keep their references under « Liens »

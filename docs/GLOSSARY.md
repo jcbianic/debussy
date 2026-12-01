@@ -557,7 +557,7 @@ _Avoid_: Permission, scope, sandbox
 **Parent card**:
 A card **split** into 2 to 20 **sub-cards** on its board, in one act: the sub-cards name it, and its board says what it does once they
 have ended (ADR 0069). It may declare a branch its sub-cards take as their default base, and it and its sub-cards may `tell` each other,
-never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
+never sisters (ADR 0109). Its board may make a state wait for its sub-cards to end, or to be *framed* (a decision green on each of them, card 274). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
 
 **Recap**:
