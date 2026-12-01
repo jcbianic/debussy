@@ -95,7 +95,11 @@ def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_departm
 
 def test_check_refuses_a_state_recruit_unknown_to_the_instance_naming_the_state_and_the_agent(world, tmp_path, cli):
     f = tmp_path / "b.toml"
-    f.write_text(LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["inconnu"]', 1).replace("[[states]]\n", '[[states]]\nrecruits = ["inconnu"]\n', 1))
+    f.write_text(
+        LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["inconnu"]', 1).replace(
+            "[[states]]\n", '[[states]]\nrecruits = ["inconnu"]\n', 1
+        )
+    )
     r = cli("board", "check", "--file", str(f))
     assert r.exit_code == 2 and "inconnu" in r.output and "states[0].recruits" in r.output and "état" in r.output
 
