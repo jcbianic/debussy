@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>Debussy · Page not found</title>
+<link rel="icon" href="{{FAVICON}}">
+<style>
+{{CSS}}
+/* The 404: served at any depth under the site, so its one link is absolute ({{BASE_PATH}}). */
+.lost { display: grid; min-height: 100svh; place-items: center; }
+.lost__in { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; padding-block: 64px; }
+.lost h1 { font-size: clamp(1.55rem, .8rem + 2.7vw, 3.3rem); line-height: 1.12; text-transform: uppercase; }
+.lost p { max-width: 48ch; color: var(--ink2); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+{{ICONS}}
+</defs></svg>
+<main class="lost">
+  <div class="wrap lost__in">
+    <a href="{{BASE_PATH}}" aria-label="Debussy"><svg class="lockup" viewBox="0 0 349.83 103.3" aria-hidden="true"><use href="#i-lockup"/></svg></a>
+    <h1 data-fr="Page introuvable.">Page not found.</h1>
+    <p data-fr="Cette adresse ne mène nulle part sur le site de Debussy.">This address leads nowhere on Debussy’s site.</p>
+    <a class="btn btn--primary" href="{{BASE_PATH}}" data-fr="Retour à l’accueil">Back to the home page</a>
+  </div>
+</main>
+<script>
+(() => {
+  // The home page's choice of language, else the browser's.
+  let l = null; try { l = localStorage.getItem("debussy-lang"); } catch {}
+  l ||= (navigator.languages || [navigator.language]).some((x) => /^fr\b/i.test(x || "")) ? "fr" : "en";
+  if (l !== "fr") return;
+  document.documentElement.lang = "fr";
+  document.title = "Debussy · Page introuvable";
+  document.querySelectorAll("[data-fr]").forEach((n) => { n.textContent = n.dataset.fr; });
+})();
+</script>
+</body>
+</html>

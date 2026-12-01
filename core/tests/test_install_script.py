@@ -60,7 +60,7 @@ def test_it_installs_the_version_asked_and_touches_no_login_when_git_reads_the_r
 def test_a_repository_git_cannot_read_gets_the_github_login_and_is_read_again(tmp_path: Path) -> None:
     r = run(tmp_path, stubs(tmp_path, logged_in=True), DEBUSSY_REPO=str(tmp_path / "nowhere"))
     assert (tmp_path / "gh.args").read_text().splitlines() == ["auth status", "auth setup-git"]
-    assert r.returncode == 1 and "does it have read access?" in r.stderr  # read again, and still out of reach
+    assert r.returncode == 1 and "even with this GitHub login" in r.stderr  # read again, and still out of reach
     assert not (tmp_path / "uv.args").exists()
 
 

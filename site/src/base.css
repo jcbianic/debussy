@@ -1,0 +1,145 @@
+
+/* JetBrains Mono, latin subset, variable (100–800), OFL. Embedded: the page makes no request. */
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
+  src: url(data:font/woff2;base64,{{FONT}}) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ============================================================
+   Skin « Lanterne 8 bits » (jcbianic/debussy-templates, pulled by the
+   console): palette indigo and gold at night, cream paper by day;
+   style on the base « estampe »: square corners, 1 px stroke, a hard
+   shadow offset by 4 px, an 8 px grid, JetBrains Mono everywhere,
+   titles in capitals, weight 700.
+   Gold (accent) = the page's actions. Lilac (human) = what waits
+   for the Director, nothing else. Red (bad) = errors.
+   ============================================================ */
+:root {
+  --ground: #0e1230; --surface: #1a2150; --raised: #222a57; --sunk: #05071b; --docked: #222a57;
+  --ink: #f4ecd6; --ink2: #b8c0e8; --ink3: #9199c0;
+  --line: #353d65; --line2: #5a627e;
+  --accent: #ffc96b; --on-accent: #1a2150;
+  --human: #c9a2ff; --human-bg: #33285e; --human-on: #1a1040;
+  --ok: #5fd3a8; --bad: #ff6b6b; --teal: #6fd8d0;
+  --cast: rgb(0 0 0 / .5);
+  --texture: color-mix(in srgb, var(--ink) 5%, transparent);
+  --font: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --hard: 4px 4px 0 0 var(--cast);
+  --wrap: 1160px;
+  --gutter: clamp(20px, 5vw, 48px);
+  --section: clamp(72px, 10vw, 120px);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #f4ecd6; --surface: #fbf6e9; --raised: #fdfbf4; --sunk: #eee6d2; --docked: #fdfbf4;
+    --ink: #1a1c3a; --ink2: #3d4270; --ink3: #5d6285;
+    --line: #d8d0bc; --line2: #a9a590;
+    --accent: #2a3470; --on-accent: #fbf6e9;
+    --human: #7b3fa6; --human-bg: #eadcf3; --human-on: #fbf6e9;
+    --ok: #1d6b50; --bad: #b0262a; --teal: #12666a;
+    --cast: rgb(26 28 58 / .35);
+    color-scheme: light;
+  }
+}
+
+/* ============ Ground ============ */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); font: 400 16px/1.65 var(--font);
+  background:
+    linear-gradient(var(--texture) 1px, transparent 1px) 0 0 / 8px 8px,
+    linear-gradient(90deg, var(--texture) 1px, transparent 1px) 0 0 / 8px 8px,
+    var(--ground);
+  background-attachment: fixed;
+  font-feature-settings: "tnum" 1, "zero" 0; -webkit-font-smoothing: antialiased;
+}
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); }
+* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+svg { display: block; max-width: 100%; }
+.px { width: 18px; height: 18px; flex: none; shape-rendering: crispEdges; }
+h1, h2, h3 { margin: 0; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+code { padding: 0 5px; border: 1px solid var(--line); background: var(--sunk); font: inherit; font-size: .92em; }
+.wrap { width: 100%; max-width: calc(var(--wrap) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.label { color: var(--ink3); font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; padding: 10px 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; }
+.skip:focus { top: 12px; }
+
+/* ============ Buttons: square keys that press in ============ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 48px; padding: 0 20px; border: 1px solid var(--line2);
+  font: 700 15px/1.2 var(--font); text-decoration: none; cursor: pointer; text-align: center;
+  transition: transform .12s, box-shadow .12s, background-color .15s, border-color .15s;
+}
+.btn--primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--hard); }
+.btn--primary:hover { background: color-mix(in srgb, var(--accent) 88%, white); }
+.btn--primary:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 0 var(--cast); }
+.btn--ghost { background: var(--surface); color: var(--ink); }
+.btn--ghost:hover { border-color: var(--ink2); }
+.btn--small { min-height: 38px; padding: 0 14px; font-size: 13.5px; box-shadow: 3px 3px 0 0 var(--cast); }
+.btn[disabled] { opacity: .7; cursor: progress; transform: none; }
+
+/* ============ Header ============ */
+.top { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--ground); }
+.top__bar { display: flex; align-items: center; gap: 24px; height: 64px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: .02em; text-decoration: none; }
+/* The v6a lockup: the sign takes the accent, the word the ink (brand/logo/README.md). 32 px is its advised minimum. */
+.lockup { display: block; height: 32px; width: auto; aspect-ratio: 349.83 / 103.3; color: var(--ink); }
+.top .lockup { height: 36px; }
+.top__gh { margin-left: -4px; color: var(--ink2); font-size: 13.5px; font-weight: 700; letter-spacing: .02em; text-underline-offset: 4px; }
+.top__gh:hover { color: var(--ink); }
+.nav { display: flex; gap: 22px; margin-left: auto; }
+.nav a { color: var(--ink2); font-size: 13.5px; text-decoration: none; }
+.nav a:hover { color: var(--ink); text-decoration: underline; }
+.lang { display: inline-flex; border: 1px solid var(--line2); }
+.lang button { min-width: 40px; min-height: 34px; padding: 0 8px; border: 0; background: transparent; color: var(--ink3); font: 700 12.5px/1 var(--font); letter-spacing: .08em; cursor: pointer; }
+.lang button + button { border-left: 1px solid var(--line2); }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+.lang button:not([aria-pressed="true"]):hover { color: var(--ink); }
+@media (width <= 1020px) { .nav { display: none; } .lang { margin-left: auto; } }
+@media (width <= 640px) { .top .btn, .top__gh { display: none; } }
+
+/* Mobile: the call to action docks at the thumb once the hero's has scrolled away. */
+.dock { display: none; }
+@media (width <= 640px) {
+  .dock {
+    display: block; position: fixed; inset: auto 0 0; z-index: 30; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line2); background: var(--docked);
+    transform: translateY(110%); transition: transform .35s var(--ease-out);
+  }
+  .dock[data-show] { transform: none; }
+  .dock .btn { width: 100%; }
+}
+
+
+/* ============ Sections ============ */
+.section { padding-block: var(--section); border-top: 1px solid var(--line); }
+.section h2 { font-size: clamp(1.35rem, 1rem + 1.3vw, 2rem); line-height: 1.2; max-width: 26ch; }
+.section__lede { margin-top: 18px; max-width: 60ch; color: var(--ink2); }
+
+
+
+/* Split: the heading on the left, what it covers on the right. */
+.split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px 24px; }
+.split > header { grid-column: 1 / span 4; }
+.split__body { grid-column: 5 / span 8; min-width: 0; }
+@media (width <= 900px) { .split > header, .split__body { grid-column: 1 / -1; } }
+
+/* Footer */
+.foot { padding-block: 40px 56px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 13px; }
+.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
+.foot p { max-width: 64ch; }
+@media (width <= 640px) { .foot { padding-bottom: 110px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
