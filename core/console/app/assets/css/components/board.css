@@ -498,7 +498,7 @@ span.board-reveal { color: var(--sk-ink3); }
   .board-who__faces { overflow-x: auto; padding: 6px 4px 4px; margin: -6px -4px -4px; }
 }
 
-.board-flow-facts h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.board-flow-facts h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
 .board-flow-facts ul { margin: 0 0 10px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
 .steward-pill__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

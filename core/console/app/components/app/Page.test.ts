@@ -130,6 +130,17 @@ test("with head=line the page is compact and its header a line from the mount, w
   assert.equal(observers.length, 1);
 });
 
+test("with head=card the header stays a card: never compact, no sentinel nor observer, and it does not stick (the CSS says it scrolls away)", async () => {
+  install();
+  const card = await mount(Page, { head: "card" }, slots);
+  assert.equal(card.find(".page")!.hasAttribute("data-compact"), false);
+  assert.equal(card.find(".page")!.getAttribute("data-head"), "card");
+  assert.equal(observers.length, 0);
+  assert.equal(card.find(".page__sentinel"), null);
+  const css = readFileSync(new URL("../../assets/css/components/page.css", import.meta.url), "utf8");
+  assert.match(css, /\.page\[data-head="card"\] \.page-head \{[^}]*position: static/);
+});
+
 // What CSS decides, read from the sheets: a component test cannot lay a page out, but it can hold that the compact header docks to the bar by variables alone.
 const sheet = (name: string) => readFileSync(new URL(`../../assets/css/components/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.[\]()$^*+?|]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
