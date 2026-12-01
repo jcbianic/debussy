@@ -643,6 +643,22 @@ Where a card works, apart from every other: its folder and a work folder for eac
 delegations work too (ADR 0083). French: *chantier*.
 _Avoid_: Workspace, sandbox, worktree
 
+**Clone tree**:
+The shape of a board's clone, read from its refs without a fetch: its trunk, and its local branches each with its commits ahead of and
+behind the trunk, its upstream, its worktree and, later, its card and the sessions alive on it (card 254). Read by `Cards.clone` and
+`debussy card clone`. French: *arbre du clone*.
+_Avoid_: Git graph, branch list, repository map
+
+**Trunk**:
+The default branch of a clone: what `origin/HEAD` points at, else the branch checked out at the clone's root. A branch is measured
+against it. French: *tronc*.
+_Avoid_: Main, master, base (a diff's base is another thing: a card's declared ref)
+
+**At work / At rest**:
+The side of a branch in the clone tree. A branch is at work when it has a worktree (soon also an open card or a session alive), at rest
+otherwise. French: *en travail / au repos*.
+_Avoid_: Active/inactive, stale, dormant
+
 **Recipe**:
 A command a board names once in its file, which an artifact type cites (ADR 0099). French: *recette*.
 _Avoid_: Script, task, preset

@@ -175,7 +175,7 @@ type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.barriers", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream", "debussy.session.vibe_stream",
     "debussy.session.views", "debussy.session.places", "debussy.card.stats", "debussy.board.poste", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.conversation",
-    "debussy.agent.rewording", "debussy.library.model", "debussy.instance.palette", "debussy.instance.style", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model", "debussy.runners.model", "debussy.runners.views"]
+    "debussy.agent.rewording", "debussy.library.model", "debussy.instance.palette", "debussy.instance.style", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.git.topology", "debussy.ids.model", "debussy.runners.model", "debussy.runners.views"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session.vibe", "debussy.session.harnesses", "debussy.session.local", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
@@ -198,7 +198,7 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debussy.board.prompts", "debussy.agent.model", "debussy.agent.identity", "debussy.agent.skills", "debussy.agent.learning", "debussy.agent.views", "debussy.agent.fiche", "debussy.board.model", "debussy.board.definition",
     "debussy.board.grammar", "debussy.board.preview", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
-    "debussy.card.recap", "debussy.card.relations", "debussy.card.prune", "debussy.card.change", "debussy.card.births", "debussy.card.lines", "debussy.card.measure", "debussy.card.boxes", "debussy.card.branches", "debussy.card.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.board",
+    "debussy.card.recap", "debussy.card.relations", "debussy.card.prune", "debussy.card.change", "debussy.card.births", "debussy.card.lines", "debussy.card.measure", "debussy.card.boxes", "debussy.card.branches", "debussy.card.clone", "debussy.card.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.board",
     "debussy.instance.attention", "debussy.instance.extensions", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.course", "debussy.cycle.views", "debussy.cycle.rules", "debussy.worksite.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session.vibe", "debussy.session.harnesses", "debussy.session.local", "debussy.session._supervise", "debussy.session.fake",

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery } from "./boardAddress.ts";
+import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery, boardClonePath } from "./boardAddress.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -48,4 +48,10 @@ test("the page of an end state keeps the state, the search and the agent, and le
 test("the board's page under a filter: the search and the agent it had, none when there is none", () => {
   assert.equal(boardFilterQuery(), "");
   assert.equal(boardFilterQuery(" carte ", "ab12cd"), "?q=carte&agent=ab12cd");
+});
+
+test("the page of a board's clone is under the board, on a repository only when one is asked", () => {
+  assert.equal(boardClonePath("flux"), "/boards/flux/clone");
+  assert.equal(boardClonePath("flux", "api"), "/boards/flux/clone?repository=api");
+  assert.equal(boardClonePath("a b"), "/boards/a%20b/clone");
 });

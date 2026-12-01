@@ -12,6 +12,11 @@
         (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its handler's
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
+    debussy card clone --board B [--repository R] [--json]
+        the shape of the clone of one of the board's repositories (the default one), read from its refs, never fetched: its path, its trunk
+        and its head, when it was last fetched, and its branches by side, at work (a worktree) then at rest, at most 15 drawn, each with its
+        commits ahead of and behind the trunk, its upstream and its last commit, the others counted at the foot of each side; says when the
+        board has no repository, its clone is not there or git does not answer. Exit 1 for a repository the board does not have
     debussy card waiting --board B [--json]
         what waits on a board, what waits for the Director first (asks, awaits, late or not), then what the machine holds, each card with
         its reason, its rank and since when
@@ -136,6 +141,9 @@ from debussy.card import (
     CardSplit,
     CardView,
     Change,
+    CloneBranch,
+    CloneTree,
+    CloneWorktree,
     Comment,
     Commented,
     Comments,
@@ -162,6 +170,7 @@ from debussy.cycle import DIRECTOR_WORDS, GateView
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.text import duration
 from debussy.queue import inside_a_job
+from debussy.session import SessionView
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 from debussy_cli.run import follow
@@ -693,6 +702,71 @@ def stats(board: Board = "", as_json: Json = False) -> None:
         )
 
     output(wiring.debussy().cards.stats(board), as_json, text)
+
+
+def upstream_word(b: CloneBranch) -> str:
+    return "upstream gone" if b.gone else f"{b.unpushed} to push" if b.unpushed else b.upstream or "no upstream"
+
+
+def shown(s: SessionView) -> str:
+    return s.label or s.name
+
+
+def worktree_glyph(w: CloneWorktree | None) -> str:
+    """● and the files modified, ✓ clean, ⚠ a conflict or an operation under way, ⊘ the folder is gone, ? git did not answer there."""
+    if w is None:
+        return ""
+    if w.missing:
+        return "⊘"
+    if not w.answered:
+        return "?"
+    if w.conflict or w.operation:
+        return f"⚠ {w.operation or 'conflict'}"
+    return f"● {w.modified}" if w.modified else "✓"
+
+
+def clone_lines(t: CloneTree) -> list[str]:
+    if t.state == "absent":
+        return [f"board {t.board}: no repository"]
+    where = f"{t.repository} at {t.path}"
+    if t.state == "missing":
+        return [f"clone of {where}: not there"]
+    if t.state == "mute":
+        return [f"clone of {where}: no answer"]
+    fetched = f"fetched {t.fetched_at}" if t.fetched_at else "never fetched"
+    lines = [
+        f"clone  {where}",
+        f"trunk  {t.trunk}  {t.head}  {fetched}" + ("  (the branch of the root: no default branch)" if t.trunk_from == "head" else ""),
+    ]
+    if t.root is not None:
+        lines.append(f"root   {worktree_glyph(t.root)}  {t.root.path}")
+    for side, word, count in (("work", "at work", t.at_work), ("rest", "at rest", t.at_rest)):
+        lines.append(f"{word}  {count}")
+        for b in (x for x in t.branches if x.side == side):
+            lines.append(
+                f"  {'*' if b.current else ' '} {b.name}  ↑{b.ahead} ↓{b.behind}  {upstream_word(b)}  {b.commit} {b.committed_at}  {b.subject}"
+                + (f"  {worktree_glyph(b.state)}" if b.state is not None else "")
+                + (f"  #{b.card} {' '.join(shown(x) for x in b.sessions)}".rstrip() if b.card else "")
+            )
+        if n := sum(x.side == side for x in t.others):
+            lines.append(f"  + {n} others")
+    lines += [f"detached  ⌀ {d.commit}  {d.path}" for d in t.detached]
+    return lines
+
+
+@app.command()
+@guarded
+def clone(
+    board: Board = "",
+    repository: Annotated[
+        str, typer.Option("--repository", help="One of the board's repositories, by id (default: its default one).")
+    ] = "",
+    as_json: Json = False,
+) -> None:
+    """The shape of the clone of a board's repository: its trunk, and its branches at work (a worktree) then at rest, at most 15 drawn and the others counted; read from the refs, never fetched."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+    output(wiring.debussy().cards.clone(board, repository), as_json, lambda t: "\n".join(clone_lines(t)))
 
 
 @app.command()
