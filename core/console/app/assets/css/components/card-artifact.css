@@ -215,6 +215,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
 /* The questions beside the card: the column of them at the left (wide), a row of chips (medium), gone (narrow: the foot says where one is). */
 .card-questions, .card-dag__main { container: card-stepper / inline-size; }
+/* An inline-size container has no content width of its own: the questionnaire that holds it fills the page rather than shrink to nothing. */
+.card-artifact > .card-questionnaire { align-self: stretch; }
 .card-stepper[data-column] { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
 .card-stepper[data-column] > .card-stepper__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 @container card-stepper (max-width: 599px) {
