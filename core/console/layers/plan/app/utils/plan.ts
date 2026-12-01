@@ -39,3 +39,10 @@ export const PLAN_MOTIVES: readonly { id: string; label: MessageKey }[] = [
 
 /** The reason the plan keeps: the motive said in the reader's words, then what they added. */
 export const planReason = (motive: string, note: string): string => (note.trim() ? `${motive} : ${note.trim()}` : motive);
+
+const TRIAGE_WORDS: Record<string, MessageKey> = { raw: tk("plan.intake.raw"), unclear: tk("plan.intake.unclear"), ready: tk("plan.intake.ready") };
+/** The word of an intake's sorting; the state itself when the plan has one this console does not know. */
+export const planTriageWord = (triage: string): MessageKey | null => TRIAGE_WORDS[triage] ?? null;
+
+/** The motive picked to drop an intake, and what was added to it. */
+export interface PlanMotive { id: string; note: string }

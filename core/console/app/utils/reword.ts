@@ -8,7 +8,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 export const COMPOSER_SURFACES = [
   "card-handler", "card-author", "board-steward", "agent-talk", "session-message", "steward", "instance-steward", "card-journal",
   "card-agent", "agent-document", "card-brief", "card-type", "board-brief", "session-first", "decision-note", "reply", "answers",
-  "dag-box", "review-line", "file-line", "capture",
+  "dag-box", "review-line", "file-line", "capture", "plan-brief",
 ] as const;
 export type ComposerSurface = (typeof COMPOSER_SURFACES)[number];
 

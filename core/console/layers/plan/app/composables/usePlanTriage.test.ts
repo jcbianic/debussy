@@ -122,3 +122,22 @@ test("a refusal of the gateway is told, and nothing is undone", async () => {
   assert.equal(gateway.to("POST /api/plan/changes").length, 1);
   await unmount();
 });
+
+test("a plan whose intakes are all sorted, here, is not a first use", async () => {
+  serve([idea(1, "A")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.equal(result.first.value, false);
+  await result.clarify();
+  assert.equal(result.intakes.value.length, 0);
+  assert.equal(result.first.value, false);   // decided here: it is « all sorted »
+  await unmount();
+});
+
+test("an empty plan where nothing was decided is a first use", async () => {
+  serve([]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.equal(result.first.value, true);
+  await unmount();
+});

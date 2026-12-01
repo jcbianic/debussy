@@ -1,7 +1,7 @@
 // The sorting of the intakes still raw: the one in front (j, k), the form that ranks it (board, type, brief), the decisions (rank, make
 // precise, merge, drop, each read again at once) and the undo of the last (z, or the toast's button). Its state is kept by name, so that
 // the page (which binds the keys) and the region (which draws) share it. No card is born here: a decision changes the plan alone.
-import type { PlanBoard, PlanForm, PlanIntake } from "../utils/plan";
+import type { PlanBoard, PlanForm, PlanIntake, PlanMotive } from "../utils/plan";
 
 export function usePlanTriage() {
   const api = usePlanApi();
@@ -18,13 +18,16 @@ export function usePlanTriage() {
   const form = useState<PlanForm>("plan:form", () => ({ board: "", type: "", brief: "" }));
   const dropping = useState("plan:dropping", () => false);
   const merging = useState("plan:merging", () => false);
-  const motive = useState<{ id: string; note: string } | null>("plan:motive", () => null);
+  const motive = useState<PlanMotive | null>("plan:motive", () => null);
   const undoing = useState<{ key: string; before: PlanChange }[]>("plan:undo", () => []);
 
   const index = computed(() => Math.max(0, intakes.value.findIndex((i) => i.key === front.value)));
   const current = computed<PlanIntake | null>(() => intakes.value[index.value] ?? null);
   /** The other intakes the plan holds, where the one in front may be merged. */
   const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).map((t) => t.intake).filter((i) => i.key !== current.value?.key));
+
+  /** Nothing in the plan and nothing decided here: the page is not yet used (the empty list is then a welcome, not « all sorted »). */
+  const first = computed(() => intakes.value.length === 0 && !(plan.value?.columns ?? []).some((c) => c.tiles.length) && undoing.value.length === 0);
 
   const settle = () => { dropping.value = false; merging.value = false; motive.value = null; };
   watch([() => current.value?.key, boards], () => { form.value = planForm(current.value ?? undefined, boards.value); settle(); }, { immediate: true });
@@ -77,5 +80,5 @@ export function usePlanTriage() {
     return run(async () => { const made = await api.idea(idea); await refresh(); front.value = made.key; });
   }
 
-  return { ready, error, intakes, current, index, boards, targets, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
+  return { ready, error, first, intakes, current, index, boards, targets, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
 }

@@ -37,8 +37,7 @@
     },
     "list": {
       "label": "Intakes to sort",
-      "ideas": "Ideas",
-      "ago": "{age} ago"
+      "ideas": "Ideas"
     },
     "intake": {
       "idea": "Idea",
