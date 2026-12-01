@@ -220,8 +220,8 @@ def test_every_type_is_listed_in_the_board_s_order_a_type_without_a_finished_car
 def test_the_cost_history_counts_successes_and_failures_the_lead_history_successes_alone(world):
     world.define("gaps", BOARD + TARGETS)
     ids = [born(world, at(10 + i), cost=c) for i, c in enumerate((1.0, 5.0, 9.0))]
-    for n, to in zip(ids, ("done", "dropped", "done")):
-        finish(world, n, at(10 + ids.index(n), 30), to)
+    for i, (n, to) in enumerate(zip(ids, ("done", "dropped", "done"), strict=True)):
+        finish(world, n, at(10 + i, 30), to)
     born(world, at(13), cost=40.0)  # under way: in neither history
     world.at = at(14)
     row = figures(world)
