@@ -35,7 +35,7 @@ function waits(d: CardWaitsOn, news: CardNews): Wait[] {
   }
   for (const w of d.waiting) now.push({ key: `conversation:${w.id}`, kind: "conversation", tab: CARD_TALK_TAB, say: () => [w.actor_name, w.label] });
   const handler = d.handler;
-  if (news.talk && handler) now.push({ key: "handler", kind: "handler", tab: CARD_TALK_TAB, say: (t) => [t("card.forYou.talkWith"), t(handler.awaits ? "card.forYou.talkAwaits" : "card.forYou.handlerSaid")] });
+  if (news.talk && handler) now.push({ key: "handler", kind: "handler", tab: CARD_TALK_TAB, say: (t) => [t("card.forYou.talkWith"), handler.awaits ? t("card.forYou.talkAwaits") : t("card.forYou.handlerSaid")] });
   const listed = new Set(now.map((i) => i.tab));
   for (const r of cardCourseRows(d)) {
     if (r.kind !== "piece" || !news.pieces.includes(r.tab) || listed.has(r.tab) || !r.version) continue;

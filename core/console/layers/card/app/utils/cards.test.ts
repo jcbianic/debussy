@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardAheadText, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffWarned, cardContextsToggled } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardAheadText, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffWarned, cardContextsToggled } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, DEMO, QUESTIONS, QUESTIONS_WIDE, COURSE } from "../../test/fixtures.ts";
 import type { CardGroup, CardShelf } from "./cards.ts";
@@ -66,30 +66,13 @@ const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): Card
 
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
 
-test("a card's page opens on what waits for the Director, else on what was deposited last, else on its journal", () => {
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("demo", [7]))), "demo");   // deposited last
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]))), "framing");
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("questions", [5], { form: "questionnaire", open: 2 }))), "questions");
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("prototype", [4], { form: "prototype" }), shelf("demo", [7], { awaited: true }))), "demo");   // a verdict on the demo, not the framing or the prototype
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("prototype", [4], { form: "prototype" }), shelf("demo", [7]))), "demo");   // a prototype is not asked for once something came after it
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("prototype", [4], { form: "prototype" }))), "prototype");
-  assert.equal(cardDefaultTab(groups(shelf("framing", [], { awaited: true }))), "journal");   // nothing deposited yet
-  assert.equal(cardDefaultTab([]), "journal");
-  assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
-  assert.equal(cardTab("ailleurs", groups(shelf("demo", [7]))), "demo");
-  assert.equal(cardTab("echange", groups(shelf("demo", [7]))), "echange");   // so is the talk with its handler
-  assert.equal(cardTab("diff", groups(shelf("demo", [7]))), "diff");   // the card's own tab, whatever its board declares
-  assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
-  assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
-});
-
-test("a prototype with no answer opens the page on the prototype, and an answer awaited puts it before a verdict awaited", () => {
-  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(false))), "proto");
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(true))), "proto");   // deposited last, as before
-  assert.equal(cardDefaultTab(groups(shelf("demo", [7]), shelf("framing", [3], { awaited: true }), proto(false))), "proto");
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), proto(true), shelf("demo", [9]))), "framing");   // a prototype already answered has no priority
-  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("questions", [5], { form: "questionnaire", open: 1 }))), "questions");   // the answer first
+test("`?vue=` asks for a tab the card has, else the tab it opens on", () => {
+  assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7])), "demo"), "framing");
+  assert.equal(cardTab("ailleurs", groups(shelf("demo", [7])), "demo"), "demo");
+  assert.equal(cardTab("echange", groups(shelf("demo", [7])), "demo"), "echange");   // so is the talk with its handler
+  assert.equal(cardTab("diff", groups(shelf("demo", [7])), "demo"), "diff");   // the card's own tab, whatever its board declares
+  assert.equal(cardTab("journal", groups(shelf("demo", [7])), "demo"), "journal");
+  assert.equal(cardTab("timeline", groups(shelf("demo", [7])), "demo"), "timeline");   // the journal told as time, a tab every card has
 });
 
 test("an answer is awaited while a questionnaire has open questions: the shelves that wait and their open questions", () => {
@@ -101,9 +84,8 @@ test("an answer is awaited while a questionnaire has open questions: the shelves
 
 test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
   const hidden = groups(shelf("demo", [7]));   // « screens » is optional and has no deposit: the page does not send it
-  assert.equal(cardTab("screens", hidden), "demo");
-  assert.equal(cardDefaultTab(hidden), "demo");
-  assert.equal(cardTab("screens", groups(shelf("demo", [7]), shelf("screens", [9]))), "screens");   // once deposited, it is there
+  assert.equal(cardTab("screens", hidden, "demo"), "demo");
+  assert.equal(cardTab("screens", groups(shelf("demo", [7]), shelf("screens", [9])), "demo"), "screens");   // once deposited, it is there
 });
 
 test("an artifact is drawn as text by its name", () => {
@@ -205,14 +187,8 @@ test("a board's icon is drawn as Lucide's", () => {
   assert.equal(cardBoardIcon("rocket"), "i-lucide-rocket");
 });
 
-test("a message of the handler not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
-  const verdict = groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]));
-  assert.equal(cardDefaultTab(groups(shelf("demo", [7])), true), CARD_TALK_TAB);
-  assert.equal(cardDefaultTab(groups(shelf("demo", [7])), false), "demo");
-  assert.equal(cardDefaultTab(verdict, true), "framing");
-  assert.equal(cardDefaultTab(groups(shelf("q", [5], { form: "questionnaire", open: 1 })), true), "q");   // an answer asked comes first
-  assert.equal(cardDefaultTab([], true), CARD_TALK_TAB);
-  assert.equal(cardTab(undefined, groups(shelf("demo", [7])), CARD_TALK_TAB), CARD_TALK_TAB);   // the fallback the page froze when it opened
+test("a `?vue=` is always obeyed, over the tab the page froze when it opened", () => {
+  assert.equal(cardTab(undefined, groups(shelf("demo", [7])), CARD_TALK_TAB), CARD_TALK_TAB);
   assert.equal(cardTab("demo", groups(shelf("demo", [7])), CARD_TALK_TAB), "demo");
 });
 
@@ -376,7 +352,7 @@ test("a decision is taken on a piece: its type's label and version, the deposit'
 
 test("`?vue=metrics` opens the measure, as the other views of the page; a view the card does not have falls back", () => {
   assert.equal(CARD_METRICS_TAB, "metrics");
-  assert.equal(cardTab("metrics", []), "metrics");
+  assert.equal(cardTab("metrics", [], "journal"), "metrics");
   assert.equal(cardTab("nope", [], "journal"), "journal");
 });
 
