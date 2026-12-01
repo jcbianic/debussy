@@ -1,7 +1,7 @@
 // The sorting of the intakes still raw: the one in front (j, k), the form that ranks it (board, type, brief), the decisions (rank, make
 // precise, merge, drop, each read again at once) and the undo of the last (z, or the toast's button). Its state is kept by name, so that
 // the page (which binds the keys) and the region (which draws) share it. No card is born here: a decision changes the plan alone.
-import type { PlanBoard, PlanForm, PlanIntake, PlanIssue, PlanIssues, PlanMotive } from "../utils/plan";
+import type { PlanBoard, PlanChange, PlanFeatureChoice, PlanForm, PlanIntake, PlanIssue, PlanIssues, PlanMotive } from "../utils/plan";
 
 export function usePlanTriage() {
   const api = usePlanApi();
@@ -26,31 +26,35 @@ export function usePlanTriage() {
   const dropping = useState("plan:dropping", () => false);
   const merging = useState("plan:merging", () => false);
   const motive = useState<PlanMotive | null>("plan:motive", () => null);
-  const undoing = useState<{ key: string; before: PlanChange }[]>("plan:undo", () => []);
+  const feature = useState<PlanFeatureChoice>("plan:feature", () => ({ feature: "", title: "", destination: "" }));
+  const undoing = useState<{ key: string; before: PlanChange; then?: PlanChange }[]>("plan:undo", () => []);   // `then`: what undoes the attachment made with it, sent first
 
   const index = computed(() => Math.max(0, intakes.value.findIndex((i) => i.key === front.value)));
   const current = computed<PlanIntake | null>(() => intakes.value[index.value] ?? null);
   /** The other intakes the plan holds that are not armed, where the one in front may be merged. */
-  const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).map((t) => t.intake).filter((i) => i.key !== current.value?.key && i.card === null && !i.progress));
+  const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).flatMap((t) => (t.intake ? [t.intake] : [])).filter((i) => i.key !== current.value?.key && i.card === null && !i.progress));
+  /** The features the plan has, where the one in front may be ranked. */
+  const features = computed(() => planFeatures(plan.value));
 
   /** Nothing in the plan and nothing decided here: the page is not yet used (the empty list is then a welcome, not « all sorted »). */
   const first = computed(() => intakes.value.length === 0 && !(plan.value?.columns ?? []).some((c) => c.tiles.length) && undoing.value.length === 0);
 
   const settle = () => { dropping.value = false; merging.value = false; motive.value = null; };
-  watch([() => current.value?.key, boards], () => { form.value = planForm(current.value ?? undefined, boards.value); settle(); }, { immediate: true });
+  watch([() => current.value?.key, boards], () => { form.value = planForm(current.value ?? undefined, boards.value); feature.value = { feature: current.value?.feature ?? "", title: "", destination: "" }; settle(); }, { immediate: true });
   watch(() => form.value.board, (board) => { if (!boards.value.find((b) => b.id === board)?.types.some((t) => t.id === form.value.type)) form.value = planFormOn(form.value, board, boards.value); });
 
   const move = (by: number) => { const to = intakes.value[Math.min(Math.max(index.value + by, 0), intakes.value.length - 1)]; if (to) front.value = to.key; };
   const open = (key: string) => { front.value = key; };
 
   /** `change` sent for the intake in front: the toast tells it and offers to undo it; the one after it comes in front. */
-  async function decide(change: PlanChange, said: string) {
+  async function decide(change: PlanChange, said: string, also?: (key: string) => Promise<PlanChange | undefined>) {
     const at = current.value;
     if (!at || busy.value) return false;
     const next = (intakes.value[index.value + 1] ?? intakes.value[index.value - 1])?.key ?? "";
     const done = await run(async () => {
       const changed = await api.change(at.key, change);
-      undoing.value = [...undoing.value, { key: at.key, before: changed.before }];
+      const then = await also?.(at.key);
+      undoing.value = [...undoing.value, { key: at.key, before: changed.before, ...(then && { then }) }];
       await refresh();
     });
     if (!done) return false;
@@ -59,7 +63,15 @@ export function usePlanTriage() {
     return true;
   }
 
-  const rank = () => decide({ kind: "triaged", triage: "ready", board: form.value.board, type: form.value.type, brief: form.value.brief }, label(tk("plan.done.ranked")));
+  /** The feature the form picked, made first when it is new, the intake attached to it: the change that undoes the attachment, if there was one. */
+  async function attach(key: string): Promise<PlanChange | undefined> {
+    const pick = feature.value;
+    if (!pick.feature || pick.feature === (current.value?.feature ?? "")) return undefined;
+    const target = pick.feature === PLAN_NEW_FEATURE ? (await api.feature({ title: pick.title, destination: pick.destination })).key : pick.feature;
+    return (await api.change(key, { kind: "attached", feature: target })).before;
+  }
+
+  const rank = () => decide({ kind: "triaged", triage: "ready", board: form.value.board, type: form.value.type, brief: form.value.brief }, label(tk("plan.done.ranked")), attach);
   const clarify = () => decide({ kind: "triaged", triage: "unclear" }, label(tk("plan.done.clarified")));
   const merge = (into: string) => decide({ kind: "merged", into }, label(tk("plan.done.merged"), { into: targets.value.find((i) => i.key === into)?.title ?? into }));
   async function drop() {
@@ -74,6 +86,7 @@ export function usePlanTriage() {
     const last = undoing.value.at(-1);
     if (!last || busy.value) return false;
     const done = await run(async () => {
+      if (last.then) await api.change(last.key, { ...last.then });   // the attachment first: the intake leaves its feature, then its sorting is given back
       await api.change(last.key, { ...last.before });   // a copy: what the state holds is reactive
       undoing.value = undoing.value.slice(0, -1);
       await refresh();
@@ -92,5 +105,5 @@ export function usePlanTriage() {
     return run(async () => { const made = await api.idea(idea); await refresh(); front.value = made.key; });
   }
 
-  return { ready, error, first, intakes, issues, issuesFailure, reread, take, current, index, boards, targets, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
+  return { ready, error, first, intakes, issues, issuesFailure, reread, take, current, index, boards, targets, features, feature, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
 }

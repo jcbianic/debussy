@@ -18,6 +18,9 @@ export type PlanRow = NonNullable<PlanView["rows"]>[number];
 /** What the form of a ranking says for the feature: none, one the plan has (its key), or a new one to make first. */
 export const PLAN_NEW_FEATURE = "__new";
 
+/** What the ranking form says of the feature: none (empty), one the plan has, or a new one (`PLAN_NEW_FEATURE`) with its title and destination. */
+export interface PlanFeatureChoice { feature: string; title: string; destination: string }
+
 /** A tile's key: its feature's or its intake's, what a drag carries and a drop is addressed by. */
 export const planTileKey = (tile: PlanTile): string => tile.feature?.key ?? tile.intake?.key ?? "";
 
