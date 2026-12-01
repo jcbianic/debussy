@@ -17,7 +17,8 @@ from debussy.kernel.views import Former
 @dataclass(frozen=True)
 class Routine:
     """A card the board opens by itself (ADR 0041): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
-    `brief`, when the conditions hold: the account's `quota` at worst this level, at least `places` places left (empty, 0: no condition)."""
+    `brief`, when the conditions hold: the account's `quota` at worst this level, at least `places` places left (empty, 0: no condition), and, if `empty`,
+    only when every card of the board is done or archived."""
 
     id: str
     label: str
@@ -27,6 +28,7 @@ class Routine:
     brief: str = ""
     quota: str = ""
     places: int = 0
+    empty: bool = False
 
 
 @dataclass(frozen=True)

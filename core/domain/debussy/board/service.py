@@ -889,7 +889,7 @@ class Boards:
         last = cards.last.get(r.id)
         due = shifted(last.at, r.every * 60) if last else ""
         spare = 0 if halted else max(0, capacity - cards.taken) if capacity else None
-        held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
+        held: RoutineHeld = ""
         why = ""
         if off:
             held, why = "off", "coupée sur cette machine"
