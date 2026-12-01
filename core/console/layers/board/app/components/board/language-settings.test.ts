@@ -9,7 +9,7 @@ import Settings from "./Settings.vue";
 import SettingsHealth from "./SettingsHealth.vue";
 
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
-const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, migration: "", former: [], ...more });
+const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, migration: "", former: [], ...more });
 
 test("the banner says the file's state, the draft and the former forms in English", async () => {
   await inLanguage("en", async () => {
