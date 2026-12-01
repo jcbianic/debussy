@@ -883,6 +883,10 @@ span.board-reveal { color: var(--sk-ink3); }
 .delivered-filters__option { display: inline-flex; gap: 6px; padding: 2px 8px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); cursor: pointer; }
 .delivered-filters__option[aria-pressed="true"] { border-color: var(--sk-ink); font-weight: 600; }
 .delivered-filters__option:disabled { opacity: 0.5; cursor: default; }
+.delivered-filters__state { color: var(--sk-ink2); font-size: 12.5px; }
+.delivered-network__column rect { fill: none; stroke: var(--sk-line); stroke-width: 1; }
+.delivered-network__column:nth-child(even) rect { fill: var(--sk-ink3); fill-opacity: 0.06; }
+.delivered-network__column text { fill: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .delivered-days { display: flex; align-items: flex-end; gap: 2px; height: 36px; }
 .delivered-days__bar { width: 8px; height: calc(4px + 32px * var(--sk-n)); padding: 0; border: 0; border-radius: 2px; background: var(--sk-ink3); cursor: pointer; }
 .delivered-days__bar[data-in] { background: var(--sk-ink); }

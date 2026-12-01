@@ -4,7 +4,7 @@
 // computed once per read. A node is a link to its card's page, so the keyboard reaches it; hovering or focusing it shows the card and lights its neighbours.
 // The zoom and the pan are this presenter's own state, and touch no read. Presenter.
 
-const props = defineProps<{ delivered: BoardDelivered }>();
+const props = defineProps<{ delivered: BoardDelivered; axis?: boolean }>();
 const tongue = useTongue();
 const { t } = useI18n();
 const { dayTime } = useFormat();
@@ -12,7 +12,9 @@ const { dayTime } = useFormat();
 const tiles = computed(() => deliveredTiles(props.delivered, tongue.value));
 const tintOf = computed(() => new Map(tiles.value.map((x) => [x.theme, x.tint])));
 const nameOf = computed(() => new Map(tiles.value.map((x) => [x.theme, x.name])));
-const net = computed(() => layoutNetwork(props.delivered.cards, props.delivered.parents, props.delivered.themes, { seed: 1 }));
+// With the release axis (T4) and a reading, the layout puts a column per release; without a reading (the lens not read, or GitHub mute) the axis is not drawn.
+const net = computed(() => layoutNetwork(props.delivered.cards, props.delivered.parents, props.delivered.themes, { seed: 1, axis: props.axis ? releaseAxis(props.delivered) : undefined }));
+const columnName = (release: string) => (release === "unreleased" ? t("board.delivered.release.unreleased") : release === "none" ? t("board.delivered.release.none") : release);
 const cardOf = computed(() => new Map(props.delivered.cards.map((c) => [c.id, c])));
 const count = (kind: "parent" | "origin") => net.value.links.filter((l) => l.kind === kind).length;
 const hullPath = (points: { x: number; y: number }[]) => `M${points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("L")}Z`;
@@ -45,6 +47,13 @@ const lit = (from: number, to: number) => (!hovered.value ? undefined : from ===
     <svg :viewBox="`0 0 ${net.width} ${net.height}`" class="delivered-network__svg" role="group" :aria-label="t('board.delivered.network.label')"
          @pointerdown="down" @pointermove="move" @pointerup="up" @pointerleave="up" @wheel.prevent="wheel">
       <g :transform="world" data-test="network-world">
+        <g v-for="c in net.columns" :key="c.release" class="delivered-network__column" data-test="network-column">
+          <rect :x="c.x0" y="0" :width="c.x1 - c.x0" :height="net.height" />
+          <text :x="c.x" y="14" text-anchor="middle">
+            <tspan data-test="network-column-name">{{ columnName(c.release) }}</tspan>
+            <tspan class="num" dx="6" data-test="network-column-count">{{ c.count }}</tspan>
+          </text>
+        </g>
         <g v-for="h in net.hulls" :key="h.theme" class="delivered-network__hull" :data-tint="tintOf.get(h.theme)" data-test="network-hull">
           <path :d="hullPath(h.points)" />
           <text :x="h.label.x" :y="h.label.y" text-anchor="middle">

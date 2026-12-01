@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, deliveredQuery, passes, counts, deliveredDays, deliveredOptions, narrowDelivered, withReleases, releaseAxis, type BoardDelivered, type DeliveredCard } from "./boardDelivered.ts";
+import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, deliveredQuery, passes, counts, deliveredDays, deliveredOptions, narrowDelivered, withReleases, releaseAxis, deliveredAxis, deliveredAxisQuery, deliveredLens, type BoardDelivered, type DeliveredCard } from "./boardDelivered.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -137,4 +137,22 @@ test("the axis is the tags, then not yet published, then without release, and ea
   const axis = releaseAxis(withReleases(four(), READ));
   assert.deepEqual(axis, { columns: ["v1", "v2", "unreleased", "none"], of: { 1: "v1", 2: "v2", 3: "unreleased", 4: "none" } });
   assert.equal(releaseAxis(four()), undefined);
+});
+
+test("`?axis=release` is the axis, written only when it is on, and any other value is none", () => {
+  assert.equal(deliveredAxis({ axis: "release" }), true);
+  assert.equal(deliveredAxis({ axis: ["release"] }), true);
+  assert.equal(deliveredAxis({ axis: "time" }), false);
+  assert.equal(deliveredAxis({}), false);
+  assert.deepEqual(deliveredAxisQuery(true), { axis: "release" });
+  assert.deepEqual(deliveredAxisQuery(false), {});
+});
+
+test("the lens is closed until it is wanted, reads while it waits, says when GitHub did not answer, and is ready once it did", () => {
+  const read = (more = {}) => ({ ...READ, ...more });
+  assert.equal(deliveredLens({ wanted: false, reading: false, failure: "", read: null }), "closed");
+  assert.equal(deliveredLens({ wanted: true, reading: true, failure: "", read: null }), "reading");
+  assert.equal(deliveredLens({ wanted: true, reading: false, failure: "pas de réseau", read: null }), "unanswered");
+  assert.equal(deliveredLens({ wanted: true, reading: false, failure: "", read: read({ answered: false }) }), "unanswered");
+  assert.equal(deliveredLens({ wanted: true, reading: false, failure: "", read: read() }), "ready");
 });

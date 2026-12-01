@@ -5,7 +5,7 @@ import { deliveredFilter } from "../../utils/boardDelivered.ts";
 import DeliveredFilters from "./DeliveredFilters.vue";
 
 const NONE = deliveredFilter({});
-const options = { theme: [{ value: "Quota", label: "Quota", count: 2 }, { value: "", label: "Sans thème", count: 1 }], type: [{ value: "work", label: "Travail", count: 3 }], parent: [{ value: "none", label: "Sans mère", count: 3 }] };
+const options = { theme: [{ value: "Quota", label: "Quota", count: 2 }, { value: "", label: "Sans thème", count: 1 }], type: [{ value: "work", label: "Travail", count: 3 }], parent: [{ value: "none", label: "Sans mère", count: 3 }], release: [] };
 const props = (more = {}) => ({ filter: NONE, options, days: [["2026-11-10", 1], ["2026-11-11", 2]] as [string, number][], shown: 3, total: 3, ...more });
 
 test("each option says how many cards it would give, and the bar says shown / delivered", async () => {
@@ -43,4 +43,28 @@ test("« Effacer » empties every filter, and is there only when one is set", as
   await set({ filter: { ...NONE, themes: ["Quota"], types: ["work"], from: "2026-11-10", to: "2026-11-11" } });
   (find("[data-test=delivered-filter-clear]") as HTMLElement).click();
   assert.deepEqual(emitted.change!.at(-1), [NONE]);
+});
+
+const released = [{ value: "v1", label: "v1", count: 2 }, { value: "unreleased", label: "Pas encore publiée", count: 1 }, { value: "none", label: "Sans release", count: 0 }];
+
+test("the release filter is a button until it is opened, which asks to read the releases", async () => {
+  const { find, emitted } = await mount(DeliveredFilters, props());
+  assert.equal(find("[data-test=delivered-option-release]"), null);
+  (find("[data-test=delivered-release-open]") as HTMLElement).click();
+  assert.equal(emitted.lens!.length, 1);
+});
+
+test("while the releases are read it says so, and when GitHub did not answer it says that, with no option", async () => {
+  const { find, set } = await mount(DeliveredFilters, props({ lens: "reading" }));
+  assert.match(find("[data-test=delivered-release-state]")!.textContent!, /Lecture des releases/);
+  await set({ lens: "unanswered" });
+  assert.match(find("[data-test=delivered-release-state]")!.textContent!, /GitHub n'a pas répondu/);
+  assert.equal(find("[data-test=delivered-option-release]"), null);
+});
+
+test("once read, the release options come with their counts, and choosing one emits the filter with it", async () => {
+  const { find, findAll, emitted } = await mount(DeliveredFilters, props({ lens: "ready", options: { ...options, release: released } }));
+  assert.deepEqual(findAll("[data-test=delivered-option-release]").map((e) => e.textContent!.trim()), ["v12", "Pas encore publiée1", "Sans release0"]);
+  (find("[data-test=delivered-option-release]") as HTMLElement).click();
+  assert.deepEqual(emitted.change![0], [{ ...NONE, releases: ["v1"] }]);
 });

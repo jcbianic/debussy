@@ -139,3 +139,18 @@ export function releaseAxis(view: BoardDelivered): { columns: string[]; of: Reco
   if (!view.release_tags) return undefined;
   return { columns: [...view.release_tags, "unreleased", "none"], of: Object.fromEntries(view.cards.map((c) => [c.id, c.release ?? "none"])) };
 }
+
+/** Whether the address asks for the release axis of the network (`?axis=release`). */
+export function deliveredAxis(query: Record<string, string | (string | null)[] | null | undefined>): boolean {
+  return (Array.isArray(query.axis) ? query.axis[0] : query.axis) === "release";
+}
+
+/** What goes into the address for the axis: nothing when it is off. */
+export const deliveredAxisQuery = (on: boolean): Record<string, string> => (on ? { axis: "release" } : {});
+
+/** What the release lens is in: `closed` (not wanted, so not read), `reading`, `unanswered` (GitHub or the clone did not say: the view stays whole) or `ready`. */
+export function deliveredLens({ wanted, reading, failure, read }: { wanted: boolean; reading: boolean; failure: string; read: BoardReleases | null }): "closed" | "reading" | "unanswered" | "ready" {
+  if (!wanted) return "closed";
+  if (failure || (read && !read.answered)) return "unanswered";
+  return reading || !read ? "reading" : "ready";
+}

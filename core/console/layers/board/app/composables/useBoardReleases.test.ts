@@ -33,6 +33,7 @@ test("the releases are not read again when the ledger moves", async () => {
     await tick(0);
     assert.equal(gateway.to("GET /api/cards/board/flux/releases").length, first);
   } finally {
+    LEDGER.lost();
     await unmount();
   }
 });

@@ -3,8 +3,8 @@ import { tk } from "../../../../../app/utils/i18n.ts";
 // The shared filters of a board's delivered (T2c): theme, delivery period (a histogram of the days), card type, mother's state. Choices of one filter are OR, the
 // filters AND; each option says how many cards it would give. The bar counts « shown / delivered » and clears. It holds no rule: it emits the filter it would make. Presenter.
 
-const props = defineProps<{ filter: DeliveredFilter; options: DeliveredOptions; days: [string, number][]; shown: number; total: number }>();
-const emit = defineEmits<{ change: [filter: DeliveredFilter] }>();
+const props = defineProps<{ filter: DeliveredFilter; options: DeliveredOptions; days: [string, number][]; shown: number; total: number; lens?: "closed" | "reading" | "unanswered" | "ready" }>();
+const emit = defineEmits<{ change: [filter: DeliveredFilter]; lens: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 
@@ -13,8 +13,10 @@ const GROUPS = [
   { key: "type", field: "types", label: tk("board.delivered.filters.type") },
   { key: "parent", field: "parents", label: tk("board.delivered.filters.parent") },
 ] as const;
-const chosen = (field: (typeof GROUPS)[number]["field"], value: string) => (props.filter[field] as string[]).includes(value);
-const toggle = (field: (typeof GROUPS)[number]["field"], value: string) => {
+// The release filter (T4) comes after them: it reads GitHub and the clone, so it is a button until opened (`lens`), then says what it is doing, then holds its options.
+const RELEASE = { key: "release", field: "releases", label: tk("board.delivered.filters.release") } as const;
+const chosen = (field: (typeof GROUPS)[number]["field"] | typeof RELEASE.field, value: string) => (props.filter[field] as string[]).includes(value);
+const toggle = (field: (typeof GROUPS)[number]["field"] | typeof RELEASE.field, value: string) => {
   const now = props.filter[field] as string[];
   emit("change", { ...props.filter, [field]: now.includes(value) ? now.filter((v) => v !== value) : [...now, value] });
 };
@@ -50,6 +52,18 @@ const pick = (day: string) => { if (dragged) { dragged = false; return; } range(
               :data-test="`delivered-option-${g.key}`" @click="toggle(g.field, o.value)">
         <span>{{ o.label }}</span><b class="num">{{ o.count }}</b>
       </button>
+    </fieldset>
+    <fieldset class="delivered-filters__group" data-test="delivered-release">
+      <legend>{{ tongue.label(RELEASE.label) }}</legend>
+      <template v-if="lens === 'ready'">
+        <button v-for="o in options.release" :key="o.value" type="button" class="delivered-filters__option" :aria-pressed="chosen(RELEASE.field, o.value)" :disabled="!o.count && !chosen(RELEASE.field, o.value)"
+                data-test="delivered-option-release" @click="toggle(RELEASE.field, o.value)">
+          <span>{{ o.label }}</span><b class="num">{{ o.count }}</b>
+        </button>
+      </template>
+      <span v-else-if="lens === 'reading'" class="delivered-filters__state" data-test="delivered-release-state">{{ t('board.delivered.release.reading') }}</span>
+      <span v-else-if="lens === 'unanswered'" class="delivered-filters__state" data-test="delivered-release-state">{{ t('board.delivered.release.unanswered') }}</span>
+      <button v-else type="button" class="delivered-filters__option" data-test="delivered-release-open" @click="emit('lens')">{{ t('board.delivered.release.label') }}</button>
     </fieldset>
   </div>
 </template>

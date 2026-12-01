@@ -72,3 +72,18 @@ test("under reduced motion nothing moves: the stylesheet has no transition for t
   assert.ok(block, "a reduced-motion rule for .delivered-network");
   assert.match(block![0], /transition: none|animation: none/);
 });
+
+test("with the release axis, a column per release in the order of the tags, then not yet published, then without release, and each node in its column", async () => {
+  const v = { ...view(), release_tags: ["v1", "v2"], cards: [card(5, "", { release: "none" }), card(4, "Cadence", { release: "unreleased" }), card(2, "Quota", { release: "v2" }), card(1, "Quota", { release: "v1" })] };
+  const { findAll } = await mount(DeliveredNetwork, { delivered: v, axis: true });
+  assert.deepEqual(findAll("[data-test=network-column-name]").map((e) => e.textContent), ["v1", "v2", "Pas encore publiée", "Sans release"]);
+  assert.deepEqual(findAll("[data-test=network-column-count]").map((e) => e.textContent!.trim()), ["1", "1", "1", "1"]);
+  const xs = (el: Element) => Number(el.querySelector("circle")!.getAttribute("cx"));
+  const x = new Map(findAll("[data-test=network-node]").map((n) => [n.getAttribute("aria-label")!.match(/\d+/)![0], xs(n)]));
+  assert.ok(x.get("1")! < x.get("2")! && x.get("2")! < x.get("4")! && x.get("4")! < x.get("5")!);
+});
+
+test("without the axis, or with an axis and no reading, there is no column", async () => {
+  assert.equal((await mount(DeliveredNetwork, { delivered: view(), axis: true })).findAll("[data-test=network-column]").length, 0);
+  assert.equal((await mount(DeliveredNetwork, { delivered: view() })).findAll("[data-test=network-column]").length, 0);
+});

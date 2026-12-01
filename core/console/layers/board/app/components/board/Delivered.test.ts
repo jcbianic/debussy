@@ -66,3 +66,15 @@ test("the filters sit above the tiles, count what is shown over what was deliver
   (find("[data-test=delivered-filter-clear]") as HTMLElement).click();
   assert.deepEqual(emitted.filter![0], [deliveredFilter({})]);
 });
+
+test("the release axis is a switch of the network, pressed when it is on, and there is none on the islands", async () => {
+  const { find, emitted, set } = await mount(Delivered, props({ shape: "network", axis: false }));
+  const button = find("[data-test=delivered-axis]") as HTMLElement;
+  assert.equal(button.getAttribute("aria-pressed"), "false");
+  button.click();
+  assert.deepEqual(emitted.axis, [[true]]);
+  await set({ axis: true });
+  assert.equal(find("[data-test=delivered-axis]")!.getAttribute("aria-pressed"), "true");
+  await set({ shape: "islands" });
+  assert.equal(find("[data-test=delivered-axis]"), null);
+});
