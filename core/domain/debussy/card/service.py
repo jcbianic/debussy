@@ -4129,8 +4129,8 @@ def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: st
         r = targets.learn({measure: [p.value for p in reversed(points)]})[measure]
         sides = []
         for p in points:
-            read = Reading(p.value, r.low, r.high, r.n, u.side, "usual")
-            sides.append(TypePoint(card=p.card, value=p.value, side=("above" if read.delta > 0 else "below") if read.out else ""))
+            seen = Reading(p.value, r.low, r.high, r.n, u.side, "usual")
+            sides.append(TypePoint(card=p.card, value=p.value, side=("above" if seen.delta > 0 else "below") if seen.out else ""))
         return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", points=sides)
     sides = []
     for p in points:
