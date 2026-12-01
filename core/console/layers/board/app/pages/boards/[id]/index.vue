@@ -34,6 +34,7 @@ const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), 
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
 const b = useBoard(id, search, agent);
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
 // The release lens (T4) reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
@@ -41,14 +42,13 @@ const axis = computed(() => deliveredAxis(route.query));
 const lensWanted = computed(() => tab.value === "delivered" && !data.value?.board.problem && (lensOpened.value || axis.value || deliveredFilter(route.query).releases.length > 0));
 const releases = useBoardReleases(id, () => lensWanted.value);
 const lens = computed(() => deliveredLens({ wanted: lensWanted.value, reading: releases.reading.value, failure: releases.failure.value, read: releases.releases.value }));
-const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem, agent, () => releases.releases.value);
+const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem, () => releases.releases.value);
 // The shape of the delivered (`?shape=`): the network, or the islands on a phone screen unless the URL says otherwise.
 const phone = ref(false);
 onMounted(() => { phone.value = window.matchMedia(`(max-width: ${DELIVERED_NARROW - 1}px)`).matches; });
 const shape = computed(() => deliveredShape(route.query, phone.value));
 const chooseAxis = (on: boolean) => router.replace({ query: { ...route.query, axis: undefined, ...deliveredAxisQuery(on) } });
 const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchSteward(key, on));   // a routine's switch or a post's, whichever the panel shows
@@ -186,7 +186,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
-    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || !!agent || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; agent = ''; delivered.clear()" />
+    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
