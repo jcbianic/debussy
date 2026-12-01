@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import Quality from "./Quality.vue";
 
 const point = (card: number, source: number) => ({ card, at: "2026-11-0" + card, commit: "c" + card, values: { "lines.source": source, "debts.lists": 90 } });
-const trend = { board: "flux", points: [point(1, 1000), point(2, 1100)], hot: [{ path: "card/service.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: 412, usual: [], range_min: 8 };
+const trend = { board: "flux", points: [point(1, 1000), point(2, 1100)], hot: [{ path: "card/service.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: 412, usual: [] };
 
 test("each series says its last value and its gap and draws a line with a point per card; the hot spots and the median time follow", async () => {
   const { findAll, find } = await mount(Quality, { trend });
@@ -28,8 +28,8 @@ test("a point asks for its card: the chart's pick is the presenter's", async () 
 
 test("a tracked figure draws its band, its range and its suite; one with too little history says so, and neither judges", async () => {
   const points = Array.from({ length: 3 }, (_, i) => ({ card: i + 1, at: `2026-11-0${i + 1}T10:00:00Z`, value: 80 + i, counted: i !== 1 }));
-  const full = { name: "coverage" as const, side: "low" as const, low: null, high: null, suite: "fast" as const, range: { low: 79, high: 91, n: 14 }, points };
-  const short = { ...full, name: "tests" as const, range: { low: null, high: null, n: 5 } };
+  const full = { name: "coverage" as const, side: "low" as const, low: null, high: null, suite: "fast" as const, range: { low: 79, high: 91, n: 14, need: 8 }, points };
+  const short = { ...full, name: "tests" as const, range: { low: null, high: null, n: 5, need: 8 } };
   const { find, findAll } = await mount(Quality, { trend: { ...trend, points: [], hot: [], time_median_s: null, usual: [full, short] } });
   const [a, b] = findAll("[data-test=quality-series]");
   assert.equal(a!.querySelectorAll(".line-chart__band").length, 1);

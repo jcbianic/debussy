@@ -2,8 +2,9 @@
 
 import pytest
 
-from debussy.cycle import Cycle, Cycles, State, Targets, Usual, UsualRange
+from debussy.cycle import Cycle, Cycles, State, Targets, Usual
 from debussy.cycle import model as c
+from debussy.kernel.usual import UsualRange, usual_range
 
 TARGETS = Targets(cost=(("m", 8.0),), lead=(("m", 172800),), stay=(("landing", 900),))
 
@@ -157,3 +158,8 @@ def test_a_reading_says_its_status_in_one_word():
     inside = READS.read("lines", 100.0, BAND)
     outside = READS.read("lines", 2792.0, BAND)
     assert [r.status for r in (unranged, inside, outside) if r] == ["unranged", "within", "out"]
+
+
+def test_learning_is_the_kernels_range_of_the_thirty_most_recent():
+    history = {"coverage": [*TEN * 3, 1000.0, 1000.0]}
+    assert LEARNS.learn(history)["coverage"] == usual_range(history["coverage"][:30])

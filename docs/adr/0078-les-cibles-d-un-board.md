@@ -73,8 +73,9 @@ chacune, 36 000 entrées lues, deux fenêtres), en mémoire : 0,65 s par lecture
 
 **D12. Une cible peut être apprise** (carte 261). Un chiffre suivi (`usual`, amendement de la carte 260) sans cible fixée à la main a une
 **plage habituelle** : la médiane de ses 30 dernières valeurs, à plus ou moins 3 × 1,4826 × la MAD (Hampel), si l'histoire en compte au
-moins 8 ; sous 8, il n'y a pas de plage, seulement « histoire insuffisante (n/8) ». Le calcul est pur et vit dans Cycle
-(`Targets.learn`, qui rend une `UsualRange(low, high, n)` par chiffre) ; Card choisit l'histoire (ADR 0072, amendement de la carte 261) et
+moins 8 ; sous 8, il n'y a pas de plage, seulement « histoire insuffisante (n/8) ». Le calcul est pur et vit dans le kernel
+(`kernel/usual.py`, `usual_range`), parce qu'Agent le lit aussi (carte 264) ; Cycle en garde la politique (`Targets.learn` : les chiffres
+suivis, la cible fixe d'abord, les 30 dernières valeurs) ; Card choisit l'histoire (ADR 0072, amendement de la carte 261) et
 fige la plage dans la mesure. **Une cible fixe l'emporte** : un chiffre qui en a une n'est pas appris ; sa bande est sa cible. **D5 ne vaut
 que pour une cible fixe** : une plage ne déclenche aucun signalement pendant que la carte vit. **D10 ne change pas** : rien n'est refusé, retenu ni déplacé.
 La forme de `Gap` qui lira un jour une plage (chiffre, état, valeur, bas, haut, n, côté) est fixée ici et son code vient avec la carte 4 de

@@ -5,7 +5,7 @@ import { gateway, nuxt, reset } from "../../../../../test/nuxt.ts";
 import QualityRegion from "./QualityRegion.vue";
 
 const TREND = {
-  board: "flux", hot: [], hot_share: 0, time_median_s: null, range_min: 8, usual: [],
+  board: "flux", hot: [], hot_share: 0, time_median_s: null, usual: [],
   points: [{ card: 7, at: "2026-11-01T10:00:00Z", commit: "a", values: { "lines.source": 100 } }, { card: 8, at: "2026-11-02T10:00:00Z", commit: "b", values: { "lines.source": 110 } }],
 };
 

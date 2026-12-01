@@ -14,6 +14,7 @@ import Roster from "./Roster.vue";
 import { agentRoster } from "../../utils/roster.ts";
 import Evolve from "./Evolve.vue";
 import Discussions from "./Discussions.vue";
+import Costs from "./Costs.vue";
 
 const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", shown: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
 const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", requests: "" } as unknown as AgentPost;
@@ -101,5 +102,26 @@ test("the table of discussions with the steward speaks English", async () => {
     const { find } = await mount(Discussions, { discussions: [thread] });
     assert.match(find("[data-test=discussions]")!.textContent!, /Discussion[\s\S]*Current session/);
     assert.equal(find("[data-test=discussion-awaits]")!.textContent, "waits for you");
+  });
+});
+
+test("the costs tab speaks English: its figures, its table and its fold", async () => {
+  const costs = {
+    agent: "lead", version: null, since: "2026-11-01", until: "2026-11-12",
+    sessions: { count: 2, mean_usd: 2, median_usd: 2, p90_usd: 3, histogram: [], usual: { low: null, high: null, n: 2, need: 8 } },
+    points: [{ session: "s-1", at: "2026-11-02T10:00:00Z", cost_usd: 1 }, { session: "s-2", at: "2026-11-03T10:00:00Z", cost_usd: 3 }],
+    own_usd: 3, delegated_usd: 1, delegations: [], series: [],
+    runs: { resolved: 0, mean: 0, median: 0, histogram: [], unresolved: 0, under_way: 0 },
+  } as never;
+  await inLanguage("en", async () => {
+    const { find, findAll } = await mount(Costs, { costs });
+    assert.deepEqual(findAll("[data-test=agent-cost-figures] small").map((f) => f.textContent), ["2 session(s)", "median per session", "in delegations"]);
+    assert.equal(find("[data-test=agent-cost-figures] span:nth-child(3) b")!.textContent, "25%");
+    assert.match(find("[data-test=agent-cost-table] caption")!.textContent!, /Cost of each session in the window/);
+    assert.deepEqual(findAll("[data-test=agent-cost-table] th").map((h) => h.textContent), ["Started", "Cost"]);
+    assert.match(find("[data-test=agent-cost-table] tbody tr")!.textContent!, /Nov 2, \d\d:\d\d\$1\.00/);
+    assert.equal(find("[data-test=agent-costs-detail] .fold__title")!.textContent!.trim(), "Detail");
+    assert.equal(find(".line-chart svg")!.getAttribute("aria-label"), "Cost of each session, the oldest on the left");
+    assert.equal(find("[data-test=agent-cost-usual]")!.textContent!.trim(), "insufficient history (2/8) over 12 days");
   });
 });

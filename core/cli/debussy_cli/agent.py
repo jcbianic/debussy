@@ -416,6 +416,12 @@ def costs_agent(
         s = c.sessions
         window = f"{c.since or 'the first session'} to {c.until}" + (f"  version {c.version}" if c.version else "")
         lines = [f"{c.agent}  {s.count} session(s), {window}", f"mean ${s.mean_usd:.2f}  median ${s.median_usd:.2f}  p90 ${s.p90_usd:.2f}"]
+        u = s.usual
+        lines.append(
+            f"usual  ${u.low:.2f} to ${u.high:.2f}  over {u.n} sessions"
+            if u.low is not None and u.high is not None
+            else f"usual  insufficient history ({u.n}/{u.need})"
+        )
         lines.append(f"own ${c.own_usd:.2f}  delegated ${c.delegated_usd:.2f}")
         lines += [
             f"  to {x.agent}  {x.count} delegation(s)  ${x.cost_usd:.2f}  mean ${x.mean_usd:.2f}  {x.share:.0%}" for x in c.delegations

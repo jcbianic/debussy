@@ -109,7 +109,6 @@ from debussy.card.views import (
     QualityTrend,
     RangeSignal,
     UsualPoint,
-    UsualRangeView,
     UsualView,
     VersionView,
     Visit,
@@ -128,7 +127,6 @@ from debussy.cycle import (
     StageShape,
     Targets,
     Usual,
-    UsualRange,
     WaitingView,
     Works,
     fold,
@@ -139,6 +137,8 @@ from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, is_director, key, shown
+from debussy.kernel.usual import UsualRange
+from debussy.kernel.views import UsualRangeView
 
 OFF_BOARD = (
     "off-board",

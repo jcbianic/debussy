@@ -797,6 +797,13 @@
       "send": "Ouvrir la carte",
       "write": "Quelle évolution ?",
       "hint": "Le message ouvre une carte sur le board de l'instance ; son handler répond ici."
+    },
+    "usual": {
+      "between": "{low} – {high}",
+      "atLeast": "≥ {n}",
+      "atMost": "≤ {n}",
+      "range": "plage habituelle {range} (n {n})",
+      "insufficient": "histoire insuffisante ({n}/{need})"
     }
   }
 }

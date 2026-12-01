@@ -116,6 +116,7 @@ from debussy.agent.views import (
     ConnectorTrouble,
     ConnectorTroubles,
     CostDay,
+    CostPoint,
     DelegatedCosts,
     Delegation,
     DelegationPartner,
@@ -147,6 +148,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.kernel.usual import usual_range
 from debussy.library import FILE, Upstream
 from debussy.session import (
     Attachment,
@@ -1242,8 +1244,8 @@ class Assignments:
             )
 
     def costs(self, id: str, since: str | None = None, until: str | None = None, version: int | None = None) -> AgentCosts:
-        """What a session of `id` costs: the mean, the median, the p90 and the histogram of the cost of its sessions, and their cost
-        day by day, and what its delegations cost (given in the window, by the day they were born, the tree of each: its own sessions and
+        """What a session of `id` costs: the mean, the median, the p90 and the histogram of the cost of its sessions, their usual range
+        (kernel.usual) and their cost day by day, and what its delegations cost (given in the window, by the day they were born, the tree of each: its own sessions and
         what it delegated in its turn) beside its own sessions. A session alone (its sub-sessions and delegations are other sessions), counted whole on the day it started, in the
         window `since`..`until` (days, both included; by default the last `d.DEFAULT_DAYS` days up to today, `since=""` from the first
         session), of the assignments born of `version` (`AgentVersion.number`) when given. The ledger and the files that say an agent
@@ -1266,11 +1268,12 @@ class Assignments:
             given = [g for g in given if g[1] != id and d.within(g[2], first, last)]
             trees = self._store.measured([g[0] for g in given])
             runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
-            for owner, _, _, n in sessions:
+            for owner, _, _, n, _ in sessions:
                 if owner in runs:
                     runs[owner] += n
         ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
-        chosen = [(at, cost) for _, at, cost, _ in sessions if d.within(at, first, last)]
+        chosen = [(at, cost) for _, at, cost, _, _ in sessions if d.within(at, first, last)]
+        points = [CostPoint(session=sid, at=at, cost_usd=cost) for _, at, cost, _, sid in reversed(sessions) if d.within(at, first, last)]
         own = round(sum(c for _, c in chosen), 4)
         given_trees = d.delegated([(role, trees.get(i, (0.0, []))[0]) for i, role, _ in given], own)
         return AgentCosts(
@@ -1278,7 +1281,8 @@ class Assignments:
             version=version,
             since=first,
             until=last,
-            sessions=SessionCosts.of(d.distribution([c for _, c in chosen])),
+            sessions=SessionCosts.of(d.distribution([c for _, c in chosen]), usual_range([c for _, c in chosen])),
+            points=points,
             series=[CostDay.of(x) for x in d.series(chosen, first, last)],
             own_usd=own,
             delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),

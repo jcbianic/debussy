@@ -15,7 +15,8 @@ from debussy.agent.identity import Agent, Persona
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
-from debussy.kernel.views import View
+from debussy.kernel.usual import UsualRange
+from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionState, SessionView
 
 
@@ -584,10 +585,20 @@ class SessionCosts(View):
     median_usd: float
     p90_usd: float
     histogram: list[CostBin]
+    usual: UsualRangeView
 
     @classmethod
-    def of(cls, x: d.Distribution) -> SessionCosts:
-        return cls.model_validate(x)
+    def of(cls, x: d.Distribution, usual: UsualRange) -> SessionCosts:
+        return cls.model_validate(
+            {
+                "count": x.count,
+                "mean_usd": x.mean_usd,
+                "median_usd": x.median_usd,
+                "p90_usd": x.p90_usd,
+                "histogram": x.histogram,
+                "usual": usual,
+            }
+        )
 
 
 class CostDay(View):
@@ -600,6 +611,15 @@ class CostDay(View):
     @classmethod
     def of(cls, x: d.Day) -> CostDay:
         return cls.model_validate(x)
+
+
+class CostPoint(View):
+    """A session of the window, as a point of the cost chart: its id (the key a page of the session opens by), when it started and what it
+    cost (USD)."""
+
+    session: str
+    at: str
+    cost_usd: float
 
 
 class DelegatedCosts(View):
@@ -646,7 +666,7 @@ class RunsToSolve(View):
 
 class AgentCosts(View):
     """What an agent's sessions cost, as `Assignments.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
-    it began with the first session), the version it was filtered to (None: all), the distribution and the series; then what the agent
+    it began with the first session), the version it was filtered to (None: all), the distribution, the sessions one by one (`points`, the oldest first) and the series; then what the agent
     cost in all: its own sessions (`own_usd`) and its delegations (`delegated_usd`, by agent delegated to in `delegations`, each tree
     whole: what it delegated in its turn is in it); then how many runs its assignments take to be resolved (`runs`)."""
 
@@ -655,6 +675,7 @@ class AgentCosts(View):
     since: str
     until: str
     sessions: SessionCosts
+    points: list[CostPoint]
     series: list[CostDay]
     own_usd: float
     delegated_usd: float

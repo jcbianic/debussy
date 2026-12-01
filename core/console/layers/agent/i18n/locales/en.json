@@ -36,7 +36,7 @@
       "versions": "what the agent was when its missions were born",
       "skills": "those installed on the agent, their use, and the catalogue of the instance's libraries",
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
-      "costs": "what one of its sessions costs: mean, median, histogram, evolution",
+      "costs": "what one of its sessions costs: the total, the median, the delegated share, a point per session",
       "instructions": "what the agent is, added to Claude Code's system prompt",
       "connectors": "its MCP connectors, their state and their last run"
     },
@@ -80,7 +80,6 @@
     },
     "cost": {
       "session": "{n} session(s)",
-      "range": "{low} to {high}",
       "runs": "{n} run(s)"
     },
     "version": {
@@ -120,21 +119,30 @@
     },
     "costs": {
       "empty": "No session started in this window.",
-      "sessions": "Sessions",
-      "mean": "Mean cost",
-      "median": "Median",
-      "p90": "p90",
-      "distribution": "Distribution",
-      "evolution": "Evolution",
       "delegations": "Delegations",
       "runsToSolve": "Runs to solve a task",
-      "histogram": "Distribution of what the sessions cost",
-      "series": "What the sessions cost, day by day (UTC days)",
       "window": "Costs window",
       "unreadable": "This agent's costs cannot be read.",
       "own": "Own",
       "delegated": "Delegated",
-      "noDelegation": "No delegation was given in this window."
+      "noDelegation": "No delegation was given in this window.",
+      "perSession": "median per session",
+      "percent": "{n}%",
+      "chart": "Cost of each session, the oldest on the left",
+      "legend": "one session per point, the oldest on the left",
+      "detail": "Detail",
+      "tableWhen": "Started",
+      "tableCost": "Cost",
+      "table": "Cost of each session in the window",
+      "delegatedShare": "in delegations",
+      "usual": "usual range {range} · {sessions}, {window}",
+      "insufficient": "{note} {window}",
+      "lastDays": "last {n} days",
+      "lastAll": "all time",
+      "overDays": "over {n} days",
+      "overAll": "over all time",
+      "chartUsual": "{chart}. usual range up to {high}, median {median}",
+      "sessionCost": "cost of a session"
     },
     "runs": {
       "resolved": "Resolved",

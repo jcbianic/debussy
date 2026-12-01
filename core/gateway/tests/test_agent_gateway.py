@@ -161,6 +161,7 @@ def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map
     ]
     assert got["runs"] == {"resolved": 0, "mean": 0.0, "median": 0.0, "histogram": [], "unresolved": 0, "under_way": 1}
     assert (got["since"], got["until"], got["version"]) == ("2026-10-14", "2026-11-12", None)
+    assert got["sessions"]["usual"] == {"low": None, "high": None, "n": 1, "need": 8}
     assert (got["sessions"]["count"], got["sessions"]["mean_usd"]) == (1, 2.0) and len(got["series"]) == 30
     assert client.get("/agents/lead/costs", params={"since": "2026-11-11"}).json()["sessions"]["count"] == 0
     assert client.get("/agents/lead/costs", params={"since": "", "version": 1}).json()["sessions"]["count"] == 1

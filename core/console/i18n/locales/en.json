@@ -797,6 +797,13 @@
       "send": "Open the card",
       "write": "What evolution?",
       "hint": "The message opens a card on the instance's own board; its handler answers here."
+    },
+    "usual": {
+      "between": "{low} – {high}",
+      "atLeast": "≥ {n}",
+      "atMost": "≤ {n}",
+      "range": "usual range {range} (n {n})",
+      "insufficient": "insufficient history ({n}/{need})"
     }
   }
 }

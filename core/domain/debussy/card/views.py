@@ -34,7 +34,7 @@ from debussy.cycle import (
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import key, shown
-from debussy.kernel.views import View
+from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionView
 
 
@@ -825,15 +825,6 @@ class MeasureFigure(View):
     value: int | float
 
 
-class UsualRangeView(View):
-    """The usual range of a figure frozen in a measure (ADR 0078, card 261): `low` and `high`, None while the history held fewer than eight
-    values, and `n` the values it was learned from. A range says what is usual and judges nothing."""
-
-    low: float | None = None
-    high: float | None = None
-    n: int = 0
-
-
 class MeasureRow(View):
     """One of the eight metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
     `repo` the repository's own reading; each is None when the measure does not give it (never 0). `structure`'s `card` is what moved against the merge-base, [] when nothing did."""
@@ -928,7 +919,6 @@ class QualityTrend(View):
     hot_share: float = 0.0
     time_median_s: float | None = None
     usual: list[UsualView] = []
-    range_min: int = USUAL_MIN  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
 
 
 class GapView(View):

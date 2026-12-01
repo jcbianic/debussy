@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import { usd, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 
 export type AssignmentView = Schemas["AssignmentView"];
 export type AssignmentListing = Schemas["AssignmentListing"];
@@ -144,17 +144,9 @@ export const toCostsQuery = (w: CostWindow, today: Date = new Date()): Record<st
   return { since: new Date(today.getTime() - (Number(w) - 1) * 86_400_000).toISOString().slice(0, 10) };
 };
 
-/** The bars of the histogram of what a session costs: each from-to in dollars, with its number of sessions. */
-export const costBars = (c: AgentCosts, { t }: Tongue) =>
-  c.sessions.histogram.map((b, i) => ({ key: i, label: t("agent.cost.range", { low: usd(b.low), high: usd(b.high) }), value: b.count, text: String(b.count) }));
-
 /** The bars of the histogram of the runs it takes to solve a task: a bar for each number of runs, with its assignments. */
 export const runBars = (c: AgentCosts, { t }: Tongue) =>
   c.runs.histogram.map((b) => ({ key: b.runs, label: t("agent.cost.runs", { n: b.runs }), value: b.count, text: String(b.count) }));
-
-/** The bars of the series: a day each, the dollars its sessions cost. */
-export const costDays = (c: AgentCosts, { t }: Tongue) =>
-  c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${t("agent.cost.session", { n: d.sessions })}` }));
 
 /** Where a conversation of the agent is held, from its owner: « instance » for the Director's own (ADR 0050); for any other, the name the brick gives
  *  its owner (`AgentDetail.places`), the owner as the brick wrote it when it names none. */

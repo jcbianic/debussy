@@ -23,8 +23,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
-from debussy.cycle import UsualRange
 from debussy.git import Tree
+from debussy.kernel.usual import UsualRange
 
 KINDS = ("source", "test")
 type Suite = Literal["fast", "full"]  # the suite a measure was taken by: the fast track of `debussy test --fast`, or the rest

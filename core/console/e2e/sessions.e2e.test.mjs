@@ -5170,12 +5170,39 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   }
   await hydrated();
   const costs = page.locator("[data-test=agent-costs]");
-  await costs.getByText("Coût moyen").first().waitFor();   // a session's cost, from the brick
+  await costs.locator("[data-test=agent-cost-figures]").waitFor();   // the three figures, from the brick
+  assert.equal(await costs.locator("[data-test=agent-cost-figures] > *").count(), 3);
+  const points = costs.locator("[data-test=agent-cost-chart] .line-chart__point");
+  await points.first().waitFor();   // a point a session
+  assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \$\d+\.\d\d$/);   // hovering says the date and the exact cost
+  const usual = costs.locator("[data-test=agent-cost-usual]");   // a handful of sessions: the points stay, the band does not, and the note says why
+  assert.match(await usual.innerText(), /^histoire insuffisante \(\d+\/8\) sur /);
+  assert.equal(await costs.locator(".line-chart__band").count(), 0);
+  assert.equal(await costs.locator("[data-tone], [data-test=agent-cost-chart] .warn").count(), 0);   // no session is judged
+  assert.equal(await costs.locator("[data-test=agent-costs-detail]").getAttribute("data-open"), null);   // the detail is folded
+  await costs.locator("[data-test=agent-costs-detail] .fold__head").click();
   await page.locator("[data-test=agent-delegations] [data-test=agent-delegated]", { hasText: "writer" }).waitFor();   // who it delegated to
+  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  for (const dark of [false, true]) {   // read in light and in dark
+    await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+    assert.ok(await points.first().isVisible(), `the points are drawn (dark: ${dark})`);
+    const [fill, accent] = await points.first().evaluate((el) => {   // the points wear the theme's accent, not the default black
+      const probe = Object.assign(document.createElement("i"), { style: "color: var(--sk-accent)" });
+      document.body.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(el).fill, accent];
+    });
+    assert.equal(fill, accent, `the points take the accent (dark: ${dark})`);
+  }
   await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
   await page.waitForURL(/window=7/);
-  await costs.getByText("Coût moyen").first().waitFor();   // read again over the other window
-  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  await costs.locator("[data-test=agent-cost-figures]").waitFor();   // read again over the other window
+  await usual.filter({ hasText: /sur 7 jours$/ }).waitFor();   // the note names the window
+  await points.first().click();   // a click opens the session
+  await page.waitForURL(/\/observability\/sessions\/[^/]+$/);
+  await page.goBack();
+  await hydrated();
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.click("[data-test=card-tab-timeline]");
   const split = page.locator("[data-test=card-cost]");
