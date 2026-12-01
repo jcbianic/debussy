@@ -2,6 +2,7 @@
 // each with its name, its count, its cards and its tint. The console rules nothing here: it places what the brick computed. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
+import { tk } from "../../../../app/utils/i18n.ts";
 
 export type BoardDelivered = Schemas["BoardDelivered"];
 export type DeliveredCard = BoardDelivered["cards"][number];
@@ -26,6 +27,7 @@ export function deliveredTiles(view: BoardDelivered, { t }: Tongue): DeliveredTi
 // ── Shared filters (T2c): theme, delivery period, type, mother's state. Choices of one filter are OR, the filters AND. All of it lives in the URL. ──
 export type MotherState = "none" | "delivered" | "open" | "closed";
 const MOTHERS: readonly MotherState[] = ["none", "delivered", "open", "closed"];
+const MOTHER_LABELS = { none: tk("board.delivered.mother.none"), delivered: tk("board.delivered.mother.delivered"), open: tk("board.delivered.mother.open"), closed: tk("board.delivered.mother.closed") } as const;
 export interface DeliveredFilter { themes: string[]; from: string; to: string; types: string[]; parents: MotherState[] }
 export type DeliveredFilterKey = "theme" | "type" | "parent";
 
@@ -92,13 +94,13 @@ export interface DeliveredOption { value: string; label: string; count: number }
 export interface DeliveredOptions { theme: DeliveredOption[]; type: DeliveredOption[]; parent: DeliveredOption[] }
 
 /** The options of each filter, each with the number of cards it would give (the other filters kept). Themes keep the domain's order, types come by first card, mothers in their fixed order. */
-export function deliveredOptions(view: BoardDelivered, f: DeliveredFilter, zone: string, { t }: Tongue): DeliveredOptions {
+export function deliveredOptions(view: BoardDelivered, f: DeliveredFilter, zone: string, { t, label }: Tongue): DeliveredOptions {
   const opt = (key: DeliveredFilterKey, value: string, label: string): DeliveredOption => ({ value, label, count: counts(view, f, key, value, zone) });
   const types = new Map<string, string>();
   for (const c of view.cards) if (!types.has(c.type)) types.set(c.type, c.type_label);
   return {
     theme: view.themes.map((x) => opt("theme", x.theme, x.theme || t("board.delivered.noTheme"))),
     type: [...types].map(([v, label]) => opt("type", v, label)),
-    parent: MOTHERS.map((m) => opt("parent", m, t(`board.delivered.mother.${m}`))),
+    parent: MOTHERS.map((m) => opt("parent", m, label(MOTHER_LABELS[m]))),
   };
 }

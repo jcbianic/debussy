@@ -849,5 +849,5 @@ span.board-reveal { color: var(--sk-ink3); }
 .delivered-filters__option[aria-pressed="true"] { border-color: var(--sk-ink); font-weight: 600; }
 .delivered-filters__option:disabled { opacity: 0.5; cursor: default; }
 .delivered-days { display: flex; align-items: flex-end; gap: 2px; height: 36px; }
-.delivered-days__bar { width: 8px; height: calc(4px + 32px * var(--n)); padding: 0; border: 0; border-radius: 2px; background: var(--sk-ink3); cursor: pointer; }
+.delivered-days__bar { width: 8px; height: calc(4px + 32px * var(--sk-n)); padding: 0; border: 0; border-radius: 2px; background: var(--sk-ink3); cursor: pointer; }
 .delivered-days__bar[data-in] { background: var(--sk-ink); }

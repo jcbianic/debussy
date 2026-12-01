@@ -31,7 +31,7 @@ test("a click on a day of the histogram chooses that day", async () => {
 
 test("a drag from one day to another chooses the range", async () => {
   const { findAll, emitted } = await mount(DeliveredFilters, props());
-  const [a, b] = findAll("[data-test=delivered-day]") as HTMLElement[];
+  const [a, b] = findAll("[data-test=delivered-day]") as [HTMLElement, HTMLElement];
   a.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   b.dispatchEvent(new Event("pointerup", { bubbles: true }));
   assert.deepEqual(emitted.change!.at(-1), [{ ...NONE, from: "2026-11-10", to: "2026-11-11" }]);

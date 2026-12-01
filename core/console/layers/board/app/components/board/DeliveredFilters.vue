@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { tk } from "../../../../../app/utils/i18n.ts";
 // The shared filters of a board's delivered (T2c): theme, delivery period (a histogram of the days), card type, mother's state. Choices of one filter are OR, the
 // filters AND; each option says how many cards it would give. The bar counts « shown / delivered » and clears. It holds no rule: it emits the filter it would make. Presenter.
 
 const props = defineProps<{ filter: DeliveredFilter; options: DeliveredOptions; days: [string, number][]; shown: number; total: number }>();
 const emit = defineEmits<{ change: [filter: DeliveredFilter] }>();
 const { t } = useI18n();
+const tongue = useTongue();
 
 const GROUPS = [
-  { key: "theme", field: "themes", label: "board.delivered.filters.theme" },
-  { key: "type", field: "types", label: "board.delivered.filters.type" },
-  { key: "parent", field: "parents", label: "board.delivered.filters.parent" },
+  { key: "theme", field: "themes", label: tk("board.delivered.filters.theme") },
+  { key: "type", field: "types", label: tk("board.delivered.filters.type") },
+  { key: "parent", field: "parents", label: tk("board.delivered.filters.parent") },
 ] as const;
 const chosen = (field: (typeof GROUPS)[number]["field"], value: string) => (props.filter[field] as string[]).includes(value);
 const toggle = (field: (typeof GROUPS)[number]["field"], value: string) => {
@@ -39,11 +41,11 @@ const pick = (day: string) => { if (dragged) { dragged = false; return; } range(
       <button v-if="active" type="button" class="board-recruits__link" data-test="delivered-filter-clear" @click="clear">{{ t('board.delivered.filters.clear') }}</button>
     </div>
     <div v-if="days.length" class="delivered-days" role="group" :aria-label="t('board.delivered.filters.period')" data-test="delivered-days">
-      <button v-for="[day, n] in days" :key="day" type="button" class="delivered-days__bar" :data-in="inRange(day) ? '' : undefined" :style="{ '--n': n / most }" :title="`${day} · ${t('board.delivered.cards', { n }, n)}`"
+      <button v-for="[day, n] in days" :key="day" type="button" class="delivered-days__bar" :data-in="inRange(day) ? '' : undefined" :style="{ '--sk-n': n / most }" :title="`${day} · ${t('board.delivered.cards', { n }, n)}`"
               data-test="delivered-day" @pointerdown="down(day)" @pointerup="up(day)" @click="pick(day)" />
     </div>
     <fieldset v-for="g in GROUPS" :key="g.key" class="delivered-filters__group">
-      <legend>{{ t(g.label) }}</legend>
+      <legend>{{ tongue.label(g.label) }}</legend>
       <button v-for="o in options[g.key]" :key="o.value" type="button" class="delivered-filters__option" :aria-pressed="chosen(g.field, o.value)" :disabled="!o.count && !chosen(g.field, o.value)"
               :data-test="`delivered-option-${g.key}`" @click="toggle(g.field, o.value)">
         <span>{{ o.label }}</span><b class="num">{{ o.count }}</b>
