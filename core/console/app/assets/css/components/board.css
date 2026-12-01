@@ -790,7 +790,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .stays th.stays__target, .stays td.stays__target { border-left: var(--sk-stroke) solid var(--sk-line); }
 .stays tr[data-empty] td:not(:first-child, .stays__target) { color: var(--sk-ink3); }
 .stays__none { color: var(--sk-ink3); font-style: italic; text-align: center; }
-.stays__delta[data-tone="down"] { color: var(--sk-ok); }
 .stays__p90[data-over] { font-weight: 700; }
 .stays__over[data-warn] { display: inline-block; padding: 0 7px; border-radius: 999px; background: color-mix(in oklab, var(--sk-warn) 12%, transparent); color: var(--sk-warn); font-weight: 700; }
 .stay-cards { display: none; margin: 0; padding: 0; list-style: none; }

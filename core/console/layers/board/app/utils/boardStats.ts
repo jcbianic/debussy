@@ -37,10 +37,10 @@ export type BoardStays = Schemas["BoardStays"];
 
 const MINUS = "\u2212";
 
-/** A board's stays as its stats page draws them (ADR 0078, D11), a row per state in the brick's order. Nothing is counted here but the two rules of
- * presentation: the gap to the 30 days before is `down` from a drop of 10 % and `flat` otherwise (a rise is read, never alarmed), and the p90 is
- * `over` when a target exists and it is above it. `target` is null when the state has none (the page says it once, over two columns); a state with
- * no entry is `empty`, « — » in each figure, its row and its place kept. */
+/** A board's stays as its stats page draws them (ADR 0078, D11), a row per state in the brick's order. Nothing is computed here: the brick says the change
+ * to the 30 days before (`same`, `up`, `down`) and whether the p90 is over the target; this words them, with no tone (a gap at 30 days is read, never
+ * alarmed). `target` is null when the state has none (the page says it once, over two columns); a state with no entry is `empty`, « — » in each figure,
+ * its row and its place kept. */
 export function boardStayRows(stays: BoardStays, tongue: Tongue) {
   const { t } = tongue;
   const dash = "—";
@@ -49,19 +49,17 @@ export function boardStayRows(stays: BoardStays, tongue: Tongue) {
     const empty = s.entries === 0;
     const target = s.target_s;
     const was = s.net_median_before_s;
-    const gap = s.net_median_s !== null && was !== null ? s.net_median_s - was : null;
     const delta = (() => {
-      if (gap === null || was === null) return { text: dash, label: "", tone: "flat" as const };
-      const span = lasting(Math.abs(gap), tongue);
+      if (s.change === null || s.net_change_s === null || was === null) return { text: dash, label: "" };
+      const span = lasting(Math.abs(s.net_change_s), tongue);
       const before = lasting(was, tongue);
-      const sign = Math.abs(gap) < 30 ? "±" : gap < 0 ? MINUS : "+";
+      const sign = s.change === "same" ? "±" : s.change === "down" ? MINUS : "+";
       return {
-        text: `${sign}${Math.abs(gap) < 30 ? "0" : span} (${t("board.stays.was", { was: before })})`,
-        label: Math.abs(gap) < 30 ? t("board.stays.same", { was: before }) : gap < 0 ? t("board.stays.down", { span, was: before }) : t("board.stays.up", { span, was: before }),
-        tone: gap < 0 && was > 0 && -gap / was >= 0.1 ? ("down" as const) : ("flat" as const),
+        text: `${sign}${s.change === "same" ? "0" : span} (${t("board.stays.was", { was: before })})`,
+        label: t(`board.stays.${s.change}`, { span, was: before }),
       };
     })();
-    const p90Over = !empty && target !== null && s.net_p90_s !== null && s.net_p90_s > target;
+    const p90Over = !empty && s.p90_over === true;
     const share = s.wait_share === null ? null : `${Math.round(s.wait_share * 100)} %`;
     return {
       state: s.state,
