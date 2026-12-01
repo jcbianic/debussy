@@ -4,7 +4,7 @@ import { planAfter, planHorizonWord } from "./planRoad.ts";
 import { planFeaturePath, planFeatures, planTileKey, type PlanTile } from "./plan.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
-const tile = (key: string): PlanTile => ({ kind: "intake", intake: { key } as never, row: "" });
+const tile = (key: string): PlanTile => ({ kind: "intake", intake: { key } as never, feature: null, row: "" });
 const columns = [{ key: "now", live: false, tiles: [tile("intake:1"), tile("intake:2")] }, { key: "next", live: false, tiles: [] }, { key: "", live: false, tiles: [tile("intake:3")] }];
 
 test("an intake dropped on a column goes after its last one, and after the one it is dropped on when it is dropped on one", () => {
@@ -20,7 +20,7 @@ test("an horizon is named from the catalogue when it is one of the three or the 
   assert.deepEqual(["now", "next", "later", "live", "", "q3"].map((k) => planHorizonWord(fr, k)), ["Maintenant", "Ensuite", "Plus tard", "En cours", "Sans horizon", "q3"]);
 });
 
-const feature = (n: number): PlanTile => ({ kind: "feature", feature: { key: `feature:${n}` } as never, row: "" });
+const feature = (n: number): PlanTile => ({ kind: "feature", feature: { key: `feature:${n}` } as never, intake: null, row: "" });
 
 test("a feature dragged to a column follows the last feature of it, never an intake, and an intake never follows a feature", () => {
   const mixed = [{ key: "now", live: false, tiles: [feature(1), tile("intake:1"), feature(2)] }, { key: "next", live: false, tiles: [tile("intake:2")] }];
