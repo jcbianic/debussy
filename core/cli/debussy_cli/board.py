@@ -241,7 +241,7 @@ def create(
     repository: Annotated[
         str,
         typer.Option(
-            help="The repository its cards move forward, owner/name (default: the Product); its file gets it as its default `[[repositories]]`."
+            help="The repository its cards move forward, owner/name (default: the Product); its file gets it as its default `[\\[repositories]]`."
         ),
     ] = "",
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: in the runtime).")] = "",

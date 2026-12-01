@@ -58,6 +58,7 @@ vide : l'erreur se voit, au lieu de travailler sans bruit sur l'arbre d'une autr
 clone.
 
 - **`debussy test` lancé depuis un checkout tourne dans un runtime à lui** (carte 72) : un runtime temporaire, sans instance, supprimé à la fin ; le ledger de l'instance n'est ni ouvert ni migré, rien n'est mesuré (dit sur stderr) et `--detach` est refusé : c'est le `debussy test --detach` de l'instance qui détache et mesure.
+  Amendé le 2026-11-30 : « depuis un checkout » veut dire sans instance. Le checkout qu'une instance fait tourner (`debussy instance init --dev`) est le Debussy de cette instance : `debussy test` y lit les étapes du board et mesure la carte, comme un Debussy installé. Sans cela, une instance de développement ne mesurait jamais rien et refusait la suite de ses boards.
 
 ## Les gardes
 

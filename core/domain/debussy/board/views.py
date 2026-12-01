@@ -174,7 +174,8 @@ class PresetView(View):
 
 class TestStepView(View):
     """A step of the suite `debussy test` runs for the board (ADR 0052): its `argv`, run without a shell in `cwd` (relative to the
-    repository's root, empty: the root), through the queue when `heavy`."""
+    repository's root, empty: the root), through the queue when `heavy`; `report`, the file of named numbers it writes for the measure
+    (relative to `cwd`; empty: none), whose failure fails nothing (ADR 0072, D5)."""
 
     __test__ = False  # not a test of pytest's
 
@@ -182,10 +183,11 @@ class TestStepView(View):
     argv: list[str]
     cwd: str = ""
     heavy: bool = False
+    report: str = ""
 
     @classmethod
     def of(cls, s: definition.TestStep) -> TestStepView:
-        return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy)
+        return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy, report=s.report)
 
 
 class ServerRunView(View):

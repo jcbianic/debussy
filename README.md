@@ -26,7 +26,7 @@ cd my-instance && debussy start
 ```
 
 The **Product** is the repository the instance moves forward. The first `start` builds the console, then prints its link: open it.
-The console is on http://127.0.0.1:3150. To log in with a name and a password from then on: `debussy director password --name <you>`.
+The console is on http://127.0.0.1:3150. To log in with a name and a password from then on: `debussy director password --login <you>`.
 
 ## Run an existing instance
 

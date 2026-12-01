@@ -292,6 +292,25 @@ def test_the_durations_and_the_test_counts_ride_on_the_tests_row_whatever_the_re
     assert rows_of(two)["tests"].card is None
 
 
+def test_a_card_says_how_its_last_measure_was_taken_and_none_before_the_first(two, repo):
+    assert two.cards.get("1").measured is None  # the suite never passed whole in its session: nothing to trust yet
+    two.cards.write("1", Measure(tree_of(repo), timings={"total": 5}))
+    line, m = lines_of(two, 1)[-1], two.cards.get("1").measured
+    assert (m.commit, m.at, m.report) == (line.data["commit"], line.at, "none")  # the durations the CLI adds are no report
+    assert m.dirty == (line.data.get("dirty") == "1") and m.based == bool(line.data.get("base"))
+    two.cards.write("1", Measure(tree_of(repo), report="not json"))
+    assert two.cards.get("1").measured.report == "unreadable"
+    two.cards.write("1", Measure(tree_of(repo), report='{"tests.total": 10}'))
+    assert two.cards.get("1").measured.report == "given"
+
+
+def test_a_repository_that_counts_its_tests_and_its_complexity_once_says_each_total(two, repo):
+    two.cards.write("1", Measure(tree_of(repo), report='{"tests.total": 10, "complexity.total": 4, "coverage.lines": 98.4}'))
+    rows = rows_of(two)
+    assert named(rows["tests"].repo) == {"total": 10} and named(rows["complexity"].repo) == {"total": 4}
+    assert named(rows["coverage"].repo) == {"lines": 98.4}
+
+
 def test_the_durations_are_kept_when_the_report_is_unreadable_and_absent_when_none_were_taken(two, repo):
     two.cards.write("1", Measure(tree_of(repo), report="not json", timings={"total": 5}))
     assert named(rows_of(two)["tests"].repo) == {"time.total": 5.0}

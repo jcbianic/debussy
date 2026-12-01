@@ -82,6 +82,24 @@ construites en parallèle, un écart à la dernière carte finie ferait hériter
 - **D9** : la taille de l'interface et les dépendances directes quittent la liste « à observer » ; le couplage devient le nombre de liens
   d'import. Toujours aucun seuil.
 
+## Amendement (2026-11-30) : un board déclare son rapport
+
+D5 repoussait la clé qui déclare le rapport « au jour où un deuxième board en a besoin ». Ce jour est venu : un board de produit (une
+appli web, ses tests par `npm test`) n'avait que les lignes et la concentration, et cinq métriques « absentes » à jamais.
+
+- **Une étape `[[test]]` nomme le fichier qu'elle écrit : `report = "chemin.json"`**, relatif à son `cwd`, jamais au-dessus du dépôt.
+  C'est l'étape du rapport, après les tests qu'elle lit : son fichier est effacé avant la suite, son texte part à la mesure tel quel, et
+  son échec ne fait rien échouer, comme pour l'étape `report` de Debussy. Le script reste celui du dépôt (D5) : le core ne lit toujours
+  aucun format d'outil (lcov, JUnit), c'est le script qui les traduit en `nom → nombre`.
+- **Deux noms de plus dans le vocabulaire affiché** : `tests.total` et `complexity.total`, pour un dépôt qui compte ses tests ou sa
+  complexité une fois. `tests.pytest`, `.console`, `.e2e`, `complexity.python`, `.console` restent, ce sont ceux de Debussy.
+  `coverage.*` et `debts.*` étaient déjà sans outil dans leur nom.
+- La base de la mesure suit la branche par défaut comme la diff (ADR 0103, amendement du même jour).
+- **La carte dit ce que vaut sa mesure** (`CardDetail.measured`) : le commit mesuré, quand, si l'arbre était commité, si une base a été
+  trouvée, et ce qu'est devenu le rapport (donné, illisible, aucun). L'onglet Métriques l'écrit en tête (« Suite verte sur 97e8d67, arbre
+  commité »), ou « Carte non mesurée » et pourquoi ; les métriques sans lecture tiennent en une ligne, « Non mesuré », au lieu de deux
+  lignes « absente » chacune. Aucun seuil, aucun score : c'est la provenance des chiffres, pas un jugement (D9 ne bouge pas).
+
 ## Amendement à l'ADR 0063, D3
 
 Une puce de plus, ce que Debussy lit lui-même de git parce qu'un chiffre déposé par un agent ne serait qu'une affirmation :

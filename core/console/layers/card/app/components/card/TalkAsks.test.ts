@@ -7,6 +7,8 @@ import { ADVICE, GROUPS, QUESTIONS, WAITING, detail as card } from "../../../tes
 import TalkAsks from "./TalkAsks.vue";
 
 // The Session layer's own scroll helper, which the thread draws with: stood in for here (its tests are the Session layer's).
+// Set before each test, not once when the file is read: the files of a process share their globals, and the last one read to stand in
+// for this helper would otherwise be the one every test draws with, whatever its file.
 let follows = 0;   // how many times the thread was asked to stay stuck to its bottom
 const stickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() { follows += 1; }, leave() {} });
 

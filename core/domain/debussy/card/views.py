@@ -831,6 +831,18 @@ class MeasureRow(View):
     files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
 
 
+class Measured(View):
+    """How a card's last measure was taken (ADR 0072), what its figures are worth: the `commit` measured and when (`at`); `dirty`, its tree
+    held more than that commit, so the suite did not pass on what is committed; `based`, a base was found (without one the card's own
+    reading says nothing); and its repository's `report`: `given`, `unreadable`, or `none` when the board's steps write none."""
+
+    commit: str
+    at: str
+    dirty: bool = False
+    based: bool = True
+    report: Literal["given", "unreadable", "none"] = "none"
+
+
 class QualityHot(View):
     """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
 
@@ -919,6 +931,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
+    measured: Measured | None = None  # how its last measure was taken; None before a first one: the suite never passed whole in its session
     measure: list[MeasureRow] = []  # its last measure's eight metrics, always all there (ADR 0070); every reading None before a first one
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)

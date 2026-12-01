@@ -93,14 +93,16 @@ test("a questionnaire's tab draws its questions; the journal's tab, the journal,
   assert.equal(find("[data-test=card-focus]"), null);
 });
 
-test("the metrics' tab draws the card's measure, as the rail's fold does; with none, it says so", async () => {
+test("the metrics' tab says what the card's measure is worth, then its readings; with none, it says the card is not measured", async () => {
   const measure = [{ metric: "lines", card: [{ name: "source_added", value: 120 }], repo: [{ name: "source", value: 4000 }], files: [] }, { metric: "debts", card: null, repo: null, files: [] }];
-  const { find, set } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure }) }));
+  const measured = { commit: "97e8d67", at: "2026-11-09T10:00:00Z", dirty: false, based: true, report: "given" };
+  const { find, set } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, measured }) }));
   assert.equal(find("[data-test=card-panel]")!.getAttribute("aria-labelledby"), "card-tab-metrics");
-  assert.match(find("[data-test=card-panel] [data-test=rail-quality]")!.textContent!, /Lignes · carte\s*source \+120/);
-  await set({ detail: answered({ measure: [] }) });
-  assert.equal(find("[data-test=rail-quality]"), null);
-  assert.match(find("[data-test=card-panel]")!.textContent!, /Aucune mesure/);
+  assert.match(find("[data-test=card-panel] [data-test=card-measure-verdict]")!.textContent!, /Suite verte sur 97e8d67/);
+  assert.match(find("[data-test=card-panel] [data-test=card-measure-given]")!.textContent!, /Lignes · carte\s*source \+120/);
+  await set({ detail: answered({ measure: [], measured: null }) });
+  assert.equal(find("[data-test=card-measure-given]"), null);
+  assert.match(find("[data-test=card-panel]")!.textContent!, /Carte non mesurée/);
 });
 
 test("an archived card awaits nothing, and a card with no board has no stage to draw: its column holds what was deposited, the Journal and the Timeline", async () => {

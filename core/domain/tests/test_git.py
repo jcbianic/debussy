@@ -213,8 +213,19 @@ def test_a_missing_base_is_said_with_where_it_was_looked_for_and_no_file(tmp_pat
     g("add", "-A")
     g("commit", "-q", "-m", "work")
     found = branch_changes(clone, Ref("card-9", prefix=True))
-    assert found.base.name == "" and found.base.looked == ("refs/remotes/origin/HEAD",)
+    assert found.base.name == "" and found.base.looked == ("refs/remotes/origin/HEAD", "refs/remotes/origin/main")
     assert found.files == () and found.head.name == "card-9" and found.commit and found.answered
+
+
+def test_a_clone_with_no_origin_head_reads_the_default_branch_under_its_name_and_says_which(tmp_path):
+    clone, g = a_clone(tmp_path)  # a repository pushed from where it was created has no `origin/HEAD`: `origin/main` is its default branch
+    g("remote", "set-head", "origin", "--delete")
+    g("checkout", "-q", "-b", "card-7")
+    (clone / "a.py").write_text("x\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "work")
+    found = branch_changes(clone, CARD)
+    assert found.base.name == "origin/main" and [f.path for f in found.files] == ["a.py"]
 
 
 def test_a_default_head_looked_for_says_the_four_places_in_order(tmp_path):
@@ -503,7 +514,16 @@ def test_a_rename_is_followed_to_its_new_path_and_a_deleted_file_is_gone_from_th
     assert t.lines == {"c.py": 4}
 
 
-def test_a_tree_with_no_origin_head_has_no_base_and_so_no_changes(tmp_path):
+def test_a_tree_with_no_origin_head_is_compared_with_the_default_branch_under_its_name(tmp_path):
+    clone, g = a_tree(tmp_path)
+    g("remote", "set-head", "origin", "--delete")
+    (clone / "a.py").write_text("1\n2\n3\n4\n")
+    t = tree(clone)
+    assert t is not None and t.base == g("rev-parse", "--short", "origin/main")
+    assert [(c.path, c.added, c.removed) for c in t.changes] == [("a.py", 1, 0)]
+
+
+def test_a_tree_with_no_remote_has_no_base_and_so_no_changes(tmp_path):
     clone, g = a_clone(tmp_path)
     g("remote", "remove", "origin")
     (clone / "a.py").write_text("1\n")

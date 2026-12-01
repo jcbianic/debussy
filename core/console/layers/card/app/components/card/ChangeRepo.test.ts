@@ -35,7 +35,7 @@ test("a missing base is struck, a warning says what, where it was looked for and
   assert.equal(notice.getAttribute("data-tone"), "warn");
   assert.match(notice.textContent!, /Base origin\/HEAD introuvable/);
   assert.match(notice.textContent!, /Cherchée dans : refs\/remotes\/origin\/HEAD/);
-  assert.match(notice.textContent!, /origin\/HEAD\) manque dans ce clone/);
+  assert.match(notice.textContent!, /manque dans ce clone : ni origin\/HEAD, ni origin\/main/);
   assert.equal(find("[data-test=card-repo-none]"), null);
   (find("[data-test=card-repo-reread]") as HTMLButtonElement).click();
   assert.equal(emitted.reread?.length, 1);

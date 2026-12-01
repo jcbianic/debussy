@@ -298,6 +298,17 @@
         "ranCell": "Exécution"
       }
     },
+    "measured": {
+      "never": "Carte non mesurée",
+      "neverWhy": "La mesure s'écrit quand la suite du board passe en entier dans la session de la carte, par `debussy test`. Tant qu'elle manque, rien ici ne prouve que les tests passent.",
+      "passed": "Suite verte sur {commit}, arbre commité",
+      "passedDirty": "Suite verte sur {commit}, arbre non commité",
+      "dirty": "L'arbre mesuré portait plus que ce commit : la suite n'a pas passé sur ce qui est commité.",
+      "noBase": "Aucune base trouvée dans le clone : ce que la carte a changé n'est pas compté.",
+      "unreadable": "Le rapport de mesure du dépôt ne se lit pas : ses chiffres manquent.",
+      "noReport": "Le board n'écrit pas de rapport de mesure : une étape de test qui nomme son fichier (`report`) donne la couverture, les tests, la complexité et les dettes.",
+      "absent": "Non mesuré"
+    },
     "quality": {
       "lines": "Lignes",
       "concentration": "Concentration",
@@ -322,7 +333,8 @@
         "patchTotal": "lignes du patch",
         "lists": "listes",
         "escapes": "échappatoires",
-        "slow": "de plus d'1 s"
+        "slow": "de plus d'1 s",
+        "all": "au total"
       },
       "hot": {
         "touched": "points chauds touchés",
@@ -434,7 +446,7 @@
       "looked": "Cherchée dans : {where}",
       "fix": {
         "base": {
-          "default": "La branche par défaut du dépôt (origin/HEAD) manque dans ce clone.",
+          "default": "La branche par défaut du dépôt manque dans ce clone : ni origin/HEAD, ni origin/main. Rien n'y est poussé, ou la branche porte un autre nom : la carte déclare alors sa base.",
           "declared": "Vient de la déclaration de la carte : son handler la redéclare.",
           "pull": "Vient de la PR : changez sa branche cible, ou déclarez la base sur la carte.",
           "parent": "La base vient de la carte mère : sa branche est introuvable, la carte mère la crée, la pousse et la déclare."
@@ -729,7 +741,6 @@
     "panel": {
       "diffHint": "Ce que la carte a modifié : un fichier à gauche, son diff à droite.",
       "metricsHint": "La mesure de la carte : ce qu'elle a changé, et où en est le dépôt.",
-      "noMeasure": "Aucune mesure n'est encore donnée pour cette carte.",
       "timelineHint": "Le journal de la carte raconté dans le temps, état par état.",
       "readingTimeline": "La chronologie se lit…"
     },

@@ -79,6 +79,7 @@ export function cardRailTargets(targets: readonly CardDetail["targets"][number][
 }
 
 export type CardMeasureRow = Schemas["MeasureRow"];
+export type CardMeasured = Schemas["Measured"];
 
 const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("card.quality.concentration"), hotspots: tk("card.quality.hotspots"), coverage: tk("card.quality.coverage"), tests: tk("card.quality.tests"), complexity: tk("card.quality.complexity"), debts: tk("card.quality.debts"), structure: tk("card.quality.structure") } as const;
 
@@ -86,7 +87,8 @@ const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("car
 const QUALITY_REPORTED: Record<string, Record<string, MessageKey>> = {
   coverage: { total: tk("card.quality.reported.total"), lines: tk("card.quality.reported.lines"), branches: tk("card.quality.reported.branches"), patch_covered: tk("card.quality.reported.patchCovered"), patch_total: tk("card.quality.reported.patchTotal") },
   debts: { lists: tk("card.quality.reported.lists"), escapes: tk("card.quality.reported.escapes") },
-  tests: { slow: tk("card.quality.reported.slow") },
+  tests: { total: tk("card.quality.reported.all"), slow: tk("card.quality.reported.slow") },
+  complexity: { total: tk("card.quality.reported.total") },
 };
 // A name that is no French word (a tool, a unit: « pytest », « Python », « p95 ») is not in the catalogue: it is the same in every language.
 const QUALITY_TOOLS: Record<string, Record<string, string>> = { complexity: { python: "Python", console: "console" }, tests: { pytest: "pytest", console: "console", e2e: "e2e" } };
@@ -145,4 +147,29 @@ export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue): { label: 
     { label: t("card.metrics.sessions"), value: String(tl.sessions) },
     { label: t("card.metrics.interventions"), value: String(tl.interventions) },
   ];
+}
+
+/** What a card's measure is worth, said before its figures (ADR 0072): `tone`, « ok » when the suite passed on a committed tree, « warn »
+ * when it did not, cannot be compared or its report does not read, « none » before a first measure; `head`, the verdict in a line; `notes`,
+ * what the figures below lack and why. */
+export function cardMeasureVerdict(m: CardMeasured | null | undefined, { t }: Tongue): { tone: "ok" | "warn" | "none"; head: string; notes: string[] } {
+  if (!m) return { tone: "none", head: t("card.measured.never"), notes: [t("card.measured.neverWhy")] };
+  const notes = [
+    ...(m.dirty ? [t("card.measured.dirty")] : []),
+    ...(m.based ? [] : [t("card.measured.noBase")]),
+    ...(m.report === "unreadable" ? [t("card.measured.unreadable")] : m.report === "none" ? [t("card.measured.noReport")] : []),
+  ];
+  const warn = m.dirty || !m.based || m.report === "unreadable";
+  return { tone: warn ? "warn" : "ok", head: m.dirty ? t("card.measured.passedDirty", { commit: m.commit }) : t("card.measured.passed", { commit: m.commit }), notes };
+}
+
+/** A measure's readings apart: those it gives, a fact each (« Lignes · carte »), and the metrics it gives nothing of, by their names. */
+export function cardQualitySplit(rows: readonly CardMeasureRow[], tongue: Tongue): { given: { label: string; value: string }[]; absent: string[] } {
+  const { t } = tongue;
+  const said = cardQualityRows(rows, tongue);
+  const given = said.flatMap((r, i) => [
+    ...(rows[i]!.card ? [{ label: t("card.quality.ofCard", { metric: r.label }), value: r.card }] : []),
+    ...(rows[i]!.repo ? [{ label: t("card.quality.ofRepository", { metric: r.label }), value: r.repo }] : []),
+  ]);
+  return { given, absent: said.filter((_, i) => !rows[i]!.card && !rows[i]!.repo).map((r) => r.label) };
 }

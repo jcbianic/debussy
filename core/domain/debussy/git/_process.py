@@ -4,6 +4,7 @@
     git(*args, folder=None, timeout=TIMEOUT)   `git -C folder <args>` (`git <args>` with no folder), captured, never prompting; a git that
                                                cannot run or does not answer in time is a `Done` that failed, not an exception
     content(*args, folder)                     what `git -C folder <args>` prints as bytes (a file's content, not text); None when it fails
+    DEFAULT_BRANCHES                           the names a remote's default branch is looked for under, in order (ADR 0105, D4)
 
 The delay is 30 s: a read of a clone or a remote that takes longer is not answering, and what waits behind it (a page, a pass) must
 not. A caller whose work is longer says so (`publish_pin`: a push is the network, 60 s; `clone`: a whole copy, 120 s)."""
@@ -16,6 +17,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TIMEOUT = 30.0
+# Where a remote's default branch is looked for, in order: `origin/HEAD`, which a clone has and a repository pushed from where it was
+# created has not, then the name a default branch goes by. The one found is the one named: nothing stands in for another (ADR 0105).
+DEFAULT_BRANCHES = ("HEAD", "main")
 
 
 @dataclass(frozen=True)

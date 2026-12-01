@@ -19,17 +19,18 @@
                      nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`). When every step
                      passed in the session of a card, its tree is measured: one line `measured` in the card's journal, which this prints;
                      a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0070). A step may write a report of
-                     named numbers (`Step.report`, Debussy's own last step does): its file is erased before the steps, its text goes to the
+                     named numbers (`Step.report`: Debussy's own last step does, a board's step that declares `report` too): its file is erased before the steps, its text goes to the
                      measure as it is, and a failing report step is said and fails nothing. Each step is timed (a light one here, a heavy one from its job's start
                      to its end, the wait in line left out) and the durations go to the measure beside the report's numbers.
                      `--fast` runs the fast track, Debussy's own under a minute: pytest without its slow tests (`-m 'not slow'`) nor its
                      coverage floor, no console types, no end-to-end run, and a light report without coverage nor console complexity,
                      the tests it counts leaving out the slow ones and the e2e; it measures all the same; a board's own steps have no fast
                      track, `--fast` runs them all and says so.
-                     Run from a checkout of Debussy (not by an installed one), it runs Debussy's own steps, never a board's, on a runtime of its
-                     own (a temporary one, `instance=None`, removed at the end): the instance's ledger is neither opened nor migrated and no
-                     job is written in it. Nothing is measured, said on stderr, and `--detach` is refused (INVALID, exit 2): the instance's
-                     `debussy test --detach` detaches and measures (ADR 0075).
+                     Run from a checkout of Debussy for no instance (not by an installed one, nor by the checkout an instance runs,
+                     `init --dev`), it runs Debussy's own steps, never a board's, on a runtime of its own (a temporary one, removed at the
+                     end): no instance's ledger is opened nor migrated and no job is written in one. Nothing is measured, said on stderr,
+                     and `--detach` is refused (INVALID, exit 2): the instance's `debussy test --detach` detaches and measures (ADR 0075).
+                     For an instance, the checkout is that instance's Debussy: its board's steps run and its card is measured, as installed.
 
 `apply` prints what it runs as it runs, `test` too; a failure exits 1. `steps_for` and `default_steps` are pure: they say what runs."""
 
@@ -120,7 +121,7 @@ def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False) 
     """The steps to run in the repository at `root`: those the board declares (every one: a board's steps have no fast track), else Debussy's
     own when `root` is a checkout of Debussy (its fast track when `fast`), else None: nothing says what to run."""
     if declared:
-        return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy) for x in declared]
+        return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy, root / x.cwd / x.report if x.report else None) for x in declared]
     return default_steps(root, fast) if (root / "core" / "cli" / "debussy_cli").is_dir() else None
 
 
@@ -206,12 +207,13 @@ def run_tests(
         int | None, typer.Option(help="The most seconds each heavy step, or the detached suite, may run (default: the line's).")
     ] = None,
 ) -> None:
-    """Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs
+    """Run the steps to pass before pushing, in this repository's tree: the board's (`[\\[test]]`), else Debussy's own. A light step runs
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
     fast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
-    if kernel_settings.checkout() is None:
-        _suite(wiring.settings(), board, list_steps, fast, detach, timeout, isolated=False)
+    settings = wiring.settings()
+    if kernel_settings.checkout() is None or settings.instance is not None:  # installed, or the checkout an instance runs (`init --dev`)
+        _suite(settings, board, list_steps, fast, detach, timeout, isolated=False)
         return
     if detach:
         raise invalid(
@@ -220,7 +222,7 @@ def run_tests(
         )
     runtime = tempfile.mkdtemp("debussy-test-")  # a runtime of its own: the instance's ledger is never opened (ADR 0075)
     try:
-        _suite(replace(wiring.settings(), runtime=Path(runtime), instance=None), "", list_steps, fast, False, timeout, isolated=True)
+        _suite(replace(settings, runtime=Path(runtime)), "", list_steps, fast, False, timeout, isolated=True)
     finally:
         shutil.rmtree(runtime, ignore_errors=True)
 

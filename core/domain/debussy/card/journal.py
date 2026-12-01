@@ -100,6 +100,7 @@ from debussy.card.views import (
     DepositCount,
     DiffComment,
     JournalLine,
+    Measured,
     MeasureFigure,
     MeasureRow,
     QualityHot,
@@ -448,6 +449,16 @@ def measurement(e: Entry) -> ms.Measure:
         json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
         tuple((p, n, lines) for p, n, lines in json.loads(x.get("hot", "[]"))),
         float(x.get("hot_share", "0")),
+    )
+
+
+def measure_taken(e: Entry) -> Measured:
+    """How the measure a `measured` line holds was taken: its commit, when, on what tree, against a base or none, and what became of the
+    repository's report (the durations the CLI adds are no report)."""
+    m = measurement(e)
+    given = any(not name.startswith(ms.TIME) for name in m.report)
+    return Measured(
+        commit=m.commit, at=e.at, dirty=m.dirty, based=bool(m.base), report="unreadable" if m.unreadable else "given" if given else "none"
     )
 
 

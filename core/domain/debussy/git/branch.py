@@ -1,7 +1,7 @@
 """branch: what a head changed against a base, read from a clone: `git diff <base>...<head>`, both found by the refs asked of it. The
 text is read here and understood by `patch`. What a branch is the work of, and which refs to ask for, is its caller's (ADR 0103).
 
-    Ref(name, prefix)                  a ref asked of a clone: empty `name`, the remote's default branch (`refs/remotes/origin/HEAD`);
+    Ref(name, prefix)                  a ref asked of a clone: empty `name`, the remote's default branch (`origin/HEAD`, else `origin/main`);
                                        `prefix`, the newest branch `name` or `name-…`, local then on `origin/`;
                                        else the exact name: a head's local then `origin/`, a base's `origin/` then local
     branch_changes(repo, head, base)   the two refs found (or not, with where each was looked for), the head's files as numbered rows and
@@ -17,7 +17,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy.git._process import git
+from debussy.git._process import DEFAULT_BRANCHES, git
 from debussy.git.patch import FilePatch, parse
 from debussy.git.repository import head as commit_of
 from debussy.kernel.clock import stamp
@@ -27,7 +27,7 @@ _HEADS, _ORIGIN = "refs/heads/", "refs/remotes/origin/"
 
 @dataclass(frozen=True)
 class Ref:
-    """A ref asked of a clone. `name` empty: the remote's default branch. `prefix`: the newest branch named `name` or `name-…`, local first,
+    """A ref asked of a clone. `name` empty: the remote's default branch (`origin/HEAD`, else `origin/main`). `prefix`: the newest branch named `name` or `name-…`, local first,
     then `refs/remotes/origin/` (the default of a head). Otherwise the exact name: for a head `refs/heads/<name>`, then
     `refs/remotes/origin/<name>`; for a base the other way round (ADR 0103, D4)."""
 
@@ -65,7 +65,7 @@ def _find(ref: Ref, listed: list[str], first: str = _HEADS) -> tuple[str, tuple[
     exact name is looked for first (`_HEADS` for a head, `_ORIGIN` for a base: the local branch of a base is nobody's to keep up to date)."""
     places: tuple[str, ...]
     if not ref.name:
-        places = (f"{_ORIGIN}HEAD",)
+        places = tuple(f"{_ORIGIN}{name}" for name in DEFAULT_BRANCHES)
     elif ref.prefix:
         places = (f"{_HEADS}{ref.name}", f"{_HEADS}{ref.name}-*", f"{_ORIGIN}{ref.name}", f"{_ORIGIN}{ref.name}-*")
         for where in (_HEADS, _ORIGIN):  # the local branch first, then what was pushed; the newest of each (the list is newest first)
