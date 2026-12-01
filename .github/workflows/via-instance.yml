@@ -1,0 +1,32 @@
+name: via-instance
+
+# Repose les labels des issues créées par `gh` pour une demande remontée par une
+# instance (ligne de pied du corps, ADR 0112) : l'API les retire en silence quand
+# l'auteur n'a pas le droit d'écriture. Le corps de l'issue est une donnée non
+# fiable : il passe par `env:` et n'est jamais interpolé dans `run:`.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label issues carrying the footer line
+        env:
+          BODY: ${{ github.event.issue.body }}
+          NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          FOOTER: "Reformulée par le steward d'une instance Debussy, validée par son utilisateur."
+        run: |
+          last=$(printf '%s\n' "$BODY" | tr -d '\r' | sed -e 's/[[:space:]]*$//' | awk 'NF { l = $0 } END { print l }')
+          if [ "$last" = "$FOOTER" ]; then
+            gh issue edit "$NUMBER" --repo "$REPO" --add-label "via-instance,needs-triage"
+          else
+            echo "No footer line: no label added."
+          fi
