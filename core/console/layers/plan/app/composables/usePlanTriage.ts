@@ -30,8 +30,8 @@ export function usePlanTriage() {
 
   const index = computed(() => Math.max(0, intakes.value.findIndex((i) => i.key === front.value)));
   const current = computed<PlanIntake | null>(() => intakes.value[index.value] ?? null);
-  /** The other intakes the plan holds, where the one in front may be merged. */
-  const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).map((t) => t.intake).filter((i) => i.key !== current.value?.key));
+  /** The other intakes the plan holds that are not armed, where the one in front may be merged. */
+  const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).map((t) => t.intake).filter((i) => i.key !== current.value?.key && i.card === null && !i.progress));
 
   /** Nothing in the plan and nothing decided here: the page is not yet used (the empty list is then a welcome, not « all sorted »). */
   const first = computed(() => intakes.value.length === 0 && !(plan.value?.columns ?? []).some((c) => c.tiles.length) && undoing.value.length === 0);

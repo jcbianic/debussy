@@ -17,6 +17,7 @@ export function usePlanIntake() {
     load.value = null;
     const done = await run(async () => { load.value = await api.arming(key); });
     arming.value = done ? key : "";
+    if (!done) toast.add({ title: failure.value, color: "error" });
     return done;
   }
 

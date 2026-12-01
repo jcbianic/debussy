@@ -38,5 +38,5 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     return done;
   }
 
-  return { ready, error, columns, problem, empty, busy, failure, place };
+  return { ready, error, columns, problem, empty, busy, failure, place, refresh };
 }

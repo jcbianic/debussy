@@ -62,3 +62,28 @@ test("a refusal of the plan is told, and the tile stays where it was", async () 
   assert.match(find("[data-test=plan-failure]")!.textContent ?? "", /horizon inconnu/);
   assert.equal(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-tile]").length, 1);
 });
+
+test("arming a ready tile asks for the board's load only then, arms it, and the tile moves to « En cours » read-only", async () => {
+  const ready = intake(1, "Prête", "now");
+  const card = { card: 12, phase: "working", state: "framing", column: "", word: "travaille", sub_done: 0, sub_failed: 0, sub_total: 0 };
+  let armed = false;
+  const view = () => ({ cut: CUT, problem: "", triage: [], columns: [
+    { key: "live", live: true, tiles: armed ? [{ kind: "intake", intake: { ...ready, card: 12, progress: card } }] : [] },
+    { key: "now", tiles: armed ? [] : [{ kind: "intake", intake: ready }] }, { key: "", tiles: [] },
+  ] });
+  gateway.on("GET /api/plan", view);
+  gateway.on("GET /api/plan/intakes/1/arming", { key: "intake:1", board: "p", board_name: "Produit", capacity: 0, running: 0, queued: 0, full: false, paused: false });
+  gateway.on("POST /api/plan/intakes/1/arm", () => { armed = true; return { id: 12, title: "Prête", board: "p" }; });
+  const { find, findAll } = await region();
+  assert.equal(gateway.to("GET /api/plan/intakes/1/arming").length, 0);   // the load is not read before the Director asks to arm
+  (find("[data-test=plan-tile-arm]") as HTMLButtonElement).click();
+  await settle();
+  assert.equal(gateway.to("GET /api/plan/intakes/1/arming").length, 1);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.equal(gateway.to("POST /api/plan/intakes/1/arm").length, 1);
+  assert.equal(find("form"), null);   // the confirmation closed
+  const live = findAll("[data-test=plan-column]")[0]!;
+  assert.equal(live.querySelectorAll("[data-test=plan-tile]").length, 1);
+  assert.equal(live.querySelector("[data-test=plan-tile-horizon]"), null);
+});
