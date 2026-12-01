@@ -1663,6 +1663,10 @@ class Cards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> CardDetail:
+        with self._agents.naming():  # its activity, its journal and its agents name them on one `stat` of their files
+            return self._detail(key)
+
+    def _detail(self, key: str) -> CardDetail:
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
@@ -2143,7 +2147,12 @@ class Cards:
         self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False, receipts: bool = False
     ) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
-        activity is `done`), read among the cards in progress without placing the ended ones, which only grow."""
+        activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
+        names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
+        with self._agents.naming():
+            return self._read_board(board, query, only, agent, live, receipts)
+
+    def _read_board(self, board: str, query: str, only: Sequence[int] | None, agent: str, live: bool, receipts: bool) -> CardsOnBoard:
         named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
         only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
@@ -2858,7 +2867,11 @@ class Cards:
         have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
         progress, so `awaiting` is what `awaiting` counts for the caller, plus the cards that reached a success state within `st.WEEK`. A board that no
         longer reads says why and counts nothing. Cheap, from the ledger alone: the console polls it."""
-        now = self._clock()
+        with self._agents.naming():  # every board's reading names the agents on one `stat` of their files
+            return BoardLines(boards=self._lines(caller, self._clock()))
+
+    def _lines(self, caller: Caller, now: str) -> builtins.list[BoardLine]:
+        """`lines`, board by board."""
         found = []
         for b in self._boards.working():
             if b.problem:
@@ -2891,7 +2904,7 @@ class Cards:
                     paused=b.paused,
                 )
             )
-        return BoardLines(boards=found)
+        return found
 
     def awaiting(self, board: str = "", caller: Caller = DIRECTOR) -> AwaitingCards:
         """The cards not archived that wait for the Director (`d.waits_for_the_director`), on every board that has some, or on `board`
@@ -2908,28 +2921,32 @@ class Cards:
                 boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
         answers: builtins.list[AnsweredCard] = []
-        for b in boards:
-            try:
-                if self._boards.paused(b):
+        with self._agents.naming():  # every board's reading names the agents on one `stat` of their files
+            for b in boards:
+                try:
+                    if self._boards.paused(b):
+                        continue
+                    on = self._reading(b, live=True, receipts=True)
+                except DomainError:
                     continue
-                on = self._reading(b, live=True, receipts=True)
-            except DomainError:
-                continue
-            waits += [
-                AwaitingCard(
-                    card=p.card,
-                    word=p.activity.word,
-                    since=p.activity.since,
-                    late=p.activity.late,
-                    why=p.activity.failure,
-                    waiting=p.waiting,
-                )
-                for p in _every_placed(on)
-                if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
-            ]
-            answers += [
-                AnsweredCard(card=p.card, receipt=r) for p in _every_placed(on) if d.counts_for(p.card.director, caller) for r in p.answered
-            ]
+                waits += [
+                    AwaitingCard(
+                        card=p.card,
+                        word=p.activity.word,
+                        since=p.activity.since,
+                        late=p.activity.late,
+                        why=p.activity.failure,
+                        waiting=p.waiting,
+                    )
+                    for p in _every_placed(on)
+                    if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
+                ]
+                answers += [
+                    AnsweredCard(card=p.card, receipt=r)
+                    for p in _every_placed(on)
+                    if d.counts_for(p.card.director, caller)
+                    for r in p.answered
+                ]
         cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id))
         by_board: dict[str, builtins.list[AwaitingCard]] = {}
         for a in cards:
@@ -2943,14 +2960,15 @@ class Cards:
         with self._lock:
             boards = self._store.boards()
         n = 0
-        for b in boards:
-            try:
-                if self._boards.paused(b):
+        with self._agents.naming():  # every board's reading names the agents on one `stat` of their files
+            for b in boards:
+                try:
+                    if self._boards.paused(b):
+                        continue
+                    on = self._reading(b, live=True)
+                except DomainError:
                     continue
-                on = self._reading(b, live=True)
-            except DomainError:
-                continue
-            n += sum(1 for p in _every_placed(on) if p.activity.quota_cut_at and p.activity.word == "queued")
+                n += sum(1 for p in _every_placed(on) if p.activity.quota_cut_at and p.activity.word == "queued")
         return n
 
     def delivered(self, board: str, query: str = "") -> BoardDelivered:

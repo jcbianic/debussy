@@ -3,8 +3,9 @@ through a file of its state that `debussy start` watches."""
 
 import pytest
 
+from conftest import statted
 from debussy import instance
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, NewAgent
 from debussy.instance.upkeep import STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -571,3 +572,21 @@ def test_the_instance_steward_s_requests_are_the_own_board_s_cards_when_there_is
     (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
     lead.reload()
     assert [p.requests for p in lead.posts()] == ["deux"]
+
+
+def test_the_state_stats_the_agents_files_once_whatever_the_number_of_boards(world):
+    def statted_by(n):
+        w = type(world)()
+        for i in range(3):
+            w.assignments.create(NewAgent(name=f"agent {i}"), DIRECTOR)
+        for b in range(n):
+            w.define(
+                f"b{b}",
+                f'[board]\nname = "B{b}"\nsteward = "messiaen"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n',
+            )
+        w.instance.state()  # the cache of the names is warm
+        with statted(w.folder.parent / "agents") as stats:
+            w.instance.state()
+        return len(stats)
+
+    assert statted_by(1) == statted_by(5)  # what the attention says of the agents is read on one look at their files

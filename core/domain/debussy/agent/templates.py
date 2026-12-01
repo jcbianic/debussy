@@ -193,13 +193,13 @@ class Templates:
         mine = (self._agents or Path()) / f"{made}.toml"
         return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{made}.toml", "template")
 
-    def _resolve(self, ref: str) -> str:
+    def _resolve(self, ref: str, origins: Mapping[str, str | None] | None = None) -> str:
         """The agent a reference names (ADR 0076): an id the registry emitted is that agent; a template's word is the agent that comes from
         it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word, and for a
-        reference that is neither."""
+        reference that is neither. `origins`: the files' (`_origins`), read once by a caller that resolves many references, else now."""
         if self._adopted(ref):
             return ref
-        if (one := self._one(ref)) is not None:
+        if (one := self._one(ref, origins)) is not None:
             return one
         if ref in self._ids_of_templates():
             return ref
@@ -218,10 +218,11 @@ class Templates:
         for p in posts:
             held.setdefault(p.agent, []).append(f"{p.post} ({p.scope_name})")
         ids: set[str] = set(self._ids_of_templates())
+        origins = self._origins() if held else {}  # the files read once, not once a post
         return [
             Unfilled(agent=a, posts=names)
             for a, names in sorted(held.items())
-            if a in ids and self._file(a) is None and not self._makers(a)
+            if a in ids and self._file(a) is None and not self._makers(a, origins)
         ]
 
     def _pull_from(self, word: str, source: str, shown: str, pins: Mapping[str, str], caller: Caller) -> TemplateView:
@@ -348,9 +349,9 @@ class Templates:
         """The agents of the instance that come from the template `word`, by id (`origins`: the files' as read, else read now)."""
         return [id for id, w in (self._origins() if origins is None else origins).items() if w == word]
 
-    def _one(self, word: str) -> str | None:
+    def _one(self, word: str, origins: Mapping[str, str | None] | None = None) -> str | None:
         """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""
-        made = self._makers(word)
+        made = self._makers(word, origins)
         if len(made) > 1:
             raise invalid(
                 "BAD_AGENT",

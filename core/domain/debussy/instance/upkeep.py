@@ -39,6 +39,7 @@ Three acts, one read:
                                 active definition does not read (reported, nothing broken: an invalid definition never replaces the
                                 active one), the `[instance]` fields that apply at once (`HOT`: name, version, icon, language) applied, and what still needs a
                                 restart (`debussy.toml`: `changes`)
+    upkeep.naming()             a read of the agents' names that `stat`s their files once (`Assignments.naming`): `Keeper.state`'s
 
 How the cycle goes, and the files it is made of, is the runtime's.
 
@@ -48,6 +49,7 @@ the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), ne
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Literal
 
@@ -237,6 +239,10 @@ class Upkeep:
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._queue_held, self._boards = folder, queue_held, boards
         self._closed, self._quota_queued, self._clock = closed, quota_queued, clock
+
+    def naming(self) -> AbstractContextManager[None]:
+        """A read of the agents' names that `stat`s their files once (`Assignments.naming`): the attention's, which asks them often."""
+        return self._agents.naming()
 
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
