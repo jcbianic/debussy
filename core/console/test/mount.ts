@@ -12,6 +12,9 @@ const stillScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, f
 const mounted = new Set<() => void>();   // the unmount of each presenter still mounted
 afterEach(() => { for (const unmount of [...mounted]) unmount(); });
 
+/** The timer as the process has it: a region's test runs under the mocked clock of test/composable.ts, which would never fire the wait below. */
+const realSetTimeout = globalThis.setTimeout;
+
 export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, () => unknown>, provided: [InjectionKey<never> | symbol, unknown][] = []) {
   (globalThis as Record<string, unknown>).useStickyScroll ??= stillScroll;
   const emitted: Record<string, unknown[][]> = {};
@@ -30,7 +33,7 @@ export async function mount(component: Component, props: Record<string, unknown>
   await nextTick();
   assertNoMissingKey();
   // Vue drops an event fired in the same millisecond its listener was attached (a stamp guard): a test that presses a key at once would lose it now and then.
-  await new Promise((r) => setTimeout(r, 2));
+  await new Promise((r) => realSetTimeout(r, 2));
   return {
     emitted,
     unmount,

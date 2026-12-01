@@ -111,8 +111,10 @@ says why for each entry, and only shrinks.
   `gateway/…/<brick>.py` and `console/layers/<brick>/`, and its name is in the import contracts (`[tool.importlinter]`). It may enter as
   a skeleton in the four and grow slice by slice. `test_every_brick_is_wired_served_spoken_and_shown`,
   `test_every_brick_is_a_layer_between_the_schema_and_the_kernel`, `test_outside_a_brick_nothing_reaches_its_files`.
-- **Orchestrators and presenters in the console.** Pages alone call composables with effects (`useFormat()` has none); a component takes
-  props and emits events, and what two bricks would both draw is a `components/base/` component. A page draws itself in `<AppPage>` and
+- **Pages and regions act, presenters present.** Pages and regions (`components/<brick>/<Name>Region.vue`, ADR 0104 D3) alone call
+  composables with effects (`useFormat()` has none); a region takes identifiers, acts through its own layer's `use<Brick><Name>` and
+  the shell's, never the gateway itself, and binds no key; a test mounts it on the fake gateway (`test/fixtures/Region.test.ts`).
+  Any other component takes props and emits events, and what two bricks would both draw is a `components/base/` component. A page draws itself in `<AppPage>` and
   fills its slots, its rail made of `BaseFold` sections with an icon. A layer names its composables and utils after its brick
   (`toCardRequest`) and calls no other layer's, but the session layer's components. Every text the Director writes goes through
   `<BaseComposer>`, but a file edited as such, marked `data-editor`. ESLint (`core/console/lint/debussy.mjs`, each rule proven in
