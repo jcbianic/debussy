@@ -8,7 +8,7 @@ import { boardEveryText, boardRoutineAsks, boardRoutineNext, boardRoutineHeld, b
 import { boardStatsFacts, type BoardStats } from "./boardStats.ts";
 import { boardTabs } from "./boardAddress.ts";
 import { boardWaitingFold, boardWaitSince, boardAwaitingLabel, type BoardWaiting } from "./boardWaiting.ts";
-import { boardQualityHot, boardQualitySeries, type BoardQuality } from "./boardQuality.ts";
+import { boardQualityCharts, boardQualityHot, type BoardQuality } from "./boardQuality.ts";
 import { boardMinutesText, boardOffText, boardStewardDoes, boardStewardNext, boardStewardStatus, type BoardStewardState } from "./boardStewards.ts";
 
 const fr = tongueOf("fr");
@@ -85,14 +85,17 @@ test("the board's views and its words for a new card are said in English; a post
   assert.match(boardUnreadableText({ problem: "x" }, en), /^Its definition no longer reads \(x\)\./);
 });
 
-test("the quality trend is worded in English: the series, the numbers in its own notation, the cards of its bars", () => {
-  const point = (card: number, values: Record<string, number>) => ({ card, at: "2026-11-1" + card, commit: "abc" + card, values });
-  const t: BoardQuality = { board: "flux", points: [point(1, { "lines.source": 1000, "coverage.total": 97.5 }), point(3, { "lines.source": 1100, "coverage.total": 98.25 })], hot: [{ path: "a.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: null, usual: [] };
-  const [lines, coverage] = boardQualitySeries(t, en);
-  assert.deepEqual([lines!.label, lines!.last, lines!.gap, lines!.from, lines!.to, lines!.bars[0]!.label], ["Source lines", "1,100", "+100", "card 1", "card 3", "card 1"]);
+test("the quality trend is worded in English: the series, the numbers in its own notation, the table", () => {
+  const point = (card: number, values: Record<string, number>) => ({ card, at: `2026-11-1${card}T10:00:00Z`, commit: "abc" + card, values });
+  const t: BoardQuality = { board: "flux", points: [point(1, { "lines.source": 1000, "coverage.total": 97.5 }), point(3, { "lines.source": 1100, "coverage.total": 98.25 })], hot: [{ path: "a.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: null, range_min: 8, usual: [{ name: "coverage", side: "low", low: null, high: null, suite: "full", range: { low: 80.5, high: 91, n: 14 }, points: [{ card: 3, at: "2026-11-13T10:00:00Z", value: 1234.5, counted: false }] }] };
+  const charts = boardQualityCharts(t, en);
+  const [lines, coverage, usual] = charts;
+  assert.deepEqual([lines!.label, lines!.last, lines!.gap], ["Source lines", "1,100", "+100"]);
   assert.deepEqual([coverage!.label, coverage!.last, coverage!.gap], ["Coverage", "98.3%", "+0.8 pt"]);
+  assert.deepEqual([usual!.suite, usual!.range, usual!.rows[0]], ["full suite", "usual range 80.5 – 91% (n 14)", { card: "3", value: "1,234.5%", status: "not counted" }]);
+  assert.equal(usual!.series[0]!.pieces[0]![0]!.label, "#3 · 1,234.5% (not counted)");
   assert.deepEqual(boardQualityHot(t, en), { spots: [{ path: "a.py", weight: "16 × 1,704" }], share: "55%" });
-  assert.deepEqual([boardQualitySeries(t, fr)[0]!.last, boardQualityHot(t, fr).spots[0]!.weight], ["1 100", "16 × 1 704"]);
+  assert.deepEqual([boardQualityCharts(t, fr)[0]!.last, boardQualityCharts(t, fr)[2]!.rows[0]!.value, boardQualityHot(t, fr).spots[0]!.weight], ["1 100", "1 234,5 %", "16 × 1 704"]);
 });
 
 const steward = (more: Partial<BoardStewardState> = {}): BoardStewardState => ({

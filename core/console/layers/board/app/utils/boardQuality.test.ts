@@ -1,31 +1,80 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardQualityHot, boardQualitySeries, boardQualityUsual, type BoardQuality } from "./boardQuality.ts";
+import { boardQualityCharts, boardQualityHot, boardQualityUsual, type BoardQuality } from "./boardQuality.ts";
 import type { Schemas } from "~/utils/gateway.gen";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const point = (card: number, values: Record<string, number>) => ({ card, at: "2026-11-1" + card, commit: "abc" + card, values });
-const trend = (over: Partial<BoardQuality> = {}): BoardQuality => ({ board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null, usual: [], ...over });
+const trend = (over: Partial<BoardQuality> = {}): BoardQuality => ({ board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null, usual: [], range_min: 8, ...over });
 
-test("a series gives its last value, its gap over the window and a bar per point that has it", () => {
-  const t = trend({ points: [point(1, { "lines.source": 1000, "coverage.total": 97.5 }), point(2, { "lines.source": 1200 }), point(3, { "lines.source": 1100, "coverage.total": 98.25 })] });
-  const [lines, coverage] = boardQualitySeries(t, FR_TONGUE);
-  assert.deepEqual([lines!.label, lines!.last, lines!.gap], ["Lignes de source", "1 100", "+100"]);
-  assert.deepEqual(lines!.bars.map((b) => [b.key, b.value]), [[1, 1000], [2, 1200], [3, 1100]]);
-  assert.deepEqual([coverage!.last, coverage!.gap, coverage!.bars.length], ["98,3 %", "+0,8 pt", 2]);
+const tracked = (more: Partial<Schemas["UsualView"]> = {}): Schemas["UsualView"] => ({ name: "coverage", side: "low", low: null, high: null, suite: "fast", range: null, points: [], ...more });
+const upoint = (card: number, value: number, counted = true) => ({ card, at: `2026-11-${10 + card}T10:00:00Z`, value, counted });
+const rng = (low: number | null, high: number | null, n: number) => ({ low, high, n });
+const heights = (c: { min: number; max: number }, v: number) => (v - c.min) / (c.max - c.min);
+
+test("a board with no measure draws no chart", () => {
+  assert.deepEqual(boardQualityCharts(trend(), FR_TONGUE), []);
+  assert.deepEqual(boardQualityCharts(trend({ usual: [tracked()] }), FR_TONGUE), []);
 });
 
-test("a figure no point gives is absent from the series, never 0; a fall wears the minus sign", () => {
-  const t = trend({ points: [point(1, { "debts.lists": 92 }), point(2, { "debts.lists": 90 })] });
-  const rows = boardQualitySeries(t, FR_TONGUE);
-  assert.deepEqual(rows.map((r) => r.key), ["debts.lists"]);
-  assert.equal(rows[0]!.gap, "−2");
-  assert.deepEqual(boardQualitySeries(trend(), FR_TONGUE), []);
+test("a level of the repository takes the scale of its data: 49 000 to 49 400 climbs over most of the height, from 49 000 and not 0", () => {
+  const points = Array.from({ length: 10 }, (_, i) => point(i + 1, { "lines.source": 49_000 + i * (400 / 9) }));
+  const [c] = boardQualityCharts(trend({ points }), FR_TONGUE);
+  assert.equal(c!.key, "lines.source");
+  assert.ok(Math.abs(c!.min - 49_000) < 50, `min ${c!.min}`);
+  const [first, last] = [c!.series[0]!.pieces[0]![0]!, c!.series[0]!.pieces[0]!.at(-1)!];
+  assert.ok((last.v - first.v) / (c!.max - c!.min) > 0.5);
+  assert.equal(c!.band, null);
+  assert.deepEqual([c!.label, c!.last, c!.gap], ["Lignes de source", "49 400", "+400"]);
+  assert.equal(c!.series[0]!.pieces[0]![0]!.label, "#1 · 49 000");
 });
 
-test("a single point has no gap to say", () => {
-  assert.equal(boardQualitySeries(trend({ points: [point(1, { "lines.test": 5 })] }), FR_TONGUE)[0]!.gap, "—");
+test("a tracked figure has its band, kept a quarter of the height at least: the farthest value rests at the edge, its exact figure in its label and in the table", () => {
+  const points = [upoint(1, 82), upoint(2, 85), upoint(3, 88), upoint(4, 5)];
+  const [c] = boardQualityCharts(trend({ usual: [tracked({ range: rng(80, 90, 14), points })] }), FR_TONGUE);
+  assert.deepEqual(c!.band, { low: 80, high: 90 });
+  assert.ok((90 - 80) / (c!.max - c!.min) >= 0.25);
+  const out = c!.series[0]!.pieces[0]!.find((p) => p.id === 4)!;
+  assert.ok(out.v < c!.min, "it lies beyond the domain, which the chart puts at the edge");
+  assert.equal(out.label, "#4 · 5 %");
+  assert.ok(c!.rows.some((r) => r.card === "4" && r.value === "5 %"));
+  assert.match(c!.range, /80 – 90 %.*n 14/);
+});
+
+test("a band whose low is its high is a line, over points all at 0: the domain is not flat, nothing is NaN", () => {
+  const [c] = boardQualityCharts(trend({ usual: [tracked({ name: "debts", range: rng(0, 0, 12), points: [upoint(1, 0), upoint(2, 0)] })] }), FR_TONGUE);
+  assert.ok(c!.max > c!.min);
+  assert.deepEqual(c!.band, { low: 0, high: 0 });
+  for (const n of [c!.min, c!.max, ...c!.grid]) assert.ok(Number.isFinite(n));
+});
+
+test("with fewer than eight values there is no band, and the note says how many there are, in each language", () => {
+  const t = trend({ usual: [tracked({ range: rng(null, null, 5), points: [upoint(1, 80), upoint(2, 84)] })] });
+  const [fr] = boardQualityCharts(t, FR_TONGUE);
+  assert.equal(fr!.band, null);
+  assert.equal(fr!.note, "histoire insuffisante (5/8)");
+  assert.equal(boardQualityCharts(t, tongueOf("en"))[0]!.note, "insufficient history (5/8)");
+});
+
+test("a point that does not count is hollow and says so; a figure without trend (the cost) draws nothing", () => {
+  const points = [upoint(1, 80), upoint(2, 81, false), upoint(3, 82)];
+  const t = trend({ usual: [tracked({ range: rng(null, null, 2), points }), tracked({ name: "cost", range: null, points: [] })] });
+  const charts = boardQualityCharts(t, FR_TONGUE);
+  assert.equal(charts.length, 1);
+  const pts = charts[0]!.series[0]!.pieces[0]!;
+  assert.deepEqual(pts.map((p) => p.hollow), [false, true, false]);
+  assert.match(pts[1]!.label!, /non comptée/);
+  assert.equal(charts[0]!.rows[1]!.status, "non comptée");
+  assert.equal(charts[0]!.suite, "suite rapide");
+});
+
+test("a fixed target on one side is a band that runs to the edge of the scale", () => {
+  const points = [upoint(1, 70), upoint(2, 90), upoint(3, 85)];
+  const [c] = boardQualityCharts(trend({ usual: [tracked({ low: 80, range: rng(80, null, 0), points })] }), FR_TONGUE);
+  assert.equal(c!.band!.low, 80);
+  assert.equal(c!.band!.high, c!.max);
+  assert.ok(heights(c!, 80) > 0 && heights(c!, 80) < 1);
 });
 
 test("the hot spots say what weighs them, and their group its share", () => {

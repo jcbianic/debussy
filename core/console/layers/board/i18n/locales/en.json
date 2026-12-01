@@ -146,7 +146,18 @@
         "debtsLists": "Debts: list entries",
         "debtsEscapes": "Debts: escapes",
         "concentration": "Source: share of the top 5% of files"
-      }
+      },
+      "insufficient": "insufficient history ({n}/{need})",
+      "range": "usual range {range} (n {n})",
+      "point": "#{card} · {value}",
+      "pointUncounted": "#{card} · {value} (not counted)",
+      "notCounted": "not counted",
+      "suiteFast": "fast suite",
+      "suiteFull": "full suite",
+      "table": "{label}: value of each card",
+      "tableCard": "Card",
+      "tableValue": "Value",
+      "tableStatus": "Suite"
     },
     "usual": {
       "title": "Tracked metrics",
