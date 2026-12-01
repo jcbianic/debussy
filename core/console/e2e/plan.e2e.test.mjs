@@ -119,9 +119,40 @@ test("z brings it back, raw, in front of the list", EACH, async () => {
   assert.equal(await cards(), 0);
 });
 
-test("the road is a place for now, in the address; the console showed no error", EACH, async () => {
+test("the board's group offers its issues, apart from the ideas; one is taken in and dropped, and reloading does not bring it back", EACH, async () => {
+  const set = await gateway(`/boards/${BOARD}/groups`, { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "" }) });
+  assert.equal(set.status, 200);
+  await page.goto(`${BASE}/plan`);
+  await hydrated();
+  await page.locator("[data-test=plan-issue]").first().waitFor();
+  assert.match(await page.locator("[data-test=plan-issues]").innerText(), /Le tableau des issues/);
+  await page.locator("[data-test=plan-issue]", { hasText: "Le tableau des issues" }).locator("[data-test=plan-issue-take]").click();
+  await page.locator("[data-test=plan-focus]", { hasText: "Le tableau des issues" }).waitFor();
+  await page.locator("[data-test=plan-drop]").click();
+  await page.locator("[data-test=plan-motive-duplicate]").click();
+  await page.locator("[data-test=plan-drop-submit]").click();
+  await page.locator("[data-test=plan-focus]", { hasText: "Le tableau des issues" }).waitFor({ state: "detached" });
+  await page.reload();
+  await hydrated();
+  await page.locator("[data-test=plan-issue]").first().waitFor();
+  assert.doesNotMatch(await page.locator("[data-test=plan-issues]").innerText(), /Le tableau des issues/);
+  assert.match(await page.locator("[data-test=plan-issues]").innerText(), /Une autre issue/);
+  assert.equal(await cards(), 0);
+});
+
+test("the road puts an intake in « Ensuite », and nothing else changes; the console showed no error", EACH, async () => {
   await page.goto(`${BASE}/plan?vue=route`);
   await hydrated();
   await page.locator("[data-test=plan-road]").waitFor();
+  const tile = page.locator("[data-test=plan-column][data-horizon=''] [data-test=plan-tile]", { hasText: "Juger les captures au pouce" });
+  await tile.waitFor();
+  await tile.locator("[data-test=plan-tile-horizon]").selectOption("next");
+  await page.locator("[data-test=plan-column][data-horizon='next'] [data-test=plan-tile]", { hasText: "Juger les captures au pouce" }).waitFor();
+  const placed = (await plan()).columns.find((c) => c.key === "next").tiles.map((t) => t.intake);
+  assert.deepEqual(placed.map((i) => [i.title, i.horizon, i.triage, i.card]), [["Juger les captures au pouce", "next", "raw", null]]);
+  assert.equal(await cards(), 0);
+  await page.reload();
+  await hydrated();
+  await page.locator("[data-test=plan-column][data-horizon='next'] [data-test=plan-tile]").waitFor();
   assert.deepEqual(errors, []);
 });

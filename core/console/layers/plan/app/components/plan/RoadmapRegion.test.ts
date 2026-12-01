@@ -1,0 +1,64 @@
+// The road's region on the fake gateway: it reads the plan at its cut, draws the horizons in columns, places an intake through its
+// composable, reads again, and says the file's problem. Nothing is asked of /api/cards.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import RoadmapRegion from "./RoadmapRegion.vue";
+
+startEach(import.meta.url);
+
+const intake = (n: number, title: string, horizon = "") =>
+  ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "", group: "", type: "", triage: "ready", reason: "", done_by: null, merged_into: "", card: null, horizon, created_at: "2026-11-28T10:00:00Z", created_by: "director", created_by_name: "director" });
+const CUT = { columns: "horizon", rows: "none", scope: "all" };
+
+function serve(intakes: ReturnType<typeof intake>[], problem = "") {
+  const view = () => ({ cut: CUT, problem, triage: [], columns: ["now", "next", "later", ""].map((key) => ({ key, tiles: intakes.filter((i) => i.horizon === key).map((i) => ({ kind: "intake", intake: i })) })) });
+  gateway.on("GET /api/plan", view);
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
+    const { key, change } = call.body as { key: string; change: { horizon: string } };
+    const at = intakes.find((i) => i.key === key)!;
+    const before = { kind: "placed", horizon: at.horizon, after: "" };
+    at.horizon = change.horizon;
+    return { key, before, after: change };
+  });
+}
+const region = async () => { const m = await mount(RoadmapRegion, { cut: CUT }); await settle(); return m; };
+
+test("it draws the horizons in columns with what the plan holds in each, and asks nothing of the cards", async () => {
+  serve([intake(1, "Premier", "now"), intake(2, "Libre")]);
+  const { findAll } = await region();
+  assert.deepEqual(findAll("[data-test=plan-column]").map((c) => c.querySelectorAll("[data-test=plan-tile]").length), [1, 0, 0, 1]);
+  assert.deepEqual(gateway.to("GET /api/plan")[0]!.query, CUT);
+  assert.equal(gateway.calls.some((c) => c.path.startsWith("/api/cards")), false);
+});
+
+test("placing an intake sends the placement, reads the plan again, and the tile is in its new column", async () => {
+  serve([intake(1, "Premier", "now")]);
+  const { find, findAll } = await region();
+  const select = find("[data-test=plan-tile-horizon]") as HTMLSelectElement;
+  select.value = "next";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "intake:1", change: { kind: "placed", horizon: "next", after: "" } });
+  assert.deepEqual(findAll("[data-test=plan-column]").map((c) => c.querySelectorAll("[data-test=plan-tile]").length), [0, 1, 0, 0]);
+});
+
+test("a file of horizons that does not read is said, the last valid definition standing", async () => {
+  serve([], "`horizons` est une liste non vide de noms");
+  const { find } = await region();
+  assert.match(find("[data-test=plan-road-problem]")!.textContent ?? "", /liste non vide/);
+  assert.ok(find("[data-test=plan-grid]"));
+});
+
+test("a refusal of the plan is told, and the tile stays where it was", async () => {
+  serve([intake(1, "Premier", "now")]);
+  gateway.on("POST /api/plan/changes", () => { throw gateway.failure(422, "horizon inconnu : 'x'"); });
+  const { find, findAll } = await region();
+  const select = find("[data-test=plan-tile-horizon]") as HTMLSelectElement;
+  select.value = "next";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  assert.match(find("[data-test=plan-failure]")!.textContent ?? "", /horizon inconnu/);
+  assert.equal(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-tile]").length, 1);
+});

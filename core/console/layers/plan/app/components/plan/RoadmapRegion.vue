@@ -1,0 +1,22 @@
+<script setup lang="ts">
+// The region of the page Planification that draws the road: the plan at a cut, its horizons in columns, and the placing of an intake in
+// one of them. It acts through usePlanRoadmap and binds no key; the page awaits the first read (the region does not). Nothing here makes a card.
+import type { PlanCut } from "../../utils/planAddress";
+
+const props = defineProps<{ cut: PlanCut }>();
+const { t } = useI18n();
+const road = usePlanRoadmap(() => props.cut);
+const { columns, problem, empty, busy, failure } = road;
+</script>
+
+<template>
+  <section class="plan-road" data-test="plan-road" :aria-busy="busy">
+    <BaseNotice v-if="road.error.value && !columns.length" tone="bad" icon="i-lucide-unplug">{{ t("plan.road.gatewayDown") }}</BaseNotice>
+    <template v-else>
+      <BaseNotice v-if="problem" tone="warn" icon="i-lucide-file-warning" data-test="plan-road-problem">{{ t("plan.road.problem", { why: problem }) }}</BaseNotice>
+      <p class="plan-road__hint">{{ empty ? t("plan.road.empty") : t("plan.road.hint") }}</p>
+      <PlanGrid :columns="columns" @place="road.place" />
+    </template>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="plan-failure">{{ failure }}</BaseNotice>
+  </section>
+</template>
