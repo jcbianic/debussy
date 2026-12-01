@@ -256,11 +256,12 @@ class Boards:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
         found = grammar.places(text)
+        known = {a.id: (a.name or a.id, bool(a.face)) for a in self._agents.agents().agents}
         return Checked(
             name=x.name,
             start=x.cards.start,
             states=[s.id for s in x.cards.states],
-            workflow=Workflow.of(x, found),
+            workflow=Workflow.of(x, found, known),
             migration=x.migration,
             former=list(x.former),
             places=found,

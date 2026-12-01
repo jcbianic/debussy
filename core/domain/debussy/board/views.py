@@ -696,6 +696,24 @@ class WorkflowNeed(View):
     label: str
     hand: Literal["director", "handler", "children"]
     demandable: list[str] = []
+    form: str = ""  # the form of the artifact an `artifact` takes (its icon on the drawing)
+    forms: list[str] = []  # the form of each of `demandable`, in order
+
+
+class WorkflowAgent(View):
+    """An agent the workflow cites, once: its `agent` id, its name (`agent_name`, its id while its file says none) and whether its file
+    gives it an image (`has_face`). The states, the types and the board name an agent by its id; this table is where a name is read."""
+
+    agent: str
+    agent_name: str
+    has_face: bool
+
+
+class WorkflowWatch(View):
+    """The board's watch as the workflow draws it: its task stewards' `agent` and the minutes a card stands still before it is told them (`stalled`)."""
+
+    agent: str
+    stalled: int
 
 
 class WorkflowState(View):
@@ -712,6 +730,8 @@ class WorkflowState(View):
     anywhere: bool
     entry: list[WorkflowNeed]
     types: list[str]
+    steward: str = ""  # the agent id of its Stage Steward; empty: none
+    recruits: list[str] = []  # the agent ids the file names there (`[[states]] recruits`): an intention that gives no right
 
 
 class WorkflowEdge(View):
@@ -731,12 +751,24 @@ class WorkflowStage(View):
     states: list[str]
 
 
+class WorkflowVerdict(View):
+    """Where a type's path asks the Director's verdict (`cycle.Verdict`): a `state`, the `decision` its entry asks and its `label`; `same_as`
+    is empty when this gate is the first of the path to ask it, else the id of the state whose gate it asks again."""
+
+    state: str
+    decision: str
+    label: str
+    same_as: str
+
+
 class WorkflowType(View):
-    """A card type and its path, the states it goes through."""
+    """A card type and its path, the states it goes through, and where on it the Director's verdict is asked (`verdicts`)."""
 
     id: str
     label: str
     states: list[str]
+    verdicts: list[WorkflowVerdict]
+    handler: str = ""  # the agent id of its handler
 
 
 class Workflow(View):
@@ -750,9 +782,14 @@ class Workflow(View):
     stage_edges: list[WorkflowEdge]
     flat: bool  # every stage holds one state or none: there is nothing to group, the console draws no zone
     types: list[WorkflowType]
+    steward: str = ""  # the agent id of the Board Steward; empty: none (`steward = false`)
+    watch: WorkflowWatch | None = None
+    unplaced: list[str] = []  # the agent ids `[board] recruits` lists that hold no post and are named on no state (computed here, once)
+    agents: list[WorkflowAgent] = []  # every agent cited above, once, in the order they are met
 
     @classmethod
-    def of(cls, board: definition.Definition, places: Mapping[str, int]) -> Workflow:
+    def of(cls, board: definition.Definition, places: Mapping[str, int], known: Mapping[str, tuple[str, bool]] | None = None) -> Workflow:
+        """`known`: the name and whether it has an image, by id, of the agents the instance declares (an id missing keeps its id as its name)."""
         x = board.cards
         ranks, edges = x.workflow()
         stage_of = {s: c.id for c in board.columns for s in c.states}
@@ -763,7 +800,28 @@ class Workflow(View):
             if a != b:
                 types = gathered.setdefault((a, b), [])
                 types.extend(t for t in e.types if t not in types)
+        cited = dict.fromkeys(
+            a
+            for a in [
+                board.steward.agent if board.steward else "",
+                board.watch.steward.agent if board.watch else "",
+                *(s.steward.agent if s.steward else "" for s in x.states),
+                *(t.handler.agent if t.handler else "" for t in x.types),
+                *(a for ids in board.placed.values() for a in ids),
+                *(board.recruits or ()),
+            ]
+            if a
+        )
+        held = {p.agent for _, p in board.posts()}
+        named = {a for ids in board.placed.values() for a in ids}
         return cls(
+            steward=board.steward.agent if board.steward else "",
+            watch=WorkflowWatch(agent=board.watch.steward.agent, stalled=board.watch.stalled) if board.watch else None,
+            unplaced=[a for a in board.recruits or () if a not in held and a not in named],
+            agents=[
+                WorkflowAgent(agent=a, agent_name=(known or {}).get(a, ("", False))[0] or a, has_face=(known or {}).get(a, ("", False))[1])
+                for a in cited
+            ],
             states=[
                 WorkflowState(
                     id=s.id,
@@ -774,8 +832,22 @@ class Workflow(View):
                     rank=ranks[s.id],
                     line=places.get(f"states[{i}]", 0),
                     anywhere=s.sources is None,
-                    entry=[WorkflowNeed(kind=n.kind, label=n.label, hand=n.hand, demandable=list(n.demandable)) for n in x.entry(s.id)],  # type: ignore[arg-type]
+                    entry=[
+                        WorkflowNeed.model_validate(
+                            {
+                                "kind": n.kind,
+                                "label": n.label,
+                                "hand": n.hand,
+                                "demandable": list(n.demandable),
+                                "form": n.form,
+                                "forms": list(n.forms),
+                            }
+                        )
+                        for n in x.entry(s.id)
+                    ],
                     types=[t.id for t in x.types if x.on_path(t, s.id)],
+                    steward=s.steward.agent if s.steward else "",
+                    recruits=list(board.placed.get(s.id, ())),
                 )
                 for i, s in enumerate(x.states)
             ],
@@ -783,7 +855,16 @@ class Workflow(View):
             stages=[WorkflowStage(id=c.id, label=c.label, states=list(c.states)) for c in board.columns],
             flat=all(len(c.states) <= 1 for c in board.columns),
             stage_edges=[WorkflowEdge(source=a, target=b, types=types, back=place[a] > place[b]) for (a, b), types in gathered.items()],
-            types=[WorkflowType(id=t.id, label=t.label, states=list(t.states) or [s.id for s in x.states]) for t in x.types],
+            types=[
+                WorkflowType(
+                    id=t.id,
+                    label=t.label,
+                    states=list(t.states) or [s.id for s in x.states],
+                    handler=t.handler.agent if t.handler else "",
+                    verdicts=[WorkflowVerdict(state=v.state, decision=v.decision, label=v.label, same_as=v.same_as) for v in x.verdicts(t)],
+                )
+                for t in x.types
+            ],
         )
 
 
