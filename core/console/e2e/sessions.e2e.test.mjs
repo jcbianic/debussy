@@ -1620,7 +1620,10 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.click("[data-test=board-tile-targets]");
   assert.equal(await page.locator("[data-test=board-settings-targets]").isVisible(), true);
   await page.waitForFunction(() => document.querySelector("[data-test=board-toc]").hasAttribute("data-shown"));   // the grids have scrolled away: the dock shows,
-  await page.waitForFunction(() => document.querySelector("[data-test=board-toc-targets]").getAttribute("aria-current") === "true");   // the chip of the section on screen current
+  await page.waitForFunction(() => document.querySelector("[data-test=board-toc-targets]").getAttribute("aria-current") === "true", null, { timeout: 8000 }).catch(async (e) => {   // the chip of the section on screen current
+    const seen = await page.evaluate(() => ({ current: [...document.querySelectorAll("[data-test^=board-toc-][aria-current]")].map((c) => c.dataset.test), tops: ["targets", "routines"].map((id) => Math.round(document.querySelector(`[data-test=board-settings-${id}]`).getBoundingClientRect().top)), line: Math.round(parseFloat(getComputedStyle(document.querySelector(".board-toc-wrap")).top)), y: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight }));
+    throw new Error(`the chip of the section on screen is not current: ${JSON.stringify(seen)} (${e.message})`);
+  });
   assert.ok((await page.locator("[data-test=board-toc]").boundingBox()).y >= (await page.locator(".page-head").boundingBox()).y);   // under the page's header, not over it
   await page.setViewportSize({ width: 375, height: 800 });
   // What this view draws holds in the width: the page's own header at 375 px (the topbar, the actions) is the mobile pass's (T9), not asserted here.
