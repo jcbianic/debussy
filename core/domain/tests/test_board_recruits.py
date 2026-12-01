@@ -335,3 +335,49 @@ def test_board_and_agent_read_each_other_without_end_the_listing_of_agents_says_
     assert [r.agent for r in world.boards.recruits("b")] == ["board-steward", "cage"]  # Board reads Agent ...
     [place] = world.assignments.agents().places  # ... and Agent reads Board, in the same wiring
     assert [(h.agent, h.recruit) for h in place.agents] == [("board-steward", False), ("cage", True)]
+
+
+# ------------------------------------------------------------------------------------------------- the recruits a state names (card 277)
+
+
+def on_state(text, state, ids):
+    """`text` with `recruits = ids` written in the state `state`."""
+    return text.replace(f'id = "{state}"\n', f'id = "{state}"\nrecruits = {ids!r}\n'.replace("'", '"'), 1)
+
+
+def test_a_state_recruit_unknown_to_the_instance_is_refused_naming_the_state_and_the_agent():
+    with pytest.raises(DomainError) as e:
+        grammar.parse(with_recruits(on_state(TWO, "done", ["ghost"]), ["ghost"]), ["board-steward"])
+    assert e.value.kind is Kind.INVALID and "states[1].recruits" in e.value.why
+    assert "ghost" in e.value.why and "done" in e.value.why
+
+
+def test_a_state_recruit_outside_the_team_is_refused_and_a_holder_is_admitted():
+    text = on_state(STAFFED, "todo", ["lucie"])  # lucie holds the card type's post: a holder
+    assert grammar.parse(text).placed == {"todo": ("lucie",)}
+    outside = on_state(STAFFED, "todo", ["cage"])
+    for bounded in (outside, with_recruits(outside, ["satie"])):  # with the key or without it, cage is no member
+        with pytest.raises(DomainError) as e:
+            grammar.parse(bounded)
+        assert e.value.kind is Kind.INVALID and "todo" in e.value.why and "cage" in e.value.why
+    assert grammar.parse(with_recruits(outside, ["cage"])).placed == {"todo": ("cage",)}
+
+
+def test_a_state_recruit_twice_on_a_state_is_refused():
+    with pytest.raises(DomainError) as e:
+        grammar.parse(on_state(with_recruits(TWO, ["a"]), "todo", ["a", "a"]))
+    assert e.value.kind is Kind.INVALID and "states[0].recruits" in e.value.why
+
+
+def test_a_state_s_own_stage_steward_is_no_recruit_of_it():
+    with pytest.raises(DomainError) as e:
+        grammar.parse(on_state(STAFFED, "todo", ["satie"]))  # satie is the stage steward of todo
+    assert e.value.kind is Kind.INVALID and "todo" in e.value.why and "satie" in e.value.why
+    assert grammar.parse(on_state(STAFFED, "todo", ["ravel"])).placed == {"todo": ("ravel",)}  # another post's holder is fine
+
+
+def test_a_state_recruit_is_read_as_a_list_of_words():
+    with pytest.raises(DomainError) as e:
+        grammar.parse(TWO.replace('id = "todo"\n', 'id = "todo"\nrecruits = "a"\n', 1))
+    assert e.value.kind is Kind.INVALID and "states[0].recruits" in e.value.why
+    assert grammar.parse(TWO).placed == {}

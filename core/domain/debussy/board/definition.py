@@ -123,6 +123,9 @@ class Definition:
     )
     targets: Targets = field(default_factory=Targets)  # its indicative figures, by type and by state (`[targets]`, ADR 0078); none: none
     recipes: tuple[Recipe, ...] = ()  # the commands it names, which its artifact types cite (`[[recipes]]`, ADR 0099), in its file's order
+    placed: Mapping[str, tuple[str, ...]] = field(
+        default_factory=dict
+    )  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended), by state id: an intention, no right; none: absent
 
     @property
     def addressee(self) -> tuple[str, str] | None:
