@@ -13,9 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 
 from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.views import View
 
 TRIAGES = ("raw", "unclear", "ready", "dropped", "merged")
 
@@ -57,7 +58,7 @@ def name_of(party: str) -> str:
     return party.removeprefix("director:")
 
 
-class Change(BaseModel):
+class Change(View):
     """One decision about an intake. Built by its constructors, one per variant; what a variant leaves out is kept as it is."""
 
     model_config = ConfigDict(frozen=True)

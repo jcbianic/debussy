@@ -5,14 +5,15 @@ admits is closed, slice by slice: any other combination is INVALID, so that a pa
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 
 from debussy.kernel.errors import invalid
+from debussy.kernel.views import View
 
 ALLOWED = {("horizon", "none", "all")}  # T1; later slices add theirs here, each by decision (ADR 0110, D8)
 
 
-class Cut(BaseModel):
+class Cut(View):
     model_config = ConfigDict(frozen=True)
 
     columns: str = "horizon"

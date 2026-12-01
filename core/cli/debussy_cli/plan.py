@@ -16,7 +16,10 @@ from debussy.plan import Change, Cut, NewIdea, PlanView, intake_key
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="The plan: ideas taken in before any card, sorted, dropped or merged.", no_args_is_help=True)
+app = typer.Typer(
+    help="The plan: take an idea in before any card, sort it (ready, unclear), drop it with a reason, merge it into another.",
+    no_args_is_help=True,
+)
 
 Id = Annotated[int, typer.Option("--id", help="The intake's number.")]
 
