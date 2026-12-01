@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planAfter, planHorizonWord } from "./planRoad.ts";
+import { planFeaturePath, planFeatures, planTileKey } from "./plan.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const tile = (key: string) => ({ kind: "intake" as const, intake: { key } as never });
@@ -17,4 +18,22 @@ test("an intake dropped on a column goes after its last one, and after the one i
 test("an horizon is named from the catalogue when it is one of the three or the live column, else by its key, and none is « Sans horizon »", () => {
   const fr = tongueOf("fr");
   assert.deepEqual(["now", "next", "later", "live", "", "q3"].map((k) => planHorizonWord(fr, k)), ["Maintenant", "Ensuite", "Plus tard", "En cours", "Sans horizon", "q3"]);
+});
+
+const feature = (n: number) => ({ kind: "feature" as const, feature: { key: `feature:${n}` } as never });
+
+test("a feature dragged to a column follows the last feature of it, never an intake, and an intake never follows a feature", () => {
+  const mixed = [{ key: "now", live: false, tiles: [feature(1), tile("intake:1"), feature(2)] }, { key: "next", live: false, tiles: [tile("intake:2")] }];
+  assert.equal(planAfter(mixed, "now", "feature:3"), "feature:2");
+  assert.equal(planAfter(mixed, "now", "feature:3", "intake:1"), "feature:2");   // dropped on an intake: it goes after the last feature
+  assert.equal(planAfter(mixed, "now", "feature:3", "feature:1"), "feature:1");
+  assert.equal(planAfter(mixed, "next", "feature:3"), "");
+  assert.equal(planAfter(mixed, "now", "intake:3"), "intake:1");   // an intake follows the last intake, not the feature after it
+  assert.equal(planAfter(mixed, "now", "intake:3", "feature:1"), "intake:1");
+});
+
+test("a tile's key is its feature's or its intake's, the features are read from the tiles, and a feature has its own page", () => {
+  assert.deepEqual([feature(1), tile("intake:1")].map(planTileKey), ["feature:1", "intake:1"]);
+  assert.deepEqual(planFeatures({ columns: [{ key: "now", live: false, tiles: [feature(1)] }, { key: "", live: false, tiles: [tile("intake:1"), feature(2)] }] } as never).map((f) => f.key), ["feature:1", "feature:2"]);
+  assert.equal(planFeaturePath("feature:7"), "/plan/features/7");
 });

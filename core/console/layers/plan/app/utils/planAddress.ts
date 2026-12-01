@@ -44,3 +44,16 @@ export const planTabs = ({ label }: Tongue, cut: PlanCut = PLAIN): { id: PlanTab
     const q = new URLSearchParams({ ...planTabQuery(t.id), ...(t.id === "route" ? planCutQuery(cut) : {}) }).toString();
     return { id: t.id, to: q ? `${planPath()}?${q}` : planPath(), label: label(t.label) };
   });
+
+const ROWS: readonly { rows: string; label: MessageKey }[] = [
+  { rows: "none", label: tk("plan.road.rows.none") },
+  { rows: "feature", label: tk("plan.road.rows.feature") },
+  { rows: "board", label: tk("plan.road.rows.board") },
+];
+
+/** How the road can be grouped, as links that keep its view and its columns: the one in force is marked. Grouping drops a feature's scope. */
+export const planRows = ({ label }: Tongue, cut: PlanCut): { id: string; to: string; label: string; active: boolean }[] =>
+  ROWS.map((r) => {
+    const q = new URLSearchParams({ vue: "route", ...planCutQuery({ ...cut, rows: r.rows, scope: "all" }) }).toString();
+    return { id: r.rows, to: `${planPath()}?${q}`, label: label(r.label), active: cut.rows === r.rows };
+  });

@@ -103,7 +103,15 @@
       "empty": "Rien n'est encore rangé : rangez des entrées au tri, elles viennent ici.",
       "problem": "Le fichier des horizons n'est pas lu : {why}. La dernière définition valide reste en service.",
       "moved": "Entrée placée dans « {horizon} ».",
-      "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra."
+      "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra.",
+      "rows": {
+        "none": "Libre",
+        "feature": "Par feature",
+        "board": "Par board"
+      },
+      "noFeature": "Sans feature",
+      "noBoard": "Sans board",
+      "group": "Regrouper"
     },
     "arm": {
       "action": "Armer",
@@ -133,6 +141,26 @@
       "reread": "Relire sur GitHub",
       "failure": "GitHub ne répond pas : {why}. Les idées restent triables.",
       "take": "Prendre"
+    },
+    "feature": {
+      "progress": "{done}/{total} finies",
+      "working": "{n} en cours",
+      "failed": "{n} échouées",
+      "toArm": "{n} à armer",
+      "empty": "Aucune entrée",
+      "destination": "Destination",
+      "open": "Ouvrir la feature",
+      "intakes": "Entrées",
+      "none": "Aucune entrée rattachée.",
+      "missing": "Cette feature n'existe pas.",
+      "back": "Feuille de route",
+      "moved": "« {title} » placée : {horizon}",
+      "field": "Feature",
+      "noFeature": "Sans feature",
+      "new": "Nouvelle feature…",
+      "newTitle": "Titre",
+      "newDestination": "Destination : ce qui est vrai quand elle est finie",
+      "attached": "Rattachée à {feature}"
     }
   }
 }

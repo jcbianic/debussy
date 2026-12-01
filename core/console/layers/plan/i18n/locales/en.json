@@ -103,7 +103,15 @@
       "empty": "Nothing is placed yet: rank intakes in the triage and they come here.",
       "problem": "The horizons file is not read: {why}. The last valid definition stays in use.",
       "moved": "Intake placed in “{horizon}”.",
-      "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back."
+      "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back.",
+      "rows": {
+        "none": "Free",
+        "feature": "By feature",
+        "board": "By board"
+      },
+      "noFeature": "No feature",
+      "noBoard": "No board",
+      "group": "Group"
     },
     "arm": {
       "action": "Arm",
@@ -133,6 +141,26 @@
       "reread": "Read GitHub again",
       "failure": "GitHub does not answer: {why}. The ideas can still be sorted.",
       "take": "Take in"
+    },
+    "feature": {
+      "progress": "{done}/{total} finished",
+      "working": "{n} in progress",
+      "failed": "{n} failed",
+      "toArm": "{n} to arm",
+      "empty": "No intake",
+      "destination": "Destination",
+      "open": "Open the feature",
+      "intakes": "Intakes",
+      "none": "No intake attached.",
+      "missing": "This feature does not exist.",
+      "back": "Road",
+      "moved": "“{title}” placed: {horizon}",
+      "field": "Feature",
+      "noFeature": "No feature",
+      "new": "New feature…",
+      "newTitle": "Title",
+      "newDestination": "Destination: what is true once it is finished",
+      "attached": "Attached to {feature}"
     }
   }
 }
