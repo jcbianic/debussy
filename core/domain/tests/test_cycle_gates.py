@@ -283,3 +283,41 @@ DEMANDING = GATED.replace(
 def test_a_demanded_condition_is_the_handler_s_and_names_the_types_the_director_may_demand():
     (_, demanded) = grammar.parse(DEMANDING).cards.entry("review")
     assert (demanded.kind, demanded.hand, demanded.demandable) == ("demanded", "handler", ("La démo",))
+
+
+def test_a_gate_without_a_card_tells_the_form_of_the_artifact_it_takes_and_of_those_that_may_be_demanded():
+    shaped = DEMANDING.replace('id = "demo"\nlabel = "La démo"', 'id = "demo"\nlabel = "La démo"\nform = "captures"')
+    (artifact, demanded) = grammar.parse(shaped).cards.entry("review")
+    assert (artifact.form, demanded.forms) == ("captures", ("captures",))
+    assert grammar.parse(shaped).cards.entry("build")[0].form == ""  # a verdict is no artifact
+
+
+# The verdicts of a type's path (`Cycle.verdicts`): where the Director's verdict opens a state, and whether a gate only asks again the verdict an earlier one asked.
+ASKED_AGAIN = GATED.replace(
+    '[[states]]\nid = "review"\nfrom = ["build"]',
+    '[[states]]\nid = "again"\nfrom = ["build"]\nwhen = { decision = "framing" }\n\n[[states]]\nid = "review"\nfrom = ["again"]',
+)
+
+
+def verdicts(text, type_id="idea"):
+    c = grammar.parse(text).cards
+    t = c.type(type_id)
+    assert t is not None
+    return [(v.state, v.decision, v.same_as) for v in c.verdicts(t)]
+
+
+def test_a_verdict_asked_again_on_every_way_is_the_same_as_the_first():
+    assert verdicts(ASKED_AGAIN) == [("build", "framing", ""), ("again", "framing", "build"), ("delivered", "validation", "")]
+
+
+def test_a_gate_with_a_single_verdict_carries_the_mark_and_a_type_without_a_decision_has_none():
+    assert verdicts(GATED) == [("build", "framing", ""), ("delivered", "validation", "")]
+    assert verdicts(GATED, "fix") == []
+
+
+def test_a_gate_reached_without_crossing_the_first_carries_the_mark():
+    c = grammar.parse(ASKED_AGAIN).cards
+    from_start = ASKED_AGAIN.replace('id = "again"\nfrom = ["build"]', 'id = "again"\nfrom = ["framing", "build"]')
+    assert verdicts(from_start) == [("build", "framing", ""), ("again", "framing", ""), ("delivered", "validation", "")]
+    fix = c.type("fix")
+    assert fix is not None and c.verdicts(fix) == ()

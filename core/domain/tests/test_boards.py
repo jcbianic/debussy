@@ -1813,6 +1813,34 @@ def test_the_workflow_carries_each_state_s_typed_entry(world):
     assert [(n.kind, n.hand) for n in world.boards.check(kids).workflow.states[3].entry] == [("children", "children")]
 
 
+DECIDED = (
+    '[board]\nname = "Verdicts"\n'
+    '[[types]]\nid = "idea"\nlabel = "Idée"\n'
+    '[[types.artifacts]]\nid = "framing"\nlabel = "Le cadrage"\n'
+    '[[types.decisions]]\nid = "framing"\nlabel = "Verdict de cadrage"\non = ["framing"]\n'
+    'options = [{ id = "go", label = "Go", green = true }]\n'
+    '[[types]]\nid = "plain"\n'
+    '[[states]]\nid = "framing"\n'
+    '[[states]]\nid = "plan"\nfrom = ["framing"]\nwhen = { decision = "framing" }\n'
+    '[[states]]\nid = "build"\nfrom = ["plan"]\nwhen = { decision = "framing" }\n'
+)
+
+
+def test_a_type_carries_the_verdicts_of_its_path_and_the_one_they_repeat(world):
+    types = {t.id: t.verdicts for t in world.boards.check(DECIDED).workflow.types}
+    assert [(v.state, v.decision, v.label, v.same_as) for v in types["idea"]] == [
+        ("plan", "framing", "Verdict de cadrage", ""),
+        ("build", "framing", "Verdict de cadrage", "plan"),
+    ]
+    assert types["plain"] == []
+
+
+def test_the_workflow_carries_the_form_of_the_artifacts_an_entry_takes(world):
+    text = FLOW.replace('id = "diff"\nlabel = "Le diff"', 'id = "diff"\nlabel = "Le diff"\nform = "link"')
+    assert [n.form for n in world.boards.check(text).workflow.states[2].entry] == ["link"]
+    assert [n.form for n in world.boards.check(FLOW).workflow.states[2].entry] == ["file"]
+
+
 def test_the_edges_of_a_graph_name_the_types_that_take_them_and_the_ones_that_go_back(world):
     w = world.boards.check(FLOW).workflow
     edges = {(e.source, e.target): (e.types, e.back) for e in w.edges}

@@ -66,12 +66,25 @@ class Hold:
 class Need:
     """One condition of a state's entry, read without a card (`Cycle.entry`): its `kind` (`artifact`, `decision`, `demanded`, `children`,
     `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
-    (`director`, `handler`, `children`) and, for `demanded`, the labels of the types the Director may demand (`demandable`)."""
+    (`director`, `handler`, `children`) and, for `demanded`, the labels of the types the Director may demand (`demandable`). `form`: the
+    form of the artifact an `artifact` takes (`forms`: of each `demandable`, in order), what the console draws as the icon of a piece."""
 
     kind: str
     label: str
     hand: str
     demandable: tuple[str, ...] = ()
+    form: str = ""
+    forms: tuple[str, ...] = ()
+
+
+class Verdict(NamedTuple):
+    """Where the Director's verdict opens a state of a type's path (`Cycle.verdicts`): the `state`, the `decision` its entry asks and its
+    `label`; `same_as` is empty when this gate is the first on the path to ask it, else the state whose gate it asks again."""
+
+    state: str
+    decision: str
+    label: str
+    same_as: str = ""
 
 
 @dataclass(frozen=True)
@@ -296,20 +309,61 @@ class Cycle:
             found = next((x for t in self.types if (x := t.artifact(id) if kind == "artifact" else t.decision(id))), None)
             return found.label if found else id
 
+        def form(id: str) -> str:
+            return next((x.form for t in self.types if (x := t.artifact(id))), "")
+
         def need(c: Condition) -> Need:
             match c:
                 case Deposited(type=a):
-                    return Need("artifact", label("artifact", a), self._hand(c))
+                    return Need("artifact", label("artifact", a), self._hand(c), form=form(a))
                 case Decided(decision=x):
                     return Need("decision", label("decision", x), self._hand(c))
                 case Demanded():
-                    return Need("demanded", "", self._hand(c), tuple(label("artifact", a) for a in s.demandable))
+                    return Need(
+                        "demanded",
+                        "",
+                        self._hand(c),
+                        tuple(label("artifact", a) for a in s.demandable),
+                        forms=tuple(form(a) for a in s.demandable),
+                    )
                 case ChildrenEnded() | ChildrenDecided():
                     return Need("children", "", self._hand(c))
                 case Tested():
                     return Need("tested", "", self._hand(c))
 
         return tuple(need(c) for c in s.when)
+
+    def verdicts(self, t: CardType) -> tuple[Verdict, ...]:
+        """One `Verdict` per couple (state of `t`'s path, decision its entry asks), in the board's order. A gate asks again the verdict of
+        another when no way from `birth(t)`, along `sources`, reaches it without crossing a gate that asks the same decision: it is then
+        dominated by the first such gate it meets (the first in the board's order). Not `course`'s opener, which cuts a linear path into
+        stages: this is read on the graph."""
+        path = [s for s in self.states if self.on_path(t, s.id)]
+        asked = {s.id: {c.decision for c in s.when if isinstance(c, Decided)} for s in path}
+
+        def crossing(target: str, decision: str) -> list[str] | None:
+            """The gates asking `decision` that every way to `target` crosses, or None when a way reaches it crossing none."""
+            first = self.birth(t)
+            seen, queue = {first}, [first]
+            while queue:
+                u = queue.pop(0)
+                for s in path:
+                    if s.id in seen or ((src := self.sources(t, s)) is not None and u not in src):
+                        continue
+                    if s.id == target:
+                        return None
+                    seen.add(s.id)
+                    if decision not in asked[s.id]:
+                        queue.append(s.id)
+            return [s.id for s in path if s.id != target and s.id in seen and decision in asked[s.id]]
+
+        found = []
+        for s in path:
+            for c in s.when:
+                if isinstance(c, Decided) and (x := t.decision(c.decision)) is not None:
+                    over = crossing(s.id, c.decision)
+                    found.append(Verdict(s.id, x.id, x.label, over[0] if over else ""))
+        return tuple(found)
 
     @staticmethod
     def _hand(c: Condition) -> str:
