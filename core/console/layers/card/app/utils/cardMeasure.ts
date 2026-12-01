@@ -80,7 +80,7 @@ export function readingState(r: { reads: string; out: boolean; side: string | nu
 
 /** One of the eight modules of a measure, worded: its icon and name, its headline figure (`figure`, which is also what the tab draws), the
  * brick's `reads` kept for the style, what a screen reader hears (`aria`), the detail and the files folded under the figure. */
-export type CardMeasureModule = { metric: Metric; icon: string; label: string; figure: string; reads: CardMeasureRow["reads"]; aria: string; detail: string[]; files: string[]; out: boolean; outWord: string; bounds: string; state: ReadingState; shortWord: string };
+export type CardMeasureModule = { metric: Metric; icon: string; label: string; figure: string; reads: CardMeasureRow["reads"]; aria: string; detail: string[]; files: string[]; out: boolean; outWord: string; bounds: string; state: ReadingState; stateWord: string };
 
 /** The eight modules of a measure in their fixed order. The head, its reading and its cause are the brick's (`measure.heads`): this only
  * chooses the words, the sign, the count or the percentage. */
@@ -110,7 +110,7 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue): CardMeasureM
     const said = `${label(NAMES[r.metric])} : ${r.reads === "absent" ? [t("card.quality.absent"), cause].filter(Boolean).join(", ") : figure}`;
     return {
       metric: r.metric, icon: ICONS[r.metric], label: label(NAMES[r.metric]), figure, reads: r.reads, out: r.out, outWord, bounds: span,
-      state, shortWord: state === "short" ? t("card.measure.short", { n: r.usual?.n ?? 0, need: USUAL_NEED }) : "",
+      state, stateWord: state === "short" ? t("card.measure.short", { n: r.usual?.n ?? 0, need: USUAL_NEED }) : "",
       aria: r.out ? `${said} ; ${[span, outWord].filter(Boolean).join(", ")}` : said,
       detail: [words(r.card, true), words(r.repo)].filter(Boolean), files: r.files,
     };

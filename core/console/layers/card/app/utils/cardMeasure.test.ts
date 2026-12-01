@@ -145,8 +145,8 @@ test("a module says its state: in its range, out of it, too little history (n of
     tests: { head: 4, reads: "value" },
   }), FR);
   assert.deepEqual(m.slice(0, 5).map((x) => x.state), ["in", "out", "short", "absent", "plain"]);
-  assert.equal(m[2]!.shortWord, "histoire insuffisante (5/8)");
-  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } } }), EN)[2]!.shortWord, "not enough history (5/8)");
+  assert.equal(m[2]!.stateWord, "histoire insuffisante (5/8)");
+  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } } }), EN)[2]!.stateWord, "not enough history (5/8)");
 });
 
 test("a state is the brick's: a value beyond the bounds that the brick does not say out stays in", () => {
