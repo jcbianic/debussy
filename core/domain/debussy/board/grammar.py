@@ -374,6 +374,7 @@ def named(x: Definition) -> list[tuple[str, str]]:
     posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.steward) for i, s in enumerate(x.cards.states)]
     posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
     found = [(at, p.agent) for at, p in posts if p is not None]
+    found += [(f"states[{i}].recruits", id) for i, s in enumerate(x.cards.states) for id in x.placed.get(s.id, ())]
     return found + [("board.recruits", id) for id in x.recruits or ()]
 
 
@@ -475,8 +476,14 @@ def _statement(lines: list[str], start: int, col: int) -> tuple[int, list[str]]:
 def held(x: Definition, agents: Collection[str]) -> None:
     """The agents the posts and the team of `x` take, each declared by the instance (`agents`, their ids); the first that is not, refused
     with where it is. What `parse` checks of a definition it read, for one read already."""
+    state_of = {f"states[{i}].recruits": s.id for i, s in enumerate(x.cards.states)}
     for at, id in named(x):
-        _declared(at, [id], agents)
+        try:
+            _declared(at, [id], agents)
+        except DomainError as e:
+            if at not in state_of:
+                raise
+            raise invalid("DEFINITION", f"{e.why} (état {state_of[at]})") from e
 
 
 def post(value: Any, at: str, function: str, agents: Collection[str] | None = None) -> Post:
@@ -693,7 +700,7 @@ KEYS: dict[
     ),
     "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "model", "for"}),
     "states": frozenset(
-        {"id", "label", "from", "when", "start", "end", "fold", STEWARD, STEWARD_AFTER, RELIEVE_AFTER, "demandable", "sort"}
+        {"id", "label", "from", "when", "start", "end", "fold", STEWARD, STEWARD_AFTER, RELIEVE_AFTER, "demandable", "sort", "recruits"}
     ),
     "states.sort": frozenset({"activity", "by"}),  # written in a line: `sort = { … }`
     "columns": frozenset({"id", "label", "states", "drain"}),
@@ -742,6 +749,7 @@ class _Reader:
             str, tuple[int, Recipe]
         ] = {}  # the board's `[[recipes]]` by id, each with its place in the file, read before its types
         self.cited: set[str] = set()  # the recipes its artifact types have cited
+        self.placed: dict[str, tuple[str, ...]] = {}  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended)
         self.served: set[str] = set()  # those of them that a `server` cites: the only ones with a delay to answer in
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
@@ -807,7 +815,7 @@ class _Reader:
         targets = self.targets(data["targets"], cards) if "targets" in data else Targets()
         tests = self.tests(data.get("test", []))
         recruits = self.recruits(head["recruits"]) if "recruits" in head else None
-        return Definition(
+        x = Definition(
             name,
             cards,
             columns,
@@ -829,7 +837,25 @@ class _Reader:
             recruits,
             targets,
             recipes,
+            dict(self.placed),
         )
+        self.in_team(x)
+        return x
+
+    def in_team(self, x: Definition) -> None:
+        """Each recruit a state names is a member of the board's team, and not that state's own stage steward; else refused, naming the
+        state and the agent. Pure: it reads the definition alone."""
+        team = x.team()
+        for i, s in enumerate(x.cards.states):
+            for id in self.placed.get(s.id, ()):
+                at = f"states[{i}].recruits"
+                if s.steward and s.steward.agent == id:
+                    raise self.bad(at, f"{id} est le stage steward de l'état {s.id} : il n'en est pas la recrue")
+                if id not in team:
+                    raise self.bad(
+                        at,
+                        f"l'agent {id!r} n'est pas de l'équipe du board (état {s.id}) : il doit tenir un poste du board ou figurer dans [board] recruits",
+                    )
 
     def read_recipes(self, value: Any) -> tuple[Recipe, ...]:
         """The board's `[[recipes]]` (ADR 0099): an id, a label, the command and where it runs, how long a server has to answer."""
@@ -869,6 +895,17 @@ class _Reader:
             raise self.bad("board.recruits", 'une liste d\'agents est attendue : recruits = ["<agent>", …]')
         found = [self.word(x, f"board.recruits[{i}]") for i, x in enumerate(value)]
         self.unique(found, "board.recruits")
+        return tuple(found)
+
+    def placed_recruits(self, value: Any, at: str, state_id: str) -> tuple[str, ...]:
+        """The agents a state's `recruits` names: a list of words, none twice. A refusal names the state with the place."""
+        try:
+            if not isinstance(value, list):
+                raise self.bad(at, 'une liste d\'agents est attendue : recruits = ["<agent>", …]')
+            found = [self.word(x, f"{at}[{i}]") for i, x in enumerate(value)]
+            self.unique(found, at)
+        except DomainError as e:
+            raise invalid("DEFINITION", f"{e.why} (état {state_id})") from e
         return tuple(found)
 
     def requests_for(self, value: Any, at: str) -> str:
@@ -1082,6 +1119,8 @@ class _Reader:
                     f"le nombre de cartes après lequel son stage steward est relevé, un entier d'au moins 1, pas {relieve!r}",
                 )
         sort = self.sort(s["sort"], f"{at}.sort", id) if "sort" in s else Sort()
+        if "recruits" in s:
+            self.placed[id] = self.placed_recruits(s["recruits"], f"{at}.recruits", id)
         return State(
             id,
             self.label(s.get("label"), id, f"{at}.label"),
