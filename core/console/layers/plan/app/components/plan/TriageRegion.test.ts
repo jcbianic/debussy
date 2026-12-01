@@ -121,3 +121,25 @@ test("when GitHub is down, a banner says why and the ideas are still sorted", as
   assert.match(find("[data-test=plan-issues-failure]")!.textContent ?? "", /gh auth login/);
   assert.equal(findAll("[data-test=plan-intake]").length, 1);
 });
+
+test("the ranking form offers the features and a new one, which asks for its title, and ranking sends what it picked", async () => {
+  serve([idea(1, "Premier", "Un brief")]);
+  gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "now", tiles: [{ kind: "feature", feature: { key: "feature:1", title: "Planifier", destination: "x", horizon: "now", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } } }] }], triage: [idea(1, "Premier", "Un brief")] }));
+  gateway.on("POST /api/plan/features", { key: "feature:2", title: "Neuve", destination: "", horizon: "", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } });
+  const { find } = await region();
+  const pick = find("[data-test=plan-feature-pick]") as HTMLSelectElement;
+  assert.deepEqual([...pick.options].map((o) => o.textContent), ["Sans feature", "Planifier", "Nouvelle feature…"]);
+  assert.equal(find("[data-test=plan-feature-new]"), null);
+  pick.value = "__new";
+  pick.dispatchEvent(new Event("change"));
+  await settle();
+  assert.equal((find("[data-test=plan-rank]") as HTMLButtonElement).disabled, true);   // a new feature needs a title
+  const title = find("[data-test=plan-feature-title]") as HTMLInputElement;
+  title.value = "Neuve";
+  title.dispatchEvent(new Event("input"));
+  await settle();
+  (find("[data-test=plan-rank]") as HTMLButtonElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/plan/features")[0]!.body, { title: "Neuve", destination: "" });
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string } }).change.kind), ["triaged", "attached"]);
+});

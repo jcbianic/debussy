@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { usePlanIntake } from "./usePlanIntake.ts";
+import { PLAN_NEW_FEATURE } from "../utils/plan.ts";
 import { usePlanTriage } from "./usePlanTriage.ts";
 
 startEach(import.meta.url);
@@ -204,5 +205,49 @@ test("z does not undo an arming, and an armed intake is not a target of a merge"
   await result.intake.confirm();
   await result.triage.undo();
   assert.equal(gateway.to("POST /api/plan/changes").length, 0);   // the undo found nothing to undo: an arming is no decision of the plan
+  await unmount();
+});
+
+const FEATURES = [{ key: "feature:1", title: "Planifier", destination: "x", horizon: "now", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } }];
+
+test("ranking into a feature sends the triage, then the attachment, and one undo gives back both, the attachment first", async () => {
+  const live = serve([idea(1, "A", { brief: "b" })]);
+  gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "now", tiles: FEATURES.map((feature) => ({ kind: "feature", feature })) }], triage: live }));
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
+    const { key, change } = call.body as { key: string; change: { kind: string } };
+    if (change.kind === "triaged") live.splice(0, 1);
+    return { key, before: change.kind === "attached" ? { kind: "attached", feature: "" } : { kind: "triaged", triage: "raw" }, after: change };
+  });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.deepEqual(result.features.value.map((f) => f.title), ["Planifier"]);
+  result.feature.value = { feature: "feature:1", title: "", destination: "" };
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string } }).change.kind), ["triaged", "attached"]);
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[1]!.body as { change: unknown }).change, { kind: "attached", feature: "feature:1" });
+  await result.undo();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").slice(2).map((c) => (c.body as { change: unknown }).change), [{ kind: "attached", feature: "" }, { kind: "triaged", triage: "raw" }]);
+  await unmount();
+});
+
+test("ranking into a new feature makes it first, with its destination, and attaches the intake to it", async () => {
+  serve([idea(1, "A", { brief: "b" })]);
+  gateway.on("POST /api/plan/features", () => ({ ...FEATURES[0]!, key: "feature:7", title: "Neuve" }));
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  result.feature.value = { feature: PLAN_NEW_FEATURE, title: "Neuve", destination: "Là où ça mène" };
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/features")[0]!.body, { title: "Neuve", destination: "Là où ça mène" });
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[1]!.body as { change: unknown }).change, { kind: "attached", feature: "feature:7" });
+  await unmount();
+});
+
+test("ranking with no feature sends the triage alone", async () => {
+  serve([idea(1, "A", { brief: "b" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.rank();
+  assert.equal(gateway.to("POST /api/plan/changes").length, 1);
+  assert.equal(gateway.to("POST /api/plan/features").length, 0);
   await unmount();
 });
