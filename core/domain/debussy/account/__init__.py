@@ -69,7 +69,9 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
     # a quota for each provider that is a `Meter`; what the runs saw of it is Claude's alone
     quotas = {
-        p.about.harness: Quotas(p, p.about.harness, ledger, clock=clock, runs=sessions.rate_limits if p is claude else lambda: None)
+        p.about.harness: Quotas(
+            p, p.about.harness, ledger, clock=clock, runs=(lambda: sessions.rate_limits()) if p.about == claude.about else lambda: None
+        )
         for p in providers
         if isinstance(p, Meter)
     }

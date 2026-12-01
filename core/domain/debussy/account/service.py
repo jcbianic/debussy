@@ -64,7 +64,9 @@ LIVE = ("starting", "running")  # the statuses of a session with a live run
 
 
 class Accounts:
-    def __init__(self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Mapping[str, Quotas], *, clock: Callable[[], str]):
+    def __init__(
+        self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Mapping[str, Quotas], *, clock: Callable[[], str]
+    ):
         """`providers`: one per harness that has an account, each saying whose it is (`about`). The first is the instance's main account:
         the one of a verb that names no harness, the one the instance expects. `quotas`: those of the harnesses whose provider is a `Meter`."""
         self._store, self._lock = AccountStore(ledger), ledger.lock

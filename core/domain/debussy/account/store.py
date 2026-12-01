@@ -80,7 +80,8 @@ class QuotaStore:
         return r[0] if r else None
 
     def since(self, at: str) -> list[Sample]:
-        rows = self._db.execute("SELECT at, kind, used, resets_at FROM quota_samples WHERE harness = ? AND at >= ? ORDER BY at, kind",
+        rows = self._db.execute(
+            "SELECT at, kind, used, resets_at FROM quota_samples WHERE harness = ? AND at >= ? ORDER BY at, kind",
             (self._harness, at),
         )
         return [Sample(*r) for r in rows]

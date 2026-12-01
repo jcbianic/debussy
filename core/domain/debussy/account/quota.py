@@ -17,7 +17,8 @@ saw of the quota (Claude's alone: `Sessions.rate_limits`)."""
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from typing import Any, Protocol
 
 from debussy.account import model as d
 from debussy.account.model import Quota, QuotaHistory, QuotaSampled, QuotaWindow, Reading, Sample, probe_due, quota_of
@@ -26,7 +27,18 @@ from debussy.account.store import QuotaStore
 from debussy.kernel.errors import DomainError
 from debussy.kernel.period import KEEP_S, SPAN_S, checked_period, slot
 from debussy.kernel.sqlite import Ledger
-from debussy.session.views import RateLimits
+
+
+class Seen(Protocol):
+    """What the runs of a harness saw of the quota, as `Sessions.rate_limits` gives it: when, by which session, and the windows (views,
+    each with a `model_dump` that a QuotaWindow takes)."""
+
+    @property
+    def seen_at(self) -> str: ...
+    @property
+    def session_name(self) -> str: ...
+    @property
+    def windows(self) -> Sequence[Any]: ...
 
 
 class Quotas:
@@ -37,7 +49,7 @@ class Quotas:
         ledger: Ledger,
         *,
         clock: Callable[[], str],
-        runs: Callable[[], RateLimits | None] = lambda: None,
+        runs: Callable[[], Seen | None] = lambda: None,
     ):
         self._meter, self._runs, self._clock = meter, runs, clock
         self._store, self._lock = QuotaStore(ledger, harness), ledger.lock
