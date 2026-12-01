@@ -91,7 +91,6 @@
       "capture": "noter une idée"
     },
     "road": {
-      "label": "Les horizons",
       "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur la carte.",
       "none": "Sans horizon",
       "move": "Horizon de l'entrée",

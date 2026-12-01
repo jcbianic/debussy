@@ -2,7 +2,7 @@
 file is wrong, and an horizon the file no longer declares leaving its intakes in the column of what has none."""
 
 from debussy.kernel.caller import DIRECTOR
-from debussy.plan import Change, Cut, NewIdea, wire
+from debussy.plan import Cut, NewIdea, PlanChange, wire
 from debussy.schema import open_ledger
 
 CUT = Cut(columns="horizon", rows="none", scope="all")
@@ -50,7 +50,7 @@ def test_an_horizon_the_file_no_longer_declares_drops_its_intakes_in_none_withou
     plan, file = plan_on(tmp_path, 'horizons = ["q1", "q2"]\n')
     plan.sync()
     a = plan.create(NewIdea(title="A"), DIRECTOR).key
-    plan.set(a, Change.placed("q2"), DIRECTOR)
+    plan.set(a, PlanChange.placed("q2"), DIRECTOR)
     file.write_text('horizons = ["q1"]')
     plan.sync()
     cols = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(CUT).columns}

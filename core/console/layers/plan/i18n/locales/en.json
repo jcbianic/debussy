@@ -91,7 +91,6 @@
       "capture": "note an idea"
     },
     "road": {
-      "label": "The horizons",
       "hint": "Drag an intake from one horizon to another, or pick its horizon on the card.",
       "none": "No horizon",
       "move": "The intake's horizon",

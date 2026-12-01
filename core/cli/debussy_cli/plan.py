@@ -15,7 +15,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.plan import Change, Cut, NewIdea, PlanIssues, PlanView, TakeIssue, intake_key
+from debussy.plan import Cut, NewIdea, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -27,7 +27,7 @@ app = typer.Typer(
 Id = Annotated[int, typer.Option("--id", help="The intake's number.")]
 
 
-def _decide(id: int, change: Change, said: str) -> None:
+def _decide(id: int, change: PlanChange, said: str) -> None:
     debussy = wiring.debussy()
     debussy.plans.set(intake_key(id), change, caller_of(debussy))
     typer.echo(f"{id} {said}")
@@ -60,21 +60,21 @@ def triage(
     brief: Annotated[str | None, typer.Option(help="What it asks.")] = None,
 ) -> None:
     """Sort an intake: ready (a board, a type and a brief), unclear, or raw again."""
-    _decide(id, Change.triaged(to, board=board, type=type, brief=brief), f"is {to}")
+    _decide(id, PlanChange.triaged(to, board=board, type=type, brief=brief), f"is {to}")
 
 
 @app.command()
 @guarded
 def drop(id: Id, reason: Annotated[str, typer.Option(help="Why it is dropped.")]) -> None:
     """Drop an intake, with a reason: it leaves the plan."""
-    _decide(id, Change.dropped(reason), "dropped")
+    _decide(id, PlanChange.dropped(reason), "dropped")
 
 
 @app.command()
 @guarded
 def merge(id: Id, into: Annotated[int, typer.Option("--into", help="The intake it joins.")]) -> None:
     """Merge an intake into another, which is neither itself, dropped, nor merged."""
-    _decide(id, Change.merged(intake_key(into)), f"merged into {into}")
+    _decide(id, PlanChange.merged(intake_key(into)), f"merged into {into}")
 
 
 @app.command()
@@ -120,4 +120,4 @@ def place(
     after: Annotated[int | None, typer.Option(help="The intake it follows there (none: the first place).")] = None,
 ) -> None:
     """Put an intake in a horizon, after another: its place there, and nothing else, changes."""
-    _decide(id, Change.placed(horizon, after=intake_key(after) if after else ""), f"placed in {horizon}")
+    _decide(id, PlanChange.placed(horizon, after=intake_key(after) if after else ""), f"placed in {horizon}")

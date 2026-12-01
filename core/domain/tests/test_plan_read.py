@@ -6,7 +6,7 @@ import pytest
 
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
-from debussy.plan import Change, Cut, NewIdea, wire
+from debussy.plan import Cut, NewIdea, PlanChange, wire
 from debussy.schema import open_ledger
 
 
@@ -22,8 +22,8 @@ def test_an_intake_is_in_its_horizon_in_the_order_it_was_placed_and_else_in_none
     plan = wire(open_ledger(":memory:"))
     cut = Cut(columns="horizon", rows="none", scope="all")
     a, b, c = (plan.create(NewIdea(title=t), DIRECTOR).key for t in "ABC")
-    plan.set(a, Change.placed("next", after=""), DIRECTOR)
-    plan.set(b, Change.placed("next", after=""), DIRECTOR)
+    plan.set(a, PlanChange.placed("next", after=""), DIRECTOR)
+    plan.set(b, PlanChange.placed("next", after=""), DIRECTOR)
     keys = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(cut).columns}
     assert keys == {"now": [], "next": [b, a], "later": [], "": [c]}
 
@@ -46,10 +46,10 @@ def test_every_other_cut_is_refused(cut: Cut):
 
 def test_placing_an_intake_changes_its_horizon_and_its_place_and_nothing_else_of_it_nor_of_any_card(world):
     a = world.plans.create(NewIdea(title="A"), DIRECTOR).key
-    world.plans.set(a, Change.triaged("ready", board="self", type="feature", brief="b"), DIRECTOR)
+    world.plans.set(a, PlanChange.triaged("ready", board="self", type="feature", brief="b"), DIRECTOR)
     cards_before = world.ledger.db.execute("SELECT * FROM cards").fetchall()
     before = world.plans.read(Cut()).columns[3].tiles[0].intake
-    undo = world.plans.set(a, Change.placed("next"), DIRECTOR).before
+    undo = world.plans.set(a, PlanChange.placed("next"), DIRECTOR).before
     after = next(t.intake for c in world.plans.read(Cut()).columns if c.key == "next" for t in c.tiles)
     assert after.model_dump() == before.model_dump() | {"horizon": "next"}
     assert world.ledger.db.execute("SELECT * FROM cards").fetchall() == cards_before

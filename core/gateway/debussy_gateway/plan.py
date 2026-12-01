@@ -15,13 +15,13 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.plan import Change, Changed, Cut, IntakeView, NewIdea, PlanIssues, PlanView, TakeIssue
+from debussy.plan import Changed, Cut, IntakeView, NewIdea, PlanChange, PlanIssues, PlanView, TakeIssue
 from debussy_gateway.director import Who
 
 
 class Decision(BaseModel):
     key: str
-    change: Change
+    change: PlanChange
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:

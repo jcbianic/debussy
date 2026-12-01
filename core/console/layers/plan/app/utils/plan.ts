@@ -5,7 +5,7 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 export type PlanView = Schemas["PlanView"];
 export type PlanIntake = Schemas["IntakeView"];
-export type PlanChange = Schemas["Change-Input"];
+export type PlanChange = Schemas["PlanChange-Input"];
 export type PlanChanged = Schemas["Changed"];
 export type PlanIssue = Schemas["PlanIssue"];
 export type PlanIssues = Schemas["PlanIssues"];

@@ -6,7 +6,7 @@ from typing import Literal
 
 from debussy.kernel.views import View
 from debussy.plan.cut import Cut
-from debussy.plan.model import Change, Intake, intake_key, name_of
+from debussy.plan.model import Intake, PlanChange, intake_key, name_of
 
 
 class IntakeView(View):
@@ -66,8 +66,8 @@ class Changed(View):
     """What `set` did: `after` is the decision as taken, `before` the one that undoes it."""
 
     key: str
-    before: Change
-    after: Change
+    before: PlanChange
+    after: PlanChange
 
 
 class TakeIssue(View):
