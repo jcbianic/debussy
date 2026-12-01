@@ -11,13 +11,13 @@ defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
 // Every section is folded by default; a tile, an entry of the dock or an alert opens its section if it was folded, then brings it to the screen.
 const opened = reactive<Record<string, boolean>>({});
-// What lands above the section after the scroll (the drawing of the states, drawn once its section is open) moves it off its place: for a moment after the jump, a change of height brings it back.
+// What lands above the section after the scroll (the drawing of the states, drawn once its section is open) moves it off its place: for a few seconds after the jump (the drawing waits for its check), a change of height brings it back.
 let landing: { id: string; until: number } | null = null;
 const align = (id: string) => document.querySelector(`[data-test="board-settings-${id}"]`)?.scrollIntoView({ block: "start" });
 const goto = async (id: string) => {
   opened[id] = true;
   await nextTick();
-  landing = { id, until: Date.now() + 1500 };
+  landing = { id, until: Date.now() + 6000 };
   align(id);
 };
 // A post's board has the one family, its identity: the page is that section, with no grid nor dock to choose among.
