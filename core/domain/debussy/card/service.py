@@ -140,9 +140,9 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardDelivered,
-    BoardReleases,
     BoardLine,
     BoardLines,
+    BoardReleases,
     BoardStats,
     BoardStays,
     Born,
@@ -409,7 +409,13 @@ class Cards:
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(
-            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url, merges=merges or (lambda repository, fresh: gh.merges(repository, fresh))
+            folders,
+            pulls or gh.pull,
+            env,
+            copies=copies,
+            where=where,
+            copy_url=copy_url,
+            merges=merges or (lambda repository, fresh: gh.merges(repository, fresh)),
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -3013,10 +3019,14 @@ class Cards:
 
         def release(card: int) -> str:
             urls = [a.deposit.url for _, a in sorted(deposits.get(owners[card], {}).items()) if is_pull(a.deposit.url)]
-            tags = [found.pulls[n] for n in bs.numbers_in(urls, chosen.repository) if n in found.pulls]  # a merged pull request's tag, empty: none yet
+            tags = [
+                found.pulls[n] for n in bs.numbers_in(urls, chosen.repository) if n in found.pulls
+            ]  # a merged pull request's tag, empty: none yet
             if not tags:
                 return ""
-            return "unreleased" if "" in tags else max(tags, key=order.__getitem__)  # the latest: a merge no tag holds yet is later than any tag
+            return (
+                "unreleased" if "" in tags else max(tags, key=order.__getitem__)
+            )  # the latest: a merge no tag holds yet is later than any tag
 
         return BoardReleases(board=board, tags=list(found.tags), cards={c.id: release(c.id) for c in won}, answered=True, read_at=at)
 

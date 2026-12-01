@@ -484,7 +484,9 @@ class World:
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         self.atelier: dict[str, str] = {}  # the atelier a card's key works at (card 226); none: the seat
         self.copy_of: dict[str, Path] = {}  # where the seat's copy of a repository (`owner/name`) comes from
-        self.merges: dict[str, dict[int, str]] = {}  # the merge commit of each merged pull request GitHub knows, by repository (`owner/name`)
+        self.merges: dict[
+            str, dict[int, str]
+        ] = {}  # the merge commit of each merged pull request GitHub knows, by repository (`owner/name`)
         self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
         self.fresh_asked: list[str] = []  # what GitHub was asked anew (`fresh`): a repository for issues, an address for a pull request
         files = BoardFiles(self.folder)

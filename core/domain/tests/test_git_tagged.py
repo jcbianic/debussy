@@ -16,8 +16,15 @@ def commit(repo, name, day):
     subprocess.run(
         ["git", "-C", str(repo), "commit", "-q", "-m", name],
         check=True,
-        env={"GIT_AUTHOR_DATE": env_date, "GIT_COMMITTER_DATE": env_date, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-             "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"},
+        env={
+            "GIT_AUTHOR_DATE": env_date,
+            "GIT_COMMITTER_DATE": env_date,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+            "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        },
     )
     return git(repo, "rev-parse", "HEAD")
 
@@ -27,10 +34,13 @@ def tag(repo, name, day):
     subprocess.run(
         ["git", "-C", str(repo), "tag", "-a", "-m", name, name],
         check=True,
-        env={"GIT_COMMITTER_DATE": env_date, "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"},
+        env={
+            "GIT_COMMITTER_DATE": env_date,
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+            "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        },
     )
-
-
 
 
 def repo_with_two_tags(tmp_path):

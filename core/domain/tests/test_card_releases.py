@@ -42,7 +42,11 @@ default = true
 def git(path, *args, date=""):
     env = {**os.environ, **({"GIT_COMMITTER_DATE": date} if date else {})}
     return subprocess.run(
-        ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.org", *args], check=True, capture_output=True, text=True, env=env
+        ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=env,
     ).stdout.strip()
 
 

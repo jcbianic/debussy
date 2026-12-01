@@ -126,7 +126,16 @@ def test_gh_is_asked_once_for_the_merge_commit_of_every_merged_pull_request_of_a
     gh = Gh(fake_gh(tmp_path, said))
     assert gh.merges("acme/app") == {12: "aaa", 14: "bbb"}  # a pull request without a merge commit, or without a number, is not there
     assert (tmp_path / "args").read_text().splitlines() == [
-        "pr", "list", "--repo", "acme/app", "--state", "merged", "--limit", "100000", "--json", "number,mergeCommit",
+        "pr",
+        "list",
+        "--repo",
+        "acme/app",
+        "--state",
+        "merged",
+        "--limit",
+        "100000",
+        "--json",
+        "number,mergeCommit",
     ]
     (tmp_path / "args").unlink()
     assert gh.merges("acme/app") == {12: "aaa", 14: "bbb"} and not (tmp_path / "args").exists()  # kept: a second look asks nothing

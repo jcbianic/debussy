@@ -87,7 +87,9 @@ class Gh:
 
     def _merges(self, repository: str) -> dict[int, str]:
         what = f"gh pr list --repo {repository}"
-        said = self._run(["pr", "list", "--repo", repository, "--state", "merged", "--limit", str(MERGED_LIMIT), "--json", "number,mergeCommit"], what)
+        said = self._run(
+            ["pr", "list", "--repo", repository, "--state", "merged", "--limit", str(MERGED_LIMIT), "--json", "number,mergeCommit"], what
+        )
         try:
             found = json.loads(said or "[]")
         except ValueError:
