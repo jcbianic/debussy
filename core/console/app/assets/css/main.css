@@ -44,6 +44,7 @@
 @import "./components/card-relations.css";
 @import "./components/card-page.css";
 @import "./components/card-dag.css";
+@import "./components/card-clone.css";
 @import "./components/host.css";
 @import "./components/queue.css";
 @import "./components/instance.css";

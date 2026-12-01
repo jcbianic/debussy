@@ -1,0 +1,34 @@
+/* CardClone: the page of a board's clone, read only: its line (path, last fetch, reading), its counts, then its branches as rows, those at work
+   first and those at rest dimmed. A clone read again while git is mute is drawn greyed (`data-stale`). */
+.clone { display: flex; flex-direction: column; gap: 14px; min-width: 0; transition: opacity var(--sk-move, .2s); }
+.clone[data-stale] { opacity: .55; filter: grayscale(1); }
+.clone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.clone-path { max-width: 100%; overflow-wrap: anywhere; color: var(--sk-ink); font-family: var(--sk-mono, monospace); font-size: 12.5px; }
+.clone-copy, .clone-reread { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; cursor: pointer; }
+.clone-copy { border-color: transparent; }
+.clone-copy:hover, .clone-reread:hover { background: var(--sk-rail-on); color: var(--sk-ink); }
+.clone-fetch[data-tone="warn"] { color: var(--sk-warn); font-weight: 600; }
+.clone-counts { margin: 0; }
+.clone-title { margin: 6px 0 0; color: var(--sk-ink3); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.clone-repository { padding: 4px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
+.clone-skeleton { width: 100%; height: 160px; }
+.clone-detached { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; color: var(--sk-ink2); font-size: 12.5px; list-style: none; }
+
+.clone-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.clone-row { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 3fr); align-items: center; gap: 4px 14px; padding: 7px 12px; border-top: 1px solid var(--sk-line); font-size: 12.5px; }
+.clone-row:first-child { border-top: 0; }
+.clone-row[data-side="rest"] { color: var(--sk-ink3); }
+.clone-row code { font-family: var(--sk-mono, monospace); font-size: 12px; }
+.clone-row__name, .clone-row__upstream, .clone-row__worktree, .clone-row__commit { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.clone-row__name code, .clone-row__worktree code, .clone-row__upstream code, .clone-row__subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clone-row[data-side="work"] .clone-row__name code { color: var(--sk-ink); font-weight: 600; }
+.clone-row__gap { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
+.clone-row__upstream [data-tone="warn"], .clone-row__state[data-tone="warn"] { color: var(--sk-warn); }
+.clone-row__state[data-tone="ok"] { color: var(--sk-ok); }
+.clone-row__state[data-tone="bad"] { color: var(--sk-bad); }
+.clone-row__subject { flex: 1 1 auto; min-width: 0; }
+.clone-row time { flex: none; color: var(--sk-ink3); }
+@media (max-width: 760px) {
+  .clone-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .clone-row__upstream, .clone-row__worktree, .clone-row__commit { grid-column: 1 / -1; }
+}

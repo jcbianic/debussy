@@ -1076,6 +1076,7 @@
       "repository": "Repository",
       "path": "Clone path",
       "copyPath": "Copy the path",
+      "copyFailed": "Copy failed",
       "pathCopied": "Path copied",
       "fetch": "Last fetch",
       "neverFetched": "never",

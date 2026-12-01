@@ -7,7 +7,7 @@ import CloneList from "./CloneList.vue";
 const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "Corrige le tronc", committed_at: "2026-11-30T10:00:00Z", ahead: 1, behind: 2, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, ...extra });
 
 test("each branch is a row with its distance to the trunk, its upstream and its last commit, in the brick's order", async () => {
-  const { findAll } = await mount(CloneList, { label: "Branches", branches: [branch("zeta", { side: "work", ahead: 3, behind: 0 }), branch("alpha")] });
+  const { findAll } = await mount(CloneList, { label: "Branches", now: Date.parse("2026-12-01T12:00:00Z"), branches: [branch("zeta", { side: "work", ahead: 3, behind: 0 }), branch("alpha")] });
   const rows = findAll("[data-test=clone-branch]");
   assert.deepEqual(rows.map((r) => r.querySelector("code")!.textContent), ["zeta", "alpha"]);
   assert.deepEqual(rows.map((r) => r.getAttribute("data-side")), ["work", "rest"]);
@@ -18,7 +18,7 @@ test("each branch is a row with its distance to the trunk, its upstream and its 
 });
 
 test("the upstream says when it is gone, when there is none and how many commits are not pushed", async () => {
-  const { findAll } = await mount(CloneList, { label: "Branches", branches: [branch("a", { gone: true, upstream: "origin/a" }), branch("b", { upstream: "" }), branch("c", { unpushed: 2 })] });
+  const { findAll } = await mount(CloneList, { label: "Branches", now: Date.parse("2026-12-01T12:00:00Z"), branches: [branch("a", { gone: true, upstream: "origin/a" }), branch("b", { upstream: "" }), branch("c", { unpushed: 2 })] });
   const [a, b, c] = findAll("[data-test=clone-upstream]").map((u) => u.textContent!.replace(/\s+/g, " ").trim());
   assert.equal(a, "amont supprimé");
   assert.equal(b, "sans amont");
@@ -27,7 +27,7 @@ test("the upstream says when it is gone, when there is none and how many commits
 
 test("a worktree shows its path and the state read of it; a branch without one shows none; the root's branch is marked", async () => {
   const state = { path: "/w/a", answered: true, missing: false, modified: 3, conflict: false, operation: "" as const };
-  const { findAll } = await mount(CloneList, { label: "Branches", branches: [branch("a", { side: "work", worktree: "/w/a", state, current: true }), branch("b")] });
+  const { findAll } = await mount(CloneList, { label: "Branches", now: Date.parse("2026-12-01T12:00:00Z"), branches: [branch("a", { side: "work", worktree: "/w/a", state, current: true }), branch("b")] });
   const [a, b] = findAll("[data-test=clone-branch]");
   assert.match(a!.querySelector("[data-test=clone-worktree]")!.textContent!, /●.*a/s);
   assert.equal(a!.querySelector(".clone-row__state")!.getAttribute("title"), "3 fichiers modifiés");

@@ -5,7 +5,7 @@
 import { cloneWorktree, type CloneBranch } from "../../utils/cardClone.ts";
 import { shortPath } from "../../../../../app/utils/format.ts";
 
-defineProps<{ branches: readonly CloneBranch[]; label: string }>();
+defineProps<{ branches: readonly CloneBranch[]; label: string; now: number }>();
 const { t } = useI18n();
 const { ago } = useFormat();
 </script>
@@ -36,7 +36,7 @@ const { ago } = useFormat();
       <span class="clone-row__commit">
         <code>{{ b.commit }}</code>
         <span class="clone-row__subject">{{ b.subject }}</span>
-        <time :datetime="b.committed_at">{{ ago(b.committed_at) }}</time>
+        <time :datetime="b.committed_at">{{ ago(b.committed_at, now) }}</time>
       </span>
     </li>
   </ul>

@@ -1076,6 +1076,7 @@
       "repository": "Dépôt",
       "path": "Chemin du clone",
       "copyPath": "Copier le chemin",
+      "copyFailed": "Copie impossible",
       "pathCopied": "Chemin copié",
       "fetch": "Dernier fetch",
       "neverFetched": "jamais",
