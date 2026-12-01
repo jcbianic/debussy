@@ -563,3 +563,26 @@ def test_a_board_shows_its_recipes_in_its_files_order_with_the_types_that_cite_t
 
 def test_a_board_without_recipe_shows_none_on_its_screen(lab):
     assert lab.boards.preview("flux", "acme/boards").recipes == []
+
+
+# What a board's view says of the tables the configuration page shows in full (card 242): its `[[test]]` steps, its `[targets]` and its `[split]`.
+TUNED = (
+    FLOW.replace("Flux", "Réglé")
+    + '\n[split]\nparent = "carte"\n\n[targets]\ncost = { carte = 8 }\nlead = { carte = "2d" }\nstay = { todo = "15m" }\n'
+)
+
+
+def test_a_board_shows_its_test_steps_in_the_files_order_with_the_heavy_ones_marked(lab):
+    b = lab.define("regle", TUNED)
+    assert [(s.id, s.argv, s.cwd, s.heavy) for s in b.tests] == [("unit", ["make", "test"], "", True)]
+
+
+def test_a_board_shows_its_targets_by_measure_each_on_its_type_or_its_state_and_the_type_a_split_gives(lab):
+    b = lab.define("regle", TUNED)
+    assert [(t.measure, t.on, t.value) for t in b.targets] == [("cost", "carte", 8), ("lead", "carte", 2 * 86400), ("stay", "todo", 900)]
+    assert b.split_parent == "carte"
+
+
+def test_a_board_without_targets_nor_split_says_none(lab):
+    b = lab.define("flux", FLOW)
+    assert (b.targets, b.split_parent) == ([], "")
