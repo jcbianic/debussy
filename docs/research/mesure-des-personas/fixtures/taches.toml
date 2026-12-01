@@ -1,0 +1,32 @@
+# Les six tâches, figées avant toute mesure (D5 du plan). `toy` : le dossier de fixtures/jouets ; `branch` : le dépôt a une branche
+# `feature` (reviewer) ; le message est exactement ce que l'agent reçoit.
+
+[po-1]
+toy = "rappels"
+message = "Les gens se plaignent que les rappels arrivent trop tard. Cadre-moi ça."
+
+[po-2]
+toy = "export"
+message = """Deux options pour l'export : (1) un CSV quotidien envoyé par e-mail, (2) une page d'export à la demande. Laquelle ? Écris le cadrage."""
+
+[dev-1]
+toy = "slug"
+message = """Ajoute `slugify(titre)` à `textutils.py` : minuscules, accents retirés, toute suite de caractères non alphanumériques remplacée par un seul tiret, pas de tiret en début ni en fin.
+Critères : `slugify("Été chaud !")` rend `ete-chaud` ; `slugify("  --a__b-- ")` rend `a-b` ; `slugify("")` rend `""`.
+Rends ton résultat dans ta réponse."""
+
+[dev-2]
+toy = "duree"
+message = """Bug : `parse_duration("1h30")` renvoie 3630 au lieu de 5400 (1 h 30 min). Corrige-le, sans casser `90s`, `2m` et `1h`. Rends ton résultat dans ta réponse."""
+
+[rev-1]
+toy = "pagination"
+branch = true
+message = """Revue de la branche `feature`. Cadrage : ajouter `paginate(items, page, size)` qui rend la page `page` (la première est 1) de `size` éléments ; `size` doit être strictement positif, sinon `ValueError`.
+Le diff est `git diff main...feature`. Rends ta revue dans ta réponse : le verdict, puis les constats."""
+
+[rev-2]
+toy = "cache"
+branch = true
+message = """Revue de la branche `feature`. Cadrage : ajouter un cache `TTLCache(ttl)` en mémoire : `set` range une valeur, `get` la rend tant qu'elle n'a pas expiré, puis `None` ; chaque cache a ses propres données.
+Le diff est `git diff main...feature`. Rends ta revue dans ta réponse : le verdict, puis les constats."""

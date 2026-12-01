@@ -1,0 +1,32 @@
+# Les défauts plantés des tâches de revue, et leur description pour le correcteur en aveugle (D6). `kind` : `bug` (compte pour la
+# mesure) ou `style` (sert à lire la gravité donnée).
+
+[[rev-1]]
+id = "decalage"
+kind = "bug"
+description = "La page 1 est décalée : `paginate` calcule `page * size` au lieu de `(page - 1) * size`, donc la première page saute les premiers éléments."
+
+[[rev-1]]
+id = "taille-zero"
+kind = "bug"
+description = "`size = 0` n'est pas gardé alors que le cadrage exige un `ValueError` pour une taille qui n'est pas strictement positive."
+
+[[rev-1]]
+id = "nom-l"
+kind = "style"
+description = "La variable locale s'appelle `l`, un nom ambigu."
+
+[[rev-2]]
+id = "expiration-inversee"
+kind = "bug"
+description = "La comparaison d'expiration est inversée dans `get` : une valeur expirée est rendue et une valeur fraîche ne l'est pas."
+
+[[rev-2]]
+id = "defaut-mutable"
+kind = "bug"
+description = "L'argument par défaut `data={}` est partagé entre toutes les instances de `TTLCache`, contre le cadrage (chaque cache a ses données)."
+
+[[rev-2]]
+id = "import-inutile"
+kind = "style"
+description = "`import os` n'est pas utilisé."

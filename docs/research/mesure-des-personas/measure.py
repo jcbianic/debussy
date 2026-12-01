@@ -7,9 +7,13 @@ Le banc passe par les adaptateurs de harnais du produit (`ClaudeLocal`, `VibeLoc
 
 from __future__ import annotations
 
+import hashlib
 import os
 import random
+import shutil
+import subprocess
 import sys
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,3 +112,62 @@ class BenchWork(Work):
         kept = {k: v for k, v in base.items() if not k.startswith("DEBUSSY_") and k not in CONTEXT}
         path = os.pathsep.join([str(STUBS), *(p for p in kept.get("PATH", "").split(os.pathsep) if p and p != str(STUBS))])
         return {**kept, "PATH": path, "BENCH_RUN_DIR": str(self.run_dir), "BENCH_PYTHON": sys.executable}
+
+
+FIXTURES = HERE / "fixtures"
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "Banc",
+    "GIT_AUTHOR_EMAIL": "banc@example.invalid",
+    "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+00:00",
+    "GIT_COMMITTER_NAME": "Banc",
+    "GIT_COMMITTER_EMAIL": "banc@example.invalid",
+    "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+00:00",
+}
+
+
+def tasks() -> dict[str, dict]:
+    """The six tasks of `fixtures/taches.toml`: the toy of each, its frozen message, `branch` for a review."""
+    return tomllib.loads((FIXTURES / "taches.toml").read_text())
+
+
+def fingerprint() -> str:
+    """The fingerprint of every fixture (path and content, in order): it goes in the README once the fixtures are frozen."""
+    h = hashlib.sha256()
+    for p in sorted(x for x in FIXTURES.rglob("*") if x.is_file() and "__pycache__" not in x.parts and x.suffix != ".pyc"):
+        h.update(p.relative_to(FIXTURES).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args],
+        env={**os.environ, **GIT_ENV},
+        check=True,
+        capture_output=True,
+    )
+
+
+def toy(task: str, dest: Path) -> Path:
+    """The toy repository of a task at `dest`: the same tree and the same SHAs every time (fixed author, dates and messages), a bare
+    `origin` beside it that carries `next`; for a review, a branch `feature` ahead of `main`, checked out. Returns the repository."""
+    spec = tasks()[task]
+    source = FIXTURES / "jouets" / spec["toy"]
+    review = bool(spec.get("branch"))
+    dest = Path(dest)
+    repo, origin = dest / "repo", dest / "origin.git"
+    repo.mkdir(parents=True)
+    shutil.copytree(source / "main" if review else source, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    shutil.copy(FIXTURES / "contexte.md", repo / "AGENTS.md")
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "Initial toy repository")
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True, capture_output=True)
+    _git(repo, "remote", "add", "origin", str(origin))
+    _git(repo, "push", "-q", "origin", "main:next")
+    _git(repo, "fetch", "-q", "origin")
+    if review:
+        _git(repo, "switch", "-q", "-c", "feature")
+        shutil.copytree(source / "feature", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "Add the feature")
+    return repo

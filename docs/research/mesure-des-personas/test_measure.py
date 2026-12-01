@@ -149,3 +149,33 @@ def test_the_debussy_stub_runs_tests_and_commands_in_place(tmp_path):
     job = re.search(r"\d+", r.stdout).group()
     w = subprocess.run(["debussy", "run", "wait", "--id", job], env=env, capture_output=True, text=True, cwd=tmp_path)
     assert "bonjour" in w.stdout
+
+
+# ---------------------------------------------------------------- the toy repositories
+
+
+def _git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_a_toy_repository_is_the_same_twice(tmp_path):
+    for task in ("po-1", "dev-1", "rev-1", "rev-2"):
+        a, b = measure.toy(task, tmp_path / "a" / task), measure.toy(task, tmp_path / "b" / task)
+        shas = lambda r: _git(r, "rev-parse", "--all").splitlines()  # noqa: E731
+        assert shas(a) == shas(b)
+        assert (a / "AGENTS.md").is_file()
+        assert _git(a, "ls-remote", "origin", "next").split()[0] == _git(a, "rev-parse", "main")
+
+
+def test_a_review_toy_has_its_feature_branch_ahead_of_main(tmp_path):
+    repo = measure.toy("rev-1", tmp_path / "r")
+    assert _git(repo, "branch", "--show-current") == "feature"
+    assert _git(repo, "diff", "--name-only", "main...feature").splitlines() == ["pagination.py", "test_pagination.py"]
+
+
+def test_each_task_has_a_frozen_message_and_the_fingerprint_is_stable():
+    tasks = measure.tasks()
+    assert sorted(tasks) == ["dev-1", "dev-2", "po-1", "po-2", "rev-1", "rev-2"]
+    assert tasks["po-1"]["message"] == "Les gens se plaignent que les rappels arrivent trop tard. Cadre-moi ça."
+    assert len(measure.fingerprint()) == 64
+    assert measure.fingerprint() == measure.fingerprint()
