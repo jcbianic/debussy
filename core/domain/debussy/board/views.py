@@ -491,7 +491,11 @@ class BoardView(View):
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
             tests=[TestStepView.of(s) for s in x.tests],
-            targets=[TargetView(measure=m, on=on, value=v) for m, pairs in (("cost", x.targets.cost), ("lead", x.targets.lead), ("stay", x.targets.stay)) for on, v in pairs],
+            targets=[
+                TargetView(measure=m, on=on, value=v)
+                for m, pairs in (("cost", x.targets.cost), ("lead", x.targets.lead), ("stay", x.targets.stay))
+                for on, v in pairs
+            ],
             split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,

@@ -49,11 +49,19 @@ def view(text=FILE):
 
 
 def test_the_view_lists_the_test_steps_in_the_files_order_with_the_heavy_ones_marked():
-    assert [(s.id, s.argv, s.cwd, s.heavy) for s in view().tests] == [("lint", ["pnpm", "lint"], "core/console", False), ("e2e", ["pnpm", "e2e"], "", True)]
+    assert [(s.id, s.argv, s.cwd, s.heavy) for s in view().tests] == [
+        ("lint", ["pnpm", "lint"], "core/console", False),
+        ("e2e", ["pnpm", "e2e"], "", True),
+    ]
 
 
 def test_the_view_lists_the_targets_by_measure_each_on_its_type_or_its_state_in_the_files_order():
-    assert [(t.measure, t.on, t.value) for t in view().targets] == [("cost", "feature", 8), ("cost", "bug", 3), ("lead", "feature", 2 * 86400), ("stay", "landing", 900)]
+    assert [(t.measure, t.on, t.value) for t in view().targets] == [
+        ("cost", "feature", 8),
+        ("cost", "bug", 3),
+        ("lead", "feature", 2 * 86400),
+        ("stay", "landing", 900),
+    ]
 
 
 def test_the_view_says_the_type_a_split_gives_and_a_board_without_targets_nor_split_says_none():
