@@ -108,6 +108,7 @@ from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
 from debussy.card import clone as cl
+from debussy.card import delivered as dv
 from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import measure as ms
@@ -140,7 +141,11 @@ from debussy.card.views import (
     AwaitingCards,
     BoardLine,
     BoardLines,
+    BoardDelivered,
     BoardStats,
+    DeliveredCard,
+    DeliveredParent,
+    DeliveredTheme,
     BoardStays,
     Born,
     Branch,
@@ -2898,6 +2903,57 @@ class Cards:
                 continue
             n += sum(1 for p in _every_placed(on) if p.activity.quota_cut_at and p.activity.word == "queued")
         return n
+
+    def delivered(self, board: str, query: str = "") -> BoardDelivered:
+        """What the board has delivered (`BoardDelivered`, ADR 0111): its cards at a successful end, archived ones too (but those archived
+        before they ended), in clusters by theme, and the mothers of those cards that are not delivered. `query` is the board's search,
+        applied to the cards shown; a mother is judged on the whole board. From the ledger alone: no file, no process."""
+        cycles = self._cycle_for(board)
+        outcome = cycles.cards.outcome
+        with self._lock:
+            every = self._store.listed(board=board, archived=None)
+            matching = {c.id for c in self._store.listed(board=board, query=query, archived=None)} if query else None
+            name = self._board_names([board])[board]
+        won = dv.delivered(every, outcome)
+        shown = [c for c in won if matching is None or c.id in matching]
+        words = self._words(shown, {board: cycles})
+
+        def label(c: CardEntry) -> str:
+            return words.get((c.board, c.type), Words()).states.get(c.state, c.state)
+
+        types = {t.id: t.label for t in cycles.cards.types}
+        known = {c.id: c for c in every}
+        return BoardDelivered(
+            board=board,
+            board_name=name,
+            total=len(shown),
+            themes=[DeliveredTheme(theme=t, cards=n) for t, n in dv.clusters(shown)],
+            cards=[
+                DeliveredCard(
+                    id=c.id,
+                    title=c.title,
+                    theme=c.theme,
+                    type=c.type,
+                    type_label=types.get(c.type, c.type),
+                    state=c.state,
+                    state_label=label(c),
+                    delivered_at=c.state_at,
+                    archived=c.archived_at is not None,
+                    parent=c.parent,
+                    asked_from=c.asked_from,
+                )
+                for c in shown
+            ],
+            parents=[
+                DeliveredParent(id=m.id, title=m.title, state_label=self._state_label(cycles, m), outcome=outcome(m.state))
+                for m in dv.mothers(shown, {c.id for c in won}, known)
+            ],
+        )
+
+    @staticmethod
+    def _state_label(cycles: Cycles, c: CardEntry) -> str:
+        """The label of the state a card is in, on its board's cycles."""
+        return next((s.label for s in cycles.cards.states if s.id == c.state), c.state)
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and

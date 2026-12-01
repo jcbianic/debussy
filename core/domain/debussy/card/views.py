@@ -1338,6 +1338,52 @@ class BoardStats(View):
         )
 
 
+class DeliveredTheme(View):
+    """A cluster of the delivered (ADR 0111): a theme (`""`: no theme) and how many delivered cards carry it."""
+
+    theme: str
+    cards: int
+
+
+class DeliveredCard(View):
+    """A delivered card as the board's Delivered reads it: its theme, its type and the state it ended in (each with its label),
+    `delivered_at` when it reached it, `parent` its mother (0: none) and `asked_from` where it was asked from (empty: none)."""
+
+    id: int
+    title: str
+    theme: str
+    type: str
+    type_label: str
+    state: str
+    state_label: str
+    delivered_at: str
+    archived: bool
+    parent: int = 0
+    asked_from: str = ""
+
+
+class DeliveredParent(View):
+    """A mother of delivered cards that is not delivered herself: her `outcome` is `failure` when her board closed her, empty while
+    she is under way."""
+
+    id: int
+    title: str
+    state_label: str
+    outcome: str
+
+
+class BoardDelivered(View):
+    """What a board has delivered (`Cards.delivered`): its delivered cards (`cards`, the latest delivery first, `total` of them), the
+    `themes` they fall in (the largest first, no theme last) and the mothers of those cards that are not delivered (`parents`)."""
+
+    board: str
+    board_name: str
+    total: int
+    themes: list[DeliveredTheme]
+    cards: list[DeliveredCard]
+    parents: list[DeliveredParent]
+
+
 class BoardLine(View):
     """A working board on one line (card 205): `awaiting` the cards that wait for the Director (the rule of `awaiting`, none on a paused
     board), `running` those at work (`running`, `handed`), `queued` those the machine holds (`queued`, `unstarted`), `failed` those whose

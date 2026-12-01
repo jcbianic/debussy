@@ -157,6 +157,15 @@ def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     assert client.get("/cards/board/ghost/waiting").status_code == 404
 
 
+def test_what_a_board_has_delivered_is_served_in_clusters_and_a_board_unknown_is_not_found(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/delivered").json() == {
+        "board": "auto", "board_name": "Auto", "total": 0, "themes": [], "cards": [], "parents": [],
+    }  # fmt: skip
+    assert client.get("/cards/board/auto/delivered", params={"q": "rien"}).status_code == 200
+    assert client.get("/cards/board/ghost/delivered").status_code == 404
+
+
 def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     world.define("auto", AUTO)
     assert client.get("/cards/board/auto/stats").json() == {
