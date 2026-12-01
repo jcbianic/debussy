@@ -8,7 +8,7 @@ const quota = (o: Record<string, unknown> = {}, windows: unknown[] = [month], bl
   reading: { seen_at: new Date(Date.now() - 4 * 60_000).toISOString(), windows, source: "provider", session_name: "", blank },
   level: "ok", fresh: true, probed_at: null, problem: "", pacing: null, closed: null, ...o,
 });
-const props = (q: unknown) => ({ quota: q, busy: false, failure: "" });
+const props = (q: unknown) => ({ quota: q, now: Date.now(), busy: false, failure: "" });
 
 test("the month is a gauge with its share, when it starts again, and who read it", async () => {
   const { find } = await mount(Allowance, props(quota()));
@@ -66,7 +66,7 @@ test("a key that may not read the usage says so, then the permission it needs", 
 });
 
 test("a failed reading is a notice, the old reading stays; a failed measure too", async () => {
-  const { findAll, find } = await mount(Allowance, { quota: quota({ problem: "Mistral n'a pas répondu" }), busy: false, failure: "erreur" });
+  const { findAll, find } = await mount(Allowance, { quota: quota({ problem: "Mistral n'a pas répondu" }), now: Date.now(), busy: false, failure: "erreur" });
   assert.deepEqual(findAll("[role=alert]").map((n) => n.textContent!.trim()), ["La lecture chez Mistral a échoué : Mistral n'a pas répondu", "erreur"]);
   assert.ok(find("[data-test=quota-month]"));
 });

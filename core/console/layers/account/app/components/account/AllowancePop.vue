@@ -10,7 +10,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
 const shown = computed(() => allowanceOf(props.quota));
-const closed = computed(() => (shown.value === "windows" ? quotaClosed(props.quota, now, zone.value, tongue.value) : ""));
+const closed = computed(() => (shown.value === "windows" ? quotaClosed(props.quota, props.now, zone.value, tongue.value) : ""));
 </script>
 
 <template>

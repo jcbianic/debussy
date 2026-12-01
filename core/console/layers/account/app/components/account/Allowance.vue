@@ -12,7 +12,7 @@ const tongue = useTongue();
 const { zone } = useFormat();
 const PERMISSION = "see_org_inference_usage";   // the one Mistral's usage needs, said as Mistral names it
 const shown = computed(() => allowanceOf(props.quota));
-const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, now, zone.value, tongue.value) : ""));   // said beside a window only
+const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, props.now, zone.value, tongue.value) : ""));   // said beside a window only
 </script>
 
 <template>

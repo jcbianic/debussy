@@ -10,7 +10,7 @@ const quota = (o: Record<string, unknown> = {}, windows: unknown[] = [month], bl
 });
 
 test("the group is titled Mistral Vibe, with the month's bar, its share, when it starts again and who read it", async () => {
-  const { find } = await mount(AllowancePop, { quota: quota() });
+  const { find } = await mount(AllowancePop, { now: Date.now(), quota: quota() });
   assert.equal(find("[data-test=allowance-pop-name]")!.textContent, "Mistral Vibe");
   const row = find("[data-test=allowance-pop-month]")!;
   assert.match(row.textContent!, /forfait du mois/);
@@ -24,12 +24,12 @@ test("the group is titled Mistral Vibe, with the month's bar, its share, when it
 });
 
 test("near the end the bar is warn", async () => {
-  const { find } = await mount(AllowancePop, { quota: quota({}, [{ ...month, used: 0.88, level: "warn" }]) });
+  const { find } = await mount(AllowancePop, { now: Date.now(), quota: quota({}, [{ ...month, used: 0.88, level: "warn" }]) });
   assert.equal(find("[data-test=allowance-pop-month] .quota-pop__bar")!.getAttribute("data-tone"), "warn");
 });
 
 test("past 100 % with payment by use: billed beyond, still warn, nothing closed", async () => {
-  const { find } = await mount(AllowancePop, { quota: quota({}, [{ ...month, used: 1.12, level: "warn", beyond: "billed" }]) });
+  const { find } = await mount(AllowancePop, { now: Date.now(), quota: quota({}, [{ ...month, used: 1.12, level: "warn", beyond: "billed" }]) });
   const row = find("[data-test=allowance-pop-month]")!;
   assert.match(row.textContent!, /112 %/);
   assert.match(row.textContent!, / · au-delà : facturé à l'usage/);
@@ -38,7 +38,7 @@ test("past 100 % with payment by use: billed beyond, still warn, nothing closed"
 
 test("a month reached without payment by use says when it starts again, and promises no hold", async () => {
   const q = quota({ closed: { kind: "month", until: "2999-12-14T09:00:00Z" }, level: "bad" }, [{ ...month, used: 1, level: "bad", status: "rejected" }]);
-  const { find } = await mount(AllowancePop, { quota: q });
+  const { find } = await mount(AllowancePop, { now: Date.now(), quota: q });
   const said = find("[data-test=allowance-pop-closed]")!.textContent!;
   assert.match(said, /Forfait Mistral du mois atteint : repart le 14\/12/);
   assert.doesNotMatch(said, /rien ne démarre|retenu/);
@@ -46,14 +46,14 @@ test("a month reached without payment by use says when it starts again, and prom
 });
 
 test("an API key: paid by use, said neutrally, no bar", async () => {
-  const { find } = await mount(AllowancePop, { quota: quota({}, [], "billed") });
+  const { find } = await mount(AllowancePop, { now: Date.now(), quota: quota({}, [], "billed") });
   assert.equal(find("[data-test=allowance-pop-billed]")!.textContent!.trim(), "Facturée à l'usage : pas de forfait.");
   assert.equal(find("[data-test=allowance-pop-month]"), null);
   assert.equal(find("[data-test=allowance-pop-account]"), null);
 });
 
 test("a key that may not read the usage says so, with the way to the account, which leaves the popover", async () => {
-  const { find, emitted } = await mount(AllowancePop, { quota: quota({}, [], "denied") });
+  const { find, emitted } = await mount(AllowancePop, { now: Date.now(), quota: quota({}, [], "denied") });
   assert.match(find("[data-test=allowance-pop-denied]")!.textContent!, /Usage non lisible : la clé n'a pas le droit de le voir\./);
   const link = find("[data-test=allowance-pop-account]")!;
   assert.equal(link.getAttribute("href"), "/account");
@@ -62,7 +62,7 @@ test("a key that may not read the usage says so, with the way to the account, wh
 });
 
 test("a failed reading is a notice above the old reading", async () => {
-  const { find } = await mount(AllowancePop, { quota: quota({ problem: "Mistral n'a pas répondu" }) });
+  const { find } = await mount(AllowancePop, { now: Date.now(), quota: quota({ problem: "Mistral n'a pas répondu" }) });
   assert.match(find("[role=alert]")!.textContent!, /La lecture chez Mistral a échoué : Mistral n'a pas répondu/);
   assert.ok(find("[data-test=allowance-pop-month]"));
 });
