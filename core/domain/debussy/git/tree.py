@@ -7,18 +7,18 @@ tree included, renames followed) and the lines of every tracked file. Text is re
     unpushed(root)  whether the repository holds work no remote has: a local branch's commit, a stash, a linked worktree with work
     tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
                  does not answer). Raises nothing.
-    clone_tree(root, drawn)   the shape of the clone at `root` (`Topology`): its trunk and its branches, the state of the root's worktree and
-                 of the `drawn` branches' ones: 3 + D reads (D ≤ the drawn plus the root), no fetch and no lock; never None, git that
+    clone_tree(root, drawn, keep)   the shape of the clone at `root` (`Topology`): its trunk and its branches, the state of the root's worktree and
+                 of the `drawn` branches' ones, the local branch each ref of `keep` found: 3 + D reads (D ≤ the drawn plus the root), no fetch and no lock; never None, git that
                  does not answer is `answered=False`."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy.git._process import Done, git
-from debussy.git.branch import fetched
+from debussy.git.branch import Ref, fetched, local
 from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, status, worktrees
 
 CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
@@ -86,17 +86,20 @@ def drift(root: Path, commit: str) -> Drift | None:
     return Drift(head.out.strip(), ahead, len([x for x in status.out.splitlines() if x.strip()]))
 
 
-def clone_tree(root: Path, drawn: Callable[[Topology], Collection[str]] = lambda _: ()) -> Topology:
+def clone_tree(root: Path, drawn: Callable[[Topology], Collection[str]] = lambda _: (), keep: Sequence[Ref] = ()) -> Topology:
     """The shape of the clone whose root is `root`: one `for-each-ref` over its local branches and `refs/remotes/origin/HEAD` (each branch's
     ↑ and ↓ against the trunk counted by git), its last fetch and its worktrees. Without `origin/HEAD` the trunk is the branch checked out
     at the root, asked once more. `drawn` names, given the refs' shape, the branches whose worktree is read (one `status` each, and the root's): the
-    cost is bounded by that choice, never by the clone's worktrees. Nothing is fetched or locked and nothing raises: git that does not
+    cost is bounded by that choice, never by the clone's worktrees. `keep`: refs asked for, the local branch each finds is `kept` (what `drawn`
+    sees too), by the rule a diff reads a head by. Nothing is fetched or locked and nothing raises: git that does not
     answer, or is older than 2.41, is `answered=False`; a worktree it does not answer in is `answered=False` too."""
     shape = _refs(root)
     if not shape.answered:
         return shape
     listed = git("--no-optional-locks", "worktree", "list", "--porcelain", folder=root, timeout=CLONE_TIMEOUT)
     detached, gone = worktrees(listed.out) if listed.ok else ((), frozenset[str]())
+    names = [b.name for b in shape.branches]
+    shape = replace(shape, kept=tuple(local(r, names) for r in keep))
     chosen = set(drawn(shape))
     branches = tuple(
         replace(b, state=_state(Path(b.worktree), str(Path(b.worktree)) in gone)) if b.name in chosen and b.worktree else b

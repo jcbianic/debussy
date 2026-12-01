@@ -1951,7 +1951,7 @@ class CloneDetached(View):
 
 
 class CloneBranch(View):
-    """A branch of a clone (`CloneTree`): its `side` (`work`: it has a worktree; `rest`: it has none), whether it is the one checked out at
+    """A branch of a clone (`CloneTree`): its `side` (`work`: it has a worktree, an open card or a live session; `rest`: none of them), whether it is the one checked out at
     the clone's root, its commits ahead of (`ahead`) and behind (`behind`) the trunk, the remote branch it follows (`upstream`, empty for
     none; `gone`: deleted there; `unpushed`: its commits not there) and its last commit."""
 
@@ -1968,6 +1968,10 @@ class CloneBranch(View):
     unpushed: int = 0
     worktree: str = ""
     state: CloneWorktree | None = None  # what is read of that worktree; None when it has none or the branch is not drawn
+    card: int = 0  # the card tied to the branch (its declared head, else the prefix `card-<n>`), 0 for none
+    card_title: str = ""
+    pull_url: str = ""  # the pull request deposited on that card, empty for none
+    sessions: list[SessionView] = []  # the live sessions of an open card: its handler's and its delegations' (held, starting, running)
 
 
 class CloneTree(View):

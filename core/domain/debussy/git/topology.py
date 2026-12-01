@@ -3,7 +3,8 @@ its commits ahead of and behind the trunk, its upstream and its worktree. Which 
 
     FIELDS, RECORD_SEPARATOR     the `--format` of the one `for-each-ref` that reads a clone, and what separates its fields
     Branched                     a local branch: its last commit, ↑ and ↓ against the trunk, its upstream, its worktree's path
-    Topology                     what a clone's refs say: the trunk, its head, the branches newest first, the worktrees' states
+    Topology                     what a clone's refs say: the trunk, its head, the branches newest first, the worktrees' states, the
+                                 local branch each ref asked for found
     WorktreeState                what `status` says of one worktree: gone, modified files, a conflict, a rebase or a merge under way
     Detached                     a worktree whose HEAD is no branch: its path and its commit (listed, never drawn)
     read(out, root, fetched_at)  `for-each-ref`'s output understood: the trunk is `refs/remotes/origin/HEAD`'s target, else `head`
@@ -87,6 +88,7 @@ class Topology:
     branches: tuple[Branched, ...] = ()  # the local branches but the trunk, newest first
     root: WorktreeState | None = None  # the clone's root, read; None when nothing was read
     detached: tuple[Detached, ...] = ()  # the worktrees on no branch
+    kept: tuple[str, ...] = ()  # for each ref asked to be kept (`clone_tree`'s `keep`), the local branch it found; empty for none
 
 
 def _track(track: str) -> tuple[bool, int]:

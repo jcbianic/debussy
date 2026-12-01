@@ -4,6 +4,7 @@ text is read here and understood by `patch`. What a branch is the work of, and w
     Ref(name, prefix)                  a ref asked of a clone: empty `name`, the remote's default branch (`refs/remotes/origin/HEAD`);
                                        `prefix`, the newest branch `name` or `name-…`, local then on `origin/`;
                                        else the exact name: a head's local then `origin/`, a base's `origin/` then local
+    local(ref, branches)               the local branch `ref` finds among `branches`, by the same rule; empty for none
     branch_changes(repo, head, base)   the two refs found (or not, with where each was looked for), the head's files as numbered rows and
                                        its last commit. Raises nothing, returns no None: git that does not answer is `answered=False`
 
@@ -14,6 +15,7 @@ either ref missing, no file."""
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -76,6 +78,13 @@ def _find(ref: Ref, listed: list[str], first: str = _HEADS) -> tuple[str, tuple[
     else:
         places = tuple(f"{where}{ref.name}" for where in ((_HEADS, _ORIGIN) if first == _HEADS else (_ORIGIN, _HEADS)))
     return next((p for p in places if p in listed), ""), places
+
+
+def local(ref: Ref, branches: Sequence[str]) -> str:
+    """The local branch `ref` finds among `branches` (names, newest first), by the rule a diff reads a head by: the exact name, or for a
+    prefix the newest `name` or `name-…`. Empty for none: a head that is on `origin/` alone ties nothing."""
+    found, _ = _find(ref, [f"{_HEADS}{b}" for b in branches])
+    return found.removeprefix(_HEADS)
 
 
 _DEFAULT = Ref()
