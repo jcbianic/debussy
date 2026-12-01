@@ -311,7 +311,13 @@ def _two_windows(world, before_s: int, now_s: int, extra: str = ""):
 
 @pytest.mark.parametrize(
     ("before", "now", "net", "change"),
-    [(3600, 3600 + 29, 29, "same"), (3600, 3600 - 29, -29, "same"), (3600, 3600 + 30, 30, "up"), (3600, 3600 - 30, -30, "down"), (3600, 3600, 0, "same")],
+    [
+        (3600, 3600 + 29, 29, "same"),
+        (3600, 3600 - 29, -29, "same"),
+        (3600, 3600 + 30, 30, "up"),
+        (3600, 3600 - 30, -30, "down"),
+        (3600, 3600, 0, "same"),
+    ],
 )
 def test_the_change_to_the_30_days_before_is_same_under_30_seconds_else_up_or_down(world, before, now, net, change):
     row = _two_windows(world, before, now)
