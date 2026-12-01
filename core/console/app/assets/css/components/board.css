@@ -149,6 +149,9 @@
 :root { --sk-talk-width: 80rem; --sk-talk-list: 18rem; }
 .board-talk { display: flex; flex-flow: column; max-width: min(var(--sk-talk-width), 100vw); }
 .board-talk__body { flex: 1; min-height: 0; padding: 16px; overflow: hidden; }
+@media (max-width: 700px) {
+  .board-talk:not(.board-talk--docked) { max-width: calc(100vw - 3rem); }
+}
 .board-talk .runnav__bar { border: 0; background: none; box-shadow: none; }
 .board-talk__layout { display: grid; grid-template-columns: var(--sk-talk-list) minmax(0, 1fr); gap: 16px; height: 100%; min-height: 0; }
 .board-talk__chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -928,7 +931,7 @@ span.board-reveal { color: var(--sk-ink3); }
 /* A board steward's conversation docked beside the page (BoardSteward `docked`, above 1100 px): a column of the page that sticks under the bar, the drawing beside it. */
 .board-dock { display: flex; align-items: flex-start; gap: 0; min-width: 0; }
 .board-dock__main { display: flex; flex: 1; flex-direction: column; gap: var(--sk-gap, 16px); min-width: 0; }
-.board-talk--docked { position: sticky; top: var(--sk-bar-h); flex: none; align-self: flex-start; width: 400px; height: calc(100dvh - var(--sk-bar-h)); max-width: none; margin-left: 24px; border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); overflow: hidden; }
+.board-talk--docked { position: sticky; top: var(--sk-head-bottom, var(--sk-bar-h)); flex: none; align-self: flex-start; width: 400px; height: calc(100dvh - var(--sk-head-bottom, var(--sk-bar-h))); max-width: none; margin-left: 24px; border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); overflow: hidden; }
 .board-talk--docked .board-talk__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
 .board-talk--docked .board-talks__list { max-height: 9rem; }
 .board-flow-facts .gate-list { display: flex; flex-direction: column; gap: 9px; margin: 0 0 12px; padding: 0; list-style: none; }
@@ -942,7 +945,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-flow-facts .gate-list__none { margin: 0 0 12px; color: var(--sk-ink2); font-size: 12.5px; }
 .board-flow-facts .who-list__opts { display: block; margin-top: 1px; color: var(--sk-ink3); font-size: 11.5px; }
 .board-flow-facts .who-list__opts b { color: var(--sk-ok); font-weight: 600; }
-.board-flow-facts .facts-ul { margin: 0 0 12px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.board-flow-facts .facts-ul { margin: 0 0 12px; padding-left: 18px; list-style: disc; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
 .gdisc[data-k="children"], .gdisc[data-k="tested"] { color: var(--sk-ink2); }
 
 /* What ties the conversation to the drawing: the state it is about, a chip over the composer, and the states the steward names, chips to press. */
