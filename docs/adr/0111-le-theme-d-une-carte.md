@@ -45,9 +45,20 @@ exister sur un même board. La règle sera calculée une fois, dans Card (`Cards
 déclaré sur `delivered` : l'archiviste, inactif sur l'instance de medicis, ne visite plus un état qui a le sien. L'instance qui active
 l'archiviste (récap) et classe par un steward du même état doit choisir l'un.
 
+**D9 (amendement, T4). La release d'une carte est lue hors du ledger, à la demande.** La release d'une carte est le premier tag du dépôt par
+défaut de son board qui contient le commit de fusion de sa PR ; une carte à plusieurs PR prend la plus tardive ; « pas encore publiée » si la
+PR est fusionnée sans tag ; « sans release » si elle n'a pas de PR fusionnée dans ce dépôt. Le cœur ne dit pas « next » : un autre board
+aura un autre tronc. Elle ne se stocke pas : `Cards.releases(board)`, un verbe à part (`delivered` reste une lecture du ledger), passe par
+`Worksites.releases`, qui joint deux lectures du module Git : `Gh.merges(repository)` (un seul `gh pr list` pour tout le dépôt, jamais un
+appel par carte) et `tagged(clone)` (les tags par date, puis pour chacun les commits qu'il apporte : un processus par tag). Si `gh` ou le
+clone ne répond pas, `answered=False` et la vue Livré reste entière. La console ne lit qu'à l'ouverture du filtre « Release » ou de l'axe
+(`?axis=release`, touche `r`), jamais au rythme de `/changes`.
+
 ## Ce que cela change
 
 - `card.SCHEMA_V25`, `Change.themed`, `Field` gagne `"theme"`, `EntryKind` gagne `"theme"` (aussi dans `CORE_KINDS` du board : un type de
   carte ne peut pas le déclarer), `CardView.theme`.
 - Le pin `INTERFACE` de Card monte d'un nom (`SCHEMA_V25`, qu'une migration doit exporter) et d'un verbe (`themed`).
 - La console : un pli « Thème » dans le rail de la page d'une carte, et la phrase de la ligne `theme` au journal.
+- T4 : `GET /cards/board/{board}/releases` (hors ledger), les pins `INTERFACE` de Git (`tagged`, `Gh.merges`), du Chantier (`releases`) et de Card
+  (`BoardReleases`, `releases`) montent de un chacun, `release=` et `axis=release` dans l'URL de la vue Livré.

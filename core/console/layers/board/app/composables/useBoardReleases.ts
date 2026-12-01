@@ -8,9 +8,9 @@ const EVERY = 5 * 60_000;   // while the lens stays open: a tag appears on a nig
 export function useBoardReleases(id: MaybeRefOrGetter<string>, wanted: () => boolean) {
   const api = useBoardsApi();
   const tongue = useTongue();
-  const read = usePolledRead<BoardReleases | null>(
+  const read = usePolledRead(
     () => `board-releases:${toValue(id)}`,
-    () => (wanted() ? api.releases(toValue(id)) : Promise.resolve(null)),
+    async (): Promise<BoardReleases | null> => (wanted() ? await api.releases(toValue(id)) : null),
     { watch: [() => toValue(id), wanted], during: wanted, outside: true, ms: EVERY },
   );
   const releases = computed(() => read.data.value ?? null);
