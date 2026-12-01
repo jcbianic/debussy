@@ -8,14 +8,16 @@ Le banc passe par les adaptateurs de harnais du produit (`ClaudeLocal`, `VibeLoc
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import random
 import shutil
 import subprocess
+import sqlite3
 import sys
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from debussy.kernel.work import CONTEXT, Work
@@ -171,3 +173,75 @@ def toy(task: str, dest: Path) -> Path:
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "-m", "Add the feature")
     return repo
+
+
+class FreezeError(Exception):
+    """A frozen kit that is not the agent of today: the measure would be of something else."""
+
+
+def freeze(ledger: Path, instance: Path, out: Path) -> None:
+    """Writes `kits/<agent>.json` for the three roles: the `kit` of the agent's last session, read from the ledger read-only (D2). Refuses,
+    and writes nothing, when its `instructions` are not the agent's file of today or its `persona` is not the persona of today."""
+    db = sqlite3.connect(f"file:{ledger}?mode=ro", uri=True)
+    try:
+        found: dict[str, dict] = {}
+        for role, spec in ROLES.items():
+            agent = spec["agent"]
+            row = db.execute(
+                "select kit from sessions where kit != '' and json_extract(kit, '$.agent') = ? order by started_at desc limit 1", (agent,)
+            ).fetchone()
+            if row is None:
+                raise FreezeError(f"{agent} ({role}) : aucune session avec un kit dans le registre")
+            kit = json.loads(row[0])
+            today = tomllib.loads((Path(instance) / "agents" / f"{agent}.toml").read_text())
+            if kit["instructions"].strip() != today["instructions"].strip():
+                raise FreezeError(f"{agent} ({role}) : instructions du kit gelé différentes du fichier de l'agent")
+            who = today["persona"]
+            expected = f"Tu t'appelles {who['name']}.\n{who['personality'].strip()}"
+            if kit["persona"] != expected:
+                raise FreezeError(f"{agent} ({role}) : persona du kit gelé différente de celle d'aujourd'hui")
+            found[agent] = kit
+    finally:
+        db.close()
+    Path(out).mkdir(parents=True, exist_ok=True)
+    for agent, kit in found.items():
+        (Path(out) / f"{agent}.json").write_text(json.dumps(kit, ensure_ascii=False, indent=1))
+
+
+@dataclass
+class Record:
+    """What a cell leaves (D5 of the plan, section 3): the exact persona and the kit, the words handed to the harness, the final text, the
+    diff, the steps, the cost and the real model, the exit code. The raw stream stays beside it in the cell's folder."""
+
+    cell: str
+    persona: str
+    final: str = ""
+    cost: float | None = None
+    kit: dict = field(default_factory=dict)
+    harness: str = ""
+    argv: list[str] = field(default_factory=list)
+    profile: str = ""
+    diff: str = ""
+    steps: list[list[str]] = field(default_factory=list)
+    models: list[str] = field(default_factory=list)
+    exit_code: int | None = None
+    timed_out: bool = False
+    seconds: float = 0.0
+    stubs: list[dict] = field(default_factory=list)
+
+
+def write_record(folder: Path, record: Record) -> None:
+    """`persona.txt` then `record.json`, the latter atomically and last: a folder with a `record.json` is a finished cell."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "persona.txt").write_text(record.persona)
+    tmp = folder / "record.json.tmp"
+    tmp.write_text(json.dumps(asdict(record), ensure_ascii=False, indent=1))
+    tmp.replace(folder / "record.json")
+
+
+def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
+    """Plays each cell that has no `record.json` yet (the resume is idempotent), one after the other."""
+    for cell in cells:
+        folder = Path(workdir) / "runs" / cell.id
+        if not (folder / "record.json").is_file():
+            write_record(folder, bench.play(cell))

@@ -179,3 +179,76 @@ def test_each_task_has_a_frozen_message_and_the_fingerprint_is_stable():
     assert tasks["po-1"]["message"] == "Les gens se plaignent que les rappels arrivent trop tard. Cadre-moi ça."
     assert len(measure.fingerprint()) == 64
     assert measure.fingerprint() == measure.fingerprint()
+
+
+# ---------------------------------------------------------------- freeze
+
+import sqlite3
+
+import pytest
+
+AGENT_IDS = {"po": "bzqavy", "dev": "xm7fc1", "rev": "f411hp"}
+
+
+def _instance(tmp_path, *, instructions="Tu es un agent.", persona=None, ledger_instructions=None, ledger_persona=None):
+    inst, ledger = tmp_path / "inst", tmp_path / "debussy.sqlite"
+    (inst / "agents").mkdir(parents=True)
+    db = sqlite3.connect(ledger)
+    db.execute("create table sessions (id text, started_at text, kit text)")
+    for n, (role, agent) in enumerate(AGENT_IDS.items()):
+        name = NAMES[role]
+        today = persona or f"Tu t'appelles {name}.\n{name} : sa phrase."
+        (inst / "agents" / f"{agent}.toml").write_text(
+            f'instructions = """\n{instructions}\n"""\n[persona]\nname = "{name}"\npersonality = "{name} : sa phrase."\n'
+        )
+        kit = {"agent": agent, "persona": ledger_persona or today, "instructions": ledger_instructions or instructions, "isolated": True}
+        db.execute("insert into sessions values (?, ?, ?)", (f"s{n}", f"2026-12-0{n + 1}", json.dumps(kit)))
+        db.execute("insert into sessions values (?, ?, ?)", (f"old{n}", "2026-01-01", json.dumps({**kit, "instructions": "ancien"})))
+    db.commit()
+    return inst, ledger
+
+
+def test_freeze_writes_the_kit_of_the_last_session_of_each_agent(tmp_path):
+    inst, ledger = _instance(tmp_path)
+    out = tmp_path / "kits"
+    measure.freeze(ledger, inst, out)
+    kit = json.loads((out / "xm7fc1.json").read_text())
+    assert kit["persona"] == "Tu t'appelles Vivaldi.\nVivaldi : sa phrase." and kit["instructions"] == "Tu es un agent."
+
+
+@pytest.mark.parametrize("what", ["instructions", "persona"])
+def test_freeze_refuses_a_kit_whose_instructions_or_persona_differ(tmp_path, what):
+    inst, ledger = _instance(tmp_path, **{f"ledger_{what}": "autre chose"})
+    with pytest.raises(measure.FreezeError, match=what):
+        measure.freeze(ledger, inst, tmp_path / "kits")
+    assert not (tmp_path / "kits").exists() or not list((tmp_path / "kits").iterdir())
+
+
+def test_freeze_reads_the_ledger_read_only(tmp_path):
+    inst, ledger = _instance(tmp_path)
+    before = ledger.stat().st_mtime_ns
+    measure.freeze(ledger, inst, tmp_path / "kits")
+    assert ledger.stat().st_mtime_ns == before and not list(tmp_path.glob("debussy.sqlite-*"))
+
+
+# ---------------------------------------------------------------- recorded cells are skipped
+
+
+class FakeBench:
+    def __init__(self):
+        self.played = []
+
+    def play(self, cell):
+        self.played.append(cell.id)
+        return measure.Record(cell=cell.id, persona="p", final="texte", cost=0.5)
+
+
+def test_a_cell_already_recorded_is_skipped(tmp_path):
+    cells = measure.smoke()
+    bench = FakeBench()
+    measure.run_cells(cells[:2], bench, tmp_path)
+    assert bench.played == ["po-1-A-1", "dev-1-A-1"]
+    assert json.loads((tmp_path / "runs" / "po-1-A-1" / "record.json").read_text())["final"] == "texte"
+    measure.run_cells(cells, bench, tmp_path)
+    assert bench.played == ["po-1-A-1", "dev-1-A-1", "rev-1-A-1"]
+    assert (tmp_path / "runs" / "rev-1-A-1" / "persona.txt").read_text() == "p"
