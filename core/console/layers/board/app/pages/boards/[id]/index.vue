@@ -36,11 +36,11 @@ watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined
 const b = useBoard(id, search, agent);
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
 const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem, agent);
-// The shape of the delivered (`?shape=`): the network, or the islands on a narrow screen unless the URL says otherwise.
-const narrow = ref(false);
-onMounted(() => { narrow.value = window.matchMedia(`(max-width: ${DELIVERED_NARROW - 1}px)`).matches; });
-const shape = computed(() => deliveredShape(route.query, narrow.value));
-const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, narrow.value) } });
+// The shape of the delivered (`?shape=`): the network, or the islands on a phone screen unless the URL says otherwise.
+const phone = ref(false);
+onMounted(() => { phone.value = window.matchMedia(`(max-width: ${DELIVERED_NARROW - 1}px)`).matches; });
+const shape = computed(() => deliveredShape(route.query, phone.value));
+const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);

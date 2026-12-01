@@ -4,7 +4,7 @@
 
 const props = defineProps<{ delivered: BoardDelivered | null; failure: string; filtered: boolean; shape: DeliveredShape }>();
 defineEmits<{ clear: []; shape: [DeliveredShape] }>();
-const SHAPES = ["network", "islands"] as const;
+const SHAPES = [{ id: "network", label: tk("board.delivered.shape.network") }, { id: "islands", label: tk("board.delivered.shape.islands") }] as const;
 const tongue = useTongue();
 const tiles = computed(() => (props.delivered ? deliveredTiles(props.delivered, tongue.value) : []));
 </script>
@@ -18,7 +18,7 @@ const tiles = computed(() => (props.delivered ? deliveredTiles(props.delivered, 
   </BaseEmpty>
   <template v-else>
     <div class="delivered-shapes" role="group" :aria-label="$t('board.delivered.shape.label')" data-test="delivered-shapes">
-      <button v-for="s in SHAPES" :key="s" type="button" class="delivered-shapes__choice" :aria-pressed="shape === s" data-test="delivered-shape" @click="$emit('shape', s)">{{ $t(`board.delivered.shape.${s}`) }}</button>
+      <button v-for="s in SHAPES" :key="s.id" type="button" class="delivered-shapes__choice" :aria-pressed="shape === s.id" data-test="delivered-shape" @click="$emit('shape', s.id)">{{ tongue.label(s.label) }}</button>
     </div>
     <BoardDeliveredNetwork v-if="shape === 'network'" :delivered="delivered" />
     <BoardDeliveredIslands v-else :tiles="tiles" />
