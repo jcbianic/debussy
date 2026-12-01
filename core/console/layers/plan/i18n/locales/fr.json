@@ -96,6 +96,13 @@
     },
     "nav": {
       "label": "Planification"
+    },
+    "issues": {
+      "label": "Issues à prendre",
+      "title": "Issues",
+      "reread": "Relire sur GitHub",
+      "failure": "GitHub ne répond pas : {why}. Les idées restent triables.",
+      "take": "Prendre"
     }
   }
 }

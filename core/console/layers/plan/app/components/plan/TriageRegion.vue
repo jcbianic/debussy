@@ -8,13 +8,14 @@ const { t } = useI18n();
 const tongue = useTongue();
 const now = useNow();
 const triage = usePlanTriage();
-const { intakes, current, first, boards, targets, form, dropping, merging, motive, busy, failure } = triage;
+const { intakes, issues, issuesFailure, current, first, boards, targets, form, dropping, merging, motive, busy, failure } = triage;
 const roadTo = `${planPath()}?vue=route`;
 const noted = async (idea: { title: string; brief: string }) => { if (await triage.capture(idea)) capturing.value = false; };
 </script>
 
 <template>
   <section class="plan-triage" data-test="plan-triage">
+    <PlanIssues :issues="issues" :failure="issuesFailure" :busy="busy" @take="triage.take" @reread="triage.reread" />
     <BaseNotice v-if="triage.error.value && !intakes.length && first" tone="bad" icon="i-lucide-unplug">{{ t("plan.gatewayDown") }}</BaseNotice>
     <div v-else-if="!current" class="plan-empty" :data-test="first ? 'plan-empty-first' : 'plan-empty-done'">
       <span class="plan-empty__glyph"><UIcon :name="first ? 'i-lucide-list-checks' : 'i-lucide-check'" /></span>
