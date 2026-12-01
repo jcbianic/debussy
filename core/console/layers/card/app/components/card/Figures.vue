@@ -11,11 +11,16 @@ const props = defineProps<{ detail: CardDetail; cost: CardCost | null; timeline:
 const split = computed(() => (props.cost ? cardRailCost(props.cost, tongue.value) : null));
 const targets = computed(() => cardFigureTargets(props.detail.targets, tongue.value));
 const ofCost = computed(() => targets.value.filter((r) => r.key.startsWith("cost:")));
+const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
 const ofTime = computed(() => targets.value.filter((r) => !r.key.startsWith("cost:")));
 </script>
 
 <template>
-  <div class="card-figures">
+  <div class="card-figures" data-test="card-figures">
+    <p v-if="signal" class="card-figures__signal" :data-attention="signal.attention ? '' : undefined" data-test="figures-signal">
+      <UIcon :name="signal.attention ? 'i-lucide-triangle-alert' : 'i-lucide-check'" aria-hidden="true" /><span>{{ signal.text }}</span>
+      <small v-if="signal.unranged">{{ signal.unranged }}</small>
+    </p>
     <section class="card-figures__section" data-section="cost" data-test="figures-section">
       <h3>{{ t("card.figures.cost") }}</h3>
       <div v-if="cost && split && cost.total_usd">
@@ -33,7 +38,7 @@ const ofTime = computed(() => targets.value.filter((r) => !r.key.startsWith("cos
     </section>
     <section class="card-figures__section" data-section="measure" data-test="figures-section">
       <h3>{{ t("card.figures.measure") }}</h3>
-      <CardMeasureReadings :measure="detail.measure" />
+      <CardMeasureReadings :measure="detail.measure" :need="detail.signal.need" />
     </section>
   </div>
 </template>

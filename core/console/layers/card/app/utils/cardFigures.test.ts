@@ -26,3 +26,28 @@ test("the console takes the brick's word: a value above its target that the bric
   const [r] = cardFigureTargets([gap({ value: 99, target: 2, over: false, delta: 97 })], FR);
   assert.equal(r!.state, "in");
 });
+
+import { cardFigureSignal } from "./cardFigures.ts";
+const sig = (s: Partial<CardDetail["signal"]> = {}): CardDetail["signal"] => ({ out: 0, of: 0, unranged: 0, n: 0, need: 8, ...s });
+
+test("the signal tells the brick's count and the figures it was counted among, and nothing else", () => {
+  assert.equal(cardFigureSignal(sig({ out: 3, of: 11 }), FR)!.text, "3 hors plage, sur 11 chiffres de la carte");
+  assert.equal(cardFigureSignal(sig({ out: 1, of: 11 }), FR)!.text, "1 hors plage, sur 11 chiffres de la carte");
+  assert.equal(cardFigureSignal(sig({ out: 0, of: 11 }), FR)!.text, "Aucun hors plage, sur 11 chiffres de la carte");
+  assert.equal(cardFigureSignal(sig({ out: 3, of: 11 }), EN)!.text, "3 out of range, among 11 figures of the card");
+});
+
+test("the signal draws the attention tone only when the brick counts one out", () => {
+  assert.equal(cardFigureSignal(sig({ out: 2, of: 5 }), FR)!.attention, true);
+  assert.equal(cardFigureSignal(sig({ out: 0, of: 5 }), FR)!.attention, false);
+});
+
+test("contradiction: the brick says 5, whatever the readings below say, and the screen says 5", () => {
+  assert.match(cardFigureSignal(sig({ out: 5, of: 11 }), FR)!.text, /^5 hors plage/);
+});
+
+test("figures without a range yet are said with the fewest values behind one and what a range asks; none tracked: no signal", () => {
+  assert.equal(cardFigureSignal(sig({ out: 0, of: 11, unranged: 2, n: 5, need: 8 }), FR)!.unranged, "2 sans plage, histoire insuffisante (5/8)");
+  assert.equal(cardFigureSignal(sig({ out: 0, of: 11 }), FR)!.unranged, "");
+  assert.equal(cardFigureSignal(sig(), FR), null);
+});

@@ -7,10 +7,10 @@ import type { CardMeasure } from "../../utils/cardMeasure";
 const { t } = useI18n();
 const tongue = useTongue();
 const { dayTime } = useFormat();
-const props = defineProps<{ measure: CardMeasure | null }>();
+const props = defineProps<{ measure: CardMeasure | null; need: number }>();
 const head = computed(() => (props.measure ? cardMeasureHead(props.measure, dayTime(props.measure.at), tongue.value) : ""));
 const notes = computed(() => (props.measure ? cardMeasureNotes(props.measure, tongue.value) : []));
-const modules = computed(() => (props.measure ? cardMeasureModules(props.measure, tongue.value) : []));
+const modules = computed(() => (props.measure ? cardMeasureModules(props.measure, tongue.value, props.need) : []));
 </script>
 
 <template>

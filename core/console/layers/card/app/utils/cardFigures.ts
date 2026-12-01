@@ -22,3 +22,14 @@ export function cardFigureTargets(targets: readonly CardDetail["targets"][number
     };
   });
 }
+
+/** The signal at the head of the card's figures: the brick's count (`CardDetail.signal`), worded. `attention` only when one is out; `unranged`
+ * says the tracked figures with no range yet and the fewest values behind one. None when the board tracks no figure of this card. */
+export function cardFigureSignal(s: CardDetail["signal"], { t }: Tongue): { text: string; attention: boolean; unranged: string } | null {
+  if (!s.of) return null;
+  return {
+    text: t("card.figures.signal", { n: s.out, of: s.of }),
+    attention: s.out > 0,
+    unranged: s.unranged ? t("card.figures.unranged", { unranged: s.unranged, n: s.n, need: s.need }) : "",
+  };
+}

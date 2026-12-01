@@ -168,7 +168,7 @@
       "wait": "Attente du Directeur",
       "system": "Système"
     },
-    "figures": { "cost": "Coût", "time": "Temps", "measure": "Mesure" },
+    "figures": { "cost": "Coût", "time": "Temps", "measure": "Mesure", "signal": "Aucun hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte", "unranged": "{unranged} sans plage, histoire insuffisante ({n}/{need})" },
     "metrics": {
       "reading": "Lecture de la chronologie…",
       "runs": "Runs",

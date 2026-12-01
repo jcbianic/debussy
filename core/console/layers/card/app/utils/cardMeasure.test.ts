@@ -37,17 +37,17 @@ const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, car
 const full = (over: Partial<Record<Row["metric"], Partial<Row>>> = {}): CardMeasure => measure({ rows: METRICS.map((k) => row(k, over[k])) });
 
 test("the eight modules come in the fixed order, each with its icon and its name", () => {
-  const modules = cardMeasureModules(full(), FR);
+  const modules = cardMeasureModules(full(), FR, 8);
   assert.deepEqual(modules.map((m) => m.metric), [...METRICS]);
   assert.deepEqual(modules.map((m) => m.icon), ["i-lucide-text", "i-lucide-weight", "i-lucide-flame", "i-lucide-shield-check", "i-lucide-flask-conical", "i-lucide-route", "i-lucide-receipt", "i-lucide-network"]);
   assert.deepEqual(modules.map((m) => m.label), ["Lignes nettes", "Gros fichiers qui grossissent", "Points chauds touchés", "Couverture du patch", "Tests ajoutés", "Fonctions complexes", "Dettes déclarées", "Mouvements de structure"]);
-  assert.deepEqual(cardMeasureModules(full(), EN).map((m) => m.label), ["Net lines", "Large files that grow", "Hotspots touched", "Patch coverage", "Tests added", "Complex functions", "Declared debts", "Structure moves"]);
+  assert.deepEqual(cardMeasureModules(full(), EN, 8).map((m) => m.label), ["Net lines", "Large files that grow", "Hotspots touched", "Patch coverage", "Tests added", "Complex functions", "Declared debts", "Structure moves"]);
 });
 
 test("absent, unchanged and zero are three different words, and a value is a figure", () => {
   const [lines, , hotspots, coverage, , complexity] = cardMeasureModules(full({
     lines: { head: 35, reads: "value" }, hotspots: { head: 0, reads: "zero" }, coverage: { reads: "absent", why: "fast" }, complexity: { head: 0, reads: "unchanged" },
-  }), FR);
+  }), FR, 8);
   assert.deepEqual([lines!.figure, hotspots!.figure, coverage!.figure, complexity!.figure], ["+35", "0", "absente · suite rapide", "inchangée"]);
   assert.deepEqual([coverage!.reads, complexity!.reads, hotspots!.reads], ["absent", "unchanged", "zero"]);
 });
@@ -56,32 +56,32 @@ test("the figure is signed for a gap, a count for a count, a percentage for the 
   const m = cardMeasureModules(full({
     lines: { head: -2, reads: "value" }, concentration: { head: 3, reads: "value" }, hotspots: { head: 1, reads: "value" }, coverage: { head: 66.7, reads: "value" },
     tests: { head: 2, reads: "value" }, complexity: { head: -1.5, reads: "value" }, debts: { head: 4, reads: "value" }, structure: { head: 2, reads: "value" },
-  }), FR);
+  }), FR, 8);
   assert.deepEqual(m.map((x) => x.figure), ["−2", "3", "1", "66,7 %", "+2", "−1,5", "+4", "2"]);
-  assert.equal(cardMeasureModules(full({ coverage: { head: 0, reads: "zero" } }), FR)[3]!.figure, "0 %");
+  assert.equal(cardMeasureModules(full({ coverage: { head: 0, reads: "zero" } }), FR, 8)[3]!.figure, "0 %");
 });
 
 test("every cause of an absence is said, in French and in English, and a cause unknown says nothing more", () => {
-  const word = (why: Row["why"], tongue = FR) => cardMeasureModules(full({ coverage: { why } }), tongue)[3]!.figure;
+  const word = (why: Row["why"], tongue = FR) => cardMeasureModules(full({ coverage: { why } }), tongue, 8)[3]!.figure;
   assert.deepEqual((["fast", "unreadable", "baseless", "no_patch", ""] as const).map((w) => word(w)), ["absente · suite rapide", "absente · rapport illisible", "absente · sans référence", "absente · aucune ligne de patch", "absente"]);
   assert.deepEqual((["fast", "unreadable", "baseless", "no_patch", ""] as const).map((w) => word(w, EN)), ["absent · fast suite", "absent · unreadable report", "absent · no reference", "absent · no patch line", "absent"]);
 });
 
 test("a screen reader hears the name, then the reading and its cause", () => {
-  const m = cardMeasureModules(full({ coverage: { why: "fast" }, lines: { head: 35, reads: "value" }, complexity: { head: 0, reads: "unchanged" } }), FR);
+  const m = cardMeasureModules(full({ coverage: { why: "fast" }, lines: { head: 35, reads: "value" }, complexity: { head: 0, reads: "unchanged" } }), FR, 8);
   assert.equal(m[3]!.aria, "Couverture du patch : absente, suite rapide");
   assert.equal(m[0]!.aria, "Lignes nettes : +35");
   assert.equal(m[5]!.aria, "Fonctions complexes : inchangée");
 });
 
 test("the detail names what the card changed and where the repository stands, and never a « −0 »", () => {
-  const [lines] = cardMeasureModules(full({ lines: { head: 3, reads: "value", card: [{ name: "source_added", value: 3 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 0 }], repo: [{ name: "source", value: 4000 }, { name: "ratio", value: 1.15 }] } }), FR);
+  const [lines] = cardMeasureModules(full({ lines: { head: 3, reads: "value", card: [{ name: "source_added", value: 3 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 0 }], repo: [{ name: "source", value: 4000 }, { name: "ratio", value: 1.15 }] } }), FR, 8);
   assert.deepEqual(lines!.detail, ["source +3", "source 4000 · ratio 1,15"]);
   assert.ok(!lines!.detail.join(" ").includes("−0"));
 });
 
 test("the files of a metric are kept for « Lequel » and « Lesquels »", () => {
-  const [, concentration] = cardMeasureModules(full({ concentration: { head: 1, reads: "value", files: ["core/a.py"] } }), FR);
+  const [, concentration] = cardMeasureModules(full({ concentration: { head: 1, reads: "value", files: ["core/a.py"] } }), FR, 8);
   assert.deepEqual(concentration!.files, ["core/a.py"]);
   assert.deepEqual([FR, EN].map((t) => [1, 2].map((n) => t.t("card.measure.which", { n }))), [["Lequel", "Lesquels"], ["Which", "Which ones"]]);
 });
@@ -96,7 +96,7 @@ test("a repository that counts its tests and its complexity once says each total
   const [tests, complexity] = cardMeasureModules(measure({ rows: [
     row("tests", { repo: [{ name: "total", value: 10 }, { name: "slow", value: 0 }] }),
     row("complexity", { repo: [{ name: "total", value: 4 }] }),
-  ] }), FR);
+  ] }), FR, 8);
   assert.deepEqual(tests!.detail, ["au total 10 · de plus d'1 s 0"]);
   assert.deepEqual(complexity!.detail, ["globale 4"]);
 });
@@ -109,7 +109,7 @@ test("a measure says what its figures lack: an uncommitted tree, no base, a repo
 
 // ---- a figure out of its range (card 262, T1): the console reads `out` and never compares
 
-const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", ...r } }), FR)[0]!;
+const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", ...r } }), FR, 8)[0]!;
 
 test("a figure the brick says is out says « hors plage » with its gap and where its bound comes from, and a screen reader hears it", () => {
   const m = lines({ out: true, delta: 192 });
@@ -118,7 +118,7 @@ test("a figure the brick says is out says « hors plage » with its gap and wher
 });
 
 test("the same in English, and a fixed target is called a target", () => {
-  const [m] = cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: null, high: 2600, n: 0, need: 8 }, side: "high", source: "target", out: true, delta: 192 } }), EN);
+  const [m] = cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: null, high: 2600, n: 0, need: 8 }, side: "high", source: "target", out: true, delta: 192 } }), EN, 8);
   assert.deepEqual([m!.outWord, m!.bounds], ["out of range, +192", "target ≤ 2600"]);
   assert.equal(m!.aria, "Net lines : +2792 ; target ≤ 2600, out of range, +192");
 });
@@ -143,13 +143,13 @@ test("a module says its state: in its range, out of it, too little history (n of
     hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } },
     coverage: { reads: "absent", why: "fast", side: "low", source: "usual" },
     tests: { head: 4, reads: "value" },
-  }), FR);
+  }), FR, 8);
   assert.deepEqual(m.slice(0, 5).map((x) => x.state), ["in", "out", "short", "absent", "plain"]);
   assert.equal(m[2]!.stateWord, "histoire insuffisante (5/8)");
-  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } } }), EN)[2]!.stateWord, "not enough history (5/8)");
+  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } } }), EN, 8)[2]!.stateWord, "not enough history (5/8)");
 });
 
 test("a state is the brick's: a value beyond the bounds that the brick does not say out stays in", () => {
-  const [lines] = cardMeasureModules(full({ lines: { head: 99999, reads: "value", side: "low", source: "usual", usual: { low: 40, high: 2600, n: 12 }, out: false } }), FR);
+  const [lines] = cardMeasureModules(full({ lines: { head: 99999, reads: "value", side: "low", source: "usual", usual: { low: 40, high: 2600, n: 12 }, out: false } }), FR, 8);
   assert.equal(lines!.state, "in");
 });

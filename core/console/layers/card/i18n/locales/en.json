@@ -168,7 +168,7 @@
       "wait": "Director's wait",
       "system": "System"
     },
-    "figures": { "cost": "Cost", "time": "Time", "measure": "Measure" },
+    "figures": { "cost": "Cost", "time": "Time", "measure": "Measure", "signal": "None out of range, among {of} figures of the card | {n} out of range, among {of} figures of the card | {n} out of range, among {of} figures of the card", "unranged": "{unranged} without a range, not enough history ({n}/{need})" },
     "metrics": {
       "reading": "Reading the timeline…",
       "runs": "Runs",

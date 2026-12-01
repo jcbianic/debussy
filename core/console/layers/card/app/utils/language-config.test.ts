@@ -84,12 +84,12 @@ test("the rail's first gesture and the quality rows are said in English, and an 
     r("tests", [{ name: "time.total_delta", value: 20 }], [{ name: "slow", value: 3 }]),
     r("complexity", null, [{ name: "python", value: 22 }]),
     r("lines", [{ name: "source_grown", value: 4 }, { name: "test_p95", value: 9 }], null),
-  ]), en);
+  ]), en, 8);
   assert.deepEqual(rows.map((x) => x.label), ["Patch coverage", "Hotspots touched", "Tests added", "Complex functions", "Net lines"]);
   assert.deepEqual(rows[0]!.detail, ["Δ overall +0,2 pt", "overall 98,4 % · patch lines covered 12"]);
   assert.deepEqual(rows[1]!.detail, ["hotspots touched 2", "share of the top 5 93 %"]);
   assert.deepEqual(rows[2]!.detail, ["Δ total duration +20 s", "over 1 s 3"]);
   assert.deepEqual(rows[3]!.detail, ["Python 22"]);
   assert.deepEqual(rows[4]!.detail, ["source grows above the p95 4 · test p95 9"]);
-  assert.equal(cardMeasureModules(m([r("lines", null, null)]), fr)[0]!.figure, "absente");
+  assert.equal(cardMeasureModules(m([r("lines", null, null)]), fr, 8)[0]!.figure, "absente");
 });
