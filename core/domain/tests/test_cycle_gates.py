@@ -292,6 +292,14 @@ def test_a_gate_without_a_card_tells_the_form_of_the_artifact_it_takes_and_of_th
     assert grammar.parse(shaped).cards.entry("build")[0].form == ""  # a verdict is no artifact
 
 
+def test_a_gate_without_a_card_names_the_ids_the_file_writes_and_what_a_decision_judges_and_offers():
+    (decision,) = grammar.parse(GATED).cards.entry("build")
+    assert (decision.id, decision.judges) == ("framing", ("Le cadrage",))
+    assert decision.options == (("Go", True), ("Réviser le cadrage", False))
+    (artifact, demanded) = grammar.parse(DEMANDING).cards.entry("review")
+    assert (artifact.id, demanded.ids) == ("demo", ("demo",))
+
+
 # The verdicts of a type's path (`Cycle.verdicts`): where the Director's verdict opens a state, and whether a gate only asks again the verdict an earlier one asked.
 ASKED_AGAIN = GATED.replace(
     '[[states]]\nid = "review"\nfrom = ["build"]',

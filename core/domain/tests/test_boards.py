@@ -1841,6 +1841,11 @@ def test_the_workflow_carries_the_form_of_the_artifacts_an_entry_takes(world):
     assert [n.form for n in world.boards.check(FLOW).workflow.states[2].entry] == ["file"]
 
 
+def test_the_workflow_carries_what_a_decision_offers_and_judges_and_the_ids_the_file_writes(world):
+    (verdict,) = world.boards.check(DECIDED).workflow.states[1].entry
+    assert (verdict.id, verdict.judges, [(o.label, o.green) for o in verdict.options]) == ("framing", ["Le cadrage"], [("Go", True)])
+
+
 def test_the_edges_of_a_graph_name_the_types_that_take_them_and_the_ones_that_go_back(world):
     w = world.boards.check(FLOW).workflow
     edges = {(e.source, e.target): (e.types, e.back) for e in w.edges}

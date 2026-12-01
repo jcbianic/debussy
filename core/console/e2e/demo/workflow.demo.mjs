@@ -123,7 +123,7 @@ test("the workflow of a board, who steps in at each state and what it takes to e
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
 
   browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: Number(process.env.DEMO_WIDTH) || 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: Number(process.env.DEMO_WIDTH) || 1440, height: Number(process.env.DEMO_HEIGHT) || 1000 } });
   await instance.signIn(context);
   const page = await context.newPage();
   await page.goto(`${instance.url}/instance/boards/${BOARD}`);
@@ -131,7 +131,8 @@ test("the workflow of a board, who steps in at each state and what it takes to e
   await page.locator("[data-test=board-settings-states] .board-fold__head").click();   // its section is folded by default
   await page.locator("[data-test=board-flow]").waitFor();
   await page.locator("[data-test=board-flow-state-plan]").waitFor({ timeout: 60_000 });
-  const shot = async (name, key, description, expect) => { await demoShot(page, { key, description, expect }); if (process.env.DEMO_OUT) { mkdirSync(process.env.DEMO_OUT, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: join(process.env.DEMO_OUT, `${name}.png`), fullPage: true }); } };
+  const shot = async (name, key, description, expect) => { await demoShot(page, { key, description, expect }); if (process.env.DEMO_OUT) { mkdirSync(process.env.DEMO_OUT, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: join(process.env.DEMO_OUT, `${name}.png`), fullPage: !process.env.DEMO_VIEWPORT }); } };
+  await page.evaluate(() => scrollTo(0, 0));
   await shot("0-all", "workflow", "Le workflow du board, tous les types", "Les gates, les visages et la bande se lisent sans clic.");
   await page.locator("[data-test=board-flow-type] button", { hasText: "work" }).click();
   await page.locator("[data-test=board-flow-state-plan]").click();
@@ -142,8 +143,17 @@ test("the workflow of a board, who steps in at each state and what it takes to e
   await page.locator("[data-test=board-who] [data-agent=dir]").click();
   await shot("4-director", "workflow-director", "Vous allumé", "Les gates de vos verdicts restent allumées.");
   await page.locator("[data-test=board-flow-state-review]").click();
+  if (Number(process.env.DEMO_WIDTH) < 1100) {   // narrow: the rail is a panel, opened from the header
+    await page.locator("[data-test=aside-open]").click();
+    await page.waitForTimeout(500);
+    await shot("6-rail", "workflow-rail", "Le tiroir « Board » étroit", "Les faits de l'état choisi sont dans le tiroir.");
+    await page.keyboard.press("Escape");
+    await page.locator("[data-test=board-steward-pill]").scrollIntoViewIfNeeded();
+  }
   await page.locator("[data-test=board-steward-pill]").click();
-  await page.locator("[data-test=board-talk-docked]").waitFor();
-  await page.locator("[data-test=board-flow-state-plan]").scrollIntoViewIfNeeded();
+  if (Number(process.env.DEMO_WIDTH) >= 1100) {
+    await page.locator("[data-test=board-talk-docked]").waitFor();
+    await page.locator("[data-test=board-flow-state-plan]").scrollIntoViewIfNeeded();
+  } else await page.waitForTimeout(600);
   await shot("5-talk", "workflow-talk", "La conversation avec le Steward, à côté du dessin", "Le dessin reste visible et cliquable ; le rail est replié, la navigation en icônes.");
 });
