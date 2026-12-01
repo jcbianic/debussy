@@ -62,7 +62,7 @@ function scaled(values: readonly number[], band: Band) {
   const edges = [band.low, band.high].filter((n): n is number => n !== null);
   const both = band.low !== null && band.high !== null && band.high > band.low;
   const away = (v: number) => (band.low !== null && v < band.low ? band.low - v : band.high !== null && v > band.high ? v - band.high : 0);
-  let kept = [...values];
+  const kept = [...values];
   const envelope = () => [Math.min(...kept, ...edges), Math.max(...kept, ...edges)] as const;
   while (both && kept.length > 1) {
     const [lo, hi] = envelope();
@@ -88,7 +88,7 @@ function chart(d: Drawn, tongue: Tongue) {
   const band = d.band && (d.band.low !== null || d.band.high !== null) ? { low: d.band.low ?? min, high: d.band.high ?? max } : null;
   const values = d.points.map((p) => p.value);
   const last = values[values.length - 1]!;
-  const mark = (p: Drawn["points"][number]) => t(p.counted ? "board.quality.point" : "board.quality.pointUncounted", { card: p.card, value: shown(p.value) });
+  const mark = (p: Drawn["points"][number]) => (p.counted ? t("board.quality.point", { card: p.card, value: shown(p.value) }) : t("board.quality.pointUncounted", { card: p.card, value: shown(p.value) }));
   return {
     key: d.key,
     label: d.label,
@@ -128,7 +128,7 @@ export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
       key: u.name,
       label: tongue.label(USUAL[u.name]),
       unit,
-      suite: u.suite ? t(u.suite === "fast" ? "board.quality.suiteFast" : "board.quality.suiteFull") : "",
+      suite: u.suite === "fast" ? t("board.quality.suiteFast") : u.suite === "full" ? t("board.quality.suiteFull") : "",
       points: u.points,
       band: enough ? { low, high } : null,
       note: enough ? "" : t("board.quality.insufficient", { n: seen, need: trend.range_min }),

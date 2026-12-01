@@ -85,6 +85,7 @@ export default withNuxt(
   {
     name: "debussy/components-present",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
+    ignores: ["**/*Region.vue"],   // a region reads and acts (ADR 0104 D3)
     rules: { "no-restricted-syntax": ["error", ...presenterSyntax], "vue/no-restricted-syntax": ["error", ...presenterSyntax] },
   },
   {
