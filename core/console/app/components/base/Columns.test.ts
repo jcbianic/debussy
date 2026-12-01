@@ -10,7 +10,7 @@ import Columns from "./Columns.vue";
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", brief: "", brief_files: [], learns: "", theme: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", title_provisional: false,
+  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: 0, title_provisional: false,
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], drain: true, states: [
@@ -69,6 +69,14 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-test=board-card-message]").map(text), ["attend : Validation"]);
+});
+
+test("a card out of range is marked on its tile in its column, and the one in range is not", async () => {
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [{ ...placed(1, "review"), out: 2 }, placed(2, "review")] },
+  ] }];
+  const { findAll } = await mount(Columns, props({ columns }));
+  assert.deepEqual(findAll("[data-out]").map((x) => x.getAttribute("aria-label")), ["2 hors plage"]);
 });
 
 test("each card is drawn as it is doing, and its relaunch is the page's to do", async () => {

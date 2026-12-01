@@ -117,6 +117,10 @@ export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue): Reco
   stay: a.missed.includes("stay") ? t("shell.tile.miss.stay") : "",
 });
 
+/** The words of the figures of a card out of their range (card 262): the brick counted them (`out`, the number its page tells too), the tile
+ * only says it; empty: none, and the tile carries no mark. */
+export const tileOut = (p: Pick<PlacedCard, "out">, { t }: Tongue): string => (p.out > 0 ? t("shell.tile.out", { n: p.out }) : "");
+
 /** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
  * and what (`waits_on`); the tile only adds the prefix of who. */
 export function tileWait(a: PlacedActivity, { t }: Tongue): string {
