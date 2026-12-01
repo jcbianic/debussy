@@ -15,10 +15,10 @@ const { t } = useI18n();
     <p class="type-spread__range" data-test="type-range">{{ cell.range }}</p>
     <p v-if="cell.empty" class="type-spread__none" data-test="type-none">{{ t('board.stats.typeNone') }}</p>
     <div v-else class="type-spread__track">
-      <span v-if="cell.band" class="type-spread__band" :style="{ '--x': cell.band.left, '--w': cell.band.width }" aria-hidden="true" data-test="type-band" />
-      <span v-if="cell.median_pct !== null" class="type-spread__median" :style="{ '--x': cell.median_pct }" aria-hidden="true" data-test="type-tick" />
+      <span v-if="cell.band" class="type-spread__band" :style="{ left: `${cell.band.left}%`, width: `${cell.band.width}%` }" aria-hidden="true" data-test="type-band" />
+      <span v-if="cell.median_pct !== null" class="type-spread__median" :style="{ left: `${cell.median_pct}%` }" aria-hidden="true" data-test="type-tick" />
       <ul class="type-spread__points" :aria-label="t('board.stats.pointsList')" data-test="type-points">
-        <li v-for="p in cell.points" :key="p.card" :style="{ '--x': p.pct }">
+        <li v-for="p in cell.points" :key="p.card" :style="{ left: `${p.pct}%` }">
           <NuxtLink :to="cardPath({ id: p.card })" :title="p.title" :data-flag="p.flag ? '' : undefined" :data-recent="p.recent ? '' : undefined" :data-pinned="p.pinned ? '' : undefined"><span class="sr-only">{{ p.reading }}</span></NuxtLink>
         </li>
       </ul>

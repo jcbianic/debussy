@@ -31,7 +31,7 @@ export function boardTypeCells(types: readonly BoardStats["by_type"][number][], 
   const cell = (r: BoardStats["by_type"][number], measure: "cost" | "lead") => {
     const f = r[measure];
     const say = (n: number) => (measure === "cost" ? usd(n) : lasting(n, tongue));
-    const named = t(measure === "cost" ? "board.stats.typeCost" : "board.stats.typeLead");
+    const named = measure === "cost" ? t("board.stats.typeCost") : t("board.stats.typeLead");
     const bounded = f.low !== null || f.high !== null;
     const range = f.kind === "target" ? t("board.stats.rangeTarget", { high: say(f.high!) })
       : f.kind === "usual" && bounded ? t("board.stats.rangeUsual", { low: say(f.low ?? f.high!), high: say(f.high ?? f.low!) })
