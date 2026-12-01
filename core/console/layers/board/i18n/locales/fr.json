@@ -7,6 +7,7 @@
       "team": "Équipe du board",
       "talkPrevious": "Conversation précédente avec le Steward",
       "talkNext": "Conversation suivante avec le Steward",
+      "axis": "Axe release des cartes livrées",
       "delete": "Supprimer le board"
     },
     "percent": "{n} %",

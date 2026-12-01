@@ -7,6 +7,7 @@
       "team": "The board's team",
       "talkPrevious": "Previous conversation with the steward",
       "talkNext": "Next conversation with the steward",
+      "axis": "Release axis of the delivered cards",
       "delete": "Delete the board"
     },
     "percent": "{n}%",

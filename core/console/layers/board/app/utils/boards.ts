@@ -233,19 +233,20 @@ export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schem
   return (steward ? t("board.stewardPill.talk", { board: b.name, name: steward.label }) : t("board.stewardPill.start", { board: b.name })) + (presence ? ` · ${boardPresenceText(presence, tongue)}` : "");
 };
 
-/** The board page's commands (ADR 0031): the steward's conversation (`s`) and the team (`e`), the previous and the next conversation with the steward while its panel is open, and the board's deletion. */
+/** The board page's commands (ADR 0031): the steward's conversation (`s`), the team (`e`), the release axis of the delivered network (`r`, T4), the previous and the next conversation with the steward while its panel is open, and the board's deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: tk("board.one"), list: [
   { id: "board.steward", label: tk("board.commands.steward"), icon: "i-lucide-crown", keys: ["s"] },
   { id: "board.team", label: tk("board.commands.team"), icon: "i-lucide-users", keys: ["e"] },
   { id: "board.talk.previous", label: tk("board.commands.talkPrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "board.talk.next", label: tk("board.commands.talkNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
+  { id: "board.axis", label: tk("board.commands.axis"), icon: "i-lucide-tag", keys: ["r"] },   // acts on the Delivered tab's network alone
   { id: "board.delete", label: tk("board.commands.delete"), icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
 ] };
 
 /** Their acts, each given only when it has something to do: the steward's panel (`steward`, on a board that has one) and the team (`team`), a step through the
- * conversations (`step`, while there is one to go to), and the confirmation of the board's deletion (`remove`, on a board of its own). */
-export const boardActs = (acts: { step?: (by: number) => void; remove?: () => void; steward?: () => void; team?: () => void }) => ({
-  "board.steward": acts.steward, "board.team": acts.team,
+ * conversations (`step`, while there is one to go to), the release axis (`axis`, only on the Delivered tab in the network shape), and the confirmation of the board's deletion (`remove`, on a board of its own). */
+export const boardActs = (acts: { step?: (by: number) => void; remove?: () => void; steward?: () => void; team?: () => void; axis?: () => void }) => ({
+  "board.steward": acts.steward, "board.team": acts.team, "board.axis": acts.axis,
   "board.talk.previous": acts.step && (() => acts.step!(-1)), "board.talk.next": acts.step && (() => acts.step!(1)), "board.delete": acts.remove,
 });
 
