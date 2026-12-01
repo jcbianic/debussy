@@ -156,3 +156,32 @@ test("the road puts an intake in « Ensuite », and nothing else changes; the co
   await page.locator("[data-test=plan-column][data-horizon='next'] [data-test=plan-tile]").waitFor();
   assert.deepEqual(errors, []);
 });
+
+test("a ready intake is armed from the road: the board's load is shown, the card is born on its board, the tile moves to « En cours » and z does not undo it", EACH, async () => {
+  const ranked = await gateway("/plan/changes", { method: "POST", headers: json, body: JSON.stringify({ key: "intake:1", change: { kind: "triaged", triage: "ready", board: BOARD, type: "carte", brief: "Une lecture plein écran" } }) });
+  assert.equal(ranked.status, 200);
+  await page.goto(`${BASE}/plan?vue=route`);
+  await hydrated();
+  const tile = page.locator("[data-test=plan-column][data-horizon='next'] [data-test=plan-tile]", { hasText: "Juger les captures au pouce" });
+  await tile.waitFor();
+  assert.equal(await cards(), 0);
+  await tile.locator("[data-test=plan-tile-arm]").click();
+  await page.locator("[data-test=plan-arm-load]").waitFor();
+  assert.match(await page.locator("[data-test=plan-arm-load]").innerText(), /Le plan/);
+  assert.equal(await cards(), 0, "opening the arming creates nothing");
+  await page.locator("form button[type=submit]").click();
+  const live = page.locator("[data-test=plan-column][data-horizon='live'] [data-test=plan-tile]", { hasText: "Juger les captures au pouce" });
+  await live.waitFor();
+  assert.equal(await live.locator("[data-test=plan-tile-horizon]").count(), 0, "an armed tile is read-only");
+  assert.equal(await cards(), 1);
+  const made = (await (await gateway("/cards?all=true")).json()).cards[0];
+  assert.equal(made.title, "Juger les captures au pouce");
+  assert.equal(made.board, BOARD);
+  assert.equal((await plan()).columns.find((c) => c.key === "live").tiles[0].intake.card, made.id);
+  await page.goto(`${BASE}/plan`);
+  await hydrated();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("z");   // nothing to undo: the arming stays
+  assert.equal(await cards(), 1);
+  assert.deepEqual(errors, []);
+});
