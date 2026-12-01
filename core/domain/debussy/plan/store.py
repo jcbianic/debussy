@@ -1,8 +1,9 @@
 """store: the Plan brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as
-`model.Intake`. It writes only its own tables, `plan_intakes`, `plan_features`, `plan_blocks` and `plan_definition`.
+`model.Intake`. It writes only its own tables, `plan_intakes`, `plan_features`, `plan_blocks`, `plan_releases` and `plan_definition`.
 
     store.add(intake) -> int          store.get(n); store.all()          the intakes, in the order the plan keeps (`seq`, then number)
     store.add_feature(f) -> int; store.feature(n); store.features(); store.update_feature(f)   the features, in order (`seq`, then number)
+    store.add_release(r) -> int; store.release(n); store.releases(); store.update_release(r)   the releases, in order (`seq`, then number)
     store.update(intake)              store.next_seq()                   store.transaction()
     store.definition() -> (text, problem); store.define(text, problem, at)   the last valid definition of the plan's file"""
 
@@ -12,7 +13,7 @@ import sqlite3
 from contextlib import AbstractContextManager
 
 from debussy.kernel.sqlite import Ledger
-from debussy.plan.model import Feature, Intake
+from debussy.plan.model import Feature, Intake, Release
 
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. SCHEMA_V1 holds the whole form
 # of an intake of the first slice (`card`, `horizon` and `seq` included), so that the pull requests that fill it add no migration.
@@ -37,6 +38,14 @@ SCHEMA_V2 = """
       intake INTEGER NOT NULL REFERENCES plan_intakes(id), blocker INTEGER NOT NULL REFERENCES plan_intakes(id),
       PRIMARY KEY (intake, blocker));
     ALTER TABLE plan_intakes ADD COLUMN feature INTEGER REFERENCES plan_features(id);
+"""
+
+# SCHEMA_V3 is the whole form of the third slice (releases): a release gathers features, in an order, with an indicative date; delivered, it is frozen.
+SCHEMA_V3 = """
+    CREATE TABLE plan_releases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, date TEXT NOT NULL DEFAULT '', horizon TEXT NOT NULL DEFAULT '',
+      seq INTEGER NOT NULL, delivered_at TEXT NOT NULL DEFAULT '', delivered_by TEXT NOT NULL DEFAULT '');
+    ALTER TABLE plan_features ADD COLUMN release INTEGER REFERENCES plan_releases(id);
 """
 
 _FIELDS = (
@@ -67,8 +76,8 @@ class PlanStore:
         return [_intake(r) for r in self._db.execute("SELECT * FROM plan_intakes ORDER BY seq, id")]
 
     def add_feature(self, f: Feature) -> int:
-        sql = "INSERT INTO plan_features (title, destination, horizon, seq) VALUES (?, ?, ?, ?)"
-        return int(self._db.execute(sql, (f.title, f.destination, f.horizon, f.seq)).lastrowid or 0)
+        sql = "INSERT INTO plan_features (title, destination, horizon, seq, release) VALUES (?, ?, ?, ?, ?)"
+        return int(self._db.execute(sql, (f.title, f.destination, f.horizon, f.seq, f.release)).lastrowid or 0)
 
     def feature(self, n: int) -> Feature | None:
         r = self._db.execute("SELECT * FROM plan_features WHERE id = ?", (n,)).fetchone()
@@ -79,9 +88,29 @@ class PlanStore:
 
     def update_feature(self, f: Feature) -> None:
         self._db.execute(
-            "UPDATE plan_features SET title = ?, destination = ?, horizon = ?, seq = ? WHERE id = ?",
-            (f.title, f.destination, f.horizon, f.seq, f.id),
+            "UPDATE plan_features SET title = ?, destination = ?, horizon = ?, seq = ?, release = ? WHERE id = ?",
+            (f.title, f.destination, f.horizon, f.seq, f.release, f.id),
         )
+
+    def add_release(self, r: Release) -> int:
+        sql = "INSERT INTO plan_releases (name, date, horizon, seq) VALUES (?, ?, ?, ?)"
+        return int(self._db.execute(sql, (r.name, r.date, r.horizon, r.seq)).lastrowid or 0)
+
+    def release(self, n: int) -> Release | None:
+        r = self._db.execute("SELECT * FROM plan_releases WHERE id = ?", (n,)).fetchone()
+        return Release(**dict(r)) if r else None
+
+    def releases(self) -> list[Release]:
+        return [Release(**dict(r)) for r in self._db.execute("SELECT * FROM plan_releases ORDER BY seq, id")]
+
+    def update_release(self, r: Release) -> None:
+        self._db.execute(
+            "UPDATE plan_releases SET name = ?, date = ?, horizon = ?, seq = ?, delivered_at = ?, delivered_by = ? WHERE id = ?",
+            (r.name, r.date, r.horizon, r.seq, r.delivered_at, r.delivered_by, r.id),
+        )
+
+    def next_release_seq(self) -> int:
+        return int(self._db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM plan_releases").fetchone()[0])
 
     def blocks(self) -> list[tuple[int, int]]:
         """Every dependency, `(intake, blocker)`."""

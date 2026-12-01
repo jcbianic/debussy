@@ -205,6 +205,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V17,  # 115. board_hidden: the boards a Director hid from their own sidebar, by login; only the hidden ones are kept (card 287)
     plan.SCHEMA_V1,  # 116. plan_intakes, plan_definition: the ideas taken into the plan and sorted, the horizons' last valid definition (ADR 0110, card 265)
     plan.SCHEMA_V2,  # 117. plan_features, plan_blocks, plan_intakes.feature: the features that gather intakes under a destination, and the dependencies' table (ADR 0110, card 265)
+    plan.SCHEMA_V3,  # 118. plan_releases, plan_features.release: the releases that gather features, ordered, delivered by the Director (ADR 0110, card 265)
 )
 
 

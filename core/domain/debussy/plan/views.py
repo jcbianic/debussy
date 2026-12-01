@@ -6,7 +6,7 @@ from typing import Literal
 
 from debussy.kernel.views import View
 from debussy.plan.cut import Cut
-from debussy.plan.model import Feature, Intake, PlanChange, feature_key, intake_key, name_of
+from debussy.plan.model import Feature, Intake, PlanChange, Release, feature_key, intake_key, name_of, release_key
 
 
 class IntakeProgress(View):
@@ -84,18 +84,49 @@ class FeatureView(View):
     key: str
     title: str
     destination: str
-    horizon: str
+    horizon: str  # the effective one: its own, else its release's
+    release: str = ""  # the key of the release it is filed in, else empty
     progress: FeatureProgress = FeatureProgress()
     intakes: list[IntakeView] = []
     frontier: list[str] = []  # the keys of its intakes that arm now (`IntakeView.frontier`)
 
     @classmethod
     def of(
-        cls, f: Feature, progress: FeatureProgress | None = None, intakes: list[IntakeView] | None = None, frontier: list[str] | None = None
+        cls,
+        f: Feature,
+        progress: FeatureProgress | None = None,
+        intakes: list[IntakeView] | None = None,
+        frontier: list[str] | None = None,
+        horizon: str | None = None,
     ) -> FeatureView:
         return cls(
-            key=feature_key(f.id), title=f.title, destination=f.destination, horizon=f.horizon, progress=progress or FeatureProgress(),
+            key=feature_key(f.id), title=f.title, destination=f.destination, horizon=f.horizon if horizon is None else horizon,
+            release=release_key(f.release) if f.release is not None else "", progress=progress or FeatureProgress(),
             intakes=intakes or [], frontier=frontier or [],
+        )  # fmt: skip
+
+
+class ReleaseView(View):
+    """A release: its name, indicative date, horizon, the features it gathers (their keys, in order), how far its intakes have come and its
+    state: `open`, `ready` (every intake finished, one at least), `delivered`, or `reopened` (delivered, then a card reopened)."""
+
+    key: str
+    name: str
+    date: str
+    horizon: str
+    state: Literal["open", "ready", "delivered", "reopened"] = "open"
+    progress: FeatureProgress = FeatureProgress()
+    features: list[str] = []
+    delivered_at: str = ""
+    delivered_by: str = ""
+    delivered_by_name: str = ""
+
+    @classmethod
+    def of(cls, r: Release, state: str = "open", progress: FeatureProgress | None = None, features: list[str] | None = None) -> ReleaseView:
+        return cls(
+            key=release_key(r.id), name=r.name, date=r.date, horizon=r.horizon, state=state,  # type: ignore[arg-type]
+            progress=progress or FeatureProgress(), features=features or [], delivered_at=r.delivered_at, delivered_by=r.delivered_by,
+            delivered_by_name=name_of(r.delivered_by),
         )  # fmt: skip
 
 
@@ -129,6 +160,7 @@ class PlanView(View):
     columns: list[ColumnView]
     rows: list[RowView] = []  # every row the cut declares, even empty, the one for what has none last; empty when the rows are none
     feature: FeatureView | None = None  # the feature of a cut scoped to one
+    releases: list[ReleaseView] = []  # the releases to deliver, in order, those delivered left out unless reopened
     triage: list[IntakeView]
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
@@ -141,6 +173,11 @@ class NewIdea(View):
 class NewFeature(View):
     title: str
     destination: str = ""
+
+
+class NewRelease(View):
+    name: str
+    date: str = ""  # indicative, `YYYY-MM-DD`, or empty
 
 
 class Changed(View):

@@ -48,3 +48,12 @@ def of_feature(intakes: list[IntakeView]) -> FeatureProgress:
         total=len(phases), done=phases.count("finished"), failed=phases.count("failed"), working=phases.count("working"),
         to_arm=phases.count(""),
     )  # fmt: skip
+
+
+def release_state(delivered: bool, p: FeatureProgress) -> Literal["open", "ready", "delivered", "reopened"]:
+    """A release is *ready* when it has intakes and every one is finished; *delivered* once the Director said so, *reopened* when it was and
+    an intake is no longer finished (a card reopened): said by reading, nothing is rewritten."""
+    whole = p.total > 0 and p.done == p.total
+    if delivered:
+        return "delivered" if p.done == p.total else "reopened"
+    return "ready" if whole else "open"

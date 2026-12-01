@@ -21,9 +21,13 @@ another brick, an extension):
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.set("intake:3", PlanChange.blocked_by("intake:2"))   # waits for these, all of them replaced; refused: itself, a cycle (CYCLE), an armed one (ARMED)
                             IntakeView.blockers/blocked/frontier and FeatureView.frontier: read at each reading, never kept; `arm` is refused BLOCKED while one holds
+    plans.create(NewRelease(name="1.0", date="2027-03-01"), caller)   # ReleaseView `release:1`: gathers features, ordered; open, ready (every intake finished, one at least), delivered or reopened
+    plans.set("feature:1", PlanChange.filed("release:1"))   # the feature takes its release's horizon (its own goes); `filed("", horizon=…)` takes it out
+    plans.set("release:1", PlanChange.delivered(), caller)  # the Director's alone (DIRECTOR, exit 3 for a session): it freezes the composition and leaves the read, unless a card reopens
+    plans.read(Cut(columns="release"))   # a column per release to deliver, in order, and one for what has none; PlanView.releases
     plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`) read into the ledger, the last valid definition standing
     wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
-    SCHEMA_V1, SCHEMA_V2    its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card, and a feature's count of its intakes: pure), graph.py (the dependencies as a graph over intake numbers, its cycles and its merged survivors: pure), cut.py (the closed list of cuts: pure),
 definition.py (the horizons, as a file says them: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
@@ -39,8 +43,20 @@ from debussy.kernel.sqlite import Ledger
 from debussy.plan.cut import Cut
 from debussy.plan.model import PlanChange, intake_key
 from debussy.plan.service import Plan
-from debussy.plan.store import SCHEMA_V1, SCHEMA_V2
-from debussy.plan.views import Changed, FeatureView, IntakeView, NewFeature, NewIdea, PlanArming, PlanIssues, PlanView, TakeIssue
+from debussy.plan.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.plan.views import (
+    Changed,
+    FeatureView,
+    IntakeView,
+    NewFeature,
+    NewIdea,
+    NewRelease,
+    PlanArming,
+    PlanIssues,
+    PlanView,
+    ReleaseView,
+    TakeIssue,
+)
 
 
 def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None) -> Plan:
@@ -52,17 +68,20 @@ def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = No
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
     "Changed",
     "Cut",
     "FeatureView",
     "IntakeView",
     "NewFeature",
     "NewIdea",
+    "NewRelease",
     "Plan",
     "PlanArming",
     "PlanChange",
     "PlanIssues",
     "PlanView",
+    "ReleaseView",
     "TakeIssue",
     "intake_key",
     "wire",
