@@ -31,7 +31,6 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
-from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
@@ -142,7 +141,7 @@ class Vibe:
             if payg is None:
                 payg = self._payg(key)
             reset = held.get("reset_at")
-            resets_at = clock.stamp(datetime.fromisoformat(reset)) if isinstance(reset, str) and reset else ""
+            resets_at = clock.restamped(reset) if isinstance(reset, str) and reset else ""
         except (urllib.error.URLError, TimeoutError, OSError, ValueError, AttributeError, TypeError) as e:
             raise not_found("MISTRAL", clean(f"le quota Mistral n'a pas pu être lu : {_why(e)}", key)) from None
         used = max(0.0, used) / PERCENT
