@@ -467,6 +467,23 @@ def test_a_pulled_skill_is_downloaded_again_on_a_machine_that_lacks_it(world, li
     assert (tmp_path / "rt" / "library" / "pulled" / f"tdd@{old[:12]}").is_dir()
 
 
+def test_a_skill_pinned_at_a_commit_its_library_no_longer_holds_is_not_downloaded_and_nothing_raises(world, library, remote, tmp_path):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    old = toml(world)["skill"][0]["version"]
+    remote.skill("tdd", body="Rewritten.", folder="skills/tdd")
+    subprocess.run(["git", "-C", str(remote.root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(remote.root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--amend", "-m", "rewritten"], check=True)
+    for gc in (("reflog", "expire", "--expire=now", "--all"), ("gc", "--prune=now", "-q")):
+        subprocess.run(["git", "-C", str(remote.root), *gc], check=True)  # the old commit is gone from the remote, not just unreachable
+    shutil.rmtree(tmp_path / "rt")  # another machine: its copy is cloned again, and never had the old commit
+    library.update("acme/skills", DIRECTOR)  # does not raise
+    assert not (tmp_path / "rt" / "library" / "pulled" / f"tdd@{old[:12]}").exists()
+    library.catalogue()  # does not raise
+    assert library.show("tdd").text.endswith("Rewritten.\n")  # observed, not fixed: it falls back on what the source holds now (card 285 R3)
+    assert by_name(library)["tdd"].update == ""
+
+
 # ---- the instance's own
 
 
