@@ -381,3 +381,33 @@ def test_a_state_recruit_is_read_as_a_list_of_words():
         grammar.parse(TWO.replace('id = "todo"\n', 'id = "todo"\nrecruits = "a"\n', 1))
     assert e.value.kind is Kind.INVALID and "states[0].recruits" in e.value.why
     assert grammar.parse(TWO).placed == {}
+
+
+def test_dismissing_a_recruit_declared_on_a_state_is_refused_naming_the_state(world):
+    roster(world, "chopin", "cage")
+    world.define("b", on_state(with_recruits(STAFFED, ["chopin", "cage"]), "done", ["cage"]))
+    before = file_of(world)
+    with pytest.raises(DomainError) as e:
+        world.boards.dismiss("b", "cage")
+    assert e.value.kind is Kind.REFUSED and e.value.code == "PLACED"
+    assert "cage" in e.value.why and "done" in e.value.why
+    assert file_of(world) == before
+    world.boards.dismiss("b", "chopin")  # one placed nowhere leaves as before
+
+
+def test_dismissing_passes_once_the_declaration_is_withdrawn(world):
+    roster(world, "cage")
+    text = on_state(with_recruits(STAFFED, ["cage"]), "done", ["cage"])
+    world.define("b", text)
+    world.define("b", text.replace('recruits = ["cage"]\n[[', "[[", 1).replace('id = "done"\nrecruits = ["cage"]\n', 'id = "done"\n'))
+    assert world.boards.dismiss("b", "cage") is not None
+
+
+def test_an_edit_that_drops_a_declared_recruit_from_the_team_is_refused_naming_the_state(world):
+    roster(world, "cage")
+    text = on_state(with_recruits(STAFFED, ["cage"]), "done", ["cage"])
+    world.define("b", text)
+    with pytest.raises(DomainError) as e:
+        world.boards.edit("b", with_recruits(on_state(STAFFED, "done", ["cage"]), []))
+    assert e.value.kind is Kind.INVALID and "done" in e.value.why and "cage" in e.value.why
+    assert file_of(world) == text
