@@ -238,6 +238,7 @@ from debussy.cycle import (
     DecisionView,
     Facts,
     Gap,
+    Reading,
     Sort,
     Targets,
     WaitingView,
@@ -4116,11 +4117,21 @@ def _rounded(x: float | None) -> float | None:
 
 
 def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: str, target: float | None) -> TypeFigure:
-    """A type's cost or lead: the median of its history's `points` and, when the board fixes a `target`, that as the range, each point's
-    side read on the gap Cycle draws (a target met exactly is met). No target: no bounds and no side."""
+    """A type's cost or lead: the median of its history's `points` and the range it is read against, each point's side read on that range.
+    A fixed `target` wins (`high`, each side read on the gap Cycle draws: a target met exactly is met). Else a figure the board tracks
+    (`Targets.usual`) has the range Cycle learns from these same points (`Targets.learn`, newest first): no bounds under `USUAL_MIN`
+    values, `n` says how many there are; a point has a side only past a bound on the side the board watches. Else no range and no side."""
     median = _rounded(st.median(points))
     if target is None:
-        return TypeFigure(median=median, points=[TypePoint(card=p.card, value=p.value) for p in points])
+        u = next((x for x in targets.usual if x.name == measure), None)
+        if u is None:
+            return TypeFigure(median=median, points=[TypePoint(card=p.card, value=p.value) for p in points])
+        r = targets.learn({measure: [p.value for p in reversed(points)]})[measure]
+        sides = []
+        for p in points:
+            read = Reading(p.value, r.low, r.high, r.n, u.side, "usual")
+            sides.append(TypePoint(card=p.card, value=p.value, side=("above" if read.delta > 0 else "below") if read.out else ""))
+        return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", points=sides)
     sides = []
     for p in points:
         read = {"cost": p.value} if measure == "cost" else {"lead_s": p.value}

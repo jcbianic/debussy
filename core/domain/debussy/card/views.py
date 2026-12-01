@@ -1310,7 +1310,8 @@ class TypePoint(View):
 class TypeFigure(View):
     """A type's cost or lead over its history, the last 30 cards that ended (the lead: those that succeeded): the `median` of their
     `points`, oldest first, None without any, and the range Cycle reads them against. `kind` `target` is a fixed target (`high`, no
-    `low`, `n` 0); "" is a figure the board does not follow (no bounds, no side)."""
+    `low`, `n` 0); `usual` is the range Cycle learns from these points (`low` and `high` None under `USUAL_MIN` values, `n` the values it has);
+    "" is a figure the board does not follow (no bounds, no side). A target wins over a usual range."""
 
     median: float | None = None
     low: float | None = None

@@ -3,6 +3,7 @@ the target each has, the gap of those that have one; and, by type, a board's med
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 
 from debussy.card import Change, NewCard, Split, SubCard
+from debussy.cycle import Targets, Usual
 from debussy.kernel.caller import Caller
 from debussy.queue import SetQueueCeilings
 
@@ -315,3 +316,74 @@ def test_a_gap_of_a_card_carries_the_whole_contract_of_a_figure_read_against_its
         assert (g.high, g.delta) == (g.target, g.value - g.target)
     calm = gaps(world, born(world, at(12), cost=1.0), at(12, 5))
     assert [(g.status, g.out, g.delta) for g in calm.values()][:2] == [("within", False, 0), ("within", False, 0)]
+
+
+USUAL_COST = '\n[targets.usual]\ncost = { side = "high" }\nlead = { side = "low" }\n'
+COSTS = [1.0, 1.1, 0.9, 1.0, 1.2, 0.8, 1.0, 1.1, 50.0]  # oldest first; the last is the one that is far out
+
+
+def finish_all(w, costs, to="done"):
+    """One card of `work` ended per cost, an hour apart, the first the oldest; the clock stays after the last."""
+    for i, cost in enumerate(costs):
+        finish(w, born(w, at(1 + i), cost=cost), at(1 + i, 30), to)
+    w.at = at(20)
+
+
+def learned(costs, name="cost"):
+    """What Cycle itself learns from `costs` (oldest first), asked directly: the reference the stats page must equal."""
+    return Targets(usual=(Usual(name, "high"),)).learn({name: list(reversed(costs))})[name]
+
+
+def test_a_tracked_cost_is_read_against_the_range_cycle_learns_from_the_same_history(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS)
+    fig = figures(world).cost
+    want = learned(COSTS)
+    assert (fig.kind, fig.low, fig.high, fig.n) == ("usual", want.low, want.high, want.n)
+    assert fig.n == 9 and fig.high is not None
+    assert [p.value for p in fig.points] == COSTS  # the history is st.history's: oldest first
+
+
+def test_a_tracked_cost_under_eight_values_has_no_bounds_and_says_how_many_it_has(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS[:5])
+    fig = figures(world).cost
+    assert (fig.kind, fig.low, fig.high, fig.n) == ("usual", None, None, 5)
+    assert [p.side for p in fig.points] == [""] * 5
+
+
+def test_a_tracked_lead_is_learned_from_the_successes_alone(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS[:8])
+    finish(world, born(world, at(12), cost=1.0), at(12, 40), "dropped")  # a failure: in the cost's history, not the lead's
+    fig = figures(world)
+    assert (fig.cost.n, fig.lead.n) == (9, 8)
+
+
+def test_a_fixed_target_wins_over_the_range_a_tracked_figure_would_learn(world):
+    world.define("gaps", BOARD + TARGETS + USUAL_COST)
+    finish_all(world, COSTS)
+    fig = figures(world).cost
+    assert (fig.kind, fig.low, fig.high, fig.n) == ("target", None, 2.0, 0)
+
+
+def test_a_point_has_a_side_only_beyond_a_bound_on_the_side_the_board_watches(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, [*COSTS[:8], 0.001])  # far below the range
+    assert [p.side for p in figures(world).cost.points] == [""] * 9  # the board watches the cost's high side: a low one is nothing
+    world.define("gaps", BOARD + '\n[targets.usual]\ncost = { side = "both" }\n')
+    assert figures(world).cost.points[-1].side == "below"
+
+
+def test_a_point_far_above_the_range_is_above_and_the_ones_inside_have_no_side(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS)
+    assert [p.side for p in figures(world).cost.points] == [""] * 8 + ["above"]
+
+
+def test_a_cost_or_a_lead_the_board_does_not_track_stays_without_a_range(world):
+    world.define("gaps", BOARD)
+    finish_all(world, COSTS)
+    fig = figures(world).cost
+    assert (fig.kind, fig.low, fig.high, fig.n, fig.median) == ("", None, None, 0, 1.0)
+    assert [p.side for p in fig.points] == [""] * 9
