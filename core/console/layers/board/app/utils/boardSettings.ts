@@ -151,7 +151,9 @@ export const boardLine = (places: Record<string, number> | null, place: string):
 // What the view says of each list, when the file's places are not known (the read of the file was refused).
 const VIEWED: Record<string, (b: BoardView) => number> = {
   states: (b) => b.states.length, columns: (b) => b.columns.length, types: (b) => b.types.length, repositories: (b) => b.repositories.length,
-  recipes: (b) => b.recipes.length, routines: (b) => b.routines.length, presets: (b) => b.presets.length,
+  recipes: (b) => b.recipes.length, routines: (b) => b.routines.length, presets: (b) => b.presets.length, test: (b) => b.tests.length, targets: (b) => b.targets.length,
+  // Not tables: the view serves a value, or none. The activity's values are resolved (the engine's when the file says none), so they are shown only while the definition reads.
+  split: (b) => (b.split_parent ? 1 : 0), watch: (b) => (b.watch ? 1 : 0), activity: (b) => (b.problem ? 0 : 1),
 };
 
 const sum = <T>(xs: readonly T[], of: (x: T) => number) => xs.reduce((n, x) => n + of(x), 0);
@@ -219,7 +221,7 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
     if (id === "posts") count = recruits.filter((r) => r.posts.length).length;
     else if (id === "groups") count = board.issues.length;
     else if (id === "board") count = 1;   // the one table every file has
-    else if (places === null) count = def.list ? (VIEWED[id]?.(board) ?? 0) : id === "watch" && board.watch ? 1 : 0;
+    else if (places === null) count = VIEWED[id]?.(board) ?? 0;
     else count = def.list ? entries.length : keys.length ? 1 : 0;
     const lines = keys.map((k) => places![k]!);
     const status: BoardFamilyStatus =

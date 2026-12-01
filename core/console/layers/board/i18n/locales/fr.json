@@ -1024,6 +1024,7 @@
         "elsewhereLabel": "Ce que le board lit ailleurs que dans son fichier"
       },
       "undeclared": "non déclaré",
+      "unchecked": "le fichier ne se lit pas",
       "line": "ligne {line}",
       "tile": {
         "label": "{family} : {figure}, {status}"

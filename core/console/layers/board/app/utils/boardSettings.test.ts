@@ -156,6 +156,12 @@ test("without places, a list is counted from the view", () => {
   assert.deepEqual([fam(list, "states").count, fam(list, "routines").count], [2, 1]);
 });
 
+test("without places, the families the view carries as a table or a value are counted from it too: tests, targets, the split, the activity", () => {
+  const list = boardSettings(detail({}, { tests: [{}, {}], targets: [{}], split_parent: "epic", watch: { pool: 5, stalled: 30, steward: { agent_name: "m" } } }), null, [], []);
+  assert.deepEqual(["test", "targets", "split", "activity", "watch"].map((id) => fam(list, id).count), [2, 1, 1, 1, 1]);
+  assert.deepEqual(["test", "targets", "split"].map((id) => fam(boardSettings(detail(), null, [], []), id).count), [0, 0, 0]);
+});
+
 // What a tile says at a glance: a figure with its unit, and short facts; never the bare count of tables (« Identité 1 »).
 const says = (f: { facts: { key: string; n?: number }[] }) => f.facts.map((x) => [x.key.replace("board.settings.facts.", ""), x.n]);
 const figure = (f: { figure: { value: string | number; unit?: { key: string; n?: number } } }) => [f.figure.value, f.figure.unit?.key.replace("board.settings.figure.", ""), f.figure.unit?.n];

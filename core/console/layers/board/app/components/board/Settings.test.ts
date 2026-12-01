@@ -196,3 +196,13 @@ test("an unreadable board draws no workflow and no hint to click a state: the ba
   const ok = await mount(Settings, { detail: detail(), families: boardSettings(detail(), RICH, [], []), places: RICH, linked: true, recruits: [], routines: [] }, { workflow: () => h("p", { "data-test": "lent-workflow" }, "w") });
   assert.ok(ok.find("[data-test=board-settings-states] [data-test=lent-workflow]"));
 });
+
+test("a section never says « non déclaré » of what the file's check could not tell: it says « non vérifié », and the entries the view carries are shown", async () => {
+  const d = detail({ problem: "", targets: [], tests: [{ id: "lint", argv: ["pnpm", "lint"], cwd: "", heavy: false, report: "" }] });
+  const families = boardSettings(d, null, [], []);
+  const { find } = await mount(Settings, { detail: d, families, places: null, linked: false, recruits: [], routines: [] });
+  assert.ok(find("[data-test=board-test-lint]"), "the step the view carries is drawn");
+  const targets = find("[data-test=board-settings-targets] [data-test=board-settings-none]")!.textContent!;
+  assert.match(targets, /non vérifié : le fichier ne se lit pas/);
+  assert.doesNotMatch(targets, /non déclaré/);
+});
