@@ -19,18 +19,20 @@ export type BoardHealth = {
   refused: string;
   /** An edit not saved yet: the sections show the active definition, not the draft. */
   draft: boolean;
+  /** The file changed while the draft was being edited: taking the file back would drop the draft, saving would overwrite the change. Only while `draft`. */
+  stale: boolean;
   migration: string;
   former: BoardView["former"];
 };
 
 /** The health of a board's file: read from the file's status, the board's own problem (its active definition no longer reads), a draft waiting, a migration and the former forms. */
-export function boardHealth({ file, board, dirty, refused = "" }: { file: BoardFile | null; board: Pick<BoardView, "problem" | "migration" | "former">; dirty: boolean; refused?: string }): BoardHealth {
+export function boardHealth({ file, board, dirty, refused = "", stale = false }: { file: BoardFile | null; board: Pick<BoardView, "problem" | "migration" | "former">; dirty: boolean; refused?: string; stale?: boolean }): BoardHealth {
   const status = file?.status ?? "same";
   const problem = status === "invalid" ? file!.problem : board.problem;
   const bad = status === "invalid" || !!board.problem;
   const unchecked = bad ? "" : refused;   // an unreadable definition has no check to refuse: its own problem says it
   const warn = status === "changed" || status === "missing" || dirty || !!unchecked || !!board.migration || board.former.length > 0;
-  return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, refused: unchecked, draft: dirty, migration: board.migration, former: board.former };
+  return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, refused: unchecked, draft: dirty, stale: dirty && stale, migration: board.migration, former: board.former };
 }
 
 /** The families of settings the page shows: the file's, in the order of its grammar, then two read across (the posts held, this machine's groups of issues). */

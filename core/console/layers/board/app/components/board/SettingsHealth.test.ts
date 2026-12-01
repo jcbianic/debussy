@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardHealth } from "../../utils/boardSettings.ts";
 import SettingsHealth from "./SettingsHealth.vue";
 
-const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, migration: "", former: [], ...more });
+const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, migration: "", former: [], ...more });
 const props = (more = {}) => ({ health: health(), updated: "2026-11-08T13:05:00Z", busy: false, ...more });
 
 test("a file that reads says so, with the date of the active definition, and offers no act", async () => {
@@ -32,6 +32,14 @@ test("a draft not saved says the view shows the active definition, and offers to
   (find("[data-test=board-health-reset]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.save, [[]]);
   assert.deepEqual(emitted.reset, [[]]);
+});
+
+test("a file that changed under a draft says so, and offers to take the file back", async () => {
+  const { find, emitted } = await mount(SettingsHealth, props({ health: health({ tone: "warn", draft: true, stale: true }) }));
+  assert.match(find("[data-test=board-health-stale]")!.textContent!, /fichier a changé pendant votre édition/);
+  (find("[data-test=board-health-resume]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.resume, [[]]);
+  await mount(SettingsHealth, props({ health: health({ tone: "warn", draft: true }) })).then(({ find: f }) => assert.equal(f("[data-test=board-health-stale]"), null));
 });
 
 test("a migration and the former forms are listed, each with what replaces it", async () => {

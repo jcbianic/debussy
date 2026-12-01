@@ -5,10 +5,10 @@ import { boardFamilyOf, boardHealth, boardLine, boardAlerts, boardDockAt, boardS
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", migration: "", former: [], ...more });
-const health = (f: BoardFile | null, more = {}, dirty = false, refused = "") => boardHealth({ file: f, board: board(more), dirty, refused });
+const health = (f: BoardFile | null, more = {}, dirty = false, refused = "", stale = false) => boardHealth({ file: f, board: board(more), dirty, refused, stale });
 
 test("a file that reads and a definition alike are healthy, with nothing to say", () => {
-  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", refused: "", draft: false, migration: "", former: [] });
+  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, migration: "", former: [] });
 });
 
 test("a file read but not adopted yet, or missing, asks for attention; an invalid one is bad, and says why", () => {
@@ -222,4 +222,11 @@ test("the current chip is the last section whose top is at or above the line, no
   assert.equal(boardDockAt(0, tops, 400).current, "states");
   assert.equal(boardDockAt(0, tops, -500).current, "");
   assert.equal(boardDockAt(0, [], 110).current, "");
+});
+
+test("a file that changed under a draft is a case of the same banner: it warns and says so only while the draft waits", () => {
+  const same = { status: "same", path: "/b/x.toml", text: "", problem: "" } as BoardFile;
+  assert.deepEqual([health(same, {}, true, "", true).tone, health(same, {}, true, "", true).stale], ["warn", true]);
+  assert.equal(health(same, {}, false, "", true).stale, false);   // the draft is gone: nothing left to warn of
+  assert.equal(health(same, {}, true).stale, false);
 });
