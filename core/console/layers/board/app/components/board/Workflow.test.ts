@@ -6,7 +6,7 @@ import Workflow from "./Workflow.vue";
 import WorkflowFacts from "./WorkflowFacts.vue";
 
 const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], ...more });
-const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], ...more });
+const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], id: "", ids: [] as string[], judges: [] as string[], options: [] as { label: string; green: boolean }[], ...more });
 const flow: BoardFlow = {
   states: [st("a", 0, { start: true }), st("b", 1, { entry: [need("artifact", "X")] }), st("c", 2, { types: [] })],
   edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
@@ -40,10 +40,11 @@ test("a box per state and a link per `from`; clicking a box selects it, clicking
   assert.equal(find("[data-test=board-flow-state-b]")!.getAttribute("aria-pressed"), "true");
 });
 
-test("the lock stays on a state whose entry holds a condition, and only there", async () => {
-  const { find } = await mount(Workflow, props());
-  assert.match(find("[data-test=board-flow-state-b]")!.textContent!, /🔒/);
-  assert.doesNotMatch(find("[data-test=board-flow-state-a]")!.textContent!, /🔒/);
+test("a box says its label and its id alone: neither « de partout » nor a lock spills out of it, what it takes is on its gate", async () => {
+  const { find } = await mount(Workflow, props({ flow: { ...flow, states: flow.states.map((s) => (s.id === "a" ? { ...s, anywhere: true } : s)) } }));
+  assert.equal(find("[data-test=board-flow-state-a] .board-flow__id")!.textContent, "a");
+  assert.equal(find("[data-test=board-flow-state-b] .board-flow__id")!.textContent, "b");
+  assert.doesNotMatch(find("[data-test=board-flow-state-b]")!.textContent!, /🔒/);
 });
 
 test("a card type lights its path only", async () => {
@@ -65,7 +66,7 @@ test("the selection says what it takes and leads to its place in the text", asyn
   const { find, emitted, set } = await mount(WorkflowFacts, { flow, selected: "", type: "", director });
   assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Cliquez un état/);
   await set({ selected: "b" });
-  assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Pour y entrer, le handler : un artefact « X »/);
+  assert.match(find("[data-test=board-flow-facts]")!.textContent!, /On y vient de/);
   find("[data-test=board-flow-reveal]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.reveal, [[5]]);
 });
@@ -100,8 +101,8 @@ const cast: BoardFlow = {
   ...flow,
   states: [
     st("framing", 0, { start: true, recruits: ["chopin", "clara", "vivaldi", "lili"] }),
-    st("plan", 1, { entry: [need("decision", "Verdict de cadrage"), need("demanded", "", { demandable: ["Prototype"], forms: ["prototype"] })], recruits: ["farrenc"] }),
-    st("implement", 2, { entry: [need("decision", "Verdict de cadrage"), need("artifact", "Le plan", { form: "file" })] }),
+    st("plan", 1, { entry: [need("decision", "Verdict de cadrage", { id: "framing", judges: ["Le cadrage"], options: [{ label: "Go", green: true }, { label: "Réviser", green: false }, { label: "Abandonner", green: false }] }), need("demanded", "", { demandable: ["Prototype"], forms: ["prototype"], ids: ["prototype"] })], recruits: ["farrenc"] }),
+    st("implement", 2, { entry: [need("decision", "Verdict de cadrage", { id: "framing", options: [{ label: "Go", green: true }] }), need("artifact", "Le plan", { form: "file", id: "build-plan" })] }),
     st("landing", 3, { entry: [need("artifact", "La PR", { form: "link" })], steward: "schubert" }),
   ],
   edges: [], stage_edges: [],
@@ -187,7 +188,7 @@ test("the band above the drawing lights through the page, and the legend under i
 test("the facts of a state say who steps in, level by level, with a way to each agent's page, and never the bare word « Vous »", async () => {
   const { find, findAll } = await mount(WorkflowFacts, { flow: cast, selected: "plan", type: "work", director: { name: "Jean", face: "/api/director/avatar" } });
   const rows = findAll("[data-test=board-flow-who] li").map((li) => (li.className === "who-list__sep" ? li.textContent!.trim() : [...li.children].map((c) => c.textContent!.trim()).filter(Boolean).join(" ")));
-  assert.deepEqual(rows, ["Vous « Verdict de cadrage »", "FARRENC recrue", "par son type", "BACH handler · work", "sur tout le board", "BEETHOVEN Board Steward · veille"]);
+  assert.deepEqual(rows, ["VousGo · Réviser · Abandonner « Verdict de cadrage »", "FARRENC recrue", "par son type", "BACH handler · work", "sur tout le board", "BEETHOVEN Board Steward · veille"]);
   assert.equal(find("[data-test=board-flow-who] a")!.getAttribute("href"), "/agents/farrenc");
   const again = await mount(WorkflowFacts, { flow: cast, selected: "implement", type: "work", director });
   assert.match(again.find("[data-test=board-flow-who] li")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
@@ -196,4 +197,32 @@ test("the facts of a state say who steps in, level by level, with a way to each 
 test("a state nobody is declared on says so, and still shows its type's handler", async () => {
   const { find } = await mount(WorkflowFacts, { flow: { ...cast, states: cast.states.map((s) => ({ ...s, recruits: [], entry: [] })) }, selected: "plan", type: "", director });
   assert.match(find("[data-test=board-flow-who]")!.textContent!, /Personne n'est déclaré sur cet état/);
+});
+
+test("the facts of a state write what it takes as a list by hand: the verdict with the option that opens it and what it judges, what may be demanded, with the line of the file that asks each", async () => {
+  const { find, findAll } = await mount(WorkflowFacts, { flow: cast, selected: "plan", type: "work", director });
+  assert.deepEqual(findAll("[data-test=board-gate-hand]").map((h) => h.textContent!.trim()), ["par vous"]);
+  const rows = findAll("[data-test=board-gate-row]");
+  assert.deepEqual(rows.map((r) => r.getAttribute("data-k")), ["decision", "demand"]);
+  assert.match(rows[0]!.textContent!, /« Verdict de cadrage » verte \(Go\)/);
+  assert.match(rows[0]!.textContent!, /votre verdict ouvre PLAN · il juge « Le cadrage »/);
+  assert.match(rows[0]!.querySelector("code")!.textContent!, /when : decision = "framing"/);
+  assert.match(rows[1]!.textContent!, /exigeable par vous : Prototype/);
+  assert.match(rows[1]!.querySelector("code")!.textContent!, /demandable = \["prototype"\]/);
+  const again = await mount(WorkflowFacts, { flow: cast, selected: "implement", type: "work", director });
+  assert.deepEqual(again.findAll("[data-test=board-gate-hand]").map((h) => h.textContent!.trim()), ["par vous", "par le handler"]);
+  assert.match(again.find("[data-test=board-gate-row]")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
+  assert.match(find("[data-test=board-gate]")!.textContent!, /par vous/);
+});
+
+test("a state with nothing to enter says so; the one a card is born in says it is born there", async () => {
+  assert.match((await mount(WorkflowFacts, { flow: cast, selected: "framing", type: "work", director })).find("[data-test=board-gate-none]")!.textContent!, /Une carte y naît : rien n'est exigé/);
+  const open = { ...cast, states: cast.states.map((s) => (s.id === "framing" ? { ...s, start: false } : s)) };
+  assert.match((await mount(WorkflowFacts, { flow: open, selected: "framing", type: "work", director })).find("[data-test=board-gate-none]")!.textContent!, /Rien n'est exigé pour y entrer/);
+});
+
+test("who steps in says the options of the Director's verdict, the one that opens it in evidence", async () => {
+  const { find, findAll } = await mount(WorkflowFacts, { flow: cast, selected: "plan", type: "work", director });
+  assert.deepEqual(findAll("[data-test=board-flow-who] .who-list__opts").map((o) => o.textContent!.replace(/\s+/g, " ").trim()), ["Go · Réviser · Abandonner"]);
+  assert.equal(find("[data-test=board-flow-who] .who-list__opts b")!.textContent, "Go");
 });

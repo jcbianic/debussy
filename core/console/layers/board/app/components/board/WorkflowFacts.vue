@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the Board brick says of the state or the link selected in the workflow, in words, and the way to its place in the draft.
-// Under them, who steps in on a selected state, level by level: on it, through its type, on the whole board.
+// Then what it takes to enter it, as a list by hand (the Director's, the handler's, the sub-cards': an icon per condition, the line of the file that asks it) and who steps in on it, level by level: on it, through its type, on the whole board. Drawn in the page's rail.
 // Presenter: the page holds the selection and moves the editor's cursor (`reveal`).
 import type { Voice } from "~/utils/persona";
 import type { BoardFlow } from "../../utils/boards";
@@ -14,6 +14,8 @@ const state = computed(() => props.flow?.states.find((x) => x.id === props.selec
 const presence = computed(() => (props.flow && state.value ? flowPresence(props.flow, state.value, props.type) : []));
 const at = (level: string) => presence.value.filter((p) => p.level === level);
 const voice = (agent: string) => flowVoice(props.flow!, agent, props.director);
+const gate = computed(() => (props.flow && state.value ? flowGate(props.flow, state.value, props.type) : []));
+const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-route" }, children: { icon: "i-lucide-layers" } } as const;
 </script>
 
 <template>
@@ -21,14 +23,40 @@ const voice = (agent: string) => flowVoice(props.flow!, agent, props.director);
     <p v-if="!facts" class="board-none">{{ t('board.flowFacts.none') }}</p>
     <template v-else>
       <h3>{{ facts.title }}</h3>
-      <ul><li v-for="l in facts.lines" :key="l">{{ l }}</li></ul>
+      <ul class="facts-ul"><li v-for="l in facts.lines" :key="l">{{ l }}</li></ul>
       <template v-if="state && flow">
+        <p class="who-h"><UIcon name="i-lucide-door-open" class="icon-s" />{{ t('board.flowFacts.gate.title') }}</p>
+        <ul v-if="gate.length" class="gate-list" data-test="board-gate">
+          <template v-for="g in gate" :key="g.hand">
+            <li class="gate-list__by" data-test="board-gate-hand"><UIcon :name="HAND[g.hand].icon" class="icon-s" />{{ g.hand === 'director' ? t('board.flowFacts.gate.by.director') : g.hand === 'handler' ? t('board.flowFacts.gate.by.handler') : t('board.flowFacts.gate.by.children') }}</li>
+            <li v-for="(r, i) in g.rows" :key="`${g.hand}${i}`" :data-k="r.kind" :data-same="r.same ? '' : undefined" data-test="board-gate-row">
+              <span v-if="r.kind === 'decision'" class="dir" :data-same="r.same ? '' : undefined"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
+              <span v-else class="gdisc" :data-k="r.kind"><UIcon :name="r.kind === 'children' ? 'i-lucide-layers' : r.kind === 'tested' ? 'i-lucide-check-check' : (FLOW_FORM_ICONS[r.form] ?? FLOW_FORM_ICONS.file)" /></span>
+              <span>
+                <b v-if="r.kind === 'decision'">{{ t('board.flowFacts.gate.decision', { label: r.label, option: r.option }) }}</b>
+                <b v-else-if="r.kind === 'demand'">{{ t('board.flowFacts.gate.demand', { label: r.label }) }}</b>
+                <b v-else-if="r.kind === 'children'">{{ t('board.flowFacts.gate.children') }}</b>
+                <b v-else-if="r.kind === 'tested'">{{ t('board.flowFacts.gate.tested') }}</b>
+                <b v-else>{{ r.label }}</b>
+                <small v-if="r.kind === 'decision'">{{ r.same ? t('board.flowFacts.who.same', { state: r.same }) : t('board.flowFacts.gate.opens', { state: state.label }) }}{{ r.judges.length ? t('board.flowFacts.gate.judges', { judges: r.judges.map((j) => `« ${j} »`).join(', ') }) : '' }}</small>
+                <small v-else-if="r.kind === 'demand'">{{ t('board.flowFacts.gate.demandBy') }}</small>
+                <small v-else-if="r.kind === 'children'">{{ t('board.flowFacts.gate.childrenBy') }}</small>
+                <small v-else-if="r.kind === 'artifact'">{{ t('board.flowFacts.gate.artifactBy') }}</small>
+                <code>{{ r.code }}</code>
+              </span>
+            </li>
+          </template>
+        </ul>
+        <p v-else class="gate-list__none" data-test="board-gate-none">{{ state.start ? t('board.flowFacts.gate.born') : t('board.flowFacts.gate.nothing') }}</p>
         <p class="who-h"><UIcon name="i-lucide-users" class="icon-s" />{{ t('board.flowFacts.who.title') }}</p>
         <ul class="who-list" data-test="board-flow-who">
           <template v-for="p in at('state')" :key="p.agent">
             <li v-if="p.kind === 'director'">
-              <span class="dir"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
-              <span><b>{{ t('board.flow.who.you') }}</b></span>
+              <span class="dir" :data-same="p.verdicts.every((v) => v.same) ? '' : undefined"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
+              <span>
+                <b>{{ t('board.flow.who.you') }}</b>
+                <span v-if="p.verdicts.some((v) => !v.same && v.options.length)" class="who-list__opts"><template v-for="(o, i) in p.verdicts.find((v) => !v.same)!.options" :key="o.label">{{ i ? ' · ' : '' }}<b v-if="o.green">{{ o.label }}</b><template v-else>{{ o.label }}</template></template></span>
+              </span>
               <small>{{ p.verdicts.map((v) => (v.same ? t('board.flowFacts.who.same', { state: v.same }) : `« ${v.label} »`)).join(', ') }}</small>
             </li>
             <li v-else><BaseVoiceFace :voice="voice(p.agent)" class="face" :data-kind="p.kind" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ p.kind === 'post' ? t('board.flowFacts.who.post') : t('board.flowFacts.who.recruit') }}</small></li>

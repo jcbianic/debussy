@@ -1004,3 +1004,16 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-talk--docked { position: sticky; top: var(--sk-bar-h); flex: none; align-self: flex-start; width: 400px; height: calc(100dvh - var(--sk-bar-h)); max-width: none; margin-left: 24px; border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); overflow: hidden; }
 .board-talk--docked .board-talk__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
 .board-talk--docked .board-talks__list { max-height: 9rem; }
+.board-flow-facts .gate-list { display: flex; flex-direction: column; gap: 9px; margin: 0 0 12px; padding: 0; list-style: none; }
+.board-flow-facts .gate-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; align-items: start; }
+.board-flow-facts .gate-list__by { display: flex; align-items: center; gap: 6px; margin: 2px 0 -2px; color: var(--sk-ink3); font-size: 11.5px; }
+.board-flow-facts .gate-list li.gate-list__by { display: flex; }
+.board-flow-facts .gate-list b { font-size: 13px; font-weight: 600; }
+.board-flow-facts .gate-list small { display: block; color: var(--sk-ink2); font-size: 12px; line-height: 1.4; }
+.board-flow-facts .gate-list code { display: inline-block; margin-top: 2px; padding: 0 5px; border-radius: 4px; background: var(--sk-sunk); color: var(--sk-ink2); font: 11px/1.6 var(--sk-font-mono); }
+.board-flow-facts .gate-list .dir { width: 24px; height: 24px; }
+.board-flow-facts .gate-list__none { margin: 0 0 12px; color: var(--sk-ink2); font-size: 12.5px; }
+.board-flow-facts .who-list__opts { display: block; margin-top: 1px; color: var(--sk-ink3); font-size: 11.5px; }
+.board-flow-facts .who-list__opts b { color: var(--sk-ok); font-weight: 600; }
+.board-flow-facts .facts-ul { margin: 0 0 12px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.gdisc[data-k="children"], .gdisc[data-k="tested"] { color: var(--sk-ink2); }

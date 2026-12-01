@@ -19,7 +19,7 @@ const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
 const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
-const { docked } = useDockedTalk(talk.open);   // above 1100 px the conversation is a column beside the drawing, which stays within reach
+const { docked } = useBoardDockedTalk(talk.open);   // above 1100 px the conversation is a column beside the drawing, which stays within reach
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
@@ -62,6 +62,9 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
     <template #rail>
+      <BaseFold name="board-rail-workflow" :title="t('board.flowFacts.fold')" icon="i-lucide-workflow">
+        <BoardWorkflowFacts :flow="flow" :selected="selected" :type="flowType" :director="director" @reveal="c.reveal" />
+      </BaseFold>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
     </template>
@@ -76,7 +79,6 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BoardSettings v-if="boardIsPost(data.board) || mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
       <template #workflow>
         <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" :lit="lit" :director="director" :compact="narrow" @select="(key) => (selected = key)" @fold="c.foldZone" @light="(agent) => (lit = agent)" />
-        <BoardWorkflowFacts :flow="flow" :selected="selected" :type="flowType" :director="director" @reveal="c.reveal" />
       </template>
       <template #clones>
         <BoardRepository v-model:paths="paths" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />

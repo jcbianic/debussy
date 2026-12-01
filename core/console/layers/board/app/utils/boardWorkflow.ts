@@ -154,7 +154,6 @@ export function flowFacts(flow: BoardFlow, selected: string, tongue: Tongue): { 
         ...(s.start ? [t("board.flowFacts.born")] : []),
         ...(s.end ? [s.end === "success" ? t("board.flowFacts.endSuccess") : t("board.flowFacts.endFailure")] : []),
         s.anywhere ? t("board.flowFacts.anywhere") : t("board.flowFacts.from", { from: from.join(", ") || t("board.flowFacts.noState") }),
-        ...(s.entry.length ? entryWords(s, tongue).map((w) => t("board.flowFacts.entry", w)) : [t("board.flowFacts.nothing")]),
         ...(s.types.length ? [t("board.flowFacts.types", { types: s.types.join(", ") })] : []),
       ],
     };

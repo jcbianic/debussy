@@ -32,3 +32,8 @@ export type IconPart = { tag: string; attrs: Record<string, string> };
 export function iconParts(name: string): IconPart[] {
   return [...(FLOW_ICONS[name] ?? "").matchAll(/<(\w+)\s([^>]*?)\/>/g)].map(([, tag, attrs]) => ({ tag: tag!, attrs: Object.fromEntries([...attrs!.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k!, v!])) }));
 }
+
+/** The same icons as Nuxt UI classes (HTML, outside the drawing), by the form of an artifact. */
+export const FLOW_FORM_ICONS: Record<string, string> = {
+  file: "i-lucide-file", link: "i-lucide-link", prototype: "i-lucide-panel-top", captures: "i-lucide-images", questionnaire: "i-lucide-list", dag: "i-lucide-git-branch", server: "i-lucide-server",
+};

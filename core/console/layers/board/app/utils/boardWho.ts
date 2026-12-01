@@ -8,7 +8,8 @@ import type { BoardFlow, WorkflowState } from "./boards";
 /** The Director, in the place of an agent's id. */
 export const DIRECTOR = "dir";
 
-export type FlowVerdict = { label: string; same: string };
+export type FlowOption = { label: string; green: boolean };
+export type FlowVerdict = { label: string; same: string; options: FlowOption[] };
 export type FlowPiece = { kind: "artifact" | "demand" | "children" | "tested"; label: string; form: string };
 export type FlowPerson = { agent: string; kind: "post" | "recruit" };
 export type FlowFace = { agent: string; kind: "director" | "post" | "recruit"; n: number };
@@ -19,9 +20,11 @@ const asks = (s: WorkflowState) => s.entry.filter((n) => n.kind === "decision");
 /** The verdicts a gate asks, for the card type chosen (`""`: every type, no way chosen, each gate that asks one carries it in full). With a type, a gate that asks
  *  again the verdict of an earlier one on its path says which (`same`, that state's label); one off the path asks none. */
 export function flowVerdicts(flow: BoardFlow, state: string, type: string): FlowVerdict[] {
-  if (!type) return asks(flow.states.find((s) => s.id === state) ?? { entry: [] } as unknown as WorkflowState).map((n) => ({ label: n.label, same: "" }));
+  const at = flow.states.find((s) => s.id === state);
+  const options = (label: string) => asks(at ?? ({ entry: [] } as unknown as WorkflowState)).find((n) => n.label === label)?.options ?? [];
+  if (!type) return asks(at ?? ({ entry: [] } as unknown as WorkflowState)).map((n) => ({ label: n.label, same: "", options: n.options }));
   const label = (id: string) => flow.states.find((s) => s.id === id)?.label ?? id;
-  return (flow.types.find((t) => t.id === type)?.verdicts ?? []).filter((v) => v.state === state).map((v) => ({ label: v.label, same: v.same_as ? label(v.same_as) : "" }));
+  return (flow.types.find((t) => t.id === type)?.verdicts ?? []).filter((v) => v.state === state).map((v) => ({ label: v.label, same: v.same_as ? label(v.same_as) : "", options: options(v.label) }));
 }
 
 /** What a gate takes besides the Director's verdict: a piece per artifact (its form says its icon), one per type the Director may demand, the sub-cards, the tests. */
@@ -98,4 +101,22 @@ export function flowPresence(flow: BoardFlow, s: WorkflowState, type: string): F
     ...[...handlers].map(([agent, types]) => ({ level: "type" as const, agent, kind: "handler" as const, types, verdicts: [] })),
     ...flowBand(flow).board.map((b) => ({ level: "board" as const, agent: b.agent, kind: "steward" as const, types: [], verdicts: [] })),
   ];
+}
+
+export type FlowGateRow = { kind: "decision" | "artifact" | "demand" | "children" | "tested"; label: string; form: string; same: string; option: string; judges: string[]; code: string };
+export type FlowGateGroup = { hand: "director" | "handler" | "children"; rows: FlowGateRow[] };
+
+/** What it takes to enter a state, by whose hand it is (the Director's, the handler's, the sub-cards'), a row per condition: the verdict (with the green option that opens it, what it judges and, on a type's path, the gate it
+ *  only asks again), what the Director may demand, the pieces, the sub-cards, the tests; each with the line of the file that asks it. */
+export function flowGate(flow: BoardFlow, s: WorkflowState, type: string): FlowGateGroup[] {
+  const verdicts = flowVerdicts(flow, s.id, type);
+  const rows: [FlowGateGroup["hand"], FlowGateRow][] = s.entry.flatMap((n): [FlowGateGroup["hand"], FlowGateRow][] => {
+    const row = { form: "", same: "", option: "", judges: [] as string[] };
+    if (n.kind === "decision") return [["director", { ...row, kind: "decision", label: n.label, same: verdicts.find((v) => v.label === n.label)?.same ?? "", option: n.options.find((o) => o.green)?.label ?? "", judges: n.judges, code: `when : decision = "${n.id}"` }]];
+    if (n.kind === "artifact") return [["handler", { ...row, kind: "artifact", label: n.label, form: n.form, code: `when : artifact = "${n.id}"` }]];
+    if (n.kind === "demanded") return [["director", { ...row, kind: "demand", label: n.demandable.join(", "), form: n.forms[0] ?? "", code: `demandable = [${n.ids.map((i) => `"${i}"`).join(", ")}]` }]];
+    if (n.kind === "children") return [["children", { ...row, kind: "children", label: "", code: 'when : children = "ended"' }]];
+    return [["handler", { ...row, kind: "tested", label: "", code: "when : tested = true" }]];
+  });
+  return (["director", "handler", "children"] as const).flatMap((hand) => { const own = rows.filter(([h]) => h === hand).map(([, r]) => r); return own.length ? [{ hand, rows: own }] : []; });
 }
