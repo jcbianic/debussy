@@ -42,3 +42,20 @@ test("a type with no finished card keeps a message, never an empty chart", async
   assert.equal(find("[data-test=type-points]"), null);
   assert.equal(find("[data-test=type-median]")!.textContent, "—");
 });
+
+const usual = { median: 1.5, low: 1, high: 2, n: 9, kind: "usual" as const, points: [{ card: 3, value: 1.2, side: "" as const }, { card: 9, value: 9, side: "above" as const }] };
+
+test("a learned range is told as the usual range, with its band, and the point beyond it keeps its side", async () => {
+  const { find, findAll } = await mount(TypeSpread, { cell: cells(usual)[0] });
+  assert.equal(find("[data-test=type-range]")!.textContent, "plage habituelle $1.00 – $2.00");
+  assert.ok(find("[data-test=type-band]"));
+  assert.deepEqual(findAll("[data-test=type-points] li").map((li) => li.textContent), ["carte 3, $1.20", "carte 9, $9.00, au-dessus"]);
+});
+
+test("a range not learned yet says how much history it has, and draws no band", async () => {
+  const short = { ...usual, low: null, high: null, n: 5, points: [{ card: 3, value: 1.2, side: "" as const }] };
+  const { find } = await mount(TypeSpread, { cell: cells(short)[0] });
+  assert.equal(find("[data-test=type-range]")!.textContent, "histoire insuffisante (5/8)");
+  assert.equal(find("[data-test=type-band]"), null);
+  assert.ok(find("[data-test=type-median]"));
+});
