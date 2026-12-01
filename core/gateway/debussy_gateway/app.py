@@ -7,6 +7,7 @@
     /assignments/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
+    /plan…          the Plan brick: the plan read at a cut, an idea typed in, a decision taken (plan.py)
     /host…          the Host brick: the machine now, and its history (host.py)
     /queue…         the Queue brick: the line of long commands (queue.py)
     GET  /limits    the most a person may type where the console asks it, each brick's and each extension's (limits.py)
@@ -43,7 +44,23 @@ from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_build
 from debussy.kernel.settings import Settings
-from debussy_gateway import account, agent, board, card, changes, cli, director, extension, host, instance, journal, limits, queue, session
+from debussy_gateway import (
+    account,
+    agent,
+    board,
+    card,
+    changes,
+    cli,
+    director,
+    extension,
+    host,
+    instance,
+    journal,
+    limits,
+    plan,
+    queue,
+    session,
+)
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -56,6 +73,7 @@ ROUTERS = (
     instance.styles_router,
     card.router,
     card.learning_router,
+    plan.router,
     journal.router,
     host.router,
     queue.router,

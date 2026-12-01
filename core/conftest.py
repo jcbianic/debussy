@@ -37,6 +37,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.plan import Plan
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
 from debussy.schema import MIGRATIONS, open_ledger
@@ -537,6 +538,7 @@ class World:
         )  # the journal read at any scope (ADR 0070)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
+        self.plans = Plan(ledger, clock=clock)  # the plan: intakes taken in before a card is born (ADR 0110)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
         for verb in (
             "start",
@@ -570,6 +572,7 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
+            plans=self.plans,
             journal=self.journal,
             host=self.host,
             queue=self.queue,
@@ -718,6 +721,7 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
+            plans=self.plans,
             journal=self.journal,
             host=self.host,
             queue=self.queue,

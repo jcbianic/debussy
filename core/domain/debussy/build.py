@@ -24,7 +24,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, ids, instance, library, queue, runners, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, library, plan, queue, runners, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -35,6 +35,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger, LedgerTime
+from debussy.plan import Plan
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.runners import HUB
 from debussy.schema import open_ledger
@@ -53,6 +54,7 @@ class Debussy:
     assignments: agent.Assignments
     boards: board.Boards
     cards: card.Cards
+    plans: Plan  # what the Director means to do before a card is born (ADR 0110): the plan's intakes, above Board and Card
     journal: Journal  # the journal read at any scope, by the readers of Card and of Board (ADR 0070)
     host: Host
     queue: Queue
@@ -349,11 +351,13 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         terms_for=queue_terms(cards, boards),
         named_for=queue_named(sessions, assignments, cards),
     )  # the root reads the machine, the boards and the agents for it
+    plans = plan.wire(ledger)  # above Board and Card, beside the instance's module
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
         cards=cards,
+        plans=plans,
         journal=journal,
         host=machine,
         queue=line,
