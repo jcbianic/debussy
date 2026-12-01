@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowanceOf, quotaBeyond, quotaClosed, quotaLabel, quotaSeen, quotaShort, type AccountQuota, type AccountQuotaWindow } from "./account.ts";
+import { allowanceOf, quotaBeyond, quotaClosed, quotaLabel, quotaSeen, quotaShort, quotaWorst, type AccountQuota, type AccountQuotaWindow } from "./account.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-09T10:00:00Z");
@@ -36,4 +36,12 @@ test("a closed month says when it starts again, and a closed week is not its bus
   assert.equal(quotaClosed(closed("month"), NOW, "UTC", FR_TONGUE), "Forfait Mistral du mois atteint : repart le 14/12 09:00.");
   assert.equal(quotaClosed(closed("seven_day"), NOW, "UTC", FR_TONGUE), "");
   assert.equal(quotaClosed(vibe(), NOW, "UTC", FR_TONGUE), "");
+});
+
+test("the pill's dot takes the worst level, and ignores what has none", () => {
+  assert.equal(quotaWorst("ok", "warn"), "warn");
+  assert.equal(quotaWorst("bad", "ok", null, undefined), "bad");
+  assert.equal(quotaWorst("neutral", "ok"), "ok");
+  assert.equal(quotaWorst(null), "neutral");
+  assert.equal(quotaWorst(), "neutral");
 });

@@ -5,14 +5,14 @@
 // reached is said, not held: nothing here stops a session. Presenter: the page measures.
 import type { AccountQuota } from "../../utils/account";
 
-const props = defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string }>();
+const props = defineProps<{ quota: AccountQuota | null; now: number; busy: boolean; failure: string }>();
 defineEmits<{ measure: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
 const PERMISSION = "see_org_inference_usage";   // the one Mistral's usage needs, said as Mistral names it
 const shown = computed(() => allowanceOf(props.quota));
-const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, Date.now(), zone.value, tongue.value) : ""));   // said beside a window only
+const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, now, zone.value, tongue.value) : ""));   // said beside a window only
 </script>
 
 <template>
@@ -21,7 +21,7 @@ const closed = computed(() => (props.quota && shown.value === "windows" ? quotaC
     <ul v-if="quota && shown === 'windows'" class="account-quota__windows">
       <li v-for="w in quota.reading!.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
         <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :label="quotaPct(w)" :caption="quotaLabel(w, tongue)" />
-        <p class="account-quota__resets">{{ quotaResets(w, Date.now(), zone, tongue) }}</p>
+        <p class="account-quota__resets">{{ quotaResets(w, now, zone, tongue) }}</p>
         <p v-if="quotaBeyond(w, tongue)" class="account-quota__beyond" data-test="quota-beyond">{{ quotaBeyond(w, tongue) }}</p>
       </li>
     </ul>
@@ -33,7 +33,7 @@ const closed = computed(() => (props.quota && shown.value === "windows" ? quotaC
         <template #permission><code>{{ PERMISSION }}</code></template>
       </i18n-t>
     </template>
-    <p v-else class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, undefined, tongue) : t("account.quotaUnread") }}</p>
+    <p v-else class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, now, tongue) : t("account.quotaUnread") }}</p>
     <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">{{ t("account.allowance.failed", { problem: quota.problem }) }}</BaseNotice>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div>

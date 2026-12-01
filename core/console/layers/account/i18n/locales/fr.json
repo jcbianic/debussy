@@ -76,6 +76,8 @@
     "code": "Code de connexion",
     "validate": "Valider",
     "again": "Recommencer",
+    "claudeCode": "Claude Code",
+    "logOutClaude": "Déconnecter Claude Code",
     "logOut": "Se déconnecter",
     "logOutConfirm": "Confirmer la déconnexion",
     "cancel": "Annuler",
@@ -157,6 +159,8 @@
       "until": "Heure de reprise"
     },
     "allowance": {
+      "name": "Mistral Vibe",
+      "pill": "Mistral Vibe, forfait du mois",
       "beyond": "au-delà : facturé à l'usage",
       "closed": "Forfait Mistral du mois atteint : {resets}.",
       "billed": "Facturée à l'usage : pas de forfait.",

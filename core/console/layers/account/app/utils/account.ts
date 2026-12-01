@@ -227,3 +227,9 @@ export function quotaClosed(q: AccountQuota, now: number, zone: string, tongue: 
   const { t } = tongue;
   return t("account.allowance.closed", { resets: quotaResets({ resets_at: q.closed.until }, now, zone, tongue) });
 }
+
+/** The worst of several levels (neutral < ok < warn < bad), for the header's dot, which stands for every harness; levels that are not there count for none. */
+export function quotaWorst(...levels: (AccountQuota["level"] | null | undefined)[]): Tone {
+  const order = ["neutral", "ok", "warn", "bad"] as const;
+  return levels.reduce<Tone>((worst, l) => (l && order.indexOf(l as (typeof order)[number]) > order.indexOf(worst as (typeof order)[number]) ? (l as Tone) : worst), "neutral");
+}

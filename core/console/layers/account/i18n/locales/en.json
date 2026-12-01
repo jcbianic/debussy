@@ -76,6 +76,8 @@
     "code": "Login code",
     "validate": "Confirm",
     "again": "Start over",
+    "claudeCode": "Claude Code",
+    "logOutClaude": "Log out of Claude Code",
     "logOut": "Log out",
     "logOutConfirm": "Confirm the logout",
     "cancel": "Cancel",
@@ -157,6 +159,8 @@
       "until": "Reopening time"
     },
     "allowance": {
+      "name": "Mistral Vibe",
+      "pill": "Mistral Vibe, month's allowance",
       "beyond": "beyond: billed by use",
       "closed": "Mistral monthly allowance reached: {resets}.",
       "billed": "Billed by use: no allowance.",

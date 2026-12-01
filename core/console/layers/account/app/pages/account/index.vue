@@ -52,7 +52,7 @@ useHead({ title: () => t("account.title") });
                 :failure="mistral.loginFailure.value" :leaving="mistral.leaving.value" :logout-failure="mistral.logoutFailure.value"
                 :checking="mistral.checking.value" :check="mistral.check.value" :check-failure="mistral.checkFailure.value"
                 @start="mistral.login" @send="mistral.send" @logout="mistral.logout" @check="mistral.verify">
-      <AccountAllowance :quota="allowance.quota.value" :busy="allowance.measuring.value" :failure="allowance.measureFailure.value" @measure="allowance.measure" />
+      <AccountAllowance :quota="allowance.quota.value" :now="now" :busy="allowance.measuring.value" :failure="allowance.measureFailure.value" @measure="allowance.measure" />
     </AccountKey>
   </AppPage>
 </template>
