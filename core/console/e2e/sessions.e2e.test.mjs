@@ -3854,7 +3854,7 @@ test("the header shows Mistral's month next to Claude Code's: the pill, the popo
   const KEY = "sk-e2e-4h8xwpqa";
   const read = async (mode) => {   // Mistral is asked now (the forced probe spends nothing), then the console loads and reads it
     writeFileSync(mistralMode, mode);
-    assert.equal((await gateway("/account/quota/probe?harness=vibe", { method: "POST" })).status, 200);
+    assert.equal((await gateway("/account/quota/probe?harness=vibe", { method: "POST", headers: json, body: JSON.stringify({ force: true }) })).status, 200);
     await page.goto(`${BASE}/observability/sessions`);
     await hydrated();
   };
@@ -3875,7 +3875,7 @@ test("the header shows Mistral's month next to Claude Code's: the pill, the popo
   await card.click();
   const pop = page.locator("[data-test=quota-pop]");
   await page.locator("[data-test=allowance-pop-month]").waitFor();
-  assert.deepEqual(await pop.locator(".quota-pop__name").allInnerTexts(), ["Claude Code", "Mistral Vibe"]);
+  assert.deepEqual(await pop.locator(".quota-pop__name").allTextContents(), ["Claude Code", "Mistral Vibe"]);
   assert.match(await page.locator("[data-test=allowance-pop-seen]").innerText(), /chez Mistral/);
   assert.match(await page.locator("[data-test=account-logout]").innerText(), /Déconnecter Claude Code/);
   await page.keyboard.press("Escape");
