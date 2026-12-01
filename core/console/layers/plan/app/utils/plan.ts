@@ -1,0 +1,41 @@
+// The Plan brick's pure model in the console: the shapes the gateway returns (GET /plan) and what the sorting form is made of. What the brick
+// decided (which intakes are raw, in which order) is shown, never recomputed. Without Vue or Nuxt; tested by `pnpm test`.
+import type { Schemas } from "~/utils/gateway.gen";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+
+export type PlanView = Schemas["PlanView"];
+export type PlanIntake = Schemas["IntakeView"];
+export type PlanChange = Schemas["Change-Input"];
+export type PlanChanged = Schemas["Changed"];
+
+/** A board that can take a card, with the types of card it knows: what « ranger » chooses among. */
+export interface PlanBoard { id: string; name: string; types: { id: string; label: string }[] }
+
+/** The boards of the listing that can take a card (a board with a problem or a post cannot), as the form offers them. */
+export const planBoards = (listing: Pick<Schemas["BoardListing"], "boards"> | undefined): PlanBoard[] =>
+  (listing?.boards ?? []).filter((b) => !b.problem && !b.post).map((b) => ({ id: b.id, name: b.name, types: b.types.map((t) => ({ id: t.id, label: t.label })) }));
+
+/** What the Director fills in to rank an intake: where it will be armed, as which type, asking what. */
+export interface PlanForm { board: string; type: string; brief: string }
+
+/** The form an intake starts with: its own board, type and brief when it has them, else the first board and its first type. */
+export function planForm(intake: Pick<PlanIntake, "board" | "type" | "brief"> | undefined, boards: readonly PlanBoard[]): PlanForm {
+  const board = boards.find((b) => b.id === intake?.board) ?? boards[0];
+  const type = board?.types.find((t) => t.id === intake?.type) ?? board?.types[0];
+  return { board: board?.id ?? "", type: type?.id ?? "", brief: intake?.brief ?? "" };
+}
+
+/** The same form on another board: the types are the board's, so the type goes back to its first. */
+export const planFormOn = (form: PlanForm, board: string, boards: readonly PlanBoard[]): PlanForm =>
+  ({ ...form, board, type: boards.find((b) => b.id === board)?.types[0]?.id ?? "" });
+
+/** The reasons an intake is dropped for, as the Director picks one (a key each, a number each). */
+export const PLAN_MOTIVES: readonly { id: string; label: MessageKey }[] = [
+  { id: "done", label: tk("plan.drop.done") },
+  { id: "scope", label: tk("plan.drop.scope") },
+  { id: "duplicate", label: tk("plan.drop.duplicate") },
+  { id: "other", label: tk("plan.drop.other") },
+];
+
+/** The reason the plan keeps: the motive said in the reader's words, then what they added. */
+export const planReason = (motive: string, note: string): string => (note.trim() ? `${motive} : ${note.trim()}` : motive);

@@ -1,0 +1,81 @@
+// The sorting of the intakes still raw: the one in front (j, k), the form that ranks it (board, type, brief), the decisions (rank, make
+// precise, merge, drop, each read again at once) and the undo of the last (z, or the toast's button). Its state is kept by name, so that
+// the page (which binds the keys) and the region (which draws) share it. No card is born here: a decision changes the plan alone.
+import type { PlanBoard, PlanForm, PlanIntake } from "../utils/plan";
+
+export function usePlanTriage() {
+  const api = usePlanApi();
+  const label = useLabel();
+  const toast = useToast();
+  const { busy, failure, run } = useAct();
+  const { ready: planReady, plan, error, refresh } = usePlanRead();
+  const boardsRead = usePolledRead("plan-boards", () => api.boards(), { outside: true });   // the boards' files: on its period, whatever the ledger says
+  const ready = Promise.all([planReady, boardsRead.ready]).then(() => undefined);
+
+  const intakes = computed<PlanIntake[]>(() => plan.value?.triage ?? []);
+  const boards = computed<PlanBoard[]>(() => planBoards(boardsRead.data.value));
+  const front = useState<string>("plan:front", () => "");
+  const form = useState<PlanForm>("plan:form", () => ({ board: "", type: "", brief: "" }));
+  const dropping = useState("plan:dropping", () => false);
+  const merging = useState("plan:merging", () => false);
+  const motive = useState<{ id: string; note: string } | null>("plan:motive", () => null);
+  const undoing = useState<{ key: string; before: PlanChange }[]>("plan:undo", () => []);
+
+  const index = computed(() => Math.max(0, intakes.value.findIndex((i) => i.key === front.value)));
+  const current = computed<PlanIntake | null>(() => intakes.value[index.value] ?? null);
+  /** The other intakes the plan holds, where the one in front may be merged. */
+  const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).map((t) => t.intake).filter((i) => i.key !== current.value?.key));
+
+  const settle = () => { dropping.value = false; merging.value = false; motive.value = null; };
+  watch([() => current.value?.key, boards], () => { form.value = planForm(current.value ?? undefined, boards.value); settle(); }, { immediate: true });
+  watch(() => form.value.board, (board) => { if (!boards.value.find((b) => b.id === board)?.types.some((t) => t.id === form.value.type)) form.value = planFormOn(form.value, board, boards.value); });
+
+  const move = (by: number) => { const to = intakes.value[Math.min(Math.max(index.value + by, 0), intakes.value.length - 1)]; if (to) front.value = to.key; };
+  const open = (key: string) => { front.value = key; };
+
+  /** `change` sent for the intake in front: the toast tells it and offers to undo it; the one after it comes in front. */
+  async function decide(change: PlanChange, said: string) {
+    const at = current.value;
+    if (!at || busy.value) return false;
+    const next = (intakes.value[index.value + 1] ?? intakes.value[index.value - 1])?.key ?? "";
+    const done = await run(async () => {
+      const changed = await api.change(at.key, change);
+      undoing.value = [...undoing.value, { key: at.key, before: changed.before }];
+      await refresh();
+    });
+    if (!done) return false;
+    front.value = next;
+    toast.add({ title: said, actions: [{ label: label(tk("plan.done.undo")), onClick: () => void undo() }] });
+    return true;
+  }
+
+  const rank = () => decide({ kind: "triaged", triage: "ready", board: form.value.board, type: form.value.type, brief: form.value.brief }, label(tk("plan.done.ranked")));
+  const clarify = () => decide({ kind: "triaged", triage: "unclear" }, label(tk("plan.done.clarified")));
+  const merge = (into: string) => decide({ kind: "merged", into }, label(tk("plan.done.merged"), { into: targets.value.find((i) => i.key === into)?.title ?? into }));
+  async function drop() {
+    if (!motive.value) return false;
+    const found = PLAN_MOTIVES.find((m) => m.id === motive.value!.id);
+    const reason = planReason(found ? label(found.label) : motive.value.id, motive.value.note);
+    return decide({ kind: "dropped", reason }, label(tk("plan.done.dropped"), { reason }));
+  }
+
+  /** The last decision given back: what changed the plan is sent again as it was, and that intake is in front again. */
+  async function undo() {
+    const last = undoing.value.at(-1);
+    if (!last || busy.value) return false;
+    const done = await run(async () => {
+      await api.change(last.key, { ...last.before });   // a copy: what the state holds is reactive
+      undoing.value = undoing.value.slice(0, -1);
+      await refresh();
+    });
+    if (done) { front.value = last.key; toast.add({ title: label(tk("plan.done.undone")) }); }
+    return done;
+  }
+
+  /** An idea noted: a raw intake, put in front. True when the plan took it. */
+  async function capture(idea: { title: string; brief: string }) {
+    return run(async () => { const made = await api.idea(idea); await refresh(); front.value = made.key; });
+  }
+
+  return { ready, error, intakes, current, index, boards, targets, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
+}

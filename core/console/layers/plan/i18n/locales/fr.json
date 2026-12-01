@@ -1,1 +1,106 @@
-{}
+{
+  "plan": {
+    "title": "Planification",
+    "meta": "Ce qui n'est pas encore une carte : on le trie ici, rien n'est créé sur un board tant que vous n'armez pas.",
+    "gatewayDown": "La passerelle ne répond pas : le plan se relira dès qu'elle reviendra.",
+    "tabs": {
+      "label": "Vues de la planification",
+      "triage": "À trier",
+      "road": "Feuille de route"
+    },
+    "commands": {
+      "rank": "Ranger l'entrée (prête)",
+      "clarify": "Mettre l'entrée à préciser",
+      "merge": "Fusionner l'entrée dans une autre",
+      "drop": "Écarter l'entrée",
+      "undo": "Annuler la dernière décision",
+      "next": "Entrée suivante",
+      "previous": "Entrée précédente",
+      "capture": "Noter une idée"
+    },
+    "capture": {
+      "action": "Noter une idée",
+      "title": "Une idée",
+      "titleLabel": "Titre",
+      "titlePlaceholder": "Ce que c'est, en une ligne",
+      "briefLabel": "Brief",
+      "briefPlaceholder": "À quoi ça sert, en quelques mots (facultatif)",
+      "submit": "Noter",
+      "cancel": "Annuler"
+    },
+    "empty": {
+      "firstTitle": "Rien n'arrive encore ici",
+      "firstText": "On trie ici ce qui n'est pas encore une carte : vos idées d'abord. Rien n'est créé sur un board tant que vous n'armez pas.",
+      "doneTitle": "Tout est trié",
+      "doneText": "Les entrées écartées ne reviendront pas ; celles que vous avez rangées vous attendent sur la feuille de route.",
+      "road": "Voir la feuille de route"
+    },
+    "list": {
+      "label": "Entrées à trier",
+      "ideas": "Idées",
+      "ago": "il y a {age}"
+    },
+    "intake": {
+      "idea": "Idée",
+      "by": "notée par {who}",
+      "raw": "brute",
+      "unclear": "à préciser",
+      "ready": "prête"
+    },
+    "decide": {
+      "board": "Board",
+      "type": "Type",
+      "brief": "Brief",
+      "briefPlaceholder": "Ce qu'elle demande",
+      "noBoard": "Aucun board ne peut recevoir une carte pour l'instant.",
+      "hint": "Son board, son type et son brief suffisent pour l'armer.",
+      "rank": "Ranger : prête",
+      "clarify": "À préciser",
+      "merge": "Fusionner",
+      "drop": "Écarter",
+      "busy": "En cours…"
+    },
+    "merge": {
+      "title": "Fusionner dans quelle entrée ?",
+      "none": "Il n'y a pas d'autre entrée où la fusionner.",
+      "submit": "Fusionner",
+      "cancel": "Garder"
+    },
+    "drop": {
+      "title": "Pourquoi l'écarter ?",
+      "done": "Déjà fait",
+      "scope": "Hors périmètre",
+      "duplicate": "Doublon",
+      "other": "Autre",
+      "note": "Précisez (facultatif)",
+      "submit": "Écarter",
+      "cancel": "Garder"
+    },
+    "done": {
+      "ranked": "Rangée prête : elle attend d'être armée.",
+      "clarified": "Mise à préciser.",
+      "merged": "Fusionnée dans « {into} ».",
+      "dropped": "Écartée : {reason}",
+      "captured": "Idée notée.",
+      "undo": "Annuler",
+      "undone": "Décision annulée."
+    },
+    "keys": {
+      "label": "Les touches du tri",
+      "move": "entrée suivante, précédente",
+      "rank": "ranger",
+      "clarify": "à préciser",
+      "merge": "fusionner",
+      "drop": "écarter",
+      "undo": "annuler",
+      "capture": "noter une idée"
+    },
+    "road": {
+      "title": "La feuille de route arrive",
+      "text": "Les horizons, et ce qu'on y range, se dessinent ici dans la prochaine étape."
+    },
+    "nav": {
+      "label": "Planification"
+    }
+  }
+}
