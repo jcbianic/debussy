@@ -1,0 +1,64 @@
+/* What belongs to the Plan brick alone (layers/plan/app/): the page Planification's triage, its list, the intake in front, the form that decides it. */
+
+/* PlanTriageRegion: the list beside the intake in front (stacked on a narrow screen). */
+.plan-triage { min-width: 0; }
+.plan-triage__layout { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+
+/* PlanIntake: a row, its icon, its title, its age, its sorting. */
+.plan-list { display: grid; gap: 2px; min-width: 0; }
+.plan-list__group { display: flex; align-items: center; gap: 8px; margin: 4px 10px 6px; color: var(--sk-ink3); font-size: 12px; font-weight: 600; }
+.plan-list__group span { font-weight: 400; }
+.plan-intake { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.plan-intake:hover { background: var(--sk-sunk); }
+.plan-intake[aria-current="true"] { background: var(--sk-raised); border-color: var(--sk-line2); box-shadow: var(--sk-elevation); }
+.plan-intake__icon { margin-top: 2px; color: var(--sk-ink3); }
+.plan-intake__title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-intake__age { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
+.plan-intake .plan-badge { grid-column: 2 / 4; justify-self: start; }
+
+/* The sorting's badge: a raw intake dashed, one to make precise dashed in the info colour, a ready one plain. */
+.plan-badge { display: inline-flex; align-items: center; padding: 0 8px; border: 1px solid currentColor; border-radius: 99px; font-size: 11.5px; font-weight: 600; line-height: 19px; white-space: nowrap; color: var(--sk-ink3); }
+.plan-badge[data-triage="raw"] { border-style: dashed; }
+.plan-badge[data-triage="unclear"] { border-style: dashed; color: var(--sk-info); }
+.plan-badge[data-triage="ready"] { color: var(--sk-ok); }
+
+/* The intake in front: where it comes from, its title, its brief. */
+.plan-focus { display: grid; gap: 14px; min-width: 0; max-width: 780px; }
+.plan-focus__source { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
+.plan-focus__source b { color: var(--sk-ink); font-weight: 600; white-space: nowrap; }
+.plan-focus__title { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.plan-focus__brief { max-width: 68ch; margin: 0; color: var(--sk-ink2); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-focus__keys { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; color: var(--sk-ink3); font-size: 12px; }
+.plan-focus__keys kbd { padding: 1px 5px; border: 1px solid var(--sk-line2); border-bottom-width: 2px; border-radius: 5px; background: var(--sk-raised); color: var(--sk-ink2); font: 11px/1 var(--sk-font-mono); }
+
+/* PlanDecide, PlanDrop, PlanMerge: one panel under the brief, the form, the motives or the intakes to join. */
+.plan-decide, .plan-drop, .plan-merge { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); }
+.plan-decide__row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.plan-decide__row--brief { align-items: flex-start; }
+.plan-decide__row--brief .composer { flex: 1; min-width: 220px; }
+.plan-decide__label { flex: none; width: 76px; color: var(--sk-ink2); font-size: 13px; }
+.plan-decide__hint, .plan-decide__none { margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
+.plan-decide__foot, .plan-drop__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--sk-line); }
+.plan-decide__spacer { flex: 1; }
+.plan-select { max-width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
+.plan-drop { border-color: color-mix(in oklab, var(--sk-bad) 35%, transparent); background: color-mix(in oklab, var(--sk-bad) 5%, transparent); }
+.plan-drop__title, .plan-merge__title { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.plan-drop__motives { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-motive { padding: 4px 11px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.plan-motive[aria-pressed="true"] { border-color: var(--sk-bad); font-weight: 600; }
+.plan-drop__note { width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line2); border-radius: 9px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
+.plan-merge__list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.plan-merge__none { margin: 0; color: var(--sk-ink3); font-size: 13px; }
+.plan-merge__target { width: 100%; padding: 7px 10px; border: 1px solid var(--sk-line); border-radius: 9px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.plan-merge__target:hover { border-color: var(--sk-line2); }
+
+/* The empty states: a first use, everything sorted, the road still to come. */
+.plan-empty { max-width: 540px; margin: 10vh auto 0; padding: 0 24px; text-align: center; }
+.plan-empty__glyph { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 16px; border-radius: 14px; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 22px; }
+.plan-empty h2 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+.plan-empty p { margin: 0 0 18px; color: var(--sk-ink2); line-height: 1.6; }
+.plan-empty__actions { display: flex; justify-content: center; gap: 8px; }
+
+@media (max-width: 899px) {
+  .plan-triage__layout { grid-template-columns: minmax(0, 1fr); }
+}

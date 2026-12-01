@@ -324,3 +324,15 @@ test("a Director is recognised by isDirectorKey: an actor, a sender or a request
   assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", 'export const f = (l: { actor: string }) => l.actor === "engine";\n'), []);
   assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", 'import { isDirectorKey } from "../../../../app/utils/role.ts";\nexport const f = (l: { actor: string }) => isDirectorKey(l.actor);\n'), []);
 });
+
+test("the board's layer names nothing of the plan's: not its composables, not its components, not its messages", async () => {
+  for (const [path, script, template] of [
+    ["layers/board/app/pages/boards/bad.vue", "const triage = usePlanTriage();", "<AppPage />"],
+    ["layers/board/app/components/board/Bad.vue", "", "<PlanIntake />"],
+    ["layers/board/app/components/board/Bad.vue", "", "<LazyPlanTriageRegion />"],
+    ["layers/board/app/components/board/Bad.vue", "", '<p>{{ $t("plan.title") }}</p>'],
+  ]) {
+    assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/layer-calls"), `${script} ${template}`);
+  }
+  assert.deepEqual(await eslintRules("layers/plan/app/pages/plan/good.vue", vue("const triage = usePlanTriage();", "<AppPage><PlanIntake /><p>{{ triage }}</p></AppPage>")), []);
+});

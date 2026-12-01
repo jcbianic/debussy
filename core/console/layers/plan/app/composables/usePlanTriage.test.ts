@@ -15,7 +15,7 @@ function serve(raw: ReturnType<typeof idea>[]) {
   const view = () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, columns: [], triage: live });
   gateway.on("GET /api/plan", view);
   gateway.on("GET /api/boards", { boards: [board("b1", "Debussy", ["feature", "bug"]), board("b2", "Site", ["page"]), board("b3", "Cassé", ["x"], { problem: "illisible" })], total: 3, pending: [], unloaded: [] });
-  gateway.on("POST /api/plan/changes", (call) => {
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
     const { key, change } = call.body as { key: string; change: { kind: string } };
     const at = live.findIndex((i) => i.key === key);
     live.splice(at, 1);
@@ -101,7 +101,7 @@ test("undo sends the change that undoes the last decision, and each decision tel
 
 test("an idea noted is sent as such, and becomes the one in front", async () => {
   const live = serve([idea(1, "A")]);
-  gateway.on("POST /api/plan/ideas", (call) => { const made = idea(9, (call.body as { title: string }).title); live.unshift(made); return made; });
+  gateway.on("POST /api/plan/ideas", (call: { body?: unknown }) => { const made = idea(9, (call.body as { title: string }).title); live.unshift(made); return made; });
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
   result.move(0);
