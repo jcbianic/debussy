@@ -2103,7 +2103,13 @@ class Cards:
         if activity:
             if whole is None:  # the count is of the whole list, not of its page: every card that matches
                 with self._lock:
-                    whole = found if not (limit or offset) else self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, by=by)
+                    whole = (
+                        found
+                        if not (limit or offset)
+                        else self._store.listed(
+                            board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, by=by
+                        )
+                    )
             outs, measured = self._outs(whole)
             shown.outs, shown.out = {c.id: outs[c.id] for c in found if c.id in outs}, sum(1 for n in outs.values() if n)
             shown.activity = self._activities(found, measured)

@@ -653,6 +653,7 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
         for offset in range(0, whole.total):  # one card a page: the count is the same on each
             page = listed(board, limit=1, offset=offset)
             assert page.out == whole.out and len(page.cards) == 1
+    assert [whole.outs[int(n)] for n in (inside, above, never)] == [1, 2, 1]  # the tiles' counts, on every page
 
 
 def test_a_list_with_nothing_out_counts_zero_and_marks_none(board, repo):
