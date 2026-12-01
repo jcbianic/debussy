@@ -42,3 +42,16 @@ def test_every_other_cut_is_refused(cut: Cut):
     with pytest.raises(DomainError) as e:
         wire(open_ledger(":memory:")).read(cut)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "CUT")
+
+
+def test_placing_an_intake_changes_its_horizon_and_its_place_and_nothing_else_of_it_nor_of_any_card(world):
+    a = world.plans.create(NewIdea(title="A"), DIRECTOR).key
+    world.plans.set(a, Change.triaged("ready", board="self", type="feature", brief="b"), DIRECTOR)
+    cards_before = world.ledger.db.execute("SELECT * FROM cards").fetchall()
+    before = world.plans.read(Cut()).columns[3].tiles[0].intake
+    undo = world.plans.set(a, Change.placed("next"), DIRECTOR).before
+    after = next(t.intake for c in world.plans.read(Cut()).columns if c.key == "next" for t in c.tiles)
+    assert after.model_dump() == before.model_dump() | {"horizon": "next"}
+    assert world.ledger.db.execute("SELECT * FROM cards").fetchall() == cards_before
+    world.plans.set(a, undo, DIRECTOR)
+    assert world.plans.read(Cut()).columns[3].tiles[0].intake == before

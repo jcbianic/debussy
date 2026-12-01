@@ -2,6 +2,8 @@
 
 GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows, all): its columns, and the intakes still raw. Cheap: the
                                    ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit
+GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
+POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
 POST /plan/changes                 one decision on an intake (`key`, `change`): answers `Changed`, whose `before` undoes it; 422 for a refusal, 404 for an unknown intake"""
 
@@ -13,7 +15,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.plan import Change, Changed, Cut, IntakeView, NewIdea, PlanView
+from debussy.plan import Change, Changed, Cut, IntakeView, NewIdea, PlanIssues, PlanView, TakeIssue
 from debussy_gateway.director import Who
 
 
@@ -28,6 +30,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("", response_model=PlanView)
     def get_plan(columns: str = "horizon", rows: str = "none", scope: str = "all") -> PlanView:
         return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope))
+
+    @r.get("/issues", response_model=PlanIssues)
+    def get_issues(fresh: bool = False) -> PlanIssues:
+        return bricks().plans.issues(fresh)
+
+    @r.post("/issues", response_model=IntakeView, status_code=201)
+    def take_issue(body: TakeIssue, who: Who) -> IntakeView:
+        return bricks().plans.take(body, who)
 
     @r.post("/ideas", response_model=IntakeView, status_code=201)
     def create_idea(body: NewIdea, who: Who) -> IntakeView:

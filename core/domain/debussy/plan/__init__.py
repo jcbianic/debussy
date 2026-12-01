@@ -23,17 +23,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from debussy.board import Boards
+from debussy.card import Cards
 from debussy.kernel.sqlite import Ledger
 from debussy.plan.cut import Cut
 from debussy.plan.model import Change, intake_key
 from debussy.plan.service import Plan
 from debussy.plan.store import SCHEMA_V1
-from debussy.plan.views import Changed, IntakeView, NewIdea, PlanView
+from debussy.plan.views import Changed, IntakeView, NewIdea, PlanIssue, PlanIssues, PlanView, TakeIssue
 
 
-def wire(ledger: Ledger, *, file: Path | None = None) -> Plan:
-    """The brick on the ledger, and on the plan's file when the instance has one."""
-    return Plan(ledger, file=file)
+def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None) -> Plan:
+    """The brick on the ledger, on the plan's file when the instance has one, and on the boards' groups and their cards (Board and Card,
+    below) for the issues it offers to triage."""
+    return Plan(ledger, file=file, boards=boards, cards=cards)
 
 
-__all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanView", "intake_key", "wire"]
+__all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanIssue", "PlanIssues", "PlanView", "TakeIssue", "intake_key", "wire"]

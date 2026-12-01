@@ -106,7 +106,7 @@ class Debussy:
     def sweep(
         self,
     ) -> dict[
-        str, session.Swept | int | board.Synced | board.Opened | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime]
+        str, session.Swept | int | None | board.Synced | board.Opened | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime]
     ]:
         """The engine's pass over every brick, in order. Idempotent. Each agent brick gives Session, at the wiring, what its sessions are told at each launch
         (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told).
@@ -125,6 +125,7 @@ class Debussy:
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
             "assignments": step("assignments", self.assignments.report),
             "boards": step("boards", self.boards.sync),
+            "plan": step("plan", self.plans.sync),
             "cards": step("cards", self.cards.sweep),
             "routines": step("routines", self.boards.sweep),
             "host": step("host", self.host.sample),
@@ -351,7 +352,9 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         terms_for=queue_terms(cards, boards),
         named_for=queue_named(sessions, assignments, cards),
     )  # the root reads the machine, the boards and the agents for it
-    plans = plan.wire(ledger)  # above Board and Card, beside the instance's module
+    plans = plan.wire(
+        ledger, file=s.instance.folder / "plans" / "plan.toml" if s.instance else None, boards=boards, cards=cards
+    )  # above Board and Card, beside the instance's module; its file is read where the boards' folder is
     return Debussy(
         sessions=sessions,
         assignments=assignments,

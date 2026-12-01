@@ -46,3 +46,23 @@ def test_drop_needs_a_reason_and_merge_is_refused_into_itself_or_a_dropped_idea(
 def test_a_session_signs_what_it_types_in(world, cli):
     idea(cli)
     assert json.loads(cli("plan", "show", "--json").output)["triage"][0]["created_by"] == "director"
+
+
+def test_issues_are_listed_taken_and_an_intake_is_placed_in_a_horizon(world, cli):
+    from debussy.board import GroupIssues
+    from debussy.git import Issue
+
+    world.define("p", '[board]\nname = "Produit"\n\n[[types]]\nid = "idea"\n\n[[states]]\nid = "framing"\n')
+    world.boards.group("p", GroupIssues(id="backlog"))
+    world.on_github["acme/produit"] = [Issue(12, "Le tableau", "https://x/12")]
+    assert cli("plan", "issues").output.splitlines() == ["issues (1)", "  acme/produit#12  p/backlog  Le tableau"]
+    assert world.fresh_asked == []
+    cli("plan", "issues", "--fresh")
+    assert world.fresh_asked == ["acme/produit"]
+    taken = cli("plan", "take", "--board", "p", "--group", "backlog", "--number", "12")
+    assert taken.exit_code == 0 and taken.output.strip() == "issue 1 « Le tableau »"
+    assert cli("plan", "issues").output.splitlines() == ["issues (0)"]
+    assert cli("plan", "place", "--id", "1", "--horizon", "next").output.strip() == "1 placed in next"
+    assert cli("plan", "place", "--id", "1", "--horizon", "never").exit_code == 2
+    world.github_down = "gh auth login"
+    assert "gh auth login" in cli("plan", "issues").output
