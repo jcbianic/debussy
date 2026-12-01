@@ -1241,7 +1241,20 @@
       "cards": "{n} card | {n} cards",
       "reading": "Reading the delivered…",
       "cardNo": "#{n}",
-      "list": "Cards of “{name}”"
+      "list": "Cards of “{name}”",
+      "network": {
+        "label": "Network of delivered cards",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "Fit all",
+        "parent": "{n} mother-daughter link | {n} mother-daughter links",
+        "origin": "{n} origin thread | {n} origin threads"
+      },
+      "shape": {
+        "label": "Shape",
+        "network": "Network",
+        "islands": "Islands"
+      }
     }
   }
 }

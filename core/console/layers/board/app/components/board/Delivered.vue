@@ -2,8 +2,9 @@
 // The frame of a board's Delivered tab (ADR 0111): what it is waiting for, why it has nothing, or its clusters. The brick said which cards are
 // delivered and in which order; this draws them. Presenter.
 
-const props = defineProps<{ delivered: BoardDelivered | null; failure: string; filtered: boolean }>();
-defineEmits<{ clear: [] }>();
+const props = defineProps<{ delivered: BoardDelivered | null; failure: string; filtered: boolean; shape: DeliveredShape }>();
+defineEmits<{ clear: []; shape: [DeliveredShape] }>();
+const SHAPES = ["network", "islands"] as const;
 const tongue = useTongue();
 const tiles = computed(() => (props.delivered ? deliveredTiles(props.delivered, tongue.value) : []));
 </script>
@@ -15,5 +16,11 @@ const tiles = computed(() => (props.delivered ? deliveredTiles(props.delivered, 
     {{ filtered ? $t('board.delivered.emptyFilter') : $t('board.delivered.empty') }}
     <button v-if="filtered" type="button" class="board-recruits__link" data-test="board-delivered-clear" @click="$emit('clear')">{{ $t('board.delivered.clear') }}</button>
   </BaseEmpty>
-  <BoardDeliveredIslands v-else :tiles="tiles" />
+  <template v-else>
+    <div class="delivered-shapes" role="group" :aria-label="$t('board.delivered.shape.label')" data-test="delivered-shapes">
+      <button v-for="s in SHAPES" :key="s" type="button" class="delivered-shapes__choice" :aria-pressed="shape === s" data-test="delivered-shape" @click="$emit('shape', s)">{{ $t(`board.delivered.shape.${s}`) }}</button>
+    </div>
+    <BoardDeliveredNetwork v-if="shape === 'network'" :delivered="delivered" />
+    <BoardDeliveredIslands v-else :tiles="tiles" />
+  </template>
 </template>

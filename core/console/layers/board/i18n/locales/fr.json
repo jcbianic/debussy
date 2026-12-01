@@ -1241,7 +1241,20 @@
       "cards": "{n} carte | {n} cartes",
       "reading": "Lecture du livré…",
       "cardNo": "n° {n}",
-      "list": "Cartes de « {name} »"
+      "list": "Cartes de « {name} »",
+      "network": {
+        "label": "Réseau des cartes livrées",
+        "zoomIn": "Zoomer",
+        "zoomOut": "Dézoomer",
+        "fit": "Tout voir",
+        "parent": "{n} lien mère-fille | {n} liens mère-fille",
+        "origin": "{n} fil d'origine | {n} fils d'origine"
+      },
+      "shape": {
+        "label": "Forme",
+        "network": "Réseau",
+        "islands": "Îlots"
+      }
     }
   }
 }

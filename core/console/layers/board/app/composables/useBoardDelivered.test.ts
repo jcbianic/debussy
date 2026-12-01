@@ -57,3 +57,15 @@ test("a board that cannot be read says why and keeps nothing", async () => {
   assert.ok(result.failure.value);
   await unmount();
 });
+
+test("the agent the board is narrowed to goes with the read, and a new agent is read again", async () => {
+  gateway.on("GET /api/cards/board/flux/delivered", DELIVERED);
+  const agent = shallowRef("");
+  const { unmount } = await mountComposable(() => useBoardDelivered(shallowRef("flux"), shallowRef(""), () => true, agent));
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/flux/delivered").at(-1)?.query, {});   // no agent, no parameter
+  agent.value = "vivaldi";
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/flux/delivered").at(-1)?.query, { agent: "vivaldi" });
+  await unmount();
+});

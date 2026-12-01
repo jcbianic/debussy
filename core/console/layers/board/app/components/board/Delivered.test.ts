@@ -7,7 +7,7 @@ import Delivered from "./Delivered.vue";
 const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "" });
 const full = (): BoardDelivered => ({ board: "flux", board_name: "Flux", total: 3, themes: [{ theme: "Quota", cards: 2 }, { theme: "", cards: 1 }], cards: [card(3, ""), card(2, "Quota"), card(1, "Quota")], parents: [] });
 const empty = (): BoardDelivered => ({ board: "flux", board_name: "Flux", total: 0, themes: [], cards: [], parents: [] });
-const props = (more = {}) => ({ delivered: full(), failure: "", filtered: false, ...more });
+const props = (more = {}) => ({ delivered: full(), failure: "", filtered: false, shape: "islands", ...more });
 
 test("a board with no card delivered says so", async () => {
   const { find } = await mount(Delivered, props({ delivered: empty() }));
@@ -34,4 +34,27 @@ test("what is not read yet says it reads, and a failure says why in place of the
   await set({ failure: "introuvable" });
   assert.equal(find("[data-test=board-delivered-failure]")!.textContent!.trim(), "introuvable");
   assert.equal(find("[data-test=board-delivered-reading]"), null);
+});
+
+test("the network is drawn when the shape is the network, the islands when it is the islands", async () => {
+  const net = await mount(Delivered, props({ shape: "network" }));
+  assert.ok(net.find("[data-test=board-delivered-network]"));
+  assert.equal(net.find("[data-test=board-delivered-islands]"), null);
+  const isl = await mount(Delivered, props({ shape: "islands" }));
+  assert.ok(isl.find("[data-test=board-delivered-islands]"));
+  assert.equal(isl.find("[data-test=board-delivered-network]"), null);
+});
+
+test("a switch says which shape is drawn and asks for the other", async () => {
+  const { find, findAll, emitted } = await mount(Delivered, props({ shape: "network" }));
+  const buttons = findAll("[data-test=delivered-shape]") as HTMLElement[];
+  assert.deepEqual(buttons.map((b) => b.getAttribute("aria-pressed")), ["true", "false"]);
+  buttons[1]!.click();
+  assert.deepEqual(emitted.shape, [["islands"]]);
+  assert.ok(find("[data-test=delivered-shapes]"));
+});
+
+test("with nothing delivered there is no switch", async () => {
+  const { find } = await mount(Delivered, props({ delivered: empty(), shape: "network" }));
+  assert.equal(find("[data-test=delivered-shapes]"), null);
 });

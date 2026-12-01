@@ -35,7 +35,12 @@ watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, 
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
 const b = useBoard(id, search, agent);
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
-const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem);
+const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem, agent);
+// The shape of the delivered (`?shape=`): the network, or the islands on a narrow screen unless the URL says otherwise.
+const narrow = ref(false);
+onMounted(() => { narrow.value = window.matchMedia(`(max-width: ${DELIVERED_NARROW - 1}px)`).matches; });
+const shape = computed(() => deliveredShape(route.query, narrow.value));
+const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, narrow.value) } });
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
@@ -171,7 +176,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
-    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.delivered.value" :failure="delivered.failure.value" :filtered="!!search.trim()" @clear="search = ''" />
+    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.delivered.value" :failure="delivered.failure.value" :filtered="!!search.trim() || !!agent" :shape="shape" @shape="chooseShape" @clear="search = ''; agent = ''" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">

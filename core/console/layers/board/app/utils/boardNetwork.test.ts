@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layout, type NetworkCard } from "./boardNetwork.ts";
+import { layoutNetwork, type NetworkCard } from "./boardNetwork.ts";
 
 const card = (id: number, theme: string, more: Partial<NetworkCard> = {}): NetworkCard => ({ id, theme, parent: 0, asked_from: "", ...more });
 const themes = (names: string[]) => names.map((theme) => ({ theme }));
@@ -9,19 +9,19 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 
 test("the same input gives the same positions", () => {
   const cards = many(30);
-  const a = layout(cards, [], themes(["A", "B", "C"]), { seed: 7 });
-  const b = layout(cards, [], themes(["A", "B", "C"]), { seed: 7 });
+  const a = layoutNetwork(cards, [], themes(["A", "B", "C"]), { seed: 7 });
+  const b = layoutNetwork(cards, [], themes(["A", "B", "C"]), { seed: 7 });
   assert.deepEqual(a.nodes, b.nodes);
   assert.deepEqual(a.hulls, b.hulls);
 });
 
 test("no node overlaps another", () => {
-  const { nodes, radius } = layout(many(60), [], themes(["A", "B", "C"]), { seed: 1 });
+  const { nodes, radius } = layoutNetwork(many(60), [], themes(["A", "B", "C"]), { seed: 1 });
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) assert.ok(dist(nodes[i]!, nodes[j]!) >= radius * 2 - 0.5, `${nodes[i]!.id} / ${nodes[j]!.id}`);
 });
 
 test("each node is nearer the anchor of its theme than any other", () => {
-  const { nodes, anchors } = layout(many(45), [], themes(["A", "B", "C"]), { seed: 1 });
+  const { nodes, anchors } = layoutNetwork(many(45), [], themes(["A", "B", "C"]), { seed: 1 });
   for (const n of nodes) {
     const own = dist(n, anchors[n.theme]!);
     for (const [t, a] of Object.entries(anchors)) if (t !== n.theme) assert.ok(own < dist(n, a), `card ${n.id} of ${n.theme} nearer ${t}`);
@@ -30,13 +30,13 @@ test("each node is nearer the anchor of its theme than any other", () => {
 
 test("one link per parent present, one per card:<n> origin present, no other", () => {
   const cards = [card(1, "A"), card(2, "A", { parent: 1 }), card(3, "B", { parent: 1 }), card(4, "B", { asked_from: "card:2" }), card(5, "B", { asked_from: "card:99" }), card(6, "B", { asked_from: "session:x" })];
-  const { links } = layout(cards, [], themes(["A", "B"]), { seed: 1 });
+  const { links } = layoutNetwork(cards, [], themes(["A", "B"]), { seed: 1 });
   assert.deepEqual(links.map((l) => [l.kind, l.from, l.to]).sort(), [["origin", 2, 4], ["parent", 1, 2], ["parent", 1, 3]]);
 });
 
 test("a mother not in the delivered becomes a ghost, a delivered mother does not", () => {
   const cards = [card(1, "A"), card(2, "A", { parent: 1 }), card(3, "A", { parent: 9 })];
-  const { ghosts, links, nodes } = layout(cards, [{ id: 9 }], themes(["A"]), { seed: 1 });
+  const { ghosts, links, nodes } = layoutNetwork(cards, [{ id: 9 }], themes(["A"]), { seed: 1 });
   assert.deepEqual(ghosts.map((g) => g.id), [9]);
   assert.deepEqual(links.map((l) => [l.kind, l.from, l.to]).sort(), [["parent", 1, 2], ["parent", 9, 3]]);
   assert.equal(nodes.length, 3);
@@ -44,18 +44,18 @@ test("a mother not in the delivered becomes a ghost, a delivered mother does not
 
 test("a ghost mother of several daughters is drawn once; a parent unknown to both is no link", () => {
   const cards = [card(2, "A", { parent: 9 }), card(3, "A", { parent: 9 }), card(4, "A", { parent: 77 })];
-  const { ghosts, links } = layout(cards, [{ id: 9 }], themes(["A"]), { seed: 1 });
+  const { ghosts, links } = layoutNetwork(cards, [{ id: 9 }], themes(["A"]), { seed: 1 });
   assert.equal(ghosts.length, 1);
   assert.equal(links.length, 2);
 });
 
 test("a lone card sits at the centre", () => {
-  const { nodes, width, height } = layout([card(1, "A")], [], themes(["A"]), { seed: 1 });
+  const { nodes, width, height } = layoutNetwork([card(1, "A")], [], themes(["A"]), { seed: 1 });
   assert.deepEqual([nodes[0]!.x, nodes[0]!.y], [width / 2, height / 2]);
 });
 
 test("a hull per theme, listing its count, around its nodes", () => {
-  const { hulls, nodes } = layout(many(30), [], themes(["A", "B", "C"]), { seed: 1 });
+  const { hulls, nodes } = layoutNetwork(many(30), [], themes(["A", "B", "C"]), { seed: 1 });
   assert.deepEqual(hulls.map((h) => [h.theme, h.count]), [["A", 10], ["B", 10], ["C", 10]]);
   for (const h of hulls) {
     assert.ok(h.points.length >= 3);
@@ -66,6 +66,6 @@ test("a hull per theme, listing its count, around its nodes", () => {
 });
 
 test("no card, no drawing", () => {
-  const out = layout([], [], [], { seed: 1 });
+  const out = layoutNetwork([], [], [], { seed: 1 });
   assert.deepEqual([out.nodes, out.links, out.hulls, out.ghosts], [[], [], [], []]);
 });

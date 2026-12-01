@@ -36,7 +36,7 @@ function random(seed: number): () => number {   // mulberry32
 }
 
 /** The convex hull of some points (Andrew's monotone chain), counter-clockwise. */
-export function hull(points: Point[]): Point[] {
+function hull(points: Point[]): Point[] {
   const p = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
   if (p.length < 3) return p;
   const cross = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
@@ -57,7 +57,7 @@ const originOf = (asked: string): number => {
   return m ? Number(m[1]) : 0;
 };
 
-export function layout(cards: NetworkCard[], parents: NetworkParent[], themes: NetworkTheme[], { seed = 1 }: { seed?: number } = {}): Network {
+export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], themes: NetworkTheme[], { seed = 1 }: { seed?: number } = {}): Network {
   const rnd = random(seed);
   const cx = WIDTH / 2, cy = HEIGHT / 2;
   const names = themes.map((t) => t.theme).filter((t) => cards.some((c) => c.theme === t));
