@@ -25,6 +25,8 @@ POST   /boards/{id}/recruits/{agent}/conversations   {text, conversation?, new?}
                                      its conversations about it (read-only, declared; 404 CONVERSATION; 409 NOT_RECRUIT for an agent that is
                                      none of the team)
 GET    /boards/{id}/recruits/{agent}/conversations   its conversations about the board, newest first, and `read_only` (declared | real)
+PUT    /boards/{id}/hidden          the board hidden from the sidebar of the Director signed in, theirs alone (card 287); 204, 409 NO_LOGIN with no login
+DELETE /boards/{id}/hidden          the board shown again in it; 204. `GET /boards` says `hidden` for whoever reads it
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
 GET    /boards/{id}/recruits/{agent}/work   what the agent does on the board (card 171): the cards it serves, its sessions there not archived
                                      (the work first, the conversations last) and those it holds elsewhere; the ledger alone, empty for an agent with no work
@@ -70,7 +72,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
 
 from debussy.board import (
@@ -148,8 +150,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/boards", tags=["boards"])
 
     @r.get("", response_model=BoardListing)
-    def list_boards(q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
-        return bricks().boards.list(query=q, limit=limit, offset=offset)
+    def list_boards(who: Who, q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
+        return bricks().boards.list(query=q, limit=limit, offset=offset, caller=who)
 
     @r.post("", response_model=BoardCreated, status_code=201)
     def create_board(body: NewBoard, who: Who) -> BoardCreated:
@@ -266,6 +268,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/test", response_model=list[TestStepView])
     def get_test_steps(id: str) -> list[TestStepView]:
         return bricks().boards.test_steps(id)
+
+    @r.put("/{id}/hidden", status_code=204, response_class=Response)
+    def hide_board(id: str, who: Who) -> None:
+        bricks().boards.hide(id, True, who)
+
+    @r.delete("/{id}/hidden", status_code=204, response_class=Response)
+    def show_board(id: str, who: Who) -> None:
+        bricks().boards.hide(id, False, who)
 
     @r.put("/{id}/pause", response_model=PauseView)
     def set_pause(id: str, body: SetPause, who: Who) -> PauseView:
