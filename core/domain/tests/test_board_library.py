@@ -92,6 +92,7 @@ CRITIC = 'instructions = "Tu critiques."\n[persona]\nname = "Reviewer"\n'
 TEAM = FLOW.replace('name = "Flux"', 'name = "Équipe"\nrecruits = ["developer"]').replace(
     'handler = "archivist"', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
 )
+PLACED = TEAM.replace('id = "todo"', 'id = "todo"\nrecruits = ["developer"]').replace('name = "Équipe"', 'name = "Placée"')
 FOREIGN = FLOW.replace('name = "Flux"', 'name = "Ailleurs"\nrecruits = ["nv44jn"]')
 SLOTTED = (
     FLOW.replace('name = "Flux"', 'name = "Produit"')
@@ -135,6 +136,7 @@ def remote(tmp_path):
         ("fantome", GHOST),
         ("casse", BROKEN),
         ("equipe", TEAM),
+        ("placee", PLACED),
         ("ailleurs", FOREIGN),
         ("produit", SLOTTED),
         ("serveurs", SERVING),
@@ -189,7 +191,7 @@ def refusal(fn):
 
 def test_a_source_offers_its_boards_by_word_to_pull(lab):
     offered = lab.boards.offered()
-    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "produit", "serveurs"]
+    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "placee", "produit", "serveurs"]
     assert [(o.source, o.state, o.board, o.update) for o in offered if o.word == "flux"] == [("acme/boards", "to_pull", "", "")]
 
 
@@ -281,6 +283,13 @@ def written(lab) -> dict[str, bytes]:
         if p.is_file()
     }
     return {**found, "library.toml": (root / "library.toml").read_bytes()}
+
+
+def test_the_library_tree_pulls_a_state_recruit(lab):
+    p = lab.boards.preview("placee", "acme/boards")
+    developer = next(n for n in p.dependencies if n.word == "developer")
+    assert developer.answer == "à tirer"
+    assert developer.needed_by == ["states[0].recruits", "board.recruits"]
 
 
 def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills_and_its_avatar(lab):
