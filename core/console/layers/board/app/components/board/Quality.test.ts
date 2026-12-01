@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import Quality from "./Quality.vue";
 
 const point = (card: number, source: number) => ({ card, at: "2026-11-0" + card, commit: "c" + card, values: { "lines.source": source, "debts.lists": 90 } });
-const trend = { board: "flux", points: [point(1, 1000), point(2, 1100)], hot: [{ path: "card/service.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: 412, usual: [], range_min: 8 };
+const trend = { board: "flux", points: [point(1, 1000), point(2, 1100)], hot: [{ path: "card/service.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: 412, usual: [] };
 
 test("each series says its last value and its gap and draws a line with a point per card; the hot spots and the median time follow", async () => {
   const { findAll, find } = await mount(Quality, { trend });

@@ -101,7 +101,7 @@ export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
     if (!u.range || !u.points.length) return [];
     const unit = u.name === "coverage" ? "%" : "";
     const n = (v: number) => worded(unit, v, tongue);
-    const { low, high, n: seen } = u.range;
+    const { low, high, n: seen, need } = u.range;
     const enough = low !== null || high !== null;
     const words = usualBounds({ low, high }, (v, bare) => (bare ? grouped(v, tongue) : n(v)), tongue);
     return [chart({
@@ -111,7 +111,7 @@ export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
       suite: u.suite === "fast" ? t("board.quality.suiteFast") : u.suite === "full" ? t("board.quality.suiteFull") : "",
       points: u.points,
       band: enough ? { low, high } : null,
-      note: enough ? "" : usualInsufficient(seen, trend.range_min, tongue),
+      note: enough ? "" : usualInsufficient(seen, need, tongue),
       range: !enough ? "" : usualRangeWords(words, seen, tongue),
     }, tongue)];
   });

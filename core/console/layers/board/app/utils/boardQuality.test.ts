@@ -6,12 +6,12 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const point = (card: number, values: Record<string, number>) => ({ card, at: "2026-11-1" + card, commit: "abc" + card, values });
-const trend = (over: Partial<BoardQuality> = {}): BoardQuality => ({ board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null, usual: [], range_min: 8, ...over });
+const trend = (over: Partial<BoardQuality> = {}): BoardQuality => ({ board: "flux", points: [], hot: [], hot_share: 0, time_median_s: null, usual: [], ...over });
 
 const bare = (u: Pick<Schemas["UsualView"], "name" | "side" | "low" | "high">): Schemas["UsualView"] => ({ suite: "", range: null, points: [], ...u });
 const tracked = (more: Partial<Schemas["UsualView"]> = {}): Schemas["UsualView"] => ({ name: "coverage", side: "low", low: null, high: null, suite: "fast", range: null, points: [], ...more });
 const upoint = (card: number, value: number, counted = true) => ({ card, at: `2026-11-${10 + card}T10:00:00Z`, value, counted });
-const rng = (low: number | null, high: number | null, n: number) => ({ low, high, n });
+const rng = (low: number | null, high: number | null, n: number, need = 8) => ({ low, high, n, need });
 const heights = (c: { min: number; max: number }, v: number) => (v - c.min) / (c.max - c.min);
 
 test("a board with no measure draws no chart", () => {
@@ -57,6 +57,11 @@ test("with fewer than eight values there is no band, and the note says how many 
   assert.equal(fr!.band, null);
   assert.equal(fr!.note, "histoire insuffisante (5/8)");
   assert.equal(boardQualityCharts(t, tongueOf("en"))[0]!.note, "insufficient history (5/8)");
+});
+
+test("the number of values a range needs is read from the range itself, not copied", () => {
+  const t = trend({ usual: [tracked({ range: rng(null, null, 5, 10), points: [upoint(1, 80), upoint(2, 84)] })] });
+  assert.equal(boardQualityCharts(t, FR_TONGUE)[0]!.note, "histoire insuffisante (5/10)");
 });
 
 test("a point that does not count is hollow and says so; a figure without trend (the cost) draws nothing", () => {
