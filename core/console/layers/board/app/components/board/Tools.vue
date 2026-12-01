@@ -32,7 +32,7 @@ const tabs = computed(() => boardTabs(tongue.value));
         <span>{{ t('board.tools.agentCards', { name: agent.agent_name }) }} · <span class="num">{{ agent.cards }}</span></span>
         <button type="button" class="board-tools__agent-clear" :aria-label="t('board.tools.clearAgent', { name: agent.agent_name })" :title="t('board.tools.clear')" data-test="board-agent-clear" @click="$emit('clear')"><UIcon name="i-lucide-x" class="icon-s" /></button>
       </span>
-      <BaseSearch v-if="!problem && tab === 'cards'" v-model="search" :label="t('board.tools.search')" :placeholder="t('board.tools.placeholder')" data-test="board-search" />
+      <BaseSearch v-if="!problem && tab !== 'journal'" v-model="search" :label="t('board.tools.search')" :placeholder="t('board.tools.placeholder')" data-test="board-search" />
       <UButton v-if="!problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :aria-label="dense ? t('board.tools.unfold') : t('board.tools.fold')" :title="dense ? t('board.tools.unfold') : t('board.tools.fold')" color="neutral" variant="outline" data-test="board-dense" @click="$emit('fold')" />
       <BaseSegmented :model-value="tab" :options="tabs" :label="t('board.tools.tab')" data-test="board-tab" @update:model-value="$emit('tab', $event)" />
     </div>

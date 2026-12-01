@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Two views, chosen in its header and kept in the URL: its
+// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Three views, chosen in its header and kept in the URL: its
 // cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL) and a filter to the cards of one agent (the number of a recruit in the rail, `?agent=`, a chip in the tools), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
-// to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
+// to a line; or what it delivered (`?view=delivered`, ADR 0111), a tile per theme, read only while that tab is shown; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
 // Steward first (its crowned face, name and state, a post's board having none; `s`), then five faces with their state and « +N » that opens the whole team
 // (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of a column that asks for it (`drain = true`), the time it would take to empty (`useBoardDrains`, read once). In the head of each watched state of the columns its watch mark
 // (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
@@ -34,6 +34,8 @@ const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), 
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
 const b = useBoard(id, search, agent);
+// What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
+const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
@@ -131,7 +133,7 @@ useCommands(() => boardActs({
   step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined,
   remove: data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined,
 }));
-if (import.meta.server) await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready]);
+if (import.meta.server) await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready, delivered.settled]);
 useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
 useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its crumb says its name
 </script>
@@ -171,6 +173,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
+    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.delivered.value" :failure="delivered.failure.value" :filtered="!!search.trim()" @clear="search = ''" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">

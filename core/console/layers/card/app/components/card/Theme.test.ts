@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Theme from "./Theme.vue";
 
-const base = { theme: "La conversation", busy: false, failure: "" };
+const base = { theme: "La conversation", busy: false, failure: "", suggestions: [] as string[] };
 const field = (m: Awaited<ReturnType<typeof mount>>) => m.find("[data-test=card-theme-field]") as HTMLInputElement;
 const type = async (m: Awaited<ReturnType<typeof mount>>, text: string) => { field(m).value = text; field(m).dispatchEvent(new Event("input")); await m.set({}); };
 
@@ -43,5 +43,16 @@ test("a refusal says its why, and a theme read again replaces the draft", async 
   await type(m, "brouillon");
   await m.set({ theme: "Le quota" });
   assert.equal(field(m).value, "Le quota");
+  m.unmount();
+});
+
+test("the board's themes are offered to the field, by name, and none when there are none", async () => {
+  const m = await mount(Theme, { ...base, suggestions: ["La conversation", "Le quota"] });
+  const list = m.find("[data-test=card-theme-suggestions]") as HTMLDataListElement;
+  assert.deepEqual([...list.options].map((o) => o.value), ["La conversation", "Le quota"]);
+  assert.equal(field(m).getAttribute("list"), list.id);
+  await m.set({ suggestions: [] });
+  assert.equal(m.find("[data-test=card-theme-suggestions]"), null);
+  assert.equal(field(m).getAttribute("list"), null);
   m.unmount();
 });

@@ -25,6 +25,13 @@ test("what is asked comes out: a capacity, a pause, a preset, a view, folding th
   assert.deepEqual([emitted.set, emitted.pause, emitted.apply, emitted.fold, emitted.tab], [[[4]], [[true]], [["cadrage"]], [[]], [["journal"]]]);
 });
 
+test("the delivered keeps the search, which narrows its clusters, but has no folding and no agent chip", async () => {
+  const { find } = await mount(Tools, props({ tab: "delivered", agent: { agent: "farrenc", agent_name: "Farrenc", has_face: false, cards: 3 } }));
+  assert.ok(find("[data-test=board-search]"));
+  assert.equal(find("[data-test=board-dense]"), null);
+  assert.equal(find("[data-test=board-agent-chip]"), null);
+});
+
 test("the journal has no search and no folding, only the views", async () => {
   const { find } = await mount(Tools, props({ tab: "journal" }));
   assert.equal(find("[data-test=board-search]"), null);
