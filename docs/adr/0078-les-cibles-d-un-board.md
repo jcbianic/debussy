@@ -71,6 +71,15 @@ chacune, 36 000 entrées lues, deux fenêtres), en mémoire : 0,65 s par lecture
 `_awaits`, quadratique, reste tel quel ; il serait rendu linéaire si le volume réel le faisait dépasser. Sur le board Debussy réel
 (106 cartes, 92 lignes au plus par journal), le coût est négligeable.
 
+**D12. Une cible peut être apprise** (carte 261). Un chiffre suivi (`usual`, amendement de la carte 260) sans cible fixée à la main a une
+**plage habituelle** : la médiane de ses 30 dernières valeurs, à plus ou moins 3 × 1,4826 × la MAD (Hampel), si l'histoire en compte au
+moins 8 ; sous 8, il n'y a pas de plage, seulement « histoire insuffisante (n/8) ». Le calcul est pur et vit dans Cycle
+(`Targets.learn`, qui rend une `UsualRange(low, high, n)` par chiffre) ; Card choisit l'histoire (ADR 0072, amendement de la carte 261) et
+fige la plage dans la mesure. **Une cible fixe l'emporte** : un chiffre qui en a une n'est pas appris ; sa bande est sa cible. **D5 ne vaut
+que pour une cible fixe** : une plage ne déclenche aucun signalement pendant que la carte vit. **D10 ne change pas** : rien n'est refusé, retenu ni déplacé.
+La forme de `Gap` qui lira un jour une plage (chiffre, état, valeur, bas, haut, n, côté) est fixée ici et son code vient avec la carte 4 de
+la carte 256 ; `gaps` ne reçoit aucune plage, ce qui garde le pass muet.
+
 *Amendement du 2026-11-25* (carte 175, le vidage d'une colonne). La règle « sans lire de session » (4) tient pour les séjours, mais plus pour le
 vidage d'une colonne qui déclare `drain` : son temps est le travail des sessions (`Split.active` = travail + jobs, sans le temps système),
 qui ne se lit que dans les runs. Sur un board qui a une telle colonne, `stays` lit donc, verrou relâché (`_work` : les arbres de sessions et
@@ -86,7 +95,7 @@ mesure, ADR 0072). Chaque entrée déclare son côté, requis (`side` = `high`, 
 prennent pas de cible : la leur reste par type ou par état, pour qu'une borne ne se fixe que d'une façon. Cycle range la déclaration
 (`Targets.usual`, `Usual`) sans connaître le vocabulaire ; la grammaire du board la valide. D5 et D10 ne changent pas : `usual` seul ne rend
 pas `Targets` vrai, le pass n'en lit rien et le Board Steward n'en reçoit aucun message. La plage habituelle et la règle qui y lit un écart
-viennent avec la carte 261 (amendement de l'ADR 0072, D9).
+viennent avec la carte 261 (D12 ci-dessus ; amendement de l'ADR 0072, D9).
 
 ## La forme
 
