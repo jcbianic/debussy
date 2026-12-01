@@ -5,9 +5,9 @@ import type { BoardFlow } from "./boards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, needs: [], types: ["work"], ...more });
+const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, entry: [], types: ["work"], ...more });
 const flow: BoardFlow = {
-  states: [st("a", 0, { start: true, anywhere: true }), st("b", 1, { needs: ["un artefact « X »"] }), st("c", 1, { types: [], end: "failure" }), st("d", 2)],
+  states: [st("a", 0, { start: true, anywhere: true }), st("b", 1, { entry: [{ kind: "artifact" as const, label: "X", hand: "handler" as const, demandable: [] }] }), st("c", 1, { types: [], end: "failure" }), st("d", 2)],
   edges: [
     { source: "a", target: "b", types: ["work"], back: false },
     { source: "a", target: "c", types: [], back: false },
@@ -156,13 +156,42 @@ test("a state says what it takes and where it is come from, a link what types ta
   const s = flowFacts(flow, "b", FR_TONGUE)!;
   assert.equal(s.title, "B");
   assert.equal(s.line, 4);
-  assert.deepEqual(s.lines, ["On y vient de : a, d.", "Il faut un artefact « X ».", "Types de carte qui y passent : work."]);
+  assert.deepEqual(s.lines, ["On y vient de : a, d.", "Pour y entrer, le handler : un artefact « X ».", "Types de carte qui y passent : work."]);
   assert.deepEqual(flowFacts(flow, "a", FR_TONGUE)!.lines.slice(0, 3), ["Une carte y naît.", "On y vient de partout.", "Rien n'est exigé pour y entrer."]);
   assert.equal(flowFacts(flow, "c", FR_TONGUE)!.lines[0], "Une carte y a fini, échouée.");
   const e = flowFacts(flow, "d>b", FR_TONGUE)!;
-  assert.deepEqual(e.lines, ["Un retour en arrière.", "Aucun type ne la prend.", "Pour entrer en B : un artefact « X »."]);
+  assert.deepEqual(e.lines, ["Un retour en arrière.", "Aucun type ne la prend.", "Pour entrer en B, le handler : un artefact « X »."]);
   assert.equal(flowFacts(flow, "b>d", FR_TONGUE)!.lines[0], "Types de carte qui la prennent : work.");
   assert.equal(flowFacts(flow, "zz", FR_TONGUE), null);
+});
+
+const gated: BoardFlow = {
+  ...flow,
+  states: [
+    ...flow.states.slice(0, 1),
+    st("p", 1, {
+      entry: [
+        { kind: "decision" as const, label: "Verdict de cadrage", hand: "director" as const, demandable: [] },
+        { kind: "artifact" as const, label: "Le cadrage", hand: "handler" as const, demandable: [] },
+        { kind: "demanded" as const, label: "", hand: "handler" as const, demandable: ["Prototype"] },
+        { kind: "children" as const, label: "", hand: "children" as const, demandable: [] },
+      ],
+    }),
+  ],
+  edges: [],
+};
+
+test("what it takes to enter a state is told by hand, in each language, the file's labels as written (card 277)", () => {
+  assert.deepEqual(flowFacts(gated, "p", FR_TONGUE)!.lines.slice(-4, -1), [
+    "Pour y entrer, vous : un verdict vert « Verdict de cadrage ».",
+    "Pour y entrer, le handler : un artefact « Le cadrage » et exigeable par vous : Prototype.",
+    "Pour y entrer, les sous-cartes : toutes ses sous-cartes terminées.",
+  ]);
+  assert.deepEqual(flowFacts(gated, "p", tongueOf("en"))!.lines.slice(-4, -1), [
+    "To enter, you: a green verdict “Verdict de cadrage”.",
+    "To enter, the handler: an artifact “Le cadrage” and demandable by you: Prototype.",
+    "To enter, the sub-cards: all its sub-cards ended.",
+  ]);
 });
 
 // Three big steps in a row, the first leading to the last: folded, the link must go round the one between.
