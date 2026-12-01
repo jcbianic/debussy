@@ -5401,12 +5401,22 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   assert.match(page.url(), /\/boards\/twin\/clone$/);
   assert.equal(await page.locator("[data-test=clone-path]").innerText(), paths.demo);
   assert.match(await page.locator("[data-test=clone-fetch]").innerText(), /Dernier fetch · jamais/);   // a clone made by `git clone` has no FETCH_HEAD: the page says so
-  assert.equal(await page.locator("[data-test=clone-branch]").count(), 2);
+  await page.locator("[data-test=clone-graph]").waitFor();   // the tree is drawn in the browser
+  assert.equal(await page.locator("[data-test=clone-leaf]").count(), 2);
+  assert.ok(await page.locator("[data-test=clone-trunk-leaf]").isVisible(), "the trunk's head is drawn");
+  assert.equal(await page.locator("[data-test=clone-leaf]", { hasText: "work-a" }).count(), 1);
+  assert.match(await page.locator("[data-test=clone-count-rest]").innerText(), /\d/);
   assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Branches\s*2/);
+  await page.setViewportSize({ width: 375, height: 800 });   // a phone: the tree stays vertical, in the window
+  await page.waitForFunction(() => document.querySelector("[data-test=clone-graph]")?.getAttribute("data-narrow") !== null);
+  const box = await page.locator("[data-test=clone-graph]").boundingBox();
+  assert.ok(box.height > box.width, `taller than wide: ${box.width}x${box.height}`);
+  assert.ok(box.width <= 375, `fits the window: ${box.width}`);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator("[data-test=clone-repository]").selectOption("api");   // the other repository: its clone, its own path
   await page.waitForFunction((path) => document.querySelector("[data-test=clone-path]")?.textContent === path, paths.api);
   assert.match(page.url(), /repository=api/);
-  assert.equal(await page.locator("[data-test=clone-branch]").count(), 1);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=clone-leaf]").length === 1);
 });
 
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
