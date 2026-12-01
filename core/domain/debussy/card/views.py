@@ -1228,6 +1228,7 @@ class PlacedCard(View):
     waiting: list[WaitingLine] = []
     answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
+    out: int = 0  # how many of its figures are out of their range: `CardDetail.signal.out`, counted by the same function
 
 
 class AwaitingCard(View):

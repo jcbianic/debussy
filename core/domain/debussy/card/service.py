@@ -2405,8 +2405,10 @@ class Cards:
         awaits and where it may go, read from the ledger alone. `receipts`: also where the answers told to whoever asked stand
         (`_receipts`), which reads the agents and the sessions."""
         with self._lock:
-            titles = self._journals.last([d.owner(c.id) for c in found], j.TITLED)
+            owners = [d.owner(c.id) for c in found]
+            titles, measured = self._journals.last(owners, j.TITLED), self._journals.last(owners, ("measured",))  # each in one read
         now = self._clock()
+        targets = cycles.cards.targets
         asking = {w.id for c in found for w in _for_the_director(read.asked[c.id])}
         names = self._names(  # the requesters' and the authors of the questions: one read
             [*(c.requester for c in found), *(e.actor for c in found for e in read.weighed[d.owner(c.id)] if e.id in asking)]
@@ -2422,6 +2424,10 @@ class Cards:
                 waiting=j.waiting(_for_the_director(read.asked[c.id]), read.weighed[d.owner(c.id)], names),
                 answered=answered.get(c.id, []),
                 outcome=cycles.cards.outcome(c.state),
+                out=j.signal(
+                    j.card_measure(m, targets) if (m := measured.get(d.owner(c.id))) else None,
+                    self._figures(c, cycles, read.activity[c.id].cost_usd, now),
+                ).out,  # the page's count, `CardDetail.signal`: one rule for two views
             )
             for c in found
         }

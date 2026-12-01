@@ -578,3 +578,55 @@ def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_mea
     take_fast(board, repo, current, "a", "b")
     board.at = "2030-01-01T00:00:00Z"
     assert sig(board, current) == (1, 2, 0, 0, 8)  # the lead is over its target; the measure's figure is inside its range
+
+
+def tiles(w) -> dict[int, int]:
+    """`PlacedCard.out` of every card the board places, by number."""
+    on = w.cards.on_board("reference")
+    return {p.card.id: p.out for col in on.columns for s in col.states for p in s.cards} | {p.card.id: p.out for p in on.strays}
+
+
+def test_a_tile_counts_the_figures_out_of_range_as_the_page_of_the_card_does(board, repo):
+    board.define("reference", BOARD + '[targets]\nlead = { work = "1m" }\n[targets.usual]\nlines = { side = "high" }\n')
+    history(board, repo, fast=9)
+    inside, above, never = card(board), card(board), card(board)
+    take_fast(board, repo, inside, "a", "b")
+    take_fast(board, repo, above, "a", "b", "c", "d")
+    for when in ("2026-12-01T00:00:00Z", "2030-01-01T00:00:00Z"):  # the lead of each card is over its target in the second
+        board.at = when
+        figures = tiles(board)
+        for n in (inside, above, never):
+            assert figures[int(n)] == board.cards.get(n).signal.out
+    assert [tiles(board)[int(n)] for n in (inside, above, never)] == [1, 2, 1]
+
+
+def test_a_tile_in_range_or_never_measured_is_unmarked_and_follows_the_last_measure(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    assert tiles(board)[int(current)] == 0
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert tiles(board)[int(current)] == 1
+    take_fast(board, repo, current, "a", "b")
+    assert tiles(board)[int(current)] == 0
+
+
+def test_a_finished_card_keeps_its_mark_and_an_archived_one_is_not_on_the_board(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    finish(board, current, "2026-12-02T00:00:00Z")
+    assert tiles(board)[int(current)] == board.cards.get(current).signal.out == 1
+    board.cards.set(current, Change.archived())
+    assert int(current) not in tiles(board)
+
+
+def test_the_tile_marks_nothing_in_the_journal_and_tells_no_one(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    before = len(Journal(board.ledger).of(f"card:{current}"))
+    assert tiles(board)[int(current)] == 1
+    assert len(Journal(board.ledger).of(f"card:{current}")) == before
