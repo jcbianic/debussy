@@ -97,13 +97,34 @@
       "horizons": {
         "now": "Now",
         "next": "Next",
-        "later": "Later"
+        "later": "Later",
+        "live": "In progress"
       },
       "empty": "Nothing is placed yet: rank intakes in the triage and they come here.",
       "problem": "The horizons file is not read: {why}. The last valid definition stays in use.",
       "moved": "Intake placed in “{horizon}”.",
       "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back."
     },
+    "arm": {
+      "action": "Arm",
+      "title": "Arm « {title} »",
+      "loadLimited": "{running}/{capacity} at work · {queued} in line",
+      "loadFree": "{running} at work, no limit · {queued} in line",
+      "free": "The card will be born and its handler will start right away.",
+      "full": "The board is full: the card will be born and wait for a place.",
+      "paused": "The board is paused: the card will be born and wait.",
+      "confirm": "Arm the card",
+      "cancel": "Cancel",
+      "done": "Card #{id} armed on {board}."
+    },
+    "phase": {
+      "working": "at work",
+      "finished": "finished",
+      "failed": "failed",
+      "archived": "archived"
+    },
+    "subs": "{done}/{total} sub-cards",
+    "live": "The armed cards, read on their boards: nothing is moved here.",
     "nav": {
       "label": "Planning"
     },
