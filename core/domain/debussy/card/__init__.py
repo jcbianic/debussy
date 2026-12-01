@@ -24,6 +24,7 @@ another brick, an extension):
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
+    cards.progress(ids=[12], issues=["acme/produit#7"])    # how far each card has come, by number, in one batch: its state, column, activity word, outcome (success, failure, none), archived, its sub-cards counted; the ledger alone, an unknown one left out (the Plan brick follows its entries with it, card 265)
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set("12", Change.to_state("building"), caller)    # one field of its record changed, the journal says who and why: its state, a word its board admits (any, on no board);
     cards.set("12", Change.to_type("fix")); cards.set("12", Change.titled("Le tableau"))    # its type, one whose path holds its state; its title, one line;
