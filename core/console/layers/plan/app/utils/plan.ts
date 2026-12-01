@@ -7,6 +7,8 @@ export type PlanView = Schemas["PlanView"];
 export type PlanIntake = Schemas["IntakeView"];
 export type PlanChange = Schemas["Change-Input"];
 export type PlanChanged = Schemas["Changed"];
+export type PlanIssue = Schemas["PlanIssue"];
+export type PlanIssues = Schemas["PlanIssues"];
 
 /** A board that can take a card, with the types of card it knows: what « ranger » chooses among. */
 export interface PlanBoard { id: string; name: string; types: { id: string; label: string }[] }

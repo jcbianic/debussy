@@ -2,11 +2,15 @@
 // on come from the board's own route (/boards), asked by this layer, never through the board layer. Only the brick's other composables call
 // it; the pages and the regions go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { PlanChange, PlanChanged, PlanIntake, PlanView } from "../utils/plan";
+import type { PlanChange, PlanChanged, PlanIntake, PlanIssue, PlanIssues, PlanView } from "../utils/plan";
 
 export const usePlanApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** The plan at its default cut: its columns and the intakes still raw. The ledger alone, cheap: read again when it moves. */
-  read: () => gateway<PlanView>("/api/plan"),
+  read: (cut?: { columns: string; rows: string; scope: string }) => gateway<PlanView>("/api/plan", { query: { ...cut } }),
+  /** The issues of the boards' groups still to take in, read on GitHub: only on opening or on demand (`fresh` asks it anew), never polled. */
+  issues: (fresh = false) => gateway<PlanIssues>("/api/plan/issues", { query: { fresh } }),
+  /** An issue taken into the plan: a raw intake. */
+  take: (issue: Pick<PlanIssue, "board" | "group" | "number">) => gateway<PlanIntake>("/api/plan/issues", { method: "POST", body: { board: issue.board, group: issue.group, number: issue.number } }),
   /** An idea typed in: a raw intake, no card is born. */
   idea: (body: { title: string; brief: string }) => gateway<PlanIntake>("/api/plan/ideas", { method: "POST", body }),
   /** One decision on an intake; answers the change that undoes it. */
