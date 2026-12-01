@@ -1,4 +1,4 @@
-// The demo walk of the questionnaire (card 271, T1): the Questions tab of a card with three questions, and a box of a DAG opened on the
+// The demo walk of the questionnaire (card 271, T1 and T3): the Questions tab of a card with three questions, and a box of a DAG opened on the
 // same questions. It plays on a throwaway instance of the code it is given (`E2E_CORE`: the base's for the before pass, the tree's own
 // otherwise) and says only WHAT to show; `demoShot` says on which side. It uses only `data-test`s that exist on both sides.
 // Not a check of the questionnaire (its component tests are): nothing is answered, a shot that reads wrong is a failure of the demo.
@@ -70,6 +70,13 @@ test("the questions of a card, in its tab and in a box of its DAG", { timeout: 3
     key: "questionnaire",
     description: "L'onglet Questions d'une carte à trois questions",
     expect: "Les options sont des lignes à bouton radio, la conseillée porte sa raison, les questions sont numérotées en colonne.",
+  });
+
+  await page.click("[data-test=card-answer-other-q1]");
+  await demoShot(page, {
+    key: "other",
+    description: "« Autre… » cliqué sur la première question",
+    expect: "Avant, rien ne s'ouvre et le focus reste sur le bouton ; après, le champ est ouvert sous l'option, avec le focus.",
   });
 
   await page.goto(`${instance.url}/boards/${BOARD}/cards/${id}?vue=plan`);
