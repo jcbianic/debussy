@@ -12,6 +12,7 @@ import pytest
 from conftest import tree_of
 from debussy.card import Change, Measure, NewCard
 from debussy.card import journal as j
+from debussy.cycle import USUAL_MIN
 from debussy.journal import Entry, Journal
 
 BOARD = """
@@ -471,7 +472,7 @@ def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_wi
     world.define("reference", TRACKED)
     t = tracked_of(world)
     assert t.points == [] and t.suite == "" and (t.range.low, t.range.high, t.range.n) == (None, None, 0)
-    assert world.cards.trend("reference").range_min == 8
+    assert world.cards.trend("reference").range_min == USUAL_MIN
 
 
 def test_cost_lead_and_stay_have_no_range_and_no_points_in_the_trend(board, repo):
@@ -551,9 +552,9 @@ def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo)
     history(board, repo, fast=9)
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
-    assert sig(board, current) == (1, 1, 0, 0, 8)  # one tracked figure read, and it is out
+    assert sig(board, current) == (1, 1, 0, 0, USUAL_MIN)  # one tracked figure read, and it is out
     take_fast(board, repo, current, "a", "b")  # a newer line: the signal follows the last measure
-    assert sig(board, current) == (0, 1, 0, 0, 8)
+    assert sig(board, current) == (0, 1, 0, 0, USUAL_MIN)
 
 
 def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_behind_it(board, repo):
@@ -561,14 +562,14 @@ def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_b
     history(board, repo, fast=3)
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
-    assert sig(board, current) == (0, 1, 1, 3, 8)
+    assert sig(board, current) == (0, 1, 1, 3, USUAL_MIN)
 
 
 def test_a_card_never_measured_or_on_a_board_that_tracks_nothing_signals_nothing(board, repo):
     current = card(board)
-    assert sig(board, current) == (0, 0, 0, 0, 8)
+    assert sig(board, current) == (0, 0, 0, 0, USUAL_MIN)
     take_fast(board, repo, current, "a", "b", "c", "d")
-    assert sig(board, current) == (0, 0, 0, 0, 8)
+    assert sig(board, current) == (0, 0, 0, 0, USUAL_MIN)
 
 
 def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_measure(board, repo):
@@ -577,7 +578,7 @@ def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_mea
     current = card(board)
     take_fast(board, repo, current, "a", "b")
     board.at = "2030-01-01T00:00:00Z"
-    assert sig(board, current) == (1, 2, 0, 0, 8)  # the lead is over its target; the measure's figure is inside its range
+    assert sig(board, current) == (1, 2, 0, 0, USUAL_MIN)  # the lead is over its target; the measure's figure is inside its range
 
 
 def tiles(w) -> dict[int, int]:

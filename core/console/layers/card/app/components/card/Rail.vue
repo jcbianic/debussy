@@ -73,7 +73,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
   </BaseFold>
   <BaseFold v-if="detail.gates.length" name="card-rail-gates" :open="detail.gates.some((g) => g.holds.some((h) => h.who === 'director'))" :title="t('card.rail.gates')" icon="i-lucide-door-open" :count="detail.gates.filter((g) => !g.open).length"><CardRailGates :gates="detail.gates" /></BaseFold>
   <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
-  <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target"><CardRailTargets :targets="detail.targets" /></BaseFold>
+  <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over" :tone="targets.over > 0 ? 'warn' : undefined" :count-label="targets.over > 0 ? t('card.rail.targetsOver', { n: targets.over }) : undefined"><CardRailTargets :targets="detail.targets" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
   <BaseFold name="card-rail-quality" :open="detail.signal.out > 0" :title="t('card.rail.quality')" icon="i-lucide-ruler" :count="detail.signal.out || undefined" :tone="detail.signal.out > 0 ? 'warn' : undefined" :count-label="detail.signal.out > 0 ? rangeHead : undefined">
     <CardRangeSignal v-if="detail.measure || detail.signal.of" :signal="detail.signal" />

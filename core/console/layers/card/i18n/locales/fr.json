@@ -120,6 +120,7 @@
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
       "targets": "Cibles",
+      "targetsOver": "{n} dépassée | {n} dépassées",
       "sessionsOf": "Sessions de {name}",
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes"

@@ -285,14 +285,14 @@ test("« En cours » carries the flag « t'attend » when a decision awaits, and
   assert.equal(find("[data-test=card-rail-agents] .fold__head [data-test=fold-flag]"), null);
 });
 
-test("« Cibles » no longer counts the targets over: the rail's head counts every figure once, and the fold only opens when one is over", async () => {
+test("« Cibles » counts the targets over, in warn, and opens only when one is over", async () => {
   const gap = (over: boolean) => ({ measure: "cost", state: "", state_label: "", value: 3, target: 2, over, delta: 1 });
   const fold = (find: (s: string) => Element | null) => find("[data-test=card-rail-targets]")!;
   const { find, set } = await mount(Rail, { detail: { ...withHandler(false), targets: [gap(true)] as unknown as CardDetail["targets"] }, busy: false, failure: "" });
-  assert.equal(fold(find).querySelector(".fold__head .num"), null, "no count, no tone on the head");
-  assert.equal(fold(find).hasAttribute("open") || fold(find).querySelector("[data-test=rail-targets]") !== null, true, "opened: one is over");
+  const head = fold(find).querySelector(".fold__head .num")!;
+  assert.deepEqual([head.getAttribute("data-tone"), head.getAttribute("aria-label")], ["warn", "1 dépassée"]);
   await set({ detail: { ...withHandler(false), targets: [gap(false)] as unknown as CardDetail["targets"] } });
-  assert.equal(fold(find).querySelector(".fold__head .num"), null);
+  assert.equal(fold(find).querySelector(".fold__head .num")?.getAttribute("data-tone") ?? null, null);
 });
 
 const outRow = (): CardDetail["measure"] => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: [

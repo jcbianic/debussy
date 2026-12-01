@@ -16,6 +16,7 @@ from debussy.card import timeline as tl
 from debussy.card.measure import Metric, Tracked
 from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, running
 from debussy.cycle import (
+    USUAL_MIN,
     ActivityWord,
     CardTypeView,
     DecisionView,
@@ -927,7 +928,7 @@ class QualityTrend(View):
     hot_share: float = 0.0
     time_median_s: float | None = None
     usual: list[UsualView] = []
-    range_min: int = 8  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
+    range_min: int = USUAL_MIN  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
 
 
 class GapView(View):
@@ -988,7 +989,7 @@ class RangeSignal(View):
     of: int = 0
     unranged: int = 0
     n: int = 0
-    need: int = 8
+    need: int = USUAL_MIN
 
 
 class CardDetail(View):

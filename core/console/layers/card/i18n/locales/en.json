@@ -120,6 +120,7 @@
       "where": "Where the card stands",
       "step": "step {at}/{of}",
       "targets": "Targets",
+      "targetsOver": "{n} over | {n} over",
       "sessionsOf": "{name}'s sessions",
       "fold": "fold",
       "olderSessions": "+ {n} older"
