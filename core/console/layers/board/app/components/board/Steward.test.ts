@@ -65,13 +65,14 @@ test("a live conversation is closed from its row, an archived one is not offered
   assert.equal(begun.find("[data-test=board-talk-new]")!.getAttribute("aria-current"), "true");
 });
 
-test("the panel is about 80 rem in two columns on a wide screen, the whole window on a narrow one, the list folding above the chat", () => {
+test("the panel is about 80 rem in two columns on a wide screen, a drawer over the page that leaves its edge in sight on a narrow one, the list folding above the chat", () => {
   const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
   const rem = (name: string) => Number(new RegExp(`${name}: *([0-9.]+)rem`).exec(css)![1]) * 16;
   const width = rem("--sk-talk-width");
   assert.match(css, /\.board-talk \{[^}]*max-width: min\(var\(--sk-talk-width\), 100vw\); \}/);   // a token, not a literal
   assert.ok(Math.min(width, 1440) >= 0.7 * 1440);   // at 1440 px: at least 70 % of the window
-  assert.equal(Math.min(width, 699), 699);          // under 700 px: all of it
+  assert.match(css, /@media \(max-width: 700px\) \{\s*\.board-talk:not\(\.board-talk--docked\) \{ max-width: calc\(100vw - 3rem\); \}/);   // under 700 px: a drawer, not the whole window
+  assert.match(css, /\.board-talk--docked \{[^}]*top: var\(--sk-head-bottom, var\(--sk-bar-h\)\)/);   // docked, under the page's header, which sticks over the column
   assert.match(css, /\.board-talk__layout \{[^}]*grid-template-columns: var\(--sk-talk-list\) minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 1100px\) \{\s*\.board-talk__layout \{ grid-template-columns: minmax\(0, 1fr\)/);   // folded above the chat
   assert.match(css, /\.board-talk__layout\[data-folded\] \{ grid-template-columns: minmax\(0, 1fr\)/);   // a folded list leaves the chat the whole width
