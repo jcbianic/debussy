@@ -59,7 +59,7 @@ TEN = [10.0, 12.0, 11.0, 13.0, 12.0, 11.0, 10.0, 12.0, 13.0, 11.0]  # median 11.
 def test_the_usual_range_is_the_median_within_three_scaled_mads():
     r = LEARNS.learn({"coverage": TEN})["coverage"]  # 11.5 -+ 3 * 1.4826 * 0.5, worked by hand
     assert r.n == 10 and r.low is not None and r.high is not None
-    assert (r.low, r.high) == (pytest.approx(9.2761, abs=1e-4), pytest.approx(13.7239, abs=1e-4))
+    assert r.low == pytest.approx(9.2761, abs=1e-4) and r.high == pytest.approx(13.7239, abs=1e-4)
 
 
 def test_only_the_thirty_most_recent_values_count():
