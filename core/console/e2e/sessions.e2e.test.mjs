@@ -6333,6 +6333,40 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("a passage of a framing is invalidated in the Formatted view: selection, « Commenter », 👎, Échap, then « Envoyer » records the mark and the line says « invalidée »", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage à trancher", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, "# Cadrage\n\nUn para\n\n- un\n- deux\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const para = await page.locator(`[data-view=formatted] [data-test=source-row][data-from="3"] p`).first().boundingBox();
+  await page.mouse.move(para.x + 4, para.y + para.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(para.x + para.width / 2, para.y + para.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.locator("[data-test=source-ask]").waitFor();
+  await page.click("[data-test=source-ask]");
+  await page.click("[data-test=review-form-adjust]");
+  await page.locator("[data-test=review-form-armed]").waitFor();
+  await page.press("[data-test=source-composer] textarea", "Escape");
+  await page.locator("[data-test=card-buffered]").waitFor();
+  assert.match(await page.locator("[data-test=card-buffered] .card-thread__text").innerText(), /invalidée/);
+  await page.click(".page-head [data-test=review-finish]");
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.match(journal.stdout, /cadrage\.md:3 : invalidée/);
+  const shown = debussy("card", "show", "--id", String(id), "--json");
+  assert.match(shown.stdout, /"mark":\s*"adjust"/);
+  assert.match(shown.stdout, /"line":\s*3/);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("the reader chooses their language in Apparence: no reload, it survives a reload and a new context, another instance's cookie is ignored", EACH, async () => {
   const [name, value] = [cookie.split("=")[0], cookie.slice(cookie.indexOf("=") + 1)];
   const session = { name, value, url: BASE, httpOnly: true };
