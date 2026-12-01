@@ -112,7 +112,15 @@
       },
       "noFeature": "No feature",
       "noBoard": "No board",
-      "group": "Group"
+      "group": "Group",
+      "columns": {
+        "horizon": "Horizon",
+        "release": "Release"
+      },
+      "noRelease": "No release",
+      "filed": "Feature filed in “{release}”.",
+      "unfiled": "Feature taken out of its release.",
+      "columnsLabel": "Columns"
     },
     "arm": {
       "action": "Arm",

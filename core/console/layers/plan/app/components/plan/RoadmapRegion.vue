@@ -6,9 +6,10 @@ import type { PlanCut } from "../../utils/planAddress";
 const props = defineProps<{ cut: PlanCut }>();
 const { t } = useI18n();
 const road = usePlanRoadmap(() => props.cut);
-const { columns, rows, problem, empty, busy, failure } = road;
+const { columns, rows, releases, problem, empty, busy, failure } = road;
 const tongue = useTongue();
 const cuts = computed(() => planRows(tongue.value, props.cut));
+const axes = computed(() => planColumns(tongue.value, props.cut));
 const arming = ref("");   // the ready intake whose arming is open: its region reads the board's load when it opens, not before
 </script>
 
@@ -21,8 +22,11 @@ const arming = ref("");   // the ready intake whose arming is open: its region r
       <nav class="plan-cuts" :aria-label="t('plan.road.group')" data-test="plan-cuts">
         <NuxtLink v-for="c in cuts" :key="c.id" :to="c.to" class="plan-cut" :aria-current="c.active ? 'true' : undefined" data-test="plan-cut">{{ c.label }}</NuxtLink>
       </nav>
+      <nav class="plan-cuts" :aria-label="t('plan.road.columnsLabel')" data-test="plan-axes">
+        <NuxtLink v-for="a in axes" :key="a.id" :to="a.to" class="plan-cut" :aria-current="a.active ? 'true' : undefined" data-test="plan-axis">{{ a.label }}</NuxtLink>
+      </nav>
       <PlanReleaseRegion v-if="cut.columns === 'release'" />
-      <PlanGrid :columns="columns" :rows="rows" :by="cut.rows" @place="road.place" @arm="arming = $event" />
+      <PlanGrid :columns="columns" :rows="rows" :by="cut.rows" :axis="cut.columns" :releases="releases" @place="road.place" @file="road.file" @arm="arming = $event" />
       <PlanIntakeRegion v-if="arming" :intake-key="arming" @close="arming = ''; void road.refresh()" />
     </template>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="plan-failure">{{ failure }}</BaseNotice>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planCut, planCutQuery, planPath, planRows, planTab, planTabQuery, planTabs } from "./planAddress.ts";
+import { planColumns, planCut, planCutQuery, planPath, planRows, planTab, planTabQuery, planTabs } from "./planAddress.ts";
 import { PLAN_COMMANDS } from "./planCommands.ts";
 import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -62,4 +62,13 @@ test("the road offers its three groupings as links that keep its view, the one i
     ["Par board", "/plan?vue=route&coupe=horizon%3Aboard%3Aall", false],
   ]);
   assert.deepEqual(planRows(fr, { columns: "horizon", rows: "feature", scope: "all" }).map((r) => r.active), [false, true, false]);
+});
+
+test("the road offers its two axes of columns as links that keep its view and its rows, the one in force marked", () => {
+  const fr = tongueOf("fr");
+  assert.deepEqual(planColumns(fr, { columns: "horizon", rows: "feature", scope: "all" }).map((c) => [c.label, c.to, c.active]), [
+    ["Horizon", "/plan?vue=route&coupe=horizon%3Afeature%3Aall", true],
+    ["Release", "/plan?vue=route&coupe=release%3Afeature%3Aall", false],
+  ]);
+  assert.deepEqual(planColumns(fr, { columns: "release", rows: "none", scope: "all" }).map((c) => [c.to, c.active]), [["/plan?vue=route", false], ["/plan?vue=route&coupe=release%3Anone%3Aall", true]]);
 });

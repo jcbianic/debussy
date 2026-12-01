@@ -57,3 +57,15 @@ export const planRows = ({ label }: Tongue, cut: PlanCut): { id: string; to: str
     const q = new URLSearchParams({ vue: "route", ...planCutQuery({ ...cut, rows: r.rows, scope: "all" }) }).toString();
     return { id: r.rows, to: `${planPath()}?${q}`, label: label(r.label), active: cut.rows === r.rows };
   });
+
+const COLUMNS: readonly { columns: string; label: MessageKey }[] = [
+  { columns: "horizon", label: tk("plan.road.columns.horizon") },
+  { columns: "release", label: tk("plan.road.columns.release") },
+];
+
+/** The axes the road's columns can follow, as links that keep its view and its rows: the one in force is marked. Changing it drops a feature's scope. */
+export const planColumns = ({ label }: Tongue, cut: PlanCut): { id: string; to: string; label: string; active: boolean }[] =>
+  COLUMNS.map((c) => {
+    const q = new URLSearchParams({ vue: "route", ...planCutQuery({ ...cut, columns: c.columns, scope: "all" }) }).toString();
+    return { id: c.columns, to: `${planPath()}?${q}`, label: label(c.label), active: cut.columns === c.columns };
+  });

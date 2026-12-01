@@ -14,6 +14,7 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
   const columns = computed(() => data.value?.columns ?? []);
   const rows = computed(() => data.value?.rows ?? []);
   const problem = computed(() => data.value?.problem ?? "");
+  const releases = computed(() => data.value?.releases ?? []);
   const empty = computed(() => columns.value.every((c) => c.tiles.length === 0));
 
   async function send(key: string, change: PlanChange) {
@@ -39,5 +40,21 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     return done;
   }
 
-  return { ready, error, columns, rows, problem, empty, busy, failure, place, refresh };
+  /** The feature `key` filed in `release` (empty: taken out of its release): its horizon becomes the release's, and nothing else changes. The toast offers to give it back. */
+  async function file(key: string, release: string) {
+    if (busy.value) return false;
+    const back: { change?: PlanChange } = {};
+    const done = await run(async () => {
+      back.change = (await api.change(key, { kind: "filed", release })).before;
+      await refresh();
+    });
+    if (done && back.change) {
+      const undo = back.change;
+      const name = releases.value.find((r) => r.key === release)?.name ?? "";
+      toast.add({ title: release ? label(tk("plan.road.filed"), { release: name }) : label(tk("plan.road.unfiled")), actions: [{ label: label(tk("plan.done.undo")), onClick: () => void send(key, { ...undo }) }] });
+    }
+    return done;
+  }
+
+  return { ready, error, columns, rows, releases, problem, empty, busy, failure, place, file, refresh };
 }
