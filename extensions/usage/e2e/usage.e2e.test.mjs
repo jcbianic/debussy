@@ -52,7 +52,7 @@ before(async () => {
     DEBUSSY_GH: join(core, "console", "e2e", "fake-gh.py"), DEBUSSY_INSTANCE: instance,
     PYTHONPATH: [join(here, ".."), join(here, "installed"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
   };
-  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
@@ -200,6 +200,8 @@ test("« Effacer » asks first, then empties the folder", EACH, async () => {
   await page.locator("[data-test=usage-clear-confirm]").click();
   assert.equal((await done).status(), 204);
   assert.deepEqual(files(), []);
+  assert.match(await page.locator("[data-test=usage-empty]").innerText(), /Rien de tracé sur cette période\./, "an empty window keeps its message");
+  assert.equal(await page.locator("[data-test=usage-digest]").count(), 0, "and draws nothing");
 });
 
 test("« Analyser » previews the digest, creates nothing before the confirmation, then the card's file is that digest byte for byte", EACH, async () => {
@@ -249,7 +251,7 @@ test("without a board, « Analyser » is disabled and the page says why before t
   await page.unroute("**/api/usage/digest*");
 });
 
-test("the page draws the figures: tiles, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {
+test("the page draws the figures: a drawing and its total a section, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {
   await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();
   await page.waitForTimeout(1500);
@@ -260,7 +262,7 @@ test("the page draws the figures: tiles, bars with their figure in text, the scr
   await page.goto(`${BASE}/usage`);
   await hydrated();
   await page.locator("[data-test=usage-digest]").waitFor();
-  assert.equal(await page.locator("[data-test=usage-tiles] > div").count(), 4);
+  assert.equal(await page.locator("[data-test=usage-tiles]").count(), 0, "the tiles are gone: the totals head their sections");
   const row = page.locator("[data-test=usage-page]", { hasText: "boards-id" });
   assert.match(await row.innerText(), /boards-id[\s\S]*visite/, "the row says its figure in text");
   assert.equal(await row.locator(".usage-bars__track").getAttribute("aria-hidden"), "true");
@@ -275,4 +277,55 @@ test("the page draws the figures: tiles, bars with their figure in text, the scr
   // Narrow: nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 800 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no horizontal scroll at 390 px");
+});
+
+test("each section is read on its drawing with its exact figure written beside it, nothing is warned, in both themes and both languages, with no console error", EACH, async () => {
+  await page.goto(`${BASE}/boards/${BOARD}`);
+  await hydrated();
+  await page.waitForTimeout(1500);
+  await page.goto("about:blank");
+  for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
+  const errors = [];
+  const [name, value] = cookie.split("=");
+  const shared = page;
+  let reader;   // a fresh browser context a language: a page that was drawn in another one carries its state over
+  const read = async (tongue) => {
+    await reader?.close();
+    reader = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    await reader.addCookies([{ name, value, url: BASE }, { name: "debussy-lang-demo", value: tongue, url: BASE }]);
+    page = await reader.newPage();
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${BASE}/usage`);
+    await hydrated();
+    await page.locator("[data-test=usage-digest]").waitFor();
+  };
+  for (const [tongue, word] of [["fr", /visites?/], ["en", /visits?/]]) {
+    await read(tongue);
+    const pages = page.locator("[data-test=usage-pages]");
+    assert.match(await pages.locator(".usage-sec__fig").innerText(), word, "the pages' total heads the section");
+    assert.ok(await pages.locator("[data-test=usage-row]").count() > 0, "a row a page");
+    for (const row of await pages.locator("[data-test=usage-row]").all()) {
+      assert.match(await row.locator(".usage-bars__label").innerText(), /\d/, "each bar has its exact figure written beside it");
+      assert.equal(await row.locator(".usage-bars__track").getAttribute("aria-hidden"), "true");
+    }
+    assert.equal(await page.locator("[data-test=usage-digest] [data-tone=warn]").count(), 0, "no warning tone in what the page draws (the shell's own header may warn of the machine)");
+    assert.equal(await page.locator("[data-test=usage-digest] .usage-bars__part[data-tone]").count(), 0, "a part has a fill, never a tone");
+    for (const test of ["usage-by-day", "usage-context"]) {
+      const section = page.locator(`[data-test=${test}]`);
+      if (await section.count()) {
+        assert.ok((await section.locator(".usage-sec__fig").innerText()).trim().length > 0, `${test}: its total is written`);
+        assert.ok((await section.locator("[role=img]").count()) > 0, `${test}: a drawing that says itself to a screen reader`);
+      }
+    }
+    for (const mode of ["light", "dark"]) {
+      await page.evaluate((m) => { document.documentElement.classList.toggle("dark", m === "dark"); document.documentElement.classList.toggle("light", m === "light"); }, mode);
+      for (const part of await page.locator(".usage-bars__part").all()) {
+        assert.equal(await part.evaluate((e) => { const c = getComputedStyle(e); return c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.backgroundImage !== "none"; }), true, `${mode}: a part is drawn`);
+      }
+    }
+  }
+  await reader.close();
+  page = shared;
+  assert.deepEqual(errors, [], "no console error");
 });

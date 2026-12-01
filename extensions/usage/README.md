@@ -43,7 +43,7 @@ core only offers a hook that nobody hears.
 - The board that receives the analysis is configured once (`[extensions.usage] board = "…"`, its id): without it, or if it does not exist, « Analyser… » is refused, and the page says why before the click.
 - « Effacer » (confirmed) deletes the whole trace; files older than `days` go when the digest is read.
 - The digest is read on demand and written in French; « Analyser… » hands the exact text of the preview (plain text, never rendered) to an agent, joined to a new card's brief.
-- The page draws the digest's `figures` (tiles, bars, scroll gauge, folds); the text it is written from stays below, folded, with « Copier ». The
+- The page draws the digest's `figures` (each section a total and a drawing: columns by day, bars, a page for the scroll depth, stacked bars for the context, folds); the text it is written from stays below, folded, with « Copier ». The
   page draws nothing the text does not say, and measures nothing more.
 
 ## Not yet decided
