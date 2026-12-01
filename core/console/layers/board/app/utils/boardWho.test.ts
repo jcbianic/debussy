@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowBand, flowGate, flowLit, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
+import { flowPersona, flowBand, flowGate, flowLit, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
 import type { BoardFlow } from "./boards.ts";
 
 type S = BoardFlow["states"][number];
@@ -84,4 +84,11 @@ test("the gate of a state, by hand: the verdict (with the option that opens it, 
   assert.deepEqual(at("framing"), []);
   const verdict = flowGate(flow, flow.states[1]!, "work")[0]!.rows[0]!;
   assert.deepEqual([verdict.option, verdict.judges], ["Go", ["Le cadrage"]]);
+});
+
+test("the Board Steward before it has a conversation is still a face and a name: the drawing's table of agents says them", () => {
+  assert.deepEqual(flowPersona(flow, "beethoven"), { id: "beethoven", name: "BEETHOVEN", has_face: true });
+  assert.deepEqual(flowPersona(flow, "clara"), { id: "clara", name: "CLARA", has_face: false });
+  assert.equal(flowPersona(flow, "nobody"), null);
+  assert.equal(flowPersona(null, "beethoven"), null);
 });
