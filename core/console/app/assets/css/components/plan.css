@@ -95,3 +95,24 @@
 .plan-arm__consequence { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .plan-arm__consequence[data-full="true"] { color: var(--sk-warn); }
 .plan-column__note { margin: 0; color: var(--sk-ink3); font-size: 12px; }
+
+/* Features: a tile that gathers intakes, the road grouped in bands, the progress counted in intakes, and a feature's own page. */
+.plan-bands { display: grid; gap: 18px; min-width: 0; }
+.plan-row { display: grid; gap: 8px; min-width: 0; }
+.plan-row__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0; font-size: 15px; font-weight: 600; }
+.plan-row[data-row=""] .plan-row__head { color: var(--sk-ink2); }
+.plan-cuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-cut { padding: 4px 12px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink2); font-size: 13px; text-decoration: none; }
+.plan-cut[aria-current="true"] { border-color: var(--sk-ink); color: var(--sk-ink); font-weight: 600; }
+.plan-feature { border-left: 3px solid var(--sk-info); }
+.plan-feature .plan-tile__title { color: var(--sk-ink); text-decoration: none; }
+.plan-feature__destination { color: var(--sk-ink2); font-size: 12.5px; line-height: 1.45; }
+.plan-progress { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; font-weight: 400; }
+.plan-progress__bar { width: 72px; height: 6px; accent-color: var(--sk-ok); }
+.plan-featureview { display: grid; gap: 14px; max-width: 780px; min-width: 0; }
+.plan-featureview__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.plan-featureview__head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.015em; }
+.plan-featureview__destination { max-width: 68ch; margin: 0; color: var(--sk-ink2); line-height: 1.6; }
+.plan-featureview__intakes { display: grid; gap: 8px; }
+.plan-decide__new { display: grid; gap: 8px; margin-left: 90px; }
+.plan-input { width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-surface); color: var(--sk-ink); font: inherit; }

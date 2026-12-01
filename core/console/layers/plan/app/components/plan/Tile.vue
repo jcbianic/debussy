@@ -30,7 +30,7 @@ const drag = (e: DragEvent) => e.dataTransfer?.setData("text/plain", props.intak
       <span v-if="intake.progress.sub_total">{{ t("plan.subs", { done: intake.progress.sub_done, total: intake.progress.sub_total }) }}</span>
     </span>
     <template v-if="!armed">
-      <select class="plan-select plan-tile__horizon" :aria-label="t('plan.road.move')" :value="horizon" data-test="plan-tile-horizon" @change="choose">
+      <select v-if="horizons.length" class="plan-select plan-tile__horizon" :aria-label="t('plan.road.move')" :value="horizon" data-test="plan-tile-horizon" @change="choose">
         <option v-for="h in horizons" :key="h.key" :value="h.key">{{ h.label }}</option>
       </select>
       <UButton v-if="intake.triage === 'ready'" class="plan-tile__arm" size="xs" icon="i-lucide-play" :label="t('plan.arm.action')" data-test="plan-tile-arm" @click="emit('arm', intake.key)" />
