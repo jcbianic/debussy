@@ -345,7 +345,9 @@ def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
         w.cards.set(c, Change.to_state("done"))
         [e] = [x for x in Journal(w.ledger).of(f"card:{c}") if x.kind == "measured"]
         with w.ledger.lock, w.ledger.transaction():
-            Journal(w.ledger).write(Entry(e.owner, w.at, e.actor, "measured", e.text, data={**e.data, "suite": "", "source_added": str(size)}))
+            Journal(w.ledger).write(
+                Entry(e.owner, w.at, e.actor, "measured", e.text, data={**e.data, "suite": "", "source_added": str(size)})
+            )
 
 
 def take_fast(w, repo, n, *touching):

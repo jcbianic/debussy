@@ -256,7 +256,16 @@ def measure_lines(d: CardDetail) -> list[str]:
     else:
         provenance = f"{suite} \u00b7 {f'against card {m.reference}' if m.reference is not None else 'no reference'}"
     head = f"measure: measured {m.at} \u00b7 {m.commit}{', uncommitted' if m.dirty else ''} \u00b7 {provenance}"
-    return [head, *(f"  {r.metric:<13} {headline(r)}  card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in m.rows)]
+    rows = [f"  {r.metric:<13} {headline(r)}  card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in m.rows]
+    if ranges := [
+        f"{r.metric} {u.low:.1f}\u2013{u.high:.1f} (n {u.n})"
+        if u.low is not None and u.high is not None
+        else f"{r.metric}: insufficient history ({u.n}/8)"
+        for r in m.rows
+        if (u := r.usual)
+    ]:  # the ranges frozen when the line was written; none for a line before them or a board tracking nothing
+        rows.append(f"  {'usual range':<13} " + " \u00b7 ".join(ranges))
+    return [head, *rows]
 
 
 def target_line(d: CardDetail) -> str:

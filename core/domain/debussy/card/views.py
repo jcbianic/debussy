@@ -842,7 +842,9 @@ class MeasureRow(View):
     head: int | float | None = None  # the headline figure of what the card changed (`measure.heads`); None: absent, never 0
     reads: Literal["value", "zero", "unchanged", "absent"] = "absent"
     why: Literal["", "fast", "unreadable", "baseless", "no_patch"] = ""  # why it is absent, when the measure knows
-    usual: UsualRangeView | None = None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
+    usual: UsualRangeView | None = (
+        None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
+    )
 
 
 class CardMeasure(View):

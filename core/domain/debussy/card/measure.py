@@ -104,7 +104,9 @@ class Measure:
     hot_share: float = 0.0  # their share of the weight of every file the window touched
     suite: Suite | Literal[""] = ""  # the suite it was taken by (card 259); "": a line written before it was kept, not recorded
     reference: int | None = None  # the card it was compared with (the first of the window); None: none, or not recorded
-    usual: Mapping[str, UsualRange] = field(default_factory=dict)  # the usual range of each tracked figure when it was taken (card 261); none: no range
+    usual: Mapping[str, UsualRange] = field(
+        default_factory=dict
+    )  # the usual range of each tracked figure when it was taken (card 261); none: no range
 
 
 def _is_test(path: str) -> bool:

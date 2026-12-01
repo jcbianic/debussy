@@ -1727,3 +1727,36 @@ def test_show_names_the_card_a_measure_was_compared_with():
     assert measure_lines(SimpleNamespace(measure=shown))[0] == (  # type: ignore[arg-type]
         "measure: measured 2026-11-30T13:06:12Z \u00b7 3f2a1c4 \u00b7 full suite \u00b7 against card 238"
     )
+
+
+USUAL_BOARD = '[board]\nname = "P"\n[[types]]\nid = "c"\n[[states]]\nid = "todo"\n[targets.usual]\nlines = { side = "high" }\ncoverage = { side = "low" }\n'
+
+
+def measured_with(world, usual):
+    """Card 1, measured, then the same line rewritten as a new one carrying `usual` (a line is never rewritten)."""
+    world.cards.write("1", Measure(tree_of(card_branch(world, 1)), suite="fast"))
+    [e] = [x for x in Journal(world.ledger).of("card:1") if x.kind == "measured"]
+    data = {k: v for k, v in e.data.items() if k != "usual"}
+    if usual is not None:
+        data["usual"] = json.dumps(usual)
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(Entry(e.owner, e.at, e.actor, "measured", e.text, data=data))
+
+
+def test_show_says_the_usual_range_frozen_in_the_measure_and_how_much_history_is_missing(world, cli):
+    world.define("plage", USUAL_BOARD)
+    cli("card", "create", "--title", "Une", "--board", "plage")
+    measured_with(world, {"coverage": [78.2, 91.0, 14], "lines": [None, None, 5]})
+    _, block = measure_block(cli("card", "show", "--id", "1").output)
+    [line] = [b for b in block if b.startswith("  usual range")]
+    assert line == "  usual range   lines: insufficient history (5/8) \u00b7 coverage 78.2\u201391.0 (n 14)"  # in the order of the metrics
+
+
+def test_show_says_no_usual_range_for_a_measure_written_before_them_or_a_board_tracking_nothing(world, cli):
+    world.define("plage", USUAL_BOARD)
+    cli("card", "create", "--title", "Une", "--board", "plage")
+    measured_with(world, None)
+    assert not [b for b in measure_block(cli("card", "show", "--id", "1").output)[1] if "usual range" in b]
+    cli("card", "create", "--title", "Deux")
+    world.cards.write("2", Measure(tree_of(card_branch(world, 2))))
+    assert "usual range" not in cli("card", "show", "--id", "2").output

@@ -560,3 +560,11 @@ def test_the_trackable_figures_are_cost_lead_stay_then_the_eight_metrics():
         "structure",
     )
     assert len(set(TRACKABLE)) == 11
+
+
+def test_the_figure_of_a_card_is_its_headline_where_the_measure_gives_one():
+    figures = ms.figures(FULL)
+    assert figures == {k: h.value for k, h in ms.heads(FULL).items()}
+    assert set(figures) == set(ms.METRICS)
+    bare = ms.figures(_m(suite="fast"))
+    assert "coverage" not in bare and bare["lines"] == 0  # absent is no figure, never 0
