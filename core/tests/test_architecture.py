@@ -438,9 +438,7 @@ FOR_TESTS["runners"] = {
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to pass it on; the edges keep it unnamed
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
-VERBS_FOR_TESTS: dict[str, set[str]] = {
-    "card": {"progress"},  # card 265 (ticket 02): the Plan brick reads it from ticket 05 on, which removes this entry
-}
+VERBS_FOR_TESTS: dict[str, set[str]] = {}  # card 265 (ticket 05): the Plan brick reads Card's `progress`, which left the list
 
 
 def exported(module: str) -> list[str]:
@@ -622,9 +620,10 @@ INTERFACE = {
     # card 265 (ticket 03, ADR 0110): the Plan brick born (+ intake_key, how an intake is addressed), three of its seven verbs (`read`, `create`, `set`); `issues`, `arm`, `arming` and `sync`
     # come with the slices that need them, each raising this pin by decision; ticket 04 (PR E): + PlanIssues, TakeIssue and `issues`, `take`, `sync`, the three verbs the issues of the
     # boards' groups and the plan's file need (the console's triage reads them, the engine's pass syncs the file)
+    # ticket 05 (PR F): + PlanArming and the verbs `arm` and `arming`: a ready intake is armed as a card through Card's creation, and the load of its board is asked when the Director opens the arming
     "plan": (
-        12,
-        6,
+        13,
+        8,
     ),
     "queue": (
         26,

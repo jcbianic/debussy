@@ -114,3 +114,17 @@ class PlanIssues(View):
 
     issues: list[PlanIssue]
     failure: str = ""
+
+
+class PlanArming(View):
+    """The load of the board an intake would be armed on, at the moment of arming: its place (`capacity`, 0: no limit), the cards that work
+    (`running`) and those that wait (`queued`), whether it is full (a card born there would wait) and whether it is paused."""
+
+    key: str
+    board: str
+    board_name: str
+    capacity: int
+    running: int
+    queued: int
+    full: bool
+    paused: bool
