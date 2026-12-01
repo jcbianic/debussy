@@ -91,3 +91,35 @@ test("an armed intake says finished, failed or archived in the words of the read
   assert.match(says[2]!, /archivée/);
   assert.match(says[3]!, /2\/5 sous-cartes/);
 });
+
+const feature = (n: number, title: string) => ({ kind: "feature", feature: { key: `feature:${n}`, title, destination: "Où ça mène", horizon: "now", intakes: [], progress: { total: 2, done: 1, failed: 0, working: 0, to_arm: 1 } } });
+
+test("with no rows, a column holds features and free intakes as tiles, in the order the plan gives", async () => {
+  const { findAll } = await mount(Grid, { columns: [{ key: "now", tiles: [feature(1, "Planifier"), tile(1, "Libre")] }, { key: "", tiles: [] }] });
+  assert.deepEqual(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-feature]").length, 1);
+  assert.deepEqual(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-tile]").length, 1);
+});
+
+test("with rows, a band per row holds the columns, each with the tiles of its row, and « Sans feature » comes last", async () => {
+  const rows = [{ key: "feature:1", name: "Planifier", feature: feature(1, "Planifier").feature }, { key: "", name: "" }];
+  const tiles = [{ ...tile(1, "Dedans"), row: "feature:1" }, { ...tile(2, "Dehors"), row: "" }];
+  const { findAll } = await mount(Grid, { by: "feature", rows, columns: [{ key: "now", tiles }, { key: "", tiles: [] }] });
+  const bands = findAll("[data-test=plan-row]");
+  assert.deepEqual(bands.map((b) => b.querySelector("[data-test=plan-row-head]")!.textContent?.replace(/\s+/g, " ").trim()), ["Planifier 1/2 finies", "Sans feature"]);
+  assert.deepEqual(bands.map((b) => [...b.querySelectorAll("[data-test=plan-tile]")].map((t) => t.getAttribute("data-tile"))), [["intake:1"], ["intake:2"]]);
+  assert.equal(bands[0]!.querySelectorAll("[data-test=plan-column]").length, 2);   // every column, the empty one in place
+});
+
+test("a row by board is « Sans board » when it has none", async () => {
+  const { find } = await mount(Grid, { by: "board", rows: [{ key: "b1", name: "Debussy" }, { key: "", name: "" }], columns: [{ key: "now", tiles: [] }] });
+  assert.match(find("[data-test=plan-row]:last-child [data-test=plan-row-head]")!.textContent ?? "", /Sans board/);
+});
+
+test("a feature dropped on a column asks to place it there, after the last feature", async () => {
+  const cols = [{ key: "now", tiles: [feature(1, "A"), tile(1, "Libre")] }, { key: "next", tiles: [feature(2, "B")] }];
+  const { findAll, emitted } = await mount(Grid, { columns: cols });
+  const dropped = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(dropped, { dataTransfer: { getData: () => "feature:2" } });
+  findAll("[data-test=plan-column]")[0]!.dispatchEvent(dropped);
+  assert.deepEqual(emitted.place, [["feature:2", "now", "feature:1"]]);
+});
