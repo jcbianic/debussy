@@ -5,8 +5,8 @@ GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows
 GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
 GET  /plan/intakes/{id}/arming     the load of the board a ready intake would be armed on (`PlanArming`): asked when the Director opens the arming, the ledger alone;
-                                   409 `NOT_READY` or `ARMED`, 404 for an unknown intake
-POST /plan/intakes/{id}/arm        a ready intake armed: its card is born, by Card's creation (201, the card); 409 `NOT_READY`, `ARMED`, 404 for an unknown intake
+                                   409 `NOT_READY`, `ARMED` or `BLOCKED`, 404 for an unknown intake
+POST /plan/intakes/{id}/arm        a ready intake armed: its card is born, by Card's creation (201, the card); 409 `NOT_READY`, `ARMED`, `BLOCKED` (a blocker has not finished), 404 for an unknown intake
 POST /plan/features                a feature (`title`, `destination`): 201, its view; 422 without a title. It is placed and filled by `/plan/changes`
                                    (`feature:N` placed, an intake `attached`)
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born

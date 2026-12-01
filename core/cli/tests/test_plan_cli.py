@@ -90,3 +90,14 @@ def test_a_feature_is_added_and_an_intake_attached_to_it_and_each_refusal_has_it
     ok = cli("plan", "attach", "--id", "1", "--feature", "1")
     assert ok.exit_code == 0 and ok.output.strip() == "1 attached to feature 1"
     assert cli("plan", "attach", "--id", "1", "--feature", "9").exit_code == 1  # unknown feature
+
+
+def test_an_intake_is_blocked_by_others_and_a_cycle_or_an_armed_intake_is_refused(world, cli):
+    idea(cli), idea(cli, "B"), idea(cli, "C")
+    ok = cli("plan", "block", "--id", "1", "--by", "2", "--by", "3")
+    assert ok.exit_code == 0 and ok.output.strip() == "1 blocked by 2, 3"
+    assert cli("plan", "block", "--id", "2", "--by", "1").exit_code == 3  # a cycle: refused
+    assert cli("plan", "block", "--id", "1", "--by", "1").exit_code == 2
+    assert cli("plan", "block", "--id", "1", "--by", "9").exit_code == 1
+    cleared = cli("plan", "block", "--id", "1")  # no --by: blocked by nothing
+    assert cleared.exit_code == 0 and cleared.output.strip() == "1 blocked by nothing"

@@ -10,6 +10,7 @@ debussy plan take --board … [--group …] --number N        an issue taken int
 debussy plan arm --id N [--json]                          a ready intake armed: its card is born, once (an idea by a new card, an issue by arming it)
 debussy plan feature add --title … [--destination …] [--json]   a feature: a title and what is true once its intakes are finished
 debussy plan attach --id N --feature M                    an intake attached to a feature, whose horizon it takes
+debussy plan block --id N [--by M …]                      an intake made to wait for others (the set is replaced; none: it waits for nothing)
 debussy plan place --id N --horizon … [--after M]         an intake put in a horizon, after another ("" the first place)"""
 
 from __future__ import annotations
@@ -125,6 +126,17 @@ def arm(id: Id, as_json: Json = False) -> None:
     debussy = wiring.debussy()
     card = debussy.plans.arm(intake_key(id), caller_of(debussy))
     output(card, as_json, lambda c: f"{id} armed: card {c.id} « {c.title} » on {c.board}")
+
+
+@app.command()
+@guarded
+def block(
+    id: Id,
+    by: Annotated[list[int] | None, typer.Option("--by", help="An intake it waits for; repeat it. None: it waits for nothing.")] = None,
+) -> None:
+    """Make an intake wait for others: they replace the ones it had. A cycle, or an intake already armed, is refused (exit 3)."""
+    blockers = by or []
+    _decide(id, PlanChange.blocked_by(*(intake_key(n) for n in blockers)), f"blocked by {', '.join(map(str, blockers)) or 'nothing'}")
 
 
 @app.command()
