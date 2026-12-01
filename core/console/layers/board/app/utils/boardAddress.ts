@@ -56,3 +56,7 @@ export const boardFilterQuery = (search = "", agent = ""): string => {
 
 /** The filter after a click on an agent's number: that agent's, or none when it already was (a second click), or the other's, which replaces it. */
 export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
+
+/** The page of a board's clone (the Card brick's, read only), on its default repository unless `repository` is one of its ids. */
+export const boardClonePath = (board: string, repository = ""): string =>
+  `${boardPath(board)}/clone${repository ? `?repository=${encodeURIComponent(repository)}` : ""}`;

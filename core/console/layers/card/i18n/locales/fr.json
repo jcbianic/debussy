@@ -1068,6 +1068,49 @@
     },
     "recipe": {
       "by": "par la recette {recipe} · job #{job} · {commit}"
+    },
+    "clone": {
+      "title": "Clone",
+      "readOnly": "lecture seule",
+      "local": "clone local de cet hôte",
+      "repository": "Dépôt",
+      "path": "Chemin du clone",
+      "copyPath": "Copier le chemin",
+      "pathCopied": "Chemin copié",
+      "fetch": "Dernier fetch",
+      "neverFetched": "jamais",
+      "readAt": "Lu à",
+      "reread": "Relire",
+      "counts": {
+        "branches": "Branches",
+        "worktrees": "Worktrees",
+        "work": "En travail",
+        "rest": "Au repos"
+      },
+      "absent": "Ce board n'a pas de dépôt : il n'y a pas de clone à lire.",
+      "missing": "Le clone de ce dépôt est introuvable sur cet hôte.",
+      "mute": "Git n'a pas répondu : la dernière lecture est gardée, grisée.",
+      "noGateway": "La passerelle ne répond pas.",
+      "loading": "Lecture du clone…",
+      "trunk": "Tronc",
+      "others": "Autres branches",
+      "none": "Aucune branche.",
+      "current": "Branche de la racine du clone",
+      "ahead": "{n} commits d'avance sur le tronc",
+      "behind": "{n} commits de retard sur le tronc",
+      "unpushed": "{n} commits non poussés",
+      "gone": "amont supprimé",
+      "noUpstream": "sans amont",
+      "worktree": {
+        "modified": "{n} fichiers modifiés",
+        "clean": "propre",
+        "conflict": "conflit",
+        "rebase": "rebase en cours",
+        "merge": "merge en cours",
+        "missing": "dossier disparu",
+        "mute": "git n'a pas répondu dans ce worktree"
+      },
+      "detached": "HEAD détaché"
     }
   }
 }
