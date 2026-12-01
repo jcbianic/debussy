@@ -471,7 +471,8 @@ def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_wi
     world.define("reference", TRACKED)
     t = tracked_of(world)
     assert t.points == [] and t.suite == "" and (t.range.low, t.range.high, t.range.n) == (None, None, 0)
-    assert world.cards.trend("reference").range_min == 8
+    assert "range_min" not in world.cards.trend("reference").model_dump()
+    assert tracked_of(world).range.need == 8
 
 
 def test_cost_lead_and_stay_have_no_range_and_no_points_in_the_trend(board, repo):
@@ -488,4 +489,4 @@ def test_without_a_tracked_figure_the_trend_is_what_it_was(board, repo):
         finish(board, c, f"2026-11-0{i + 1}T12:00:00Z")
     t = board.cards.trend("reference")
     assert t.usual == [] and [p.values["complexity.python"] for p in t.points] == [49000, 49400]
-    assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual", "range_min"}
+    assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual"}

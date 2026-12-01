@@ -326,6 +326,17 @@ def test_talk_is_refused_inside_a_session(world, cli):
     assert r.exit_code == 3 and "seul le Directeur" in r.output
 
 
+def test_agent_costs_prints_the_usual_range_raw_once_there_are_eight_sessions(world, monkeypatch):
+    for n in range(1, 11):
+        world.at = f"2026-11-{n:02d}T10:00:00Z"
+        told = world.assignments.tell(AssignmentTell(name=f"lead-{n}", text="x", birth=Birth(role="lead", owner=f"ticket:{n}")))
+        world.agent.finish(told.run, cost=float(n))
+        world.sessions.sweep()
+    world.at = "2026-11-12T10:00:00Z"
+    out = agent(world, monkeypatch, "costs", "--id", "lead", noun="agent").output.splitlines()
+    assert out[2] == "usual  $-5.62 to $16.62  over 10 sessions"  # the bound is raw: only the drawing cuts at 0
+
+
 def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(world, monkeypatch):
     for n, (day, cost) in enumerate([("2026-11-09", 1.0), ("2026-11-10", 3.0)], 1):
         world.at = f"{day}T10:00:00Z"
@@ -338,8 +349,9 @@ def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(
     world.sessions.sweep()
     world.at = "2026-11-12T10:00:00Z"
     out = agent(world, monkeypatch, "costs", "--name", "lead", noun="agent").output.splitlines()
-    assert out[2:4] == ["own $4.00  delegated $1.00", "  to reviewer  1 delegation(s)  $1.00  mean $1.00  20%"]
-    assert out[4] == "runs to solve: 0 resolved, mean 0  median 0  (0 unresolved, 2 under way)"
+    assert out[2] == "usual  insufficient history (2/8)"
+    assert out[3:5] == ["own $4.00  delegated $1.00", "  to reviewer  1 delegation(s)  $1.00  mean $1.00  20%"]
+    assert out[5] == "runs to solve: 0 resolved, mean 0  median 0  (0 unresolved, 2 under way)"
     assert out[0] == "lead  2 session(s), 2026-10-14 to 2026-11-12"
     assert out[1] == "mean $2.00  median $2.00  p90 $2.80"
     assert out[-2:] == ["2026-11-09  1 session(s)  $1.00", "2026-11-10  1 session(s)  $3.00"]

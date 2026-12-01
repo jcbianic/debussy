@@ -111,6 +111,44 @@ def test_filtering_by_version_reads_the_sessions_of_the_assignments_born_of_it(w
     assert (e.value.kind, e.value.code) == ("not_found", "VERSION")
 
 
+def test_ten_sessions_give_the_usual_range_of_hampel_computed_by_hand_and_its_need(world):
+    for n in range(1, 11):
+        lead(world, n, f"2026-11-{n:02d}", float(n))
+    u = costs(world).sessions.usual
+    # median 5.5, median absolute deviation 2.5, spread 3 * 1.4826 * 2.5 = 11.1195
+    assert (u.low, u.high, u.n, u.need) == (pytest.approx(-5.6195), pytest.approx(16.6195), 10, 8)
+
+
+def test_a_session_out_of_the_window_is_not_in_the_usual_range_and_a_version_counts_its_own(world):
+    declare(world, 'skills = ["tdd"]\n')
+    lead(world, 0, "2026-09-01", 99.0)
+    for n in range(1, 4):
+        lead(world, n, f"2026-11-{n:02d}", 1.0)
+    declare(world, 'skills = ["tdd", "pr"]\n')
+    for n in range(4, 13):
+        lead(world, n, f"2026-11-{n:02d}", 2.0)
+    assert costs(world).sessions.usual.n == 12
+    both = costs(world, version=2).sessions.usual
+    assert (both.n, both.low, both.high) == (9, 2.0, 2.0)  # a null deviation: [m, m]
+    assert costs(world, version=1).sessions.usual.n == 3
+
+
+def test_under_eight_sessions_there_is_no_usual_range_and_with_none_n_is_zero(world):
+    for n in range(1, 8):
+        lead(world, n, f"2026-11-{n:02d}", float(n))
+    u = costs(world).sessions.usual
+    assert (u.low, u.high, u.n, u.need) == (None, None, 7, 8)
+    nothing = costs(world, since="2026-11-30").sessions.usual
+    assert (nothing.low, nothing.high, nothing.n) == (None, None, 0)
+
+
+def test_a_long_right_tail_gives_a_negative_low_bound_kept_as_it_is(world):
+    for n, cost in enumerate([0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 9.0], 1):
+        lead(world, n, f"2026-11-{n:02d}", cost)
+    u = costs(world).sessions.usual
+    assert u.low is not None and u.low == pytest.approx(-0.16195) and u.high == pytest.approx(2.06195)
+
+
 def test_an_agent_the_sessions_of_which_started_nothing_in_the_window_reads_zeros_and_an_unknown_one_is_not_found(world):
     lead(world, 1, "2026-09-01", 1.0)
     got = costs(world)
