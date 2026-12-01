@@ -369,7 +369,8 @@ def commented(
         text = said
     elif line:
         data["comment"] = text
-        text = f"{name}:{span(line, end)} : {text}"
+        words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), text) if w)
+        text = f"{name}:{span(line, end)} : {words}"
     elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
         data["comment"] = text
         text = f"{name} : {text}"
@@ -386,9 +387,14 @@ def source_lines(text: str) -> list[str]:
     return text.splitlines()
 
 
-def line_said(name: str, line: int, anchor: str, text: str, end: int = 0) -> str:
-    """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's)."""
-    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)} (« {anchor} ») : « {text} »"
+LINE_MARKS = {"conform": "validée", "adjust": "invalidée"}  # a mark on a line of a text; on a capture they read `mark_said`'s
+
+
+def line_said(name: str, line: int, anchor: str, text: str, end: int = 0, mark: Mark | None = None) -> str:
+    """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's): its mark
+    in words (`LINE_MARKS`) and its text, either alone or both."""
+    words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), f"« {text} »" if text else "") if w)
+    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)} (« {anchor} ») : {words}"
 
 
 ADJUST_NOTE = (

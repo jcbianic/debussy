@@ -130,12 +130,63 @@ def test_a_line_past_the_file_is_refused(card):
     assert card.cards.write("1", Comment(artifact=card.notes, line=4, text="x"), DIRECTOR).count == 1  # the last line is there
 
 
-def test_a_line_takes_a_text_not_a_mark(card):
-    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1, mark="conform"), DIRECTOR)) == (
-        Kind.INVALID,
-        "COMMENT",
-    )
+def test_a_line_takes_a_mark_with_or_without_a_text(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, mark="adjust", text="Pas clair."), DIRECTOR)
+    assert out.count == 1 and "ligne 4" in out.text and "« troisième »" in out.text and "invalidée" in out.text and "Pas clair." in out.text
+    assert card.cards.write("1", Comment(artifact=card.notes, line=1, mark="conform"), DIRECTOR).count == 1
+    [a, b] = card.cards.get("1").artifacts[0].comments
+    assert (a.line, a.mark, a.text) == (4, "adjust", "Pas clair.") and (b.line, b.mark, b.text) == (1, "conform", "")
+    entry = [e for e in card.journal.page("card:1").lines if e.kind == "comment"][-1]
+    assert entry.text == "notes.md:1 : validée"
     assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1), DIRECTOR)) == (Kind.INVALID, "COMMENT")
+
+
+def test_two_marks_on_two_lines_of_one_artifact_are_both_kept_and_two_on_one_line_are_refused(card):
+    batch = [Comment(artifact=card.notes, line=1, mark="conform"), Comment(artifact=card.notes, line=4, mark="adjust")]
+    assert card.cards.write("1", Comments(comments=batch), DIRECTOR).count == 2
+    assert [(c.line, c.mark) for c in card.cards.get("1").artifacts[0].comments] == [(1, "conform"), (4, "adjust")]
+    twice = [Comment(artifact=card.notes, line=2, mark="conform"), Comment(artifact=card.notes, line=2, mark="adjust")]
+    assert kind_of(lambda: card.cards.write("1", Comments(comments=twice), DIRECTOR)) == (Kind.INVALID, "COMMENT")
+
+
+def test_a_range_takes_a_mark(card):
+    assert card.cards.write("1", Comment(artifact=card.notes, line=1, end_line=2, mark="conform"), DIRECTOR).count == 1
+    [c] = card.cards.get("1").artifacts[0].comments
+    assert (c.line, c.end_line, c.mark) == (1, 2, "conform")
+
+
+def test_a_session_may_not_mark_a_line(card):
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1, mark="conform"), HANDLER)) == (
+        Kind.REFUSED,
+        "NOT_YOURS",
+    )
+
+
+def test_the_handler_is_told_the_line_its_quote_and_the_word_of_a_mark(card):
+    sent = len(card.sessions.get("card-1").messages)
+    card.cards.write("1", Comment(artifact=card.notes, line=4, mark="adjust", text="Trop vague."), DIRECTOR)
+    messages = card.sessions.get("card-1").messages
+    assert len(messages) == sent + 1
+    body = messages[-1].body
+    assert "ligne 4" in body and "« troisième »" in body and "invalidée" in body and "Trop vague." in body
+    card.cards.write("1", Comment(artifact=card.notes, line=1, mark="conform"), DIRECTOR)
+    assert "validée" in card.sessions.get("card-1").messages[-1].body
+
+
+def test_a_mark_on_a_line_adds_no_note_on_adjust_and_a_capture_adds_it_once(card, tmp_path):
+    card.cards.write("1", Comment(artifact=card.notes, line=4, mark="adjust"), DIRECTOR)
+    assert j.ADJUST_NOTE not in card.sessions.get("card-1").messages[-1].body
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    [shot] = card.cards.deposit("1", "screens", [plan, png], HANDLER)
+    batch = [
+        Comment(artifact=card.notes, line=1, mark="adjust"),
+        Comment(artifact=shot.id, mark="adjust"),
+        Comment(artifact=card.notes, line=2, mark="adjust"),
+    ]
+    card.cards.write("1", Comments(comments=batch), DIRECTOR)
+    assert card.sessions.get("card-1").messages[-1].body.count(j.ADJUST_NOTE) == 1
 
 
 def test_a_line_on_a_capture_is_refused(world, tmp_path):

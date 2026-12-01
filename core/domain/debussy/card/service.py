@@ -1400,7 +1400,7 @@ class Cards:
             spoken.append(self._with_paths(c, said, names))
         for m in made:
             pen.put(m.entry)
-        body = ln.comments_told(spoken, all(m.on == "box" for m in made), any(r.mark == "adjust" for r in line.comments))
+        body = ln.comments_told(spoken, made)
         text = "\n".join(m.said for m in made)
         return _Penned(lambda told, why: Commented(text=text, count=len(made), told=told, why=why), body)
 
