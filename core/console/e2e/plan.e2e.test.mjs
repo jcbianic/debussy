@@ -185,3 +185,47 @@ test("a ready intake is armed from the road: the board's load is shown, the card
   assert.equal(await cards(), 1);
   assert.deepEqual(errors, []);
 });
+
+test("a feature is made while ranking, a second intake joins it, the road drags it to « Maintenant » with what it holds, and its page shows its progress", EACH, async () => {
+  const before = await cards();
+  for (const title of ["Trier les idées", "Lire la feuille de route"])
+    assert.equal((await gateway("/plan/ideas", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "Pour y voir clair" }) })).status, 201);
+  await page.goto(`${BASE}/plan`);
+  await hydrated();
+  await page.locator("[data-test=plan-intake]", { hasText: "Trier les idées" }).click();
+  await page.locator("[data-test=plan-feature-pick]").selectOption("__new");
+  await page.locator("[data-test=plan-feature-title]").fill("Planifier");
+  await page.locator("[data-test=plan-feature-destination]").fill("Le Directeur trie sans créer de carte.");
+  await page.locator("[data-test=plan-rank]").click();
+  await page.locator("[data-test=plan-intake]", { hasText: "Trier les idées" }).waitFor({ state: "detached" });
+  await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).click();
+  await page.locator("[data-test=plan-feature-pick]").selectOption({ label: "Planifier" });
+  await page.locator("[data-test=plan-rank]").click();
+  await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).waitFor({ state: "detached" });
+  const features = (await plan()).columns.flatMap((c) => c.tiles).filter((t) => t.kind === "feature").map((t) => t.feature);
+  assert.deepEqual(features.map((f) => [f.title, f.destination, f.progress.total, f.progress.to_arm]), [["Planifier", "Le Directeur trie sans créer de carte.", 2, 2]]);
+  assert.equal(await cards(), before, "attaching makes no card");
+
+  await page.goto(`${BASE}/plan?vue=route`);
+  await hydrated();
+  const feature = page.locator("[data-test=plan-feature]", { hasText: "Planifier" });
+  await feature.waitFor();
+  assert.match(await feature.locator("[data-test=plan-feature-progress]").innerText(), /0\/2 finies/);
+  await feature.dragTo(page.locator("[data-test=plan-column][data-horizon='now']"));
+  await page.locator("[data-test=plan-column][data-horizon='now'] [data-test=plan-feature]", { hasText: "Planifier" }).waitFor();
+  const held = (await (await gateway("/plan?scope=feature:1")).json()).feature.intakes;
+  assert.deepEqual(held.map((i) => [i.horizon, i.feature]), [["now", "feature:1"], ["now", "feature:1"]], "what the feature holds takes its horizon");
+
+  await page.locator("[data-test=plan-cut]", { hasText: "Par feature" }).click();
+  await page.locator("[data-test=plan-row-head]", { hasText: "Planifier" }).waitFor();
+  assert.match(page.url(), /coupe=horizon%3Afeature%3Aall/);
+  await page.goto(`${BASE}/plan?vue=route`);
+  await hydrated();
+  await page.locator("[data-test=plan-feature-open]", { hasText: "Planifier" }).click();
+  await page.waitForURL(/\/plan\/features\/1$/);
+  await page.locator("[data-test=plan-feature-head]").waitFor();
+  assert.match(await page.locator("[data-test=plan-feature-destination]").innerText(), /sans créer de carte/);
+  assert.match(await page.locator("[data-test=plan-feature-progress]").innerText(), /0\/2 finies/);
+  assert.equal(await page.locator("[data-test=plan-featureview] [data-test=plan-tile]").count(), 2);
+  assert.deepEqual(errors, []);
+});

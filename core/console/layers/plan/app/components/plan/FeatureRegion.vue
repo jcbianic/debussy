@@ -28,7 +28,7 @@ const road = `${planPath()}?vue=route`;
       <div class="plan-featureview__intakes">
         <PlanTile v-for="i in intakes" :key="i.key" :intake="i" :horizons="[]" :horizon="i.horizon" @arm="arming = $event" />
       </div>
-      <PlanIntakeRegion v-if="arming" :intake-key="arming" @close="arming = ''; void view.refresh()" />
+      <PlanIntakeRegion v-if="arming" :intake-key="arming" :title="intakes.find((i) => i.key === arming)?.title" @close="arming = ''; void view.refresh()" />
     </template>
   </section>
 </template>
