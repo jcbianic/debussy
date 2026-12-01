@@ -27,11 +27,16 @@ export const BOARD_ROUTINE_HELD: Record<string, MessageKey> = {
   paused: tk("board.routines.held.paused"),
   running: tk("board.routines.held.running"),
   waiting: tk("board.routines.held.waiting"),
+  nonempty: tk("board.routines.held.nonempty"),
   quota: tk("board.routines.held.quota"),
   places: tk("board.routines.held.places"),
 };
 /** What holds a routine back, said: the word of the table, or the reason as the brick gives it when the console does not know it. */
 export const boardRoutineHeld = (held: string, { label }: Tongue): string => (BOARD_ROUTINE_HELD[held] ? label(BOARD_ROUTINE_HELD[held]) : held);
+
+/** The tone of a routine's pill: neutral for what is the normal state of a board at work (its card in flight, its interval, a board
+ * that is not empty), a warning for what stops it (the switch, a pause, the quota, the places). Undefined: the pill's own tone. */
+export const boardRoutineTone = (held: string): "warn" | undefined => (["waiting", "running", "nonempty"].includes(held) ? undefined : "warn");
 
 /** When a routine opens its next card, or why not now: « prochaine dans 12 min », what holds it, or « prête : à la prochaine passe ». */
 export function boardRoutineNext(r: BoardRoutine, now: number, tongue: Tongue): string {
@@ -44,5 +49,6 @@ export function boardRoutineNext(r: BoardRoutine, now: number, tongue: Tongue): 
 export function boardRoutineAsks(r: BoardRoutine["routine"], { t }: Tongue): string {
   const quota = r.quota ? t("board.routines.asksQuota", { quota: r.quota }) : "";
   const places = r.places ? t("board.routines.asksPlaces", { n: r.places }) : "";
-  return [quota, places].filter(Boolean).join(" · ");
+  const empty = r.empty ? t("board.routines.asksEmpty") : "";
+  return [quota, places, empty].filter(Boolean).join(" · ");
 }

@@ -6,7 +6,7 @@ import { useBoardRoutines } from "./useBoardRoutines.ts";
 
 startEach(import.meta.url);
 
-const routine = { routine: { id: "hygiene", label: "Hygiène", every: 30, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "", held: "", why: "" };
+const routine = { routine: { id: "hygiene", label: "Hygiène", every: 30, title: "T", type: "", brief: "", quota: "", places: 0, empty: false }, on: true, card: 0, last_at: "", next_at: "", held: "", why: "" };
 const detail = (routines: unknown[]) => ref({ board: { id: "b1", routines } });
 
 test("the routines are read only when the board declares some", async () => {
