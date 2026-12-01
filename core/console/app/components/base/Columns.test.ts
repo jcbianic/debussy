@@ -324,7 +324,8 @@ test("an agent at work is at work on the cards it runs on, and silent on the oth
 test("the agents at work on a card are faces after its handler, those off the team link to their session, and a deposit's pill leads to its tab", async () => {
   const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 3, deposited: [{ id: "plan", label: "Plan", count: 2 }],
-      at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
+      at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }],
+      participants: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
   ] }] }];
   const agents = {
     ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const },
