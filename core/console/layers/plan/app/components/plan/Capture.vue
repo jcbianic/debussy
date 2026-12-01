@@ -13,7 +13,7 @@ const send = () => { if (ready.value) emit("submit", { title: title.value.trim()
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" :title="t('plan.capture.title')" :submit="t('plan.capture.submit')" :busy="busy" :error="failure" :ready="ready" data-test="plan-capture" @submit="send">
+  <BaseFormDialog v-model:open="open" :title="t('plan.capture.title')" :submit="t('plan.capture.submit')" :busy="busy" :error="failure" :ready="ready" @submit="send">
     <UFormField :label="t('plan.capture.titleLabel')" required>
       <UInput v-model="title" class="field-wide" autofocus :placeholder="t('plan.capture.titlePlaceholder')" data-test="plan-capture-title" />
     </UFormField>
