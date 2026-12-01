@@ -3,8 +3,8 @@
 import pytest
 
 from debussy.cycle import Cycle, Cycles, State, Targets, Usual
-from debussy.kernel.usual import UsualRange, usual_range
 from debussy.cycle import model as c
+from debussy.kernel.usual import UsualRange, usual_range
 
 TARGETS = Targets(cost=(("m", 8.0),), lead=(("m", 172800),), stay=(("landing", 900),))
 
