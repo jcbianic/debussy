@@ -247,6 +247,23 @@ def tree_of(root: Path) -> Tree:
 
 
 @contextlib.contextmanager
+def statted(folder: Path) -> Iterator[list[str]]:
+    """The `stat`s of the files under `folder` inside, by path, in order: what a read that opens nothing still asks of the file system
+    (no audit event says it)."""
+    stat, seen = os.stat, []
+    under = str(folder)
+
+    def counted(path: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(path, (str, os.PathLike)) and os.fspath(path).startswith(under):
+            seen.append(os.fspath(path))
+        return stat(path, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(os, "stat", counted)
+        yield seen
+
+
+@contextlib.contextmanager
 def touching() -> Iterator[list[str]]:
     """What is touched outside the ledger inside: the World's adapters called, the files opened or listed, the processes started."""
     TOUCHED.append([])

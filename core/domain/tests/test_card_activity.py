@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from conftest import card_branch, seen_of, touching
-from debussy.agent import AssignmentTell, Birth
+from conftest import card_branch, seen_of, statted, touching
+from debussy.agent import AssignmentTell, Birth, NewAgent
 from debussy.board import SetPause
 from debussy.card import Change, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
@@ -1355,3 +1355,35 @@ def test_a_card_queued_behind_a_gate_says_that_gate_s_reason_and_not_its_session
     word, who, what, since = _both(act, c)
     assert (word, who, what) == ("queued", "queue", why)
     assert since == act.cards.get(c).handler.started_at  # dated from the message that waits
+
+
+# ---- what the console polls
+
+
+def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_number_of_boards(world):
+    def statted_by(n):
+        w = type(world)()
+        for i in range(3):
+            w.assignments.create(NewAgent(name=f"agent {i}"), DIRECTOR)
+        for b in range(n):
+            w.define(f"act{b}", ACT.replace('name = "Act"', f'name = "Act {b}"'))
+            for c in range(2):
+                new(w, f"carte {c}", f"act{b}")
+        reads = {
+            "counts": w.cards.counts,
+            "awaiting": w.cards.awaiting,
+            "lines": w.cards.lines,
+            "quota_queued": w.cards.quota_queued,
+            "on_board": lambda: w.cards.on_board("act0"),
+            "get": lambda: w.cards.get("1"),
+        }
+        seen = {}
+        for name, read in reads.items():
+            read()  # the cache of the names is warm: a read `stat`s, it opens nothing
+            with statted(w.folder.parent / "agents") as stats:
+                read()
+            seen[name] = len(stats)
+        return seen
+
+    one, five = statted_by(1), statted_by(5)
+    assert one["counts"] > 0 and one == five  # one look at the agents' files a read, not one for each board, nor each card

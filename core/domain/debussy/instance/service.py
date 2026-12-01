@@ -136,6 +136,10 @@ class Keeper:
         )
 
     def state(self) -> UpkeepState:
+        with self._upkeep.naming():  # the attention reads the agents five times: one `stat` of their files for them all
+            return self._state()
+
+    def _state(self) -> UpkeepState:
         st = self._upkeep.state()
         runs = self._runtime.about()  # read once: the ledger's version and the rest are of the same moment
         waits = attention(

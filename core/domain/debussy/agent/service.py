@@ -17,6 +17,8 @@
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
+  naming()                   a scope: one read of a brick above that names agents many times (once for each of its owners) `stat`s
+                             their files once, at its first name, and every name it asks after is read on that (`agent_names`)
   declared()                 the agents a post may name: the instance's files and the package's templates: what a brick above
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
   kinds()                    the kind of post each agent holds, by id: what the instance's `[priority]` orders sessions by
@@ -53,11 +55,13 @@ run (ADR 0042, D5)."""
 from __future__ import annotations
 
 import builtins
+import contextlib
+import contextvars
 import hashlib
 import json
 import threading
 import tomllib
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -218,6 +222,9 @@ class Assignments:
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
         self._busy = threading.local()  # whether this thread is working out labels (`labels`)
+        self._one_read: contextvars.ContextVar[list[_Personas] | None] = contextvars.ContextVar(
+            f"named-{id(self)}", default=None
+        )  # `naming`
         self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
         self._worked: tuple[_Stamp, _Stamp, _Personas] = (
             (),
@@ -839,7 +846,9 @@ class Assignments:
 
     def _referents(self, posts: Sequence[AgentPost]) -> dict[str, str]:
         """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
-        return {ref: self._seen(ref) for ref in dict.fromkeys(p.agent for p in posts)}
+        refs = dict.fromkeys(p.agent for p in posts)
+        origins = self.templates._origins() if refs else {}  # the files read once, not once a reference
+        return {ref: self._seen(ref, origins) for ref in refs}
 
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
@@ -1575,10 +1584,11 @@ class Assignments:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         return path.read_text() if path is not None and path.is_file() else ""
 
-    def _seen(self, ref: str) -> str:
-        """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it)."""
+    def _seen(self, ref: str, origins: Mapping[str, str | None] | None = None) -> str:
+        """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it). `origins`: see
+        `Templates._resolve`."""
         try:
-            return self.templates._resolve(ref) if ref else ref
+            return self.templates._resolve(ref, origins) if ref else ref
         except DomainError:
             return ref
 
@@ -1606,8 +1616,26 @@ class Assignments:
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
         its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
+        asked = set(ids)
+        if not asked:  # nothing to name: no `stat`
+            return {}
         shown = self._personas().names
-        return {id: shown[id] if id in shown else self._unfiled(id) for id in set(ids)}
+        return {id: shown[id] if id in shown else self._unfiled(id) for id in asked}
+
+    @contextlib.contextmanager
+    def naming(self) -> Iterator[None]:
+        """One read that names agents many times (once for each owner it reads): their files are `stat`ed at its first name and not
+        again until it ends, so that a read costs one `stat` of each file, not one for each time it names; a file changed during it is
+        seen at the next. A scope opened inside another is the outer one."""
+        if self._one_read.get() is not None:
+            yield
+            return
+        token = self._one_read.set([])
+        try:
+            with self.templates._reading():  # the agents' origins too, which a reference's resolution reads
+                yield
+        finally:
+            self._one_read.reset(token)
 
     def miscast(self) -> Miscast:
         """What is wrong in the instance's cast (`cast.toml`, `personas/`), for the instance's attention: worked out with the names, a
@@ -1624,9 +1652,20 @@ class Assignments:
 
     def _personas(self) -> _Personas:
         """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
-        `Personas.stamp` for the cast and the personas)."""
+        `Personas.stamp` for the cast and the personas); inside `naming`, as its first name found them."""
         if self._agents is None:
             return _Personas()
+        held = self._one_read.get()
+        if held:
+            return held[0]
+        worked = self._validated()
+        if held is not None:
+            held.append(worked)
+        return worked
+
+    def _validated(self) -> _Personas:
+        """`_personas`, its files `stat`ed now: the cached one while none changed."""
+        assert self._agents is not None
         stamp, cast_stamp, worked = self._worked
         if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp and self.personas.stamp() == cast_stamp:
             return worked

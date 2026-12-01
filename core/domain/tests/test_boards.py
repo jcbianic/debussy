@@ -8,6 +8,7 @@ import threading
 import pytest
 from pydantic import ValidationError
 
+from conftest import statted
 from debussy import board as board_brick
 from debussy import ids
 from debussy.board import (
@@ -495,6 +496,32 @@ def test_the_agent_of_a_stewards_relief_not_archived_is_on_duty_at_its_post(worl
     world.boards.tell("b", "Bonjour.")
     assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("messiaen", True)]
     assert [p.scope for p in world.assignments.agent("messiaen").posts] == ["board:b"]
+
+
+def test_the_posts_read_the_reliefs_of_every_board_at_once(world):
+    def statements(n):
+        w = type(world)()
+        for i in range(n):
+            w.define(f"b{i}", TWO.replace('name = "Deux"\n', f'name = "Deux {i}"\nsteward = "messiaen"\n'))
+            w.boards.tell(f"b{i}", "Bonjour.")
+        with w.ledger.metered() as took:
+            assert [p.on_duty for p in w.boards.posts()] == [True] * n
+        return took.statements
+
+    assert statements(1) == statements(5)  # the reliefs of all the boards in one read, not one a board
+
+
+def test_the_listing_stats_the_agents_files_once_whatever_the_number_of_boards(world):
+    def statted_by(n):
+        w = type(world)()
+        for i in range(n):
+            w.define(f"b{i}", TWO.replace('name = "Deux"\n', f'name = "Deux {i}"\nsteward = "messiaen"\n'))
+        w.boards.list()  # the cache of the names is warm
+        with statted(w.folder.parent / "agents") as stats:
+            w.boards.list()
+        return len(stats)
+
+    assert statted_by(1) == statted_by(5)  # each board names the agents of its posts on one look at their files
 
 
 def test_a_board_declaring_an_agent_no_longer_reads_and_says_where_the_text_goes(world):

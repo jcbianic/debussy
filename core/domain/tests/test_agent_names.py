@@ -6,7 +6,7 @@ import tomllib
 
 import pytest
 
-from conftest import touching
+from conftest import statted, touching
 from debussy import git
 from debussy.agent import AgentEdit, Library, NewAgent
 from debussy.agent.templates import Templates
@@ -55,6 +55,36 @@ def test_a_second_call_with_nothing_changed_opens_nothing(world):
     with touching() as touched:
         assert world.assignments.agent_names([one]) == {one: "Verdi"}
     assert touched == []
+
+
+def test_a_read_that_names_agents_many_times_stats_their_files_once(world):
+    one = born(world, '[persona]\nname = "Verdi"\n')
+    two = born(world, '[persona]\nname = "Satie"\n')
+    world.assignments.agent_names([one])
+    with statted(world.folder.parent / "agents") as once:
+        world.assignments.agent_names([one])
+    with statted(world.folder.parent / "agents") as many, world.assignments.naming():
+        for _ in range(5):
+            assert world.assignments.agent_names([one, two]) == {one: "Verdi", two: "Satie"}
+        with world.assignments.naming():  # inside another, the outer one counts
+            world.assignments.agent_names([two])
+    assert once and many == once  # a `stat` of each file for the read, not one for each time it names
+
+
+def test_a_name_changed_during_a_read_is_read_at_the_next(world):
+    one = born(world, '[persona]\nname = "Verdi"\n')
+    with world.assignments.naming():
+        assert world.assignments.agent_names([one]) == {one: "Verdi"}
+        write(world, one, '[persona]\nname = "Satie"\n')
+        assert world.assignments.agent_names([one]) == {one: "Verdi"}  # the read sees its agents as its first name found them
+    assert world.assignments.agent_names([one]) == {one: "Satie"}
+
+
+def test_naming_no_agent_stats_nothing(world):
+    born(world, '[persona]\nname = "Verdi"\n')
+    with statted(world.folder.parent / "agents") as seen:
+        assert world.assignments.agent_names([]) == {}
+    assert seen == []
 
 
 def test_the_listing_gives_each_agent_its_shown_name_and_its_post_holders_too(world):

@@ -919,12 +919,13 @@ class Boards:
         if own:  # no board of post: a Board Steward's requests are the own board's cards
             asked = {b.id: own for b in found}
         held = []
+        owned = self._agents.owned_by([f"board:{b.id}" for b in found])  # every board's assignments in one read, not one a board
         for b in found:
             try:
                 x = _read(b)
             except DomainError:
                 continue
-            live = self._agents.list(owner=f"board:{b.id}", archived=False, named=False).assignments  # the reliefs at work, no more
+            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]  # the reliefs at work, no more
             for n, (label, post) in enumerate(x.posts()):
                 duty = _on_duty(b.id, x, label, live)
                 requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""  # the Board Steward's, the first post
@@ -1240,6 +1241,10 @@ class Boards:
         until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
+        with self._agents.naming():  # the stewards at work and each board's posts name the agents: one `stat` of their files for all
+            return self._listing(query, limit, offset)
+
+    def _listing(self, query: str, limit: int, offset: int) -> BoardListing:
         with self._lock:
             matching, known = self._store.listed(query=query), self._store.ids()
             found = self._sorted(matching)[offset : offset + limit if limit else None]
@@ -1287,11 +1292,12 @@ class Boards:
         within a board: no relief of a stage or a task steward, none for a post's board. Told by the thread each was born with, from
         the ledger alone, the agents' files not read (`named=False`): what the Home polls (card 205, T4a)."""
         found: builtins.list[BoardConversation] = []
-        for b in self.working():
-            owned = self._agents.list(owner=f"board:{b.id}", archived=None, named=False).assignments
+        working = self.working()
+        owned = self._agents.owned_by([f"board:{b.id}" for b in working])  # every board's in one read, not one a board
+        for b in working:
             found += [
                 BoardConversation(kind="steward" if a.thread == "steward" else "recruit", board=b.id, board_name=b.name, assignment=a)
-                for a in owned
+                for a in owned[f"board:{b.id}"].assignments
                 if a.thread in ("steward", "talk")
             ]
         return found
