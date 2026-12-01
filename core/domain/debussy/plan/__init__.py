@@ -21,6 +21,8 @@ definition.py (the horizons: pure), views.py (what crosses the interface), store
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from debussy.kernel.sqlite import Ledger
 from debussy.plan.cut import Cut
 from debussy.plan.model import Change, intake_key
@@ -29,9 +31,9 @@ from debussy.plan.store import SCHEMA_V1
 from debussy.plan.views import Changed, IntakeView, NewIdea, PlanView
 
 
-def wire(ledger: Ledger) -> Plan:
-    """The brick on the ledger."""
-    return Plan(ledger)
+def wire(ledger: Ledger, *, file: Path | None = None) -> Plan:
+    """The brick on the ledger, and on the plan's file when the instance has one."""
+    return Plan(ledger, file=file)
 
 
 __all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanView", "intake_key", "wire"]

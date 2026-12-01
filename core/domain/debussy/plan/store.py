@@ -2,7 +2,8 @@
 `model.Intake`. It writes only its own tables, `plan_intakes` and `plan_definition`.
 
     store.add(intake) -> int          store.get(n); store.all()          the intakes, in the order the plan keeps (`seq`, then number)
-    store.update(intake)              store.next_seq()                   store.transaction()"""
+    store.update(intake)              store.next_seq()                   store.transaction()
+    store.definition() -> (text, problem); store.define(text, problem, at)   the last valid definition of the plan's file"""
 
 from __future__ import annotations
 
@@ -54,6 +55,15 @@ class PlanStore:
 
     def next_seq(self) -> int:
         return int(self._db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM plan_intakes").fetchone()[0])
+
+    def definition(self) -> tuple[str, str]:
+        """The last valid definition's text (empty: none read yet) and the problem the file has now (empty: none)."""
+        r = self._db.execute("SELECT text, problem FROM plan_definition").fetchone()
+        return (r["text"], r["problem"]) if r else ("", "")
+
+    def define(self, text: str, problem: str, at: str) -> None:
+        self._db.execute("DELETE FROM plan_definition")
+        self._db.execute("INSERT INTO plan_definition (text, read_at, problem) VALUES (?, ?, ?)", (text, at, problem))
 
     def update(self, i: Intake) -> None:
         sets = ", ".join(f"{f_} = ?" for f_ in _FIELDS)
