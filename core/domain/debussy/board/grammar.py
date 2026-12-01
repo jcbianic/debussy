@@ -706,7 +706,7 @@ KEYS: dict[
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
     "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
-    "test": frozenset({"id", "run", "cwd", "heavy"}),
+    "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
     "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
     "routines.when": frozenset({"quota", "places"}),
     "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
