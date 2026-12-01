@@ -66,7 +66,7 @@ const lines = computed(() => props.series.map((s) => ({
     <div class="line-chart__axis"><span>{{ dayTime(start) }}</span><span>{{ dayTime(end) }}</span></div>
     <ul class="line-chart__legend">
       <li v-for="s in series" :key="s.key" :data-series="s.key">{{ s.label }}</li>
-      <li>{{ unit }}</li>
+      <li v-if="unit">{{ unit }}</li>
     </ul>
   </div>
 </template>
