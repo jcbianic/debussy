@@ -12,6 +12,7 @@ import pytest
 from conftest import tree_of
 from debussy.card import Change, Measure, NewCard
 from debussy.card import journal as j
+from debussy.cycle import USUAL_MIN
 from debussy.journal import Entry, Journal
 
 BOARD = """
@@ -471,7 +472,7 @@ def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_wi
     world.define("reference", TRACKED)
     t = tracked_of(world)
     assert t.points == [] and t.suite == "" and (t.range.low, t.range.high, t.range.n) == (None, None, 0)
-    assert world.cards.trend("reference").range_min == 8
+    assert world.cards.trend("reference").range_min == USUAL_MIN
 
 
 def test_cost_lead_and_stay_have_no_range_and_no_points_in_the_trend(board, repo):
@@ -489,3 +490,144 @@ def test_without_a_tracked_figure_the_trend_is_what_it_was(board, repo):
     t = board.cards.trend("reference")
     assert t.usual == [] and [p.values["complexity.python"] for p in t.points] == [49000, 49400]
     assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual", "range_min"}
+
+
+def out_of(w, n, metric="lines"):
+    r = rows_of(w, n)[metric]
+    return (r.out, r.delta, r.side, r.source)
+
+
+def test_a_figure_above_its_usual_range_on_a_watched_side_is_out_with_its_gap_and_its_source(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)  # a usual range of one point: two files
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert out_of(board, current) == (True, 2, "high", "usual")
+
+
+def test_a_figure_inside_its_range_or_of_a_board_that_tracks_nothing_is_not_out(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert out_of(board, current) == (False, 0, "high", "usual")
+    assert out_of(board, current, "coverage") == (False, 0, None, "")  # untracked: nothing read
+
+
+def test_a_figure_with_no_range_yet_is_not_out(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert out_of(board, current) == (False, 0, "high", "usual")
+
+
+def test_a_fixed_target_wins_and_the_row_carries_its_bound(board, repo):
+    board.define("reference", BOARD + '[targets.usual]\nlines = { side = "high", high = 3 }\n')
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert out_of(board, current) == (True, 1, "high", "target")
+    assert (u := usual_of(board, current)) is not None and (u.high, u.n) == (3, 0)
+
+
+def test_being_out_refuses_nothing_and_writes_nothing(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    before = len(Journal(board.ledger).of(f"card:{current}"))
+    detail = board.cards.get(current)
+    assert out_of(board, current)[0] and detail.moves == board.cards.get(current).moves
+    assert len(Journal(board.ledger).of(f"card:{current}")) == before
+
+
+def sig(w, n):
+    s = w.cards.get(n).signal
+    return (s.out, s.of, s.unranged, s.n, s.need)
+
+
+def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert sig(board, current) == (1, 1, 0, 0, USUAL_MIN)  # one tracked figure read, and it is out
+    take_fast(board, repo, current, "a", "b")  # a newer line: the signal follows the last measure
+    assert sig(board, current) == (0, 1, 0, 0, USUAL_MIN)
+
+
+def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_behind_it(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert sig(board, current) == (0, 1, 1, 3, USUAL_MIN)
+
+
+def test_a_card_never_measured_or_on_a_board_that_tracks_nothing_signals_nothing(board, repo):
+    current = card(board)
+    assert sig(board, current) == (0, 0, 0, 0, USUAL_MIN)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert sig(board, current) == (0, 0, 0, 0, USUAL_MIN)
+
+
+def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_measure(board, repo):
+    board.define("reference", BOARD + '[targets]\nlead = { work = "1m" }\n[targets.usual]\nlines = { side = "high" }\n')
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    board.at = "2030-01-01T00:00:00Z"
+    assert sig(board, current) == (1, 2, 0, 0, USUAL_MIN)  # the lead is over its target; the measure's figure is inside its range
+
+
+def tiles(w) -> dict[int, int]:
+    """`PlacedCard.out` of every card the board places, by number."""
+    on = w.cards.on_board("reference")
+    return {p.card.id: p.out for col in on.columns for s in col.states for p in s.cards} | {p.card.id: p.out for p in on.strays}
+
+
+def test_a_tile_counts_the_figures_out_of_range_as_the_page_of_the_card_does(board, repo):
+    board.define("reference", BOARD + '[targets]\nlead = { work = "1m" }\n[targets.usual]\nlines = { side = "high" }\n')
+    history(board, repo, fast=9)
+    inside, above, never = card(board), card(board), card(board)
+    take_fast(board, repo, inside, "a", "b")
+    take_fast(board, repo, above, "a", "b", "c", "d")
+    for when in ("2026-12-01T00:00:00Z", "2030-01-01T00:00:00Z"):  # the lead of each card is over its target in the second
+        board.at = when
+        figures = tiles(board)
+        for n in (inside, above, never):
+            assert figures[int(n)] == board.cards.get(n).signal.out
+    assert [tiles(board)[int(n)] for n in (inside, above, never)] == [1, 2, 1]
+
+
+def test_a_tile_in_range_or_never_measured_is_unmarked_and_follows_the_last_measure(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    assert tiles(board)[int(current)] == 0
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert tiles(board)[int(current)] == 1
+    take_fast(board, repo, current, "a", "b")
+    assert tiles(board)[int(current)] == 0
+
+
+def test_a_finished_card_keeps_its_mark_and_an_archived_one_is_not_on_the_board(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    finish(board, current, "2026-12-02T00:00:00Z")
+    assert tiles(board)[int(current)] == board.cards.get(current).signal.out == 1
+    board.cards.set(current, Change.archived())
+    assert int(current) not in tiles(board)
+
+
+def test_the_tile_marks_nothing_in_the_journal_and_tells_no_one(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    before = len(Journal(board.ledger).of(f"card:{current}"))
+    assert tiles(board)[int(current)] == 1
+    assert len(Journal(board.ledger).of(f"card:{current}")) == before

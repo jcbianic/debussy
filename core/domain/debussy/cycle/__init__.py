@@ -15,6 +15,8 @@ Its interface is this package:
                                                    # it tracks, `Usual`, the `SIDES` that worry (ADR 0078, card 260)
     rules.targets.learn(history)                   # the `UsualRange` (low, high, n) of each tracked figure with no fixed target, from its history,
                                                    # most recent first: Hampel over the last 30, none under 8 (ADR 0078, card 261)
+    rules.targets.read(name, value, frozen)        # a tracked figure against its range, a `Reading`: `out` (a watched bound crossed), `delta`, `side`,
+                                                   # `source` (usual range or fixed target); None when absent or untracked (card 262)
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
@@ -49,6 +51,7 @@ from debussy.cycle.model import (
     OUTCOMES,
     SESSION_ONLY,
     SIDES,
+    USUAL_MIN,
     WATCH_POOL,
     WATCH_TRIES,
     Activity,
@@ -109,6 +112,7 @@ __all__ = [
     "OUTCOMES",
     "SESSION_ONLY",
     "SIDES",
+    "USUAL_MIN",
     "WATCH_POOL",
     "WATCH_TRIES",
     "Activity",

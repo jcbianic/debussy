@@ -127,6 +127,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             <h2>{{ t("card.tabs.metrics") }}</h2>
             <small>{{ t("card.panel.metricsHint") }}</small>
           </header>
+          <CardRangeSignal v-if="detail.measure || detail.signal.of" :signal="detail.signal" />
           <CardMeasureReadings :measure="detail.measure" />
         </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">

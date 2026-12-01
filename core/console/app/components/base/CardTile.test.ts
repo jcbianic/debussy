@@ -23,6 +23,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   waiting: [],
   answered: [],
   outcome: "",
+  out: 0,
   title_provisional: false,
   ...more,
 });
@@ -519,4 +520,24 @@ test("an answer given draws its receipt in place of the question, « Non reçue 
   assert.equal(find("[data-test=receipt]")!.getAttribute("data-k"), "lost");
   (find("[data-test=receipt-retell]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.retell, [[12, 5]]);
+});
+
+test("a card with figures out of range is marked with an icon and its count, unfolded as folded; one in range carries no mark", async () => {
+  for (const folded of [false, true]) {
+    const { find, findAll } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12" }, { out: 3 }), { folded }));
+    const marks = findAll("[data-out]");
+    assert.equal(marks.length, 1);
+    assert.equal(marks[0]!.getAttribute("aria-label"), "3 hors plage");
+    assert.ok(marks[0]!.querySelector("[data-icon=i-lucide-triangle-alert]") !== null, "the icon speaks beside the colour");
+    assert.match(text(marks[0]!)!, folded ? /^3$/ : /^3 hors plage$/);   // folded: the count beside the icon, the words in the label
+    const calm = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12" }, { out: 0 }), { folded }));
+    assert.equal(calm.findAll("[data-out]").length, 0);
+    assert.ok(find("[data-test=board-card]") !== null);
+  }
+});
+
+test("the range mark leaves the target marks as they were", async () => {
+  const { findAll } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, missed: ["cost"] }, { out: 2 })));
+  assert.equal(findAll("[data-miss]").length, 1);
+  assert.equal(findAll("[data-out]").length, 1);
 });

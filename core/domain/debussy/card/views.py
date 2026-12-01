@@ -16,6 +16,7 @@ from debussy.card import timeline as tl
 from debussy.card.measure import Metric, Tracked
 from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, running
 from debussy.cycle import (
+    USUAL_MIN,
     ActivityWord,
     CardTypeView,
     DecisionView,
@@ -847,6 +848,13 @@ class MeasureRow(View):
     usual: UsualRangeView | None = (
         None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
     )
+    # The figure read against its range when its board tracks it (card 262), decided by Cycle alone: `out`, a bound crossed on the side the
+    # board watches (false with no range, no value, or beyond a bound nobody watches); `delta`, the signed gap to the bound crossed (0 inside);
+    # the `side` that worries (None: not tracked) and the `source` of the bounds, the `usual` range or a fixed `target` ("": not tracked).
+    out: bool = False
+    delta: float = 0
+    side: Literal["high", "low", "both"] | None = None
+    source: Literal["", "usual", "target"] = ""
 
 
 class CardMeasure(View):
@@ -920,7 +928,7 @@ class QualityTrend(View):
     hot_share: float = 0.0
     time_median_s: float | None = None
     usual: list[UsualView] = []
-    range_min: int = 8  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
+    range_min: int = USUAL_MIN  # the values a figure needs for a usual range (`USUAL_MIN`): the console does not copy the rule
 
 
 class GapView(View):
@@ -935,11 +943,53 @@ class GapView(View):
     value: float
     target: float
     over: bool
-    delta: float
+    delta: float  # the signed gap to the bound crossed: 0 inside the target (the same for every figure read against a range)
+    # The whole contract of a figure read against its range, as a `MeasureRow` gives it (card 263), decided once by Cycle (`Gap.reading`): the
+    # `kind` of its bounds (`target`, a ceiling the board fixed; `usual` is for a learned range), `status` (`out`, `within`, `unranged`), its
+    # `low` and `high` bounds (None: none), the `n` values behind a learned range (0 for a target), the `side` that worries, `out`, and the
+    # `source`, the same word as `kind`.
+    kind: Literal["usual", "target"] = "target"
+    status: Literal["out", "within", "unranged"] = "within"
+    low: float | None = None
+    high: float | None = None
+    n: int = 0
+    side: Literal["high", "low", "both"] = "high"
+    out: bool = False
+    source: Literal["usual", "target"] = "target"
 
     @classmethod
     def of(cls, g: Gap, label: str = "") -> GapView:
-        return cls(measure=g.measure, state=g.state, state_label=label, value=g.value, target=g.target, over=g.over, delta=g.delta)  # type: ignore[arg-type]
+        r = g.reading
+        return cls(
+            measure=g.measure,  # type: ignore[arg-type]
+            state=g.state,
+            state_label=label,
+            value=g.value,
+            target=g.target,
+            over=g.over,
+            delta=g.delta,
+            kind=r.source,
+            status=r.status,
+            low=r.low,
+            high=r.high,
+            n=r.n,
+            side=r.side,
+            out=r.out,
+            source=r.source,
+        )
+
+
+class RangeSignal(View):
+    """How many of a card's figures are out of their range (card 262), counted once, here, so the rail and the tab say the same: `out` the
+    figures that cross a bound on a side the board watches (a figure of the last measure, or a cost, a lead or a stay above its target),
+    `of` the figures read, `unranged` those with no range yet and `n` the fewest values behind one of them, `need` the values a range asks.
+    Told, never a verdict: nothing is refused for it."""
+
+    out: int = 0
+    of: int = 0
+    unranged: int = 0
+    n: int = 0
+    need: int = USUAL_MIN
 
 
 class CardDetail(View):
@@ -983,6 +1033,7 @@ class CardDetail(View):
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
+    signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
 
@@ -1178,6 +1229,7 @@ class PlacedCard(View):
     waiting: list[WaitingLine] = []
     answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
+    out: int = 0  # how many of its figures are out of their range: `CardDetail.signal.out`, counted by the same function
 
 
 class AwaitingCard(View):

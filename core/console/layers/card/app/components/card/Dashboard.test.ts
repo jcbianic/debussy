@@ -702,3 +702,11 @@ test("an option chosen in the conversation is the one the questionnaire's tab sh
   await set({ tab: CARD_TALK_TAB, answerDrafts: { "12": { mobile: { option: "drop", other: false, free: "", notes: {} } } } });
   assert.equal((find("[data-test=card-ask-12] [data-test=card-answer-mobile-drop]") as HTMLInputElement).checked, true);
 });
+
+test("the metrics' tab opens on the same signal as the rail, and shows every reading", async () => {
+  const row = (metric: string, out: boolean) => ({ metric, card: null, repo: null, files: [], head: 5, reads: "value", why: "", usual: null, out, delta: out ? 2 : 0, side: "high", source: "usual" });
+  const measure = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 1, based: true, report: "none", rows: [row("lines", true), row("coverage", false)] };
+  const { find, findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, signal: { out: 1, of: 2, unranged: 0, n: 0, need: 8 } }) }));
+  assert.equal(find("[data-test=card-panel] [data-test=range-head]")!.textContent!.trim(), "1 hors plage");
+  assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
+});

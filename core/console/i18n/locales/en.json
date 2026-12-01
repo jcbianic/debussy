@@ -335,6 +335,7 @@
       "handedTitle": "Open its stage steward's panel.",
       "handedOpen": "open its watch",
       "handedLabel": "Open the watch of card {id}",
+      "out": "{n} out of range",
       "miss": {
         "cost": "Over target: the card's cost exceeds its board's target",
         "lead": "Over target: the card's lead time exceeds its board's target",

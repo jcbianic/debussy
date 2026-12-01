@@ -70,7 +70,7 @@ test("the metrics are the timeline's figures", () => {
 });
 
 test("the rail's targets are worded one row each: its value, its target, its signed gap or « dans la cible »", () => {
-  const gap = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, ...g });
+  const gap = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: 0, kind: "target" as const, status: "within" as const, low: null, high: 2, n: 0, side: "high" as const, out: false, source: "target" as const, ...g });
   assert.deepEqual(cardRailTargets([], FR_TONGUE), { rows: [], over: 0 });
   const t = cardRailTargets([
     gap({ measure: "cost", value: 3.2, target: 2, over: true, delta: 1.2 }),
@@ -86,6 +86,6 @@ test("the rail's targets are worded one row each: its value, its target, its sig
 });
 
 test("a gap of exactly nothing over is in its target, and a measure read at zero is worded, never hidden", () => {
-  const t = cardRailTargets([{ measure: "cost", state: "", state_label: "", value: 0, target: 2, over: false, delta: -2 }], FR_TONGUE);
+  const t = cardRailTargets([{ measure: "cost", state: "", state_label: "", value: 0, target: 2, over: false, delta: 0, kind: "target" as const, status: "within" as const, low: null, high: 2, n: 0, side: "high" as const, out: false, source: "target" as const }], FR_TONGUE);
   assert.deepEqual([t.rows[0]!.value, t.rows[0]!.gap, t.over], ["$0.00", "dans la cible", 0]);
 });

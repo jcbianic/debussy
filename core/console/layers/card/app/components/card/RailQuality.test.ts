@@ -5,7 +5,7 @@ import type { CardMeasure } from "../../utils/cardMeasure.ts";
 import RailQuality from "./RailQuality.vue";
 
 const metrics = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
-const rows = metrics.map((metric, i): CardMeasure["rows"][number] => ({ metric, card: null, repo: null, files: [], head: i < 6 ? null : 1, reads: i < 6 ? "absent" : "value", why: "", usual: null }));
+const rows = metrics.map((metric, i): CardMeasure["rows"][number] => ({ metric, card: null, repo: null, files: [], head: i < 6 ? null : 1, reads: i < 6 ? "absent" : "value", why: "", usual: null, out: false, delta: 0, side: null, source: "" }));
 const measure = (m: Partial<CardMeasure> = {}): CardMeasure => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows, ...m });
 
 test("a measure opens on where it comes from: when, the commit, the suite and the reference", async () => {
@@ -32,4 +32,15 @@ test("a card never measured says « pas encore mesurée », with no « absente �
   assert.equal(find("[data-test=rail-quality-open]"), null);
   assert.equal(find("[data-test=rail-quality-none]")!.textContent!.trim(), "pas encore mesurée");
   assert.ok(!/absente/.test(find("[data-test=rail-quality-none]")!.parentElement!.textContent!));
+});
+
+test("the rail lists the figures that are out, and only those, each with its words and its gap", async () => {
+  const out = { ...rows[0]!, head: 2792, reads: "value" as const, usual: { low: 40, high: 2600, n: 12 }, out: true, delta: 192, side: "high" as const, source: "usual" as const };
+  const { findAll } = await mount(RailQuality, { measure: measure({ rows: [out, rows[3]!] }) });
+  const kept = findAll("[data-test=rail-quality-kept] li");
+  assert.equal(kept.length, 1);
+  assert.match(kept[0]!.getAttribute("aria-label")!, /^Lignes nettes : \+2792 ; plage habituelle 40 – 2600, hors plage, \+192$/);
+  assert.match(kept[0]!.textContent!, /hors plage, \+192/);
+  const calm = await mount(RailQuality, { measure: measure() });
+  assert.equal(calm.find("[data-test=rail-quality-kept]"), null);
 });

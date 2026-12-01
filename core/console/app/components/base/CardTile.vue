@@ -7,7 +7,8 @@
 // handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; its faces (`faces`: the handler first, then the other participants, three at most and « +N ») are drawn above the foot, and a click emits the agent (`agent`); the sessions' count shows only when that row is empty; a pill that has a deposit leads to its type's tab (`depositTo`, named by the page); it
 // emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
-// activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A figure over its board's target (`missed`, the brick's, ADR 0078)
+// activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A card whose figures are out of their range (`out`, the brick's count, the page's too: card 262) takes an icon and « N hors plage », `data-out`, folded or not; none when `out` is 0.
+// A figure over its board's target (`missed`, the brick's, ADR 0078)
 // takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
 import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
@@ -28,6 +29,7 @@ const label = computed(() => tileBand(a.value, props.state, tongue.value, props.
 const message = computed(() => tileMessage(props.placed, props.now, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn }));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
+const out = computed(() => tileOut(props.placed, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
 const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongue.value) : ""));
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
@@ -63,6 +65,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="t('shell.tile.keeperTitle', { by: a.kept_by })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.keptBy', { by: a.kept_by }) }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
         <span v-if="job" class="cardtile__jobpip num" role="img" :title="jobLabel" :aria-label="jobLabel" :data-long="jobLong(job, now) || undefined"><UIcon name="i-lucide-cog" class="icon-s" />{{ jobSpan(job, now, tongue) }}</span>
+        <span v-if="out" class="num" role="img" :title="out" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ placed.out }}</span>
         <UIcon v-if="miss.lead" name="i-lucide-target" class="icon-s" role="img" :title="miss.lead" :aria-label="miss.lead" data-miss />
         <span class="num" :data-miss="miss.cost ? '' : undefined" :title="miss.cost || undefined" :aria-label="miss.cost || undefined">{{ tileCost(a) }}</span>
       </span>
@@ -84,6 +87,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         </button>
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
+      <p v-if="out" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
       <p v-if="message && !question" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
         <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>

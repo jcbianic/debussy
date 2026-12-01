@@ -253,27 +253,6 @@ class State:
     )
 
 
-@dataclass(frozen=True)
-class Gap:
-    """A figure read against its target (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it is read in (`stay` alone),
-    its `value` and its `target`, in dollars for a cost and in seconds for the others."""
-
-    measure: str
-    state: str
-    value: float
-    target: float
-
-    @property
-    def over(self) -> bool:
-        """Whether the figure is above its target: a target is indicative, and one met exactly is met."""
-        return self.value > self.target
-
-    @property
-    def delta(self) -> float:
-        """What the figure is above its target; negative under it."""
-        return self.value - self.target
-
-
 type Side = Literal["high", "low", "both"]
 SIDES: tuple[Side, ...] = get_args(Side.__value__)  # the sides a tracked figure may be watched on
 
@@ -305,6 +284,68 @@ class UsualRange:
 
 
 @dataclass(frozen=True)
+class Reading:
+    """A tracked figure read against its range (ADR 0078, card 262): its `value`, the `low` and `high` bounds (None: none, or no range yet),
+    `n` the values a learned range comes from (0 for a fixed target), the `side` that worries and the `source` of the bounds: the
+    `usual` range or a fixed `target`. The one place that says a figure is out: a bound crossed on a watched side. A figure out is
+    a fact told, never a verdict (ADR 0072, D9): nothing is refused for it."""
+
+    value: float
+    low: float | None
+    high: float | None
+    n: int
+    side: Side
+    source: Literal["usual", "target"]
+
+    @property
+    def delta(self) -> float:
+        """The signed gap to the bound crossed: above the high, positive; under the low, negative; 0 inside the range or with none."""
+        if self.high is not None and self.value > self.high:
+            return round(self.value - self.high, 6)  # no float noise in a gap a person reads
+        if self.low is not None and self.value < self.low:
+            return round(self.value - self.low, 6)
+        return 0
+
+    @property
+    def out(self) -> bool:
+        """Whether a bound is crossed on a side the board watches: false without a range, and beyond a bound nobody watches."""
+        return (self.delta > 0 and self.side != "low") or (self.delta < 0 and self.side != "high")
+
+    @property
+    def status(self) -> Literal["out", "within", "unranged"]:
+        """The reading in one word, so that no reader deduces it from the bounds: `out`, `within` its range, or `unranged` (no bound yet)."""
+        return "out" if self.out else "within" if self.low is not None or self.high is not None else "unranged"
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A cost, a lead or a stay read against the target the board fixes it (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it
+    is read in (`stay` alone), its `value` and its `target`, in dollars for a cost and in seconds for the others. It is a `Reading` with
+    a high bound and no low one (`reading`, the one place that judges it): its `out`, `delta`, `status`, `side`, `source`, bounds and `n` are
+    what they are for any figure; `over` is its `out`. Indicative: nothing is refused or moved for it."""
+
+    measure: str
+    state: str
+    value: float
+    target: float
+
+    @property
+    def reading(self) -> Reading:
+        """The figure against its target: watched above (a target is a ceiling), no learned range behind it (`n` 0)."""
+        return Reading(self.value, None, self.target, 0, "high", "target")
+
+    @property
+    def over(self) -> bool:
+        """Whether the figure is above its target: a target is indicative, and one met exactly is met."""
+        return self.reading.out
+
+    @property
+    def delta(self) -> float:
+        """What the figure is above its target; 0 inside it."""
+        return self.reading.delta
+
+
+@dataclass(frozen=True)
 class Targets:
     """A board's targets (ADR 0078): `cost` in dollars and `lead` in seconds by card type, `stay` in seconds by state, and the figures it
     tracks (`usual`, in the vocabulary's order). Indicative: nothing is refused, held back or moved for them. False without cost, lead
@@ -327,6 +368,17 @@ class Targets:
             ("stay", state, stay_s, dict(self.stay).get(state)),
         )
         return tuple(Gap(m, st, value, target) for m, st, value, target in found if value is not None and target is not None)
+
+    def read(self, name: str, value: float | None, frozen: UsualRange | None) -> Reading | None:
+        """The `value` of a tracked figure read against its range: the fixed target when the board sets one, else the `frozen` usual range
+        the measure kept (None: none was). None for a figure the board does not track and for an absent one (`value` None)."""
+        u = next((x for x in self.usual if x.name == name), None)
+        if u is None or value is None:
+            return None
+        if u.low is not None or u.high is not None:
+            return Reading(value, u.low, u.high, 0, u.side, "target")
+        r = frozen or UsualRange(None, None, 0)
+        return Reading(value, r.low, r.high, r.n, u.side, "usual")
 
     def learn(self, history: Mapping[str, Sequence[float]]) -> dict[str, UsualRange]:
         """The usual range of each tracked figure with no target set by hand (a fixed target wins, ADR 0078), from its `history`, the most
