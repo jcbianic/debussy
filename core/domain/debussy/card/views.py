@@ -847,6 +847,13 @@ class MeasureRow(View):
     usual: UsualRangeView | None = (
         None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
     )
+    # The figure read against its range when its board tracks it (card 262), decided by Cycle alone: `out`, a bound crossed on the side the
+    # board watches (false with no range, no value, or beyond a bound nobody watches); `delta`, the signed gap to the bound crossed (0 inside);
+    # the `side` that worries (None: not tracked) and the `source` of the bounds, the `usual` range or a fixed `target` ("": not tracked).
+    out: bool = False
+    delta: float = 0
+    side: Literal["high", "low", "both"] | None = None
+    source: Literal["", "usual", "target"] = ""
 
 
 class CardMeasure(View):

@@ -124,6 +124,7 @@ from debussy.cycle import (
     Facts,
     Line,
     StageShape,
+    Targets,
     Usual,
     UsualRange,
     WaitingView,
@@ -471,10 +472,10 @@ def measurement(e: Entry) -> ms.Measure:
     )
 
 
-def measure_rows(m: ms.Measure) -> list[MeasureRow]:
+def measure_rows(m: ms.Measure, targets: Targets | None = None) -> list[MeasureRow]:
     """The eight metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
     measure does not give one. The lines are the core's own; coverage, complexity and debts are the repository's
-    report's, shown by the names `ms.REPORTED` gives each."""
+    report's, shown by the names `ms.REPORTED` gives each. With the board's `targets`, each tracked figure is read against its range (card 262)."""
     rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
     big = set(ms.grown(m))
     ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
@@ -509,10 +510,15 @@ def measure_rows(m: ms.Measure) -> list[MeasureRow]:
     for name, r in m.usual.items():
         if name in rows:
             rows[name].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
+    for name, row in rows.items():  # the figure against its range: Cycle says where it stands, the view copies
+        if targets is not None and (read := targets.read(name, row.head, m.usual.get(name))):
+            row.out, row.delta, row.side, row.source = read.out, read.delta, read.side, read.source
+            if read.source == "target":
+                row.usual = UsualRangeView(low=read.low, high=read.high, n=0)
     return list(rows.values())
 
 
-def card_measure(e: Entry) -> CardMeasure:
+def card_measure(e: Entry, targets: Targets | None = None) -> CardMeasure:
     """The last measure of a card as its page shows it: where it comes from (when its line was written, the commit, whether the tree held
     more than it, the suite and the reference, as `measurement` reads them), then its eight metrics."""
     m = measurement(e)
@@ -525,7 +531,7 @@ def card_measure(e: Entry) -> CardMeasure:
         reference=m.reference,
         based=bool(m.base),
         report="unreadable" if m.unreadable else "given" if given else "none",
-        rows=measure_rows(m),
+        rows=measure_rows(m, targets),
     )
 
 

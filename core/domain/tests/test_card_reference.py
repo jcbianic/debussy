@@ -489,3 +489,53 @@ def test_without_a_tracked_figure_the_trend_is_what_it_was(board, repo):
     t = board.cards.trend("reference")
     assert t.usual == [] and [p.values["complexity.python"] for p in t.points] == [49000, 49400]
     assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual", "range_min"}
+
+
+def out_of(w, n, metric="lines"):
+    r = rows_of(w, n)[metric]
+    return (r.out, r.delta, r.side, r.source)
+
+
+def test_a_figure_above_its_usual_range_on_a_watched_side_is_out_with_its_gap_and_its_source(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)  # a usual range of one point: two files
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert out_of(board, current) == (True, 2, "high", "usual")
+
+
+def test_a_figure_inside_its_range_or_of_a_board_that_tracks_nothing_is_not_out(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    assert out_of(board, current) == (False, 0, "high", "usual")
+    assert out_of(board, current, "coverage") == (False, 0, None, "")  # untracked: nothing read
+
+
+def test_a_figure_with_no_range_yet_is_not_out(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert out_of(board, current) == (False, 0, "high", "usual")
+
+
+def test_a_fixed_target_wins_and_the_row_carries_its_bound(board, repo):
+    board.define("reference", BOARD + '[targets.usual]\nlines = { side = "high", high = 3 }\n')
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert out_of(board, current) == (True, 1, "high", "target")
+    assert (u := usual_of(board, current)) is not None and (u.high, u.n) == (3, 0)
+
+
+def test_being_out_refuses_nothing_and_writes_nothing(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    before = len(Journal(board.ledger).of(f"card:{current}"))
+    detail = board.cards.get(current)
+    assert out_of(board, current)[0] and detail.moves == board.cards.get(current).moves
+    assert len(Journal(board.ledger).of(f"card:{current}")) == before

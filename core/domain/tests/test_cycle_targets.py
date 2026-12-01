@@ -86,3 +86,52 @@ def test_a_figure_with_a_target_is_not_learned_and_an_untracked_name_is_ignored(
 def test_learning_leaves_the_gaps_as_they_were():
     assert gaps(LEARNS, cost=9.0) == ()
     assert gaps(TARGETS, cost=11.2) == gaps(Targets(**{**TARGETS.__dict__, "usual": LEARNS.usual}), cost=11.2)
+
+
+# ---------------------------------------------------------------------------------------------------- a figure read against its range
+
+
+READS = Targets(usual=(Usual("coverage", "low"), Usual("lines", "high"), Usual("tests", "both"), Usual("debts", "high", high=10.0)))
+BAND = UsualRange(40.0, 2600.0, 12)
+
+
+def test_a_figure_above_its_high_is_out_when_the_high_is_watched():
+    r = READS.read("lines", 2792.0, BAND)
+    assert r is not None and (r.out, r.delta, r.side, r.source, r.low, r.high, r.n) == (True, 192.0, "high", "usual", 40.0, 2600.0, 12)
+
+
+def test_a_figure_beyond_a_bound_nobody_watches_is_not_out():
+    above = READS.read("coverage", 2792.0, BAND)  # coverage is watched below only
+    below = READS.read("lines", 3.0, BAND)  # lines are watched above only
+    assert above is not None and not above.out and above.delta == 192.0  # the crossing is a fact, the worry is the side's
+    assert below is not None and not below.out
+
+
+def test_a_figure_under_its_low_is_out_when_the_low_is_watched_with_a_negative_delta():
+    r = READS.read("tests", 30.0, BAND)
+    assert r is not None and (r.out, r.delta) == (True, -10.0)
+
+
+def test_a_figure_inside_its_range_is_out_nowhere_and_its_delta_is_nil():
+    for name in ("coverage", "lines", "tests"):
+        r = READS.read(name, 100.0, BAND)
+        assert r is not None and (r.out, r.delta) == (False, 0)
+    on = READS.read("tests", 2600.0, BAND)  # the bound itself is in the range
+    assert on is not None and not on.out
+
+
+def test_with_no_range_a_figure_is_never_out_and_says_how_many_values_it_has():
+    for frozen in (UsualRange(None, None, 5), None):
+        r = READS.read("lines", 1e9, frozen)
+        assert r is not None and (r.out, r.delta, r.low, r.high) == (False, 0, None, None)
+    assert READS.read("lines", 1e9, UsualRange(None, None, 5)).n == 5  # type: ignore[union-attr]
+
+
+def test_an_absent_figure_or_an_untracked_one_reads_nothing():
+    assert READS.read("lines", None, BAND) is None
+    assert READS.read("hotspots", 3.0, BAND) is None
+
+
+def test_a_fixed_target_wins_over_the_range_and_says_so():
+    r = READS.read("debts", 12.0, UsualRange(0.0, 100.0, 20))  # the learned range would let 12 pass
+    assert r is not None and (r.out, r.delta, r.source, r.low, r.high, r.n) == (True, 2.0, "target", None, 10.0, 0)

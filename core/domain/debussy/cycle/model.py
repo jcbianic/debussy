@@ -305,6 +305,35 @@ class UsualRange:
 
 
 @dataclass(frozen=True)
+class Reading:
+    """A tracked figure read against its range (ADR 0078, card 262): its `value`, the `low` and `high` bounds (None: none, or no range yet),
+    `n` the values a learned range comes from (0 for a fixed target), the `side` that worries and the `source` of the bounds: the
+    `usual` range or a fixed `target`. The one place that says a figure is out: a bound crossed on a watched side. A figure out is
+    a fact told, never a verdict (ADR 0072, D9): nothing is refused for it."""
+
+    value: float
+    low: float | None
+    high: float | None
+    n: int
+    side: Side
+    source: Literal["usual", "target"]
+
+    @property
+    def delta(self) -> float:
+        """The signed gap to the bound crossed: above the high, positive; under the low, negative; 0 inside the range or with none."""
+        if self.high is not None and self.value > self.high:
+            return self.value - self.high
+        if self.low is not None and self.value < self.low:
+            return self.value - self.low
+        return 0
+
+    @property
+    def out(self) -> bool:
+        """Whether a bound is crossed on a side the board watches: false without a range, and beyond a bound nobody watches."""
+        return (self.delta > 0 and self.side != "low") or (self.delta < 0 and self.side != "high")
+
+
+@dataclass(frozen=True)
 class Targets:
     """A board's targets (ADR 0078): `cost` in dollars and `lead` in seconds by card type, `stay` in seconds by state, and the figures it
     tracks (`usual`, in the vocabulary's order). Indicative: nothing is refused, held back or moved for them. False without cost, lead
@@ -327,6 +356,17 @@ class Targets:
             ("stay", state, stay_s, dict(self.stay).get(state)),
         )
         return tuple(Gap(m, st, value, target) for m, st, value, target in found if value is not None and target is not None)
+
+    def read(self, name: str, value: float | None, frozen: UsualRange | None) -> Reading | None:
+        """The `value` of a tracked figure read against its range: the fixed target when the board sets one, else the `frozen` usual range
+        the measure kept (None: none was). None for a figure the board does not track and for an absent one (`value` None)."""
+        u = next((x for x in self.usual if x.name == name), None)
+        if u is None or value is None:
+            return None
+        if u.low is not None or u.high is not None:
+            return Reading(value, u.low, u.high, 0, u.side, "target")
+        r = frozen or UsualRange(None, None, 0)
+        return Reading(value, r.low, r.high, r.n, u.side, "usual")
 
     def learn(self, history: Mapping[str, Sequence[float]]) -> dict[str, UsualRange]:
         """The usual range of each tracked figure with no target set by hand (a fixed target wins, ADR 0078), from its `history`, the most

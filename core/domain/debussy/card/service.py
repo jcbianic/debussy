@@ -1717,7 +1717,7 @@ class Cards:
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal, doing.handler_agent),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
-            measure=j.card_measure(m) if (m := _last_measured(journal)) else None,
+            measure=j.card_measure(m, cycles.cards.targets if cycles else None) if (m := _last_measured(journal)) else None,
             split=self._split_view(split[0], split[1], read.activity, cycles) if split and cycles else None,
             targets=self._gaps(c, cycles, doing.cost_usd, now),
             seen=max((e.id for e in journal if e.id is not None), default=0),
