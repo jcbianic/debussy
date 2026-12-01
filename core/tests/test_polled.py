@@ -208,3 +208,18 @@ def test_the_load_asked_when_arming_opens_touches_nothing_outside_the_ledger(wor
         assert demo.get(url).status_code == 200
     assert sorted(set(t)) == []
     assert "/plan/intakes/{}/arming" not in polled_routes()  # and the console does not poll it
+
+
+def test_every_cut_of_the_plan_touches_nothing_outside_the_ledger(world, demo):
+    """The grouped roadmap (by feature, by board) and a feature's view are read again when the ledger moves, like the plan's default cut."""
+    from debussy.plan import NewFeature, NewIdea, PlanChange
+
+    world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nhandler = "card-handler"\n')
+    feature = world.plans.create(NewFeature(title="Un tri", destination="x"), DIRECTOR).key
+    key = world.plans.create(NewIdea(title="Une idée", brief="x"), DIRECTOR).key
+    world.plans.set(key, PlanChange.attached(feature), DIRECTOR)
+    for params in ({"rows": "feature"}, {"rows": "board"}, {"scope": feature}):
+        assert demo.get("/plan", params=params).status_code == 200  # warm
+        with touching() as t:
+            assert demo.get("/plan", params=params).status_code == 200
+        assert sorted(set(t)) == [], params

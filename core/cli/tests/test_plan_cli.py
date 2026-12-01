@@ -79,3 +79,14 @@ def test_arm_makes_a_card_of_a_ready_intake_once_and_a_raw_one_is_refused(world,
     assert cli("plan", "arm", "--id", "1").exit_code == 3  # armed already
     assert cli("plan", "arm", "--id", "9").exit_code == 1
     assert json.loads(cli("plan", "show", "--json").output)["columns"][0]["tiles"][0]["intake"]["card"] == 1
+
+
+def test_a_feature_is_added_and_an_intake_attached_to_it_and_each_refusal_has_its_exit_code(world, cli):
+    idea(cli)
+    made = cli("plan", "feature", "add", "--title", "Un tri", "--destination", "Les idées ne se perdent plus")
+    assert made.exit_code == 0 and made.output.strip() == "feature 1 « Un tri »"
+    assert json.loads(cli("plan", "feature", "add", "--title", "B", "--json").output)["key"] == "feature:2"
+    assert cli("plan", "feature", "add", "--title", " ").exit_code == 2
+    ok = cli("plan", "attach", "--id", "1", "--feature", "1")
+    assert ok.exit_code == 0 and ok.output.strip() == "1 attached to feature 1"
+    assert cli("plan", "attach", "--id", "1", "--feature", "9").exit_code == 1  # unknown feature

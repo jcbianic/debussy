@@ -11,6 +11,9 @@ another brick, an extension):
     plans.set("intake:3", PlanChange.dropped("en double")); PlanChange.merged("intake:2"); PlanChange.placed("next", after="intake:1")
 
     intake_key(3)           `intake:3`, how an intake is addressed
+    plans.create(NewFeature(title="Un tri", destination="…"), caller)   # FeatureView `feature:1`: gathers intakes, in no horizon until placed
+    plans.set("intake:3", PlanChange.attached("feature:1")); plans.set("feature:1", PlanChange.placed("now"))   # the intake takes its feature's horizon (its own goes)
+    plans.read(Cut(columns="horizon", rows="feature"|"board")); plans.read(Cut(scope="feature:1"))   # PlanView.rows; PlanView.feature, one feature's view
     plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
     plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on (the ledger alone, asked when the arming opens)
@@ -18,9 +21,9 @@ another brick, an extension):
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`) read into the ledger, the last valid definition standing
     wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
-    SCHEMA_V1               its tables, an entry of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1, SCHEMA_V2    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card: pure), cut.py (the closed list of cuts: pure),
+Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card, and a feature's count of its intakes: pure), cut.py (the closed list of cuts: pure),
 definition.py (the horizons, as a file says them: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
 `kernel.errors.DomainError`s."""
 
