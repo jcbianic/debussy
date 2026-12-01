@@ -275,39 +275,48 @@ def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_p
 # ------------------------------------------------------------------------------------- the parent card's wake, as data (ADR 0069)
 
 
-def sub(id, parent, state="build", at="2026-11-10T10:00:00Z"):
-    return d.CardEntry(f"S{id}", "", id=id, board="b", state=state, state_at=at, parent=parent)
+def open_gate(id="delivered", label="Livrée", what="toutes ses sous-cartes terminées"):
+    return (id, label, what)
 
 
-def ended(state):
-    return {"done": "success", "closed": "failure"}.get(state, "")
-
-
-def test_a_parent_card_is_told_once_when_the_last_of_its_sub_cards_has_ended_whatever_the_outcome():
-    mother = card(1, "framing", title="Regrouper")
-    live = [mother, sub(2, 1, "done", "2026-11-10T11:00:00Z"), sub(3, 1, "closed", "2026-11-10T12:00:00Z")]
-    out = d.reunited(live, ended, {}, [])
-    assert [s.card.id for s in out] == [1] and out[0].proof == d.Proof("children", ("2026-11-10T12:00:00Z",))
+def test_a_mother_is_told_once_when_a_gate_that_reads_her_sub_cards_opens_and_the_message_names_it():
+    mother = card(1, "go", at="2026-11-10T10:00:00Z", title="Regrouper")
+    gate = open_gate("ongoing", "En cours", "toutes ses sous-cartes avec une décision verte « Verdict de cadrage »")
+    out = d.reunited([(mother, [gate])], {}, [])
+    assert [s.card.id for s in out] == [1] and out[0].proof == d.Proof("children", ("2026-11-10T10:00:00Z", "ongoing"))
     assert out[0].steward is None and out[0].wake is None and not out[0].archiving
-    assert "1 « Regrouper »" in out[0].text and "2 (success)" in out[0].text and "3 (failure)" in out[0].text
-    assert "debussy card show --id 1" in out[0].text
-    assert d.reunited(live, ended, {1: ("2026-11-10T12:00:00Z",)}, []) == []  # told already: not again
+    assert out[0].text == (
+        "La gate « En cours » de ta carte 1 « Regrouper » est ouverte : toutes ses sous-cartes avec une décision verte "
+        "« Verdict de cadrage ». Relis-la : `debussy card show --id 1`."
+    )
+    assert d.reunited([(mother, [gate])], {1: out[0].proof.key}, []) == []  # told already: not again
 
 
-def test_a_parent_card_is_told_nothing_while_a_sub_card_is_at_work_or_it_has_none_or_it_is_aside_or_it_ended_itself():
-    mother = card(1, "framing")
-    done = [sub(2, 1, "done"), sub(3, 1, "done")]
-    assert d.reunited([mother, *done, sub(4, 1, "build")], ended, {}, []) == []
-    assert d.reunited([mother, card(5, "framing")], ended, {}, []) == []
-    assert d.reunited([mother, *done], ended, {}, [1]) == []  # aside: a later pass tells it once it resumes
-    assert d.reunited([card(1, "done"), *done], ended, {}, []) == []
-    assert d.reunited(done, ended, {}, []) == []  # its parent is not among the live cards: archived
-    assert [s.card.id for s in d.reunited([mother, *done], ended, {}, [])] == [1]
+def test_a_mother_is_told_again_for_the_next_gate_once_she_has_moved():
+    gate = open_gate("ongoing", "En cours", "x")
+    told = {1: ("2026-11-10T10:00:00Z", "ongoing")}
+    assert d.reunited([(card(1, "go", "2026-11-10T10:00:00Z"), [gate])], told, []) == []
+    moved = card(1, "ongoing", "2026-11-10T15:00:00Z")  # a new entry: a new key
+    assert [s.card.id for s in d.reunited([(moved, [open_gate()])], told, [])] == [1]
 
 
-def test_sub_cards_that_end_again_after_the_parent_was_told_tell_it_again():
-    mother, one = card(1, "framing"), sub(2, 1, "done", "2026-11-10T11:00:00Z")
-    told = {1: ("2026-11-10T11:00:00Z",)}
-    assert d.reunited([mother, one], ended, told, []) == []
-    again = sub(2, 1, "done", "2026-11-10T15:00:00Z")  # reopened, then ended anew
-    assert [s.card.id for s in d.reunited([mother, again], ended, told, [])] == [1]
+def test_two_gates_open_at_once_are_told_in_one_message_and_never_again():
+    mother = card(1, "go", title="Regrouper")
+    gates = [open_gate("ongoing", "En cours", "a"), open_gate("delivered", "Livrée", "b")]
+    (one,) = d.reunited([(mother, gates)], {}, [])
+    assert "« En cours »" in one.text and "« Livrée »" in one.text and one.proof.key == (mother.state_at, "delivered", "ongoing")
+    assert d.reunited([(mother, gates[::-1])], {1: one.proof.key}, []) == []  # whatever the order they come in
+
+
+def test_a_mother_is_told_nothing_while_no_gate_is_open_or_she_is_aside():
+    mother = card(1, "go")
+    assert d.reunited([(mother, [])], {}, []) == []
+    assert d.reunited([(mother, [open_gate()])], {}, [1]) == []  # aside: a later pass tells it once it resumes
+    assert [s.card.id for s in d.reunited([(mother, [open_gate()])], {}, [])] == [1]
+
+
+def test_a_gate_that_shuts_and_opens_again_in_the_same_entry_is_not_told_twice():
+    mother, gate = card(1, "go", "2026-11-10T10:00:00Z"), open_gate()
+    (first,) = d.reunited([(mother, [gate])], {}, [])
+    assert d.reunited([(mother, [])], {1: first.proof.key}, []) == []  # shut
+    assert d.reunited([(mother, [gate])], {1: first.proof.key}, []) == []  # open again: the same entry, the same key

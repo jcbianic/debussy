@@ -1,5 +1,7 @@
 """The gates of a card (`CycleRules.gates`): for each state ahead of it, whether its entry is open or who holds it and what is missing."""
 
+from dataclasses import replace
+
 import pytest
 
 from debussy.board import grammar
@@ -226,3 +228,21 @@ def test_a_gate_is_open_exactly_when_the_board_admits_the_entry(facts, text):
             assert gates[s.id].open == admitted
         else:
             assert not admitted and absent
+
+
+BOTH = FRAMED.replace(
+    'from = ["review"]\nwhen = { decision = "validation" }', 'from = ["framing", "review"]\nwhen = [{ decision = "validation" }, { children = "ended" }]'
+)
+
+
+def test_reunion_lists_only_the_open_gates_that_read_the_sub_cards():
+    cycle = rules(BOTH)
+    ended = Child(12, "success", ("framing",))
+    both = Facts("framing", {"framing": 2}, {"framing": ("go", 3), "validation": ("ok", 4)}, children=(ended,))
+    assert [(g[0], g[1]) for g in cycle.reunion(both)] == [("build", "build"), ("delivered", "delivered")]
+    assert cycle.reunion(both)[0][2] == "toutes ses sous-cartes avec une décision verte « Verdict de cadrage »"
+    assert cycle.reunion(both)[1][2] == "toutes ses sous-cartes terminées"
+    working = replace(both, children=(Child(12, "", ("framing",)),))
+    assert cycle.reunion(working) == []  # shut gates are not listed
+    plain = Facts("build", {"framing": 2, "demo": 4}, {"framing": ("go", 3)}, children=(ended,))
+    assert "review" in [g.state for g in cycle.gates(plain) if g.open] and cycle.reunion(plain) == []  # open, but not reading them

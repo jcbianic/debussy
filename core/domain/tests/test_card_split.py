@@ -485,44 +485,44 @@ def test_a_card_with_no_sub_card_enters_that_state_and_an_archived_sub_card_is_n
 
 
 def woke(w, card="card-1"):
-    return [b for b in bodies(w, card) if "terminées" in b and "sous-cartes" in b]
+    return [b for b in bodies(w, card) if "est ouverte" in b and "sous-cartes" in b]
 
 
-def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(cut):
-    cut.cards.split("1", pieces("A", "B", "C"))
-    cut.cards.set("2", Change.to_state("done"))
-    cut.cards.set("3", Change.to_state("closed"))
-    assert woke(cut) == []
-    cut.cards.set("4", Change.to_state("done"))  # the move itself tells it: no pass needed
-    assert len(woke(cut)) == 1 and "debussy card show --id 1" in woke(cut)[0]
-    cut.cards.sweep()
-    cut.cards.set("4", Change.to_state("done"))
-    assert len(woke(cut)) == 1  # once
+def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(sealed):
+    sealed.cards.split("1", pieces("A", "B", "C"))
+    sealed.cards.set("2", Change.to_state("done"))
+    sealed.cards.set("3", Change.to_state("closed"))
+    assert woke(sealed) == []
+    sealed.cards.set("4", Change.to_state("done"))  # the move itself tells it: no pass needed
+    assert len(woke(sealed)) == 1 and "debussy card show --id 1" in woke(sealed)[0]
+    sealed.cards.sweep()
+    sealed.cards.set("4", Change.to_state("done"))
+    assert len(woke(sealed)) == 1  # once
 
 
-def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    cut.cards.set("1", Change.aside())
-    cut.cards.set("2", Change.to_state("done"))
-    cut.cards.set("3", Change.to_state("done"))
-    cut.cards.sweep()
-    assert woke(cut) == []
-    cut.cards.set("1", Change.aside(on=False))
-    cut.cards.sweep()
-    assert len(woke(cut)) == 1
-    cut.cards.sweep()
-    assert len(woke(cut)) == 1
+def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(sealed):
+    sealed.cards.split("1", pieces("A", "B"))
+    sealed.cards.set("1", Change.aside())
+    sealed.cards.set("2", Change.to_state("done"))
+    sealed.cards.set("3", Change.to_state("done"))
+    sealed.cards.sweep()
+    assert woke(sealed) == []
+    sealed.cards.set("1", Change.aside(on=False))
+    sealed.cards.sweep()
+    assert len(woke(sealed)) == 1
+    sealed.cards.sweep()
+    assert len(woke(sealed)) == 1
 
 
-def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    cut.cards.create(NewCard(title="Seule", board="cut"))
-    cut.cards.set("1", Change.to_state("done"))
-    cut.cards.set("2", Change.to_state("done"))
-    cut.cards.set("3", Change.to_state("done"))
-    cut.cards.set("4", Change.to_state("done"))
-    cut.cards.sweep()
-    assert woke(cut) == [] and woke(cut, "card-4") == []
+def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(sealed):
+    sealed.cards.split("1", pieces("A", "B"))
+    sealed.cards.create(NewCard(title="Seule", board="cut"))
+    sealed.cards.set("1", Change.to_state("done"))
+    sealed.cards.set("2", Change.to_state("done"))
+    sealed.cards.set("3", Change.to_state("done"))
+    sealed.cards.set("4", Change.to_state("done"))
+    sealed.cards.sweep()
+    assert woke(sealed) == [] and woke(sealed, "card-4") == []
 
 
 def finish(w, ids):
@@ -657,11 +657,14 @@ def test_a_board_without_split_cuts_as_before(cut):
     assert cut.cards.get("1").type.id == "work" and lines(cut, 1, "type") == []
 
 
-def test_a_retyped_mother_is_told_when_its_last_sub_card_ends_and_enters_delivered_without_demo_nor_pr(mothers):
+def test_the_last_sub_card_to_end_wakes_the_mother_for_delivered_once(mothers):
     mothers.cards.split("1", pieces("A", "B"))
+    mothers.cards.set("1", Change.to_state("go"))  # `delivered` is ahead of her only from `go`
     mothers.cards.set("2", Change.to_state("closed"))
     assert woke(mothers) == []
     mothers.cards.set("3", Change.to_state("closed"))
+    assert len(woke(mothers)) == 1 and "« delivered »" in woke(mothers)[0]
+    mothers.cards.sweep()
     assert len(woke(mothers)) == 1
     mothers.cards.set("1", Change.to_state("go"))
     assert mothers.cards.set("1", Change.to_state("delivered")).state == "delivered"
@@ -800,3 +803,17 @@ def test_the_board_page_reads_the_journals_of_the_sub_cards_at_once(framed, monk
         frame(framed, k.id)
     many = reads([f"card:{k.id}" for k in made])
     assert few[0] >= 1 and many == (few[0], few[1])
+
+
+def reunited_by(w, state):
+    return [b for b in woke(w) if f"« {state} »" in b]
+
+
+def test_the_go_of_the_last_sub_card_wakes_the_mother_who_stays_in_go(framed):
+    mother_in_go(framed, "A", "B")
+    frame(framed, 2)
+    assert reunited_by(framed, "ongoing") == []
+    frame(framed, 3)  # a Go moves no card: the decision itself tells the mother
+    assert len(reunited_by(framed, "ongoing")) == 1 and framed.cards.get("1").card.state == "go"
+    framed.cards.sweep()
+    assert len(reunited_by(framed, "ongoing")) == 1  # once

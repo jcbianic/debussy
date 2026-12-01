@@ -105,6 +105,10 @@ class CycleRules:
             for g in self._cycle.gates(facts)
         ]
 
+    def reunion(self, facts: d.Facts) -> list[tuple[str, str, str]]:
+        """The gates open now that read the sub-cards (`judge.Cycle.reunion`), each as its state, its label and what it asks of them."""
+        return [(s.id, s.label, self._cycle.reads_children(s)) for s in self._cycle.reunion(facts)]
+
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
         t = self._cycle.type_of(facts)

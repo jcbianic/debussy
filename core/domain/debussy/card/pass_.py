@@ -44,6 +44,7 @@ class Pass:
         wake: Callable[[str, str], Wake | None],
         stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
+        mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]],
         clock: Callable[[], str],
         media: Path,
         worksite: Worksites,
@@ -51,9 +52,11 @@ class Pass:
         """`wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
         told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
-        reads their activity); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them)."""
+        reads their activity); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
+        `mothers`: the live parent cards of a board, each with the gates open now that read its sub-cards (`Cards`', who reads the families)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
+        self._mothers = mothers
         self._clock = clock
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
         self._worksite = worksite  # where each card works, its folder and its work folders (ADR 0075, 0083)
@@ -347,17 +350,18 @@ class Pass:
         self.deliver(woken(board, live, told, lambda state: self._wake(board, state), aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
-        """Each parent card alive whose sub-cards have all ended is told to its handler once (ADR 0069, D7): the data and where to
-        read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass and a move ask it."""
+        """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
+        and where to read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass, a
+        move and a decision on a sub-card ask it."""
         try:
             cycles = self._cycle_for(board)
         except DomainError:
             return
+        found = self._mothers(board, cycles)
         with self._lock:
-            live = self._store.listed(board=board)
-            told = self._store.told("children", (c.id for c in live))
-            aside = self._store.paused(c.id for c in live)
-        self.deliver(reunited(live, cycles.cards.outcome, told, aside), caller)
+            told = self._store.told("children", (c.id for c, _ in found))
+            aside = self._store.paused(c.id for c, _ in found)
+        self.deliver(reunited(found, told, aside), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived frees its

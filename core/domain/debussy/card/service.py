@@ -420,6 +420,7 @@ class Cards:
             wake=wake,
             stalled=self._stalled,
             gaps=self._live_gaps,
+            mothers=self._mothers,
             clock=clock,
             media=media,
             worksite=self._worksite,
@@ -1260,8 +1261,15 @@ class Cards:
         return _Penned(
             lambda told, why: Decided(taken=taken, told=told, why=why),
             self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else "", ahead, opened), names),
-            then=lambda: self._worksite.stop(str(c.id), why="verdict"),
+            then=lambda: self._decided_then(c, caller),
         )
+
+    def _decided_then(self, c: CardEntry, caller: Caller) -> None:
+        """What follows a decision, the lock released: the card's servers end, and when it is a sub-card, its board's reunions are asked,
+        for a Go moves no sub-card and may still open a gate that reads them (ADR 0069, D7 bis)."""
+        self._worksite.stop(str(c.id), why="verdict")
+        if c.parent:
+            self._pass.reunions(c.board, caller)
 
     def _stale(self, line: Entry, seen: int) -> DomainError:
         """The refusal of a decision taken on a reading that `line` outdates: who wrote it, what, and the places (the CLI prints it)."""
@@ -2456,6 +2464,20 @@ class Cards:
             live = self._store.listed(board=board, outside=ends)
         read = self._read_activity(board, cycles, live)  # the line is `live`: nothing more to read
         return live, {c.id: read.activity[c.id] for c in live}, read.spoke, read.facts
+
+    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]:
+        """The live parent cards of the board (not at an end, with a sub-card not archived), each with the gates open now that read its
+        sub-cards (`CycleRules.reunion`): the families read in one place (`_families`), the mothers' journals in one read."""
+        ends = [s.id for s in cycles.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+            family = self._families(live, cycles)
+            mothers = [c for c in live if c.id in family]
+            owners = [d.owner(c.id) for c in mothers]
+            weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
+            held = self._artifacts.of_each(owners) if owners else {}
+        found = [(c, self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)) for c in mothers]
+        return [(c, gates) for c, f in found if (gates := cycles.cards.reunion(f))]
 
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
