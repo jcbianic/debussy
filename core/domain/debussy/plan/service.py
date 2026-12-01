@@ -2,7 +2,7 @@
 
   read(cut)                    the plan at a cut: its columns, one tile per intake still alive, and the intakes still raw. The ledger alone
   create(NewIdea, caller)      an idea typed in: a raw intake, no card
-  set(key, change, caller)     one decision (`model.Change`), kept whole or refused; it answers `Changed`, whose `before` undoes it
+  set(key, change, caller)     one decision (`model.PlanChange`), kept whole or refused; it answers `Changed`, whose `before` undoes it
 
 A decision is read and written in one transaction, under the ledger's lock. Nothing here makes a card."""
 
@@ -125,7 +125,7 @@ class Plan:
             )  # fmt: skip
             return IntakeView.of(self._found(self._store.add(made)))
 
-    def set(self, key: str, change: m.Change, caller: Caller) -> Changed:
+    def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
         n = m.number(key)
         with self._lock, self._store.transaction():
             before, everyone = self._found(n), {i.id: i for i in self._store.all()}
@@ -141,7 +141,7 @@ class Plan:
             raise not_found("NOT_FOUND", f"pas d'entrée {m.intake_key(n)!r}")
         return i
 
-    def _placed(self, i: m.Intake, change: m.Change, everyone: dict[int, m.Intake]) -> m.Change:
+    def _placed(self, i: m.Intake, change: m.PlanChange, everyone: dict[int, m.Intake]) -> m.PlanChange:
         """`i` put in a horizon after another intake of it; each horizon it touches is numbered again. The change that puts it back."""
         if change.horizon and change.horizon not in self._horizons():
             raise invalid("HORIZON", f"horizon inconnu : {change.horizon!r}")

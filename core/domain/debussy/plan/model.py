@@ -4,9 +4,9 @@ An intake is an idea (or, later, an issue) taken into the plan before any card i
 *unclear*, *ready* (needs a board, a type and a brief), *dropped* (needs a reason) and *merged* (into another intake, never itself, a
 dropped one or a merged one). Everything else about it is computed, never kept.
 
-A `Change` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`). None of them names a
+A `PlanChange` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`). None of them names a
 card, so that undoing a decision never undoes an arming: the type says it. Applying one gives the intake it makes, or a refusal; the
-`Change` that undoes it is `restoring(before)`."""
+`PlanChange` that undoes it is `restoring(before)`."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def name_of(party: str) -> str:
     return party.removeprefix("director:")
 
 
-class Change(View):
+class PlanChange(View):
     """One decision about an intake. Built by its constructors, one per variant; what a variant leaves out is kept as it is."""
 
     model_config = ConfigDict(frozen=True)
@@ -75,38 +75,38 @@ class Change(View):
     after: str = ""  # the key of the intake it follows in its horizon, `` the first place
 
     @classmethod
-    def triaged(cls, triage: str, *, board: str | None = None, type: str | None = None, brief: str | None = None) -> Change:
+    def triaged(cls, triage: str, *, board: str | None = None, type: str | None = None, brief: str | None = None) -> PlanChange:
         return cls(kind="triaged", triage=triage, board=board, type=type, brief=brief)
 
     @classmethod
-    def dropped(cls, reason: str, *, done_by: int | None = None) -> Change:
+    def dropped(cls, reason: str, *, done_by: int | None = None) -> PlanChange:
         return cls(kind="dropped", reason=reason, done_by=done_by)
 
     @classmethod
-    def merged(cls, into: str) -> Change:
+    def merged(cls, into: str) -> PlanChange:
         return cls(kind="merged", into=into)
 
     @classmethod
-    def placed(cls, horizon: str, *, after: str = "") -> Change:
+    def placed(cls, horizon: str, *, after: str = "") -> PlanChange:
         return cls(kind="placed", horizon=horizon, after=after)
 
 
-def restoring(i: Intake) -> Change:
+def restoring(i: Intake) -> PlanChange:
     """The change that gives back `i` as it is: what `set` hands back to undo a triage decision."""
     if i.triage == "dropped":
-        return Change.dropped(i.reason, done_by=i.done_by)
+        return PlanChange.dropped(i.reason, done_by=i.done_by)
     if i.triage == "merged" and i.merged_into is not None:
-        return Change.merged(intake_key(i.merged_into))
-    return Change.triaged(i.triage, board=i.board, type=i.type, brief=i.brief)
+        return PlanChange.merged(intake_key(i.merged_into))
+    return PlanChange.triaged(i.triage, board=i.board, type=i.type, brief=i.brief)
 
 
-def position(i: Intake, order: list[int]) -> Change:
+def position(i: Intake, order: list[int]) -> PlanChange:
     """The placement that gives `i` back its place among `order` (its horizon's intakes, in order)."""
     at = order.index(i.id)
-    return Change.placed(i.horizon, after=intake_key(order[at - 1]) if at else "")
+    return PlanChange.placed(i.horizon, after=intake_key(order[at - 1]) if at else "")
 
 
-def applied(i: Intake, change: Change, peers: dict[int, Intake]) -> Intake:
+def applied(i: Intake, change: PlanChange, peers: dict[int, Intake]) -> Intake:
     """The intake `change` makes of `i`, or a refusal. `peers` holds the other intakes by number (a merge reads its target)."""
     if change.kind == "triaged":
         return _triaged(i, change)
@@ -119,7 +119,7 @@ def applied(i: Intake, change: Change, peers: dict[int, Intake]) -> Intake:
     return i  # `placed` moves the order, which is the service's: it holds every intake of the horizon
 
 
-def _triaged(i: Intake, change: Change) -> Intake:
+def _triaged(i: Intake, change: PlanChange) -> Intake:
     if change.triage not in ("raw", "unclear", "ready"):
         raise invalid("TRIAGE", f"un tri se range à brut, à préciser ou prêt, pas à {change.triage!r}")
     board, kind, brief = _kept(change.board, i.board), _kept(change.type, i.type), _kept(change.brief, i.brief)

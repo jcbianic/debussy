@@ -8,7 +8,7 @@ from debussy.board import GroupIssues
 from debussy.git import Issue
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
-from debussy.plan import Change, Cut, NewIdea, TakeIssue
+from debussy.plan import Cut, NewIdea, PlanChange, TakeIssue
 
 BOARD = """
 [board]
@@ -69,7 +69,7 @@ def test_an_issue_taken_into_the_plan_is_an_intake_and_is_offered_no_more_even_d
     )
     assert plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key == made.key  # a second click takes nothing more
     assert [i.title for i in plans.issues().issues] == ["Une autre"]
-    plans.set(made.key, Change.dropped("en double"), DIRECTOR)
+    plans.set(made.key, PlanChange.dropped("en double"), DIRECTOR)
     assert [i.title for i in plans.issues().issues] == ["Une autre"]
     assert [i.key for i in plans.read(Cut()).triage] == []
 

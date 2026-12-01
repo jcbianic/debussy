@@ -8,7 +8,7 @@ import pytest
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
-from debussy.plan import Change, Cut, NewIdea, Plan, wire
+from debussy.plan import Cut, NewIdea, Plan, PlanChange, wire
 from debussy.schema import open_ledger
 
 CUT = Cut(columns="horizon", rows="none", scope="all")
@@ -32,7 +32,7 @@ def seen(plan: Plan, key: str):
     return next(i for c in plan.read(CUT).columns for t in c.tiles if (i := t.intake).key == key)
 
 
-def refused(kind: Kind, plan: Plan, key: str, change: Change) -> str:
+def refused(kind: Kind, plan: Plan, key: str, change: PlanChange) -> str:
     with pytest.raises(DomainError) as e:
         plan.set(key, change, DIRECTOR)
     assert e.value.kind == kind
@@ -56,61 +56,61 @@ def test_an_idea_needs_a_title(plan: Plan):
 def test_ready_is_refused_without_a_board_a_type_or_a_brief(plan: Plan, missing: str):
     key = idea(plan)
     whole = {"board": "self", "type": "feature", "brief": "Écrire le tri"}
-    code = refused(Kind.INVALID, plan, key, Change.triaged("ready", **{**whole, missing: ""}))
+    code = refused(Kind.INVALID, plan, key, PlanChange.triaged("ready", **{**whole, missing: ""}))
     assert code == "NOT_READY"
     assert seen(plan, key).triage == "raw"
 
 
 def test_ready_and_unclear_leave_the_list_to_triage(plan: Plan):
     a, b = idea(plan, "A"), idea(plan, "B")
-    plan.set(a, Change.triaged("ready", board="self", type="feature", brief="Écrire"), DIRECTOR)
-    plan.set(b, Change.triaged("unclear"), DIRECTOR)
+    plan.set(a, PlanChange.triaged("ready", board="self", type="feature", brief="Écrire"), DIRECTOR)
+    plan.set(b, PlanChange.triaged("unclear"), DIRECTOR)
     assert plan.read(CUT).triage == []
     assert (seen(plan, a).triage, seen(plan, b).triage) == ("ready", "unclear")
 
 
 def test_dropped_is_refused_without_a_reason(plan: Plan):
     key = idea(plan)
-    assert refused(Kind.INVALID, plan, key, Change.dropped("  ")) == "REASON"
+    assert refused(Kind.INVALID, plan, key, PlanChange.dropped("  ")) == "REASON"
     assert seen(plan, key).triage == "raw"
 
 
 def test_a_dropped_idea_leaves_the_plan_and_says_why(plan: Plan):
     key = idea(plan)
-    plan.set(key, Change.dropped("en double"), DIRECTOR)
+    plan.set(key, PlanChange.dropped("en double"), DIRECTOR)
     assert [t for c in plan.read(CUT).columns for t in c.tiles] == []
     assert plan.read(CUT).triage == []
 
 
 def test_merge_is_refused_into_itself_a_dropped_or_a_merged_intake(plan: Plan):
     a, b, c, d = (idea(plan, x) for x in "ABCD")
-    plan.set(b, Change.dropped("non"), DIRECTOR)
-    plan.set(c, Change.merged(a), DIRECTOR)
-    assert refused(Kind.INVALID, plan, a, Change.merged(a)) == "MERGE_SELF"
-    assert refused(Kind.REFUSED, plan, d, Change.merged(b)) == "MERGE_INTO_DROPPED"
-    assert refused(Kind.REFUSED, plan, d, Change.merged(c)) == "MERGE_INTO_MERGED"
-    assert refused(Kind.NOT_FOUND, plan, d, Change.merged("intake:99")) == "NOT_FOUND"
+    plan.set(b, PlanChange.dropped("non"), DIRECTOR)
+    plan.set(c, PlanChange.merged(a), DIRECTOR)
+    assert refused(Kind.INVALID, plan, a, PlanChange.merged(a)) == "MERGE_SELF"
+    assert refused(Kind.REFUSED, plan, d, PlanChange.merged(b)) == "MERGE_INTO_DROPPED"
+    assert refused(Kind.REFUSED, plan, d, PlanChange.merged(c)) == "MERGE_INTO_MERGED"
+    assert refused(Kind.NOT_FOUND, plan, d, PlanChange.merged("intake:99")) == "NOT_FOUND"
     assert seen(plan, d).triage == "raw"
 
 
 def test_an_unknown_intake_is_not_found(plan: Plan):
-    assert refused(Kind.NOT_FOUND, plan, "intake:99", Change.dropped("x")) == "NOT_FOUND"
+    assert refused(Kind.NOT_FOUND, plan, "intake:99", PlanChange.dropped("x")) == "NOT_FOUND"
 
 
 def test_a_horizon_the_file_does_not_declare_is_refused(plan: Plan):
-    assert refused(Kind.INVALID, plan, idea(plan), Change.placed("someday", after="")) == "HORIZON"
+    assert refused(Kind.INVALID, plan, idea(plan), PlanChange.placed("someday", after="")) == "HORIZON"
 
 
-def variants(plan: Plan) -> list[tuple[str, Change]]:
-    """Every variant of `Change`, with the key of an intake it applies to; a second intake gives `merged` and `placed` something to name."""
+def variants(plan: Plan) -> list[tuple[str, PlanChange]]:
+    """Every variant of `PlanChange`, with the key of an intake it applies to; a second intake gives `merged` and `placed` something to name."""
     other = idea(plan, "Autre")
-    plan.set(other, Change.placed("next"), DIRECTOR)  # in `next`, where `placed` follows it
+    plan.set(other, PlanChange.placed("next"), DIRECTOR)  # in `next`, where `placed` follows it
     return [
-        ("ready", Change.triaged("ready", board="self", type="feature", brief="Écrire")),
-        ("unclear", Change.triaged("unclear")),
-        ("dropped", Change.dropped("en double", done_by=12)),
-        ("merged", Change.merged(other)),
-        ("placed", Change.placed("next", after=other)),
+        ("ready", PlanChange.triaged("ready", board="self", type="feature", brief="Écrire")),
+        ("unclear", PlanChange.triaged("unclear")),
+        ("dropped", PlanChange.dropped("en double", done_by=12)),
+        ("merged", PlanChange.merged(other)),
+        ("placed", PlanChange.placed("next", after=other)),
     ]
 
 
@@ -128,7 +128,7 @@ def test_set_the_change_handed_back_restores_the_reading(plan: Plan, name: str, 
 
 
 def test_no_change_names_a_card():
-    assert "card" not in Change.model_fields
+    assert "card" not in PlanChange.model_fields
 
 
 def test_no_change_moves_a_card(plan: Plan, ledger: Ledger):
@@ -136,6 +136,6 @@ def test_no_change_moves_a_card(plan: Plan, ledger: Ledger):
     n = int(key.split(":")[1])
     ledger.db.execute("UPDATE plan_intakes SET card = 7 WHERE id = ?", (n,))  # a card is armed by a later ticket: set it as that one will
     for _, change in variants(plan):
-        plan.set(key, Change.triaged("raw"), DIRECTOR)
+        plan.set(key, PlanChange.triaged("raw"), DIRECTOR)
         plan.set(key, change, DIRECTOR)
         assert ledger.db.execute("SELECT card FROM plan_intakes WHERE id = ?", (n,)).fetchone()[0] == 7
