@@ -12,6 +12,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import overload
 
 from debussy.board import Boards
 from debussy.card import Arm, Cards, CardView, NewCard
@@ -28,13 +29,16 @@ from debussy.plan.store import PlanStore
 from debussy.plan.views import (
     Changed,
     ColumnView,
+    FeatureView,
     IntakeProgress,
     IntakeView,
+    NewFeature,
     NewIdea,
     PlanArming,
     PlanIssue,
     PlanIssues,
     PlanView,
+    RowView,
     TakeIssue,
     TileView,
 )
@@ -165,22 +169,57 @@ class Plan:
         return definition.horizons(text)
 
     def read(self, cut: c.Cut) -> PlanView:
+        """The plan at a cut. The tile is the smallest unit that is not already an axis: with rows none, the features and the free intakes;
+        with rows feature or board, the intakes; in the view of one feature (its scope), its intakes. Every column and row the cut declares
+        is there, empty or not, with the one for what has none."""
         c.checked(cut)
         with self._lock:
-            intakes, (_, problem), horizons = self._store.all(), self._store.definition(), self._horizons()
+            intakes, (_, problem), horizons, features = (
+                self._store.all(),
+                self._store.definition(),
+                self._horizons(),
+                self._store.features(),
+            )
+        by_id = {f.id: f for f in features}
+        scope = None
+        if cut.scope != "all" and (scope := by_id.get(m.feature_number(cut.scope))) is None:
+            raise not_found("NOT_FOUND", f"pas de feature {cut.scope!r}")
         alive = [i for i in intakes if i.triage not in ("dropped", "merged")]
         seen = self._progress(alive)  # one batch of Card's, the ledger alone
-        views = {i.id: IntakeView.of(i, seen.get(i.id)) for i in alive}
-        armed = [v for i in alive if (v := views[i.id]).progress is not None or v.card is not None]
-        columns = [
-            ColumnView(key=definition.LIVE, live=True, tiles=[TileView(kind="intake", intake=v) for v in armed]),
-            *(
-                ColumnView(key=h, tiles=[TileView(kind="intake", intake=views[i.id]) for i in alive if views[i.id] not in armed and _horizon(i, horizons) == h])
-                for h in (*horizons, "")
-            ),
-        ]  # fmt: skip
-        raw = [views[i.id] for i in alive if i.triage == "raw" and views[i.id] not in armed]
-        return PlanView(cut=cut, columns=columns, triage=raw, problem=problem)
+        views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id)) for i in alive}
+        armed = {n for n, v in views.items() if v.progress is not None or v.card is not None}
+        held = {f.id: [views[i.id] for i in alive if i.feature == f.id] for f in features}
+
+        def shown(f: m.Feature) -> FeatureView:
+            return FeatureView.of(f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None)
+
+        boards = [(b.id, b.name) for b in self._boards.list().boards] if self._boards is not None and cut.rows == "board" else []
+        row = _row_of(cut.rows, boards)
+        whole = cut.rows == "none" and scope is None  # the features are tiles themselves
+        visible = [i for i in alive if scope is None or i.feature == scope.id]
+
+        def column(h: str) -> ColumnView:
+            tiles = [TileView(kind="feature", feature=shown(f)) for f in features if whole and _declared(f.horizon, horizons) == h]
+            tiles += [
+                TileView(kind="intake", intake=views[i.id], row=row(i)) for i in visible
+                if i.id not in armed and (i.feature is None or not whole) and _declared(views[i.id].horizon, horizons) == h
+            ]  # fmt: skip
+            return ColumnView(key=h, tiles=tiles)
+
+        live = ColumnView(
+            key=definition.LIVE,
+            live=True,
+            tiles=[TileView(kind="intake", intake=views[i.id], row=row(i)) for i in visible if i.id in armed],
+        )
+        rows = (
+            [RowView(key=m.feature_key(f.id), name=f.title, feature=shown(f)) for f in features]
+            if cut.rows == "feature"
+            else [RowView(key=k, name=n) for k, n in boards]
+        )
+        return PlanView(
+            cut=cut, columns=[live, *(column(h) for h in (*horizons, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
+            feature=shown(scope) if scope else None, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
+        )  # fmt: skip
 
     def _progress(self, alive: list[m.Intake]) -> dict[int, IntakeProgress]:
         """What each armed intake reads of its card, by the intake's number: a card the plan wrote down, or the card an issue was armed
@@ -200,8 +239,17 @@ class Plan:
                 made[i.id] = progress.of(p)
         return made
 
-    def create(self, new: NewIdea, caller: Caller) -> IntakeView:
+    @overload
+    def create(self, new: NewIdea, caller: Caller) -> IntakeView: ...
+    @overload
+    def create(self, new: NewFeature, caller: Caller) -> FeatureView: ...
+    def create(self, new: NewIdea | NewFeature, caller: Caller) -> IntakeView | FeatureView:
+        """An idea typed in (a raw intake, no card) or a feature (a title and its destination, in no horizon yet)."""
         title = checked_title(new.title, required=True)
+        if isinstance(new, NewFeature):
+            with self._lock, self._store.transaction():
+                gathered = m.Feature(id=0, title=title, destination=new.destination.strip(), seq=self._store.next_feature_seq())
+                return FeatureView.of(self._feature(self._store.add_feature(gathered)))
         with self._lock, self._store.transaction():
             made = m.Intake(
                 id=0, source="idea", title=title, brief=new.brief.strip(), created_at=self._clock(), created_by=caller_key(caller),
@@ -210,14 +258,18 @@ class Plan:
             return IntakeView.of(self._found(self._store.add(made)))
 
     def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
-        n = m.number(key)
         with self._lock, self._store.transaction():
-            before, everyone = self._found(n), {i.id: i for i in self._store.all()}
-            if change.kind == "placed":
-                undo = self._placed(before, change, everyone)
+            if key.startswith("feature:"):
+                undo = self._feature_placed(m.feature_number(key), change)
             else:
-                self._store.update(m.applied(before, change, everyone))
-                undo = m.restoring(before)
+                before, everyone = self._found(m.number(key)), {i.id: i for i in self._store.all()}
+                if change.kind == "placed":
+                    undo = self._placed(before, change, everyone)
+                elif change.kind == "attached":
+                    undo = self._attached(before, change, everyone)
+                else:
+                    self._store.update(m.applied(before, change, everyone))
+                    undo = m.restoring(before)
         return Changed(key=key, before=undo, after=change)
 
     def _found(self, n: int) -> m.Intake:
@@ -225,13 +277,23 @@ class Plan:
             raise not_found("NOT_FOUND", f"pas d'entrée {m.intake_key(n)!r}")
         return i
 
+    def _feature(self, n: int) -> m.Feature:
+        if (f := self._store.feature(n)) is None:
+            raise not_found("NOT_FOUND", f"pas de feature {m.feature_key(n)!r}")
+        return f
+
+    def _known(self, horizon: str) -> None:
+        if horizon and horizon not in self._horizons():
+            raise invalid("HORIZON", f"horizon inconnu : {horizon!r}")
+
     def _placed(self, i: m.Intake, change: m.PlanChange, everyone: dict[int, m.Intake]) -> m.PlanChange:
         """`i` put in a horizon after another intake of it; each horizon it touches is numbered again. The change that puts it back."""
-        if change.horizon and change.horizon not in self._horizons():
-            raise invalid("HORIZON", f"horizon inconnu : {change.horizon!r}")
+        if i.feature is not None:
+            raise refused("CONTAINED", "une entrée d'une feature prend l'horizon de sa feature")
+        self._known(change.horizon)
         after = m.number(change.after) if change.after else None
         order = _order(everyone, i.horizon)
-        undo = m.position(i, order)
+        undo = m.position(i.id, i.horizon, order)
         into = _order(everyone, change.horizon)
         if after is not None and (after == i.id or after not in into):
             raise invalid("AFTER", "la place demandée n'est pas dans cet horizon")
@@ -241,14 +303,75 @@ class Plan:
         self._store.update(replace(self._found(i.id), horizon=change.horizon))
         return undo
 
+    def _attached(self, i: m.Intake, change: m.PlanChange, everyone: dict[int, m.Intake]) -> m.PlanChange:
+        """`i` attached to a feature, whose horizon it takes: its own goes in the same transaction. Detached (no feature), it is put in the
+        horizon the change says, in none by default. The change that puts it back: the feature it had, else its horizon and its place."""
+        if i.feature is not None:
+            undo = m.PlanChange.attached(m.feature_key(i.feature))
+        else:
+            back = m.position(i.id, i.horizon, _order(everyone, i.horizon))
+            undo = m.PlanChange.attached("", horizon=back.horizon, after=back.after)
+        if change.feature:
+            self._store.update(replace(i, feature=self._feature(m.feature_number(change.feature)).id, horizon=""))
+            return undo
+        self._known(change.horizon)
+        after = m.number(change.after) if change.after else None
+        into = _order(everyone, change.horizon)
+        if after is not None and (after == i.id or after not in into):
+            raise invalid("AFTER", "la place demandée n'est pas dans cet horizon")
+        self._store.update(replace(i, feature=None, horizon=change.horizon))
+        self._number(m.inserted(into, i.id, after))
+        return undo
+
+    def _feature_placed(self, n: int, change: m.PlanChange) -> m.PlanChange:
+        """A feature put in a horizon after another feature of it: what it holds goes with it, nothing else is written."""
+        if change.kind != "placed":
+            raise invalid("CHANGE", "une feature se place, rien d'autre")
+        self._known(change.horizon)
+        features = {f.id: f for f in self._store.features()}
+        f = self._feature(n)
+        after = m.feature_number(change.after) if change.after else None
+        order = _forder(features, f.horizon)
+        undo = m.position(n, f.horizon, order, m.feature_key)
+        into = _forder(features, change.horizon)
+        if after is not None and (after == n or after not in into):
+            raise invalid("AFTER", "la place demandée n'est pas dans cet horizon")
+        if f.horizon != change.horizon:
+            self._number_features([x for x in order if x != n])
+        self._number_features(m.inserted(into, n, after))
+        self._store.update_feature(replace(self._feature(n), horizon=change.horizon))
+        return undo
+
     def _number(self, order: list[int]) -> None:
         for seq, n in enumerate(order, 1):
             self._store.update(replace(self._found(n), seq=seq))
 
+    def _number_features(self, order: list[int]) -> None:
+        for seq, n in enumerate(order, 1):
+            self._store.update_feature(replace(self._feature(n), seq=seq))
 
-def _horizon(i: m.Intake, horizons: tuple[str, ...]) -> str:
-    return i.horizon if i.horizon in horizons else ""
+
+def _declared(horizon: str, horizons: tuple[str, ...]) -> str:
+    return horizon if horizon in horizons else ""
+
+
+def _own(i: m.Intake, features: dict[int, m.Feature]) -> str:
+    """An intake's effective horizon: its own, else its feature's."""
+    return features[i.feature].horizon if i.feature is not None else i.horizon
+
+
+def _row_of(rows: str, boards: list[tuple[str, str]]) -> Callable[[m.Intake], str]:
+    """The row an intake sits in: its feature's key, its board's id (when the board is one the plan knows), else the one for what has none."""
+    if rows == "feature":
+        return lambda i: m.feature_key(i.feature) if i.feature is not None else ""
+    known = {b for b, _ in boards}
+    return (lambda i: i.board if i.board in known else "") if rows == "board" else (lambda i: "")
 
 
 def _order(everyone: dict[int, m.Intake], horizon: str) -> list[int]:
-    return [i.id for i in sorted(everyone.values(), key=lambda x: (x.seq, x.id)) if i.horizon == horizon]
+    """The free intakes of a horizon, in order: one with a feature has no horizon of its own."""
+    return [i.id for i in sorted(everyone.values(), key=lambda x: (x.seq, x.id)) if i.horizon == horizon and i.feature is None]
+
+
+def _forder(features: dict[int, m.Feature], horizon: str) -> list[int]:
+    return [f.id for f in sorted(features.values(), key=lambda x: (x.seq, x.id)) if f.horizon == horizon]

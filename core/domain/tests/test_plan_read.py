@@ -32,9 +32,9 @@ def test_an_intake_is_in_its_horizon_in_the_order_it_was_placed_and_else_in_none
     "cut",
     [
         Cut(columns="release", rows="none", scope="all"),
-        Cut(columns="horizon", rows="feature", scope="all"),
-        Cut(columns="horizon", rows="board", scope="all"),
-        Cut(columns="horizon", rows="none", scope="feature:1"),
+        Cut(columns="horizon", rows="feature", scope="feature:1"),
+        Cut(columns="horizon", rows="none", scope="board:p"),
+        Cut(columns="horizon", rows="none", scope="feature:"),
         Cut(columns="week", rows="none", scope="all"),
     ],
 )

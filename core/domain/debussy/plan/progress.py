@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal, Protocol
 
-from debussy.plan.views import IntakeProgress
+from debussy.plan.views import FeatureProgress, IntakeProgress, IntakeView
 
 
 class CardRead(Protocol):
@@ -38,4 +38,13 @@ def of(p: CardRead) -> IntakeProgress:
     return IntakeProgress(
         card=p.id, phase=phase(p), state=p.state, column=p.column, word=p.word,
         sub_done=p.sub_done, sub_failed=p.sub_failed, sub_total=p.sub_total,
+    )  # fmt: skip
+
+
+def of_feature(intakes: list[IntakeView]) -> FeatureProgress:
+    """A feature's progress over its intakes still alive, one count each: sub-cards of a split card are never counted (they are the card's)."""
+    phases = [v.progress.phase if v.progress else ("working" if v.card is not None else "") for v in intakes]
+    return FeatureProgress(
+        total=len(phases), done=phases.count("finished"), failed=phases.count("failed"), working=phases.count("working"),
+        to_arm=phases.count(""),
     )  # fmt: skip

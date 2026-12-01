@@ -34,8 +34,8 @@ from debussy.kernel.sqlite import Ledger
 from debussy.plan.cut import Cut
 from debussy.plan.model import PlanChange, intake_key
 from debussy.plan.service import Plan
-from debussy.plan.store import SCHEMA_V1
-from debussy.plan.views import Changed, IntakeView, NewIdea, PlanArming, PlanIssues, PlanView, TakeIssue
+from debussy.plan.store import SCHEMA_V1, SCHEMA_V2
+from debussy.plan.views import Changed, FeatureView, IntakeView, NewFeature, NewIdea, PlanArming, PlanIssues, PlanView, TakeIssue
 
 
 def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None) -> Plan:
@@ -46,9 +46,12 @@ def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = No
 
 __all__ = [
     "SCHEMA_V1",
+    "SCHEMA_V2",
     "Changed",
     "Cut",
+    "FeatureView",
     "IntakeView",
+    "NewFeature",
     "NewIdea",
     "Plan",
     "PlanArming",

@@ -6,7 +6,7 @@ from typing import Literal
 
 from debussy.kernel.views import View
 from debussy.plan.cut import Cut
-from debussy.plan.model import Intake, PlanChange, intake_key, name_of
+from debussy.plan.model import Feature, Intake, PlanChange, feature_key, intake_key, name_of
 
 
 class IntakeProgress(View):
@@ -36,27 +36,68 @@ class IntakeView(View):
     done_by: int | None
     merged_into: str  # the key of the intake it is merged into, else empty
     card: int | None
-    horizon: str
+    horizon: str  # the effective one: its own, else its feature's
+    feature: str = ""  # the key of the feature it is attached to, else empty
     created_at: str
     created_by: str
     created_by_name: str
     progress: IntakeProgress | None = None  # its card's state, when it is armed (read from Card, never kept)
 
     @classmethod
-    def of(cls, i: Intake, progress: IntakeProgress | None = None) -> IntakeView:
+    def of(cls, i: Intake, progress: IntakeProgress | None = None, horizon: str | None = None) -> IntakeView:
         return cls(
             key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, group=i.grp, type=i.type, triage=i.triage,
             reason=i.reason, done_by=i.done_by, merged_into=intake_key(i.merged_into) if i.merged_into is not None else "", card=i.card,
-            horizon=i.horizon, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
+            horizon=i.horizon if horizon is None else horizon, feature=feature_key(i.feature) if i.feature is not None else "",
+            created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
             progress=progress,
         )  # fmt: skip
 
 
-class TileView(View):
-    """What a cell of the grid holds, typed: an intake today, a feature in the slice that adds them."""
+class FeatureProgress(View):
+    """How far a feature has come, counted in intakes (never in sub-cards), the dropped and the merged left out: `total` is every intake
+    that counts, `to_arm` those with no card yet, `working` those whose card is not at an end state; an archived card is none of these."""
 
-    kind: Literal["intake"]
-    intake: IntakeView
+    total: int = 0
+    done: int = 0
+    failed: int = 0
+    working: int = 0
+    to_arm: int = 0
+
+
+class FeatureView(View):
+    """A feature: its destination, its own horizon, how far it has come, and (in its own view only) its intakes."""
+
+    key: str
+    title: str
+    destination: str
+    horizon: str
+    progress: FeatureProgress = FeatureProgress()
+    intakes: list[IntakeView] = []
+
+    @classmethod
+    def of(cls, f: Feature, progress: FeatureProgress | None = None, intakes: list[IntakeView] | None = None) -> FeatureView:
+        return cls(
+            key=feature_key(f.id), title=f.title, destination=f.destination, horizon=f.horizon, progress=progress or FeatureProgress(),
+            intakes=intakes or [],
+        )  # fmt: skip
+
+
+class TileView(View):
+    """What a cell of the grid holds, typed: an intake, or a feature when the rows are none. `row` is the key of the row it sits in."""
+
+    kind: Literal["intake", "feature"]
+    intake: IntakeView | None = None
+    feature: FeatureView | None = None
+    row: str = ""
+
+
+class RowView(View):
+    """A row of the grid (a feature or a board); the one with an empty key holds what has none."""
+
+    key: str
+    name: str = ""
+    feature: FeatureView | None = None
 
 
 class ColumnView(View):
@@ -70,6 +111,8 @@ class PlanView(View):
 
     cut: Cut
     columns: list[ColumnView]
+    rows: list[RowView] = []  # every row the cut declares, even empty, the one for what has none last; empty when the rows are none
+    feature: FeatureView | None = None  # the feature of a cut scoped to one
     triage: list[IntakeView]
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
@@ -77,6 +120,11 @@ class PlanView(View):
 class NewIdea(View):
     title: str
     brief: str = ""
+
+
+class NewFeature(View):
+    title: str
+    destination: str = ""
 
 
 class Changed(View):

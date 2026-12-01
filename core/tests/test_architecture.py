@@ -621,8 +621,9 @@ INTERFACE = {
     # come with the slices that need them, each raising this pin by decision; ticket 04 (PR E): + PlanIssues, TakeIssue and `issues`, `take`, `sync`, the three verbs the issues of the
     # boards' groups and the plan's file need (the console's triage reads them, the engine's pass syncs the file)
     # ticket 05 (PR F): + PlanArming and the verbs `arm` and `arming`: a ready intake is armed as a card through Card's creation, and the load of its board is asked when the Director opens the arming
+    # ticket 06 (PR G): + NewFeature, FeatureView and SCHEMA_V2: a feature gathers intakes under a destination (`create` takes a `NewFeature`, `set` a `feature:N` key and `PlanChange.attached`); no verb
     "plan": (
-        13,
+        16,
         8,
     ),
     "queue": (
