@@ -6,6 +6,6 @@ export function useSessionHomeCrumbs(session: () => string) {
   const api = useCardsApi();
   const names = useCrumbNames();
   const known = () => (names.value[session()] ? session() : "");
-  const { data } = useAsyncData(() => `session-home-${known()}`, () => (known() ? api.home(known()) : Promise.resolve(null)), { server: false, watch: [known] });
+  const { data } = useRead(() => `session-home-${known()}`, () => (known() ? api.home(known()) : Promise.resolve(null)), { server: false, watch: [known] });
   return computed(() => (known() ? sessionHomeCrumbs(data.value, names.value[known()] ?? known()) : undefined));
 }

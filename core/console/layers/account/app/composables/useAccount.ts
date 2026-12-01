@@ -4,7 +4,7 @@
 export function useAccount(o: { immediate?: boolean } = {}) {
   const tongue = useTongue();
   const api = useAccountApi();
-  const asyncData = useAsyncData("account", () => api.show(), { immediate: o.immediate ?? true });
+  const asyncData = useRead("account", () => api.show(), { immediate: o.immediate ?? true });
   const { data: account, error, refresh } = asyncData;
   /** Why the account cannot be read (Claude Code does not answer, or the gateway), in words. */
   const unreadable = computed(() => (error.value ? errorText(error.value, tongue.value) : ""));

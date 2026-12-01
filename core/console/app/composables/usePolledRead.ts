@@ -1,4 +1,4 @@
-// A read of the gateway kept fresh: `useAsyncData` under `key` (a string, or a getter or ref that follows what the read depends on),
+// A read of the gateway kept fresh: `useRead` under `key` (a string, or a getter or ref that follows what the read depends on),
 // read again every `ms` while a component is mounted and the page is shown, its timer keyed by that same data key (usePolling): two
 // components reading the same key share one timer, and a key that changes moves the timer with it. An answer that says the same as the
 // data already there leaves it as it is (keepSame): what draws it is not drawn again. `watch` re-reads on a change; `when`, if given, is the
@@ -8,8 +8,8 @@
 // read is done on the server. Returns `data`, `error`, `refresh` and `ready`.
 //
 // What the server draws must be what its payload says, or the browser hydrates onto other text (« Hydration completed but contains
-// mismatches »). So on the server a key read once in a request is not read again in it (`getCachedData`: the header's card and the page
-// that share « host » draw one answer), and the layout, which draws before its page, awaits every read it started (`settledReads`).
+// mismatches »). So on the server a key read once in a request is not read again in it (useRead: the header's card and the page that
+// share « host » draw one answer), and the layout, which draws before its page, awaits every read it started (`settledReads`).
 import type { Ref, WatchSource } from "vue";
 
 const begun = new WeakMap<object, Promise<unknown>[]>();   // per request, on the server only
@@ -24,13 +24,8 @@ export function usePolledRead<T, D = undefined>(
   fetch: () => Promise<T>,
   o: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; default?: () => D } = {},
 ) {
-  const held: { data?: Ref<T | D | undefined> } = {};   // the key's data as it stands, once useAsyncData gave it
-  const asyncData = useAsyncData(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), {
-    watch: o.watch,
-    default: o.default,
-    // On the server, an answer already read in this request; in the browser, Nuxt's own rule (the payload while it hydrates).
-    getCachedData: (k, app, ctx) => (import.meta.server && ctx.cause === "initial" ? app.payload.data[k] : app.isHydrating ? app.payload.data[k] : app.static.data[k]),
-  });
+  const held: { data?: Ref<T | D | undefined> } = {};   // the key's data as it stands, once useRead gave it
+  const asyncData = useRead(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), { watch: o.watch, default: o.default });
   const { data, error, refresh } = asyncData;
   held.data = data as Ref<T | D | undefined>;
   const when = o.when;

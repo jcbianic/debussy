@@ -4,7 +4,7 @@
 // and the console's commands (the page then opens that session).
 export function useInstanceShortcuts(o: { follow?: boolean } = {}) {
   const api = useInstanceApi();
-  const asyncData = useAsyncData("instance-shortcuts", () => api.shortcuts());
+  const asyncData = useRead("instance-shortcuts", () => api.shortcuts());
   const { data: shortcuts, refresh } = asyncData;
   if (o.follow) {
     const route = useRoute();

@@ -10,7 +10,7 @@ export function useAgentMissions(id: Ref<string>, shown: Ref<boolean>, version?:
   const { at } = list;
   const held: { data?: Ref<AgentAssignments | null | undefined>; read?: string } = {};
   let stale = false;
-  const asyncData = useAsyncData(
+  const asyncData = useRead(
     () => (version ? `agent-missions-${id.value}-v${version.value}` : `agent-missions-${id.value}`),
     async () => {
       const wanted = `${at.value.page}/${at.value.size}/${version?.value ?? ""}`;

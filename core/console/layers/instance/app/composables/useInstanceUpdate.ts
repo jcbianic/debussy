@@ -5,7 +5,7 @@
 // shows nothing.
 export function useInstanceUpdate() {
   const api = useInstanceApi();
-  const { data: update, refresh } = useAsyncData("instance-update", () => api.update().catch(() => null), { default: () => null });
+  const { data: update, refresh } = useRead("instance-update", () => api.update().catch(() => null), { default: () => null });
   usePolling(refresh, { key: "instance-update", ms: 300_000 });
 
   const act = useAct();

@@ -7,7 +7,7 @@ import type { CardServerState } from "../../utils/cards";
 import { cardServerBadge, cardServerLeft, cardServerStopped } from "../../utils/cardServer.ts";
 
 const { t } = useI18n();
-const props = defineProps<{ server: CardServerState; type: string; url: string; busy?: boolean; failure?: string; now?: number }>();
+const props = defineProps<{ server: CardServerState; type: string; url: string; busy?: boolean; failure?: string; now: number }>();
 const emit = defineEmits<{ start: []; stop: []; copy: [text: string]; quote: [text: string] }>();
 const state = computed(() => props.server.state);
 const running = computed(() => state.value === "starting" || state.value === "up");
@@ -15,13 +15,13 @@ const label = computed(() => ({ off: t("card.server.state.off"), starting: t("ca
 const action = computed(() => (running.value ? t("card.server.stop") : state.value === "failed" ? t("card.server.retry") : t("card.server.start")));
 /** Where it listens, as the Director's tab reaches it: the host of the address, never the console's own. */
 const where = computed(() => (props.url ? new URL(props.url).host : `127.0.0.1:${props.server.port}`));
-const elapsed = computed(() => Math.min(props.server.within, Math.max(0, Math.floor(((props.now ?? Date.now()) - Date.parse(props.server.started_at)) / 1000))));
+const elapsed = computed(() => Math.min(props.server.within, Math.max(0, Math.floor((props.now - Date.parse(props.server.started_at)) / 1000))));
 const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within }) : props.server.why === "exposed" ? t("card.server.why.exposed") : props.server.why));
 /** Why it is off, in the Chantier's closed words (the Director's stop, its end of life, a verdict, the archiving, Debussy's stop, a loss). */
 const stoppedKey = computed(() => (state.value === "off" ? cardServerStopped(props.server.why) : null));
 const stopped = computed(() => (stoppedKey.value ? { manual: t("card.server.stopped.manual"), expired: t("card.server.stopped.expired"), verdict: t("card.server.stopped.verdict"), archive: t("card.server.stopped.archive"), stop: t("card.server.stopped.stop"), lost: t("card.server.stopped.lost") }[stoppedKey.value] ?? "" : ""));
 /** The time left before its automatic stop, while it is up: orange at 5 minutes or less. */
-const left = computed(() => (state.value === "up" ? cardServerLeft(props.server.until, props.now ?? Date.now()) : null));
+const left = computed(() => (state.value === "up" ? cardServerLeft(props.server.until, props.now) : null));
 const log = computed(() => props.server.tail.join("\n"));
 /** The gap of the folder from the deposit, drawn in every state: it qualifies the folder, not the process. */
 const badge = computed(() => cardServerBadge(props.server.drift));

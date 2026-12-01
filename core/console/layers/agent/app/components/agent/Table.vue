@@ -7,7 +7,7 @@
 import type { AgentAssignment, AssignmentView } from "../../utils/assignments";
 import type { Owners } from "../../../../../app/utils/owner";
 
-const props = defineProps<{ assignments: (AssignmentView & Partial<Pick<AgentAssignment, "version">>)[]; version?: boolean; oneVersion?: boolean; owners?: Owners }>();
+const props = defineProps<{ assignments: (AssignmentView & Partial<Pick<AgentAssignment, "version">>)[]; version?: boolean; oneVersion?: boolean; owners?: Owners; now: number }>();
 const { t } = useI18n();
 const { ago } = useFormat();
 const tongue = useTongue();
@@ -25,7 +25,7 @@ const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a
     <template #cell-name="{ row }">
       <span class="agent-what" data-test="assignment-what" :title="row.title || row.label || row.name">{{ row.title || row.label || row.name }}</span>
       <span class="agent-title" data-test="assignment-detail">
-        <span class="agent-mono">{{ row.label || row.name }}</span> · {{ ago(row.born_at) }}<template v-if="row.archived"> · {{ t('agent.table.archived') }}</template>
+        <span class="agent-mono">{{ row.label || row.name }}</span> · {{ ago(row.born_at, now) }}<template v-if="row.archived"> · {{ t('agent.table.archived') }}</template>
       </span>
     </template>
     <template #cell-role="{ row }">

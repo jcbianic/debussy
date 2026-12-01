@@ -7,7 +7,7 @@ export function useAgentTalkPanel() {
   const api = useAssignmentsApi();
   const { t } = useI18n();
   const agent = ref("");   // the agent whose panel it is; "": none yet
-  const { data, refresh } = useAsyncData(() => `agent-talk-panel-${agent.value}`, () => (agent.value ? api.agent(agent.value) : Promise.resolve(null)), { watch: [agent] });
+  const { data, refresh } = useRead(() => `agent-talk-panel-${agent.value}`, () => (agent.value ? api.agent(agent.value) : Promise.resolve(null)), { watch: [agent] });
   // The detail of the agent chosen only: while another is read, the previous one is not shown as its.
   const detail = computed(() => (data.value && data.value.agent.id === agent.value ? data.value : null));
   const talk = useAgentConversation(detail, refresh);

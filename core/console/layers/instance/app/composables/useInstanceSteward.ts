@@ -10,7 +10,7 @@ export function useInstanceSteward() {
   const sessions = computed(() => upkeep.value?.sessions ?? []);
   const born = computed(() => sessions.value.length > 0);
   const speaker = computed(() => sessions.value[0]?.owner ?? "");   // the newest subject's agent: the one the Director speaks to
-  const read = useAsyncData("instance-steward", async () => {
+  const read = useRead("instance-steward", async () => {
     await subjectsRead;
     const owner = speaker.value;
     return { persona: owner ? await api.assignmentPersona(owner).catch(() => null) : null };

@@ -31,7 +31,7 @@ export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** The calls that have an effect: read the gateway, read again, act, navigate. */
-export const EFFECTS = ["$fetch", "useRequestFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useNuxtData", "refreshNuxtData", "clearNuxtData",
+export const EFFECTS = ["$fetch", "useRequestFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useRead", "useNuxtData", "refreshNuxtData", "clearNuxtData",
   "navigateTo", "useRouter", "usePolling", "useAct"];
 const BRICK_CALL = `CallExpression[callee.name=/^use(${BRICKS.map(Cap).join("|")})/]`;
 const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replace("$", "\\$")).join("|")})$/]`;
@@ -47,9 +47,12 @@ export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShor
 export const foldSyntax = [{ selector: "VElement[rawName='BaseFold'] > VStartTag > VAttribute[directive=true][key.name.name='bind'][key.argument.name='name']",
   message: "a fold's name is a literal (ADR 0086): write name=\"<layer>-<place>-<what>\", never :name" }];
 
+// A presenter drawn by the server and hydrated by the browser reads the time it is given: the clock moves between the two.
+const CLOCK = "a component draws the page's time: take `now` (useNow, in the page) as a prop, never `Date.now()`, which moves between the server's render and the browser's";
 export const presenterSyntax = [
   ...foldSyntax,
   { selector: EFFECT_CALL, message: PRESENT },
+  { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: CLOCK },
   { selector: BRICK_CALL, message: PRESENT },
   ...keymapSyntax,
 ];
@@ -234,6 +237,25 @@ const directorPredicate = {
   },
 };
 
+/** The one file that calls Nuxt's reads: every other read of the console goes through `useRead` (or `usePolledRead`, which uses it). */
+export const READ_HOME = "app/composables/useRead.ts";
+
+// Nuxt reads a key again on the server each time a component asks for it: the layout's header drawn with one answer, the page's later
+// read writing another into the payload, the browser hydrates onto other text. `useRead` reads a key once per request; a bare
+// `useAsyncData` or `useFetch` would not.
+const NUXT_READS = new Set(["useAsyncData", "useLazyAsyncData", "useFetch", "useLazyFetch"]);
+const oneRead = {
+  meta: { type: "problem", docs: { description: "a read goes through useRead" }, schema: [],
+    messages: { bare: "read through `useRead` (app/composables/useRead.ts), never `{{name}}`: on the server, a key read once in a request is not read again in it" } },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" && NUXT_READS.has(node.callee.name)) context.report({ node, messageId: "bare", data: { name: node.callee.name } });
+      },
+    };
+  },
+};
+
 /** The one file that draws a text area: the common field. */
 export const COMPOSER_HOME = "app/components/base/Composer.vue";
 
@@ -254,4 +276,4 @@ const oneComposer = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead } };

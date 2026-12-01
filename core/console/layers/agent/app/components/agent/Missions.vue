@@ -11,6 +11,7 @@ const props = defineProps<{
   error?: boolean;
   owners?: Owners;
   at: { page: number; size: number };
+  now: number;
 }>();
 defineEmits<{ page: [page: number]; size: [size: number] }>();
 const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.page, props.at.size));
@@ -19,7 +20,7 @@ const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.pa
 <template>
   <BaseEmpty v-if="!count">{{ $t('agent.page.noAssignmentYet') }}</BaseEmpty>
   <template v-else-if="missions">
-    <AgentTable :assignments="missions.assignments" :owners="owners" version />
+    <AgentTable :assignments="missions.assignments" :owners="owners" :now="now" version />
     <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="missions.total" :size="at.size" :sizes="PAGE_SIZES"
                @page="$emit('page', $event)" @size="$emit('size', $event)" />
   </template>

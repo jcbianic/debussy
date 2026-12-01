@@ -97,14 +97,14 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseFold v-if="data.discussions.length" name="agent-discussions" :title="$t('agent.discussions.title')" icon="i-lucide-crown" :count="data.discussions.length">
         <AgentDiscussions :discussions="data.discussions" @open="discuss.show" />
       </BaseFold>
-      <AgentMissions :missions="missions.data.value" :count="data.counts.missions" :error="!!missions.error.value" :owners="owners" :at="missions.at.value" @page="missions.show" @size="missions.resize" />
+      <AgentMissions :now="now" :missions="missions.data.value" :count="data.counts.missions" :error="!!missions.error.value" :owners="owners" :at="missions.at.value" @page="missions.show" @size="missions.resize" />
     </template>
     <template v-else-if="tab === 'delegations'">
-      <AgentDelegations :given="delegations.given.data.value" :received="delegations.received.data.value" :counts="data.counts" :error="{ given: !!delegations.given.error.value, received: !!delegations.received.error.value }" :owners="owners" :at="{ given: delegations.given.at.value, received: delegations.received.at.value }" :summary="delegations.summary.data.value" :summary-error="!!delegations.summary.error.value" :partner="delegations.partner.value" :side="delegations.side.value"
+      <AgentDelegations :now="now" :given="delegations.given.data.value" :received="delegations.received.data.value" :counts="data.counts" :error="{ given: !!delegations.given.error.value, received: !!delegations.received.error.value }" :owners="owners" :at="{ given: delegations.given.at.value, received: delegations.received.at.value }" :summary="delegations.summary.data.value" :summary-error="!!delegations.summary.error.value" :partner="delegations.partner.value" :side="delegations.side.value"
                          @page="(among, n) => delegations[among].show(n)" @size="(among, n) => delegations[among].resize(n)" @pick="delegations.pick" @clear="delegations.clear" @show="delegations.showSide('')" />
     </template>
     <template v-else-if="tab === 'versions'">
-      <AgentVersions v-if="data.versions.length" :versions="data.versions" :open="version" :missions="versionMissions.data.value" :error="!!versionMissions.error.value" :owners="owners" :at="versionMissions.at.value"
+      <AgentVersions v-if="data.versions.length" :now="now" :versions="data.versions" :open="version" :missions="versionMissions.data.value" :error="!!versionMissions.error.value" :owners="owners" :at="versionMissions.at.value"
                      @open="showVersion" @close="showVersion(null)" @page="versionMissions.show" @size="versionMissions.resize" />
       <BaseEmpty v-else>{{ $t('agent.page.noVersion') }}</BaseEmpty>
     </template>

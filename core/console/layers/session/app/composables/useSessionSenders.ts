@@ -6,7 +6,7 @@ import type { Persona } from "~/utils/persona";
 export function useSessionSenders(senders: MaybeRefOrGetter<string[]>) {
   const api = useSessionsApi();
   const gateway = useGateway();   // with the Director's session (ADR 0027)
-  const { data } = useAsyncData(
+  const { data } = useRead(
     () => `session-senders-${toValue(senders).join(",")}`,
     async () => {
       const read = async (key: string): Promise<[string, Persona | null]> => {

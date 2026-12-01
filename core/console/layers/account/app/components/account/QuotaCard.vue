@@ -8,7 +8,7 @@
 // (when the popover opens: Claude Code is asked, never in the background) and logs out.
 import type { Account, AccountPaceKind, AccountPaceMode, AccountQuota, AccountTried } from "../../utils/account";
 
-const props = withDefaults(defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null }>(), { queued: 0, relaunching: false, tried: null });
+const props = withDefaults(defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null; now: number }>(), { queued: 0, relaunching: false, tried: null });
 const emit = defineEmits<{ open: []; logout: []; pace: [mode: AccountPaceMode, kind: AccountPaceKind]; relaunch: []; settled: [] }>();
 const open = ref(false);
 const { t } = useI18n();
@@ -16,11 +16,11 @@ const tongue = useTongue();
 const { zone } = useFormat();
 watch(open, (o) => { if (o) emit("open"); else emit("settled"); });
 const closed = computed(() => props.quota?.closed ?? null);
-const hold = computed(() => (props.quota?.closed ? quotaHold(props.quota, props.queued, Date.now(), zone.value, tongue.value) : null));
+const hold = computed(() => (props.quota?.closed ? quotaHold(props.quota, props.queued, props.now, zone.value, tongue.value) : null));
 const resumed = computed(() => (props.tried?.ok && !closed.value ? quotaResumed(props.tried.n, tongue.value) : null));
 const refused = computed(() => {
   if (!closed.value || !props.tried || props.tried.ok) return "";
-  const again = quotaReopening(closed.value.until, Date.now(), zone.value, tongue.value);
+  const again = quotaReopening(closed.value.until, props.now, zone.value, tongue.value);
   return `${t("account.hold.refused", { at: quotaTriedAt(props.tried.at, zone.value) })}${again ? ` ${t("account.hold.refusedAgain", { at: again.at, in: again.in })}` : ""}`;
 });
 const target = computed(() => props.quota?.pacing?.mode === "target");
@@ -32,7 +32,7 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
 <template>
   <UPopover v-if="quota && (quota.reading?.windows.length || quota.expected.differs || target)" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
     <button type="button" class="quota-card" :data-tone="closed ? 'bad' : accountTone(quota.level)" :data-stale="!quota.fresh || undefined"
-            :title="accountExpectedSaid(quota.expected, tongue) || t('account.quotaOf', { seen: quotaSeen(quota, undefined, tongue) })" data-test="quota-card">
+            :title="accountExpectedSaid(quota.expected, tongue) || t('account.quotaOf', { seen: quotaSeen(quota, now, tongue) })" data-test="quota-card">
       <UIcon name="i-lucide-gauge" class="icon-s" />
       <span class="quota-card__dot" aria-hidden="true" />
       <span v-for="w in quota.reading?.windows" :key="w.kind" class="quota-card__value num" :data-tone="accountTone(w.level)">
@@ -62,7 +62,7 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
               <line v-if="w.target != null" class="quota-pop__target" :x1="w.target * 100" :x2="w.target * 100" y1="0" y2="6" />
             </svg>
             <span class="quota-pop__pct num">{{ quotaPct(w) }}</span>
-            <span class="quota-pop__detail">{{ quotaResets(w, Date.now(), zone, tongue) }}<template v-if="quotaPace(w, tongue)"> · {{ quotaPace(w, tongue) }}</template></span>
+            <span class="quota-pop__detail">{{ quotaResets(w, now, zone, tongue) }}<template v-if="quotaPace(w, tongue)"> · {{ quotaPace(w, tongue) }}</template></span>
           </li>
         </ul>
         <div v-if="hold || resumed" class="quota-hold" :data-outcome="resumed ? 'ok' : undefined" data-test="quota-hold">
@@ -88,7 +88,7 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
           <p v-if="pacingState(quota, tongue)" class="quota-pop__pace-state" :data-held="!!quota.pacing.held || undefined" data-test="quota-pace-state">{{ pacingState(quota, tongue) }}</p>
           <p class="quota-pop__seen" data-test="quota-pace-outside">{{ t("account.pacing.outside") }}</p>
         </div>
-        <p class="quota-pop__seen">{{ quotaSeen(quota, undefined, tongue) }}</p>
+        <p class="quota-pop__seen">{{ quotaSeen(quota, now, tongue) }}</p>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
         <div class="quota-pop__actions">
           <NuxtLink to="/observability/quota" class="quota-pop__link" data-test="quota-pop-link" @click="open = false">

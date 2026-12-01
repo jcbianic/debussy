@@ -3,7 +3,7 @@
 // have the probe read it now (a tiny run of Claude Code: it spends a little of the quota). Presenter: the page measures.
 import type { AccountQuota } from "../../utils/account";
 
-defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string }>();
+defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string; now: number }>();
 defineEmits<{ measure: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -16,7 +16,7 @@ const { zone } = useFormat();
     <ul v-if="quota?.reading?.windows.length" class="account-quota__windows">
       <li v-for="w in quota.reading.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
         <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :mark="w.reset ? null : w.target" :label="quotaPct(w)" :caption="quotaLabel(w, tongue)" />
-        <p class="account-quota__resets">{{ quotaResets(w, Date.now(), zone, tongue) }}</p>
+        <p class="account-quota__resets">{{ quotaResets(w, now, zone, tongue) }}</p>
         <p v-if="quotaPace(w, tongue)" class="account-quota__pace" :data-pace="w.pace" :data-test="`quota-pace-${w.kind}`">{{ quotaPace(w, tongue) }}</p>
       </li>
     </ul>
@@ -32,7 +32,7 @@ const { zone } = useFormat();
       <p v-if="pacingState(quota, tongue)" class="account-quota__pacing-state" :data-held="!!quota.pacing.held || undefined">{{ pacingState(quota, tongue) }}</p>
       <p class="account-hint">{{ t("account.pacing.outside") }}</p>
     </section>
-    <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, undefined, tongue) : t("account.quotaUnread") }}</p>
+    <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, now, tongue) : t("account.quotaUnread") }}</p>
     <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">{{ t("account.probeFailed", { problem: quota.problem }) }}</BaseNotice>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div>

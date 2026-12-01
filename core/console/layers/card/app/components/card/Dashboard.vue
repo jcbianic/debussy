@@ -117,7 +117,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             <h2>{{ t("card.tabs.diff") }}</h2>
             <small>{{ t("card.panel.diffHint") }}</small>
           </header>
-          <CardChanges :files="changes ?? null" :sources="changesSources ?? []" :reading="changesReading" :selected="changesFile" :busy="changesBusy" :failure="changesFailure"
+          <CardChanges :now="now" :files="changes ?? null" :sources="changesSources ?? []" :reading="changesReading" :selected="changesFile" :busy="changesBusy" :failure="changesFailure"
             :queue="review" :sending="reviewing" :send-failure="reviewFailure"
             @reread="emit('reread')" @select="(k) => emit('file', k)" @act="(a) => emit('diffAct', a)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t, f) => emit('amendReview', i, t, f)"
           />

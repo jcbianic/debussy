@@ -25,7 +25,7 @@ export function useLibrary(onChange: () => Promise<unknown>) {
   const personas = useNuxtData<PersonaView[]>(LIBRARY_KEYS.personas).data;
   const templates = useNuxtData<TemplateView[]>(LIBRARY_KEYS.templates).data;
 
-  const usage = useAsyncData<SkillSource[]>("skills-usage", () => api.sourcesUsage(), { server: false, lazy: true, immediate: false });
+  const usage = useRead<SkillSource[]>("skills-usage", () => api.sourcesUsage(), { server: false, lazy: true, immediate: false });
   let asked = false;
   const reading = computed(() => usage.status.value === "pending");
   const readUsage = async () => { asked = true; await usage.refresh(); };

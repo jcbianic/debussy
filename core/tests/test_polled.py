@@ -63,7 +63,7 @@ def api_routes(sources: dict[str, str]) -> dict[str, dict[str, str]]:
 
 def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
     """Each polled read of a file (`usePolledRead`, `usePolling`): its call, and the api methods it reads again and again, as (its
-    `use…Api`, the method), through the functions of the file it names and the `useAsyncData` a `refresh` reads again."""
+    `use…Api`, the method), through the functions of the file it names and the `useRead` a `refresh` reads again."""
     apis = dict(re.findall(r"const (\w+) = (use\w+Api)\(\)", text))
     reads = []
     for call in (_call(text, m.end() - 1) for m in re.finditer(r"\b(?:usePolledRead|usePolling)\(", text)):
@@ -71,7 +71,7 @@ def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
         while names := set(re.findall(r"\b(\w+)\b", " ".join(reach))) - expanded:
             expanded |= names
             if "refresh" in names:
-                reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseAsyncData\(", text)]
+                reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseRead\(", text)]
             for name in names:
                 found = re.search(rf"^\s*(?:async )?function {name}\(.*?^\s*\}}$", text, re.M | re.S) or re.search(
                     rf"^\s*const {name} = .*$", text, re.M
@@ -154,7 +154,7 @@ export const useThingsApi = (gateway = useGateway()) => ({
     assert api_routes({"useThingsApi": api}) == {"useThingsApi": {"list": "/things", "detail": "/things/{}", "file": "/things/{}/file"}}
     composable = """export function useThings() {
   const api = useThingsApi();
-  const asyncData = useAsyncData("things", () => api.list());
+  const asyncData = useRead("things", () => api.list());
   const { refresh } = asyncData;
   const rereadOpen = () => Promise.all(open.map(readOne));
   const readOne = async (id: string) => { one.value = await api.detail(id); };
