@@ -11,13 +11,13 @@ brick (the CLI, the gateway, `debussy.build`):
     accounts.login(caller)                  # Login: the address where the person signs in; Claude Code then waits for the code
     accounts.code("…", caller)              # the code that page gave: the account, logged in
     accounts.logout(caller)                 # refused while a session runs
-    accounts.quota()                        # Quota: the newest reading of the quota, a run's or the probe's, and whether it is fresh
-    accounts.probe(force=False)             # a stale quota read again by the probe (a tiny run of Claude Code), at most every 30 min
+    accounts.quota(harness="")             # Quota (harness: the main one's by default): the newest reading of the quota, a run's or the probe's, and whether it is fresh
+    accounts.probe(force=False, harness="")  # a stale quota read again by the probe (a tiny run of Claude Code), at most every 30 min
     accounts.set_pace("target", "five_hour", caller)   # the pace asked of the quota (burn|target, on five_hour|seven_day): Quota.pacing
     accounts.history("7d")                  # QuotaHistory: the quota over the period (24h, 7d, 30d), a series per window
     accounts.sample()                       # the engine's pass: who is logged in, when due; the newest reading kept, one per 5 min, 31 days
 
-    SCHEMA_V1 … SCHEMA_V4    its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1 … SCHEMA_V5    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it: model.py (the account, a login, the expected account, the quota, when to probe it, its history's buckets; pure), claude.py (Claude Code's `auth`
 commands and the probe, the processes), quota.py (the readings: the runs', kept by Session, and the probe's, in

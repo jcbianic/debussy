@@ -20,8 +20,8 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
                             is expected; the probe when the pace follows the target, the reading is stale and a message waits, or when the
                             quota is closed with no end known and the reading is stale; the newest reading kept, one per slot of 5 minutes
 
-`expect`, `quota`, `probe`, `history` and `sample` are Claude Code's alone (ADR 0020 D9, D12): Mistral's quota and expected account are out
-of scope. The login under way lives in this object, in the process that started it (the gateway for the console, the command for a
+`expect` and `sample` are Claude Code's alone (ADR 0020 D9, D12): Mistral's expected account is out of scope. `quota`, `probe` and `history`
+take a `harness` (the main one's by default): Mistral Vibe's month is read from its billing, once per call (ADR 0020 D12, amended by card 286). The login under way lives in this object, in the process that started it (the gateway for the console, the command for a
 terminal), one per harness. Logging in and out, and choosing the expected account, are the Director's acts: refused to a session
 (ADR 0018: a guard against a mistake, not a boundary). Who Claude Code was seen logged in to is kept each time it is asked (`show`,
 `probe`, or the pass when it is due), in the brick's table. A secret (a code, a key) is held by the login and given to the provider:
