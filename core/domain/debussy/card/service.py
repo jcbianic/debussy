@@ -535,7 +535,14 @@ class Cards:
         ch.permitted(change, caller)
         self._own(key, caller)
         change = ch.checked(change)
-        rule = {"state": self._to_state, "type": self._to_type, "title": self._titled, "theme": self._themed, "archived": self._archived, "aside": self._aside}
+        rule = {
+            "state": self._to_state,
+            "type": self._to_type,
+            "title": self._titled,
+            "theme": self._themed,
+            "archived": self._archived,
+            "aside": self._aside,
+        }
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
             c = self._need(key)
