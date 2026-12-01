@@ -11,6 +11,25 @@ export type PlanIssue = Schemas["PlanIssue"];
 export type PlanIssues = Schemas["PlanIssues"];
 export type PlanArming = Schemas["PlanArming"];
 export type PlanProgress = NonNullable<PlanIntake["progress"]>;
+export type PlanFeatureView = Schemas["FeatureView"];
+export type PlanTile = PlanView["columns"][number]["tiles"][number];
+export type PlanRow = NonNullable<PlanView["rows"]>[number];
+
+/** What the form of a ranking says for the feature: none, one the plan has (its key), or a new one to make first. */
+export const PLAN_NEW_FEATURE = "__new";
+
+/** A tile's key: its feature's or its intake's, what a drag carries and a drop is addressed by. */
+export const planTileKey = (tile: PlanTile): string => tile.feature?.key ?? tile.intake?.key ?? "";
+
+/** The intakes among some tiles (the grid's tiles are features and intakes when it has no rows). */
+export const planIntakes = (tiles: readonly PlanTile[]): PlanIntake[] => tiles.flatMap((t) => (t.intake ? [t.intake] : []));
+
+/** The features the plan has, read from the tiles of a cut with no rows (every feature is one, in a column, and none is in the live one). */
+export const planFeatures = (view: Pick<PlanView, "columns"> | undefined): PlanFeatureView[] =>
+  (view?.columns ?? []).flatMap((c) => c.tiles).flatMap((t) => (t.feature ? [t.feature] : []));
+
+/** The page of a feature (`feature:3`): the one view the Director opens it by. */
+export const planFeaturePath = (key: string): string => `/plan/features/${planNumber(key)}`;
 
 /** The number an intake's key says (`intake:3`), what the routes of one intake are addressed by. */
 export const planNumber = (key: string): string => key.split(":")[1] ?? "";

@@ -2,16 +2,18 @@
 // intake is in which column, in which order) is the plan's and is shown as it comes. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import type { PlanView } from "./plan.ts";
+import { planTileKey, type PlanView } from "./plan.ts";
 
 const WORDS: Record<string, MessageKey> = { now: tk("plan.road.horizons.now"), next: tk("plan.road.horizons.next"), later: tk("plan.road.horizons.later"), live: tk("plan.road.horizons.live") };
 
 /** An horizon as the reader's language names it: the three the plan starts with from the catalogue, any other by its key, none as « Sans horizon ». */
 export const planHorizonWord = ({ label }: Tongue, key: string): string => (key === "" ? label(tk("plan.road.none")) : WORDS[key] ? label(WORDS[key]!) : key);
 
-/** The intake the dragged one follows once placed in `horizon`: the one it is dropped on, else the last of the column (never itself); empty: the first place. */
+/** What the dragged tile follows once placed in `horizon`: the tile it is dropped on when it is of its own kind (an intake follows intakes, a feature
+ * features: the plan keeps the two orders apart), else the last of its kind in the column, never itself; empty: the first place. */
 export function planAfter(columns: PlanView["columns"], horizon: string, dragged: string, over = ""): string {
-  if (over && over !== dragged) return over;
-  const keys = (columns.find((c) => c.key === horizon)?.tiles ?? []).map((t) => t.intake.key).filter((k) => k !== dragged);
+  const kind = dragged.split(":")[0];
+  if (over && over !== dragged && over.startsWith(`${kind}:`)) return over;
+  const keys = (columns.find((c) => c.key === horizon)?.tiles ?? []).map(planTileKey).filter((k) => k !== dragged && k.startsWith(`${kind}:`));
   return keys.at(-1) ?? "";
 }
