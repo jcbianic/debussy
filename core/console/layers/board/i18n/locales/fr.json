@@ -966,6 +966,8 @@
         "missing": "Le fichier est absent : le board garde sa dernière définition.",
         "since": "Définition active du {when}",
         "draft": "Brouillon non enregistré : la vue montre la définition active, pas le brouillon.",
+        "stale": "Le fichier a changé pendant votre édition : l'enregistrer écraserait ce changement.",
+        "resume": "Reprendre le fichier",
         "migration": "Le fichier dit encore [board] repository : à écrire en [[repositories]].",
         "formerNow": "forme ancienne, à écrire : {now}",
         "formerRemove": "forme ancienne, à retirer",

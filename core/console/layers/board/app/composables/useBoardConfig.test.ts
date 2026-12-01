@@ -41,6 +41,47 @@ test("an edited draft is kept when the file changes; reset takes the file back",
   await unmount();
 });
 
+test("a file that changes under an edited draft says so; resuming takes the file and asks the check again; an intact draft never says it", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", { workflow: null, places: {} });
+  const { result, unmount } = await open();
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.reread();
+  assert.equal(result.stale.value, false);   // not edited: it followed the file
+
+  result.draft.value = "my edit";
+  gateway.on("GET /api/boards/b1/file", file("v3"));
+  await result.reread();
+  assert.equal(result.draft.value, "my edit");
+  assert.equal(result.stale.value, true);
+
+  await tick(500);   // the typing's own check, settled
+  const asked = gateway.to("POST /api/boards/check").length;
+  result.resume();
+  assert.equal(result.draft.value, "v3");
+  assert.equal(result.stale.value, false);
+  assert.equal(result.dirty.value, false);
+  await tick(0);   // the watcher runs, the timer is set
+  await tick(500);
+  assert.deepEqual(gateway.to("POST /api/boards/check").at(-1)!.body, { text: "v3" });
+  assert.equal(gateway.to("POST /api/boards/check").length, asked + 1);
+  await unmount();
+});
+
+test("going back to the file or saving ends the notice", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  result.draft.value = "my edit";
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.reread();
+  assert.equal(result.stale.value, true);
+  result.reset();
+  assert.equal(result.stale.value, false);
+  await unmount();
+});
+
 test("a missing file leaves the active definition as the draft", async () => {
   gateway.on("GET /api/boards/b1", board("active"));
   gateway.on("GET /api/boards/b1/file", { status: "missing", text: "" });

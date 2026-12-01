@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The banner above both modes: how the board's file stands (reads, edited by hand, invalid, missing), since when its active definition holds, what is to be written anew (the
-// migration, the former forms), and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file). Presenter.
+// migration, the former forms), and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file), and, if the file changed under it, that saving would overwrite that change (the way to take the file back). Presenter.
 import type { BoardFamilyAlert, BoardHealth } from "../../utils/boardSettings";
 
 const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { families: number; set: number; default: number }; alerts?: BoardFamilyAlert[] }>();
-defineEmits<{ save: []; reset: []; goto: [family: string] }>();
+defineEmits<{ save: []; reset: []; resume: []; goto: [family: string] }>();
 const { t } = useI18n();
 const label = useLabel();
 const ALERT = { clone: tk("board.settings.alert.clone"), routine: tk("board.settings.alert.routine"), migration: tk("board.settings.alert.migration"), former: tk("board.settings.alert.former") } as const;
@@ -40,6 +40,10 @@ const statusText = computed(() => {
         <span>{{ t("board.settings.health.draft") }}</span>
         <UButton size="xs" :label="t('board.definition.save')" icon="i-lucide-save" :loading="busy" data-test="board-health-save" @click="$emit('save')" />
         <UButton size="xs" color="neutral" variant="ghost" :label="t('board.definition.reset')" data-test="board-health-reset" @click="$emit('reset')" />
+      </div>
+      <div v-if="health.stale" class="board-health__draft" role="alert" data-test="board-health-stale">
+        <span>{{ t("board.settings.health.stale") }}</span>
+        <UButton size="xs" color="neutral" variant="outline" :label="t('board.settings.health.resume')" icon="i-lucide-file-down" data-test="board-health-resume" @click="$emit('resume')" />
       </div>
       <div v-if="health.migration" data-test="board-health-migration">
         <p>{{ t("board.settings.health.migration") }}</p>

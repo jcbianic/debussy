@@ -211,8 +211,9 @@ export function boardFileText(f: BoardFile, { t }: Tongue): string {
 export const boardDraft = (definition: string, f: BoardFile): string => (f.status === "missing" ? definition : f.text);
 
 /** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
- * read follows the new text, a draft being edited is kept. */
-export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
+ * read follows the new text; a draft being edited is kept, and `stale` says the file moved under it (unless it now reads as the draft does). */
+export const boardNextDraft = (draft: string, before: string | null, now: string): { draft: string; stale: boolean } =>
+  before === null || draft === before ? { draft: now, stale: false } : { draft, stale: draft !== now };
 
 /** A preset of pace the board's file declares (ADR 0053): its id and its label. */
 export type BoardPreset = Schemas["PresetView"];
