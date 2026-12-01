@@ -2,7 +2,7 @@
 // « À toi »: what waits for the Director, at the head of the card's column, in the order of priority (`cardForYou`), numbered. An entry opens its view when clicked and stays in its place,
 // ticked and said « ouverte », « lue », « répondu » or « tranché » in the line its why was in (so its height never changes); it leaves the list only at « Ranger les traitées »,
 // or at the next load of the card.
-import type { CardForYouEntry } from "../../utils/cardCourse";
+import type { CardForYouEntry } from "../../utils/cardForYou";
 
 const props = defineProps<{ items: readonly CardForYouEntry[]; active: string }>();
 const emit = defineEmits<{ open: [tab: string]; tidy: [] }>();

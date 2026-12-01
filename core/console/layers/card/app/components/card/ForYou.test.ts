@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardForYouEntry } from "../../utils/cardCourse.ts";
+import type { CardForYouEntry } from "../../utils/cardForYou.ts";
 import ForYou from "./ForYou.vue";
 
 const item = (key: string, kind: CardForYouEntry["kind"], tab: string, more: Partial<CardForYouEntry> = {}): CardForYouEntry => ({ key, kind, tab, label: `L ${key}`, sub: `S ${key}`, done: false, ...more });
