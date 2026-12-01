@@ -22,3 +22,18 @@ export function deliveredTiles(view: BoardDelivered, { t }: Tongue): DeliveredTi
     cards: view.cards.filter((c) => c.theme === theme),
   }));
 }
+
+/** The two drawings of the same delivered: the network (the main one, wide screens) or the islands (the phone's). It lives in the URL (`?shape=`). */
+export type DeliveredShape = "network" | "islands";
+/** Under this width (px) the islands are the default shape. */
+export const DELIVERED_NARROW = 760;
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+/** The shape the URL asks for; without a valid one, the network, or the islands on a narrow screen. */
+export function deliveredShape(query: RouteQuery, narrow: boolean): DeliveredShape {
+  const v = Array.isArray(query.shape) ? query.shape[0] : query.shape;
+  return v === "network" || v === "islands" ? v : narrow ? "islands" : "network";
+}
+
+/** What goes into the URL for a shape: nothing when it is the one the screen gives anyway, so that the address stays plain. */
+export const deliveredShapeQuery = (shape: DeliveredShape, narrow: boolean): Record<string, string> => (shape === (narrow ? "islands" : "network") ? {} : { shape });

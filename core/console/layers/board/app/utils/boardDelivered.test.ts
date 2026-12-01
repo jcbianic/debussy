@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveredTiles, type BoardDelivered } from "./boardDelivered.ts";
+import { deliveredShape, deliveredShapeQuery, deliveredTiles, type BoardDelivered } from "./boardDelivered.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -28,4 +28,20 @@ test("the eight tints of the skin go to the named themes in order, then the neut
 
 test("a board that delivered nothing has no tile", () => {
   assert.deepEqual(deliveredTiles(view([]), FR_TONGUE), []);
+});
+
+test("`?shape=` is read: the network by default on a wide screen, the islands on a narrow one, an odd value is the default", () => {
+  assert.equal(deliveredShape({}, false), "network");
+  assert.equal(deliveredShape({}, true), "islands");
+  assert.equal(deliveredShape({ shape: "islands" }, false), "islands");
+  assert.equal(deliveredShape({ shape: "network" }, true), "network");
+  assert.equal(deliveredShape({ shape: ["islands"] }, false), "islands");
+  assert.equal(deliveredShape({ shape: "cube" }, false), "network");
+});
+
+test("the shape is written only when it is not the one the screen would give", () => {
+  assert.deepEqual(deliveredShapeQuery("network", false), {});
+  assert.deepEqual(deliveredShapeQuery("islands", false), { shape: "islands" });
+  assert.deepEqual(deliveredShapeQuery("islands", true), {});
+  assert.deepEqual(deliveredShapeQuery("network", true), { shape: "network" });
 });
