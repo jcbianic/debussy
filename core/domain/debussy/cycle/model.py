@@ -253,27 +253,6 @@ class State:
     )
 
 
-@dataclass(frozen=True)
-class Gap:
-    """A figure read against its target (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it is read in (`stay` alone),
-    its `value` and its `target`, in dollars for a cost and in seconds for the others."""
-
-    measure: str
-    state: str
-    value: float
-    target: float
-
-    @property
-    def over(self) -> bool:
-        """Whether the figure is above its target: a target is indicative, and one met exactly is met."""
-        return self.value > self.target
-
-    @property
-    def delta(self) -> float:
-        """What the figure is above its target; negative under it."""
-        return self.value - self.target
-
-
 type Side = Literal["high", "low", "both"]
 SIDES: tuple[Side, ...] = get_args(Side.__value__)  # the sides a tracked figure may be watched on
 
@@ -331,6 +310,39 @@ class Reading:
     def out(self) -> bool:
         """Whether a bound is crossed on a side the board watches: false without a range, and beyond a bound nobody watches."""
         return (self.delta > 0 and self.side != "low") or (self.delta < 0 and self.side != "high")
+
+    @property
+    def status(self) -> Literal["out", "within", "unranged"]:
+        """The reading in one word, so that no reader deduces it from the bounds: `out`, `within` its range, or `unranged` (no bound yet)."""
+        return "out" if self.out else "within" if self.low is not None or self.high is not None else "unranged"
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A cost, a lead or a stay read against the target the board fixes it (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it
+    is read in (`stay` alone), its `value` and its `target`, in dollars for a cost and in seconds for the others. It is a `Reading` with
+    a high bound and no low one (`reading`, the one place that judges it): its `out`, `delta`, `status`, `side`, `source`, bounds and `n` are
+    what they are for any figure; `over` is its `out`. Indicative: nothing is refused or moved for it."""
+
+    measure: str
+    state: str
+    value: float
+    target: float
+
+    @property
+    def reading(self) -> Reading:
+        """The figure against its target: watched above (a target is a ceiling), no learned range behind it (`n` 0)."""
+        return Reading(self.value, None, self.target, 0, "high", "target")
+
+    @property
+    def over(self) -> bool:
+        """Whether the figure is above its target: a target is indicative, and one met exactly is met."""
+        return self.reading.out
+
+    @property
+    def delta(self) -> float:
+        """What the figure is above its target; 0 inside it."""
+        return self.reading.delta
 
 
 @dataclass(frozen=True)

@@ -942,11 +942,40 @@ class GapView(View):
     value: float
     target: float
     over: bool
-    delta: float
+    delta: float  # the signed gap to the bound crossed: 0 inside the target (the same for every figure read against a range)
+    # The whole contract of a figure read against its range, as a `MeasureRow` gives it (card 263), decided once by Cycle (`Gap.reading`): the
+    # `kind` of its bounds (`target`, a ceiling the board fixed; `usual` is for a learned range), `status` (`out`, `within`, `unranged`), its
+    # `low` and `high` bounds (None: none), the `n` values behind a learned range (0 for a target), the `side` that worries, `out`, and the
+    # `source`, the same word as `kind`.
+    kind: Literal["usual", "target"] = "target"
+    status: Literal["out", "within", "unranged"] = "within"
+    low: float | None = None
+    high: float | None = None
+    n: int = 0
+    side: Literal["high", "low", "both"] = "high"
+    out: bool = False
+    source: Literal["usual", "target"] = "target"
 
     @classmethod
     def of(cls, g: Gap, label: str = "") -> GapView:
-        return cls(measure=g.measure, state=g.state, state_label=label, value=g.value, target=g.target, over=g.over, delta=g.delta)  # type: ignore[arg-type]
+        r = g.reading
+        return cls(
+            measure=g.measure,  # type: ignore[arg-type]
+            state=g.state,
+            state_label=label,
+            value=g.value,
+            target=g.target,
+            over=g.over,
+            delta=g.delta,
+            kind=r.source,
+            status=r.status,
+            low=r.low,
+            high=r.high,
+            n=r.n,
+            side=r.side,
+            out=r.out,
+            source=r.source,
+        )
 
 
 class RangeSignal(View):

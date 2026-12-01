@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import RailTargets from "./RailTargets.vue";
 
-const gap = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, ...g });
+const gap = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, kind: "target", status: "out", low: null, high: 2, n: 0, side: "high", out: true, source: "target", ...g });
 const lines = (items: Element[]) => items.map((li) => [li.querySelector("b")!.textContent, li.querySelector("[data-test=rail-target-gap]")!.textContent, li.querySelector("[data-test=rail-target-figures]")!.textContent]);
 
 test("a row per target that applies, on two lines: its label and signed gap above, its value / target below; the one over is marked", async () => {

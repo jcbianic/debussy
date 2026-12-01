@@ -190,7 +190,7 @@ test("no demand from the rail for a card off a board, an archived one, or a type
   assert.equal(find("[data-test=card-demand-submit]"), null);
 });
 
-const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, ...g });
+const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, kind: "target", status: "out", low: null, high: 2, n: 0, side: "high", out: true, source: "target", ...g });
 const folds = (findAll: (s: string) => Element[]) => findAll(".fold").map((f) => ({ title: f.querySelector(".fold__title")!.textContent, open: f.getAttribute("data-open"), count: f.querySelector(".fold__head b")?.textContent }));
 
 test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with no count of its own", async () => {

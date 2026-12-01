@@ -39,7 +39,7 @@ def test_the_cycles_of_a_board_carry_its_targets():
     cycle = Cycle("a", (State("a", "A"),), "")
     assert Cycles.of(cycle).cards.targets == Targets()
     assert Cycles.of(cycle, targets=TARGETS).cards.targets == TARGETS
-    assert c.Gap("cost", "", 1.0, 2.0).delta == -1.0
+    assert c.Gap("cost", "", 1.0, 2.0).delta == 0  # inside its target: no gap, as for any reading
 
 
 def test_usual_alone_is_no_target():
@@ -140,3 +140,20 @@ def test_a_fixed_target_wins_over_the_range_and_says_so():
 def test_the_gap_to_a_bound_carries_no_float_noise():
     r = Targets(usual=(Usual("coverage", "high", high=80.0),)).read("coverage", 85.3, None)
     assert r is not None and r.delta == 5.3  # 85.3 - 80.0 is 5.299999999999997 in floats
+
+
+def test_a_gap_is_a_reading_against_its_fixed_target_with_the_whole_contract():
+    over, under, met = c.Gap("cost", "", 3.2, 2.0), c.Gap("lead", "", 600, 900), c.Gap("stay", "build", 900, 900)
+    for g in (over, under, met):
+        r = g.reading
+        assert (r.low, r.high, r.n, r.side, r.source) == (None, g.target, 0, "high", "target")
+    assert (over.reading.out, over.over, over.reading.status, over.delta) == (True, True, "out", 1.2)
+    assert (under.reading.out, under.reading.status, under.delta) == (False, "within", 0)
+    assert (met.reading.out, met.reading.status, met.delta) == (False, "within", 0)  # a target met exactly is met
+
+
+def test_a_reading_says_its_status_in_one_word():
+    unranged = Targets(usual=(Usual("lines", "high"),)).read("lines", 5.0, UsualRange(None, None, 3))
+    inside = READS.read("lines", 100.0, BAND)
+    outside = READS.read("lines", 2792.0, BAND)
+    assert [r.status for r in (unranged, inside, outside) if r] == ["unranged", "within", "out"]

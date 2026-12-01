@@ -80,7 +80,7 @@ def test_a_card_under_its_targets_says_so(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=1.0)
     got = gaps(world, n, at(10, 5))
-    assert [(g.value, g.over, g.delta) for g in got.values()][:2] == [(1.0, False, -1.0), (300, False, -3300)]
+    assert [(g.value, g.over, g.delta) for g in got.values()][:2] == [(1.0, False, 0), (300, False, 0)]
     assert ("stay", "build") not in got  # it is not in `build`: no stay to read
 
 
@@ -225,3 +225,16 @@ def test_a_usual_range_changes_no_gap_and_leaves_the_pass_silent(world):
     }
     world.define("gaps", BOARD + '[targets.usual]\nlines = { side = "high" }\n')
     assert gaps(world, n, at(11, 30)) == {}  # alone, a tracked figure asks nothing of the card nor of the pass
+
+
+def test_a_gap_of_a_card_carries_the_whole_contract_of_a_figure_read_against_its_range(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=3.0)
+    world.at = at(10, 10)
+    world.cards.set(str(n), Change.to_state("build"))
+    got = gaps(world, n, at(11, 30))
+    for g in got.values():
+        assert (g.kind, g.source, g.low, g.n, g.side, g.status, g.out) == ("target", "target", None, 0, "high", "out", True)
+        assert (g.high, g.delta) == (g.target, g.value - g.target)
+    calm = gaps(world, born(world, at(12), cost=1.0), at(12, 5))
+    assert [(g.status, g.out, g.delta) for g in calm.values()][:2] == [("within", False, 0), ("within", False, 0)]
