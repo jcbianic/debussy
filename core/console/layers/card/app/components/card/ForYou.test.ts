@@ -10,7 +10,7 @@ const text = (el: Element) => [...el.children].map((c) => c.textContent!.trim())
 
 test("« À toi » lists its entries, numbered, each with what it is and why it waits; the head counts them", async () => {
   const { find, findAll } = await mount(ForYou, { items: LIST, active: "demo" });
-  assert.deepEqual(findAll("[data-test=card-foryou-item]").map(text), ["1 L decision:v S decision:v", "2 L questions:q S questions:q", "3 L piece:pr S piece:pr"]);
+  assert.deepEqual(findAll("[data-test=card-foryou-item]").map(text), ["1 L decision:v S decision:v", "2 L answer:q S answer:q", "3 L piece:pr S piece:pr"]);
   assert.equal(text(find("[data-test=card-foryou-head]")!), "3", "the head: its title, then the count");
   assert.match(find("[data-test=card-foryou-head]")!.textContent!, /À toi/);
   assert.equal(find("[data-test=card-foryou-tidy]"), null, "nothing to tidy");
