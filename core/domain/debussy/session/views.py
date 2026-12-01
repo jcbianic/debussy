@@ -401,7 +401,7 @@ class SessionView(View):
     cwd: str = ""
     model: str = ""
     effort: Effort = ""
-    harness: str = "claude"  # the CLI of agent it runs on (`claude`, `vibe`), fixed at its birth
+    harness: str = ""  # the CLI of agent it runs on (`Sessions.harnesses`), fixed at its birth
     runner: str = ""  # the runner it works at (ADR 0106), fixed at its birth: `''` is the Hub's
     cost_usd: float = 0.0
     runs: int = 0
@@ -699,12 +699,17 @@ class Ended(View):
 
 
 class HarnessView(View):
-    """A harness an agent may run on (`model.HARNESSES`) and the model its sessions get when nothing names one: the instance's for Claude Code,
-    none for another CLI (the default is a Claude alias: it is never given to Vibe). `why`: the one line that says why it cannot launch
-    (the runner's `ready`), "" when it can."""
+    """A harness a session may run on, as its adapter says it (`runner.Traits`). `name`: what a person calls its CLI; `default`: the one of
+    a session that names none. `models`: its models and efforts are those Debussy names; `model`: what its sessions get when nothing names
+    one (the instance's when `models`, else ""). `unheld`: what an agent may declare that it does not hold (`pattern`, `connector`,
+    `relief`). `why`: the one line that says why it cannot launch (the runner's `ready`), "" when it can."""
 
     harness: str
+    name: str = ""
+    default: bool = False
+    models: bool = True
     model: str = ""
+    unheld: list[str] = []
     why: str = ""
 
 

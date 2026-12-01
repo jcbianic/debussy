@@ -135,6 +135,10 @@ says why for each entry, and only shrinks.
   `test_session_and_agent_name_no_brick_above_them`, `lint-imports`, `test_a_brick_names_no_command_of_a_brick_above_it`,
   `test_a_brick_names_no_option_that_only_a_brick_above_it_takes` (`NAMED_ABOVE`),
   `test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves`.
+- **A harness is an adapter, named by it alone** (ADR 0090, D2). A harness is one adapter of the runner's port (`session/<harness>.py`) and,
+  if it has an account, one of the account's (`account/<harness>.py`), given to their `wire`. Each says what it is (`Traits`, `About`); a
+  rule asks that (`Sessions.harnesses`), never a harness's name. `test_a_harness_is_named_by_its_adapters_alone` (`HARNESS_NAMED`); in the
+  console, the review.
 - **What stands below the bricks names none.** Artefact, Journal, Chantier and Host know their owner as an opaque key, in their code
   and in their own tests. `test_what_stands_below_the_bricks_names_none` (`APART`).
 - **A rule is written once.** Two functions with the same body are one rule in two places: what two bricks both need lives below both

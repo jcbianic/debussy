@@ -1,6 +1,6 @@
 """account: the Account brick in the CLI, the account of the CLI of agent Debussy's sessions run under (`debussy.account`): Claude Code
 keeps its account, these verbs ask it; Mistral Vibe's is a key kept in the instance's folder; Debussy keeps the quota's history. The
-verbs of the account take `--harness claude|vibe` (default claude).
+verbs of the account take `--harness` (claude, vibe; default: the instance's main account, the first the brick is wired on).
 
 debussy account show [--json]   logged in or not, how, who, on which plan; 1 when Claude Code does not answer. Mistral Vibe: a key or
                                 not, its last four characters, its plan when Vibe has cached it; who is not said
@@ -43,19 +43,24 @@ app = typer.Typer(help="The Claude Code account the sessions run under: see it, 
 
 KEY_PLANS = {"chat": "subscription", "api": "API"}  # Vibe's `plan_type`, in words; an unknown one is said as Vibe wrote it
 
-Harness = Annotated[str, typer.Option("--harness", help="Whose account: claude (Claude Code) or vibe (Mistral Vibe).")]
+Harness = Annotated[
+    str,
+    typer.Option(
+        "--harness", help="Whose account, by its harness: claude (Claude Code), vibe (Mistral Vibe). Default: the instance's main one."
+    ),
+]
 
 
 @app.command()
 @guarded
-def show(as_json: Json = False, harness: Harness = "claude") -> None:
+def show(as_json: Json = False, harness: Harness = "") -> None:
     """The account: logged in or not, how, who, on which plan (Mistral Vibe: a key or not, its last four characters)."""
     output(wiring.debussy().account.show(harness), as_json, said)
 
 
 @app.command()
 @guarded
-def check(as_json: Json = False, harness: Harness = "claude") -> None:
+def check(as_json: Json = False, harness: Harness = "") -> None:
     """Try the account with the smallest run of its CLI: it keeps nothing. 1 when it does not answer."""
     checked = wiring.debussy().account.check(harness)
     output(checked, as_json, checked_said)
@@ -66,7 +71,7 @@ def check(as_json: Json = False, harness: Harness = "claude") -> None:
 @app.command()
 @guarded
 def login(
-    harness: Harness = "claude",
+    harness: Harness = "",
     key: Annotated[
         bool, typer.Option("--key", help="Mistral Vibe: paste a key made on the console instead of signing in with Vibe.")
     ] = False,
@@ -77,11 +82,12 @@ def login(
         raise invalid(
             "NO_TERMINAL", "se connecter demande une personne : lancez-le sur un terminal, ou depuis la page Compte de la console"
         )
-    if key and harness != "vibe":
-        raise invalid("KEY", "--key est celui de Mistral Vibe : --harness vibe")
     d = wiring.debussy()
     caller = caller_of(d)
-    if harness == "vibe" and not key:
+    account = d.account.show(harness)
+    if key and not isinstance(account, KeyAccount):
+        raise invalid("KEY", "--key est pour un compte qui se connecte par une clé : --harness vibe")
+    if account.setup and not key:
         typer.echo(said(d.account.setup(caller, harness)))
         return
     started = d.account.login(caller, harness)
@@ -96,12 +102,15 @@ def login(
 
 @app.command()
 @guarded
-def logout(harness: Harness = "claude") -> None:
+def logout(harness: Harness = "") -> None:
     """Log out (refused while a session of that harness runs; Mistral Vibe: the key is taken out of the instance's folder)."""
     d = wiring.debussy()
-    typer.echo(said(d.account.logout(caller_of(d), harness)))
-    if harness == "vibe":
-        typer.echo("The key is removed from this instance's folder; it is not revoked at Mistral: revoke it on the console if it must die.")
+    account = d.account.logout(caller_of(d), harness)
+    typer.echo(said(account))
+    if isinstance(account, KeyAccount):
+        typer.echo(
+            "The key is removed from this instance's folder; it is not revoked at its provider: revoke it on its console if it must die."
+        )
 
 
 @app.command()

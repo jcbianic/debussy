@@ -15,6 +15,7 @@ def test_the_account_and_nothing_of_claude_s_secrets(client):
         "plan": "max",
         "expires_at": "",
         "login": None,
+        "setup": False,
     }
 
 

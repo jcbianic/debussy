@@ -67,23 +67,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/account", tags=["account"])
 
     @r.get("", response_model=Account | KeyAccount)
-    def show(harness: str = "claude") -> Account:
+    def show(harness: str = "") -> Account:
         return bricks().account.show(harness)
 
     @r.post("/check", response_model=AccountCheck)
-    def check(harness: str = "claude") -> AccountCheck:
+    def check(harness: str = "") -> AccountCheck:
         return bricks().account.check(harness)
 
     @r.post("/login", response_model=Login)
-    def login(who: Who, harness: str = "claude") -> Login:
+    def login(who: Who, harness: str = "") -> Login:
         return bricks().account.login(harness=harness, caller=who)
 
     @r.post("/login/code", response_model=Account | KeyAccount)
-    def code(body: Code, who: Who, harness: str = "claude") -> Account:
+    def code(body: Code, who: Who, harness: str = "") -> Account:
         return bricks().account.code(body.code, harness=harness, caller=who)
 
     @r.post("/logout", response_model=Account | KeyAccount)
-    def logout(who: Who, harness: str = "claude") -> Account:
+    def logout(who: Who, harness: str = "") -> Account:
         return bricks().account.logout(harness=harness, caller=who)
 
     @r.put("/expected", response_model=Account)

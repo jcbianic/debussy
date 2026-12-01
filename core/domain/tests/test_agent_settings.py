@@ -174,6 +174,18 @@ def test_a_harness_the_grammar_does_not_know_is_invalid_and_the_file_unchanged(w
     assert full.read_text() == BOTH
 
 
+def test_a_file_that_names_a_harness_session_does_not_run_does_not_read_and_says_which_it_runs(world, lead):
+    lead.write_text('harness = "gpt"\n')
+    (shown,) = [a for a in world.assignments.agents().agents if a.id == "lead"]
+    assert "lead.toml.harness : parmi claude, vibe, pas 'gpt'" in shown.error and shown.declared_by == []
+
+
+def test_an_agent_whose_file_names_no_harness_is_shown_on_session_s_default_one(world, lead):
+    (shown,) = [a for a in world.assignments.agents().agents if a.id == "lead"]
+    assert shown.harness == "claude"
+    assert world.assignments.agent("lead").connectors.harness == "claude"
+
+
 def test_the_page_says_why_vibe_cannot_be_chosen_and_what_a_switch_drops(world, full):
     world.agent.unready("vibe", WHY)
     shown = {h.harness: h for h in world.assignments.agent("lead").harnesses}

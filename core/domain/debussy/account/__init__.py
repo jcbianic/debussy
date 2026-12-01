@@ -27,7 +27,9 @@ Code reports it in the stream of every run (ADR 0020).
 DEBUSSY_CLAUDE   the `claude` executable, the one the sessions run (default: claude)
 DEBUSSY_CLAUDE_DIR   the instance's Claude Code folder, whose login this brick shows and changes (`Settings.claude_dir`)
 
-`vibe.py`: the Mistral Vibe account, behind the port (provider.py).
+`provider.py`: the port, one adapter per harness that has an account (`claude.py`, `vibe.py`), each saying what its account is (`About`);
+the service asks that, never a harness's name, and the first provider `wire` gives is the instance's main account (the one expected, whose
+quota is read). A verb that names no harness is the main one's.
 """
 
 from __future__ import annotations
@@ -64,7 +66,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     in the runtime's `probe/` folder."""
     claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir))
     vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir)
-    providers: dict[str, Provider] = {"claude": claude, "vibe": vibe}
+    providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
     return Accounts(ledger, providers, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
 
 

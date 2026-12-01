@@ -13,6 +13,9 @@ Claude Code answers it with its `auth` commands (`claude.py`), Mistral Vibe with
     setup.setup()            (the protocol `Setup`, apart: only a CLI that has a sign-in screen of its own) the CLI's own sign-in run in
                              the caller's terminal, waited for: Answer (its exit code). The port above does not change.
 
+    provider.about           About: what its account is, which the brick's rules ask instead of its name: the harness whose CLI's account it
+                             is, the code of its NOT_FOUND, the line that says nobody is logged in, the key its login is, if it is one
+
 A provider that cannot start its CLI or sees it not end in time raises NOT_FOUND (its code: CLAUDE, VIBE): the CLI is not there. A secret
 (a code, a key) is never in what a provider says: not in `Status`, `Answer`, `Probe`, nor in an error."""
 
@@ -21,6 +24,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
+
+
+@dataclass(frozen=True)
+class About:
+    """What the account of a harness's CLI is, said once by its provider. `harness`: the harness (the key `Sessions.harnesses` gives it);
+    `code`: the code of the NOT_FOUND its CLI's absence raises; `logged_out`: the line that says no account is there; `key`: the name of
+    the key its login is, kept in the instance's folder and shown by its last characters (`KeyAccount`); "" for an identity its CLI
+    keeps."""
+
+    harness: str
+    code: str
+    logged_out: str
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -72,6 +88,8 @@ class Prompt(Protocol):
 
 @runtime_checkable
 class Provider(Protocol):
+    about: About
+
     def status(self) -> Status: ...
     def login(self) -> Prompt: ...
     def logout(self) -> Answer: ...

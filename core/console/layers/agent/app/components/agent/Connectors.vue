@@ -16,7 +16,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
 const rowAttrs = (l: ConnectorLine) => ({ "data-test": "agent-mcp", ...(l.state === "unread" ? { "data-dim": "" } : {}), ...(l.state === "undeclared" ? { class: "mcp-leak" } : {}) });
 const tally = computed(() => connectorTally(props.connectors, tongue.value));
 const none = computed(() => props.connectors.declared != null && !props.connectors.declared.length);
-const vibe = computed(() => props.connectors.harness !== "claude");
+const unread = computed(() => props.connectors.unread);
 const line = computed(() => mcpLine(props.connectors.suggested));
 </script>
 
@@ -32,7 +32,7 @@ const line = computed(() => mcpLine(props.connectors.suggested));
         <li v-for="x in tally" :key="x.state" class="pill" :data-tone="x.tone" :aria-label="`${x.n} ${x.label}`"><UIcon :name="x.icon" class="icon-s" aria-hidden="true" /><b>{{ x.n }}</b> <span>{{ x.label }}</span></li>
       </ul>
       <div class="mcp-lead" data-test="agent-mcp-lead">
-        <BaseNotice v-if="vibe" tone="info" icon="i-lucide-info">{{ t("agent.connector.vibe") }}</BaseNotice>
+        <BaseNotice v-if="unread" tone="info" icon="i-lucide-info">{{ t("agent.connector.vibe") }}</BaseNotice>
         <template v-else-if="connectors.declared == null">
           <BaseNotice tone="warn" icon="i-lucide-plug"><i18n-t keypath="agent.connector.noKey" tag="span"><template #seen><b>{{ connectors.seen }}</b></template><template #called><b>{{ connectors.suggested.length }}</b></template></i18n-t></BaseNotice>
           <div v-if="connectors.suggested.length" class="mcp-cmd">

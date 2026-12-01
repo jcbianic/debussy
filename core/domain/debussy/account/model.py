@@ -6,13 +6,12 @@ which plan (its subscription). The organization's id, Claude Code's folders and 
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 from debussy.kernel import clock
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid
 from debussy.kernel.period import BUCKET_S, SPAN_S, Period, slot
 from debussy.kernel.views import View
 
@@ -67,13 +66,14 @@ class Account(View):
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
     login: Login | None = None  # a login under way, waiting for its code
     expected: Expected = Expected()  # the account the instance expects, against this one
+    setup: bool = False  # its CLI has a sign-in screen of its own, run in a terminal (`Accounts.setup`)
 
 
 class KeyAccount(Account):
     """The account of a harness whose login is a key (Mistral Vibe's, ADR 0020 D12): what its CLI does not say stays "" (`email`,
     `organization`, `expires_at`; `plan` is the type Vibe cached for the key, `chat`, `api` or "": ADR 0020 D12 amended). Claude Code's account keeps its shape."""
 
-    harness: str = "vibe"
+    harness: str = ""
     hint: str = ""  # the last four characters of the key (never more; "" for a key too short to be hinted at)
     source: str = ""  # where the key is read from (`.env`)
 
@@ -86,30 +86,6 @@ class AccountCheck(View):
     ok: bool
     why: str = ""
     at: str
-
-
-def parse(code: int, out: str) -> Account:
-    """The account from what `claude auth status --json` printed and its exit code. A JSON object with `loggedIn` is an answer, whatever
-    the code (logged out, Claude Code exits 1); anything else is NOT_FOUND, without what it printed."""
-    try:
-        d: Any = json.loads(out)
-    except ValueError:
-        d = None
-    if not isinstance(d, dict) or "loggedIn" not in d:
-        raise not_found("CLAUDE", f"claude auth status ne dit pas qui est connecté (code {code}) : Claude Code est-il installé ?")
-    return Account(
-        logged_in=d["loggedIn"] is True,
-        method=text(d.get("authMethod"), 40),
-        provider=text(d.get("apiProvider"), 40),
-        email=text(d.get("email"), 200),
-        organization=text(d.get("orgName"), 200),
-        plan=text(d.get("subscriptionType"), 40),
-        expires_at=text(d.get("loginExpiresAt"), 40),
-    )
-
-
-def text(v: object, most: int) -> str:
-    return v.strip()[:most] if isinstance(v, str) else ""
 
 
 # ------------------------------------------------------------------------------------------------------------------------- quota

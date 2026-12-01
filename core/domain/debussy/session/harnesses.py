@@ -1,20 +1,22 @@
 """harnesses: the router of the runners, one adapter per harness (ADR 0090, D2).
 
 `Harnesses` is itself an `AgentRunner`, so `Sessions` knows nothing of it: a run goes to the adapter of its session's harness, by the
-`Launch` for `launch` and `send`, by the `Ref` for `observe` and `kill`. A harness with no adapter wired fails the launch naming it
-(a `LaunchError`); a run of one is read as gone and has nothing to kill."""
+`Launch` for `launch` and `send`, by the `Ref` for `observe` and `kill`. It is given the adapters and reads from each the harnesses it
+runs (`traits`): no name is written here, and the first adapter's is the harness of a session that names none. A harness with no
+adapter wired fails the launch naming it (a `LaunchError`); a run of one is read as gone and has nothing to kill."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Sequence
 from dataclasses import replace
 
-from debussy.session.runner import AgentRunner, Events, Launch, LaunchError, Ref
+from debussy.session.runner import AgentRunner, Events, Launch, LaunchError, Ref, Traits
 
 
 class Harnesses:
-    def __init__(self, runners: Mapping[str, AgentRunner]):
-        self._runners = dict(runners)
+    def __init__(self, runners: Sequence[AgentRunner]):
+        self._traits = tuple(t for r in runners for t in r.traits())
+        self._runners = {t.harness: r for r in runners for t in r.traits()}
 
     def launch(self, launch: Launch) -> Ref:
         self._here(launch)
@@ -44,6 +46,9 @@ class Harnesses:
             raise LaunchError(
                 f"l'atelier {launch.runner!r} n'est pas encore joignable : un run d'atelier ne se lance pas sur cette machine"
             )
+
+    def traits(self) -> Sequence[Traits]:
+        return self._traits
 
     def _of(self, harness: str) -> AgentRunner:
         try:

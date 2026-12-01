@@ -7,6 +7,7 @@ its `tool_result`, `edit` an Edit call, `init` the system event, `usage` an assi
 (`stream.parse_stream`), so the two adapters say the same of the same run. `vanish` makes the process disappear with no exit code
 (a lost run); `transcript` says where Claude Code kept the session's transcript, which `observe` gives once the run has ended.
 `kill` is recorded in `stopped`. `refuse`, when set, makes the next launches and sends raise LaunchError.
+It plays the harnesses of the real adapters (their `TRAITS`), or those a test makes up (`known`): a harness the brick never heard of.
 
 `spend` and `usage` write a `result` event too (the last one wins), so a run's cost and context window show before it ends.
 
@@ -18,12 +19,14 @@ a new account would."""
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from debussy.kernel.clock import instant
+from debussy.session import claude, vibe
 from debussy.session.places import PlaceKey
-from debussy.session.runner import Events, Launch, LaunchError, Ref
+from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits
 from debussy.session.stream import parse_stream
 from debussy.session.views import RateWindowView
 
@@ -46,8 +49,9 @@ class _Script:
 
 
 class FakeAgent:
-    def __init__(self, first_pid: int = 4000):
+    def __init__(self, first_pid: int = 4000, known: Sequence[Traits] | None = None):
         self._pid = first_pid
+        self._known = tuple(known) if known is not None else (claude.TRAITS, vibe.TRAITS)  # it plays every harness the real adapters run
         self._runs: dict[str, _Script] = {}
         self.launches: list[tuple[Launch, str | None]] = []  # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
@@ -79,6 +83,9 @@ class FakeAgent:
 
     def ready(self, harness: str) -> str:
         return self._unready.get(harness, "")
+
+    def traits(self) -> Sequence[Traits]:
+        return self._known
 
     def unready(self, harness: str, why: str) -> None:
         """From now on `harness` cannot launch, for this reason."""
@@ -214,4 +221,4 @@ class FakeAgent:
         self._runs[launch.run] = _Script(
             session=launch.session, token=launch.token, base_total=self._total.get(launch.session, 0.0), base_served=served
         )
-        return Ref(launch.run, self._pid, launch.session)
+        return Ref(launch.run, self._pid, launch.session, harness=launch.harness)

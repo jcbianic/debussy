@@ -30,7 +30,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
-from debussy.account.provider import Answer, Probe, Status
+from debussy.account.provider import About, Answer, Probe, Status
 from debussy.kernel import dotenv
 from debussy.kernel.errors import invalid, not_found
 
@@ -47,6 +47,8 @@ PROBE = ("-p", "ping", "--max-turns", "1", "--max-tokens", "20", "--enabled-tool
 
 
 class Vibe:
+    about = About("vibe", "VIBE", "aucune clé Mistral n'est enregistrée pour cette instance", key=VAR)
+
     def __init__(self, vibe: str, folder: Path, *, timeout: float = TIMEOUT):
         self._vibe, self._dir, self._timeout = vibe, folder, timeout
 

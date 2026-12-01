@@ -259,32 +259,24 @@ def rate_limits_json(windows: Sequence[RateWindow]) -> str:
     return json.dumps([w.__dict__ for w in windows], separators=(",", ":")) if windows else ""
 
 
-HARNESSES = ("claude", "vibe")  # the CLIs of agent a session may run on (ADR 0090, D1): Claude Code, Mistral Vibe
+def checked_harness(harness: str, known: Sequence[str]) -> str:
+    """The harness a start names among those the runner runs (`known`; empty: the first, ADR 0090, D5), or INVALID `HARNESS` for one
+    that is not known."""
+    if harness and harness not in known:
+        raise invalid("HARNESS", f"harnais inconnu {harness!r} : {' | '.join(known)}")
+    return harness or known[0]
 
 
-def checked_harness(harness: str) -> str:
-    """The harness a start names (empty: Claude Code), or INVALID `HARNESS` for one that is not known."""
-    if harness and harness not in HARNESSES:
-        raise invalid("HARNESS", f"harnais inconnu {harness!r} : {' | '.join(HARNESSES)}")
-    return harness or "claude"
-
-
-def resumes(harness: str, native: str, launched: bool) -> bool:
-    """Whether a run is a resume: a run of the session reached its harness before (a launch that failed is no birth: Claude Code
-    fails a `--resume` of an id it never saw), and the harness can find it again. A harness that gives its own id (Vibe)
-    resumes by it, so a session that never learned it opens a new session of the harness (ADR 0090, D6)."""
-    return launched and (harness == "claude" or bool(native))
+def resumes(own_id: bool, native: str, launched: bool) -> bool:
+    """Whether a run is a resume: a run of the session reached its harness before (a launch that failed is no birth: a harness fails
+    the resume of an id it never saw), and the harness can find it again. A harness that gives its own id (`own_id`) resumes by it, so
+    a session that never learned it opens a new session of the harness (ADR 0090, D6)."""
+    return launched and (not own_id or bool(native))
 
 
 def digest(text: str) -> str:
     """The fingerprint of the text a run was given: 16 hex digits of its sha256, empty for no text."""
     return hashlib.sha256(text.encode()).hexdigest()[:16] if text else ""
-
-
-HOLDS_BIRTH = {
-    "claude": True,
-    "vibe": True,
-}  # whether a harness keeps, on a resume, the system prompt of its session's birth (Vibe: not measured, held like Claude)
 
 
 class InForce(NamedTuple):
@@ -298,14 +290,14 @@ class InForce(NamedTuple):
 NOT_KEPT = InForce(None, 0, None)
 
 
-def in_force(runs: Sequence[Run], harness: str) -> list[InForce]:
-    """What is in force at each run, in order: a birth (or a harness that applies what a resume is given) is what it gave; a resume
-    keeps the previous run's text, and its own is applied only if it is the same."""
+def in_force(runs: Sequence[Run], holds_birth: bool) -> list[InForce]:
+    """What is in force at each run, in order: a birth (or a harness that applies what a resume is given: not `holds_birth`) is what it
+    gave; a resume keeps the previous run's text, and its own is applied only if it is the same."""
     out: list[InForce] = []
     for r in runs:
         if r.instructions is None:
             now = NOT_KEPT
-        elif not r.resumed or not HOLDS_BIRTH.get(harness, True):
+        elif not r.resumed or not holds_birth:
             now = InForce(r.instructions, r.n, True)
         else:
             before = out[-1] if out else NOT_KEPT
@@ -339,7 +331,7 @@ class SessionEntry:
         ""  # of before the kit: its runs' launch arguments as its starter gave them, a JSON list ("" for none): read, no longer written
     )
     kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
-    harness: str = "claude"  # the CLI of agent it runs on, fixed at its birth (`HARNESSES`, ADR 0090, D5)
+    harness: str = ""  # the CLI of agent it runs on, fixed at its birth (one of the runner's `traits`, ADR 0090, D5)
     runner: str = ""  # the runner it was born at, fixed at its birth (ADR 0106): its id, `''` the Hub's
     native: str = ""  # the id its harness gave it, when the harness does not let it choose (Vibe): what a resume goes by (D6)
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
