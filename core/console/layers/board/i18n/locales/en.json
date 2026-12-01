@@ -148,6 +148,30 @@
         "concentration": "Source: share of the top 5% of files"
       }
     },
+    "usual": {
+      "title": "Tracked metrics",
+      "name": {
+        "cost": "Cost",
+        "lead": "Lead time",
+        "stay": "Stay",
+        "lines": "Net lines",
+        "concentration": "Large files that grow",
+        "hotspots": "Hot spots touched",
+        "coverage": "Patch coverage",
+        "tests": "Tests added",
+        "complexity": "Complex functions",
+        "debts": "Declared debts",
+        "structure": "Structure moves"
+      },
+      "side": {
+        "high": "high side",
+        "low": "low side",
+        "both": "both sides"
+      },
+      "atLeast": "≥ {n}",
+      "atMost": "≤ {n}",
+      "between": "{low} – {high}"
+    },
     "rail": {
       "definition": "Definition",
       "see": "See the definition",

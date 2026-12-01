@@ -148,6 +148,30 @@
         "concentration": "Source : part du top 5 % des fichiers"
       }
     },
+    "usual": {
+      "title": "Métriques suivies",
+      "name": {
+        "cost": "Coût",
+        "lead": "Délai",
+        "stay": "Séjour",
+        "lines": "Lignes nettes",
+        "concentration": "Gros fichiers qui grossissent",
+        "hotspots": "Points chauds touchés",
+        "coverage": "Couverture du patch",
+        "tests": "Tests ajoutés",
+        "complexity": "Fonctions complexes",
+        "debts": "Dettes déclarées",
+        "structure": "Mouvements de structure"
+      },
+      "side": {
+        "high": "côté haut",
+        "low": "côté bas",
+        "both": "les deux côtés"
+      },
+      "atLeast": "≥ {n}",
+      "atMost": "≤ {n}",
+      "between": "{low} – {high}"
+    },
     "rail": {
       "definition": "Définition",
       "see": "Voir la définition",

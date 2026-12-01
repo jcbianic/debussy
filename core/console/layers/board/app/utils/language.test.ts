@@ -87,7 +87,7 @@ test("the board's views and its words for a new card are said in English; a post
 
 test("the quality trend is worded in English: the series, the numbers in its own notation, the cards of its bars", () => {
   const point = (card: number, values: Record<string, number>) => ({ card, at: "2026-11-1" + card, commit: "abc" + card, values });
-  const t: BoardQuality = { board: "flux", points: [point(1, { "lines.source": 1000, "coverage.total": 97.5 }), point(3, { "lines.source": 1100, "coverage.total": 98.25 })], hot: [{ path: "a.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: null };
+  const t: BoardQuality = { board: "flux", points: [point(1, { "lines.source": 1000, "coverage.total": 97.5 }), point(3, { "lines.source": 1100, "coverage.total": 98.25 })], hot: [{ path: "a.py", cards: 16, lines: 1704 }], hot_share: 0.55, time_median_s: null, usual: [] };
   const [lines, coverage] = boardQualitySeries(t, en);
   assert.deepEqual([lines!.label, lines!.last, lines!.gap, lines!.from, lines!.to, lines!.bars[0]!.label], ["Source lines", "1,100", "+100", "card 1", "card 3", "card 1"]);
   assert.deepEqual([coverage!.label, coverage!.last, coverage!.gap], ["Coverage", "98.3%", "+0.8 pt"]);
