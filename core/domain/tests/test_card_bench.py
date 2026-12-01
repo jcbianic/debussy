@@ -18,7 +18,7 @@ id = "framing"
 
 def first_message(world, card) -> str:
     [first] = world.sessions.get(world.cards.get(str(card)).handler.name).messages
-    return first.body
+    return str(first.body)
 
 
 def test_a_card_s_handler_is_told_its_bench_by_its_absolute_path(world, tmp_path):
