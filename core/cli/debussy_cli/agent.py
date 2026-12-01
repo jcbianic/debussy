@@ -20,7 +20,7 @@
     debussy agent assignments --name ID [--among own|given|received] [--limit N] [--offset N] [--json]
         a page of an agent's assignments (own), of the delegations they gave (given) or of its own that are delegations (received),
         newest first, each with the version of the agent it was born of (0 for given: another agent's); the total
-    debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--cwd D] [--json] TEXT…
+    debussy agent delegate --to ID|TITLE|PERSONA [--brief B] [--name N] [--title T] [--cwd D] [--json] TEXT…
         from a session of an assignment: ask any agent declared for a piece of work, a delegation its
         assignment owns; refused (3) for an unknown agent or one already in the chain of owners. Prints `<outcome> <name> run <n>`
     debussy agent documents --name ID [--path P] [--json]
@@ -147,6 +147,12 @@ def _archived(archived: bool, reason: str) -> str:
     return (f"  archived: {reason}" if reason else "  archived") if archived else ""
 
 
+def _who(name: str, title: str) -> str:
+    """What follows an agent's id in `agent list` and `agent show`: « as <persona> · <title> », each only when it has one."""
+    words = [x for x in (f"as {name}" if name else "", title) if x]
+    return "  " + " · ".join(words) if words else ""
+
+
 @agents.command("list")
 @guarded
 def list_agents(as_json: Json = False) -> None:
@@ -159,7 +165,7 @@ def list_agents(as_json: Json = False) -> None:
             lines.append(
                 f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
                 f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}"
-                + (f"  as {r.name}" if r.name else "")
+                + _who(r.name, r.title)
                 + (f"  in {r.department}" if r.department else "")
                 + (f"  keeps {', '.join(o.path + ('' if o.mode == 'shared' else ' (strict)') for o in r.owns)}" if r.owns else "")
             )
@@ -279,7 +285,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         a = d.agent
         declared = f"declared by {'+'.join(a.declared_by)}" if a.declared_by else NOBODY
         lines = [
-            f"{a.id}" + (f"  as {a.name}" if a.name else "") + f"  {declared}",
+            f"{a.id}" + _who(a.name, a.title) + f"  {declared}",
             f"model {a.model or '-'}  effort {a.effort or '-'}  face {a.face or '-'}",
             f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
             f"department {a.department or '-'}",
@@ -376,7 +382,12 @@ def assignments_agent(
 def delegate(
     text: Annotated[list[str] | None, typer.Argument(help="What to ask (words joined), told after the brief.")] = None,
     to: Annotated[
-        str, typer.Option("--to", help="The agent asked: its id, any agent declared that is not already in your chain of owners.")
+        str,
+        typer.Option(
+            "--to",
+            help="The agent asked: its id, else its title (case aside), else the name of its persona; any agent declared that is not "
+            "already in your chain of owners. Refused (3) when several agents carry the title or the name: the ids are listed.",
+        ),
     ] = "",
     brief: Annotated[str, typer.Option(help="What the delegation works on, told first to its first session.")] = "",
     name: Annotated[str, typer.Option(help="The delegation's name, to speak to it again (default: one is given).")] = "",
@@ -386,8 +397,8 @@ def delegate(
 ) -> None:
     """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): any agent declared is given it, as an
     assignment your own owns; its first session is told the brief, then the text, and works in --cwd, else in your folder. Again with the same
-    --name, the same delegation is told. Refused (3) to an unknown agent, to an agent already in your chain of owners (yourself
-    included), and outside the session of an assignment."""
+    --name, the same delegation is told. Refused (3) to an unknown agent, to a title or a persona several agents carry (their
+    ids are listed), to an agent already in your chain of owners (yourself included), and outside the session of an assignment."""
     debussy = wiring.debussy()
     req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title, cwd=cwd)
     told = debussy.assignments.delegate(req, caller_of(debussy))

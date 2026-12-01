@@ -473,3 +473,32 @@ def test_edit_has_a_persona_play_an_agent_and_personas_lists_who_holds_what(worl
     assert none.exit_code == 0 and "no persona" in none.output
     assert agent(world, monkeypatch, "edit", "--id", b, "--persona", "ghost", noun="agent").exit_code == 1
     assert agent(world, monkeypatch, "edit", "--id", b, noun="agent").exit_code == 2
+
+
+def test_agent_list_and_show_print_the_id_the_persona_and_the_title(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "lead.toml").write_text('title = "Developer"\n[persona]\nname = "Ravel"\n')
+    (agents / "scribe.toml").write_text('title = "Scribe"\n')
+    (agents / "plain.toml").write_text("")
+    listed = {x.split()[0]: x for x in agent(world, monkeypatch, "list", noun="agent").output.splitlines()}
+    assert listed["lead"].endswith("as Ravel · Developer") and listed["scribe"].endswith("Scribe")
+    assert "·" not in listed["plain"] and " as " not in listed["plain"]
+    assert agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()[0] == (
+        "lead  as Ravel · Developer  declared by instance"
+    )
+    assert json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["agent"]["title"] == "Developer"
+
+
+def test_agent_delegate_takes_a_title_and_a_title_several_agents_carry_is_refused_with_their_ids(world, cli):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id, title in (("ravel", "Lead"), ("satie", "Developer"), ("faure", "Prover"), ("poulenc", "Prover")):
+        (folder / f"{id}.toml").write_text(f'title = "{title}"\n')
+    told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    inside = {"DEBUSSY_SESSION_ID": told.session}
+    r = cli("agent", "delegate", "--to", "developer", "--name", "dev", "x", env=inside)
+    assert (r.exit_code, world.assignments.get("dev").assignment.role) == (0, "satie")
+    shared = cli("agent", "delegate", "--to", "Prover", "x", env=inside)
+    assert shared.exit_code == 3 and "faure, poulenc" in shared.output
+    assert cli("agent", "delegate", "--to", "poulenc", "x", env=inside).exit_code == 0
