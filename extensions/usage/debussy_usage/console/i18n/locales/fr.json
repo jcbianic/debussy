@@ -53,6 +53,9 @@
     "depthLabel": "Profondeur médiane {n} sur 10",
     "depthNone": "Profondeur médiane inconnue",
     "sent": "{n} envoyée | {n} envoyées",
-    "abandoned": "{n} abandonnée | {n} abandonnées"
+    "abandoned": "{n} abandonnée | {n} abandonnées",
+    "unseenRow": "jamais vu",
+    "beforeTrace": "pas encore de trace",
+    "activeTotal": "de temps actif"
   }
 }

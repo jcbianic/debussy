@@ -53,6 +53,9 @@
     "depthLabel": "Median depth {n} of 10",
     "depthNone": "Median depth unknown",
     "sent": "{n} sent | {n} sent",
-    "abandoned": "{n} abandoned | {n} abandoned"
+    "abandoned": "{n} abandoned | {n} abandoned",
+    "unseenRow": "never seen",
+    "beforeTrace": "no trace yet",
+    "activeTotal": "of active time"
   }
 }

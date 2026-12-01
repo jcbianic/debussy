@@ -22,7 +22,7 @@ export type UsageFill = "solid" | "hatch";
 /** A horizontal bar made of parts, each a share (0 to 1) of the track, written in a label that says its figure in full. `unseen`: a block no
  * visit saw, a row with no part, drawn as an empty dashed track. */
 export type UsagePart = { share: number; fill: UsageFill; step?: 1 | 2 | 3; name?: string; n?: number };
-export type UsageRow = { key: string; name: string; label: string; parts: UsagePart[]; depth?: number | null; unseen?: boolean };
+export type UsageRow = { key: string; name: string; label: string; parts: UsagePart[]; depth?: number | null; unseen?: boolean; more?: string };
 /** The sentences the rows say, each written where its key is read (`t("usage.visits")` in the page), so that the catalogues see it used. */
 export type Say = {
   visits: (n: number) => string;
