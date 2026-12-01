@@ -151,6 +151,8 @@
 .agent-costs__figures b { font-size: 21px; font-weight: 600; }
 .agent-costs__figures small { font-size: 12px; color: var(--sk-ink3); }
 .agent-costs__usual { margin: -8px 0 0; font-size: 12px; color: var(--sk-ink3); }
+/* The points of the costs chart take the theme's accent (the coque leaves `--sk-series` to the brick); without it they fall back to black. */
+.agent-costs [data-series="cost"] { --sk-series: var(--sk-accent); }
 .agent-costs__head { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
 .agent-costs__window { display: flex; justify-content: flex-end; }
 /* The delegations' cost: what the agent's own sessions cost and what it delegated, then each agent delegated to. */

@@ -5186,6 +5186,14 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   for (const dark of [false, true]) {   // read in light and in dark
     await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
     assert.ok(await points.first().isVisible(), `the points are drawn (dark: ${dark})`);
+    const [fill, accent] = await points.first().evaluate((el) => {   // the points wear the theme's accent, not the default black
+      const probe = Object.assign(document.createElement("i"), { style: "color: var(--sk-accent)" });
+      document.body.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(el).fill, accent];
+    });
+    assert.equal(fill, accent, `the points take the accent (dark: ${dark})`);
   }
   await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
   await page.waitForURL(/window=7/);

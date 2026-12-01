@@ -108,3 +108,15 @@ test("a screen reader hears the usual range up to its high bound and the median,
   assert.equal(agentCostChart(costs(usual(-0.4, 2.6, 40)), en, "UTC")!.label, "Cost of each session, the oldest on the left. usual range up to $2.60, median $1.05");
   assert.equal(agentCostChart(costs(usual(null, null, 5)), en, "UTC")!.label, "Cost of each session, the oldest on the left");
 });
+
+test("the hue of the points comes from a theme token: the series' key has a `--sk-series` rule in the agent's CSS, set to an `--sk-*` token, never left to the default", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../../../../app/assets/css/components/agent.css", import.meta.url), "utf8");
+  const key = agentCostChart(costs(), fr, "UTC")!.series[0]!.key;
+  assert.match(css, new RegExp(`\\[data-series="${key}"\\]\\s*\\{\\s*--sk-series:\\s*var\\(--sk-[a-z0-9-]+\\)`));
+});
+
+test("the series' legend names what is drawn (a session per point), not the median, which no line draws", () => {
+  assert.equal(agentCostChart(costs(), fr, "UTC")!.series[0]!.label, "coût d'une session");
+  assert.equal(agentCostChart(costs(), en, "UTC")!.series[0]!.label, "cost of a session");
+});

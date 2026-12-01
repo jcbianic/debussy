@@ -141,7 +141,8 @@
       "lastAll": "toute la période",
       "overDays": "sur {n} jours",
       "overAll": "sur toute la période",
-      "chartUsual": "{chart}. plage habituelle jusqu'à {high}, médiane {median}"
+      "chartUsual": "{chart}. plage habituelle jusqu'à {high}, médiane {median}",
+      "sessionCost": "coût d'une session"
     },
     "runs": {
       "resolved": "Résolues",

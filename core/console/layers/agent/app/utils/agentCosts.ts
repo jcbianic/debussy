@@ -42,7 +42,7 @@ export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
     unit: t("agent.costs.legend"),
     series: [{
       key: "cost",
-      label: t("agent.costs.perSession"),
+      label: t("agent.costs.sessionCost"),
       pieces: [c.points.map((p) => ({ t: Date.parse(p.at), v: p.cost_usd, id: p.session, label: `${dayTime(p.at, zone, tongue)} · ${usd(p.cost_usd)}` }))],
     }],
     band,
