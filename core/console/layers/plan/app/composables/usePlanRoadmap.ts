@@ -12,6 +12,7 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
   const { ready, data, error, refresh } = usePolledRead(() => (plain() ? "plan" : `plan:${planCutQuery(toValue(cut)).coupe}`), () => api.read(toValue(cut)));
 
   const columns = computed(() => data.value?.columns ?? []);
+  const rows = computed(() => data.value?.rows ?? []);
   const problem = computed(() => data.value?.problem ?? "");
   const empty = computed(() => columns.value.every((c) => c.tiles.length === 0));
 
@@ -38,5 +39,5 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     return done;
   }
 
-  return { ready, error, columns, problem, empty, busy, failure, place, refresh };
+  return { ready, error, columns, rows, problem, empty, busy, failure, place, refresh };
 }
