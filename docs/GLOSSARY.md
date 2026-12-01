@@ -53,8 +53,8 @@ _Avoid_: Engine (an actor), platform
 
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*, *Agent*,
-*Board*, *Card*, *Host*, *Queue* and *Account*. Every instance has every brick. French: *brique*.
-_Avoid_: Module, feature, plugin
+*Board*, *Card*, *Plan*, *Host*, *Queue* and *Account*. Every instance has every brick. French: *brique*.
+_Avoid_: Module, feature (a plan's), plugin
 
 **Module** (of the domain):
 A part of the domain that is not a brick: it has its words and rules but no command, route or console page of its own, and the bricks
@@ -389,7 +389,7 @@ _Avoid_: Limit, quota, capacity
 **Version** (of an agent):
 What an agent was when an assignment was born, its instructions and its permissions: the assignments of one version are counted and
 costed together, and its persona, model and effort make none (ADR 0042). French: *version d'un agent*.
-_Avoid_: Revision, release
+_Avoid_: Revision, release (a plan's)
 
 ### Ids and names
 
@@ -657,6 +657,50 @@ A board's file that names nothing of one instance, offered by a source: pulled, 
 the repositories it leaves empty (ADR 0093). French: *template de board*.
 _Avoid_: Preset, blueprint, manifest
 
+### Plan
+
+**Plan**:
+What the Director means to do before any card is born: its intakes, gathered into features, ordered by their dependencies, staged into
+releases and placed on horizons. One per instance; it moves no card, it only arms them (ADR 0110). French: *plan*, *planification*
+(its page).
+_Avoid_: Roadmap (its tab), backlog, project, board
+
+**Intake**:
+An idea or a GitHub issue taken into the plan before any card: *raw*, *unclear*, then *ready* (its board, type and brief are enough),
+and *armed* once its one card is born (a parent card perhaps); *finished* when that card ended in success, computed. It leaves by being
+*dropped*, with a reason, or *merged* into another. French: *entrée*.
+_Avoid_: Entry (a gate's), item, ticket, issue (GitHub's)
+
+**Feature**:
+Intakes gathered under a **destination**, what is true once they are finished, across boards and before their cards are born; its
+progress is counted in intakes. It is not a parent card. French: *feature*, *destination*.
+_Avoid_: Epic, theme, parent card, project
+
+**Dependency**:
+An intake **blocked by** another, which may not be armed until its blocker ended in success: it holds the arming only, never a born
+card, and closes no cycle. French: *dépendance*, *bloquée par*.
+_Avoid_: Link, prerequisite, relation (a card's)
+
+**Frontier**:
+The ready intakes whose blockers all ended in success: what may be armed now; computed, never kept. French: *frontière*.
+_Avoid_: Next, line (a board's), queue
+
+**Release**:
+A named milestone of the plan, in order, holding features, its date indicative: *ready* when each of its intakes is finished, dropped
+or merged (one at least), *delivered* when the Director says so, then frozen; the core knows no tag (ADR 0063). French: *release*,
+*prête*, *livrée*.
+_Avoid_: Milestone (GitHub's), version, tag, channel
+
+**Horizon**:
+When the plan means to do something: one of the ordered buckets its file declares (by default *now*, *next*, *later*), kept on what
+has no container; what is contained takes its container's. French: *horizon*.
+_Avoid_: Sprint, quarter, date, column (a board's)
+
+**Cut**:
+How the plan's page lays it out: its columns (horizon or release) and its rows (feature, board or none), from a closed list, kept in
+the address; the plan decides what a tile is. French: *coupe*.
+_Avoid_: View, lens, layout, filter
+
 ### Queue and host
 
 **Queue**:
@@ -689,7 +733,7 @@ _Avoid_: Socle, kernel, core, app
 **Layer** (of the console):
 A brick's Nuxt layer, `layers/<brick>/` (the instance and each extension have one too), which reaches another layer through its
 **interface** alone. French: *couche*.
-_Avoid_: Module, feature, plugin
+_Avoid_: Module, feature (a plan's), plugin
 
 **Interface** (of a layer):
 What another layer may use of it, listed and pinned in `layers/<brick>/interface.json` (ADR 0104): its addresses, and the regions and
