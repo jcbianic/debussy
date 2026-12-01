@@ -22,13 +22,15 @@
       "five_hour": "5 h",
       "seven_day": "7 j",
       "seven_day_opus": "7 j Opus",
-      "seven_day_sonnet": "7 j Sonnet"
+      "seven_day_sonnet": "7 j Sonnet",
+      "month": "mois"
     },
     "window": {
       "five_hour": "5 heures",
       "seven_day": "7 jours",
       "seven_day_opus": "7 jours, Opus",
-      "seven_day_sonnet": "7 jours, Sonnet"
+      "seven_day_sonnet": "7 jours, Sonnet",
+      "month": "forfait du mois"
     },
     "pace": {
       "on": "dans la cible (cible {target} %)",
@@ -40,7 +42,8 @@
       "bySession": "par la session {name}",
       "byProbe": "par la sonde",
       "stale": " (périmé)",
-      "read": "lu {ago} {by}{stale}"
+      "read": "lu {ago} {by}{stale}",
+      "byProvider": "chez Mistral"
     },
     "resets": {
       "done": "est reparti",
@@ -152,6 +155,10 @@
       "reopenedTitle": "Le quota est reparti à {at}.",
       "reopenedCards": "{n} carte a repris d'elle-même. | {n} cartes ont repris d'elles-mêmes.",
       "until": "Heure de reprise"
+    },
+    "allowance": {
+      "beyond": "au-delà : facturé à l'usage",
+      "closed": "Forfait Mistral du mois atteint : {resets}."
     }
   }
 }

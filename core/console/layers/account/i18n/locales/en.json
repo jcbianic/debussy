@@ -22,13 +22,15 @@
       "five_hour": "5 h",
       "seven_day": "7 d",
       "seven_day_opus": "7 d Opus",
-      "seven_day_sonnet": "7 d Sonnet"
+      "seven_day_sonnet": "7 d Sonnet",
+      "month": "month"
     },
     "window": {
       "five_hour": "5 hours",
       "seven_day": "7 days",
       "seven_day_opus": "7 days, Opus",
-      "seven_day_sonnet": "7 days, Sonnet"
+      "seven_day_sonnet": "7 days, Sonnet",
+      "month": "monthly allowance"
     },
     "pace": {
       "on": "on target (target {target} %)",
@@ -40,7 +42,8 @@
       "bySession": "by session {name}",
       "byProbe": "by the probe",
       "stale": " (stale)",
-      "read": "read {ago} {by}{stale}"
+      "read": "read {ago} {by}{stale}",
+      "byProvider": "at Mistral"
     },
     "resets": {
       "done": "has started again",
@@ -152,6 +155,10 @@
       "reopenedTitle": "The quota reopened at {at}.",
       "reopenedCards": "{n} card resumed by itself. | {n} cards resumed by themselves.",
       "until": "Reopening time"
+    },
+    "allowance": {
+      "beyond": "beyond: billed by use",
+      "closed": "Mistral monthly allowance reached: {resets}."
     }
   }
 }

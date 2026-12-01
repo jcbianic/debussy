@@ -86,8 +86,8 @@ export interface AccountTried { at: string; ok: boolean; n: number }
 export type AccountQuota = Schemas["Quota"];
 export type AccountQuotaWindow = Schemas["QuotaWindow"];
 
-const WINDOW_SHORT: Record<string, MessageKey> = { five_hour: tk("account.windowShort.five_hour"), seven_day: tk("account.windowShort.seven_day"), seven_day_opus: tk("account.windowShort.seven_day_opus"), seven_day_sonnet: tk("account.windowShort.seven_day_sonnet") };
-const WINDOW_LABELS: Record<string, MessageKey> = { five_hour: tk("account.window.five_hour"), seven_day: tk("account.window.seven_day"), seven_day_opus: tk("account.window.seven_day_opus"), seven_day_sonnet: tk("account.window.seven_day_sonnet") };
+const WINDOW_SHORT: Record<string, MessageKey> = { five_hour: tk("account.windowShort.five_hour"), seven_day: tk("account.windowShort.seven_day"), seven_day_opus: tk("account.windowShort.seven_day_opus"), seven_day_sonnet: tk("account.windowShort.seven_day_sonnet"), month: tk("account.windowShort.month") };
+const WINDOW_LABELS: Record<string, MessageKey> = { five_hour: tk("account.window.five_hour"), seven_day: tk("account.window.seven_day"), seven_day_opus: tk("account.window.seven_day_opus"), seven_day_sonnet: tk("account.window.seven_day_sonnet"), month: tk("account.window.month") };
 const windowWord = (table: Record<string, MessageKey>, kind: string, { label }: Tongue) => (table[kind] ? label(table[kind]!) : kind);
 
 /** A window in a few characters (the header), and in words (the page); an unknown kind as Claude Code names it. */
@@ -140,12 +140,12 @@ export function quotaSeen(q: AccountQuota, now: number, tongue: Tongue): string 
   const { t } = tongue;
   const r = q.reading;
   if (!r) return t("account.seen.never");
-  const by = r.source === "run" ? t("account.seen.bySession", { name: r.session_name }) : t("account.seen.byProbe");
+  const by = r.source === "run" ? t("account.seen.bySession", { name: r.session_name }) : r.source === "provider" ? t("account.seen.byProvider") : t("account.seen.byProbe");
   return t("account.seen.read", { ago: ago(r.seen_at, now, tongue), by, stale: q.fresh ? "" : t("account.seen.stale") });
 }
 
 /** When a window starts again, in words: « repart dans 4 h », « repart le 12/11 08:00 » past a day; « — » when not said. */
-export function quotaResets(w: AccountQuotaWindow, now: number, zone: string, { t }: Tongue): string {
+export function quotaResets(w: Pick<AccountQuotaWindow, "resets_at">, now: number, zone: string, { t }: Tongue): string {
   const at = Date.parse(w.resets_at);
   if (Number.isNaN(at)) return "—";
   if (at <= now) return t("account.resets.done");
@@ -205,3 +205,21 @@ export function quotaResumed(queued: number, { t }: Tongue): { title: string; de
 
 /** When the probe last tried, « 14:26 », in the reader's zone. */
 export const quotaTriedAt = (at: string, zone: string): string => hour(at, zone);
+
+/** What a harness's allowance comes to on the page: not read yet (or the gateway silent), read and empty (no key: nothing to show), one
+ * window to draw, "billed" (an API key: no allowance, paid by use), or "denied" (the key may not see its usage, which Mistral says by a 403). */
+export function allowanceOf(q: AccountQuota | null): "unread" | "empty" | "windows" | "billed" | "denied" {
+  const r = q?.reading;
+  if (!r) return "unread";
+  if (r.blank) return r.blank;
+  return r.windows.length ? "windows" : "empty";
+}
+
+/** What happens past 100 % of a window, when it is paid by use: « au-delà : facturé à l'usage »; "" when going past is refused. */
+export const quotaBeyond = (w: AccountQuotaWindow, { t }: Tongue): string => (w.beyond === "billed" ? t("account.allowance.beyond") : "");
+
+/** A month's allowance reached, with no payment by use to go past it: when it starts again, in a sentence; "" for any other state. */
+export function quotaClosed(q: AccountQuota, now: number, zone: string, tongue: Tongue): string {
+  if (q.closed?.kind !== "month") return "";
+  return tongue.t("account.allowance.closed", { resets: quotaResets({ resets_at: q.closed.until }, now, zone, tongue) });
+}
