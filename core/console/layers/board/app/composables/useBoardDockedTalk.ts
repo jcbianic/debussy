@@ -1,6 +1,6 @@
 // A board steward's conversation docked beside the page (above 1100 px): while it is open, the rail folds into its gutter and the navigation into its icons so that the drawing keeps its width.
 // It only sets the folds the shell keeps for a page's room (`squeezed`, never remembered): the Director's preference for the rail is never written, and what was folded before is folded after.
-export function useDockedTalk(open: Ref<boolean>) {
+export function useBoardDockedTalk(open: Ref<boolean>) {
   const aside = useAside();
   const sidebar = useState("sidebar-squeezed", () => false);
   const docked = computed(() => open.value && !aside.narrow.value);

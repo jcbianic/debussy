@@ -62,7 +62,7 @@ const pick = (key: string) => emit("select", props.selected === key ? "" : key);
          :data-test="`board-flow-state-${n.state.id}`" @click="pick(n.state.id)" @keydown.enter="pick(n.state.id)">
         <rect :width="FLOW_BOX.w" :height="FLOW_BOX.h" rx="8" class="board-flow__box" />
         <text :x="FLOW_BOX.w / 2" y="21" text-anchor="middle" class="board-flow__label">{{ n.state.label }}</text>
-        <text :x="FLOW_BOX.w / 2" y="37" text-anchor="middle" class="board-flow__id">{{ n.state.id }}{{ n.state.anywhere ? t('board.flow.anywhere') : "" }}{{ n.state.entry.length ? " · 🔒" : "" }}</text>
+        <text :x="FLOW_BOX.w / 2" y="37" text-anchor="middle" class="board-flow__id">{{ n.state.id }}</text>
         <BoardWorkflowMarks :flow="flow!" :state="n.state" :type="type" :lit="lit" :compact="!!compact" :director="director" />
       </g>
     </svg></div>

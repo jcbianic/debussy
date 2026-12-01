@@ -156,8 +156,8 @@ test("a state says what it takes and where it is come from, a link what types ta
   const s = flowFacts(flow, "b", FR_TONGUE)!;
   assert.equal(s.title, "B");
   assert.equal(s.line, 4);
-  assert.deepEqual(s.lines, ["On y vient de : a, d.", "Pour y entrer, le handler : un artefact « X ».", "Types de carte qui y passent : work."]);
-  assert.deepEqual(flowFacts(flow, "a", FR_TONGUE)!.lines.slice(0, 3), ["Une carte y naît.", "On y vient de partout.", "Rien n'est exigé pour y entrer."]);
+  assert.deepEqual(s.lines, ["On y vient de : a, d.", "Types de carte qui y passent : work."]);
+  assert.deepEqual(flowFacts(flow, "a", FR_TONGUE)!.lines.slice(0, 2), ["Une carte y naît.", "On y vient de partout."]);
   assert.equal(flowFacts(flow, "c", FR_TONGUE)!.lines[0], "Une carte y a fini, échouée.");
   const e = flowFacts(flow, "d>b", FR_TONGUE)!;
   assert.deepEqual(e.lines, ["Un retour en arrière.", "Aucun type ne la prend.", "Pour entrer en B, le handler : un artefact « X »."]);
@@ -181,17 +181,12 @@ const gated: BoardFlow = {
   edges: [],
 };
 
-test("what it takes to enter a state is told by hand, in each language, the file's labels as written (card 277)", () => {
-  assert.deepEqual(flowFacts(gated, "p", FR_TONGUE)!.lines.slice(-4, -1), [
-    "Pour y entrer, vous : un verdict vert « Verdict de cadrage ».",
-    "Pour y entrer, le handler : un artefact « Le cadrage » et exigeable par vous : Prototype.",
-    "Pour y entrer, les sous-cartes : toutes ses sous-cartes terminées.",
-  ]);
-  assert.deepEqual(flowFacts(gated, "p", tongueOf("en"))!.lines.slice(-4, -1), [
-    "To enter, you: a green verdict “Verdict de cadrage”.",
-    "To enter, the handler: an artifact “Le cadrage” and demandable by you: Prototype.",
-    "To enter, the sub-cards: all its sub-cards ended.",
-  ]);
+test("what it takes to enter a state is told by hand, in each language, the file's labels as written, on the link that leads to it (the state's own facts draw it as a list)", () => {
+  const into = { ...gated, edges: [{ source: flow.states[0]!.id, target: "p", types: [], back: false }] };
+  const key = flowKey(into.edges[0]!);
+  assert.equal(flowFacts(into, "p", FR_TONGUE)!.lines.some((l) => l.startsWith("Pour y entrer")), false);
+  assert.deepEqual(flowFacts(into, key, FR_TONGUE)!.lines.slice(-1), ["Pour entrer en P, vous : un verdict vert « Verdict de cadrage » ; le handler : un artefact « Le cadrage » et exigeable par vous : Prototype ; les sous-cartes : toutes ses sous-cartes terminées."]);
+  assert.match(flowFacts(into, key, tongueOf("en"))!.lines.at(-1)!, /^To enter P, you: a green verdict “Verdict de cadrage” ; the handler: an artifact “Le cadrage” and demandable by you: Prototype ; the sub-cards: all its sub-cards ended\.$/);
 });
 
 // Three big steps in a row, the first leading to the last: folded, the link must go round the one between.

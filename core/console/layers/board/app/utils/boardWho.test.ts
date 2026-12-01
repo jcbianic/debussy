@@ -1,16 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowBand, flowLit, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
+import { flowBand, flowGate, flowLit, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
 import type { BoardFlow } from "./boards.ts";
 
 type S = BoardFlow["states"][number];
-const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], ...more });
+const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], id: "", ids: [] as string[], judges: [] as string[], options: [] as { label: string; green: boolean }[], ...more });
 const st = (id: string, more: Partial<S> = {}): S => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "", rank: 0, line: 1, anywhere: false, entry: [], types: ["work", "quick"], steward: "", recruits: [], ...more });
+const GO = [{ label: "Go", green: true }, { label: "Réviser", green: false }];
 const flow: BoardFlow = {
   states: [
     st("framing", { start: true, recruits: ["chopin", "clara"] }),
-    st("plan", { entry: [need("decision", "Verdict"), need("demanded", "", { demandable: ["Prototype"], forms: ["prototype"] })], recruits: ["farrenc"], types: ["work"] }),
-    st("implement", { entry: [need("decision", "Verdict"), need("artifact", "Plan", { form: "file" })], recruits: ["vivaldi"] }),
+    st("plan", { entry: [need("decision", "Verdict", { id: "framing", options: GO, judges: ["Le cadrage"] }), need("demanded", "", { demandable: ["Prototype"], forms: ["prototype"], ids: ["prototype"] })], recruits: ["farrenc"], types: ["work"] }),
+    st("implement", { entry: [need("decision", "Verdict", { id: "framing", options: GO, judges: ["Le cadrage"] }), need("artifact", "Plan", { form: "file", id: "build-plan" })], recruits: ["vivaldi"] }),
     st("landing", { entry: [need("decision", "Validation"), need("artifact", "La PR", { form: "link" }), need("children", "")], steward: "schubert" }),
   ],
   edges: [], stages: [], stage_edges: [], flat: true,
@@ -23,9 +24,9 @@ const flow: BoardFlow = {
 };
 
 test("with a type chosen, the mark is full where the gate is the first to ask the verdict and dimmed, naming the state, where it asks it again", () => {
-  assert.deepEqual(flowVerdicts(flow, "plan", "work"), [{ label: "Verdict", same: "" }]);
-  assert.deepEqual(flowVerdicts(flow, "implement", "work"), [{ label: "Verdict", same: "PLAN" }]);
-  assert.deepEqual(flowVerdicts(flow, "implement", "quick"), [{ label: "Verdict", same: "" }]);
+  assert.deepEqual(flowVerdicts(flow, "plan", "work"), [{ label: "Verdict", same: "", options: GO }]);
+  assert.deepEqual(flowVerdicts(flow, "implement", "work"), [{ label: "Verdict", same: "PLAN", options: GO }]);
+  assert.deepEqual(flowVerdicts(flow, "implement", "quick"), [{ label: "Verdict", same: "", options: GO }]);
   assert.deepEqual(flowVerdicts(flow, "framing", "work"), []);
 });
 
@@ -71,6 +72,16 @@ test("who steps in on a state, by level: on the state (the Director, a post, the
 
 test("the Director's row of a state says the verdict, or the one it only asks again on the type's path", () => {
   const dir = (id: string, type: string) => flowPresence(flow, flow.states.find((s) => s.id === id)!, type).find((p) => p.agent === "dir")!.verdicts;
-  assert.deepEqual(dir("implement", "work"), [{ label: "Verdict", same: "PLAN" }]);
-  assert.deepEqual(dir("implement", ""), [{ label: "Verdict", same: "" }]);
+  assert.deepEqual(dir("implement", "work"), [{ label: "Verdict", same: "PLAN", options: GO }]);
+  assert.deepEqual(dir("implement", ""), [{ label: "Verdict", same: "", options: GO }]);
+});
+
+test("the gate of a state, by hand: the verdict (with the option that opens it, what it judges, the one it only asks again), what is demanded, the pieces, the sub-cards, each with the line of the file that asks it", () => {
+  const at = (id: string, type = "") => flowGate(flow, flow.states.find((s) => s.id === id)!, type).map((g) => [g.hand, g.rows.map((r) => [r.kind, r.label, r.same, r.code])]);
+  assert.deepEqual(at("plan", "work"), [["director", [["decision", "Verdict", "", 'when : decision = "framing"'], ["demand", "Prototype", "", 'demandable = ["prototype"]']]]]);
+  assert.deepEqual(at("implement", "work"), [["director", [["decision", "Verdict", "PLAN", 'when : decision = "framing"']]], ["handler", [["artifact", "Plan", "", 'when : artifact = "build-plan"']]]]);
+  assert.deepEqual(at("landing").map((g) => g[0]), ["director", "handler", "children"]);
+  assert.deepEqual(at("framing"), []);
+  const verdict = flowGate(flow, flow.states[1]!, "work")[0]!.rows[0]!;
+  assert.deepEqual([verdict.option, verdict.judges], ["Go", ["Le cadrage"]]);
 });
