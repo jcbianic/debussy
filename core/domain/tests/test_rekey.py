@@ -323,6 +323,7 @@ WITHOUT_ID = {
     "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model harness native hold_code hold_why hold_at runner",  # hold_*: the gate that holds it, its words and its stamp: no id; runner: the uuid a runner is given (ADR 0106)
     "plan_intakes": "source board grp type title brief triage reason horizon created_at created_by",  # born after the rekey: its board is an id already emitted, never an old one (ADR 0110)
     "plan_features": "title destination horizon",  # born after the rekey: a feature cites no board and no agent (ADR 0110)
+    "plan_releases": "name date horizon delivered_at delivered_by",  # born after the rekey: a release cites no board and no agent (ADR 0110)
     "plan_definition": "text read_at problem",  # the horizons' file as it was read, and when
     "id_rekey": "kind old new",  # the correspondence itself, kept for the files' step
 }
