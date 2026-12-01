@@ -492,9 +492,9 @@ class BoardView(View):
             watch=WatchView.of(x.watch) if x.watch else None,
             tests=[TestStepView.of(s) for s in x.tests],
             targets=[
-                TargetView(measure=m, on=on, value=v)
-                for m, pairs in (("cost", x.targets.cost), ("lead", x.targets.lead), ("stay", x.targets.stay))
-                for on, v in pairs
+                *(TargetView(measure="cost", on=on, value=v) for on, v in x.targets.cost),
+                *(TargetView(measure="lead", on=on, value=v) for on, v in x.targets.lead),
+                *(TargetView(measure="stay", on=on, value=v) for on, v in x.targets.stay),
             ],
             split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
