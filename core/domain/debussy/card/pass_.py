@@ -157,7 +157,8 @@ class Pass:
         worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
         clones = self._boards.repositories(c.board) if c.board else []
         told = d.repositories_brief(c, clones)
-        bench = d.bench_brief(self._worksite.bench(str(c.id)))  # the card's bench, with or without a worksite: a pointer, never its cwd (card 296)
+        # the card's bench, with or without a worksite: a pointer, never its cwd (card 296)
+        bench = d.bench_brief(self._worksite.bench(str(c.id)))
         place = self._worksite.open(str(c.id), [r.id for r in clones])
         if place is None:
             return self._boards.workdir(c.board), "\n\n".join(x for x in (told, bench) if x)
