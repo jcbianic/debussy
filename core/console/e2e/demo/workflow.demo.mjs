@@ -138,6 +138,8 @@ test("the workflow of a board, who steps in at each state and what it takes to e
   await page.locator("[data-test=board-flow-type] button", { hasText: "work" }).click();
   await page.locator("[data-test=board-flow-state-plan]").click();
   await shot("1-work-plan", "workflow-work", "Le type work, l'état Plan choisi", "Votre marque sur Plan et Atterrissage, « même verdict » sur Implémentation ; les faits disent qui intervient.");
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot("1b-top", "workflow-top", "Le haut de la page, un état choisi", "La carte d'en-tête du board reste entière, le rail dit l'état choisi.");
   await page.locator("[data-test=board-who] [data-agent=xm7fc1]").click();
   await shot("2-lit", "workflow-lit", "Vivaldi allumé", "Seuls les états de Vivaldi restent allumés ; son nom, avec sa croix, est près du sélecteur.");
   await page.locator("[data-test=board-flow-lit]").click();

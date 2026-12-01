@@ -230,6 +230,6 @@ test("who steps in says the options of the Director's verdict, the one that open
 
 test("the name of the state chosen is in bold in its facts, and its box is outlined thick in the accent", () => {
   const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
-  assert.match(css, /\.board-flow-facts h3 \{[^}]*font-weight: 600/);
+  assert.match(css, /\.board-flow-facts h3 \{[^}]*font-weight: 700/);
   assert.match(css, /\.board-flow__node\[data-selected\] \.board-flow__box \{ stroke-width: 3; stroke: var\(--sk-accent\); \}/);
 });

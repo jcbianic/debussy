@@ -53,7 +53,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
 </script>
 
 <template>
-  <AppPage v-if="data" :rail-label="t('board.one')">
+  <AppPage v-if="data" :rail-label="t('board.one')" head="card">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">

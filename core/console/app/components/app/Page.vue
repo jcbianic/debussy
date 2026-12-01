@@ -14,11 +14,12 @@
 // rule and `.page-dock` apply as they are, no sentinel and no observer; `data-head="line"` carries the differences alone (page.css): its meta in
 // view beside the title, its actions never scrolled aside (the page degrades them itself, by a container query on the header), the header
 // against the bar with no margin above it.
+// `head="card"`: a page whose header stays the full card (title, meta, description, actions) wherever the page is scrolled: never compact, not sticky (`data-head="card"`, page.css), no sentinel nor observer; what docks beside the content docks under the bar.
 // `keepTools`: the compact header keeps its `tools` (not the description): the Library's bar of views stays under the title as the page scrolls.
 // `move`: the page arrives from another page of the same kind (a card from a card), read once at the creation like the rail: its header and
 // content enter by the side it says (`data-move` on the root, which page.css moves; the rail only fades in), the page is `inert` while it moves
 // (no sign: a click never lands on what is leaving) and, once `--sk-move` has run (`moveMs`), it says `arrived`.
-const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>();
+const props = defineProps<{ railLabel?: string; head?: "line" | "card"; needs?: number; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>();
 const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
@@ -39,6 +40,7 @@ const fit = () => {
   if (squeezed !== tight) { tight = squeezed; aside.squeezed.value = squeezed; }
 };
 watch(() => props.needs, () => { tight = false; fit(); });
+const card = props.head === "card";   // a header that stays a card: never compact, never stuck, it scrolls away with the page's top
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
 const header = ref<{ $el: HTMLElement }>();
@@ -51,7 +53,7 @@ const headBottom = ref(0);
 let sizer: ResizeObserver | undefined;
 const measure = () => {
   const el = header.value?.$el;
-  if (el) headBottom.value = Math.ceil((parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight);
+  if (el) headBottom.value = card ? BAR : Math.ceil((parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight);
 };
 watch(compact, () => nextTick(measure));
 onMounted(() => {
@@ -62,7 +64,7 @@ onMounted(() => {
     sizer.observe(header.value.$el);
   }
   measure();
-  if (line || !sentinel.value || typeof IntersectionObserver === "undefined") return;
+  if (line || card || !sentinel.value || typeof IntersectionObserver === "undefined") return;
   // The sentinel stays out of view if the scroll the document keeps once shorter (the header's whole height off, at most) is past where it leaves.
   const room = () => document.documentElement.scrollHeight - (header.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
   watcher = new IntersectionObserver(([e]) => {
@@ -78,7 +80,7 @@ onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disco
   <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
-        <div v-if="!line" ref="sentinel" class="page__sentinel" aria-hidden="true" />
+        <div v-if="!line && !card" ref="sentinel" class="page__sentinel" aria-hidden="true" />
         <BasePageHeader ref="header" :keep-tools="keepTools">
           <template #title><slot name="title" /></template>
           <template #meta><slot name="meta" /></template>
