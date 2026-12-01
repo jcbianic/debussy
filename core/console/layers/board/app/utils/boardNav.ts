@@ -39,13 +39,13 @@ export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match
 /** The Boards section as a Director reads it: `items`, the boards they keep in their bar then « Gérer les boards » (saying how many are hidden, or that
  * all are), and `apart`, the boards they hid: no longer in the bar, but still destinations (the palette, the instance's `[shortcuts.go]`), with no
  * heading, key, badge nor pipeline. A post's board is in neither: it is not the Director's to hide. */
-export function boardNav(boards: readonly Listed[], counts: Readonly<BoardCounts> | null, tongue: Tongue): { items: NavItem[]; apart: NavItem[] } {
+export function boardNav(boards: readonly Listed[], counts: Readonly<BoardCounts> | null | undefined, tongue: Tongue): { items: NavItem[]; apart: NavItem[] } {
   const { t } = tongue;
   const own = boardsOwn(boards);
   const hidden = own.filter((b) => b.hidden);
   const hint = hidden.length === 0 ? undefined : hidden.length === own.length ? t("board.nav.allHidden") : t("board.nav.hidden", { n: hidden.length });
   return {
-    items: [...boardNavItems(boards, counts, tongue), { ...BOARDS_NAV, label: t("board.nav.manage"), ...(hint && { hint }) }],
+    items: [...boardNavItems(boards, counts ?? null, tongue), { ...BOARDS_NAV, label: t("board.nav.manage"), ...(hint && { hint }) }],
     apart: hidden.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }) })),
   };
 }
