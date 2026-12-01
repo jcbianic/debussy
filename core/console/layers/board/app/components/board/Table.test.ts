@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardView } from "../../utils/boards.ts";
+import type { ListedBoard } from "../../utils/boards.ts";
 import Table from "./Table.vue";
 
-const board = (id: string, name: string, problem = ""): BoardView => ({
+const board = (id: string, name: string, problem = "", hidden = false): ListedBoard => ({
   id, name, description: "", routines: [], recipes: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
   states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, steward: null, demandable: [] }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "", end: "success", fold: false, steward: null, demandable: [] }],
-  columns: [], types: [], issues: [], bounded: false, file: "", steward: { function: "board-steward", agent: "board-steward", agent_name: "board-steward" }, activity: { first: "awaits", late: 0 }, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem, icon: "kanban", color: "", is_self: false, tests: [], targets: [], split_parent: "", group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  columns: [], types: [], issues: [], bounded: false, file: "", steward: { function: "board-steward", agent: "board-steward", agent_name: "board-steward" }, activity: { first: "awaits", late: 0 }, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem, icon: "kanban", color: "", is_self: false, tests: [], targets: [], split_parent: "", group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false, hidden,
 });
 
 test("a board's row shows its states in order, its name links to its configuration, and a click on the row selects it", async () => {
@@ -61,5 +61,33 @@ test("each row has a button that copies its id, exactly, and a click on it does 
   const buttons = findAll("[data-test=board-row] [data-test=copy-id]") as HTMLButtonElement[];
   buttons[1]!.click();
   assert.deepEqual(emitted.copy, [["b3xk9d"]]);
+  assert.equal(emitted.select, undefined);
+});
+
+test("the column « Dans ma barre » (« Pour vous seul ») is not the pause: a paused, shown row wears the amber capsule and « Affiché » pressed, and a hidden row is not dimmed", async () => {
+  const { find, findAll } = await mount(Table, { boards: [{ ...board("a", "A"), paused: true }, board("b", "B", "", true)] });
+  const head = find("[data-test=boards]")!.textContent!;
+  assert.match(head, /Dans ma barre/);
+  assert.match(head, /Pour vous seul/);
+  const [a, b] = findAll("[data-test=board-row]");
+  const pill = a!.querySelector("[data-test=board-paused]")!;
+  assert.equal(pill.textContent, "en pause");
+  assert.equal(pill.getAttribute("title"), "Arrêté pour tous : aucune carte n'avance");
+  const pressed = (row: Element) => [...row.querySelectorAll(".segmented button[aria-pressed=true]")].map((x) => x.textContent!.trim());
+  assert.deepEqual(pressed(a!), ["Affiché"]);
+  assert.deepEqual(pressed(b!), ["Masqué"]);
+  assert.equal(b!.querySelector("[data-test=board-paused]"), null);   // hidden is not paused
+  assert.doesNotMatch(b!.className, /dim|muted|paused|hidden/);   // never greyed
+});
+
+test("« Masqué » emits the board's id to be left out of the bar, « Affiché » to be put back, each with its tooltip, and the click does not select the row", async () => {
+  const { findAll, emitted } = await mount(Table, { boards: [board("a", "A"), board("b", "B", "", true)] });
+  const [a, b] = findAll("[data-test=board-row]");
+  const button = (row: Element, label: string) => [...row.querySelectorAll(".segmented button")].find((x) => x.textContent!.trim() === label) as HTMLButtonElement;
+  assert.equal(button(a!, "Masqué").getAttribute("title"), "Masquer A de ma barre : il continue de tourner");
+  assert.equal(button(b!, "Affiché").getAttribute("title"), "Afficher B dans ma barre");
+  button(a!, "Masqué").click();
+  button(b!, "Affiché").click();
+  assert.deepEqual(emitted.bar, [["a", false], ["b", true]]);
   assert.equal(emitted.select, undefined);
 });

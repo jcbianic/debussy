@@ -290,6 +290,7 @@ WITHOUT_ID = {
     "board_clones": "path",
     "board_state_capacity": "state",
     "board_state_pause": "state since",
+    "board_hidden": "board director since",  # born after the rekey (card 287): no row existed then, none to translate
     "board_pause": "since",
     "board_preset": "preset",
     "board_routine_off": "board routine since",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate

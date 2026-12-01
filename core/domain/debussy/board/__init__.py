@@ -24,6 +24,7 @@ another brick, an extension):
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
+    boards.hide("livraison", True, caller)       # the board hidden from the sidebar of this named Director, and no one else's (card 287); `list(caller=caller)` says `hidden` for them
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.set_queue_share("livraison", SetQueueShare(value=1), caller); boards.queue_share("livraison")   # how many of its jobs the queue runs at once (0: none)
     boards.offered(); boards.preview("flux", "acme/boards"); boards.pull("flux", DIRECTOR, "acme/boards", version)   # the library's kind `board` (ADR 0093, D5): what a source offers, its screen of trust (written nowhere), and the file pulled at an emitted id
@@ -66,7 +67,7 @@ another brick, an extension):
                                          hands to Agent for a session's label (card 87)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Card (ADR 0065, D1): it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
-    SCHEMA_V1…SCHEMA_V16                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V17                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
@@ -121,6 +122,7 @@ from debussy.board.store import (
     SCHEMA_V14,
     SCHEMA_V15,
     SCHEMA_V16,
+    SCHEMA_V17,
 )
 from debussy.board.views import (
     CAPACITY_MAX,
@@ -258,6 +260,7 @@ __all__ = [
     "SCHEMA_V14",
     "SCHEMA_V15",
     "SCHEMA_V16",
+    "SCHEMA_V17",
     "STEWARD_ROLE",
     "THREADS",
     "ApplyPreset",

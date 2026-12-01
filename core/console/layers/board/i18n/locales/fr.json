@@ -297,7 +297,15 @@
       "states": "États",
       "definition": "Définition",
       "actions": "Actions",
-      "remove": "Supprimer le board {name}"
+      "remove": "Supprimer le board {name}",
+      "bar": "Dans ma barre",
+      "barHint": "Pour vous seul",
+      "shown": "Affiché",
+      "hidden": "Masqué",
+      "show": "Afficher {name} dans ma barre",
+      "hide": "Masquer {name} de ma barre : il continue de tourner",
+      "paused": "en pause",
+      "pausedHint": "Arrêté pour tous : aucune carte n'avance"
     },
     "tools": {
       "label": "Outils du board",
@@ -650,7 +658,9 @@
       "manage": "Gérer les boards",
       "cards": "{n} carte(s)",
       "awaiting": "{n} carte vous attend | {n} cartes vous attendent"
-    },
+,
+      "hidden": "{n} masqué | {n} masqués",
+      "allHidden": "tous masqués de votre barre"    },
     "list": {
       "title": "Boards",
       "count": "{n} board(s)",

@@ -20,6 +20,8 @@
                             ("": none, Debussy's in the instance's runtime)
   set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
                             and state_pause(key) read them
+  hide(key, hidden, caller)   the board hidden from, or shown again in, the sidebar of the named Director who asks (card 287): theirs alone, kept
+                            by the ledger under their login; refused to the anonymous one. `list(caller=)` says `hidden` for the reader
   test_steps(board)                the steps `debussy test` runs for the board's cards (`[[test]]`, ADR 0052), none when it declares none
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
@@ -110,6 +112,7 @@ from debussy.board.views import (
     GroupIssues,
     IssueGroups,
     IssueSource,
+    ListedBoard,
     NewBoard,
     NewIncident,
     NewRecruit,
@@ -834,6 +837,17 @@ class Boards:
             self._store.set_routine_off(b.id, r.id, "" if on else self._clock())
         return self._routine(b.id, r)
 
+    def hide(self, key: str, hidden: bool, caller: Caller = DIRECTOR) -> None:
+        """The board hidden from, or shown again in, the sidebar of the Director who asks (card 287). Theirs alone: the board runs as before
+        and every other access stays open. Kept by the ledger under their login, so it follows them from machine to machine; a board
+        already hidden keeps its first time. Refused to the anonymous Director and to a session: there is no login to keep it for."""
+        login = caller.ref if is_director(caller) else ""
+        if not login:
+            raise refused("NO_LOGIN", "masquer un board demande un Directeur connecté sous son login")
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            self._store.set_hidden(b.id, login, self._clock() if hidden else "")
+
     def sweep(self) -> Opened:
         """The board's pass over its routines (ADR 0041; Board's since ADR 0065, D5): on each board that declares some, each one that is
         due opens its card, one at a time, each judged on the board as the one before left it (two routines that ask the last place do
@@ -1240,9 +1254,9 @@ class Boards:
             return FileView(path=path, status="same", problem=problem, text=text)
         return FileView(path=path, status="invalid" if problem else "changed", problem=problem, text=text)
 
-    def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
+    def list(self, *, query: str = "", limit: int = 0, offset: int = 0, caller: Caller = DIRECTOR) -> BoardListing:
         """The boards, in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
-        `offset` skipped; `total` says how many match. `pending`: the boards being created (their Board Steward writing their file,
+        `offset` skipped; `total` says how many match. `hidden` on each board is the `caller`'s own choice (card 287); the anonymous one hides nothing. `pending`: the boards being created (their Board Steward writing their file,
         until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
@@ -1270,12 +1284,26 @@ class Boards:
             paused = {b.id: self._store.state_pause(b.id) for b in found}
             halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
             applied = {b.id: self._store.preset(b.id) for b in found}
+            hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
         names = self._names(*found)
         places = self._places()
         return BoardListing(
             boards=[
-                self._view(
-                    b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id], halted[b.id], applied[b.id], places(b.id)
+                ListedBoard(
+                    **dict(
+                        self._view(
+                            b,
+                            names,
+                            groups[b.id],
+                            capacities[b.id],
+                            by_state[b.id],
+                            paused[b.id],
+                            halted[b.id],
+                            applied[b.id],
+                            places(b.id),
+                        )
+                    ),
+                    hidden=b.id in hidden,
                 )
                 for b in found
             ],

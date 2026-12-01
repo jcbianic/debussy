@@ -381,3 +381,10 @@ def test_a_routine_that_asks_an_empty_board_is_quiet_while_its_card_or_the_card_
     assert opened(arming) == [] and arm_state(arming).held == "nonempty"
     arming.cards.set(str(armed), Change.to_state("done"))
     assert len(opened(arming)) == 1
+
+
+def test_a_hidden_board_still_runs(hyg):
+    hyg.boards.hide("hyg", True, director("alice"))  # a Director's sidebar, not the board's life (card 287)
+    assert hyg.boards.paused("hyg") is False
+    assert "hyg" in [w.id for w in hyg.boards.working()]
+    assert len(opened(hyg)) == 1  # its routine, due, opens its card

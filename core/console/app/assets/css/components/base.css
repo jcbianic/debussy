@@ -103,6 +103,7 @@
 .table [data-align="end"] { text-align: right; }
 /* A header that sorts, a clickable row (`data-selectable`), the chosen row (`data-selected`). */
 .table__sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.table__note { display: block; margin-top: 4px; font-size: 11px; line-height: 1.2; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sk-ink3); }
 .table__sort:hover, .table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--sk-ink); }
 .table[data-selectable] tbody tr { cursor: pointer; }
 .table tbody tr[data-selected] td { background: var(--sk-surface); }

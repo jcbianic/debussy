@@ -271,6 +271,43 @@ def test_what_awaits_the_director_is_read_for_the_login_the_badge_opens(door, di
     assert door.get("/cards/2").json()["card"]["director"] == "bob"
 
 
+def test_a_board_hidden_behind_one_badge_stays_in_the_other_s_list(door, directors, world):
+    world.define("auto", AUTO)
+    directors.found("alice", "Alice", PASSWORD)
+    directors.welcome(directors.invite("bob"), PASSWORD)
+
+    def hidden(login):
+        assert door.post("/director", json={"login": login, "password": PASSWORD}).status_code == 204
+        return {b["id"]: b["hidden"] for b in door.get("/boards").json()["boards"]}["auto"]
+
+    hidden("alice")
+    put = door.put("/boards/auto/hidden")
+    assert (put.status_code, put.content) == (204, b"")
+    assert (hidden("alice"), hidden("bob")) == (True, False)
+    hidden("alice")
+    assert door.delete("/boards/auto/hidden").status_code == 204
+    assert hidden("alice") is False
+    assert door.put("/boards/zz/hidden").status_code == 404  # a login, but no such board
+
+
+def test_hiding_a_board_leaves_what_awaits_its_director_as_it_was(door, directors, world, tmp_path):
+    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    world.cards.create(NewCard(title="T", board="auto"), named("alice"))
+    demo = tmp_path / "demo.gif"
+    demo.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", [demo])
+    directors.found("alice", "Alice", PASSWORD)
+    assert door.post("/director", json={"login": "alice", "password": PASSWORD}).status_code == 204
+
+    def reads():
+        return door.get("/cards/awaiting").json(), door.get("/cards/counts").json()["awaiting"]
+
+    before = reads()
+    assert before[1] == {"auto": 1}
+    assert door.put("/boards/auto/hidden").status_code == 204
+    assert reads() == before
+
+
 # ---- the hub on the local network (ADR 0107)
 
 

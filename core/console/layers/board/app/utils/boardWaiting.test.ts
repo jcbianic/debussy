@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting } from "./boardWaiting.ts";
-import type { BoardView } from "./boards.ts";
-import { boardNavItems, boardNextDraft } from "./boards.ts";
+import { boardNextDraft } from "./boards.ts";
+import { boardNavItems } from "./boardNav.ts";
 import { boardAwaitingText, boardWaitingFold, boardAwaitingLabel, boardWaitSince } from "./boardWaiting.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD } from "../../test/fixtures.ts";
@@ -62,12 +62,6 @@ test("since when a card waits is a duration, as the Accueil says it", () => {
   assert.equal(boardWaitSince("2026-11-10T09:00:00Z", at, FR_TONGUE), "depuis 3 h 05");
   assert.equal(boardWaitSince("2026-11-10T12:00:00Z", at, FR_TONGUE), "depuis 5 min");
   assert.equal(boardWaitSince("", at, FR_TONGUE), "");
-});
-
-test("a post's board between two groups does not break them: the groups are read among the boards the sidebar shows", () => {
-  const at = (id: string, group: string, group_rank: number, post = false): BoardView => ({ ...BOARD, id, name: id, group, group_rank, post });
-  const items = boardNavItems([at("a", "G", 0), at("poste-x", "", 1, true), at("b", "G", 0)], undefined, FR_TONGUE);
-  assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider]), [["board-a", "G", undefined], ["board-b", undefined, undefined]]);
 });
 
 test("the cards that await the Director on every board are the sum of the brick's counts, none while they are not read", async () => {

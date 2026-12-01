@@ -2,7 +2,7 @@
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_repository_clones`, the path designated for the clone of a board's repository (`''` its default one; `board_clones` is no longer read nor written),
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
-`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_preset`, the last preset applied to it; `board_issue_groups`, a board's issue groups and
+`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_hidden`, the boards a Director hid from their own sidebar, by login (card 287); `board_preset`, the last preset applied to it; `board_issue_groups`, a board's issue groups and
 their filters, set on this machine too (ADR 0029), in the order they were first set. A board's journal is no longer its own table: the
 module Journal keeps it, as the owner `board:<id>` (ADR 0065, D7). The file's machinery is the kernel's `Ledger`.
 
@@ -147,6 +147,12 @@ SCHEMA_V16 = """
     DELETE FROM card_off WHERE what LIKE 'routine:%';
 """
 
+# The boards a Director hid from their own sidebar, and since when (card 287): by login, as `cards.director`, so the choice follows them from
+# machine to machine. A board with no row is shown: only the hidden ones are kept.
+SCHEMA_V17 = """
+    CREATE TABLE board_hidden (board TEXT NOT NULL, director TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, director));
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -247,6 +253,17 @@ class BoardStore:
         else:
             self._db.execute("DELETE FROM board_pause WHERE board=?", (id,))
 
+    def hidden(self, login: str) -> set[str]:
+        """The boards this Director hid from their sidebar: one read for the whole list."""
+        return {r[0] for r in self._db.execute("SELECT board FROM board_hidden WHERE director=?", (login,))}
+
+    def set_hidden(self, board: str, login: str, since: str) -> None:
+        """The board hidden from `login`'s sidebar since `since`; an empty `since` shows it again. One already hidden keeps its time."""
+        if since:
+            self._db.execute("INSERT OR IGNORE INTO board_hidden (board, director, since) VALUES (?, ?, ?)", (board, login, since))
+        else:
+            self._db.execute("DELETE FROM board_hidden WHERE board=? AND director=?", (board, login))
+
     def preset(self, id: str) -> str:
         """The last preset applied to the board, or "" for none."""
         r = self._db.execute("SELECT preset FROM board_preset WHERE board=?", (id,)).fetchone()
@@ -315,6 +332,7 @@ class BoardStore:
             "board_preset",
             "board_issue_groups",
             "board_routine_off",
+            "board_hidden",
         ):
             self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))
         self._db.execute("DELETE FROM boards WHERE id=?", (id,))

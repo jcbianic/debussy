@@ -8,6 +8,7 @@
 .board-to-decide { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
 .board-to-decide:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 .board-name { display: inline-flex; align-items: center; gap: 8px; }
+.board-name .pill { display: inline-flex; align-items: center; gap: 4px; }
 .board-description { margin: 8px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 .board-description__text { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .board-description__text[data-open] { display: block; -webkit-line-clamp: unset; }

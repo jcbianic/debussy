@@ -258,6 +258,12 @@ A hold the Director sets and lifts, each on its own: a host's refuses every new 
 the queue's holds its line, and a card's puts it aside (*frozen*, in the console). French: *pause*, *gelée*.
 _Avoid_: Freeze (but for a card), maintenance mode
 
+**Hide** (a board):
+A named Director takes a board out of *their own* sidebar, and shows it again: kept by the ledger under their login, so it follows them from
+machine to machine; a board is shown by default. It is neither a **pause** (which stops the board for everyone) nor a right: the board
+runs as before and every other access to it stays open. Refused to the anonymous Director. French: *masquer*, *afficher*.
+_Avoid_: Subscribe, unsubscribe, follow
+
 **Capacity**:
 How much may work at once: the runs at a runner (the Hub's own by default), the cards on a board or at a state. A full capacity is a soft barrier, and lowering it stops
 nothing. French: *capacité*.

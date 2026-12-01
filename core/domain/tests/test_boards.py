@@ -32,7 +32,7 @@ from debussy.cycle import Facts, MoveView, RetypeView
 from debussy.git import Issue
 from debussy.ids import is_issued
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
@@ -1455,6 +1455,61 @@ def test_an_unreadable_board_keeps_its_states_capacities(world):
     world.outdate("b", OLD)  # its states are unknown: what the ledger keeps still holds, a broken file lifts no limit
     assert world.boards.state_capacity("b") == {"todo": 1}
     assert world.boards.get("b").board.state_capacity == {"todo": 1}
+
+
+# ---- hiding: a Director's own choice of what their sidebar shows (card 287), kept by the ledger under their login
+
+
+def _hidden_for(world, caller=DIRECTOR):
+    return {b.id: b.hidden for b in world.boards.list(caller=caller).boards if b.id == "b"}
+
+
+def test_a_board_hidden_by_one_director_is_hidden_for_them_alone(world):
+    world.define("b", TWO)
+    alice, bob = director("alice"), director("bob")
+    world.boards.hide("b", True, alice)
+    assert _hidden_for(world, alice) == {"b": True}
+    assert _hidden_for(world, bob) == {"b": False}
+    assert _hidden_for(world) == {"b": False}  # the anonymous Director hides nothing
+
+
+def test_a_hidden_board_is_shown_again_and_hiding_twice_keeps_its_first_time(world, tmp_path):
+    world.define("b", TWO)
+    alice = director("alice")
+    world.boards.hide("b", True, alice)
+    world.boards.hide("b", False, alice)
+    assert _hidden_for(world, alice) == {"b": False}
+    world.boards.hide("b", False, alice)  # showing what is shown does nothing
+    assert _hidden_for(world, alice) == {"b": False}
+    store = BoardStore(open_ledger(tmp_path / "h.sqlite", migrate=True))
+    assert store.hidden("alice") == set()
+    store.set_hidden("b", "alice", "2026-11-01T10:00:00Z")
+    store.set_hidden("b", "alice", "2026-11-02T10:00:00Z")
+    assert store.hidden("alice") == {"b"}
+    assert [r[0] for r in store._db.execute("SELECT since FROM board_hidden")] == ["2026-11-01T10:00:00Z"]
+    store.set_hidden("b", "alice", "")
+    assert store.hidden("alice") == set()
+
+
+def test_hiding_is_refused_to_the_anonymous_director_and_to_a_session_and_writes_nothing(world):
+    world.define("b", TWO)
+    assert kind_of(lambda: world.boards.hide("b", True, DIRECTOR)) == (Kind.REFUSED, "NO_LOGIN")
+    assert kind_of(lambda: world.boards.hide("b", True, Caller("session", "s1"))) == (Kind.REFUSED, "NO_LOGIN")
+    assert world.ledger.db.execute("SELECT COUNT(*) FROM board_hidden").fetchone()[0] == 0
+
+
+def test_hiding_a_board_no_one_has_is_not_found(world):
+    assert kind_of(lambda: world.boards.hide("zz", True, director("alice"))) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_ledger_before_the_hiding_gets_its_table(tmp_path):
+    path = tmp_path / "d.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V17)], migrate=True)
+    assert not old.db.execute("SELECT 1 FROM sqlite_master WHERE name='board_hidden'").fetchall()
+    del old
+    ledger = open_ledger(path, migrate=True)
+    assert ledger.version == len(MIGRATIONS)
+    assert BoardStore(ledger).hidden("alice") == set()
 
 
 # ---- pause: the board holds back what is new (ADR 0048), a flag of the machine kept beside its capacity

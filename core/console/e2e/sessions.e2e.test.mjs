@@ -2790,6 +2790,138 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.deepEqual(awaiting(), []);
 });
 
+test("the boards a Director hides leave their own sidebar alone, drawn by the server and hydrated", EACH, async () => {
+  // X is « Livraison »; a card of jc waits on it. clara, a second Director, is invited as bob was; jc opens a second browser (a context of its own).
+  const X = "livraison", entry = `[data-test=nav-board-${X}]`;
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  writeFileSync(join(instance, "boards", `${X}.toml`), LIVRAISON);   // as the earlier tests write it: the pass registers it once
+  for (let i = 0; i < 100 && (await gateway(`/boards/${X}`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const card = (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Attend jc sur un board masqué", board: X }) })).json()).id;
+  assert.equal(debussy("card", "artifact", "--id", String(card), "--type", "demo", "--file", demo).status, 0);
+  for (let i = 0; i < 50 && !(await (await gateway("/cards/awaiting")).json()).cards.some((c) => c.card.id === card); i++) await new Promise((r) => setTimeout(r, 200));
+  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('clara', 'Clara'))"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(invited.status, 0, invited.stderr);
+  const secret = invited.stdout.trim();
+  const opened = [];   // every context this test opens, closed whatever happens
+  const faults = [];   // the errors of the pages of the other browsers: no « Hydration » among them
+  const browserOf = async () => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    opened.push(context);
+    const visit = await context.newPage();
+    visit.on("pageerror", (e) => faults.push(e.message));
+    visit.on("console", (m) => m.type() === "error" && faults.push(m.text()));
+    return visit;
+  };
+  const hydratedIn = (visit) => visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  /** What the server drew (the HTML before any script) and what the page says once hydrated, for the entry of X. */
+  const seen = async (visit, path) => {
+    const served = await (await visit.context().request.get(`${BASE}${path}`)).text();
+    await visit.goto(`${BASE}${path}`);
+    await hydratedIn(visit);
+    await visit.locator("[data-test=nav-boards]").waitFor();
+    return { served: served.includes(`data-test="nav-board-${X}"`), hydrated: (await visit.locator(entry).count()) === 1 };
+  };
+  const before = errors.length;
+  try {
+    const clara = await browserOf();
+    await clara.goto(`${BASE}/welcome#${secret}`);
+    await clara.locator("[data-test=director-welcome]").waitFor();
+    await hydratedIn(clara);
+    await clara.fill("[data-test=welcome-password]", "le mot de passe de clara");
+    await clara.fill("[data-test=welcome-again]", "le mot de passe de clara");
+    await clara.click("[data-test=welcome-give]");
+    await clara.locator("[data-test=director-who]", { hasText: "Clara" }).waitFor();
+    const signIn = async (visit) => {   // jc, at the door
+      await visit.goto(`${BASE}/login`);
+      await visit.locator("[data-test=director-login]").waitFor();
+      await hydratedIn(visit);
+      await visit.fill("[data-test=director-login]", "jc");
+      await visit.fill("[data-test=director-password]", "un mot de passe");
+      await visit.click("[data-test=director-give]");
+      await visit.locator("[data-test=nav-boards]").waitFor();
+    };
+    const other = await browserOf();   // jc, elsewhere
+    await signIn(other);
+    if (!(await page.context().cookies()).some((c) => c.httpOnly && c.name.startsWith("debussy-"))) await signIn(page);   // run alone: this browser has no session yet
+
+    await page.goto(`${BASE}/`);
+    await hydrated();
+    const home = (await page.locator("[data-test=nav-home]").innerText()).trim();   // the Accueil's badge counts what waits, hidden boards included
+    await page.locator(entry).waitFor();
+    assert.equal(await page.locator("[data-test=nav-boards]").innerText(), "Gérer les boards");   // nothing hidden: nothing said
+    await page.goto(`${BASE}/instance/boards`);
+    await hydrated();
+    assert.match(await page.locator("[data-test=boards] th", { hasText: "Dans ma barre" }).innerText(), /Pour vous seul/);
+    const bar = (id) => page.locator(`[data-test=board-row]:has(a[href$="/${id}"]) [data-test=board-bar]`);
+    const navigations = [];
+    page.on("framenavigated", (f) => f === page.mainFrame() && navigations.push(f.url()));
+    await bar(X).getByRole("button", { name: "Masqué" }).click();   // jc leaves X out of the bar: no reload
+    await page.locator(entry).waitFor({ state: "detached" });
+    await page.locator("[data-test=nav-boards]", { hasText: "1 masqué" }).waitFor();
+    assert.deepEqual(navigations, [], "no navigation: the page was not reloaded");
+    assert.equal(await bar(X).locator("button[aria-pressed=true]").innerText(), "Masqué");
+    assert.equal(await page.locator(`[data-test=board-row]:has(a[href$="/${X}"])`).evaluate((row) => getComputedStyle(row).opacity), "1");   // never dimmed
+
+    // clara keeps X, jc's other browser loses it: in the HTML the server wrote, then once hydrated
+    assert.deepEqual(await seen(clara, "/instance/boards"), { served: true, hydrated: true });
+    assert.deepEqual(await seen(other, "/instance/boards"), { served: false, hydrated: false });
+    assert.deepEqual(await seen(other, "/"), { served: false, hydrated: false });
+
+    // Criterion 12: the list is read under one key (`boards:`) for every Director, and each is shown their own choice, never the other's:
+    // the table's « Dans ma barre » for X, in the HTML the server writes (requests of the three Directors' browsers interleaved, so that a
+    // shared payload would show), then in the page once hydrated.
+    const pressedInHtml = async (visit) => {
+      const html = await (await visit.context().request.get(`${BASE}/instance/boards`)).text();
+      const row = html.slice(html.indexOf(`href="/instance/boards/${X}"`));
+      const seg = row.slice(0, row.indexOf("</tr>")).match(/aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/);
+      return seg ? seg[1].replace(/<[^>]*>/g, "").trim() : null;
+    };
+    const asked = [[clara, "Affiché"], [other, "Masqué"], [page, "Masqué"]];
+    for (let round = 0; round < 3; round++) {
+      const answers = await Promise.all(asked.map(([visit]) => pressedInHtml(visit)));
+      assert.deepEqual(answers, asked.map(([, word]) => word), "the server draws each Director's own choice");
+    }
+    for (const [visit, word] of asked) {
+      await visit.goto(`${BASE}/instance/boards`);
+      await hydratedIn(visit);
+      assert.equal(await visit.locator(`[data-test=board-row]:has(a[href$="/${X}"]) [data-test=board-bar] button[aria-pressed=true]`).innerText(), word, "and so does the page once hydrated");
+    }
+
+    // X stays reachable: by its address, « Gérer les boards », its card's link, the palette, and the Accueil
+    await page.goto(`${BASE}/boards/${X}`);
+    await hydrated();
+    await page.locator("[data-test=board-columns]").waitFor();
+    await page.goto(`${BASE}/instance/boards`);
+    await hydrated();
+    await page.locator("[data-test=board-row] a", { hasText: "Livraison" }).first().waitFor();
+    await page.goto(`${BASE}/cards/${card}`);
+    await hydrated();
+    await page.locator("[data-test=card-option-validation-ok]").waitFor();   // the card's link opens, and it is the card of a hidden board
+    await page.goto(`${BASE}/observability/sessions`);
+    await hydrated();
+    await page.keyboard.press(`${metaKey()}+k`);
+    const palette = page.locator("[data-test=palette]");
+    await palette.waitFor();
+    await page.keyboard.type("Livraison");
+    await palette.locator("[role=option]", { hasText: "Livraison" }).first().waitFor();   // « Aller à » heads the group of destinations
+    await page.keyboard.press("Enter");
+    await page.waitForURL(new RegExp(`/boards/${X}$`));
+    await page.goto(`${BASE}/`);
+    await hydrated();
+    assert.equal((await page.locator("[data-test=nav-home]").innerText()).trim(), home, "the Accueil's badge does not move");
+    await page.locator("[data-test=home-band]").waitFor();
+    assert.ok((await (await page.request.get(`${BASE}/api/cards/awaiting`)).json()).cards.some((c) => c.card.id === card), "its card still waits for jc");
+
+    assert.deepEqual(faults.filter((e) => /Hydration/.test(e)), [], "no hydration mismatch in the other browsers");
+    assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "nor in jc's");
+  } finally {
+    await gateway(`/boards/${X}/hidden`, { method: "DELETE" });   // as it was found
+    await gateway(`/cards/${card}/archive`, { method: "POST", headers: json, body: "{}" });
+    for (const context of opened) await context.close();
+  }
+});
+
 test("on a board, « Trancher » and the header's pill open the card's page, where the verdict is taken", EACH, async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);

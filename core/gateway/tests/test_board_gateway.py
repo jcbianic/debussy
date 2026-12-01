@@ -532,3 +532,12 @@ def test_the_stewards_route_serves_each_relief_with_its_cards(client, world):
     (card,) = relief["cards"]
     assert (card["card"], card["title"], card["outcome"], card["to"], card["way"]) == (n, "Livrée", "left", "fin", "forward")
     assert (card["came_from"], card["passed_to"]) == (0, 0)
+
+
+def test_hiding_without_a_login_is_refused_whatever_the_board(client, world):
+    world.define("livraison", FLOW)
+    refused = client.put("/boards/livraison/hidden")  # no Directors: the anonymous one, who has no login to hide for
+    assert (refused.status_code, refused.json()["code"]) == (409, "NO_LOGIN")
+    assert client.delete("/boards/livraison/hidden").status_code == 409
+    assert not any(b["hidden"] for b in client.get("/boards").json()["boards"])
+    assert client.put("/boards/zz/hidden").status_code == 409  # no login comes before the board is looked for
