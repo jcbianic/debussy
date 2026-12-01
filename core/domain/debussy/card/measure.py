@@ -1,4 +1,4 @@
-"""measure: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not measured), the
+"""measure: what a card's tree measures, as the core computes it (ADR 0072): the kind of each file (source, test, or not measured), the
 lines of each kind and what the card added and removed in each. Pure: it is handed the `Tree` the module Git read, and returns what the
 journal's line `measured` keeps and says. The same tree always gives the same figures.
 
@@ -26,6 +26,7 @@ from typing import Literal, get_args
 from debussy.git import Tree
 
 KINDS = ("source", "test")
+type Suite = Literal["fast", "full"]  # the suite a measure was taken by: the fast track of `debussy test --fast`, or the rest
 type Metric = Literal["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
 METRICS: tuple[Metric, ...] = get_args(Metric.__value__)  # the eight, in the order a card shows them
 CODE = frozenset(
@@ -81,6 +82,8 @@ class Measure:
         tuple[str, int, int], ...
     ] = ()  # the five files of the window weighing most: (path, cards that touched it, lines in this tree)
     hot_share: float = 0.0  # their share of the weight of every file the window touched
+    suite: Suite | Literal[""] = ""  # the suite it was taken by (card 259); "": a line written before it was kept, not recorded
+    reference: int | None = None  # the card it was compared with (the first of the window); None: none, or not recorded
 
 
 def _is_test(path: str) -> bool:
@@ -160,8 +163,12 @@ def measure(
     report: str | None = None,
     timings: Mapping[str, float] | None = None,
     window: Sequence[Measure] = (),
+    *,
+    suite: Suite = "full",
+    reference: int | None = None,
 ) -> Measure:
-    """`window`: the final measures of the cards of the board that ended in success, the last one first (the reference is the first)."""
+    """`window`: the final measures of the cards of the board that ended in success, the last one first (the reference is the first,
+    `reference` the number of its card). `suite` is the one the measure is taken by."""
     sizes: dict[str, list[int]] = {k: [] for k in KINDS}
     for path, n in tree.lines.items():
         if kind := kind_of(path):
@@ -190,7 +197,66 @@ def measure(
         compare(numbers, window[0] if window else None),
         spots,
         share,
+        suite,
+        reference,
     )
+
+
+type Reads = Literal["value", "zero", "unchanged", "absent"]
+type Why = Literal["", "fast", "unreadable", "baseless", "no_patch"]
+
+
+@dataclass(frozen=True)
+class Head:
+    """The headline figure of a metric: what the card changed. `reads` tells the four readings apart: a `value`; `zero`, a counted or read
+    zero; `unchanged`, a gap that is nil; `absent`, the measure gives nothing (`value` None, never 0), and `why` when it knows."""
+
+    value: Number | None
+    reads: Reads
+    why: Why = ""
+
+
+def _absent(why: Why = "") -> Head:
+    return Head(None, "absent", why)
+
+
+def _head(value: Number, nil: Reads) -> Head:
+    return Head(value, nil if value == 0 else "value")
+
+
+def _gap(m: Measure, metric: str, names: tuple[str, ...]) -> Head:
+    """The sum of the gaps against the reference of the figures a metric names; absent when none was compared (unreadable report, then no
+    reference recorded, else unknown)."""
+    found = [m.deltas[n] for f in names if (n := f"{metric}.{f}") in m.deltas]
+    if found:
+        return _head(round(sum(found), 2), "unchanged")
+    return _absent("unreadable" if m.unreadable else "baseless" if m.suite and m.reference is None else "")
+
+
+def heads(m: Measure) -> dict[Metric, Head]:
+    """The headline figure of each of the eight metrics, in their order: the rule the card and the range share (ADR 0072, card 259). Pure."""
+    big = set(grown(m))
+    hit = {t.path for t in m.files}
+    covered, total = m.report.get("coverage.patch_covered"), m.report.get("coverage.patch_total")
+    if covered is None or total is None:
+        coverage = _absent("unreadable" if m.unreadable else "fast" if m.suite == "fast" else "")
+    elif total == 0:
+        coverage = _absent("no_patch")
+    else:
+        coverage = _head(round(100 * covered / total, 1), "zero")
+    moved = [v for n, v in m.report.items() if n.startswith(STRUCTURE)]
+    return {
+        "lines": _head(sum(m.added.values()) - sum(m.removed.values()), "unchanged"),
+        "concentration": _head(len(big), "zero") if m.p95 else _absent(),
+        "hotspots": _head(sum(1 for p, _, _ in m.hot if p in hit), "zero")
+        if m.hot
+        else _absent("baseless" if m.suite and m.reference is None else ""),
+        "coverage": coverage,
+        "tests": _gap(m, "tests", ("pytest", "console", "e2e")),
+        "complexity": _gap(m, "complexity", ("python", "console")),
+        "debts": _gap(m, "debts", ("lists", "escapes")),
+        "structure": _head(sum(1 for v in moved if v), "unchanged") if moved else _absent("unreadable" if m.unreadable else ""),
+    }
 
 
 def said(m: Measure) -> str:

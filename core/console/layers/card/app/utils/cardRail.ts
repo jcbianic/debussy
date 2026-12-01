@@ -1,6 +1,5 @@
 // A card's rail, without Vue or Nuxt: its cost, what it holds, its next act, its course at a glance, its targets and its figures. Tested
 // by `pnpm test`.
-import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
 import { type CardDetail, type CardCost, type CardLinkState, type CardStage, type CardGroup, type CardShelf, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
@@ -78,62 +77,6 @@ export function cardRailTargets(targets: readonly CardDetail["targets"][number][
   return { rows, over: rows.filter((r) => r.over).length };
 }
 
-export type CardMeasureRow = Schemas["MeasureRow"];
-export type CardMeasured = Schemas["Measured"];
-
-const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("card.quality.concentration"), hotspots: tk("card.quality.hotspots"), coverage: tk("card.quality.coverage"), tests: tk("card.quality.tests"), complexity: tk("card.quality.complexity"), debts: tk("card.quality.debts"), structure: tk("card.quality.structure") } as const;
-
-// The words of the repository's report (ADR 0070), by metric: a figure is named in its metric, so « lines » of the coverage is not the lines'.
-const QUALITY_REPORTED: Record<string, Record<string, MessageKey>> = {
-  coverage: { total: tk("card.quality.reported.total"), lines: tk("card.quality.reported.lines"), branches: tk("card.quality.reported.branches"), patch_covered: tk("card.quality.reported.patchCovered"), patch_total: tk("card.quality.reported.patchTotal") },
-  debts: { lists: tk("card.quality.reported.lists"), escapes: tk("card.quality.reported.escapes") },
-  tests: { total: tk("card.quality.reported.all"), slow: tk("card.quality.reported.slow") },
-  complexity: { total: tk("card.quality.reported.total") },
-};
-// A name that is no French word (a tool, a unit: « pytest », « Python », « p95 ») is not in the catalogue: it is the same in every language.
-const QUALITY_TOOLS: Record<string, Record<string, string>> = { complexity: { python: "Python", console: "console" }, tests: { pytest: "pytest", console: "console", e2e: "e2e" } };
-const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
-const QUALITY_HOT: Record<string, MessageKey> = { touched: tk("card.quality.hot.touched"), top5_share: tk("card.quality.hot.top5Share") };
-
-/** A number with its sign, comma for decimals: `+2`, `−1`, `+0,2`; a zero has none. */
-function signed(v: number): string {
-  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${String(Math.abs(v)).replace(".", ",")}`;
-}
-
-/** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
-function cardQualityFigure(f: Schemas["MeasureFigure"], metric = "", { t, label }: Tongue): string {
-  const reported = (name: string) => (QUALITY_REPORTED[metric]?.[name] ? label(QUALITY_REPORTED[metric]![name]!) : QUALITY_TOOLS[metric]?.[name]);
-  const spread = (change: string) => (change === "grown" ? t("card.quality.grown") : change === "p95" ? "p95" : change === "top5" ? "top 5 %" : undefined);
-  if (metric === "structure") {  // what the card moved against its merge-base: a signed count by name
-    const [kind, module] = f.name.split(".");
-    return `${kind === "interface" ? t("card.quality.moved.interface", { module }) : label(kind === "deps" ? tk("card.quality.moved.deps") : tk("card.quality.moved.edges"))} ${signed(f.value)}`;
-  }
-  const duration = (name: string) => t("card.quality.duration", { of: name === "time.total" ? t("card.quality.total") : name.slice(5) });
-  if (f.name.endsWith("_delta")) {  // the card against the reference, frozen when it was measured
-    const name = f.name.slice(0, -6);
-    const word = name.startsWith("time.") ? duration(name) : (reported(name) ?? name);
-    return `Δ ${word} ${signed(f.value)}${name.startsWith("time.") ? " s" : metric === "coverage" ? " pt" : ""}`;
-  }
-  if (metric === "hotspots" && QUALITY_HOT[f.name]) return `${label(QUALITY_HOT[f.name]!)} ${f.name === "top5_share" ? `${Math.round(f.value * 100)} %` : f.value}`;
-  if (f.name.startsWith("time.")) return `${duration(f.name)} ${String(f.value).replace(".", ",")} s`;
-  const word = reported(f.name);
-  if (word) return `${word} ${String(f.value).replace(".", ",")}${metric === "coverage" && QUALITY_PERCENT.has(f.name) ? " %" : ""}`;
-  const [kind, change] = f.name.split("_");
-  const spreadWord = spread(change ?? "");
-  if (spreadWord) return `${kind} ${spreadWord} ${change === "top5" ? `${Math.round(f.value * 100)} %` : f.value}`;
-  if (change === "added" || change === "removed") return `${kind} ${change === "added" ? "+" : "−"}${f.value}`;
-  return `${f.name} ${String(f.value).replace(".", ",")}`;
-}
-
-/** The eight metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
- * measure does not give is « absente », never 0. */
-export function cardQualityRows(rows: readonly CardMeasureRow[], tongue: Tongue): { metric: string; label: string; card: string; repo: string }[] {
-  const { t } = tongue;
-  const reading = (metric: string, figures: CardMeasureRow["card"], files: readonly string[] = []) =>
-    figures?.length === 0 ? t("card.quality.unchanged") : figures ? figures.map((f) => cardQualityFigure(f, metric, tongue)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : t("card.quality.absent");
-  return rows.map((r) => ({ metric: r.metric, label: tongue.label(QUALITY_LABELS[r.metric]), card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
-}
-
 /** The card's figures that its timeline gives: its five times, its runs, its sessions and the Director's interventions. */
 export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue): { label: string; value: string }[] {
   const { t } = tongue;
@@ -147,29 +90,4 @@ export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue): { label: 
     { label: t("card.metrics.sessions"), value: String(tl.sessions) },
     { label: t("card.metrics.interventions"), value: String(tl.interventions) },
   ];
-}
-
-/** What a card's measure is worth, said before its figures (ADR 0072): `tone`, « ok » when the suite passed on a committed tree, « warn »
- * when it did not, cannot be compared or its report does not read, « none » before a first measure; `head`, the verdict in a line; `notes`,
- * what the figures below lack and why. */
-export function cardMeasureVerdict(m: CardMeasured | null | undefined, { t }: Tongue): { tone: "ok" | "warn" | "none"; head: string; notes: string[] } {
-  if (!m) return { tone: "none", head: t("card.measured.never"), notes: [t("card.measured.neverWhy")] };
-  const notes = [
-    ...(m.dirty ? [t("card.measured.dirty")] : []),
-    ...(m.based ? [] : [t("card.measured.noBase")]),
-    ...(m.report === "unreadable" ? [t("card.measured.unreadable")] : m.report === "none" ? [t("card.measured.noReport")] : []),
-  ];
-  const warn = m.dirty || !m.based || m.report === "unreadable";
-  return { tone: warn ? "warn" : "ok", head: m.dirty ? t("card.measured.passedDirty", { commit: m.commit }) : t("card.measured.passed", { commit: m.commit }), notes };
-}
-
-/** A measure's readings apart: those it gives, a fact each (« Lignes · carte »), and the metrics it gives nothing of, by their names. */
-export function cardQualitySplit(rows: readonly CardMeasureRow[], tongue: Tongue): { given: { label: string; value: string }[]; absent: string[] } {
-  const { t } = tongue;
-  const said = cardQualityRows(rows, tongue);
-  const given = said.flatMap((r, i) => [
-    ...(rows[i]!.card ? [{ label: t("card.quality.ofCard", { metric: r.label }), value: r.card }] : []),
-    ...(rows[i]!.repo ? [{ label: t("card.quality.ofRepository", { metric: r.label }), value: r.repo }] : []),
-  ]);
-  return { given, absent: said.filter((_, i) => !rows[i]!.card && !rows[i]!.repo).map((r) => r.label) };
 }

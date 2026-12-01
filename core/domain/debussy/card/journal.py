@@ -14,7 +14,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
-    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0070) and the measure it holds, read back
+    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0072) and the measure it holds, read back
     commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
                                                    the comments made on the lines of each file of the diff, what a review tells
     chosen(line) / replied(line) / answered(line)  what such a line holds, typed
@@ -93,6 +93,7 @@ from debussy.card.views import (
     AwaitedView,
     CardActivity,
     CardJob,
+    CardMeasure,
     CourseDecision,
     CourseStage,
     CourseStep,
@@ -100,7 +101,6 @@ from debussy.card.views import (
     DepositCount,
     DiffComment,
     JournalLine,
-    Measured,
     MeasureFigure,
     MeasureRow,
     QualityHot,
@@ -428,6 +428,7 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data |= {"report": json.dumps(m.report, separators=(",", ":"), sort_keys=True), "unreadable": "1" if m.unreadable else ""}
     data |= {"deltas": json.dumps(m.deltas, separators=(",", ":"), sort_keys=True), "hot": json.dumps(m.hot, separators=(",", ":"))}
     data["hot_share"] = str(m.hot_share)
+    data |= {"suite": m.suite, "reference": str(m.reference) if m.reference is not None else ""}
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
 
@@ -449,54 +450,64 @@ def measurement(e: Entry) -> ms.Measure:
         json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
         tuple((p, n, lines) for p, n, lines in json.loads(x.get("hot", "[]"))),
         float(x.get("hot_share", "0")),
+        "fast" if x.get("suite") == "fast" else "full" if x.get("suite") == "full" else "",  # before card 259: no suite, "" (not recorded)
+        int(x["reference"]) if x.get("reference") else None,
     )
 
 
-def measure_taken(e: Entry) -> Measured:
-    """How the measure a `measured` line holds was taken: its commit, when, on what tree, against a base or none, and what became of the
-    repository's report (the durations the CLI adds are no report)."""
-    m = measurement(e)
-    given = any(not name.startswith(ms.TIME) for name in m.report)
-    return Measured(
-        commit=m.commit, at=e.at, dirty=m.dirty, based=bool(m.base), report="unreadable" if m.unreadable else "given" if given else "none"
-    )
-
-
-def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
+def measure_rows(m: ms.Measure) -> list[MeasureRow]:
     """The eight metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
-    measure does not give one, or when there is no measure. The lines are the core's own; coverage, complexity and debts are the repository's
+    measure does not give one. The lines are the core's own; coverage, complexity and debts are the repository's
     report's, shown by the names `ms.REPORTED` gives each."""
     rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
-    if m:
-        big = set(ms.grown(m))
-        ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
-        rows["lines"] = MeasureRow(
-            metric="lines",
-            card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
-            repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
-        )
-        rows["concentration"] = MeasureRow(
-            metric="concentration",
-            card=_figures({f"{k}_grown": sum(1 for t in m.files if t.path in big and t.kind == k) for k in ms.KINDS if k in m.p95}) or None,
-            repo=_figures({f"{k}_{w}": v[k] for k in ms.KINDS for w, v in (("p95", m.p95), ("top5", m.top5)) if k in v}) or None,
-            files=list(big),
-        )
-        spots = [p for p, _, _ in m.hot if any(t.path == p for t in m.files)]
-        rows["hotspots"] = MeasureRow(
-            metric="hotspots",
-            card=_figures({"touched": len(spots)}) if m.hot else None,
-            repo=_figures({"top5_share": m.hot_share}) if m.hot else None,
-            files=spots,
-        )
-        for metric, (card, repo) in ms.REPORTED.items():
-            rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
-        rows["structure"] = MeasureRow(metric="structure", card=_moved(m))  # a move against the merge-base: no reference, no repo reading
-        if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
-            rows["tests"].repo = [*(rows["tests"].repo or []), *times]
-        for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
-            if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
-                row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
+    big = set(ms.grown(m))
+    ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
+    rows["lines"] = MeasureRow(
+        metric="lines",
+        card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
+        repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
+    )
+    rows["concentration"] = MeasureRow(
+        metric="concentration",
+        card=_figures({f"{k}_grown": sum(1 for t in m.files if t.path in big and t.kind == k) for k in ms.KINDS if k in m.p95}) or None,
+        repo=_figures({f"{k}_{w}": v[k] for k in ms.KINDS for w, v in (("p95", m.p95), ("top5", m.top5)) if k in v}) or None,
+        files=list(big),
+    )
+    spots = [p for p, _, _ in m.hot if any(t.path == p for t in m.files)]
+    rows["hotspots"] = MeasureRow(
+        metric="hotspots",
+        card=_figures({"touched": len(spots)}) if m.hot else None,
+        repo=_figures({"top5_share": m.hot_share}) if m.hot else None,
+        files=spots,
+    )
+    for metric, (card, repo) in ms.REPORTED.items():
+        rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
+    rows["structure"] = MeasureRow(metric="structure", card=_moved(m))  # a move against the merge-base: no reference, no repo reading
+    if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
+        rows["tests"].repo = [*(rows["tests"].repo or []), *times]
+    for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
+        if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
+            row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
+    for metric, head in ms.heads(m).items():
+        rows[metric].head, rows[metric].reads, rows[metric].why = head.value, head.reads, head.why
     return list(rows.values())
+
+
+def card_measure(e: Entry) -> CardMeasure:
+    """The last measure of a card as its page shows it: where it comes from (when its line was written, the commit, whether the tree held
+    more than it, the suite and the reference, as `measurement` reads them), then its eight metrics."""
+    m = measurement(e)
+    given = any(not name.startswith(ms.TIME) for name in m.report)  # the durations the CLI adds are no report
+    return CardMeasure(
+        at=e.at,
+        commit=m.commit[:7],
+        dirty=m.dirty,
+        suite=m.suite,
+        reference=m.reference,
+        based=bool(m.base),
+        report="unreadable" if m.unreadable else "given" if given else "none",
+        rows=measure_rows(m),
+    )
 
 
 def quality(board: str, ended: Sequence[tuple[CardEntry, Entry]], durations: Sequence[float]) -> QualityTrend:

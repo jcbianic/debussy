@@ -34,7 +34,7 @@ const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_TALK_TAB]: { icon: "i-lucide-messages-square", label: tk("card.tabs.talk") }, [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
 };
 /** What a tool says at its right: the files of the Diff, the lines of the Journal, the metrics measured. */
-const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure.length : null);
+const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : null);
 </script>
 
 <template>

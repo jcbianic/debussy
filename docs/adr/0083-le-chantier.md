@@ -15,7 +15,7 @@ place. Ce qui la tient à l'écart est aujourd'hui éparpillé dans Card :
   compose ce qu'en apprend le handler (`model.workplaces_brief`) ;
 - **ce que sa branche a changé** : `Cards._branch` lit `card-<n>` dans le clone de chaque dépôt par le module Git
   (`branch_changes`) et en fait le diff de la carte ;
-- **la mesure de son arbre** (ADR 0070, 0072) : `Cards.measure` lit l'arbre par le module Git (`git.tree`) et le mesure
+- **la mesure de son arbre** (ADR 0072) : `Cards.measure` lit l'arbre par le module Git (`git.tree`) et le mesure
   (`card/measure.py`) ;
 - **l'état de ses pull requests** : `Cards.links` demande à GitHub, par le module Git, ce qu'il dit des liens déposés.
 

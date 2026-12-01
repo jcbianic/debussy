@@ -1159,3 +1159,9 @@ def test_a_boards_clone_is_read_by_repository_and_an_unknown_board_or_repository
     assert client.get("/cards/board/cloned/clone", params={"repository": "api"}).json()["repository"] == "api"
     assert client.get("/cards/board/cloned/clone", params={"repository": "nope"}).status_code == 404
     assert client.get("/cards/board/nobody/clone").status_code == 404  # and `clone` is not taken for a card's id
+
+
+def test_the_detail_of_a_card_never_measured_says_measure_is_null(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/1").json()["measure"] is None

@@ -1,4 +1,4 @@
-"""A measure against its reference and the hot spots (ADR 0070): at the writing, in its transaction, the card's measure is compared with the
+"""A measure against its reference and the hot spots (ADR 0072): at the writing, in its transaction, the card's measure is compared with the
 last measure of the last card of its board that ended in success (the card measured left out), and the files most touched by the last 50 such
 cards are weighed. What is computed is kept in the line, frozen: it says `next` as it was then. Through the interface, on an in-memory
 ledger and a real repository."""
@@ -90,7 +90,7 @@ def last(w, n):
 
 
 def rows_of(w, n):
-    return {r.metric: r for r in w.cards.get(n).measure}
+    return {r.metric: r for r in w.cards.get(n).measure.rows}
 
 
 def named(figures):
@@ -292,3 +292,24 @@ def test_the_trend_keeps_the_last_fifty_points(board, repo):
         finish(board, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:30:00Z")
     t = board.cards.trend("reference")
     assert len(t.points) == 50 and t.points[-1].at == "2026-11-03T03:30:00Z"
+
+
+def test_a_measure_keeps_the_card_it_is_compared_with(board, repo):
+    one, two = card(board), card(board)
+    for n, day in ((one, 1), (two, 2)):
+        take(board, repo, n, report(10))
+        finish(board, n, f"2026-11-0{day}T12:00:00Z")
+    failed = card(board)
+    take(board, repo, failed, report(10))
+    finish(board, failed, "2026-11-03T12:00:00Z", "dropped")  # a failure ended last: not a reference
+    current = card(board)
+    take(board, repo, current, report(11))
+    assert board.cards.get(current).measure.reference == int(two)  # the last card ended in success with a measure, not another
+    assert j.measurement(last(board, current)).reference == int(two)
+
+
+def test_the_first_measure_of_a_board_keeps_no_reference(board, repo):
+    first = card(board)
+    take(board, repo, first, report(10))
+    assert board.cards.get(first).measure.reference is None
+    assert j.measurement(last(board, first)).reference is None

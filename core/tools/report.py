@@ -1,4 +1,4 @@
-"""report: the named numbers Debussy's own repository gives its `debussy test` measure (ADR 0070), written as a flat JSON object
+"""report: the named numbers Debussy's own repository gives its `debussy test` measure (ADR 0072), written as a flat JSON object
 `name -> number` that the core keeps without reading any tool's format. It is Debussy's last default step (`checkout.default_steps`), run
 in `core/` after the tests whose coverage it reads. It may run git and the linters: it is a step of the repository, not the core.
 `--fast` is the fast track's report (ADR 0072, amended by card 198): it reads no coverage, calls no ESLint and reads no e2e JUnit, even

@@ -93,7 +93,7 @@ clone.
 - **Une consigne : `DEBUSSY_RUNTIME=$(mktemp -d)` avant chaque test** (#610, piste 3) : une règle de pratique, sans garde ; c'est
   l'oubli qui a cassé l'instance.
 - **Retirer tout `DEBUSSY_*`, comme l'e2e** : le travail perdrait l'identité par laquelle `debussy test` trouve sa carte et y dépose sa
-  mesure (ADR 0070).
+  mesure (ADR 0072).
 - **Le dépôt de l'instance comme dossier du handler** : il y pourrait écrire les fichiers `agents/` et `boards/` de l'instance.
 
 ## Les mots

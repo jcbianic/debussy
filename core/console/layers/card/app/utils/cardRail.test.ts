@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardQualityRows } from "./cardRail.ts";
+import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics } from "./cardRail.ts";
 import type { CardDetail, CardGroup } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -67,72 +67,6 @@ test("the metrics are the timeline's figures", () => {
   assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Exécution des jobs", "File des jobs", "Attente du Directeur", "Système", "Runs", "Sessions", "Interventions du Directeur"]);
   assert.deepEqual(m.slice(0, 5).map((x) => x.value), ["1 h 00", "5 min", "2 min", "10 min", "1 min"]);
   assert.deepEqual(m.slice(5).map((x) => x.value), ["9", "3", "4"]);
-});
-
-test("the quality rows say a delta against the reference with its sign, and the hot spots a card touches", () => {
-  const r = cardQualityRows([
-    { metric: "hotspots", card: [{ name: "touched", value: 2 }], repo: [{ name: "top5_share", value: 0.93 }], files: ["core/a.py", "core/c.py"] },
-    { metric: "coverage", card: [{ name: "total_delta", value: 0.2 }], repo: [{ name: "total", value: 98.4 }], files: [] },
-    { metric: "complexity", card: [{ name: "python_delta", value: -1 }, { name: "console_delta", value: 0 }], repo: [{ name: "python", value: 22 }], files: [] },
-    { metric: "tests", card: [{ name: "time.total_delta", value: 20 }], repo: [{ name: "time.total", value: 150 }], files: [] },
-  ], FR_TONGUE);
-  assert.equal(r[0]!.card, "points chauds touchés 2 (core/a.py, core/c.py)");
-  assert.equal(r[0]!.repo, "part des 5 premiers 93 %");
-  assert.equal(r[1]!.card, "Δ globale +0,2 pt");
-  assert.equal(r[2]!.card, "Δ Python −1 · Δ console 0");
-  assert.equal(r[3]!.card, "Δ durée totale +20 s");
-});
-
-test("the quality rows say each reading in words, an absent one « absente », never 0", () => {
-  const r = cardQualityRows([
-    { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }], files: [] },
-    { metric: "concentration", card: [{ name: "source_grown", value: 1 }], repo: [{ name: "source_p95", value: 340 }, { name: "test_top5", value: 0.35 }], files: ["core/a.py"] },
-    { metric: "coverage", card: [{ name: "patch_covered", value: 9 }, { name: "patch_total", value: 10 }], repo: [{ name: "total", value: 98.4 }, { name: "lines", value: 98.8 }, { name: "branches", value: 96.4 }], files: [] },
-    { metric: "complexity", card: null, repo: [{ name: "python", value: 22 }, { name: "console", value: 15 }], files: [] },
-    { metric: "debts", card: null, repo: [{ name: "lists", value: 92 }, { name: "escapes", value: 30 }], files: [] },
-    { metric: "tests", card: null, repo: [{ name: "pytest", value: 2985 }, { name: "slow", value: 12 }, { name: "time.total", value: 412.5 }, { name: "time.e2e", value: 323 }], files: [] },
-  ], FR_TONGUE);
-  assert.deepEqual(r[0], { metric: "lines", label: "Lignes", card: "source +120 · source −0 · test +80", repo: "source 49010 · ratio 1,15" });
-  assert.deepEqual(r[1], {
-    metric: "concentration",
-    label: "Concentration",
-    card: "source grossit au-dessus du p95 1 (core/a.py)",
-    repo: "source p95 340 · test top 5 % 35 %",
-  });
-  assert.deepEqual(r[2], {
-    metric: "coverage",
-    label: "Couverture",
-    card: "lignes du patch couvertes 9 · lignes du patch 10",
-    repo: "globale 98,4 % · lignes 98,8 % · branches 96,4 %",
-  });
-  assert.deepEqual(r[3], { metric: "complexity", label: "Complexité", card: "absente", repo: "Python 22 · console 15" });
-  assert.deepEqual(r[4], { metric: "debts", label: "Dettes", card: "absente", repo: "listes 92 · échappatoires 30" });
-  assert.deepEqual(r[5], {
-    metric: "tests",
-    label: "Tests",
-    card: "absente",
-    repo: "pytest 2985 · de plus d'1 s 12 · durée totale 412,5 s · durée e2e 323 s",
-  });
-});
-
-test("a repository that counts its tests and its complexity once says each total in words", () => {
-  const r = cardQualityRows([
-    { metric: "tests", card: null, repo: [{ name: "total", value: 10 }, { name: "slow", value: 0 }], files: [] },
-    { metric: "complexity", card: null, repo: [{ name: "total", value: 4 }], files: [] },
-  ], FR_TONGUE);
-  assert.equal(r[0]!.repo, "au total 10 · de plus d'1 s 0");
-  assert.equal(r[1]!.repo, "globale 4");
-});
-
-test("the structure row says what moved with its sign, « inchangée » when nothing did and « absente » without a report", () => {
-  const r = cardQualityRows([
-    { metric: "structure", card: [{ name: "deps", value: -1 }, { name: "edges", value: 1 }, { name: "interface.card", value: 2 }], repo: null, files: [] },
-    { metric: "structure", card: [], repo: null, files: [] },
-    { metric: "structure", card: null, repo: null, files: [] },
-  ], FR_TONGUE);
-  assert.deepEqual(r[0], { metric: "structure", label: "Structure", card: "dépendances −1 · liens d'import +1 · interface card +2", repo: "absente" });
-  assert.equal(r[1]!.card, "inchangée");
-  assert.equal(r[2]!.card, "absente");
 });
 
 test("the rail's targets are worded one row each: its value, its target, its signed gap or « dans la cible »", () => {

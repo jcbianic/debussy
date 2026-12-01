@@ -53,7 +53,7 @@ another brick, an extension):
     cards.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
     cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
-    cards.write("12", Measure(tree, report, timings), caller)    # its tree measured, a line of the core's kind `measured` (ADR 0070)
+    cards.write("12", Measure(tree, report, timings), caller)    # its tree measured, a line of the core's kind `measured` (ADR 0072)
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
     cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
     cards.recap_of("12")                           # the last recap written, or None
@@ -78,7 +78,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
     answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
 `clone.py`: the tree of a board's clone as the Director reads it, pure (card 254): each branch's side, the fifteen drawn and the others counted.
 `branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
-`measure.py`: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not
+`measure.py`: what a card's tree measures, as the core computes it (ADR 0072): the kind of each file (source, test, or not
     measured), the lines of each kind and what the card added and removed in each.
 `pass_.py`: The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who
     waits and what is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a

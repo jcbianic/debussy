@@ -815,7 +815,7 @@ class CardSplit(View):
 
 
 class MeasureFigure(View):
-    """A named number of a measure (ADR 0070): `name` is its word, `value` an integer or a ratio."""
+    """A named number of a measure (ADR 0072): `name` is its word, `value` an integer or a ratio."""
 
     name: str
     value: int | float
@@ -829,22 +829,28 @@ class MeasureRow(View):
     card: list[MeasureFigure] | None = None
     repo: list[MeasureFigure] | None = None
     files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+    head: int | float | None = None  # the headline figure of what the card changed (`measure.heads`); None: absent, never 0
+    reads: Literal["value", "zero", "unchanged", "absent"] = "absent"
+    why: Literal["", "fast", "unreadable", "baseless", "no_patch"] = ""  # why it is absent, when the measure knows
 
 
-class Measured(View):
-    """How a card's last measure was taken (ADR 0072), what its figures are worth: the `commit` measured and when (`at`); `dirty`, its tree
-    held more than that commit, so the suite did not pass on what is committed; `based`, a base was found (without one the card's own
-    reading says nothing); and its repository's `report`: `given`, `unreadable`, or `none` when the board's steps write none."""
+class CardMeasure(View):
+    """A card's last measure (ADR 0072): where it comes from, then its eight metrics in their fixed order."""
 
-    commit: str
-    at: str
-    dirty: bool = False
-    based: bool = True
-    report: Literal["given", "unreadable", "none"] = "none"
+    at: str  # when its line was written (UTC)
+    commit: str  # short
+    dirty: bool  # the tree held more than its commit
+    suite: Literal["fast", "full", ""]  # "": a line written before card 259, its suite and its reference not recorded
+    reference: int | None  # the card compared with; None: none (the first measured of its board), or not recorded
+    based: bool = True  # a base was found (without one the card's own reading says nothing)
+    report: Literal["given", "unreadable", "none"] = (
+        "none"  # its repository's report: given, unreadable, or none when the board's steps write none
+    )
+    rows: list[MeasureRow]
 
 
 class QualityHot(View):
-    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+    """A hot spot of the repository (ADR 0072): a file, the cards of the window that touched it and its lines in the tree measured."""
 
     path: str
     cards: int
@@ -862,7 +868,7 @@ class QualityPoint(View):
 
 
 class QualityTrend(View):
-    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    """What a board's repository did over its cards (ADR 0072): `points`, the final measures of the cards that ended in success, in the
     order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
     `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
 
@@ -931,8 +937,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
-    measured: Measured | None = None  # how its last measure was taken; None before a first one: the suite never passed whole in its session
-    measure: list[MeasureRow] = []  # its last measure's eight metrics, always all there (ADR 0070); every reading None before a first one
+    measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`

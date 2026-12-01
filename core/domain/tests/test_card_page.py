@@ -1062,24 +1062,22 @@ def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_en
     assert [(a.actor, a.actor_kind) for a in made] == [("id-0001", "session"), ("director", "director"), ("engine", "engine")]
 
 
-# ---- the measure (ADR 0070)
+# ---- the measure (ADR 0072)
 
 METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
 
 
-def test_a_card_never_measured_shows_its_eight_metrics_all_absent_in_a_fixed_order(world):
+def test_a_card_never_measured_has_no_measure_rather_than_eight_absent_rows(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
-    rows = world.cards.get(str(n)).measure
-    assert [r.metric for r in rows] == METRICS
-    assert all(r.card is None and r.repo is None for r in rows)  # absent, never 0
+    assert world.cards.get(str(n)).measure is None  # « pas encore mesurée »: no row at all
 
 
 def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_six_others_absent(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
     world.cards.write(str(n), Measure(tree_of(card_branch(world, n))))
-    rows = {r.metric: r for r in world.cards.get(str(n)).measure}
+    rows = {r.metric: r for r in world.cards.get(str(n)).measure.rows}
     assert list(rows) == METRICS
     figures = lambda r: {f.name: f.value for f in r}  # noqa: E731
     assert figures(rows["lines"].card) == {"source_added": 3, "source_removed": 1, "test_added": 0, "test_removed": 0}
@@ -1093,15 +1091,24 @@ def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_th
     assert all(rows[m].card is None and rows[m].repo is None for m in METRICS[2:])
 
 
-def test_the_page_reads_the_last_measure(world):
-    world.define("auto", SELF)
+def test_the_page_says_when_on_which_commit_by_which_suite_and_against_which_card_its_measure_was_taken(world):
+    world.define("auto", SELF + '[[states]]\nid = "done"\nend = "success"\n')
+    ref = world.cards.create(NewCard(title="Avant", board="auto")).id
+    repo = card_branch(world, ref)
+    world.cards.write(str(ref), Measure(tree_of(repo)))
+    world.at = "2026-11-01T12:00:00Z"
+    world.cards.set(str(ref), Change.to_state("done"))
     n = world.cards.create(NewCard(title="Une", board="auto")).id
     repo = card_branch(world, n)
     world.cards.write(str(n), Measure(tree_of(repo)))
     (repo / "c_test.py").write_text("t\nt\n")
     git(repo, "add", "-A")  # a file not tracked is not counted
-    world.cards.write(str(n), Measure(tree_of(repo)))
-    rows = {r.metric: r for r in world.cards.get(str(n)).measure}
+    world.at = "2026-11-02T08:30:00Z"
+    tree = tree_of(repo)
+    world.cards.write(str(n), Measure(tree, suite="fast"))
+    got = world.cards.get(str(n)).measure
+    assert (got.at, got.commit, got.dirty, got.suite, got.reference) == ("2026-11-02T08:30:00Z", tree.commit[:7], True, "fast", ref)
+    rows = {r.metric: r for r in got.rows}
     assert {f.name: f.value for f in rows["lines"].repo} == {"source": 5, "test": 2, "ratio": 0.4}
 
 

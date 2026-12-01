@@ -95,10 +95,23 @@ appli web, ses tests par `npm test`) n'avait que les lignes et la concentration,
   complexité une fois. `tests.pytest`, `.console`, `.e2e`, `complexity.python`, `.console` restent, ce sont ceux de Debussy.
   `coverage.*` et `debts.*` étaient déjà sans outil dans leur nom.
 - La base de la mesure suit la branche par défaut comme la diff (ADR 0103, amendement du même jour).
-- **La carte dit ce que vaut sa mesure** (`CardDetail.measured`) : le commit mesuré, quand, si l'arbre était commité, si une base a été
+- **La carte dit ce que vaut sa mesure** (`CardDetail.measure`, qui porte `based` et `report` depuis la carte 259) : le commit mesuré, quand, si l'arbre était commité, si une base a été
   trouvée, et ce qu'est devenu le rapport (donné, illisible, aucun). L'onglet Métriques l'écrit en tête (« Suite verte sur 97e8d67, arbre
   commité »), ou « Carte non mesurée » et pourquoi ; les métriques sans lecture tiennent en une ligne, « Non mesuré », au lieu de deux
   lignes « absente » chacune. Aucun seuil, aucun score : c'est la provenance des chiffres, pas un jugement (D9 ne bouge pas).
+
+## Amendement (carte 259) : la provenance et le chiffre de tête
+
+- **D1** : la ligne `measured` garde aussi la **suite** (`fast` : la voie rapide de Debussy ; `full` : le reste, les étapes propres
+  d'un board comprises) et la **référence** (le numéro de la carte dont la mesure finale sert de référence, D6 ; vide : aucune, la
+  première mesurée du board). Une ligne écrite avant ne les a pas : elle se lit « référence et suite non enregistrées », rien n'est
+  deviné ni recalculé.
+- La carte porte sa mesure (`CardDetail.measure`) ou rien : « pas encore mesurée ». Sinon, la provenance (date, commit, non commité,
+  suite, référence) précède les huit métriques.
+- Chaque métrique a un **chiffre de tête**, ce que la carte change, calculé une fois par la brique (`measure.heads`). Il se lit d'une
+  de quatre façons : une valeur ; `0`, une valeur lue nulle ; « inchangée », un écart nul ; « absente », avec sa cause quand la mesure
+  la connaît (suite rapide, rapport illisible, sans référence, aucune ligne de patch). D4 tient.
+- Aucun seuil, aucun ton : D9 ne bouge pas. La plage vient avec la carte 261.
 
 ## Amendement à l'ADR 0063, D3
 
