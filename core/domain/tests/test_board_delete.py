@@ -10,7 +10,7 @@ import pytest
 from conftest import git
 from debussy.board import SetCapacity
 from debussy.card import NewCard
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, director, engine
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -47,6 +47,8 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         world.ledger.db.execute(
             "INSERT INTO board_routine_off (board, routine, since) VALUES ('flux', 'nuit', 't'), ('other', 'nuit', 't')"
         )
+    world.boards.hide("flux", True, director("alice"))
+    world.boards.hide("other", True, director("alice"))
     gone = world.boards.delete("flux", DIRECTOR)
     assert (gone.board, gone.cards) == ("flux", 2)
     assert refusal(lambda: world.boards.get("flux")) == (Kind.NOT_FOUND, "UNKNOWN")
@@ -65,6 +67,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         "board_preset",
         "board_issue_groups",
         "board_routine_off",
+        "board_hidden",
     ):
         column = "id" if table == "boards" else "board"
         assert db(world, f"SELECT 1 FROM {table} WHERE {column} = 'flux'") == [], table
@@ -72,6 +75,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'flux'") == []
     )  # its journal is the module's, gone with it
     assert db(world, "SELECT 1 FROM board_routine_off WHERE board = 'other'")
+    assert db(world, "SELECT 1 FROM board_hidden WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM boards WHERE id = 'other'") and db(
         world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'other'"
     )

@@ -684,8 +684,15 @@ class Pending(View):
     status: str
 
 
+class ListedBoard(BoardView):
+    """A board as the list shows it: `hidden` says whether *the one who reads the list* hid it from their sidebar (card 287). It is not a
+    field of `BoardView`, which is the same for every reader."""
+
+    hidden: bool = False
+
+
 class BoardListing(View):
-    boards: list[BoardView]  # the page asked for, by id
+    boards: list[ListedBoard]  # the page asked for, by id
     total: int = 0  # how many boards match, whatever the page
     unloaded: list[Unloaded] = []
     pending: list[Pending] = []
