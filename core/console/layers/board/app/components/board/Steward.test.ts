@@ -204,3 +204,24 @@ test("docked and closed, nothing is drawn; not docked, it is the panel as before
   assert.equal((await mount(Steward, { ...base, steward, docked: true, open: false })).find("aside.board-talk--docked"), null);
   assert.ok((await mount(Steward, { ...base, steward, docked: false })).find("[data-slideover]"));
 });
+
+test("about a state of the drawing: a chip says which one goes with the message, a cross lets it go, and none says to choose one; a board's own page, with no drawing, says nothing", async () => {
+  const about = await mount(Steward, { ...base, steward: null, about: { id: "review", label: "Revue" }, states: ["review"] });
+  assert.match(about.find("[data-test=board-talk-about]")!.textContent!, /à propos de Revue/);
+  assert.match(about.find("[data-test=board-talk-about]")!.textContent!, /part avec votre message/);
+  about.find("[data-test=board-talk-about-drop]")!.dispatchEvent(new Event("click"));
+  assert.deepEqual(about.emitted.unabout, [[]]);
+  const none = await mount(Steward, { ...base, steward: null, about: null, states: ["review"] });
+  assert.equal(none.find("[data-test=board-talk-about-drop]"), null);
+  assert.match(none.find("[data-test=board-talk-about]")!.textContent!, /Choisissez un état dans le dessin/);
+  assert.equal((await mount(Steward, { ...base, steward: null })).find("[data-test=board-talk-about]"), null);
+});
+
+test("a state the steward names is a chip: pressing it chooses that state in the drawing", async () => {
+  const { find, emitted } = await mount(Steward, { ...base, steward, states: ["review"] });
+  const chat = find(".board-talk__chat")!;
+  chat.insertAdjacentHTML("beforeend", "<p><code data-state-chip role=button>review</code><code>other</code></p>");
+  (chat.querySelector("[data-state-chip]") as HTMLElement).click();
+  (chat.querySelectorAll("code")[1] as HTMLElement).click();
+  assert.deepEqual(emitted.pickState, [["review"]]);
+});
