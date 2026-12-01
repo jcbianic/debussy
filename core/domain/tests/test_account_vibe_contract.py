@@ -51,3 +51,59 @@ def test_the_plan_is_read_under_the_key_hashed_as_vibe_hashes_it():
     r = subprocess.run([interpreter(), "-I", "-c", code], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == hashlib.sha256(b"sk-contract-1234").hexdigest()[:32]
+
+
+# --- billing/budget (card 286, ticket 1): the fixtures against Vibe's own models ---
+
+BILLING = Path(__file__).parent / "fixtures" / "vibe" / "billing"
+BILLING_DERIVED = Path(__file__).parent / "fixtures" / "vibe" / "derive-du-code" / "billing"
+
+PARSE_BILLING = """
+import json, sys
+from vibe.app_server._billing import BudgetResult, SubscriptionResult
+kind, path = sys.argv[1:3]
+text = open(path).read()
+model = BudgetResult if kind == "budget" else SubscriptionResult
+print(model.model_validate_json(text).model_dump_json())
+"""
+
+
+def parse_billing(kind: str, path: Path) -> dict:
+    import json
+
+    r = subprocess.run([interpreter(), "-I", "-c", PARSE_BILLING, kind, str(path)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_the_observed_budget_is_a_percentage_from_0_to_100_with_a_utc_reset():
+    detail = parse_billing("budget", BILLING / "chat" / "budget.json")["vibe_budget"]
+    assert detail["initial_budget"] > 0
+    assert 0 <= detail["usage_percentage"] <= 100, "read as 0-100: a 0-1 reading would not exceed 1"
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", detail["reset_at"])
+    assert detail["payg_enabled"] in (True, False, None)
+
+
+def test_the_observed_subscription_validates_against_vibe():
+    assert parse_billing("subscription", BILLING / "chat" / "subscription.json")["plan_name"] == "TEAM"
+
+
+@pytest.mark.parametrize("name", sorted(p.name for p in BILLING_DERIVED.iterdir()) if BILLING_DERIVED.is_dir() else [])
+def test_every_derived_budget_validates_against_vibe(name):
+    folder = BILLING_DERIVED / name
+    if name == "denied":  # a 403 is read by its status alone: the body is never parsed
+        assert (folder / "budget.status").read_text().strip() == "403"
+        return
+    parse_billing("budget", folder / "budget.json")
+    if (folder / "subscription.json").exists():
+        parse_billing("subscription", folder / "subscription.json")
+
+
+def test_payg_null_budget_falls_back_on_the_subscription():
+    assert parse_billing("budget", BILLING_DERIVED / "chat-payg-null" / "budget.json")["vibe_budget"]["payg_enabled"] is None
+    assert parse_billing("subscription", BILLING_DERIVED / "chat-payg-null" / "subscription.json")["vibe_payg_enabled"] is True
+
+
+def test_no_allowance_is_a_null_budget_or_a_zero_initial_budget():
+    assert parse_billing("budget", BILLING_DERIVED / "api" / "budget.json")["vibe_budget"] is None
+    assert parse_billing("budget", BILLING_DERIVED / "no-allowance" / "budget.json")["vibe_budget"]["initial_budget"] <= 0
