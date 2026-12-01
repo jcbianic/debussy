@@ -4,7 +4,7 @@
 // (`notes`: the threads, the field). On a file's form (`margin`) the gutter is the gesture's: hovering the row shows a blue « + » on its
 // number; a press on the number or the « + » may begin a drag (`press`, with whether it was on the « + »), a click on the number marks the
 // unit (`mark`), a click on the « + » asks for the field (`ask`). The row says where it sits (`data-from`, `data-to`: what a drag reads) and
-// is an anchor, `L<n>` of its first line. With `numbered` false (the Formatted view) there is no gutter at all: no number, no « + », the row is its content alone. What is marked (`marked`), what a note covers (`noted`) and a diff's line (`kind`) are tinted. A `proposal` (`[Pn]`, ADR 0110) is tinted by its state (`open`, or the mark that settles it) and carries ✓ ✗ set back from it, which say their mark (`judge`).
+// is an anchor, `L<n>` of its first line. With `numbered` false (the Formatted view) there is no gutter at all: no number, no « + », the row is its content alone. What is marked (`marked`), what a note covers (`noted`) and a diff's line (`kind`) are tinted. A `proposal` (`[Pn]`, ADR 0113) is tinted by its state (`open`, or the mark that settles it) and carries ✓ ✗ set back from it, which say their mark (`judge`).
 import type { CardUnit } from "../../utils/cardText";
 const { t } = useI18n();
 const props = withDefaults(defineProps<{ unit: CardUnit; margin: boolean; numbered?: boolean; marked?: boolean; noted?: boolean; kind?: string; proposal?: "open" | "conform" | "adjust" }>(), { numbered: true, marked: false, noted: false, kind: undefined, proposal: undefined });

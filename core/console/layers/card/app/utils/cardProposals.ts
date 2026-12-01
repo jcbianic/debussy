@@ -1,4 +1,4 @@
-// The proposals of a markdown text (`[Pn]` bullets, ADR 0110) as the page draws them, without Vue or Nuxt: each proposal with the mark the deposit holds on
+// The proposals of a markdown text (`[Pn]` bullets, ADR 0113) as the page draws them, without Vue or Nuxt: each proposal with the mark the deposit holds on
 // its line and the one waiting in the card's buffer, and the count the head of the text says. The brick decides what a proposal is and which mark settles it;
 // here only what waits in the buffer is merged. Tested by `pnpm test`.
 import type { CardFeedbackItem } from "./cardFeedback.ts";

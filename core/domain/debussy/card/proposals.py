@@ -1,4 +1,4 @@
-"""proposals: where each proposal of a markdown text stands (ADR 0110), pure. A proposal is a bullet that opens with `[Pn]`, read when
+"""proposals: where each proposal of a markdown text stands (ADR 0113), pure. A proposal is a bullet that opens with `[Pn]`, read when
 the text was deposited (`artifact.Proposal`); it is settled by the Director's mark on its line.
 
     standing(proposals, comments)   each proposal as a `ProposalView`, with the mark that settles it

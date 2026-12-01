@@ -77,7 +77,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 
 `boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its
     answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
-`proposals.py`: where each `[Pn]` proposal of a markdown text stands (ADR 0110), from the marks made on its line, pure.
+`proposals.py`: where each `[Pn]` proposal of a markdown text stands (ADR 0113), from the marks made on its line, pure.
 `clone.py`: the tree of a board's clone as the Director reads it, pure (card 254): each branch's side, the fifteen drawn and the others counted.
 `branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
 `measure.py`: what a card's tree measures, as the core computes it (ADR 0072): the kind of each file (source, test, or not

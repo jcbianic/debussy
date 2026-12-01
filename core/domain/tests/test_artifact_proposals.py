@@ -1,4 +1,4 @@
-"""The proposals of a markdown file (ADR 0110): a bullet that opens with `[Pn]` is read at the deposit, refused when a `Pn` stands
+"""The proposals of a markdown file (ADR 0113): a bullet that opens with `[Pn]` is read at the deposit, refused when a `Pn` stands
 twice, and kept with the deposit so that it reads back as it was deposited. Through `proposals` and the module's `Artifacts`."""
 
 from pathlib import Path

@@ -1,4 +1,4 @@
-"""The proposals of a markdown text on a card (ADR 0110): each shown by the mark the Director set on its line (`ArtifactView.proposals`),
+"""The proposals of a markdown text on a card (ADR 0113): each shown by the mark the Director set on its line (`ArtifactView.proposals`),
 and named in what its handler is told. A text with no marker shows none. Through `Cards`, on an in-memory ledger."""
 
 import pytest

@@ -494,6 +494,16 @@ The Director's appreciation on a place of an artifact, `conform` or `adjust`, wi
 *à ajuster*; on a line of a text, *validée* / *invalidée*. A mark moves nothing: no gate, no state. One per place (a capture, a line).
 French: *marque*. _Avoid_: Verdict (a card's word, ADR 0108)
 
+**Proposal**:
+A bullet of a markdown text that opens with its **marker** (`- [P3] …`), read when the text is deposited and settled one by one by the
+Director's **mark** on its line (ADR 0113). The head of the text counts them and those left to settle; a mark waiting to be sent counts as
+settled. French: *proposition*. _Avoid_: Item, point, verdict (a card's word, ADR 0108)
+
+**Marker** (*repère*):
+The `[Pn]` a proposal opens with: its identity in the text (`P3`), written by the text's author, and cited in what the handler is told
+(`cadrage.md ligne 12 [P3] (« … ») : validée`). A marker stands once in a file (a repeat refuses the deposit) and is not reused for another
+proposal. French: *repère*. _Avoid_: Id, tag, number
+
 **Review comment**:
 A comment of the Director on lines of a card's branch diff, sent to the handler in a batch, a **review**; it is no verdict.
 French: *commentaire de revue*, *revue*.
