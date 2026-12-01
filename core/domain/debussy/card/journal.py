@@ -551,7 +551,10 @@ def tracked(
     if u.name not in ms.METRICS:
         return named
     gave = [c.id for c, line in same if u.name in ms.figures(measurement(line))]  # the most recent first
-    counted = set(gave[: learned.n] if learned else ())  # the values the band was drawn from: none under a fixed target
+    fixed = u.low is not None or u.high is not None
+    counted = set(
+        gave if fixed else gave[: learned.n] if learned else ()
+    )  # a fixed target counts its suite whole; a learned band, what it was drawn from
     points = [
         UsualPoint(card=c.id, at=c.state_at, value=figs[u.name], counted=c.id in counted)
         for c, line in sorted(ended, key=lambda x: (x[0].state_at, x[0].id))

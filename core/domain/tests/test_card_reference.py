@@ -459,7 +459,12 @@ def test_a_fixed_target_is_the_band_with_no_history_behind_it(board, repo):
     history(board, repo, fast=10)
     t = tracked_of(board)
     assert (t.range.low, t.range.high, t.range.n) == (None, 5, 0)
-    assert len(t.points) == 10
+    assert len(t.points) == 10 and all(p.counted for p in t.points)  # the suite's points are drawn full under a fixed target
+    c = card(board)
+    touch(repo, "a")
+    board.cards.write(c, Measure(tree_of(repo), suite="full"))
+    finish(board, c, "2026-12-05T00:00:00Z")
+    assert [p.counted for p in tracked_of(board).points].count(False) == 10  # the board's suite is now the full one: the fast ones are out
 
 
 def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_with_no_history(world):
