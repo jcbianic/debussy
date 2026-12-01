@@ -483,3 +483,20 @@ def test_no_bench_is_made_with_no_benches_or_a_folder_that_cannot_hold_one(tmp_p
     assert Worksites(tmp_path).bench("12") == ""
     (tmp_path / "file").write_text("x")
     assert Worksites(None, benches=tmp_path / "file").bench("12") == ""
+
+
+def test_an_owner_s_bench_goes_with_it_even_when_a_work_folder_is_kept(tmp_path):
+    sites = Worksites(tmp_path / "sites", benches=tmp_path / ".benches")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (work / "a.py").write_text("changed\n")  # work not pushed: the work folder is kept
+    (Path(sites.bench("12")) / "draft.md").write_text("x")
+    (Path(sites.bench("13")) / "other.md").write_text("y")
+    assert sites.clear("12") == [str(work)]
+    assert not (tmp_path / ".benches" / "12").exists()
+    assert (tmp_path / ".benches" / "13" / "other.md").read_text() == "y" and (tmp_path / ".benches" / ".gitignore").read_text() == "*\n"
+
+
+def test_a_bench_goes_with_its_owner_with_no_root_too(tmp_path):
+    sites = Worksites(None, benches=tmp_path / ".benches")
+    sites.bench("12")
+    assert sites.clear("12") == [] and not (tmp_path / ".benches" / "12").exists()

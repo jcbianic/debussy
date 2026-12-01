@@ -10,7 +10,7 @@ of no ledger held: it has none.
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
     releases(clone, repository)   the first tag of the clone that holds the merge commit of each merged pull request (`Released`); None when not said
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
-    clear(key)                    the owner's folder gone, with all it holds but the work not pushed: the folders kept, by path
+    clear(key)                    the owner's folder gone, with all it holds but the work not pushed: the folders kept, by path; its bench always goes
     serve(key, name, run, at)     a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
                                   and at most `cap` live under the root (`SERVERS`)
     server(key, name)             its record read and judged now, a transition written as it is read (`Server`)
@@ -172,12 +172,14 @@ class Worksites:
         return Released(tuple(dict.fromkeys(tagged.values())), {n: tagged.get(commit, "") for n, commit in merges.items()})
 
     def clear(self, key: str) -> list[str]:
-        """The owner's folder gone, with what it holds (its work folders and what was made in them): its owner is deleted, and its
+        """The owner's bench gone, and its folder with what it holds (its work folders and what was made in them): its owner is deleted, and its
         servers that run are stopped first. A work folder whose work is not pushed is never removed: commits ahead of its upstream
         (`@{upstream}`), a branch never pushed, a file modified, a commit of another local branch on no remote, a stash, a linked worktree
         with work (a linked worktree nested in the folder and not ignored by it counts as a modified file: the folder stays); the others
         go. On a doubt the folder stays: git that does not answer, a repository without a commit, a command that fails. Only a folder
         with no repository (no `.git`) goes. The work folders kept, by path (empty: all is gone, and nothing when it has none)."""
+        if self._benches is not None:  # a bench holds no work to protect: it goes whatever is kept, and with no root too
+            shutil.rmtree(self._benches / key, ignore_errors=True)
         if self._root is None:
             return []
         self.stop(key, why="stop")  # what runs ends before its folder goes
