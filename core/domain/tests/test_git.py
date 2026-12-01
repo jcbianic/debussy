@@ -581,6 +581,79 @@ def test_a_folder_has_a_version_a_shallow_copy_fetches_an_older_commit_and_says_
     assert changes(copy, first, second, "")[0].startswith("diff --git a/skills/tdd/SKILL.md")
 
 
+def an_origin(tmp_path, branch="main"):
+    """A repository on `branch`, one commit, and a shallow copy of it: `(origin, copy, g)`; `g` runs git in the origin."""
+    origin = tmp_path / "origin"
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+
+    def g(*args):
+        return subprocess.run(["git", "-C", str(origin), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    subprocess.run(["git", "init", "-q", "-b", branch, str(origin)], check=True)
+    (origin / "a.txt").write_text("one\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "one")
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy)
+    return origin, copy, g
+
+
+def refs(copy):
+    return set(subprocess.run(["git", "-C", str(copy), "for-each-ref", "--format=%(refname)"], check=True, capture_output=True, text=True).stdout.split())
+
+
+def test_an_update_follows_a_force_push_of_the_default_branch(tmp_path):
+    _, copy, g = an_origin(tmp_path)
+    old = revision(copy)
+    g("commit", "-q", "--amend", "-m", "one, amended")
+    g("commit", "-q", "--allow-empty", "-m", "two")
+    update(copy)
+    assert revision(copy) == g("rev-parse", "HEAD") != old  # `revision` sees it with no memory cleared
+
+
+def test_an_update_follows_the_default_branch_once_renamed(tmp_path):
+    _, copy, g = an_origin(tmp_path, branch="master")
+    g("branch", "-m", "master", "main")
+    g("commit", "-q", "--allow-empty", "-m", "two")
+    update(copy)
+    assert revision(copy) == g("rev-parse", "HEAD")
+
+
+def test_an_update_brings_no_other_branch(tmp_path):
+    _, copy, g = an_origin(tmp_path)
+    g("branch", "side")
+    g("checkout", "-q", "side")
+    g("commit", "-q", "--allow-empty", "-m", "on side")
+    g("checkout", "-q", "main")
+    g("commit", "-q", "--allow-empty", "-m", "on main")
+    before = refs(copy)
+    update(copy)
+    assert refs(copy) == before and not any(r.endswith("/side") for r in refs(copy))
+
+
+def test_a_fetch_that_works_but_a_checkout_that_fails_is_not_found_and_says_why(monkeypatch, tmp_path):
+    _, copy, _ = an_origin(tmp_path)
+    real = subprocess.run
+
+    def failing_checkout(argv, *a, **kw):
+        if "checkout" in argv:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="error: cannot checkout\n")
+        return real(argv, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", failing_checkout)
+    with pytest.raises(DomainError) as e:
+        update(copy)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and e.value.why.startswith(f"{copy}: ") and "checkout" in e.value.why
+
+
+def test_fetching_an_older_commit_leaves_fetch_head_as_it_was(tmp_path):
+    copy, first, _, _ = a_library(tmp_path)
+    fetch_head = copy / ".git" / "FETCH_HEAD"
+    before = fetch_head.read_bytes() if fetch_head.exists() else None
+    assert fetch(copy, first)
+    assert (fetch_head.read_bytes() if fetch_head.exists() else None) == before
+
+
 @pytest.fixture
 def git_runs(monkeypatch):
     """The processes started from now on, counted: `subprocess.run` wrapped."""
