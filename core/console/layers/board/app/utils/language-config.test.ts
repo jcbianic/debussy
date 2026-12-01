@@ -31,8 +31,8 @@ test("an issue, its states and a board's file are said in English", () => {
 test("what a state or a link requires is said in English", () => {
   const state = (id: string, more: object = {}) => ({ id, label: id.toUpperCase(), line: 3, start: false, end: "", anywhere: false, entry: [], types: [], ...more });
   const flow = { states: [state("todo", { start: true }), state("done", { end: "success", entry: [{ kind: "artifact", label: "a deposit", hand: "handler", demandable: [] }, { kind: "decision", label: "Verdict", hand: "director", demandable: [] }], types: ["task"] })], edges: [{ source: "todo", target: "done", back: true, types: [] }] } as unknown as Parameters<typeof flowFacts>[0];
-  assert.deepEqual(flowFacts(flow, "todo", en)!.lines, ["A card is born there.", "It is entered from: no state.", "Nothing is required to enter it."]);
-  assert.deepEqual(flowFacts(flow, "done", en)!.lines, ["A card ended there, successfully.", "It is entered from: todo.", "To enter, you: a green verdict “Verdict”.", "To enter, the handler: an artifact “a deposit”.", "Card types that go through it: task."]);
+  assert.deepEqual(flowFacts(flow, "todo", en)!.lines, ["A card is born there.", "It is entered from: no state."]);
+  assert.deepEqual(flowFacts(flow, "done", en)!.lines, ["A card ended there, successfully.", "It is entered from: todo.", "Card types that go through it: task."]);
   assert.deepEqual(flowFacts(flow, "todo>done", en)!.lines, ["A step back.", "No type takes it.", "To enter DONE, you: a green verdict “Verdict” ; the handler: an artifact “a deposit”."]);
   assert.equal(flowFacts(flow, "todo", fr)!.lines[0], "Une carte y naît.");
 });
