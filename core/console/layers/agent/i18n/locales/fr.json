@@ -134,7 +134,16 @@
       "unreadable": "Impossible de lire les coûts de cet agent.",
       "own": "Propre",
       "delegated": "Délégué",
-      "noDelegation": "Aucune délégation n'a été donnée dans cette fenêtre."
+      "noDelegation": "Aucune délégation n'a été donnée dans cette fenêtre.",
+      "perSession": "médiane par session",
+      "percent": "{n} %",
+      "chart": "Coût de chaque session, la plus ancienne à gauche",
+      "legend": "une session par point, la plus ancienne à gauche",
+      "detail": "Détail",
+      "tableWhen": "Début",
+      "tableCost": "Coût",
+      "table": "Coût de chaque session de la fenêtre",
+      "delegatedShare": "en délégations"
     },
     "runs": {
       "resolved": "Résolues",

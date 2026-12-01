@@ -134,7 +134,16 @@
       "unreadable": "This agent's costs cannot be read.",
       "own": "Own",
       "delegated": "Delegated",
-      "noDelegation": "No delegation was given in this window."
+      "noDelegation": "No delegation was given in this window.",
+      "perSession": "median per session",
+      "percent": "{n}%",
+      "chart": "Cost of each session, the oldest on the left",
+      "legend": "one session per point, the oldest on the left",
+      "detail": "Detail",
+      "tableWhen": "Started",
+      "tableCost": "Cost",
+      "table": "Cost of each session in the window",
+      "delegatedShare": "in delegations"
     },
     "runs": {
       "resolved": "Resolved",
