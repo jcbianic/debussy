@@ -13,7 +13,7 @@ const earlier = computed(() => {
   const c = props.carry;
   if (!c?.version) return "";
   if (!c.was) return t("card.proposal.kept", { n: c.version });
-  const word = t(c.was === "conform" ? "card.review.validated" : "card.review.invalidated");
+  const word = c.was === "conform" ? t("card.review.validated") : t("card.review.invalidated");
   return c.note ? t("card.proposal.was", { n: c.version, word, note: c.note }) : t("card.proposal.wasBare", { n: c.version, word });
 });
 const many = computed(() => props.unit.to > props.unit.from);
