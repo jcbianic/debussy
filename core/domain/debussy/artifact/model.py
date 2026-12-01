@@ -359,7 +359,10 @@ def proposals(text: str) -> tuple[Proposal, ...]:
             fenced = "" if fenced == m.group(1) else fenced or m.group(1)
         elif not fenced and (m := _PROPOSAL.fullmatch(line.strip())):
             if m.group(1) in found:
-                raise invalid("PROPOSAL", f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un repère ne se réemploie pas")
+                raise invalid(
+                    "PROPOSAL",
+                    f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un repère ne se réemploie pas",
+                )
             found[m.group(1)] = Proposal(m.group(1), n, m.group(2))
     return tuple(found.values())
 

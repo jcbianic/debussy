@@ -56,9 +56,8 @@ def deposit(artifacts, name, text):
     store, ledger, root = artifacts
     f: Path = root / name
     f.write_bytes(text if isinstance(text, bytes) else text.encode())
-    with store.prepare("ticket:1", NOTES, [f]) as ready:
-        with ledger.lock, ledger.transaction():
-            return [store.add("ticket:1", 1 + i, AT, DIRECTOR, n, d) for i, (n, d) in enumerate(ready)]
+    with store.prepare("ticket:1", NOTES, [f]) as ready, ledger.lock, ledger.transaction():
+        return [store.add("ticket:1", 1 + i, AT, DIRECTOR, n, d) for i, (n, d) in enumerate(ready)]
 
 
 def test_a_markdown_deposit_keeps_its_proposals_when_read_back(artifacts):
@@ -74,7 +73,7 @@ def test_a_deposit_that_repeats_a_marker_is_refused_and_keeps_nothing(artifacts)
     assert artifacts[0].of("ticket:1") == {}
 
 
-@pytest.mark.parametrize("name,text", [("notes.txt", "- [P1] a\n"), ("image.md", b"\xff\xfe- [P1] a\n")])
+@pytest.mark.parametrize(("name", "text"), [("notes.txt", "- [P1] a\n"), ("image.md", b"\xff\xfe- [P1] a\n")])
 def test_a_file_that_is_not_readable_markdown_has_no_proposal(artifacts, name, text):
     deposit(artifacts, name, text)
     assert artifacts[0].of("ticket:1")[1].deposit.proposals == ()

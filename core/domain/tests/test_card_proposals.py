@@ -92,7 +92,9 @@ def test_a_text_with_no_marker_shows_no_proposal(card, tmp_path):
 
 def test_what_the_handler_is_told_cites_the_marker(card, tmp_path):
     n = deposit(card, tmp_path, TEXT)
-    card.cards.write("1", Comments(comments=[Comment(artifact=n, line=4, mark="conform"), Comment(artifact=n, line=6, mark="adjust")]), DIRECTOR)
+    card.cards.write(
+        "1", Comments(comments=[Comment(artifact=n, line=4, mark="conform"), Comment(artifact=n, line=6, mark="adjust")]), DIRECTOR
+    )
     body = card.sessions.get("card-1").messages[-1].body
     assert "cadrage.md ligne 4 [P2] (« - [P2] pas de courriel ») : validée" in body
     assert "cadrage.md ligne 6 (« Un mot libre. ») : invalidée" in body
