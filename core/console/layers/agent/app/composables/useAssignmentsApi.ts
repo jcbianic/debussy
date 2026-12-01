@@ -45,7 +45,7 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   sourcesUsage: () => gateway<SkillSource[]>("/api/skills/sources/usage"),
   plug: (source: string) => gateway<SkillSource>("/api/skills/sources", { method: "POST", body: { source } }),
   unplug: (source: string) => gateway<unknown>("/api/skills/sources/remove", { method: "POST", body: { source } }),
-  refreshSources: () => gateway<SkillSource[]>("/api/skills/sources/update", { method: "POST", body: { source: "" } }),
+  refreshSources: (source = "") => gateway<SkillSource[]>("/api/skills/sources/update", { method: "POST", body: { source } }),
   /** Skills pulled, moved to their update (none: each that has one), out of the catalogue (409: an agent installs one): the names acted on (ADR 0077). */
   pull: (skills: string[]) => gateway<string[]>("/api/skills/pull", { method: "POST", body: { skills } }),
   upgrade: (skills: string[]) => gateway<string[]>("/api/skills/upgrade", { method: "POST", body: { skills } }),

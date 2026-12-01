@@ -8,7 +8,7 @@ tree a folder is in (a look at the folders, no process).
     clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills); `whole=True`:
                            every branch and no working tree, made aside then renamed, so that a folder is there whole or not at all
     refresh(folder)        that copy's `origin` fetched, deleted branches pruned, in 30 s at most; whether it worked, never raises (card 226)
-    update(folder)         that copy brought up to date with the branch it follows, fast-forward only
+    update(folder)         that copy put at its remote's HEAD, detached, whatever happened to the branch (a force-push, a rename)
     root(folder)           the root of the tree `folder` is in, or None when it is in none
     revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
     fetch(repo, commit)    that commit had in a shallow copy, fetched from its remote when it is not there; False when it cannot be
@@ -98,9 +98,14 @@ def _mtime(path: Path | None) -> int | None:
 
 
 def update(folder: Path) -> None:
-    r = git("pull", "--ff-only", folder=folder)
-    if not r.ok:
-        raise not_found("UPSTREAM", f"{folder}: {r.said or 'git pull a échoué'}")
+    """That copy put at its remote's HEAD, detached: only the default branch is read, a force-push or a rename does not stop it."""
+    for step, argv in (
+        ("fetch", ("fetch", "--depth", "1", "origin", "HEAD")),
+        ("checkout", ("checkout", "--detach", "--force", "FETCH_HEAD")),
+    ):
+        r = git(*argv, folder=folder, timeout=CLONE_TIMEOUT)  # at depth 1 a fetch is the size of a clone, not of a question
+        if not r.ok:
+            raise not_found("UPSTREAM", f"{folder}: {r.said or f'git {step} a échoué'}")
 
 
 def root(folder: Path) -> Path | None:
@@ -139,7 +144,7 @@ def revision(repo: Path, ref: str = "HEAD") -> str | None:
       - a copy that is gone answers None, as git would; an empty answer is never kept, a fetch may bring the object later.
     Limits: a default branch named with a slash (`refs/heads/a/b`) lives in a sub-folder whose mtime is not watched, and a copy in the
     `reftable` format has no such files, so either may keep a stale `HEAD` (the page's mark of an update late; a pin of the older commit is
-    still a valid commit). Library's copies are `clone --depth 1` of the default branch, in the default format. Any other `ref` is asked
+    still a valid commit). Library's copies are `clone --depth 1` of the default branch, then detached at the remote's HEAD by `update`, in the default format. Any other `ref` is asked
     of git each time."""
     git_dir = repo / ".git"
     if ref == "HEAD":
@@ -167,7 +172,7 @@ def fetch(repo: Path, commit: str) -> bool:
     alone. False when it cannot be had (the remote no longer holds it, or does not answer)."""
     if revision(repo, f"{commit}^{{commit}}"):
         return True
-    git("fetch", "--quiet", "--depth", "1", "origin", commit, folder=repo, timeout=CLONE_TIMEOUT)
+    git("fetch", "--quiet", "--no-write-fetch-head", "--depth", "1", "origin", commit, folder=repo, timeout=CLONE_TIMEOUT)
     return revision(repo, f"{commit}^{{commit}}") is not None
 
 

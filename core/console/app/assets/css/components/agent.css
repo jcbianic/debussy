@@ -403,8 +403,38 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .sources-table tbody tr { border-top: 1px solid var(--sk-line); }
 .sources-table tbody th { font-weight: 400; }
 .sources-table .sources-table__n { text-align: right; font-variant-numeric: tabular-nums; }
-.sources-table__name { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
+.sources-table .sources-table__name { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
 .sources-table .sources-table__act { text-align: right; }
+/* Reading a source again: the version, its ↻ (always drawn, a 36 px target), what it gave, and ↑N while updates wait (card 285). */
+.src-ver { display: inline-flex; align-items: center; gap: 6px; }
+.src-ver__old, .src-ver__to { color: var(--sk-ink3); }
+.src-ver__to { width: 12px; height: 12px; }
+.src-ver__new { padding: 1px 4px; margin: -1px -4px; border-radius: 6px; color: var(--sk-ink); font-weight: 600; }
+.relire { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sk-ink3); cursor: pointer; transition: color .15s, background-color .15s; }
+.relire::after { content: ""; position: absolute; inset: -5px; }
+.relire:hover:not(:disabled) { background: var(--sk-sunk); color: var(--sk-ink); }
+.relire:disabled { cursor: default; opacity: .45; }
+.relire > * { grid-area: 1 / 1; }
+.relire__dots { display: none; font: 600 13px/1 var(--sk-font-mono); letter-spacing: .05em; }
+.relire[data-state="reading"] { color: var(--sk-ink2); }
+.relire[data-state="failed"] { color: var(--sk-bad); }
+.relire[data-state="failed"]:hover:not(:disabled) { background: color-mix(in oklab, var(--sk-bad) 12%, transparent); color: var(--sk-bad); }
+@keyframes relire-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loop: a source's reading, which ends with it */
+  .relire[data-state="reading"] > svg { animation: relire-spin .9s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .relire[data-state="reading"] > svg { display: none; }
+  .relire[data-state="reading"] .relire__dots { display: block; }
+}
+.pill-up { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 7px 0 5px; border: 1px solid currentColor; border-radius: var(--sk-round); color: var(--sk-accent); font: 600 11.5px/1 var(--sk-font-mono); text-decoration: none; }
+.pill-up:hover { background: color-mix(in oklab, var(--sk-accent) 10%, transparent); }
+.pill-up > svg { width: 12px; height: 12px; }
+@media (max-width: 640px) {
+  .sources-table th, .sources-table td { padding: 8px 10px; }
+  .sources-table .sources-table__name { min-width: 128px; }
+}
 
 /* The view Updates: a group a kind, 28 px apart (card 214, T10). */
 .updates-groups { gap: 28px; }

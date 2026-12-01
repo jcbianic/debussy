@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Orchestrator: the page of the view Sources of the Library (ADR 0077, ADR 0088): the sources plugged in two steps (the repository, then the skills, avatars
-// and personas to pull), unplugged, each saying what it offers by kind; « Vérifier » reads them again. Read when shown, never polled (the brick reads git):
+// and personas to pull), unplugged, each saying what it offers by kind; « Vérifier » reads them all again, the ↻ of a row that one. Read when shown, never polled (the brick reads git):
 // useLibrary alone reads and acts; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewSources") }], library: { label: tk("agent.libraryPage.viewSources"), order: 200, apart: true } });
 const { t } = useI18n();
@@ -40,7 +40,8 @@ useHead({ title: () => t("agent.libraryPage.viewSources") });
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value && !plugging" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <BaseLibraryEmpty v-if="skills.sources.value && bar.filtered.value && !sourceRows.length" v-bind="bar.empty.value" v-on="bar.on" />
-    <AgentLibrarySources v-else-if="skills.sources.value" :sources="sourceRows" :units="units" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" @source="bar.setSource" />
+    <AgentLibrarySources v-else-if="skills.sources.value" :sources="sourceRows" :units="units" :reading="skills.reading.value" :busy="skills.busy.value" :rereads="skills.rereads.value" :updates="skills.updates.value" :said="skills.said.value"
+                         @unplug="skills.unplug" @source="bar.setSource" @refresh="skills.refreshSources" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>
