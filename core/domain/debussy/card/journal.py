@@ -889,7 +889,7 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
         notes.follow.get(a.place),
         notes.made.get(a.place),
         words.recipes.get(notes.made.get(a.place, {}).get("recipe", ""), ""),
-        standing(a.deposit.proposals, notes.comments.get(a.place, [])),
+        standing(a, notes.comments.get(a.place, [])),
     )
 
 
