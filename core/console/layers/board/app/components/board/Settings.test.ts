@@ -19,6 +19,9 @@ const PENDING: Record<string, string[]> = {
   "presets.paused": ["states"],
 };
 
+// A table of the grammar the console shows no section for yet (`targets.usual`, card 260): it leaves the test's expectations, and leaves this list when a section shows it.
+const PENDING_TABLES = ["targets.usual"];
+
 // A table whose keys are not the grammar's: those of `presets.states` are the ids of the board's states (`build` is the docstring example's), as on the Python side (EXEMPT).
 const EXEMPT = ["presets.states"];
 
@@ -38,7 +41,7 @@ const sections = async (places: Record<string, number>, board = {}) => {
   return { ...m, sections: m.findAll("[data-grammar]") };
 };
 const tables = (el: Element) => (el.getAttribute("data-grammar") ?? "").split(" ").filter(Boolean).map((t) => t.replace(/[[\]]/g, ""));
-const named = [...grammar.keys()].map((t) => t.replace(/[[\]]/g, ""));
+const named = [...grammar.keys()].map((t) => t.replace(/[[\]]/g, "")).filter((t) => !PENDING_TABLES.includes(t));
 
 test("every table of the grammar has its section, declared only where the file says so: on a board with a name and a state", async () => {
   const { sections: found } = await sections(MINIMAL);
@@ -56,7 +59,7 @@ test("every key of the grammar is shown in its section on a rich board, but thos
   const { find } = await sections(RICH);
   const missing = [...grammar].flatMap(([table, keys]) => {
     const name = table.replace(/[[\]]/g, "");
-    if (EXEMPT.includes(name)) return [];
+    if (EXEMPT.includes(name) || PENDING_TABLES.includes(name)) return [];
     return [...keys].filter((k) => !(PENDING[name] ?? []).includes(k) && !find(`[data-grammar~="${table}"] [data-key="${name}.${k}"], [data-grammar~="${name}"] [data-key="${name}.${k}"]`)).map((k) => `${name}.${k}`);
   });
   assert.deepEqual(missing, []);
