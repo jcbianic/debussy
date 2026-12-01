@@ -179,7 +179,7 @@ class Accounts:
         harness, quotas = self._metered(harness)
         q = quotas.read()
         if harness != self._main:
-            return q
+            return q.model_copy(update={"pacing": None})
         with self._lock:
             expected = self._store.expected()
             pacing = self._store.pacing()
@@ -188,7 +188,7 @@ class Accounts:
     def holds(self) -> str:
         """What the pace holds back, the reason ("" nothing): the ledger alone, never the probe, for the pass asks it every 2 s."""
         q = self.quota()
-        return quota_holds(q) or q.pacing.held
+        return quota_holds(q) or (q.pacing.held if q.pacing else "")
 
     def set_pace(self, mode: str, kind: str, caller: Caller = DIRECTOR) -> Quota:
         """The pace asked of the quota: `mode` (burn, target) on the window `kind` (five_hour, seven_day): the quota as it now is."""
@@ -220,7 +220,7 @@ class Accounts:
         """The engine's pass: Claude Code asked who is logged in when it is due (`model.look_due`), and the newest reading kept."""
         self._looked()
         q = self.quota()
-        if q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
+        if q.pacing and q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
             self._quotas.probe()  # the pace judges a fresh reading: read it again, once per STALE_S, only for a message that waits
         elif q.closed is not None and not q.closed.until and probe_due(q, self._clock()):
             self._quotas.probe()  # closed with no end known: the only way out is to read it again, once per STALE_S (ADR 0094)

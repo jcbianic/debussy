@@ -98,7 +98,8 @@ class Quotas:
         at = self._clock()
         try:
             measured = self._meter.measure()
-            reading, problem = Reading(seen_at=at, windows=list(measured.windows), source=measured.source).model_dump_json(), ""
+            read = Reading(seen_at=at, windows=list(measured.windows), source=measured.source, blank=measured.blank)
+            reading, problem = read.model_dump_json(), ""
         except DomainError as e:
             reading, problem = None, e.why
         with self._lock, self._store.transaction():

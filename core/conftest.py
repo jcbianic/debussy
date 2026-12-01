@@ -11,8 +11,10 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -57,6 +59,7 @@ atexit.register(shutil.rmtree, _GIT, True)
     f"[user]\n\tname = t\n\temail = t@example.org\n[init]\n\ttemplateDir = {_GIT / 'templates'}\n"
     "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"
 )
+os.environ.setdefault("DEBUSSY_MISTRAL_API", "http://127.0.0.1:9/v1")  # nothing answers there: no test reaches Mistral (ADR 0020 D12)
 os.environ.update(GIT_CONFIG_GLOBAL=str(_GIT / "config"), GIT_CONFIG_NOSYSTEM="1")
 
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
@@ -385,6 +388,64 @@ def _ledger_rules():
     assert not breaches, "\n".join(dict.fromkeys(breaches))
 
 
+class FakeMistral:
+    """Mistral's billing API, played on `127.0.0.1` (a free port), one server for the worker: `billing/budget` and `billing/subscription`
+    answer what a test set (`serve`), after `delay` seconds, and every body carries the `Authorization` header it was asked with (`echo`):
+    a key that leaks into a result would be found. `calls` lists what was asked, `(path, authorization)`. No test reaches the real
+    Mistral: `DEBUSSY_MISTRAL_API` of every World is this server (card 286, ADR 0020 D12)."""
+
+    def __init__(self) -> None:
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                path = self.path.split("?")[0].removeprefix("/v1/")
+                auth = self.headers.get("Authorization", "")
+                fake.calls.append((path, auth))
+                time.sleep(fake.delay)
+                status, body = fake.answers.get(path, (404, {"detail": "not found"}))
+                raw = body if isinstance(body, str) else json.dumps({**body, "echo": auth})
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(raw.encode())
+
+            def log_message(self, *args: object) -> None:
+                return None
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
+        self.reset()
+
+    def reset(self) -> None:
+        self.answers: dict[str, tuple[int, Any]] = {}
+        self.calls: list[tuple[str, str]] = []
+        self.delay = 0.0
+
+    def serve(self, path: str, body: Any, status: int = 200) -> None:
+        """What `billing/<path>` answers: a JSON object (the key echoed in it), or a text sent as it is."""
+        self.answers[path] = (status, body)
+
+
+_MISTRAL: list[FakeMistral] = []
+
+
+def fake_mistral() -> FakeMistral:
+    if not _MISTRAL:
+        _MISTRAL.append(FakeMistral())
+    return _MISTRAL[0]
+
+
+@pytest.fixture(autouse=True)
+def _mistral_is_played():
+    """Each test finds the played Mistral empty (it answers 404 to everything): the real one is never asked."""
+    if _MISTRAL:
+        _MISTRAL[0].reset()
+    yield
+
+
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
 FAKE_VIBE = (
     Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
@@ -639,7 +700,9 @@ class World:
         vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
         vibe.chmod(0o755)
         self.vibe_exe = vibe
-        settings = Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude), "DEBUSSY_VIBE": str(vibe)})
+        settings = Settings(
+            home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude), "DEBUSSY_VIBE": str(vibe), "DEBUSSY_MISTRAL_API": fake_mistral().url}
+        )
         self.vibe_dir = settings.vibe_dir
         made = account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
         self._made.append(made)
@@ -684,6 +747,11 @@ class World:
         """The played Mistral Vibe's state, changed: `good` (the keys its `-p` accepts), `echo_key`, `slow` (see fake-vibe-account.py)."""
         _ = self.accounts
         self._vibe_state.write_text(json.dumps({**json.loads(self._vibe_state.read_text()), **state}))
+
+    @property
+    def mistral(self) -> FakeMistral:
+        """The played Mistral billing API (`FakeMistral`), the one every World's Vibe asks."""
+        return fake_mistral()
 
     def vibe_said(self):
         _ = self.accounts

@@ -115,7 +115,7 @@ class QuotaWindow(View):
     """A window of the account's rate limit: its kind (five_hour, seven_day…), the share used (0 to 1), when it starts again, Claude
     Code's word on it (allowed, allowed_warning, rejected). `reset`: it started again since it was read, so what it holds now is not
     known. `level`: refused by Claude Code or at BAD_AT and over, bad; warned or at WARN_AT and over, warn; `neutral` when reset.
-    `target`: the share that would be used now if the window were spent evenly from its start to its reset (0 to 1; None when its
+    `beyond`: `billed` when going past 100 % is billed by use, so the window is never bad. `target`: the share that would be used now if the window were spent evenly from its start to its reset (0 to 1; None when its
     length or its reset is not known, or when reset). `pace`: the share used against it, within TOLERANCE `on`, otherwise `below` or
     `above`; `unknown` without a target."""
 
@@ -127,11 +127,14 @@ class QuotaWindow(View):
     level: Level = "ok"
     target: float | None = None
     pace: Pace = "unknown"
+    beyond: Literal["refused", "billed"] = "refused"  # what happens past 100 %: the harness refuses, or bills by use (payg)
 
 
 def window_level(w: QuotaWindow) -> Level:
     if w.reset:
         return "neutral"
+    if w.beyond == "billed":  # nothing is cut off: orange from WARN_AT, never red (card 286)
+        return "warn" if w.used >= WARN_AT else "ok"
     if w.status == "rejected" or w.used >= BAD_AT:
         return "bad"
     return "warn" if w.status == "allowed_warning" or w.used >= WARN_AT else "ok"
@@ -158,6 +161,7 @@ class Reading(View):
     windows: list[QuotaWindow]
     source: Literal["run", "probe", "provider"]
     session_name: str = ""
+    blank: Literal["", "billed", "denied"] = ""  # why there is no window: no allowance (billed by use), or the reading was refused
 
 
 MODES = ("burn", "target")
@@ -194,7 +198,7 @@ class Quota(View):
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
     expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
-    pacing: Pacing = Pacing()  # the pace the Director asked of the quota
+    pacing: Pacing | None = Pacing()  # the pace the Director asked of the quota; None for a harness with no pace (Mistral Vibe)
 
 
 def pacing_holds(p: Pacing, q: Quota) -> str:
