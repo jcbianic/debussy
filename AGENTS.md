@@ -123,7 +123,8 @@ says why for each entry, and only shrinks.
   copies and the URLs and the CLI keep. The e2e « the console shows no emitted id » (`console/e2e/sessions.e2e.test.mjs`).
 - **The console shows the reader's time.** Stamps stay UTC `…Z` in the ledger and the gateway. Only `app/utils/format.ts` reads a time
   zone, taken as an argument: `useFormat()` binds the reader's, which the server reads from the cookie `debussy-zone`.
-  `debussy/time-zone`; a slice of a stamp's string, the review.
+  A component reads no clock: a time said from now is drawn from the `now` its page takes from `useNow()`, the same on the server and
+  in the browser. `debussy/time-zone`, the components' `no-restricted-syntax`; a slice of a stamp's string, the review.
 - **No CSS in the console's components.** The look lives in `core/console/app/assets/css/` alone: no `<style>` block and no utility
   class in a `.vue`. A palette is one file of `theme/palettes/` (every colour, light and dark, `--sk-docked` opaque) and a style one of
   `theme/styles/` (no literal colour), each with its entry in `app/utils/appearance.ts`. A session is shown only through the
