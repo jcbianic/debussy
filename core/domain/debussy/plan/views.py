@@ -1,0 +1,69 @@
+"""views: what crosses the Plan brick's interface. Pure."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from debussy.kernel.views import View
+from debussy.plan.cut import Cut
+from debussy.plan.model import Change, Intake, intake_key, name_of
+
+
+class IntakeView(View):
+    key: str
+    source: str
+    title: str
+    brief: str
+    board: str
+    group: str
+    type: str
+    triage: str
+    reason: str
+    done_by: int | None
+    merged_into: str  # the key of the intake it is merged into, else empty
+    card: int | None
+    horizon: str
+    created_at: str
+    created_by: str
+    created_by_name: str
+
+    @classmethod
+    def of(cls, i: Intake) -> IntakeView:
+        return cls(
+            key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, group=i.grp, type=i.type, triage=i.triage,
+            reason=i.reason, done_by=i.done_by, merged_into=intake_key(i.merged_into) if i.merged_into is not None else "", card=i.card,
+            horizon=i.horizon, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
+        )  # fmt: skip
+
+
+class TileView(View):
+    """What a cell of the grid holds, typed: an intake today, a feature in the slice that adds them."""
+
+    kind: Literal["intake"]
+    intake: IntakeView
+
+
+class ColumnView(View):
+    key: str  # a horizon's key; empty for what has none
+    tiles: list[TileView]
+
+
+class PlanView(View):
+    """The plan read at a cut: its columns, and the intakes still raw, in the order the plan keeps."""
+
+    cut: Cut
+    columns: list[ColumnView]
+    triage: list[IntakeView]
+
+
+class NewIdea(View):
+    title: str
+    brief: str = ""
+
+
+class Changed(View):
+    """What `set` did: `after` is the decision as taken, `before` the one that undoes it."""
+
+    key: str
+    before: Change
+    after: Change

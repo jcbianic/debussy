@@ -14,6 +14,7 @@ Adding a brick: its router module here, its line in `app.ROUTERS`.
     is something new rather than every 2 s.
 `cli.py`: the CLI of a run's work, run by the gateway as the session its run token proves, `POST /cli` (card 221, ADR 0075).
 `extension.py`: the routes the instance's extensions add to the gateway, found by entry point (ADR 0057, D7).
+`plan.py`: the Plan brick over HTTP.
 `host.py`: the Host brick over HTTP.
 `instance.py`: the instance Debussy runs for, over HTTP (ADR 0015).
 `journal.py`: the module Journal over HTTP (ADR 0070).

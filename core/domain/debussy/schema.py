@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, artifact, board, card, host, ids, journal, queue, runners, runtime, session
+from debussy import account, agent, artifact, board, card, host, ids, journal, plan, queue, runners, runtime, session
 from debussy.kernel.sqlite import Ledger
 
 # The lanes were removed (the Director's decision, to start again from zero), and with them the four entries that made their tables.
@@ -203,6 +203,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V25,  # 113. session_ceilings per runner: its key, the one row the Hub's, each setting signed (ADR 0106, D5, card 225)
     card.SCHEMA_V25,  # 114. cards.theme: the subject of the product a card moved forward, one short line, empty for the cards before it (ADR 0111, card 280)
     board.SCHEMA_V17,  # 115. board_hidden: the boards a Director hid from their own sidebar, by login; only the hidden ones are kept (card 287)
+    plan.SCHEMA_V1,  # 116. plan_intakes, plan_definition: the ideas taken into the plan and sorted, the horizons' last valid definition (ADR 0110, card 265)
 )
 
 

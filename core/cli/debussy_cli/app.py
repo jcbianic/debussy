@@ -11,6 +11,7 @@
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
+    debussy plan …        the Plan brick: ideas taken in, sorted, dropped, merged (plan.py)
     debussy host …        the Host brick: the machine now, and its history (host.py)
     debussy journal …     the module Journal: the lines at a scope, a card's, a board's, the instance's (journal.py, ADR 0070)
     debussy run …         the Queue brick: the line of long commands (run.py)
@@ -95,6 +96,9 @@ TABLE: dict[str, Entry] = {
         "card",
         "app",
         "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact (a file or a link), take a decision, answer a question, write to its journal, tell or relaunch its handler, say where it is.",
+    ),
+    "plan": _noun(
+        "plan", "app", "The plan: take an idea in before any card, sort it (ready, unclear), drop it with a reason, merge it into another."
     ),
     "host": _noun("host", "app", "The machine Debussy runs on: its measures now, and their history."),
     "journal": _noun("journal", "app", "The lines at a scope: a card's, a board's, the instance's."),

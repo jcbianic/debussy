@@ -1,0 +1,37 @@
+"""plan: the Plan brick, what the Director means to do before a card is born (ADR 0110): the ideas taken in and sorted, then, slice by
+slice, the issues, the features, the dependencies and the releases. It names no Session; it makes no card and moves none (the arming of
+a card, a later slice, goes through Card's creation). Its state is the ledger's `plan_*` tables, written by its store alone.
+
+Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
+another brick, an extension):
+
+    from debussy.plan import Change, Cut, NewIdea, Plan
+    plans.read(Cut(columns="horizon", rows="none", scope="all"))   # PlanView: the columns, a tile each, and the intakes still raw (the ledger alone)
+    plans.create(NewIdea(title="Un tri", brief=""), caller)        # IntakeView: raw, no card
+    plans.set("intake:3", Change.triaged("ready", board="self", type="feature", brief="…"), caller)   # Changed(before, after): `before` undoes it
+    plans.set("intake:3", Change.dropped("en double")); Change.merged("intake:2"); Change.placed("next", after="intake:1")
+
+    intake_key(3)           `intake:3`, how an intake is addressed
+    wire(ledger)            the brick on the ledger
+    SCHEMA_V1               its tables, an entry of the one ledger's migrations (`debussy.schema`)
+
+Behind it, the brick's own files: model.py (an intake, its sorting and `Change`: pure), cut.py (the closed list of cuts: pure),
+definition.py (the horizons: pure), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
+`kernel.errors.DomainError`s."""
+
+from __future__ import annotations
+
+from debussy.kernel.sqlite import Ledger
+from debussy.plan.cut import Cut
+from debussy.plan.model import Change, intake_key
+from debussy.plan.service import Plan
+from debussy.plan.store import SCHEMA_V1
+from debussy.plan.views import Changed, IntakeView, NewIdea, PlanView
+
+
+def wire(ledger: Ledger) -> Plan:
+    """The brick on the ledger."""
+    return Plan(ledger)
+
+
+__all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanView", "intake_key", "wire"]

@@ -1,0 +1,64 @@
+"""store: the Plan brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as
+`model.Intake`. It writes only its own tables, `plan_intakes` and `plan_definition`.
+
+    store.add(intake) -> int          store.get(n); store.all()          the intakes, in the order the plan keeps (`seq`, then number)
+    store.update(intake)              store.next_seq()                   store.transaction()"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import AbstractContextManager
+
+from debussy.kernel.sqlite import Ledger
+from debussy.plan.model import Intake
+
+# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. SCHEMA_V1 holds the whole form
+# of an intake of the first slice (`card`, `horizon` and `seq` included), so that the pull requests that fill it add no migration.
+SCHEMA_V1 = """
+    CREATE TABLE plan_intakes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, board TEXT NOT NULL DEFAULT '', grp TEXT NOT NULL DEFAULT '',
+      type TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, brief TEXT NOT NULL DEFAULT '',
+      triage TEXT NOT NULL DEFAULT 'raw' CHECK (triage IN ('raw', 'unclear', 'ready', 'dropped', 'merged')),
+      reason TEXT NOT NULL DEFAULT '', done_by INTEGER, merged_into INTEGER REFERENCES plan_intakes(id), card INTEGER,
+      horizon TEXT NOT NULL DEFAULT '', seq INTEGER NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL);
+    CREATE UNIQUE INDEX plan_intakes_issue ON plan_intakes(source) WHERE source <> 'idea';
+    CREATE TABLE plan_definition (text TEXT NOT NULL, read_at TEXT NOT NULL, problem TEXT NOT NULL DEFAULT '');
+"""
+
+_FIELDS = (
+    "source", "board", "grp", "type", "title", "brief", "triage", "reason", "done_by", "merged_into", "card", "horizon", "seq",
+    "created_at", "created_by",
+)  # fmt: skip
+
+
+class PlanStore:
+    def __init__(self, ledger: Ledger):
+        self._ledger = ledger
+        self._db = ledger.db
+
+    def transaction(self) -> AbstractContextManager[None]:
+        """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
+        return self._ledger.transaction()
+
+    def add(self, i: Intake) -> int:
+        marks = ", ".join("?" * len(_FIELDS))
+        sql = f"INSERT INTO plan_intakes ({', '.join(_FIELDS)}) VALUES ({marks})"
+        return int(self._db.execute(sql, [getattr(i, f_) for f_ in _FIELDS]).lastrowid or 0)
+
+    def get(self, n: int) -> Intake | None:
+        r = self._db.execute("SELECT * FROM plan_intakes WHERE id = ?", (n,)).fetchone()
+        return _intake(r) if r else None
+
+    def all(self) -> list[Intake]:
+        return [_intake(r) for r in self._db.execute("SELECT * FROM plan_intakes ORDER BY seq, id")]
+
+    def next_seq(self) -> int:
+        return int(self._db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM plan_intakes").fetchone()[0])
+
+    def update(self, i: Intake) -> None:
+        sets = ", ".join(f"{f_} = ?" for f_ in _FIELDS)
+        self._db.execute(f"UPDATE plan_intakes SET {sets} WHERE id = ?", [*(getattr(i, f_) for f_ in _FIELDS), i.id])
+
+
+def _intake(r: sqlite3.Row) -> Intake:
+    return Intake(id=r["id"], **{f_: r[f_] for f_ in _FIELDS})

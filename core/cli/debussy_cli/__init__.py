@@ -30,6 +30,7 @@ Adding a brick: its noun module here, its `add_typer` line in app.py.
 `learning.py`: `debussy agent learn`, the one command of the noun `agent` that the Card brick serves (ADR 0042, D8, amended by
     card 168).
 `library.py`: what the instance pulls from repositories, whatever the kind (ADR 0093, D9).
+`plan.py`: the noun of the Plan brick.
 `preflight.py`: what `debussy start` makes sure of before it starts anything, and what it shows the Director once it is up.
 `relay.py`: every `debussy` command for an instance runs the Debussy that instance runs on this machine, whichever `debussy` it
     was started with.

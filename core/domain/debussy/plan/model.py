@@ -1,0 +1,150 @@
+"""model: what an intake is and what may be done to it. Pure.
+
+An intake is an idea (or, later, an issue) taken into the plan before any card is born. Its sorting is one of five kept states: *raw*,
+*unclear*, *ready* (needs a board, a type and a brief), *dropped* (needs a reason) and *merged* (into another intake, never itself, a
+dropped one or a merged one). Everything else about it is computed, never kept.
+
+A `Change` is one decision of the plan, a variant per way of deciding (`triaged`, `dropped`, `merged`, `placed`). None of them names a
+card, so that undoing a decision never undoes an arming: the type says it. Applying one gives the intake it makes, or a refusal; the
+`Change` that undoes it is `restoring(before)`."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from debussy.kernel.errors import invalid, not_found, refused
+
+TRIAGES = ("raw", "unclear", "ready", "dropped", "merged")
+
+
+@dataclass(frozen=True)
+class Intake:
+    id: int
+    source: str  # `idea`, or `issue:<owner/name>#<n>`
+    title: str
+    brief: str
+    created_at: str
+    created_by: str  # a party's key
+    board: str = ""
+    grp: str = ""
+    type: str = ""
+    triage: str = "raw"
+    reason: str = ""
+    done_by: int | None = None  # the card that did the work of a dropped intake
+    merged_into: int | None = None
+    card: int | None = None  # the card it was armed into: only arming writes it
+    horizon: str = ""
+    seq: int = 0
+
+
+def intake_key(n: int) -> str:
+    return f"intake:{n}"
+
+
+def number(text: str) -> int:
+    """The number an intake's key says, or NOT_FOUND."""
+    kind, _, n = text.partition(":")
+    if kind != "intake" or not n.isdigit():
+        raise not_found("NOT_FOUND", f"pas d'entrée {text!r}")
+    return int(n)
+
+
+def name_of(party: str) -> str:
+    """A party's key as a person reads it: a named Director by their login, any other by its key."""
+    return party.removeprefix("director:")
+
+
+class Change(BaseModel):
+    """One decision about an intake. Built by its constructors, one per variant; what a variant leaves out is kept as it is."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["triaged", "dropped", "merged", "placed"]
+    triage: str = ""
+    board: str | None = None
+    type: str | None = None
+    brief: str | None = None
+    reason: str = ""
+    done_by: int | None = None
+    into: str = ""  # the key of the intake it is merged into
+    horizon: str = ""
+    after: str = ""  # the key of the intake it follows in its horizon, `` the first place
+
+    @classmethod
+    def triaged(cls, triage: str, *, board: str | None = None, type: str | None = None, brief: str | None = None) -> Change:
+        return cls(kind="triaged", triage=triage, board=board, type=type, brief=brief)
+
+    @classmethod
+    def dropped(cls, reason: str, *, done_by: int | None = None) -> Change:
+        return cls(kind="dropped", reason=reason, done_by=done_by)
+
+    @classmethod
+    def merged(cls, into: str) -> Change:
+        return cls(kind="merged", into=into)
+
+    @classmethod
+    def placed(cls, horizon: str, *, after: str = "") -> Change:
+        return cls(kind="placed", horizon=horizon, after=after)
+
+
+def restoring(i: Intake) -> Change:
+    """The change that gives back `i` as it is: what `set` hands back to undo a triage decision."""
+    if i.triage == "dropped":
+        return Change.dropped(i.reason, done_by=i.done_by)
+    if i.triage == "merged" and i.merged_into is not None:
+        return Change.merged(intake_key(i.merged_into))
+    return Change.triaged(i.triage, board=i.board, type=i.type, brief=i.brief)
+
+
+def position(i: Intake, order: list[int]) -> Change:
+    """The placement that gives `i` back its place among `order` (its horizon's intakes, in order)."""
+    at = order.index(i.id)
+    return Change.placed(i.horizon, after=intake_key(order[at - 1]) if at else "")
+
+
+def applied(i: Intake, change: Change, peers: dict[int, Intake]) -> Intake:
+    """The intake `change` makes of `i`, or a refusal. `peers` holds the other intakes by number (a merge reads its target)."""
+    if change.kind == "triaged":
+        return _triaged(i, change)
+    if change.kind == "dropped":
+        if not (reason := change.reason.strip()):
+            raise invalid("REASON", "écarter une entrée demande un motif")
+        return replace(i, triage="dropped", reason=reason, done_by=change.done_by, merged_into=None)
+    if change.kind == "merged":
+        return _merged(i, number(change.into), peers)
+    return i  # `placed` moves the order, which is the service's: it holds every intake of the horizon
+
+
+def _triaged(i: Intake, change: Change) -> Intake:
+    if change.triage not in ("raw", "unclear", "ready"):
+        raise invalid("TRIAGE", f"un tri se range à brut, à préciser ou prêt, pas à {change.triage!r}")
+    board, kind, brief = _kept(change.board, i.board), _kept(change.type, i.type), _kept(change.brief, i.brief)
+    if change.triage == "ready" and not (board and kind and brief):
+        raise invalid("NOT_READY", "une entrée prête a un board, un type et un brief")
+    return replace(i, triage=change.triage, board=board, type=kind, brief=brief, reason="", done_by=None, merged_into=None)
+
+
+def _kept(new: str | None, old: str) -> str:
+    return old if new is None else new.strip()
+
+
+def _merged(i: Intake, into: int, peers: dict[int, Intake]) -> Intake:
+    if into == i.id:
+        raise invalid("MERGE_SELF", "une entrée ne se fusionne pas dans elle-même")
+    if (target := peers.get(into)) is None:
+        raise not_found("NOT_FOUND", f"pas d'entrée {intake_key(into)!r}")
+    if target.triage == "dropped":
+        raise refused("MERGE_INTO_DROPPED", "on ne fusionne pas dans une entrée écartée")
+    if target.triage == "merged":
+        raise refused("MERGE_INTO_MERGED", "on ne fusionne pas dans une entrée déjà fusionnée")
+    return replace(i, triage="merged", merged_into=into, reason="", done_by=None)
+
+
+def inserted(order: list[int], n: int, after: int | None) -> list[int]:
+    """`order` with `n` placed after `after` (None: first), wherever it was."""
+    rest = [x for x in order if x != n]
+    at = 0 if after is None else rest.index(after) + 1
+    return [*rest[:at], n, *rest[at:]]

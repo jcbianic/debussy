@@ -105,6 +105,7 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "local", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents", "personas", "connectors"},
     "board": {"service", "store", "files"},
+    "plan": {"service", "store"},  # files arrives with the plan's file (plans/plan.toml); model, cut, definition and views are pure
     "card": {"service", "store", "pass_", "servers"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
@@ -322,8 +323,8 @@ def test_a_brick_names_no_command_of_a_brick_above_it():
 
 
 def test_the_command_guard_bites():
-    assert above("card") == ["instance", "board"] and "card" in above("session")
-    assert above("board") == ["instance"]
+    assert above("card") == ["instance", "plan", "board"] and "card" in above("session")
+    assert above("board") == ["instance", "plan"]
     assert commands_named("card", "`debussy board show --id x` ; `debussy card show`") == ["debussy board"]
     assert commands_named("board", "`debussy card show` ; `debussy board show`") == []
     assert commands_named("board", "`debussy instance about` ; `debussy board show`") == ["debussy instance"]
@@ -430,6 +431,7 @@ FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
 FOR_TESTS["library"] = set()
+FOR_TESTS["plan"] = set()
 FOR_TESTS["runners"] = {
     "PROTOCOL",
     "Joined",
@@ -619,6 +621,12 @@ INTERFACE = {
         9,
         3,
     ),  # - PERIODS: the periods of a history are the kernel's (`kernel.period`), written once for Host and Account; + Sensor: a temperature a Reading carries, which a test builds for the thermal family (card 107, T1); + SCHEMA_V2 (T5)
+    # card 265 (ticket 03, ADR 0110): the Plan brick born (+ intake_key, how an intake is addressed), three of its seven verbs (`read`, `create`, `set`); `issues`, `arm`, `arming` and `sync`
+    # come with the slices that need them, each raising this pin by decision
+    "plan": (
+        10,
+        3,
+    ),
     "queue": (
         26,
         14,
