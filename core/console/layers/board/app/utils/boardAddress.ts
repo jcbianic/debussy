@@ -4,12 +4,13 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardPath } from "./boards.ts";
 
-/** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
-export type BoardTab = "cards" | "journal";
+/** The views of a board's page, chosen in its header: its cards in their columns, what it delivered in clusters by theme, or its own journal. It lives in the URL (`?view=delivered`, `?view=journal`). */
+export type BoardTab = "cards" | "delivered" | "journal";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 export const BOARD_TABS: readonly { id: BoardTab; label: MessageKey; hint: MessageKey }[] = [
   { id: "cards", label: tk("board.tabs.cards"), hint: tk("board.tabs.cardsHint") },
+  { id: "delivered", label: tk("board.tabs.delivered"), hint: tk("board.tabs.deliveredHint") },
   { id: "journal", label: tk("board.tabs.journal"), hint: tk("board.tabs.journalHint") },
 ];
 /** The views as the header's switch draws them, in the reader's language. */
@@ -18,11 +19,11 @@ export const boardTabs = ({ label }: Tongue): { id: BoardTab; label: string; hin
 /** What the URL asks the page to show; an odd value is its cards. */
 export function boardTab(query: RouteQuery): BoardTab {
   const v = Array.isArray(query.view) ? query.view[0] : query.view;
-  return v === "journal" ? "journal" : "cards";
+  return v === "journal" || v === "delivered" ? v : "cards";
 }
 
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
-export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "cards" ? {} : { view: tab });
 
 /** The text searched among the board's cards, as the URL asks for it (`?q=`); none when it is absent. */
 export function boardSearch(query: RouteQuery): string {

@@ -1787,3 +1787,25 @@ def test_trend_says_each_tracked_figure_with_its_suite_its_band_and_its_points(w
         f"lines (high) \u00b7 fast suite \u00b7 {lines['range']['low']:.1f}\u2013{lines['range']['high']:.1f} (n 9) \u00b7 9 points, 9 counted"
         in (cli("card", "trend", "--board", "plage").output)
     )
+
+
+def test_theme_sets_a_cards_theme_and_show_and_list_say_it(world, cli):
+    world.add_board("self", "todo", "draft")
+    cli("card", "create", "--title", "Idée", "--board", "self")
+    assert "  theme -\n" in cli("card", "show", "--id", "1").output
+    assert cli("card", "theme", "--id", "1", "--to", "La conversation").output.strip() == "theme 1 La conversation"
+    assert "  theme La conversation\n" in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["card"]["theme"] == "La conversation"
+    assert [c["theme"] for c in json.loads(cli("card", "list", "--board", "self", "--json").output)["cards"]] == ["La conversation"]
+    assert cli("card", "theme", "--id", "1", "--to", "x" * 41).exit_code == 2
+    assert cli("card", "theme", "--id", "1", "--to", "").output.strip() == "theme 1 -"
+    assert json.loads(cli("card", "list", "--board", "self", "--json").output)["cards"][0]["theme"] == ""
+
+
+def test_a_session_may_not_change_the_theme_the_director_gave(world, cli):
+    world.add_board("self", "todo", "draft")
+    cli("card", "create", "--title", "Idée", "--board", "self")
+    cli("card", "theme", "--id", "1", "--to", "Le quota")
+    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+    assert cli("card", "theme", "--id", "1", "--to", "Autre", env=mine).exit_code == 3
+    assert cli("card", "theme", "--id", "9", "--to", "Autre").exit_code == 1

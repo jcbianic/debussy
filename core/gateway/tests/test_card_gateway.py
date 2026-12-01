@@ -157,6 +157,22 @@ def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     assert client.get("/cards/board/ghost/waiting").status_code == 404
 
 
+def test_what_a_board_has_delivered_is_served_in_clusters_and_a_board_unknown_is_not_found(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/delivered").json() == {
+        "board": "auto", "board_name": "Auto", "total": 0, "themes": [], "cards": [], "parents": [],
+    }  # fmt: skip
+    assert client.get("/cards/board/auto/delivered", params={"q": "rien"}).status_code == 200
+    assert client.get("/cards/board/ghost/delivered").status_code == 404
+
+
+def test_the_release_of_the_delivered_cards_is_served_and_says_when_nothing_could_be_read(client, world):
+    world.define("auto", AUTO)  # no repository: no tag to read
+    found = client.get("/cards/board/auto/releases").json()
+    assert (found["board"], found["tags"], found["cards"], found["answered"]) == ("auto", [], {}, False) and found["read_at"]
+    assert client.get("/cards/board/ghost/releases").status_code == 404
+
+
 def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     world.define("auto", AUTO)
     assert client.get("/cards/board/auto/stats").json() == {
@@ -536,6 +552,19 @@ def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or
     assert client.post("/cards/9/title", json={"title": "Autre"}).status_code == 404
     client.post("/cards/1/archive")
     assert client.post("/cards/1/title", json={"title": "Autre"}).status_code == 409
+
+
+def test_a_card_takes_its_theme_through_its_route_even_archived_and_the_views_carry_it(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Idée", "board": "self"})
+    got = client.post("/cards/1/theme", json={"to": "La conversation"})
+    assert got.status_code == 200 and got.json()["theme"] == "La conversation"
+    assert client.get("/cards/1").json()["card"]["theme"] == "La conversation"
+    assert client.post("/cards/1/theme", json={"to": "x" * 41}).status_code == 422
+    assert client.post("/cards/9/theme", json={"to": "Autre"}).status_code == 404
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/theme", json={"to": "Le quota"}).json()["theme"] == "Le quota"
+    assert client.post("/cards/1/theme", json={"to": ""}).json()["theme"] == ""
 
 
 def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture_is_404(client, world, tmp_path):

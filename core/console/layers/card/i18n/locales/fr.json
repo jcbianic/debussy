@@ -183,6 +183,12 @@
       "reason": "Raison du gel",
       "confirm": "Confirmer le gel"
     },
+    "theme": {
+      "title": "Thème",
+      "none": "Sans thème",
+      "field": "Thème de la carte",
+      "save": "Enregistrer le thème"
+    },
     "rename": {
       "field": "Titre de la carte",
       "save": "Enregistrer le titre",

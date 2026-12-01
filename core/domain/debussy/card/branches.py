@@ -2,6 +2,7 @@
 base a clone is asked for, and what a read that found less than that says.
 
     pulls_of(urls, repositories)  the pull request each repository is tied to, from the addresses deposited (the last wins)
+    numbers_in(urls, repository)  the numbers of the pull requests of one repository the addresses hold, in order
     wanted(card, clones, declared, pulls, parent)   the `Want` of each clone `(repository, default, path)`: the head and base the card
                            declares for it, else those of its pull request, by exact name; else, for the base, its parent card's declared
                            head (ADR 0109); else the head `card-<n>` by prefix against the default branch
@@ -44,6 +45,11 @@ def pulls_of(urls: Sequence[str], repositories: Mapping[str, str]) -> dict[str, 
         if (p := pulled(url)) and p[0] in by_name:
             out[by_name[p[0]]] = url
     return out
+
+
+def numbers_in(urls: Sequence[str], repository: str) -> list[int]:
+    """The numbers of the pull requests of `repository` (`owner/name`) that `urls` hold, in the order given."""
+    return [p[1] for url in urls if (p := pulled(url)) and p[0] == repository.casefold()]
 
 
 def wanted(

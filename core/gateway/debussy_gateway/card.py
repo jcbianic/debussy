@@ -21,6 +21,8 @@ POST   /agents/{id}/learn                       {among?, last?}  a card of the i
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its activity;
                                                  `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
+GET    /cards/board/{board}/delivered            what a board has delivered, in clusters by theme (?q=): the ledger alone
+GET    /cards/board/{board}/releases             the release of each delivered card: the first tag of the board's repository that holds its pull request's merge commit (outside the ledger: GitHub and git, read on demand)
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
@@ -44,6 +46,7 @@ POST   /cards/{id}/prune                         the files of its earlier versio
                                                  Director commented, stay); 409 without a recap or on a card at work
 GET    /cards/{id}/timeline                     its journal told as time: a phase per state, its time as work, wait and system
 POST   /cards/{id}/title                        {title}  its title becomes `title`, one line (as at its creation); 422 if it is not, 409 if the card is archived
+POST   /cards/{id}/theme                        {to}  its theme becomes `to`, one line of 40 characters at most, empty takes it away (ADR 0111); 422 if it is not, 409 if a session changes the theme the Director gave
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
@@ -93,7 +96,9 @@ from debussy.card import (
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardDelivered,
     BoardLines,
+    BoardReleases,
     BoardStats,
     BoardStays,
     CardCost,
@@ -241,6 +246,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def awaiting_cards(who: Who, board: str = "") -> AwaitingCards:
         return bricks().cards.awaiting(board, who)
 
+    @r.get("/board/{board}/delivered", response_model=BoardDelivered)
+    def board_delivered(board: str, q: str = "") -> BoardDelivered:
+        return bricks().cards.delivered(board, q)
+
+    @r.get("/board/{board}/releases", response_model=BoardReleases)
+    def board_releases(board: str) -> BoardReleases:
+        return bricks().cards.releases(board)
+
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
         return bricks().cards.stats(board)
@@ -308,6 +321,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title, who: Who) -> CardView:
         return bricks().cards.set(id, Change.titled(body.title), who)
+
+    @r.post("/{id}/theme", response_model=CardView)
+    def set_card_theme(id: str, body: To, who: Who) -> CardView:
+        return bricks().cards.set(id, Change.themed(body.to), who)
 
     @r.post("/{id}/type", response_model=CardView)
     def set_card_type(id: str, body: To, who: Who) -> CardView:

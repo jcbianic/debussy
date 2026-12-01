@@ -49,6 +49,9 @@
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
         the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
+    debussy card theme --id N --to "<theme>" [--json]
+        the card's theme, the subject of the product it moved forward (one line, 40 characters at most; --to "" takes it away). The
+        Director's theme is his alone to change (exit 3 from a session); an archived card takes one
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card pause --id N [--reason R] [--json]
@@ -430,7 +433,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         kind = f"  type {c.type}" if c.type else ""
         lines = [
             f"{c.id}  « {c.title} »",
-            f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+            f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}  theme {c.theme or '-'}",
             f"director {c.director or '- (shared)'}",
             f"seen {d.seen}",
             *activity_lines(d.activity),
@@ -883,6 +886,18 @@ def type_(
     """Change a card's type: one of its board's whose path holds its state; the journal says who and when."""
     debussy = wiring.debussy()
     output(debussy.cards.set(_needed(id), Change.to_type(to), caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
+
+
+@app.command()
+@guarded
+def theme(
+    id: Id = "",
+    to: Annotated[str, typer.Option("--to", help="The theme: one line, 40 characters at most; empty takes it away.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Give a card its theme, the subject of the product it moved forward; the journal keeps the old one and says who."""
+    debussy = wiring.debussy()
+    output(debussy.cards.set(_needed(id), Change.themed(to), caller_of(debussy)), as_json, lambda c: f"theme {c.id} {c.theme or '-'}")
 
 
 @app.command()

@@ -46,6 +46,7 @@ type EntryKind = Literal[
     "created",
     "type",
     "renamed",
+    "theme",
     "split",
     "state",
     "archived",
@@ -72,6 +73,7 @@ ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others
 LIFE: tuple[EntryKind, ...] = (
     "created",
     "renamed",
+    "theme",
     "archived",
     "unarchived",
     "paused",
@@ -118,6 +120,7 @@ class CardEntry:
         ""  # where a request for an evolution was asked from (ADR 0101), a key (`asked_from_key`), fixed at birth; empty: none
     )
     director: str = ""  # the login of the Director of the card (ADR 0102), fixed at birth; empty: a shared card
+    theme: str = ""  # the subject of the product it moved forward (ADR 0111), one short line; empty: none
 
 
 @dataclass(frozen=True)

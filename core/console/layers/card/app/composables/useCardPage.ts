@@ -55,6 +55,7 @@ export function useCardPage(id: Ref<string>) {
   watch(verdict.open, (o) => { if (o) card.catchUp(); });
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
+  const theming = useCardTheme(id, card.refresh, () => data.value?.card.board ?? "");
   /** The page of the parent card: given on a sub-card alone (not on the parent card, nor on a card out of any split). */
   const motherPage = () => {
     const split = data.value?.split;
@@ -155,5 +156,5 @@ export function useCardPage(id: Ref<string>) {
     if (done) box.value = "";
     return done;
   };
-  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, reply, metricsOpen, pausing, relieving, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, chat: talk.chat, pair, lecture, centre, joined, joinMessage: join.message, joinFiles: join.files, joinTell: join.tell, joining: computed(() => ({ chat: join.chat.value, session: join.session.value, busy: join.telling.busy.value, failure: join.telling.failure.value })), relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, sources, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, reply, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, chat: talk.chat, pair, lecture, centre, joined, joinMessage: join.message, joinFiles: join.files, joinTell: join.tell, joining: computed(() => ({ chat: join.chat.value, session: join.session.value, busy: join.telling.busy.value, failure: join.telling.failure.value })), relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, sources, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }
