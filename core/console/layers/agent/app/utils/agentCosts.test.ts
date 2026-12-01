@@ -10,7 +10,7 @@ const en = tongueOf("en");
 const point = (session: string, at: string, cost_usd: number) => ({ session, at, cost_usd });
 const costs = (over: Partial<Record<string, unknown>> = {}) => ({
   agent: "lead", version: null, since: "2026-11-06", until: "2026-11-12",
-  sessions: { count: 3, mean_usd: 2, median_usd: 1.5, p90_usd: 3, histogram: [] },
+  sessions: { count: 3, mean_usd: 2, median_usd: 1.5, p90_usd: 3, histogram: [], usual: { low: null, high: null, n: 3, need: 8 } },
   points: [point("s-1", "2026-11-08T10:02:00Z", 0.5), point("s-2", "2026-11-09T14:02:00Z", 1.5), point("s-3", "2026-11-11T09:30:00Z", 4)],
   own_usd: 6, delegated_usd: 4, delegations: [], series: [],
   ...over,
@@ -60,4 +60,51 @@ test("each session is also a row of the table for a screen reader, with its date
 
 test("with no session there is no chart", () => {
   assert.equal(agentCostChart(costs({ points: [] }), fr, "UTC"), null);
+});
+
+const usual = (low: number | null, high: number | null, n: number) => ({ sessions: { count: n, mean_usd: 2, median_usd: 1.05, p90_usd: 3, histogram: [], usual: { low, high, n, need: 8 } } });
+
+test("with a usual range the band is drawn between its bounds, and the note gives the bounds, the sessions and the window, in both languages", () => {
+  const c = agentCostChart(costs(usual(0.2, 2.6, 40)), fr, "UTC")!;
+  assert.deepEqual(c.band, { low: 0.2, high: 2.6 });
+  assert.equal(c.note, "plage habituelle $0.20 – $2.60 · 40 session(s), 7 derniers jours");
+  assert.equal(agentCostChart(costs(usual(0.2, 2.6, 40)), en, "UTC")!.note, "usual range $0.20 – $2.60 · 40 session(s), last 7 days");
+});
+
+test("a negative low bound starts the band at 0 and the note says « ≤ high », with no minus and no « 0 – »", () => {
+  const c = agentCostChart(costs(usual(-0.4, 2.6, 40)), fr, "UTC")!;
+  assert.deepEqual(c.band, { low: 0, high: 2.6 });
+  assert.equal(c.note, "plage habituelle ≤ $2.60 · 40 session(s), 7 derniers jours");
+  assert.ok(!/−|-\d|0 –/.test(c.note));
+});
+
+test("under the needed sessions the points stay, there is no band, and the note reads the need from the range, over the window", () => {
+  const c = agentCostChart(costs(usual(null, null, 5)), fr, "UTC")!;
+  assert.equal(c.band, undefined);
+  assert.equal(c.series[0]!.pieces[0]!.length, 3);
+  assert.equal(c.note, "histoire insuffisante (5/8) sur 7 jours");
+  const other = costs({ sessions: { ...usual(null, null, 5).sessions, usual: { low: null, high: null, n: 5, need: 12 } } });
+  assert.equal(agentCostChart(other, en, "UTC")!.note, "insufficient history (5/12) over 7 days");
+});
+
+test("an open window says « all time » instead of a number of days", () => {
+  assert.equal(agentCostChart(costs({ ...usual(0.2, 2.6, 40), since: "" }), en, "UTC")!.note, "usual range $0.20 – $2.60 · 40 session(s), all time");
+  assert.equal(agentCostChart(costs({ ...usual(null, null, 5), since: "" }), en, "UTC")!.note, "insufficient history (5/8) over all time");
+});
+
+test("the scale holds the band, and a session far above it is the same point as one inside, put at the edge by the chart with its exact cost in its label", () => {
+  const pts = [point("in", "2026-11-08T10:00:00Z", 1), point("out", "2026-11-09T10:00:00Z", 4.8)];
+  const c = agentCostChart(costs({ ...usual(0.2, 2.6, 40), points: pts }), fr, "UTC")!;
+  assert.ok(c.min <= 0.2 && c.max >= 2.6);
+  const [a, b] = c.series[0]!.pieces[0]!;
+  const bare = ({ v: _v, label: _l, t: _t, id: _i, ...rest }: Record<string, unknown>) => rest;
+  assert.deepEqual(bare(a!), bare(b!));
+  assert.match(b!.label!, /\$4\.80/);
+  assert.ok(c.grid[0] === 0 || c.grid[0]! >= 0);
+});
+
+test("a screen reader hears the usual range up to its high bound and the median, with no count", () => {
+  assert.equal(agentCostChart(costs(usual(0.2, 2.6, 40)), fr, "UTC")!.label, "Coût de chaque session, la plus ancienne à gauche. plage habituelle jusqu'à $2.60, médiane $1.05");
+  assert.equal(agentCostChart(costs(usual(-0.4, 2.6, 40)), en, "UTC")!.label, "Cost of each session, the oldest on the left. usual range up to $2.60, median $1.05");
+  assert.equal(agentCostChart(costs(usual(null, null, 5)), en, "UTC")!.label, "Cost of each session, the oldest on the left");
 });

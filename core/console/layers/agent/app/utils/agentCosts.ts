@@ -2,7 +2,7 @@
 // computed every number (`AgentCosts`); this words them and scales the chart, and judges nothing. Pure.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { dayTime, usd } from "../../../../app/utils/format.ts";
-import { usualDomain } from "../../../../app/utils/usualRange.ts";
+import { usualBounds, usualDomain, usualInsufficient } from "../../../../app/utils/usualRange.ts";
 import type { AgentCosts } from "./assignments.ts";
 
 /** The three figures: what the agent cost in all (its own sessions and its delegations) with its sessions, the median of a session, and the share of the delegations. */
@@ -19,9 +19,18 @@ export function agentCostFigures(c: AgentCosts, { t }: Tongue): { key: string; v
 export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
   if (!c.points.length) return null;
   const { t } = tongue;
-  const { min, max } = usualDomain(c.points.map((p) => p.cost_usd), { low: null, high: null });
+  const u = c.sessions.usual;
+  const enough = u.low !== null && u.high !== null;
+  const band = enough ? { low: Math.max(0, u.low!), high: u.high! } : undefined;   // the one cut: a cost is never negative, and it is drawing only
+  const { min, max } = usualDomain(c.points.map((p) => p.cost_usd), band ?? { low: null, high: null });
   const low = Math.max(0, min);
-  const label = t("agent.costs.chart");
+  const days = c.since ? Math.round((Date.parse(c.until) - Date.parse(c.since)) / 86_400_000) + 1 : 0;
+  const window = (key: string) => (days ? t(`agent.costs.${key}Days`, { n: days }) : t(`agent.costs.${key}All`));
+  const bounds = usualBounds({ low: u.low !== null && u.low < 0 ? null : u.low, high: u.high }, (v) => usd(v), tongue);
+  const note = enough
+    ? t("agent.costs.usual", { range: bounds, sessions: t("agent.cost.session", { n: u.n }), window: window("last") })
+    : t("agent.costs.insufficient", { note: usualInsufficient(u.n, u.need, tongue), window: window("over") });
+  const label = enough ? t("agent.costs.chartUsual", { chart: t("agent.costs.chart"), high: usd(u.high!), median: usd(c.sessions.median_usd) }) : t("agent.costs.chart");
   return {
     label,
     start: c.since ? `${c.since}T00:00:00Z` : c.points[0]!.at,
@@ -35,7 +44,8 @@ export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
       label: t("agent.costs.perSession"),
       pieces: [c.points.map((p) => ({ t: Date.parse(p.at), v: p.cost_usd, id: p.session, label: `${dayTime(p.at, zone, tongue)} · ${usd(p.cost_usd)}` }))],
     }],
-    band: undefined,
+    band,
+    note,
     rows: c.points.map((p) => ({ key: p.session, when: dayTime(p.at, zone, tongue), cost: usd(p.cost_usd) })),
   };
 }

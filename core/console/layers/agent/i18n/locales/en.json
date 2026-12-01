@@ -134,7 +134,14 @@
       "tableWhen": "Started",
       "tableCost": "Cost",
       "table": "Cost of each session in the window",
-      "delegatedShare": "in delegations"
+      "delegatedShare": "in delegations",
+      "usual": "usual range {range} · {sessions}, {window}",
+      "insufficient": "{note} {window}",
+      "lastDays": "last {n} days",
+      "lastAll": "all time",
+      "overDays": "over {n} days",
+      "overAll": "over all time",
+      "chartUsual": "{chart}. usual range up to {high}, median {median}"
     },
     "runs": {
       "resolved": "Resolved",

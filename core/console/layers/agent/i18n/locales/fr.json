@@ -134,7 +134,14 @@
       "tableWhen": "Début",
       "tableCost": "Coût",
       "table": "Coût de chaque session de la fenêtre",
-      "delegatedShare": "en délégations"
+      "delegatedShare": "en délégations",
+      "usual": "plage habituelle {range} · {sessions}, {window}",
+      "insufficient": "{note} {window}",
+      "lastDays": "{n} derniers jours",
+      "lastAll": "toute la période",
+      "overDays": "sur {n} jours",
+      "overAll": "sur toute la période",
+      "chartUsual": "{chart}. plage habituelle jusqu'à {high}, médiane {median}"
     },
     "runs": {
       "resolved": "Résolues",
