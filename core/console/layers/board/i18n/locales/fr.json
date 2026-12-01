@@ -146,8 +146,6 @@
         "debtsEscapes": "Dettes : échappatoires",
         "concentration": "Source : part du top 5 % des fichiers"
       },
-      "insufficient": "histoire insuffisante ({n}/{need})",
-      "range": "plage habituelle {range} (n {n})",
       "point": "#{card} · {value}",
       "pointUncounted": "#{card} · {value} (non comptée)",
       "notCounted": "non comptée",
@@ -177,10 +175,7 @@
         "high": "côté haut",
         "low": "côté bas",
         "both": "les deux côtés"
-      },
-      "atLeast": "≥ {n}",
-      "atMost": "≤ {n}",
-      "between": "{low} – {high}"
+      }
     },
     "rail": {
       "definition": "Définition",

@@ -146,8 +146,6 @@
         "debtsEscapes": "Debts: escapes",
         "concentration": "Source: share of the top 5% of files"
       },
-      "insufficient": "insufficient history ({n}/{need})",
-      "range": "usual range {range} (n {n})",
       "point": "#{card} · {value}",
       "pointUncounted": "#{card} · {value} (not counted)",
       "notCounted": "not counted",
@@ -177,10 +175,7 @@
         "high": "high side",
         "low": "low side",
         "both": "both sides"
-      },
-      "atLeast": "≥ {n}",
-      "atMost": "≤ {n}",
-      "between": "{low} – {high}"
+      }
     },
     "rail": {
       "definition": "Definition",
