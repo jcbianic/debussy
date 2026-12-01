@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardDelivered } from "../../utils/boardDelivered.ts";
+import { deliveredFilter, type BoardDelivered } from "../../utils/boardDelivered.ts";
 import Delivered from "./Delivered.vue";
 
 const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "" });
@@ -34,4 +34,12 @@ test("what is not read yet says it reads, and a failure says why in place of the
   await set({ failure: "introuvable" });
   assert.equal(find("[data-test=board-delivered-failure]")!.textContent!.trim(), "introuvable");
   assert.equal(find("[data-test=board-delivered-reading]"), null);
+});
+
+test("the filters sit above the tiles, count what is shown over what was delivered, and pass a change up", async () => {
+  const narrow = { ...full(), total: 1, themes: [{ theme: "Quota", cards: 1 }], cards: [card(2, "Quota")] };
+  const { find, emitted } = await mount(Delivered, props({ delivered: narrow, whole: full(), filter: deliveredFilter({ theme: "Quota", parent: "none" }) }));
+  assert.match(find("[data-test=delivered-filter-count]")!.textContent!, /1\s*\/\s*3/);
+  (find("[data-test=delivered-filter-clear]") as HTMLElement).click();
+  assert.deepEqual(emitted.filter![0], [deliveredFilter({})]);
 });
