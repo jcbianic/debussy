@@ -5,9 +5,9 @@ import type { BoardFlow } from "../../utils/boards.ts";
 import Workflow from "./Workflow.vue";
 import WorkflowFacts from "./WorkflowFacts.vue";
 
-const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, needs: [], types: ["work"], ...more });
+const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], ...more });
 const flow: BoardFlow = {
-  states: [st("a", 0, { start: true }), st("b", 1, { needs: ["un artefact « X »"] }), st("c", 2, { types: [] })],
+  states: [st("a", 0, { start: true }), st("b", 1, { entry: [{ kind: "artifact" as const, label: "X", hand: "handler" as const, demandable: [] }] }), st("c", 2, { types: [] })],
   edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
   types: [{ id: "work", label: "Travail", states: ["a", "b"] }],
   flat: true,
@@ -37,6 +37,12 @@ test("a box per state and a link per `from`; clicking a box selects it, clicking
   assert.equal(find("[data-test=board-flow-state-b]")!.getAttribute("aria-pressed"), "true");
 });
 
+test("the lock stays on a state whose entry holds a condition, and only there", async () => {
+  const { find } = await mount(Workflow, props());
+  assert.match(find("[data-test=board-flow-state-b]")!.textContent!, /🔒/);
+  assert.doesNotMatch(find("[data-test=board-flow-state-a]")!.textContent!, /🔒/);
+});
+
 test("a card type lights its path only", async () => {
   const { find } = await mount(Workflow, props({ type: "work" }));
   assert.equal(find("[data-test=board-flow-state-c]")!.hasAttribute("data-lit"), false);
@@ -56,7 +62,7 @@ test("the selection says what it takes and leads to its place in the text", asyn
   const { find, emitted, set } = await mount(WorkflowFacts, { flow, selected: "" });
   assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Cliquez un état/);
   await set({ selected: "b" });
-  assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Il faut un artefact « X »/);
+  assert.match(find("[data-test=board-flow-facts]")!.textContent!, /Pour y entrer, le handler : un artefact « X »/);
   find("[data-test=board-flow-reveal]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.reveal, [[5]]);
 });

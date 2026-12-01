@@ -628,14 +628,16 @@
       "anywhere": "It is entered from anywhere.",
       "from": "It is entered from: {from}.",
       "noState": "no state",
-      "needs": "It requires {needs}.",
+      "entry": "To enter, {hand}: {needs}.",
+      "hand": { "director": "you", "handler": "the handler", "children": "the sub-cards" },
+      "need": { "artifact": "an artifact “{label}”", "decision": "a green verdict “{label}”", "demandedAll": "the artifacts you demanded", "demanded": "demandable by you: {types}", "children": "all its sub-cards ended", "tested": "green tests" },
       "and": " and ",
       "nothing": "Nothing is required to enter it.",
       "types": "Card types that go through it: {types}.",
       "back": "A step back.",
       "edgeTypes": "Card types that take it: {types}.",
       "edgeNoType": "No type takes it.",
-      "enter": "To enter {state}: {needs}."
+      "enter": "To enter {state}, {needs}."
     },
     "sources": {
       "any": "from any state",

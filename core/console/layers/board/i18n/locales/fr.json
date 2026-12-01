@@ -628,14 +628,16 @@
       "anywhere": "On y vient de partout.",
       "from": "On y vient de : {from}.",
       "noState": "aucun état",
-      "needs": "Il faut {needs}.",
+      "entry": "Pour y entrer, {hand} : {needs}.",
+      "hand": { "director": "vous", "handler": "le handler", "children": "les sous-cartes" },
+      "need": { "artifact": "un artefact « {label} »", "decision": "un verdict vert « {label} »", "demandedAll": "les artefacts que vous avez demandés", "demanded": "exigeable par vous : {types}", "children": "toutes ses sous-cartes terminées", "tested": "des tests verts" },
       "and": " et ",
       "nothing": "Rien n'est exigé pour y entrer.",
       "types": "Types de carte qui y passent : {types}.",
       "back": "Un retour en arrière.",
       "edgeTypes": "Types de carte qui la prennent : {types}.",
       "edgeNoType": "Aucun type ne la prend.",
-      "enter": "Pour entrer en {state} : {needs}."
+      "enter": "Pour entrer en {state}, {needs}."
     },
     "sources": {
       "any": "depuis tout état",
