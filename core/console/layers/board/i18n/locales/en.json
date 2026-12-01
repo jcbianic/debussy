@@ -1231,7 +1231,21 @@
       "cards": "{n} card | {n} cards",
       "reading": "Reading the delivered…",
       "cardNo": "#{n}",
-      "list": "Cards of “{name}”"
+      "list": "Cards of “{name}”",
+      "filters": {
+        "theme": "Theme",
+        "type": "Type",
+        "parent": "Mother card",
+        "period": "Delivery period",
+        "count": "Cards shown / cards delivered",
+        "clear": "Clear"
+      },
+      "mother": {
+        "none": "No mother",
+        "delivered": "Mother delivered",
+        "open": "Mother in progress",
+        "closed": "Mother closed"
+      }
     }
   }
 }

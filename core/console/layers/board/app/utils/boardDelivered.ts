@@ -87,3 +87,18 @@ export function narrowDelivered(view: BoardDelivered, f: DeliveredFilter, zone: 
   const n = (theme: string) => cards.filter((c) => c.theme === theme).length;
   return { ...view, total: cards.length, cards, themes: view.themes.map((t) => ({ theme: t.theme, cards: n(t.theme) })).filter((t) => t.cards) };
 }
+
+export interface DeliveredOption { value: string; label: string; count: number }
+export interface DeliveredOptions { theme: DeliveredOption[]; type: DeliveredOption[]; parent: DeliveredOption[] }
+
+/** The options of each filter, each with the number of cards it would give (the other filters kept). Themes keep the domain's order, types come by first card, mothers in their fixed order. */
+export function deliveredOptions(view: BoardDelivered, f: DeliveredFilter, zone: string, { t }: Tongue): DeliveredOptions {
+  const opt = (key: DeliveredFilterKey, value: string, label: string): DeliveredOption => ({ value, label, count: counts(view, f, key, value, zone) });
+  const types = new Map<string, string>();
+  for (const c of view.cards) if (!types.has(c.type)) types.set(c.type, c.type_label);
+  return {
+    theme: view.themes.map((x) => opt("theme", x.theme, x.theme || t("board.delivered.noTheme"))),
+    type: [...types].map(([v, label]) => opt("type", v, label)),
+    parent: MOTHERS.map((m) => opt("parent", m, t(`board.delivered.mother.${m}`))),
+  };
+}
