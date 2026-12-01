@@ -988,6 +988,7 @@
       "none": "rien d'autre",
       "tidy": "Ranger la traitée | Ranger les traitées",
       "decisionOn": "sur {piece} v{n} · ta décision",
+      "decisionInJournal": "au journal · ta décision",
       "talkAwaits": "attend ta réponse",
       "handlerSaid": "a écrit",
       "tryPrototype": "à essayer",

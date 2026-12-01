@@ -32,6 +32,8 @@ function waits(d: CardWaitsOn, news: CardNews): Wait[] {
     const piece = cardVerdictPieces([x], d.groups)[0];
     const shelf = shelves.find((s) => s.type === piece?.type);
     if (piece) now.push({ key: `decision:${x.id}`, kind: "decision", tab: piece.type, say: (t) => [x.label, t("card.forYou.decisionOn", { piece: piece.label, n: shelf?.versions.at(-1)?.n ?? 1 })] });
+    // No piece deposited to judge on (a before / after "if deposited"): the proof is the journal's text.
+    else now.push({ key: `decision:${x.id}`, kind: "decision", tab: CARD_JOURNAL_TAB, say: (t) => [x.label, t("card.forYou.decisionInJournal")] });
   }
   for (const w of d.waiting) now.push({ key: `conversation:${w.id}`, kind: "conversation", tab: CARD_TALK_TAB, say: () => [w.actor_name, w.label] });
   const handler = d.handler;

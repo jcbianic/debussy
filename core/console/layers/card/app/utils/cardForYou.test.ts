@@ -101,6 +101,7 @@ const OPENINGS: [string, Partial<CardDetail>, { talk: boolean; pieces: string[] 
   ["the framing verdict is awaited", { groups: [{ label: "", types: [{ ...FRAMING, awaited: true }] }] as never, awaited: [{ ...AWAITED, id: "framing", deposits: FRAMING.versions[1]!.deposits }] }, none, "framing"],
   ["nothing waits: the last deposit", { groups: [{ label: "", types: [FRAMING, PR] }] as never }, none, "pr"],
   ["a validation with its before / after", { groups: [{ label: "", types: [FRAMING, DEMO] }] as never, awaited: verdict }, none, "demo"],
+  ["a validation without before / after: the journal", { groups: [{ label: "", types: [FRAMING, PR] }] as never, awaited: [{ ...AWAITED, deposits: [] }] }, none, "journal"],
   ["only an unread message of the handler", { groups: [{ label: "", types: [FRAMING, PR] }] as never, handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] }, "echange"],
   ["a verdict and a `question` at once: the verdict's piece", { groups: [{ label: "", types: [FRAMING, DEMO] }] as never, awaited: verdict, waiting: [WAITING] }, none, "demo"],
   ["the answer before the verdict", { groups: [{ label: "", types: [{ ...FRAMING, awaited: true }, QUESTIONS] }] as never, awaited: [{ ...AWAITED, id: "framing", deposits: FRAMING.versions[1]!.deposits }] }, none, "questions"],
@@ -120,4 +121,12 @@ for (const [name, more, news, tab] of OPENINGS) {
 test("a verdict and a `question` at once: the verdict first, then `n` leads to the talk", () => {
   const d = detailOf({ groups: [{ label: "", types: [FRAMING, DEMO] }] as never, awaited: verdict, waiting: [WAITING] });
   assert.equal(cardForYouNext(cardForYou(d, none, FR_TONGUE), "demo"), CARD_TALK_TAB);
+});
+
+test("a validation with no piece deposited is the first entry of « À toi », on the journal; two such decisions are two entries", () => {
+  const d = detailOf({ groups: [{ label: "", types: [FRAMING, PR] }] as never, awaited: [{ ...AWAITED, deposits: [] }, { ...AWAITED, id: "other", deposits: [] }] });
+  const list = cardForYou(d, none, FR_TONGUE);
+  assert.deepEqual(list.map((i) => [i.kind, i.tab]), [["decision", "journal"], ["decision", "journal"]]);
+  assert.match(list[0]!.label, /Validation/);
+  assert.equal(list[0]!.sub, "au journal · ta décision");
 });
