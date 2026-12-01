@@ -3,6 +3,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { usualBounds, usualDomain, usualInsufficient, usualRangeWords } from "../../../../app/utils/usualRange.ts";
 
 export type BoardQuality = Schemas["QualityTrend"];
 
@@ -53,29 +54,7 @@ function gapped(unit: string, n: number, tongue: Tongue): string {
   return `${sign}${unit === "share" ? t("board.quality.points", { n: Math.round(size * 100) }) : grouped(size, tongue)}`;
 }
 
-const BAND_SHARE = 0.25;   // the band keeps this share of the height at least: the values farthest from it rest at the edge until it does
-
 type Band = { low: number | null; high: number | null };
-
-/** The scale of a chart: the envelope of its values and its band, with a margin; while the band holds less than a quarter of it, the value farthest from the band is left out (the chart rests it at the edge). A flat domain is widened by one on each side. */
-function scaled(values: readonly number[], band: Band) {
-  const edges = [band.low, band.high].filter((n): n is number => n !== null);
-  const both = band.low !== null && band.high !== null && band.high > band.low;
-  const away = (v: number) => (band.low !== null && v < band.low ? band.low - v : band.high !== null && v > band.high ? v - band.high : 0);
-  const kept = [...values];
-  const envelope = () => [Math.min(...kept, ...edges), Math.max(...kept, ...edges)] as const;
-  while (both && kept.length > 1) {
-    const [lo, hi] = envelope();
-    if ((band.high! - band.low!) / (hi - lo) >= BAND_SHARE) break;
-    const farthest = kept.reduce((a, b) => (away(b) > away(a) ? b : a));
-    if (away(farthest) === 0) break;
-    kept.splice(kept.indexOf(farthest), 1);
-  }
-  let [lo, hi] = envelope();
-  if (hi === lo) { lo -= 1; hi += 1; }
-  const margin = (hi - lo) * 0.05;
-  return { min: lo - margin, max: hi + margin };
-}
 
 /** What a figure is drawn from: its label, its unit and its points oldest first (`counted` false: hollow, of another suite), and the band it carries, if any. */
 type Drawn = { key: string; label: string; unit: string; suite: string; points: { card: number; at: string; value: number; counted: boolean }[]; band: Band | null; note: string; range: string };
@@ -84,7 +63,7 @@ function chart(d: Drawn, tongue: Tongue) {
   const { t } = tongue;
   const shown = (v: number) => worded(d.unit, v, tongue);
   const edge = d.band ?? { low: null, high: null };
-  const { min, max } = scaled(d.points.map((p) => p.value), edge);
+  const { min, max } = usualDomain(d.points.map((p) => p.value), edge);
   const band = d.band && (d.band.low !== null || d.band.high !== null) ? { low: d.band.low ?? min, high: d.band.high ?? max } : null;
   const values = d.points.map((p) => p.value);
   const last = values[values.length - 1]!;
@@ -124,8 +103,7 @@ export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
     const n = (v: number) => worded(unit, v, tongue);
     const { low, high, n: seen } = u.range;
     const enough = low !== null || high !== null;
-    const both = low !== null && high !== null;
-    const words = both ? t("board.usual.between", { low: grouped(low, tongue), high: n(high) }) : low !== null ? t("board.usual.atLeast", { n: n(low) }) : high !== null ? t("board.usual.atMost", { n: n(high) }) : "";
+    const words = usualBounds({ low, high }, (v, bare) => (bare ? grouped(v, tongue) : n(v)), tongue);
     return [chart({
       key: u.name,
       label: tongue.label(USUAL[u.name]),
@@ -133,8 +111,8 @@ export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
       suite: u.suite === "fast" ? t("board.quality.suiteFast") : u.suite === "full" ? t("board.quality.suiteFull") : "",
       points: u.points,
       band: enough ? { low, high } : null,
-      note: enough ? "" : t("board.quality.insufficient", { n: seen, need: trend.range_min }),
-      range: !enough ? "" : seen > 0 ? t("board.quality.range", { range: words, n: seen }) : words,
+      note: enough ? "" : usualInsufficient(seen, trend.range_min, tongue),
+      range: !enough ? "" : usualRangeWords(words, seen, tongue),
     }, tongue)];
   });
   return [...levels, ...figures];
@@ -151,15 +129,10 @@ export function boardQualityHot(trend: BoardQuality, tongue: Tongue) {
 
 /** The figures the board tracks, each with its label, the side that worries and its targets (« ≥ 80 % », « 80 – 95 % »; "" with none). Only the coverage is a percent. */
 export function boardQualityUsual(trend: BoardQuality, tongue: Tongue) {
-  const { t } = tongue;
   return trend.usual.map((u) => {
     const unit = u.name === "coverage" ? "%" : "";
     const n = (v: number) => worded(unit, v, tongue);
-    const targets =
-      u.low !== null && u.high !== null ? t("board.usual.between", { low: grouped(u.low, tongue), high: n(u.high) })
-      : u.low !== null ? t("board.usual.atLeast", { n: n(u.low) })
-      : u.high !== null ? t("board.usual.atMost", { n: n(u.high) })
-      : "";
+    const targets = usualBounds(u, (v, bare) => (bare ? grouped(v, tongue) : n(v)), tongue);
     return { key: u.name, label: tongue.label(USUAL[u.name]), side: tongue.label(SIDES[u.side]), targets };
   });
 }
