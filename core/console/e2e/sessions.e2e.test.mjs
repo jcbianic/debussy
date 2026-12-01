@@ -2832,14 +2832,18 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
     await clara.fill("[data-test=welcome-again]", "le mot de passe de clara");
     await clara.click("[data-test=welcome-give]");
     await clara.locator("[data-test=director-who]", { hasText: "Clara" }).waitFor();
+    const signIn = async (visit) => {   // jc, at the door
+      await visit.goto(`${BASE}/login`);
+      await visit.locator("[data-test=director-login]").waitFor();
+      await hydratedIn(visit);
+      await visit.fill("[data-test=director-login]", "jc");
+      await visit.fill("[data-test=director-password]", "un mot de passe");
+      await visit.click("[data-test=director-give]");
+      await visit.locator("[data-test=nav-boards]").waitFor();
+    };
     const other = await browserOf();   // jc, elsewhere
-    await other.goto(`${BASE}/login`);
-    await other.locator("[data-test=director-login]").waitFor();
-    await hydratedIn(other);
-    await other.fill("[data-test=director-login]", "jc");
-    await other.fill("[data-test=director-password]", "un mot de passe");
-    await other.click("[data-test=director-give]");
-    await other.locator("[data-test=nav-boards]").waitFor();
+    await signIn(other);
+    if (!(await page.context().cookies()).some((c) => c.httpOnly && c.name.startsWith("debussy-"))) await signIn(page);   // run alone: this browser has no session yet
 
     await page.goto(`${BASE}/`);
     await hydrated();
