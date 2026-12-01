@@ -21,6 +21,7 @@ Its interface is this package:
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
     rules.gates(facts)                             # the gate of each state ahead of the card: open, or who holds it (`GateView`) and what is missing
+    cycle.entry("review")                          # (on `Cycle`) what entering a state takes, with no card: a `Need` per condition (kind, label, hand)
     rules.type("idea"); rules.type_of(facts)       # a type ("" the first; none: refused); a card's (`OFF` once undeclared)
     rules.retype(facts, "idea"); rules.retypes(facts)    # a type the card may take (its state on the new path), or why not
     rules.outcome("done"); rules.on_path(facts)    # how a card at an end state finished; whether a card stands on its path

@@ -698,9 +698,19 @@ class BoardListing(View):
     pending: list[Pending] = []
 
 
+class WorkflowNeed(View):
+    """One condition of a state's entry, read without a card (`cycle.Need`): its `kind`, its `label` as the file writes it, whose `hand`
+    it is and, for a `demanded`, the labels of the types the Director may demand."""
+
+    kind: Literal["artifact", "decision", "demanded", "children", "tested"]
+    label: str
+    hand: Literal["director", "handler", "children"]
+    demandable: list[str] = []
+
+
 class WorkflowState(View):
     """A state placed in the workflow: its `stage` (the column it is in), its `rank` (its place along the graph), the `line` of its `[[states]]` header in the text (0: not found), what
-    it takes to enter (`needs`, in words), whether a card may come to it from anywhere, and the card types whose path goes through it."""
+    it takes to enter (`entry`, one `WorkflowNeed` per condition), whether a card may come to it from anywhere, and the card types whose path goes through it."""
 
     id: str
     label: str
@@ -710,7 +720,7 @@ class WorkflowState(View):
     rank: int
     line: int
     anywhere: bool
-    needs: list[str]
+    entry: list[WorkflowNeed]
     types: list[str]
 
 
@@ -774,7 +784,7 @@ class Workflow(View):
                     rank=ranks[s.id],
                     line=places.get(f"states[{i}]", 0),
                     anywhere=s.sources is None,
-                    needs=[x.describe(c) for c in s.when],
+                    entry=[WorkflowNeed(kind=n.kind, label=n.label, hand=n.hand, demandable=list(n.demandable)) for n in x.entry(s.id)],  # type: ignore[arg-type]
                     types=[t.id for t in x.types if x.on_path(t, s.id)],
                 )
                 for i, s in enumerate(x.states)
