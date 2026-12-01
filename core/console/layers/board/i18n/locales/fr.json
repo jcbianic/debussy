@@ -1241,7 +1241,21 @@
       "cards": "{n} carte | {n} cartes",
       "reading": "Lecture du livré…",
       "cardNo": "n° {n}",
-      "list": "Cartes de « {name} »"
+      "list": "Cartes de « {name} »",
+      "filters": {
+        "theme": "Thème",
+        "type": "Type",
+        "parent": "Carte mère",
+        "period": "Période de livraison",
+        "count": "Cartes affichées / cartes livrées",
+        "clear": "Effacer"
+      },
+      "mother": {
+        "none": "Sans mère",
+        "delivered": "Mère livrée",
+        "open": "Mère en cours",
+        "closed": "Mère close"
+      }
     }
   }
 }
