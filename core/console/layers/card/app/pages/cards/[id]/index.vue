@@ -52,7 +52,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
     />
     <template #rail>
       <BaseFold name="card-theme" :title="t('card.theme.title')" icon="i-lucide-tag">
-        <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" @set="theming.set" />
+        <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" :suggestions="theming.suggestions.value" @set="theming.set" />
       </BaseFold>
       <CardRail
         v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :feedback="feedback.rows.value" :feedback-to="feedback.to.value" :feedback-who="reviewer" :feedback-sending="feedback.sending.value" :feedback-failure="feedback.sendFailure.value" :evolve="evolution.available.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"

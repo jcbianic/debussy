@@ -55,7 +55,7 @@ export function useCardPage(id: Ref<string>) {
   watch(verdict.open, (o) => { if (o) card.catchUp(); });
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
-  const theming = useCardTheme(id, card.refresh);
+  const theming = useCardTheme(id, card.refresh, () => data.value?.card.board ?? "");
   /** The page of the parent card: given on a sub-card alone (not on the parent card, nor on a card out of any split). */
   const motherPage = () => {
     const split = data.value?.split;
