@@ -61,6 +61,7 @@ from pathlib import Path
 
 from debussy import git
 from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.clock import stamp
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import model as lockfile
 from debussy.library.model import Line, Source, is_folder, parse_source, slug
@@ -364,6 +365,17 @@ class Declared:
 
     def head(self, ref: str) -> str | None:
         return git.revision(self.copy(ref))
+
+    def read_at(self, ref: str) -> str:
+        """The stamp of the copy's last read: its FETCH_HEAD, which an update writes; a copy never updated was read when it was cloned
+        (its `.git/HEAD`). Empty when the copy is not made or nothing says."""
+        here = self.copy(ref)
+        if stamped := git.fetched(here):
+            return stamped
+        try:
+            return stamp((here / ".git" / "HEAD").stat().st_mtime)
+        except OSError:
+            return ""
 
     def commit(self, ref: str) -> str:
         return (self.head(ref) or "")[:SHORT]

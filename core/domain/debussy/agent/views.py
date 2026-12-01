@@ -1035,6 +1035,7 @@ class SkillSource(View):
     path: str
     problem: str = ""
     used: int | None = None
+    read_at: str = ""  # when its copy was last read from the repository (a UTC stamp); empty: not copied, or unknown
     offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
 
 

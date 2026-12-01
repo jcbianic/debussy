@@ -38,7 +38,7 @@ def _avatars(s: SkillSource) -> str:
 @source.command("add")
 @guarded
 def source_add(source: Source, as_json: Json = False) -> None:
-    """Plug a source in: its SKILL.md files and its avatars/ are indexed; a source with neither is refused."""
+    """Plug a source in: its SKILL.md files and its avatars/, personas/, agents/, boards/, palettes/ and styles/ are indexed; a source with none of them is refused."""
     d = wiring.debussy()
     output(
         d.assignments.skills.add(source, caller_of(d)),
@@ -58,7 +58,7 @@ def source_list(as_json: Json = False) -> None:
         typer.echo(
             "\n".join(
                 f"{s.source:<40} {s.commit or '-':<8} available {'-' if s.available is None else s.available}"
-                f"  pulled {s.pulled}  adopted {s.adopted}{_avatars(s)}" + (f"  {s.problem}" if s.problem else "")
+                f"  pulled {s.pulled}  adopted {s.adopted}{_avatars(s)}  read {s.read_at or '-'}" + (f"  {s.problem}" if s.problem else "")
                 for s in found
             )
             or "no library plugged in"

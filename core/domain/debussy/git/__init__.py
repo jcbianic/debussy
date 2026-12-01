@@ -21,6 +21,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills);
                                               `clone(…, whole=True)`, every branch and no working tree: the seat's copy of a repository to read
     refresh(folder)                           a copy's origin fetched (pruned, unless `prune=False`: a clone's), 30 s at most: whether it worked (cards 226, 250)
+    fetched(folder)                           the stamp of a copy's last fetch (its FETCH_HEAD); empty when it cannot be said
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
     export(repo, commit, path, folder)        a folder of a copy as it is at a commit, written elsewhere (a skill pulled, ADR 0077)
@@ -50,7 +51,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
     read a repository, GitHub and Debussy, and none that writes.
 """
 
-from debussy.git.branch import BranchChanges, Ref, branch_changes
+from debussy.git.branch import BranchChanges, Ref, branch_changes, fetched
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
@@ -84,6 +85,7 @@ __all__ = [
     "drift",
     "export",
     "fetch",
+    "fetched",
     "head",
     "is_pull",
     "is_repository",

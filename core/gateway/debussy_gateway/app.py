@@ -39,6 +39,7 @@ from fastapi.routing import iter_route_contexts
 
 from debussy import timing
 from debussy.build import Debussy, build
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_build
@@ -71,6 +72,7 @@ def create_app(
     update_every: float = 6 * 3600,
     watch_every: float = 1.0,
     timing_every: float = 60.0,
+    read_sources: bool = False,
     found: extension.Found = extension.discover,
 ) -> FastAPI:
     """The gateway. `directors`: the Directors' key and logins, which it asks of whoever reaches it (`main` reads them in the
@@ -105,11 +107,26 @@ def create_app(
                 logging.getLogger("debussy.gateway").warning("the update check failed", exc_info=True)
             await asyncio.sleep(update_every)
 
+    def read_each() -> None:  # one source at a time: one that does not answer leaves the others read
+        skills = bricks().assignments.skills
+        for source in skills.sources():
+            try:
+                skills.update(source.source, DIRECTOR)
+            except Exception:  # it says so in `source list` (`problem`); the Director's « Vérifier » tries again
+                logging.getLogger("debussy.gateway").warning("the source %s could not be read at start", source.source, exc_info=True)
+
+    async def sources_once() -> None:  # the sources' copies read again once, at start: never a reason for the gateway not to serve
+        try:
+            await asyncio.to_thread(read_each)
+        except Exception:
+            logging.getLogger("debussy.gateway").warning("the sources could not be listed at start", exc_info=True)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(watch.run(watch_every))] if watch_every > 0 else []
+        tasks += [asyncio.create_task(sources_once())] if read_sources else []
         served = [
             r for r in iter_route_contexts(app.routes) if r.endpoint
         ]  # an included router is lazy: its routes are read through the context
@@ -186,7 +203,7 @@ def main() -> None:  # `python -m debussy_gateway.app`
     directors = Settings.from_env().directors
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
     # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway
-    uvicorn.run(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
+    uvicorn.run(create_app(directors=directors, read_sources=True), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
 
 
 if __name__ == "__main__":

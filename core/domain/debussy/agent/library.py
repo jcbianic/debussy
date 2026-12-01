@@ -435,7 +435,9 @@ class Library:
     def _shown(self, ref: str, lines: builtins.list[Line], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
         pulled, adopted, used = funnel(ref, lines, held, called)
 
-        def shown(available: int | None, commit: str, path: str, problem: str = "", offers: dict[str, int] | None = None) -> SkillSource:
+        def shown(
+            available: int | None, commit: str, path: str, problem: str = "", offers: dict[str, int] | None = None, read_at: str = ""
+        ) -> SkillSource:
             return SkillSource(
                 source=ref,
                 available=available,
@@ -446,6 +448,7 @@ class Library:
                 path=path,
                 problem=problem,
                 offers=offers or {},
+                read_at=read_at,
             )
 
         if is_folder(ref):
@@ -453,11 +456,17 @@ class Library:
         here = self._up.copy(ref)
         if not here.is_dir():
             return shown(None, "", str(here), "pas encore copiée sur cette machine : « Vérifier » la copie")
-        commit = self._up.commit(ref)
+        commit, read_at = self._up.commit(ref), self._up.read_at(ref)
         if (root := self._up.root(ref)) is None:
-            return shown(None, commit, str(here / parse_source(ref).folder), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
+            return shown(
+                None,
+                commit,
+                str(here / parse_source(ref).folder),
+                f"{parse_source(ref).folder} n'est plus un dossier du dépôt",
+                read_at=read_at,
+            )
         offers = self._shared.offers(ref)
-        return shown(offers.get("skill", 0), commit, str(root), offers=offers)
+        return shown(offers.get("skill", 0), commit, str(root), offers=offers, read_at=read_at)
 
     def _own_skills(self) -> dict[str, Path]:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}

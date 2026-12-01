@@ -5,7 +5,7 @@ import type { SkillSource } from "../../utils/agentSkills.ts";
 import LibrarySources from "./LibrarySources.vue";
 
 const sources = [
-  { source: "acme/skills", commit: "abc1234", available: 12, pulled: 3, adopted: 2, used: 1, offers: { skill: 12, avatar: 2, agent: 1 }, path: "/rt/acme", problem: "" },
+  { source: "acme/skills", commit: "abc1234", read_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), available: 12, pulled: 3, adopted: 2, used: 1, offers: { skill: 12, avatar: 2, agent: 1 }, path: "/rt/acme", problem: "" },
   { source: "./mine", commit: "", available: null, pulled: 1, adopted: 0, used: null, offers: { skill: 0, avatar: 0, agent: 0 }, path: "./mine", problem: "un dossier n'est plus une bibliothèque" },
 ] as SkillSource[];
 
@@ -14,10 +14,10 @@ const cells = (row: Element) => [...row.querySelectorAll("td")].map((c) => c.tex
 test("the table is headed once: version, one column a kind offered, the funnel; each source is a row of figures in those columns", async () => {
   const { find, findAll } = await mount(LibrarySources, { sources });
   assert.equal(findAll("thead").length, 1);
-  assert.deepEqual([...findAll("thead th")].map((h) => h.textContent!.trim()), ["Sources", "Version", "avatars", "agents", "Disponibles", "Tirés", "Adoptés", "Utilisés", "Débrancher"]);
+  assert.deepEqual([...findAll("thead th")].map((h) => h.textContent!.trim()), ["Sources", "Version", "Lue", "avatars", "agents", "Disponibles", "Tirés", "Adoptés", "Utilisés", "Débrancher"]);
   const [acme, folder] = findAll("[data-test=library-source]");
-  assert.deepEqual(cells(acme!).slice(0, -1), ["@abc1234", "2", "1", "12", "3", "2", "1"]);
-  assert.deepEqual(cells(folder!).slice(0, -1), ["—", "—", "—", "—", "1", "0", "—"]);
+  assert.deepEqual(cells(acme!).slice(0, -1), ["@abc1234", "il y a 2 h", "2", "1", "12", "3", "2", "1"]);
+  assert.deepEqual(cells(folder!).slice(0, -1), ["—", "—", "—", "—", "—", "1", "0", "—"]);
   assert.equal(find("[data-test=library-sources]")!.textContent!.match(/Disponibles/g)!.length, 1);
 });
 

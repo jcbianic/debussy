@@ -1,16 +1,19 @@
 import os
 import re
 import time
+from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
 from debussy.board import BoardLimits
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, is_director
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS
 from debussy.session import Kit, LaunchTerms, SessionLimits, Start, Tell
+from debussy_gateway.app import create_app
 
 
 def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, world):
@@ -533,3 +536,36 @@ def test_every_get_but_changes_reads_apart(file_world, tmp_path, path):
     finally:
         release.set()
         t.join()
+
+
+class _Sources:
+    """Two sources plugged; the first does not answer when it is read."""
+
+    def __init__(self):
+        self.read = []
+
+    def sources(self):
+        return [SimpleNamespace(source="acme/down"), SimpleNamespace(source="acme/skins")]
+
+    def update(self, ref, caller):
+        self.read.append((ref, caller))
+        if ref == "acme/down":
+            raise RuntimeError("unreachable")
+
+
+def test_the_sources_are_read_once_at_start_and_one_that_fails_leaves_the_others_read(world):
+    world.assignments.skills = sources = _Sources()
+    with TestClient(create_app(world.debussy, read_sources=True, sweep_every=0, update_every=0, watch_every=0, timing_every=0)) as client:
+        for _ in range(100):
+            if len(sources.read) == 2:
+                break
+            time.sleep(0.05)
+        assert client.get("/health").status_code == 200  # the gateway serves whatever the sources said
+    assert [ref for ref, _ in sources.read] == ["acme/down", "acme/skins"] and all(is_director(c) for _, c in sources.read)
+
+
+def test_the_sources_are_not_read_at_start_unless_asked(world):
+    world.assignments.skills = sources = _Sources()
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0, timing_every=0)):
+        time.sleep(0.1)
+    assert sources.read == []

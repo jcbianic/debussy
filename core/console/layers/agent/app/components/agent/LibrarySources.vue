@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The sources the instance plugs in (ADR 0077, ADR 0088): a table, one row a source, its columns headed once: the version its copy is at, what it offers beyond
+// The sources the instance plugs in (ADR 0077, ADR 0088): a table, one row a source, its columns headed once: the version its copy is at and when it was last read (« Lue », « il y a 9 j » when it is stale), what it offers beyond
 // skills by kind (avatars, agents, and the kinds other pages declare), then its funnel, Disponibles · Tirés · Adoptés · Utilisés (the last read apart, dots while
 // it is read; a dash for what it offers when it is at fault: a folder, a copy not made on this machine); unplugged from here. The help is running text above.
 // Presenter: the page acts (useLibrary).
@@ -11,6 +11,7 @@ const props = defineProps<{ sources: SkillSource[]; units?: KindCounts; reading?
 defineEmits<{ unplug: [source: string]; source: [source: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const { ago } = useFormat();
 const kinds = computed(() => sourceKinds(props.sources, tongue.value, props.units));
 const offered = (s: SkillSource, kind: string) => (s.problem ? "—" : s.offers[kind] || "—");
 const funnel = [
@@ -31,6 +32,7 @@ const figure = (s: SkillSource, key: (typeof funnel)[number]["key"]) => (key ===
           <tr>
             <th scope="col">{{ t("agent.libraryPage.viewSources") }}</th>
             <th scope="col">{{ t("agent.libraryPage.version") }}</th>
+            <th scope="col">{{ t("agent.libraryPage.readAt") }}</th>
             <th v-for="k in kinds" :key="k.kind" scope="col" class="sources-table__n" data-test="sources-kind">{{ k.label }}</th>
             <th v-for="h in funnel" :key="h.key" scope="col" class="sources-table__n" data-test="sources-head">{{ h.label }}</th>
             <th scope="col"><span class="sr-only">{{ t("agent.library.unplug") }}</span></th>
@@ -43,6 +45,7 @@ const figure = (s: SkillSource, key: (typeof funnel)[number]["key"]) => (key ===
               <span v-if="s.problem" class="agent-error">{{ s.problem }}</span>
             </th>
             <td class="mono">{{ s.problem || !s.commit ? "—" : `@${s.commit}` }}</td>
+            <td class="mono" data-test="sources-read" :title="s.read_at || undefined">{{ s.read_at ? ago(s.read_at) : "—" }}</td>
             <td v-for="k in kinds" :key="k.kind" class="sources-table__n mono" data-test="sources-offer">{{ offered(s, k.kind) }}</td>
             <td v-for="f in funnel" :key="f.key" class="sources-table__n mono" data-test="skills-figure">{{ figure(s, f.key) }}</td>
             <td class="sources-table__act">

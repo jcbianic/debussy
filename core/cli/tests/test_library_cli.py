@@ -32,3 +32,35 @@ def test_skills_help_hides_source_and_the_commands_list_has_the_new_one():
 
     assert "source" not in {line.strip("│ ").split(" ")[0] for line in CliRunner().invoke(app, ["skills", "--help"]).stdout.splitlines()}
     assert "--source" in commands()["library source add"]
+
+
+def test_source_add_help_names_every_folder_a_source_is_indexed_by():
+    from typer.testing import CliRunner
+
+    from debussy_cli.library import app
+
+    text = " ".join(CliRunner().invoke(app, ["source", "add", "--help"]).output.split())
+    for what in ("SKILL.md", "avatars/", "personas/", "agents/", "boards/", "palettes/", "styles/"):
+        assert what in text, what
+
+
+def test_source_list_says_when_each_copy_was_read(cli, world, remote):
+    cli("library", "source", "add", "--source", "acme/skills")
+    (source,) = json.loads(cli("library", "source", "list", "--json").output)
+    assert source["read_at"] and source["read_at"].endswith("Z")
+    assert f"read {source['read_at']}" in cli("library", "source", "list").output
+
+
+def test_update_brings_a_stale_copy_to_the_remote_s_head_and_leaves_the_pins_alone(cli, world, remote):
+    import subprocess
+
+    cli("library", "source", "add", "--source", "acme/skills")
+    before = json.loads(cli("library", "source", "list", "--json").output)[0]
+    (remote / "lint").mkdir()
+    (remote / "lint" / "SKILL.md").write_text("---\nname: lint\ndescription: Lint\n---\nBody\n")
+    subprocess.run(["git", "-C", str(remote), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(remote), "commit", "-q", "-m", "lint"], check=True)
+    assert before["available"] == 2
+    assert cli("library", "source", "update").exit_code == 0
+    after = json.loads(cli("library", "source", "list", "--json").output)[0]
+    assert (after["available"], after["pulled"]) == (3, 0) and after["commit"] != before["commit"]

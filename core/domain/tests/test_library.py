@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import textwrap
@@ -9,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.library import Line, Offer, Upstream
+from debussy.library.service import parse_source
 
 
 def _up(tmp: Path) -> Upstream:
@@ -285,3 +287,39 @@ def test_a_line_s_file_is_read_from_its_kept_folder_then_its_source_s_copy_at_it
     kept.mkdir(parents=True)
     (kept / "a.md").write_text("kept")
     assert kind.local(line, "a.md") == b"kept" and calls == []
+
+
+def _skins(up: Upstream):
+    """The kinds a source of skins offers, declared as the instance does: one `<folder>/<word>.toml` each."""
+    word = re.compile(r"[a-z][a-z0-9-]*")
+    return [
+        up.declare(k, check=lambda n: n, only="Directeur", files=(f, word), looks_for=f"{k} ({f}/)")
+        for k, f in (("palette", "palettes"), ("style", "styles"))
+    ]
+
+
+def _plug(tmp: Path, held: dict[str, str]):
+    def fetch(where: str, here: Path) -> None:
+        for name, text in held.items():
+            (here / name).parent.mkdir(parents=True, exist_ok=True)
+            (here / name).write_text(text)
+        here.mkdir(parents=True, exist_ok=True)
+
+    up = Upstream(tmp / "library.toml", tmp / "runtime", fetch=fetch)
+    return up, _skins(up)[0]
+
+
+def test_a_source_of_palettes_and_styles_alone_is_plugged_and_counts_what_it_offers(tmp_path: Path) -> None:
+    held = {"palettes/dusk.toml": "", "palettes/dawn.toml": "", "styles/mono.toml": ""}
+    up, palettes = _plug(tmp_path, held)
+    palettes.plug(parse_source("acme/skins"), DIRECTOR)
+    assert palettes.refs() == ["acme/skins"]
+    assert up.offers("acme/skins") == {"palette": 2, "style": 1}
+
+
+def test_a_source_with_no_skin_and_nothing_else_is_refused_and_leaves_no_copy(tmp_path: Path) -> None:
+    _, palettes = _plug(tmp_path, {"README.md": "nothing"})
+    with pytest.raises(DomainError) as e:
+        palettes.plug(parse_source("acme/empty"), DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "EMPTY_SOURCE")
+    assert palettes.refs() == [] and not palettes.copy("acme/empty").exists()
