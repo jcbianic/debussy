@@ -10,9 +10,22 @@ from debussy.board import grammar
 from debussy.board.grammar import CORE_KEYS, FORMER_KEYS, KEYS
 from debussy.kernel.errors import DomainError
 
-INLINE = {"states.sort", "post", "types.decisions.options"}  # sets of keys written in a line, in the text of the table that holds them
-HOST = {"states.sort": "states", "post": "board", "types.decisions.options": "types.decisions"}  # the table whose text names them
-EXEMPT = {"presets.states"}  # its keys are the ids of the board's states, not the grammar's
+INLINE = {
+    "states.sort",
+    "post",
+    "types.decisions.options",
+    "targets.usual.figure",
+}  # sets of keys written in a line, in the text of the table that holds them
+HOST = {
+    "states.sort": "states",
+    "post": "board",
+    "types.decisions.options": "types.decisions",
+    "targets.usual.figure": "targets.usual",
+}  # the table whose text names them
+EXEMPT = {
+    "presets.states",
+    "targets.usual",
+}  # its keys are the ids of the board's states, the names of the tracked figures: not the grammar's
 
 
 def docstring() -> list[tuple[str, list[str], str]]:
@@ -125,6 +138,9 @@ parent = "idea"
 [targets]
 lead = { idea = "2d" }
 
+[targets.usual]
+coverage = { side = "low", low = 80 }
+
 [[routines]]
 id = "hygiene"
 every = "30m"
@@ -151,6 +167,7 @@ INLINED = {  # where the reader reads the inline sets: the text to put a key in
     "states.sort": ('sort = { by = "entered" }', 'sort = { by = "entered", zzz = 1 }'),
     "post": ('brief = "Le travail." }', 'brief = "Le travail.", zzz = 1 }'),
     "types.decisions.options": ("green = true }", "green = true, zzz = 1 }"),
+    "targets.usual.figure": ("low = 80 }", "low = 80, zzz = 1 }"),
 }
 
 

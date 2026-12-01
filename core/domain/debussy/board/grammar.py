@@ -716,6 +716,7 @@ KEYS: dict[
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
     "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
+    "targets.usual.figure": frozenset({"side", "low", "high"}),  # a tracked figure, written in a line: `coverage = { side = "low" }`
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
     "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
     "routines.when": frozenset({"quota", "places"}),
@@ -1340,7 +1341,7 @@ class _Reader:
             if not isinstance(found[name], dict):
                 raise self.bad(at, f'une table est attendue : {name} = {{ side = "low" }}')
             e = found[name]
-            self.keys(e, at, {"side", "low", "high"})
+            self.keys(e, at, "targets.usual.figure")
             side = e.get("side")
             if side not in SIDES:
                 raise self.bad(f"{at}.side", f"le côté surveillé, requis : {' ou '.join(f'"{s}"' for s in SIDES)}, pas {side!r}")
