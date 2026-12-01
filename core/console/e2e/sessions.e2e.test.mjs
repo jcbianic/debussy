@@ -2475,7 +2475,8 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").waitFor();   // an open question, read on the next poll
   await page.click("[data-test=card-tab-questions]");
   assert.equal(await page.locator("[data-test=card-tab-count-questions]").innerText(), "0/1");   // answered over asked
-  await page.click("[data-test=card-answer-tri-a]");   // one click: the last question opens the recap, nothing is sent before it
+  await page.click("[data-test=card-answer-tri-a]");   // a choice stays on the question; « Récapitulatif » leads on, nothing is sent before it
+  await page.click("[data-test=card-next]");
   await page.locator("[data-test=card-recap]").waitFor();
   await page.click("[data-test=card-send]");
   await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
@@ -2483,6 +2484,26 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").count(), 0);
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
+});
+
+test("« Autre… » opens its field right below it, with the caret: what is typed enters it, and the text stays when an option is chosen", EACH, async () => {
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un autre choix", board: "livraison" }) })).json();
+  const file = join(tmp, `other-${id}.toml`);
+  writeFileSync(file, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Le tri de la liste.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", file).status, 0);
+  await page.goto(`${BASE}/cards/${id}?vue=questions`);
+  await page.locator("[data-test=card-question-tri]").waitFor();
+  await hydrated();
+  await page.click("[data-test=card-answer-other-tri]");
+  await page.keyboard.type("Par priorité");   // no click in the field: the caret is already there
+  const field = page.locator("[data-test=card-answer-free-tri]");
+  assert.equal(await field.inputValue(), "Par priorité");
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.test), "card-answer-free-tri");
+  const [row, box, next] = await Promise.all(["label:has([data-test=card-answer-other-tri])", "[data-test=card-answer-free-tri]", "[data-test=card-next]"].map((q) => page.locator(q).boundingBox()));
+  assert.ok(box.y >= row.y + row.height - 1 && box.y + box.height <= next.y, "the field is under « Autre… » and above the footer");
+  await page.click("[data-test=card-answer-tri-a]");
+  await page.click("[data-test=card-answer-other-tri]");
+  assert.equal(await field.inputValue(), "Par priorité");   // the option took none of the text
 });
 
 test("a mission a card owns shows « #<id> <title> » in the Missions table and leads to the card", EACH, async () => {
@@ -2540,9 +2561,9 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   await page.keyboard.press("c");
   await body.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), focused);   // the focus does not move
-  await page.click("[data-test=card-answer-note-tri]");   // in the note, the letter is typed
+  await page.click("[data-test=card-answer-other-tri]");   // in the field of « Autre… », the letter is typed
   await page.keyboard.press("c");
-  assert.equal(await page.locator("[data-test=card-answer-note-tri]").inputValue(), "c");
+  assert.equal(await page.locator("[data-test=card-answer-free-tri]").inputValue(), "c");
   assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
   await page.click("[data-test=card-next]");   // the question with no wider context draws no fold
   assert.equal(await page.locator("[data-test=card-question-nu] .disclosure").count(), 0);
@@ -6008,7 +6029,9 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-graph]").waitFor();
   await page.click("[data-test=card-dag-box-a]");
   await page.click("[data-test=card-answer-q1-x]");
+  await page.click("[data-test=card-next]");
   await page.click("[data-test=card-answer-q2-y]");
+  await page.click("[data-test=card-next]");
   await page.locator("[data-test=card-dag-box-head]", { hasText: "Brouillon 2/3" }).waitFor();
   // The agent deposits the DAG again, B's title changed and A as it was: the console reads it, and A's draft is there.
   deposit("plan2.toml", dagFile("Livraison"));
@@ -6016,6 +6039,7 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   assert.match(await page.locator("[data-test=card-dag-box-head]").innerText(), /Brouillon 2\/3/);
   assert.equal(await page.locator("[data-test=card-progress]").innerText(), "Question 3 / 3");
   await page.click("[data-test=card-answer-q3-x]");
+  await page.click("[data-test=card-next]");
   await page.locator("[data-test=card-recap]").waitFor();
   assert.equal(await page.locator("[data-test=card-send]").innerText(), "Envoyer la boîte");
   await page.click("[data-test=card-send]");

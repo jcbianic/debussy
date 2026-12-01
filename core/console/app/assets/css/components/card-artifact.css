@@ -16,6 +16,13 @@
 .card-opt[data-chosen] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
 .card-opt:has(input:disabled) { cursor: default; }
 .card-opt__why { grid-column: 2 / -1; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.45; }
+.card-opt__under { display: flex; flex-direction: column; gap: 4px; margin: -2px 0 2px 29px; min-width: 0; }
+.card-opt__note { display: flex; align-items: flex-start; gap: 4px; }
+.card-opt__note > :first-child { flex: 1 1 auto; min-width: 0; }
+.card-opt__hint { margin: 0; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.45; }
+.card-opt__hint[data-state="todo"], .card-question__state[data-state="todo"] { color: var(--sk-human); }
+.card-question__state { margin: 0; padding: 0; color: var(--sk-ink2); font-size: 12px; }
+.card-question__state[data-state="done"] { color: var(--sk-accent); }
 .card-opt__rec { color: var(--sk-accent); font: 650 10px/1.8 var(--sk-mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .card-stepcol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-stepcol button { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-panel-radius, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
