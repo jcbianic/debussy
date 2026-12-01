@@ -29,7 +29,7 @@ def idea(plan: Plan, title: str = "Un tri des idées") -> str:
 
 
 def seen(plan: Plan, key: str):
-    return next(i for c in plan.read(CUT).columns for t in c.tiles if (i := t.intake).key == key)
+    return next(t.intake for c in plan.read(CUT).columns for t in c.tiles if t.intake and t.intake.key == key)
 
 
 def refused(kind: Kind, plan: Plan, key: str, change: PlanChange) -> str:

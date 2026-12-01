@@ -24,7 +24,7 @@ def test_an_intake_is_in_its_horizon_in_the_order_it_was_placed_and_else_in_none
     a, b, c = (plan.create(NewIdea(title=t), DIRECTOR).key for t in "ABC")
     plan.set(a, PlanChange.placed("next", after=""), DIRECTOR)
     plan.set(b, PlanChange.placed("next", after=""), DIRECTOR)
-    keys = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(cut).columns}
+    keys = {c.key: [t.intake.key for t in c.tiles if t.intake] for c in plan.read(cut).columns}
     assert keys == {"live": [], "now": [], "next": [b, a], "later": [], "": [c]}
 
 
