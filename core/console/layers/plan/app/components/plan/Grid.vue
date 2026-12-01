@@ -8,6 +8,7 @@ import type { PlanView } from "../../utils/plan";
 const props = defineProps<{ columns: PlanView["columns"] }>();
 const emit = defineEmits<{ place: [key: string, horizon: string, after: string]; arm: [key: string] }>();
 const tongue = useTongue();
+const { t } = useI18n();
 const horizons = computed(() => props.columns.filter((c) => !c.live).map((c) => ({ key: c.key, label: planHorizonWord(tongue.value, c.key) })));
 const place = (key: string, horizon: string, over = "") => emit("place", key, horizon, planAfter(props.columns, horizon, key, over));
 const drop = (e: DragEvent, horizon: string) => {
@@ -20,7 +21,8 @@ const drop = (e: DragEvent, horizon: string) => {
   <div class="plan-grid" data-test="plan-grid">
     <section v-for="c in columns" :key="c.key" class="plan-column" :data-horizon="c.key" :data-live="c.live" data-test="plan-column" @dragover="!c.live && $event.preventDefault()" @drop="!c.live && ($event.preventDefault(), drop($event, c.key))">
       <h3 class="plan-column__head" data-test="plan-column-head">{{ planHorizonWord(tongue, c.key) }}<span>{{ c.tiles.length }}</span></h3>
-      <PlanTile v-for="t in c.tiles" :key="t.intake.key" :intake="t.intake" :horizons="horizons" :horizon="c.key" @place="place" @arm="emit('arm', $event)" />
+      <p v-if="c.live" class="plan-column__note" data-test="plan-column-note">{{ t("plan.live") }}</p>
+      <PlanTile v-for="tile in c.tiles" :key="tile.intake.key" :intake="tile.intake" :horizons="horizons" :horizon="c.key" @place="place" @arm="emit('arm', $event)" />
     </section>
   </div>
 </template>

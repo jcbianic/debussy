@@ -114,7 +114,6 @@
       "full": "Le board est plein : la carte naîtra et attendra une place.",
       "paused": "Le board est en pause : la carte naîtra et attendra.",
       "confirm": "Armer la carte",
-      "cancel": "Annuler",
       "done": "Carte #{id} armée sur {board}."
     },
     "phase": {
