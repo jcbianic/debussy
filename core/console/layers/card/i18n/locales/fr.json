@@ -1047,6 +1047,12 @@
     },
     "review": {
       "add": "Ajouter à la revue",
+      "validate": "Valider",
+      "invalidate": "Invalider",
+      "validated": "validée",
+      "invalidated": "invalidée",
+      "why": "Pourquoi ? (facultatif)",
+      "markAlone": "Marque seule : Échap",
       "pending": "En attente",
       "menu": "Actions du commentaire",
       "edit": "Modifier",

@@ -1047,6 +1047,12 @@
     },
     "review": {
       "add": "Add to review",
+      "validate": "Approve",
+      "invalidate": "Reject",
+      "validated": "approved",
+      "invalidated": "rejected",
+      "why": "Why? (optional)",
+      "markAlone": "Mark alone: Esc",
       "pending": "Pending",
       "menu": "Comment actions",
       "edit": "Edit",

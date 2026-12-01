@@ -91,12 +91,12 @@ export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeed
   ];
 }
 
-/** The buffer with `item` added. A capture holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
- *  already holds on that capture, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. */
+/** The buffer with `item` added. A place (a capture, or a line of a text) holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
+ *  already holds there, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. */
 export function cardFeedbackAdded(items: readonly CardFeedbackItem[], item: CardFeedbackItem): CardFeedbackItem[] {
   if (!item.mark) return [...items, item];
   const kept = items.flatMap((i): CardFeedbackItem[] => {
-    if (i.artifact !== item.artifact || !i.mark) return [i];
+    if (i.artifact !== item.artifact || (i.line ?? 0) !== (item.line ?? 0) || !i.mark) return [i];
     if (!i.text.trim() && !i.files?.length && !i.attached?.length) return [];
     const { mark: _replaced, ...words } = i;
     return [words];
