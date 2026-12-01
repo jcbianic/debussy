@@ -72,7 +72,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <BaseFold name="board-rail-workflow" :title="t('board.flowFacts.fold')" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" :type="flowType" :director="director" @reveal="c.reveal" />
       </BaseFold>
-      <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
+      <BoardStewardRail :detail="data" :now="now" :persona="stewardFace" folded @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
     </template>
     <div class="board-dock" :data-docked="docked || undefined">

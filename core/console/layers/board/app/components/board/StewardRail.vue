@@ -5,15 +5,16 @@
 import type { BoardDetail } from "../../utils/boards";
 import type { Persona } from "~/utils/persona";
 
-const props = defineProps<{ detail: BoardDetail; now: number; persona?: Persona | null }>();
+const props = defineProps<{ detail: BoardDetail; now: number; persona?: Persona | null; folded?: boolean }>();   // `folded`: on the definition's page, where the fold takes its steward's name and counts its conversations
 defineEmits<{ pick: [name: string]; begin: [] }>();
 const { t } = useI18n();
 const { ago } = useFormat();
 const recent = computed(() => boardRecentConversations(props.detail.conversations));
+const open = ref(!props.folded);
 </script>
 
 <template>
-  <BaseFold v-if="detail.board.steward" name="board-rail-steward" :title="t('board.stewards.steward')" icon="i-lucide-crown">
+  <BaseFold v-if="detail.board.steward" v-model:open="open" name="board-rail-steward" :title="folded && persona ? persona.name : t('board.stewards.steward')" icon="i-lucide-crown" :count="folded ? recent.length : undefined">
     <BasePersona v-if="detail.steward && persona" :persona="persona">
       <template #meta><BaseRole :title="persona.title" :description="persona.description" /></template>
       <p class="board-steward" data-test="board-steward">
