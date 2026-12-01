@@ -275,9 +275,9 @@ class Cycle:
             case ChildrenEnded():
                 at_work = ", ".join(str(n) for n in f._children_at_work)
                 return Hold("children", f"sous-cartes en cours : {at_work}")
-            case ChildrenDecided(decision=x):
-                lacks = ", ".join(str(n) for n in f._children_undecided(x))
-                return Hold("children", f"sous-cartes sans « {self._label(x)} » vert : {lacks}")
+            case ChildrenDecided(decision=named):
+                lacks = ", ".join(str(n) for n in f._children_undecided(named))
+                return Hold("children", f"sous-cartes sans « {self._label(named)} » vert : {lacks}")
             case Decided(decision=name) if (x := t.decision(name)) is not None:
                 if self._taken(t, name, f):
                     last = f.decisions[name][0]

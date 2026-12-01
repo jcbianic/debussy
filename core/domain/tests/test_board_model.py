@@ -1759,6 +1759,7 @@ def test_ended_implies_decided():
 
     outcomes, pendings = ("", "success", "failure"), ((), ("framing",))
     t = grammar.parse(FRAMED).cards.type("t")
+    assert t is not None
     kids = [c.Child(n, o, p) for n, (o, p) in enumerate(itertools.product(outcomes, pendings), 1)]
     for r in range(len(kids) + 1):
         for sub in itertools.combinations(kids, r):
