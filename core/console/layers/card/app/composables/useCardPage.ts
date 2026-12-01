@@ -86,7 +86,7 @@ export function useCardPage(id: Ref<string>) {
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
   const metricsOpen = ref(false);   // the rail's figures come from the timeline: read once they are asked for, like its tab
-  const timing = computed(() => tab.value === CARD_TIMELINE_TAB || metricsOpen.value);
+  const timing = computed(() => tab.value === CARD_TIMELINE_TAB || tab.value === CARD_METRICS_TAB || metricsOpen.value);
   const timed = usePolledRead(() => `card-timeline-${id.value}:${timing.value}`, () => (timing.value ? api.timeline(id.value) : Promise.resolve(null)), {
     watch: [id, timing], ms: 10_000, when: () => timing.value && !!data.value && !data.value.card.archived_at,
   });

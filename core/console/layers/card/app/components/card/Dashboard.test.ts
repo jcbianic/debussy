@@ -106,6 +106,11 @@ test("the metrics' tab draws the card's measure, as the rail's fold does; with n
   assert.ok(!/absente/.test(find("[data-test=card-panel]")!.textContent!));
 });
 
+test("the metrics' tab draws the card's figures in three sections, Coût, Temps and Mesure, with no prop more than before", async () => {
+  const { findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure: null }) }));
+  assert.deepEqual(findAll("[data-test=card-panel] [data-test=figures-section]").map((s) => s.querySelector("h3")!.textContent), ["Coût", "Temps", "Mesure"]);
+});
+
 test("an archived card awaits nothing, and a card with no board has no stage to draw: its column holds what was deposited, the Journal and the Timeline", async () => {
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);

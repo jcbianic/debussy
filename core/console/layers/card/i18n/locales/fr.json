@@ -168,6 +168,7 @@
       "wait": "Attente du Directeur",
       "system": "Système"
     },
+    "figures": { "cost": "Coût", "time": "Temps", "measure": "Mesure" },
     "metrics": {
       "reading": "Lecture de la chronologie…",
       "runs": "Runs",
