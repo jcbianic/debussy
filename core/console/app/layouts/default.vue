@@ -12,9 +12,10 @@ import { libraryFilterOf } from "~/utils/libraryFilter";
 const { t } = useI18n();
 const { director: who } = useDirectorSpeaker();   // the badge's Director: their name and image in the header (ADR 0107)
 const boardsNav = useBoardNav();   // a board defined, an entry each
+const planNav = usePlanNav();   // Planification, under the Home: what waits to be sorted is its badge
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
-  { id: "home", items: [homeEntry(hand.value, tongue.value)] },   // the hand: the band's on the Home, counted off it (`homeHandOff`)
+  { id: "home", items: [homeEntry(hand.value, tongue.value), planNav.value] },   // the hand: the band's on the Home, counted off it (`homeHandOff`)
   { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, { ...BOARDS_NAV, label: t("board.nav.manage") }] },
   { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: t("instance.steward") }] },
 ]);

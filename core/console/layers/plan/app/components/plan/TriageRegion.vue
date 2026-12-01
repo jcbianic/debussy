@@ -44,13 +44,13 @@ const noted = async (idea: { title: string; brief: string }) => { if (await tria
         <PlanDecide v-else v-model:form="form" :boards="boards" :busy="busy" @rank="triage.rank" @clarify="triage.clarify" @merge="merging = true" @drop="dropping = true" />
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="plan-failure">{{ failure }}</BaseNotice>
         <p class="plan-focus__keys" :aria-label="t('plan.keys.label')">
-          <span><kbd>J</kbd> <kbd>K</kbd> {{ t("plan.keys.move") }}</span>
-          <span><kbd>R</kbd> {{ t("plan.keys.rank") }}</span>
-          <span><kbd>P</kbd> {{ t("plan.keys.clarify") }}</span>
-          <span><kbd>M</kbd> {{ t("plan.keys.merge") }}</span>
-          <span><kbd>X</kbd> {{ t("plan.keys.drop") }}</span>
-          <span><kbd>Z</kbd> {{ t("plan.keys.undo") }}</span>
-          <span><kbd>N</kbd> {{ t("plan.keys.capture") }}</span>
+          <span><UKbd value="J" /> <UKbd value="K" /> {{ t("plan.keys.move") }}</span>
+          <span><UKbd value="R" /> {{ t("plan.keys.rank") }}</span>
+          <span><UKbd value="P" /> {{ t("plan.keys.clarify") }}</span>
+          <span><UKbd value="M" /> {{ t("plan.keys.merge") }}</span>
+          <span><UKbd value="X" /> {{ t("plan.keys.drop") }}</span>
+          <span><UKbd value="Z" /> {{ t("plan.keys.undo") }}</span>
+          <span><UKbd value="N" /> {{ t("plan.keys.capture") }}</span>
         </p>
       </div>
     </div>

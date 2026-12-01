@@ -16,7 +16,7 @@ function serve(raw: ReturnType<typeof idea>[]) {
   const live = [...raw];
   gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "", tiles: live.map((intake) => ({ kind: "intake", intake })) }], triage: live }));
   gateway.on("GET /api/boards", BOARDS);
-  gateway.on("POST /api/plan/changes", (call) => { live.splice(live.findIndex((i) => i.key === (call.body as { key: string }).key), 1); return { key: "x", before: { kind: "triaged", triage: "raw" }, after: {} }; });
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => { live.splice(live.findIndex((i) => i.key === (call.body as { key: string }).key), 1); return { key: "x", before: { kind: "triaged", triage: "raw" }, after: {} }; });
   return live;
 }
 const region = async (props: Record<string, unknown> = { capturing: false }) => { const m = await mount(TriageRegion, props); await settle(); return m; };
