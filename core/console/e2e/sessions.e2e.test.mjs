@@ -7004,6 +7004,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       // An agent's brief, the system instructions of a run or the first message that opens with a Markdown title, is where it reads the
       // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
       body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
+      body.querySelectorAll("[data-test=board-editor]").forEach((e) => e.remove());   // the board's file in its editor: the text the Director edits, which writes the ids its `recruits` take (the guard reads what the console says, not the file)
       body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // (the fake claude answers by repeating what it was told)
       body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
       const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
