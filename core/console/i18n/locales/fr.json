@@ -404,6 +404,7 @@
         "title": "Boards",
         "failed": "Les chiffres des boards n'ont pas pu être lus : l'absence d'une ligne ne dit rien.",
         "none": "Aucun board de travail.",
+        "define": "Définir un board",
         "unreadable": "illisible",
         "paused": "en pause",
         "resume": "Reprendre le board",

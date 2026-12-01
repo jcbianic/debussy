@@ -65,7 +65,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
 def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
     from debussy.board import poste
 
-    shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
+    shipped = [*EXAMPLES.glob("*.toml")]
     assert len(shipped) == 4
     for file in shipped:
         assert grammar.parse(file.read_text(encoding="utf-8")).former == (), file.name
@@ -73,12 +73,11 @@ def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
 
 
 def test_the_boards_the_core_ships_delegate_by_agent_delegate():
-    shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
+    shipped = [*EXAMPLES.glob("*.toml")]
     for file in shipped:
         assert "session tell --create" not in file.read_text(encoding="utf-8"), file.name
-    for name in ("self.toml",):
+    for name in ("self.toml", "meta.toml"):
         assert "debussy agent delegate" in (EXAMPLES / name).read_text(encoding="utf-8")
-    assert "debussy agent delegate" in shipped[-1].read_text(encoding="utf-8")
 
 
 def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):
@@ -221,7 +220,7 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     assert s.move("delivered") == "delivered"
 
 
-META = Path(grammar.__file__).parents[1] / "instance" / "meta.toml"  # the board every new instance ships with
+META = EXAMPLES / "meta.toml"  # the example of a board whose cards keep their references under « Liens »
 
 
 def test_the_default_board_shelves_a_notion_page_under_links_and_nothing_under_the_pull_request(world):

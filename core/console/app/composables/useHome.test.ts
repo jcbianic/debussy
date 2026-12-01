@@ -71,6 +71,12 @@ test("an instance with no board, no card and nothing to attend to is new, once i
   const failed = await open(reads({ boards: ref([]), lines: ref(undefined), linesError: ref(new Error("500")) }));
   assert.equal(failed.result.fresh.value, false, "a failed read is not « nothing »");
   await failed.unmount();
+  const requests = await open(reads({ boards: ref([{ ...board("k7m2qx"), model: "poste" }]), lines: ref([]), cardThreads: ref([{ board: "k7m2qx", failed: false, listing: { cards: [], total: 0, activity: {} } }]) }));
+  assert.equal(requests.result.fresh.value, true, "the board of the Instance Steward's requests is the core's: the instance still has none");
+  await requests.unmount();
+  const own = await open(reads({ boards: ref([{ ...board("k7m2qx"), is_self: true }]), lines: ref([]) }));
+  assert.equal(own.result.fresh.value, false, "the instance's own board is a board it made");
+  await own.unmount();
   const busy = await open(reads({ boards: ref([]), lines: ref([]), cards: ref([wait(1, "debussy", "2026-11-17T10:00:00Z")]) }));
   assert.equal(busy.result.fresh.value, false);
   await busy.unmount();

@@ -119,6 +119,7 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
 def said(made: Created) -> None:
     i = made.instance
     typer.echo(f"instance {i.id} ({i.name}) created in {i.folder}: {', '.join(made.files)}; product {i.product}")
+    typer.echo("no board yet (Debussy emits a board's id): once started, make the first with `debussy board create --name <its name>`")
 
 
 @app.command()

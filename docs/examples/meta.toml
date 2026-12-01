@@ -1,5 +1,6 @@
-# The board every new instance ships with (`debussy instance init`, written to `boards/meta.toml`): the instance itself is a card here.
-# Same cycle as the Debussy example `docs/examples/self.toml`; the Director edits it freely (board check verifies it).
+# Un board « méta » : l'instance elle-même y est une carte (ses boards, ses agents, ses raccourcis). Même cycle que `self.toml`, avec
+# des liens de référence. Une instance ne le reçoit plus à sa création (un board a un id émis, ADR 0076) : un board se crée par
+# `debussy board create --name`, dont le steward peut partir de ce fichier ; `debussy board check --file docs/examples/meta.toml` le vérifie.
 [board]
 name = "Meta"
 description = "Faire évoluer l'instance elle-même : ses boards, ses agents, ses raccourcis. Cadrage, verdict, construction, démo, validation, livraison."

@@ -1067,11 +1067,16 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     folder = tmp_path / "work" / "acme"
     # made, then stopped short: the Director has no login, and nobody is there to set one
     assert r.exit_code == 1 and "no Director has a login" in r.output, r.output
-    assert (
-        f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore; product acme/shop"
-        in r.output
-    )
+    assert f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore; product acme/shop" in r.output
+    assert "make the first with `debussy board create --name <its name>`" in r.output
     assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
+
+
+def test_a_new_instance_lists_no_file_it_refuses_as_a_board(tmp_path, bare):
+    """A new instance ships no board: a file of `init`'s would carry an id no registry emitted (ADR 0076), refused at every list."""
+    bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
+    r = bare("board", "list", here=tmp_path / "work" / "acme")
+    assert r.exit_code == 0 and "not a board" not in r.output and "0 of 0 board(s)" in r.output, r.output
 
 
 def test_instance_init_takes_the_console_s_language_fr_by_default_and_refuses_another(tmp_path, bare):

@@ -9,7 +9,7 @@
     <p>{{ $t('shell.home.fresh.hint') }}</p>
     <div class="home-fresh__acts">
       <NuxtLink to="/instance#instance-sessions" class="home-calm__go" data-test="home-fresh-steward"><UIcon name="i-lucide-bot-message-square" class="icon-s" /> {{ $t('shell.home.fresh.steward') }}</NuxtLink>
-      <NuxtLink to="/instance" class="home-calm__go" data-test="home-fresh-board"><UIcon name="i-lucide-kanban" class="icon-s" /> {{ $t('shell.home.fresh.board') }}</NuxtLink>
+      <NuxtLink to="/instance/boards" class="home-calm__go" data-test="home-fresh-board"><UIcon name="i-lucide-kanban" class="icon-s" /> {{ $t('shell.home.fresh.board') }}</NuxtLink>
     </div>
   </section>
 </template>

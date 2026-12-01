@@ -8,7 +8,7 @@ test("a new instance says nothing runs yet and leads to its steward and to the p
   const { find } = await mount(Fresh);
   assert.match(find("[data-test=home-fresh]")!.textContent!, /Rien ne tourne encore/);
   assert.equal(find("[data-test=home-fresh-steward]")!.getAttribute("href"), "/instance#instance-sessions");
-  assert.equal(find("[data-test=home-fresh-board]")!.getAttribute("href"), "/instance");
+  assert.equal(find("[data-test=home-fresh-board]")!.getAttribute("href"), "/instance/boards");
 });
 
 test("in English, it is in English", async () => {

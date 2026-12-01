@@ -2,7 +2,7 @@
 // « Boards »: each working board on one line of figures, as the brick counted them (`/cards/stats`): the hand for what waits for the
 // Director, which unfolds those cards to be answered in place, then what runs, what waits in line, what failed (shown only when something did) and what was
 // delivered over 7 days. A paused board says so and offers to resume; a board that no longer reads says so in place of its figures; a read that failed
-// says so and never reads as « no board ». Presenter: the lines, the clock and what is unfolded come from the Home.
+// says so and never reads as « no board »; no working board offers where to define one. Presenter: the lines, the clock and what is unfolded come from the Home.
 import type { HomeBoardLine, HomeRead } from "~/utils/home";
 import type { AskReply } from "~/utils/receipt";
 
@@ -18,7 +18,10 @@ const open = (l: HomeBoardLine) => props.unfolded.includes(l.board.id);
     <header class="home-boards__head"><h2>{{ t('shell.home.boards.title') }}</h2></header>
     <BaseNotice v-if="read === 'failed'" tone="bad" icon="i-lucide-circle-alert" data-test="home-boards-failed">{{ t('shell.home.boards.failed') }}</BaseNotice>
     <p v-else-if="read === 'loading'" class="home-quiet" data-test="home-boards-loading">{{ t('shell.home.loading') }}</p>
-    <p v-else-if="!lines.length" class="home-quiet" data-test="home-boards-none">{{ t('shell.home.boards.none') }}</p>
+    <p v-else-if="!lines.length" class="home-quiet" data-test="home-boards-none">
+      {{ t('shell.home.boards.none') }}
+      <NuxtLink to="/instance/boards" class="home-calm__go" data-test="home-boards-define"><UIcon name="i-lucide-kanban" class="icon-s" /> {{ t('shell.home.boards.define') }}</NuxtLink>
+    </p>
     <ul v-else class="home-boards__list">
       <li v-for="l in lines" :key="l.board.id" class="home-board" :data-paused="l.line.paused || undefined" :data-test="`home-board-${l.board.id}`">
         <div class="home-board__line">

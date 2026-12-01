@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
@@ -151,7 +150,7 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     made = init(folder, "Acme Shop", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
     i = made.instance
     assert (i.id, i.name, i.version, i.product, i.folder) == ("acme-shop", "Acme Shop", "0.1.0", "acme/shop", folder)
-    assert made.files == ["debussy.toml", "boards/meta.toml", "pyproject.toml", ".gitignore"]
+    assert made.files == ["debussy.toml", "pyproject.toml", ".gitignore"]
     pin = tomllib.loads((folder / "pyproject.toml").read_text())
     assert pin["project"]["name"] == "acme-shop" and pin["project"]["dependencies"] == ["debussy-cli"]
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
@@ -181,7 +180,7 @@ def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
-    assert made.files == ["debussy.toml", "boards/meta.toml", ".gitignore"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
+    assert made.files == ["debussy.toml", ".gitignore"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
     assert made.instance.id == "demo"
     with pytest.raises(DomainError) as e:
         init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
@@ -218,7 +217,7 @@ def test_an_instance_is_refused_in_debussy_s_checkout_and_a_dev_one_without_a_ch
 def test_the_instance_is_files_only_making_its_folder_a_repository_is_not_debussy_s(tmp_path):
     made = init(tmp_path / "new", "A", "a/b", debussy="0.0.0", upstream="u")
     assert ".git" not in made.files and not (tmp_path / "new" / ".git").exists()
-    assert entries(tmp_path / "new") == 4 and entries(tmp_path / "nowhere") == 0
+    assert entries(tmp_path / "new") == 3 and entries(tmp_path / "nowhere") == 0
 
 
 def test_about_says_when_debussy_runs_from_a_checkout(world, tmp_path):
@@ -455,16 +454,10 @@ def test_the_archive_is_the_engine_s_not_the_console_s(tmp_path):
     assert "archive" not in read(define(tmp_path, TOML + '[archive]\nagent = "nadia"\n')).model_dump()
 
 
-def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
+def test_init_ships_no_board_for_a_board_s_id_is_emitted_by_the_ledger(tmp_path):
+    """A board's id is emitted (ADR 0076): a file `init` wrote would carry an id no registry emitted, and be refused at every list."""
     made = init(tmp_path / "a", "Acme", "acme/app", debussy="0.0.0", upstream="u")
-    text = (made.instance.folder / "boards" / "meta.toml").read_text(encoding="utf-8")
-    board = grammar.parse(text)
-    assert board.name == "Meta" and board.default_repository == "" and board.cards.states[0].id == "framing"
-    assert "agent delegate" in text and "session tell --create" not in text
-    (tmp_path / "b" / "boards").mkdir(parents=True)
-    (tmp_path / "b" / "boards" / "meta.toml").write_text("# mine\n")
-    kept = init(tmp_path / "b", "Acme", "acme/app", debussy="0.0.0", upstream="u")
-    assert "boards/meta.toml" not in kept.files and (tmp_path / "b" / "boards" / "meta.toml").read_text() == "# mine\n"
+    assert not (made.instance.folder / "boards").exists() and not any(f.startswith("boards/") for f in made.files)
 
 
 def test_the_groups_are_optional_and_none_by_default(tmp_path):
