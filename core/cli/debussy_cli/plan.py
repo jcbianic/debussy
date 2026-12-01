@@ -8,6 +8,8 @@ debussy plan show [--json]                                the intakes still to t
 debussy plan issues [--fresh] [--json]                    the issues of the boards' groups still to take in (GitHub is asked anew with --fresh)
 debussy plan take --board … [--group …] --number N        an issue taken into the plan, raw
 debussy plan arm --id N [--json]                          a ready intake armed: its card is born, once (an idea by a new card, an issue by arming it)
+debussy plan feature add --title … [--destination …] [--json]   a feature: a title and what is true once its intakes are finished
+debussy plan attach --id N --feature M                    an intake attached to a feature, whose horizon it takes
 debussy plan place --id N --horizon … [--after M]         an intake put in a horizon, after another ("" the first place)"""
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.plan import Cut, NewIdea, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
+from debussy.plan import Cut, NewFeature, NewIdea, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -24,6 +26,9 @@ app = typer.Typer(
     help="The plan: take an idea in before any card, sort it (ready, unclear), drop it with a reason, merge it into another.",
     no_args_is_help=True,
 )
+
+feature_app = typer.Typer(help="The plan's features: intakes gathered under a destination.", no_args_is_help=True)
+app.add_typer(feature_app, name="feature")
 
 Id = Annotated[int, typer.Option("--id", help="The intake's number.")]
 
@@ -131,3 +136,23 @@ def place(
 ) -> None:
     """Put an intake in a horizon, after another: its place there, and nothing else, changes."""
     _decide(id, PlanChange.placed(horizon, after=intake_key(after) if after else ""), f"placed in {horizon}")
+
+
+@feature_app.command("add")
+@guarded
+def feature_add(
+    title: Annotated[str, typer.Option(help="What the feature is, in a line.")],
+    destination: Annotated[str, typer.Option(help="What is true once its intakes are finished, in a line or two.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Make a feature: it gathers intakes, and sits in no horizon until placed."""
+    debussy = wiring.debussy()
+    made = debussy.plans.create(NewFeature(title=title, destination=destination), caller_of(debussy))
+    output(made, as_json, lambda f: f"feature {f.key.split(':')[1]} « {f.title} »")
+
+
+@app.command()
+@guarded
+def attach(id: Id, feature: Annotated[int, typer.Option("--feature", help="The feature's number.")]) -> None:
+    """Attach an intake to a feature: its own horizon goes, it takes the feature's."""
+    _decide(id, PlanChange.attached(f"feature:{feature}"), f"attached to feature {feature}")

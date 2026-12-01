@@ -1,12 +1,14 @@
 """plan: the Plan brick over HTTP. Each route calls `Plan` and returns its view.
 
-GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows, all): its columns, and the intakes still raw. Cheap: the
+GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows, all; rows `feature` or `board`; scope `feature:N`, one feature's view): its columns, and the intakes still raw. Cheap: the
                                    ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit
 GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
 GET  /plan/intakes/{id}/arming     the load of the board a ready intake would be armed on (`PlanArming`): asked when the Director opens the arming, the ledger alone;
                                    409 `NOT_READY` or `ARMED`, 404 for an unknown intake
 POST /plan/intakes/{id}/arm        a ready intake armed: its card is born, by Card's creation (201, the card); 409 `NOT_READY`, `ARMED`, 404 for an unknown intake
+POST /plan/features                a feature (`title`, `destination`): 201, its view; 422 without a title. It is placed and filled by `/plan/changes`
+                                   (`feature:N` placed, an intake `attached`)
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
 POST /plan/changes                 one decision on an intake (`key`, `change`): answers `Changed`, whose `before` undoes it; 422 for a refusal, 404 for an unknown intake"""
 
@@ -19,7 +21,20 @@ from pydantic import BaseModel
 
 from debussy.build import Debussy
 from debussy.card import CardView
-from debussy.plan import Changed, Cut, IntakeView, NewIdea, PlanArming, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
+from debussy.plan import (
+    Changed,
+    Cut,
+    FeatureView,
+    IntakeView,
+    NewFeature,
+    NewIdea,
+    PlanArming,
+    PlanChange,
+    PlanIssues,
+    PlanView,
+    TakeIssue,
+    intake_key,
+)
 from debussy_gateway.director import Who
 
 
@@ -53,6 +68,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/ideas", response_model=IntakeView, status_code=201)
     def create_idea(body: NewIdea, who: Who) -> IntakeView:
+        return bricks().plans.create(body, who)
+
+    @r.post("/features", response_model=FeatureView, status_code=201)
+    def create_feature(body: NewFeature, who: Who) -> FeatureView:
         return bricks().plans.create(body, who)
 
     @r.post("/changes", response_model=Changed)

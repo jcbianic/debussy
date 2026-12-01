@@ -193,7 +193,9 @@ class Plan:
         def shown(f: m.Feature) -> FeatureView:
             return FeatureView.of(f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None)
 
-        boards = [(b.id, b.name) for b in self._boards.list().boards] if self._boards is not None and cut.rows == "board" else []
+        boards = (
+            [(b.board, b.board_name) for b in self._cards.lines().boards] if self._cards is not None and cut.rows == "board" else []
+        )  # the ledger alone
         row = _row_of(cut.rows, boards)
         whole = cut.rows == "none" and scope is None  # the features are tiles themselves
         visible = [i for i in alive if scope is None or i.feature == scope.id]
