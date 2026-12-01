@@ -58,7 +58,7 @@ interface Lane { b: CloneBranch; side: Side; col: number }
 
 const sign = (s: Side) => (s === "work" ? -1 : 1);
 const height = (lines: number) => lines * LINE + (lines - 1) * GAP + PAD_Y;
-/** A leaf's lines: its name, its distances (a line of their own when narrow), its worktree. */
+/** A leaf's lines: its name with its distances (these take a line of their own when narrow), its worktree. */
 const linesOf = (b: CloneBranch, narrow: boolean) => (narrow ? 2 : 1) + (b.worktree ? 1 : 0);
 
 /** The branches' own commits, newest first, cut at DOTS; `open` for one that is not pushed. */

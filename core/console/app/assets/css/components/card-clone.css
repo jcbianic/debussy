@@ -72,7 +72,7 @@
 .clone-side b { font-size: 14px; font-weight: 650; color: var(--sk-ink); }
 .clone-side small { color: var(--sk-ink3); font-size: 11.5px; }
 .clone-side__count { padding: 3px 7px; border-radius: 99px; font: 600 11.5px/1 var(--sk-mono, monospace); font-variant-numeric: tabular-nums; }
-.clone-side--work { color: var(--sk-accent); flex-direction: row-reverse; }
+.clone-side--work { color: var(--sk-accent); }
 .clone-side--work .clone-side__label { text-align: right; }
 .clone-side--work .clone-side__count { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); }
 .clone-side--rest { color: var(--sk-ink3); }

@@ -15,6 +15,17 @@ const lead = (side: "work" | "rest", x: number, y: number) => (side === "work" ?
 const worktree = (b: CloneBranch) => (b.state ? cloneWorktree(b.state, tongue.value) : null);
 const laneKind = (b: CloneBranch) => (b.state?.missing ? "lost" : b.side);
 const rootState = computed(() => (props.tree.root ? cloneWorktree(props.tree.root, tongue.value) : null));
+/** The distances and the upstream of a branch, as the leaf says them: ↑ ahead, ↓ behind, then ⊘ deleted, ◌ none or ⇡ not pushed. */
+const inds = (b: CloneBranch) => {
+  const o = [
+    { test: "clone-ahead", text: `↑${num(b.ahead)}`, tone: "info", title: t("card.clone.ahead", { n: b.ahead }) },
+    { test: "clone-behind", text: `↓${num(b.behind)}`, tone: "warn", title: t("card.clone.behind", { n: b.behind }) },
+  ];
+  if (b.gone) o.push({ test: "clone-gone", text: "⊘", tone: "bad", title: t("card.clone.gone") });
+  else if (!b.upstream) o.push({ test: "clone-noupstream", text: "◌", tone: "", title: t("card.clone.noUpstream") });
+  else if (b.unpushed) o.push({ test: "clone-unpushed", text: `⇡${b.unpushed}`, tone: "info", title: t("card.clone.unpushed", { n: b.unpushed }) });
+  return o;
+};
 const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",").replace(",0", "")} k` : String(n));
 </script>
 
@@ -53,7 +64,7 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
     </svg>
 
     <div class="clone-sides" :style="{ height: `${layout.header}px` }" role="presentation">
-      <div class="clone-side clone-side--work" :style="{ right: `${layout.width - Math.min(layout.lRight, layout.tx - (narrow ? 34 : 64))}px` }" data-test="clone-side-work">
+      <div class="clone-side clone-side--work" :style="{ right: `${layout.width - Math.min(layout.lRight, layout.tx - (narrow ? 34 : 96))}px` }" data-test="clone-side-work">
         <UIcon name="i-lucide-folder-open" class="icon-s" />
         <span class="clone-side__label"><b>{{ t("card.clone.tree.work") }}</b><small v-if="!narrow">{{ t("card.clone.tree.workHint") }}</small></span>
         <span class="clone-side__count" data-test="clone-count-work">{{ tree.at_work }}</span>
@@ -61,7 +72,7 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
       <div class="clone-side clone-side--trunk" :style="{ left: `${layout.tx}px` }">
         <b><UIcon name="i-lucide-star" class="icon-s" /> {{ tree.trunk }}</b><small v-if="!narrow">{{ t("card.clone.tree.trunkHint") }}</small>
       </div>
-      <div class="clone-side clone-side--rest" :style="{ left: `${Math.max(layout.rLeft, layout.tx + (narrow ? 34 : 64))}px` }" data-test="clone-side-rest">
+      <div class="clone-side clone-side--rest" :style="{ left: `${Math.max(layout.rLeft, layout.tx + (narrow ? 34 : 96))}px` }" data-test="clone-side-rest">
         <UIcon name="i-lucide-moon" class="icon-s" />
         <span class="clone-side__label"><b>{{ t("card.clone.tree.rest") }}</b><small v-if="!narrow">{{ t("card.clone.tree.restHint") }}</small></span>
         <span class="clone-side__count" data-test="clone-count-rest">{{ tree.at_rest }}</span>
@@ -80,13 +91,10 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
       <span class="clone-leaf__line">
         <UIcon v-if="l.branch.current" name="i-lucide-house" class="icon-s" :title="t('card.clone.current')" />
         <code class="clone-leaf__name" :title="l.branch.name">{{ l.branch.name }}</code>
+        <template v-if="!narrow"><span v-for="i in inds(l.branch)" :key="i.test" class="clone-leaf__ind" :data-tone="i.tone" :title="i.title" :data-test="i.test">{{ i.text }}</span></template>
       </span>
-      <span class="clone-leaf__line clone-leaf__gap">
-        <span class="clone-leaf__ind" data-tone="info" :title="t('card.clone.ahead', { n: l.branch.ahead })" data-test="clone-ahead">↑{{ num(l.branch.ahead) }}</span>
-        <span class="clone-leaf__ind" data-tone="warn" :title="t('card.clone.behind', { n: l.branch.behind })" data-test="clone-behind">↓{{ num(l.branch.behind) }}</span>
-        <span v-if="l.branch.gone" class="clone-leaf__ind" data-tone="bad" :title="t('card.clone.gone')" data-test="clone-gone">⊘</span>
-        <span v-else-if="!l.branch.upstream" class="clone-leaf__ind" :title="t('card.clone.noUpstream')" data-test="clone-noupstream">◌</span>
-        <span v-else-if="l.branch.unpushed" class="clone-leaf__ind" data-tone="info" :title="t('card.clone.unpushed', { n: l.branch.unpushed })" data-test="clone-unpushed">⇡{{ l.branch.unpushed }}</span>
+      <span v-if="narrow" class="clone-leaf__line">
+        <span v-for="i in inds(l.branch)" :key="i.test" class="clone-leaf__ind" :data-tone="i.tone" :title="i.title" :data-test="i.test">{{ i.text }}</span>
       </span>
       <span v-if="l.branch.worktree" class="clone-leaf__line">
         <span class="clone-tag" :data-tone="worktree(l.branch)?.tone" data-test="clone-leaf-worktree">
