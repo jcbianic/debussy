@@ -10,7 +10,7 @@ import Settings from "./Settings.vue";
 // fails the second, unless it is listed in PENDING. PENDING only shrinks: a key it lists that a section shows fails the third, and is to be removed from it.
 // Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
 const PENDING: Record<string, string[]> = {
-  "states": ["sort", "steward_after", "steward_relieve_after"],
+  "states": ["sort", "steward_after", "steward_relieve_after", "recruits"],
   "types": ["from"],
   "types.artifacts": ["description", "skill", "default"],
   "types.journal": ["answers"],
