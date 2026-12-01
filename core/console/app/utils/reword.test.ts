@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { COMPOSER_SURFACES, rewordGoes } from "./reword.ts";
 
-test("the surfaces are 21, each a word of the form the domain accepts", () => {
-  assert.equal(new Set(COMPOSER_SURFACES).size, 21);
+test("the surfaces are 22, each a word of the form the domain accepts", () => {
+  assert.equal(new Set(COMPOSER_SURFACES).size, 22);
   for (const s of COMPOSER_SURFACES) assert.match(s, /^[a-z][a-z0-9-]{0,39}$/);
 });
 
