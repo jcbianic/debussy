@@ -2868,6 +2868,26 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
     assert.deepEqual(await seen(other, "/instance/boards"), { served: false, hydrated: false });
     assert.deepEqual(await seen(other, "/"), { served: false, hydrated: false });
 
+    // Criterion 12: the list is read under one key (`boards:`) for every Director, and each is shown their own choice, never the other's:
+    // the table's « Dans ma barre » for X, in the HTML the server writes (requests of the three Directors' browsers interleaved, so that a
+    // shared payload would show), then in the page once hydrated.
+    const pressedInHtml = async (visit) => {
+      const html = await (await visit.context().request.get(`${BASE}/instance/boards`)).text();
+      const row = html.slice(html.indexOf(`href="/instance/boards/${X}"`));
+      const seg = row.slice(0, row.indexOf("</tr>")).match(/aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/);
+      return seg ? seg[1].replace(/<[^>]*>/g, "").trim() : null;
+    };
+    const asked = [[clara, "Affiché"], [other, "Masqué"], [page, "Masqué"]];
+    for (let round = 0; round < 3; round++) {
+      const answers = await Promise.all(asked.map(([visit]) => pressedInHtml(visit)));
+      assert.deepEqual(answers, asked.map(([, word]) => word), "the server draws each Director's own choice");
+    }
+    for (const [visit, word] of asked) {
+      await visit.goto(`${BASE}/instance/boards`);
+      await hydratedIn(visit);
+      assert.equal(await visit.locator(`[data-test=board-row]:has(a[href$="/${X}"]) [data-test=board-bar] button[aria-pressed=true]`).innerText(), word, "and so does the page once hydrated");
+    }
+
     // X stays reachable: by its address, « Gérer les boards », its card's link, the palette, and the Accueil
     await page.goto(`${BASE}/boards/${X}`);
     await hydrated();
