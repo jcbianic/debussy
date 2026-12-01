@@ -312,22 +312,26 @@ def test_start_init_only_stops_after_the_ledger(start_cmd, FakeStack):
     assert "(up to date)" in start_cmd(fake, "--init-only").output
 
 
-def test_start_gives_the_files_their_emitted_ids_once_the_ledger_says_how(tmp_path, start_cmd, FakeStack):
+def test_start_refuses_a_ledger_whose_files_never_got_their_ids_and_says_the_way_through(tmp_path, start_cmd, FakeStack):
+    import hashlib
+
+    from debussy import build
     from debussy.schema import open_ledger
 
-    ledger = open_ledger(tmp_path / "runtime" / "debussy.sqlite")
+    path = tmp_path / "runtime" / "debussy.sqlite"
+    ledger = open_ledger(path)
     ledger.db.execute("INSERT INTO ids (id, kind, at) VALUES ('k7m2qx', 'agent', '2026-11-01T00:00:00Z')")
     ledger.db.execute("INSERT INTO id_rekey (kind, old, new) VALUES ('agent', 'ravel', 'k7m2qx')")
     (tmp_path / "demo" / "agents").mkdir(parents=True)
     (tmp_path / "demo" / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
     ledger.db.close()
-    r = start_cmd(FakeStack(), "--init-only")
-    assert r.exit_code == 0, r.output
-    assert "ids: 0 boards and 1 agents renamed" in r.output and "rekey.md" in r.output
-    assert [p.name for p in (tmp_path / "demo" / "agents").glob("*.toml")] == ["k7m2qx.toml"]
-    assert "- `ravel` → `k7m2qx`" in (tmp_path / "runtime" / "rekey.md").read_text()
-    again = start_cmd(FakeStack(), "--init-only")
-    assert "ids:" not in again.output and [p.name for p in (tmp_path / "demo" / "agents").glob("*.toml")] == ["k7m2qx.toml"]
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    fake = FakeStack()
+    r = start_cmd(fake, "--init-only")
+    assert r.exit_code == 3 and "LEDGER_BEFORE_IDS" in r.output and build.IDS_FROM in r.output, r.output
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+    assert (tmp_path / "demo" / "agents" / "ravel.toml").is_file() and not (tmp_path / "runtime" / "rekey.md").exists()
+    assert fake.calls == []
 
 
 def test_start_no_console_runs_the_gateway_alone_and_prepares_nothing(start_cmd, FakeStack):

@@ -69,8 +69,6 @@ from debussy.agent import (
 )
 from debussy.board import BoardConversation, Boards, Synced, read_post
 from debussy.cycle import Post
-from debussy.ids import Ids
-from debussy.instance import rekey
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds
@@ -129,19 +127,6 @@ class Conversation(View):
 
 class Conversations(View):
     conversations: list[Conversation] = Field(default_factory=list)
-
-
-class Rekeyed(View):
-    """What the step that gives the boards and the agents their emitted ids did (ADR 0076): how many files it renamed, how many sessions it
-    archived, the folders of the runtime it renamed, the mentions of an old id it found in the instance's texts (`<runtime>/rekey.md`
-    lists them), and whether `debussy.toml` changed (`restart`: a restart applies it)."""
-
-    boards: int = 0
-    agents: int = 0
-    archived: int = 0
-    folders: int = 0
-    mentions: int = 0
-    restart: bool = False
 
 
 class ReloadedAgent(View):
@@ -241,7 +226,6 @@ class Upkeep:
         folder: Path,
         *,
         boards: Boards | None = None,
-        ids: Ids | None = None,
         paused: Callable[[], bool] = lambda: False,
         queue_held: Callable[[], str] = lambda: "",
         closed: Callable[[], Closed | None] = lambda: None,
@@ -251,7 +235,7 @@ class Upkeep:
         """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
         kept."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
-        self._folder, self._queue_held, self._boards, self._ids = folder, queue_held, boards, ids
+        self._folder, self._queue_held, self._boards = folder, queue_held, boards
         self._closed, self._quota_queued, self._clock = closed, quota_queued, clock
 
     def unfilled(self) -> list[Unfilled]:
@@ -310,34 +294,6 @@ class Upkeep:
         except DomainError as e:
             return st.model_copy(update={"problem": str(e)})
         return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
-
-    def rekey(self) -> Rekeyed:
-        """The one migration that gives the boards and the agents emitted ids, past the ledger (ADR 0076): it runs only while the ledger holds
-        the correspondence (`id_rekey`) and empties it last, so that a step that stopped is done again whole, and changes nothing the second
-        time. The agents' files, then the boards' (they cite the agents'), `debussy.toml`; the sessions that keep an old id archived (the
-        stewards', the stage and task stewards', the talks and discussions: every assignment that holds a thread; the card handlers stay);
-        the runtime's folders; `<runtime>/rekey.md`. `restart`: `debussy.toml` changed, and only a restart applies it."""
-        if self._ids is None or not (found := self._ids.rekeyed()):
-            return Rekeyed()
-        boards, drawn = found.get("board", {}), found.get("agent", {})
-        files = self._agents.rekey(drawn)  # the files that moved, and the ids emitted for the ones the ledger never cited
-        agents = {**drawn, **files}
-        renamed = len(self._boards.rekey(boards, files)) if self._boards is not None else 0
-        restart = False
-        if self._instance is not None:
-            path = self._instance.folder / FILE
-            text = path.read_text(encoding="utf-8")
-            if (said := rekey.translated(text, boards, files)) != text:
-                path.write_text(said, encoding="utf-8")
-                restart = True
-        held = [a.key for a in self._agents.list(archived=False, named=False).assignments if a.thread]
-        archived = self._agents.retire(held, reason="ids émis (ADR 0076) : cette session garde un ancien id en mémoire") if held else 0
-        moves = rekey.moved(self._folder, files)
-        listed = rekey.mentions(self._instance.folder, boards, agents) if self._instance is not None else []
-        self._folder.mkdir(parents=True, exist_ok=True)
-        (self._folder / "rekey.md").write_text(rekey.report(boards, agents, listed, moves), encoding="utf-8")
-        self._ids.settle()
-        return Rekeyed(boards=renamed, agents=len(files), archived=archived, folders=len(moves), mentions=len(listed), restart=restart)
 
     def reload(self) -> Reloaded:
         """What a restart is not needed for, done and said (see the module's docstring). Nothing is written but what the engine's pass would

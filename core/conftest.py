@@ -687,7 +687,6 @@ class World:
             self.assignments,
             self.runtime_for(s),
             boards=self.boards,
-            ids=self.registry,
             queue_held=lambda: self.queue.held(),
             closed=lambda: (
                 self._made[-1].quota().closed if self._made else None

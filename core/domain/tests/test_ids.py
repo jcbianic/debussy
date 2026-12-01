@@ -102,16 +102,6 @@ def test_the_emissions_of_one_instance_never_meet_on_the_ledger(ledger):
     assert all(row["kind"] == "thing" and row["at"] for row in ledger.db.execute("SELECT * FROM ids"))
 
 
-def test_the_correspondence_a_migration_left_is_read_by_kind_and_settled_once_used(ledger):
-    ledger.db.executemany(
-        "INSERT INTO id_rekey (kind, old, new) VALUES (?, ?, ?)", [("board", "alpha", "b4n8vz"), ("agent", "ravel", "k7m2qx")]
-    )
-    ids = Ids(ledger)
-    assert ids.rekeyed() == {"board": {"alpha": "b4n8vz"}, "agent": {"ravel": "k7m2qx"}}
-    ids.settle()
-    assert ids.rekeyed() == {}
-
-
 def test_a_registry_seeds_a_kind_only_while_it_holds_none_of_it(ledger):
     ids = Ids(ledger)
     ids.seed(["k7m2qx"], "thing")

@@ -19,6 +19,7 @@ Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `bu
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger, LedgerTime
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.runners import HUB
-from debussy.schema import open_ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Tell
 
 
@@ -322,7 +323,6 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         assignments,
         here,
         boards=boards,
-        ids=ids.wire(ledger),
         queue_held=lambda: line.held(),
         closed=lambda: accounts.quota().closed,
         quota_queued=lambda: cards.quota_queued(),
@@ -389,13 +389,11 @@ def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str
 
 @dataclass(frozen=True)
 class LedgerState:
-    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now), and whether the step that
-    rewrites the files under the ids it emitted (`Keeper.rekey`) is still to do."""
+    """What `init_ledger` found and did: the file, its schema version, and the version it came from (0: created now)."""
 
     path: Path
     version: int
     migrated_from: int
-    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0076): the files are not rewritten yet
 
     @property
     def what(self) -> str:
@@ -404,11 +402,39 @@ class LedgerState:
         return "up to date" if self.migrated_from == self.version else f"migrated v{self.migrated_from} -> v{self.version}"
 
 
+IDS_FROM = "v0.2.0-nightly.14"  # the version that still gives the files their emitted ids (ADR 0076): the way through for a ledger that never got them
+
+
+def _before_ids(path: Path) -> bool:
+    """Whether the ledger at `path` never had its files given their emitted ids: made before migration `ids.SCHEMA_V2` (card 58), or still
+    holding a correspondence in `id_rekey`. Read only, on a connection that cannot write: the file is left as it was."""
+    if not path.is_file():
+        return False
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if 0 < version < MIGRATIONS.index(ids.SCHEMA_V2) + 1:
+            return True
+        has = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'id_rekey'").fetchone()
+        return bool(has and conn.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])
+    finally:
+        conn.close()
+
+
 def init_ledger(settings: Settings | None = None) -> LedgerState:
     """Create the ledger if it is not there, apply the migrations it lacks. Idempotent. The one opener that migrates: `debussy start`
     calls it before the services start, and at each restart while they are down (an update is one). A ledger behind this code is
-    migrated by the instance's own Debussy alone (`its_own_debussy`): a checkout started on it is refused, the file left as it was."""
+    migrated by the instance's own Debussy alone (`its_own_debussy`): a checkout started on it is refused, the file left as it was.
+    A ledger whose files never got their emitted ids (before `ids.SCHEMA_V2`, or `id_rekey` not empty) is refused first (LEDGER_BEFORE_IDS,
+    ADR 0076, card 249), unread but for a read-only probe: it goes through `IDS_FROM` once."""
     s = settings or Settings.from_env()
+    if _before_ids(s.ledger):  # before anything opens, migrates or writes it
+        raise refused(
+            "LEDGER_BEFORE_IDS",
+            f"Le ledger {s.ledger} date d'avant les ids émis (carte 58) : cette version ne sait plus les donner aux fichiers de l'instance. "
+            f"Rien n'a été touché. Épingle d'abord {IDS_FROM} (le pin de debussy dans le pyproject.toml de l'instance), démarre-la une "
+            "fois, puis monte de version.",
+        )
     try:
         ledger = open_ledger(s.ledger)
     except DomainError as e:
@@ -419,9 +445,7 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
     if ledger.migrated_from == 0:
         _wired(s, ledger)  # a ledger new on this machine: its boards and agents adopted now; the services will find it made, and adopt none
     runtime.wire(ledger, s).serve()  # this Debussy is the ledger's engine from now on: what a session's CLI is compared to
-    with ledger.lock:
-        waiting = bool(ledger.db.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])
-    return LedgerState(s.ledger, ledger.version, ledger.migrated_from, waiting)
+    return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
 
 
 def its_own_debussy(s: Settings, code: Path) -> None:

@@ -17,6 +17,4 @@ work.py      the environment of the work launched for an agent: no context of th
 `dotenv.py`: the one reader and writer of a `.env` file's variable, as Vibe reads it (the last line that sets it wins, quotes
     and `export` dropped).
 `extension.py`: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0057).
-`tomlids.py`: the ids a TOML file cites, translated in its text and nothing else touched (ADR 0076: the one migration that gives
-    the boards and the agents their emitted ids rewrites the files that cite them).
 """
