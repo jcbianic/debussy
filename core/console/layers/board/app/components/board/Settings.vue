@@ -38,13 +38,20 @@ const read = () => {
   Object.assign(dock, boardDockAt(heading.getBoundingClientRect().top, tops, line));
 };
 const onScroll = () => { frame ||= requestAnimationFrame(read); };
-onMounted(() => { addEventListener("scroll", onScroll, { passive: true }); read(); });
-onBeforeUnmount(() => { removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); });
+// A section that unfolds or a drawing that lands moves what is on screen without a scroll: the height of the whole is read again too.
+const root = useTemplateRef<HTMLElement>("root");
+let watcher: ResizeObserver | undefined;
+onMounted(() => {
+  addEventListener("scroll", onScroll, { passive: true });
+  if (typeof ResizeObserver !== "undefined" && root.value) { watcher = new ResizeObserver(onScroll); watcher.observe(root.value); }
+  read();
+});
+onBeforeUnmount(() => { removeEventListener("scroll", onScroll); watcher?.disconnect(); cancelAnimationFrame(frame); });
 defineExpose({ goto });
 </script>
 
 <template>
-  <div class="board-settings" data-test="board-settings">
+  <div ref="root" class="board-settings" data-test="board-settings">
     <template v-if="!alone">
       <p class="board-settings__group" data-test="board-grid-file-title">{{ t("board.settings.grid.file") }} <small>{{ t("board.settings.grid.fileNote") }}</small></p>
       <div class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.label')" data-test="board-grid-file">
