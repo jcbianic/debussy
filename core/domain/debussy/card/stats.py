@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from debussy.cycle.model import Gap
 from debussy.kernel.clock import instant, seconds, shifted
 
 DAY, WEEK, MONTH = 86_400, 7 * 86_400, 30 * 86_400
@@ -154,7 +153,7 @@ class Stay:
     """What the entries into one state ended within 30 days: how many (`entries`, `returns` of them into a state the card had been in),
     the median and the p90 of their net time, the median of the 30 days before, the median raw time, the share of the raw time the
     Director was awaited or the card put aside, the state's target and the entries above it, the `net_change_s` of the median to the one
-    before and its `change` (`same` under `SAME_S`, else `up` or `down`), and `p90_over`: the p90 is above the target, read on its `Gap`.
+    before and its `change` (`same` under `SAME_S`, else `up` or `down`), and `p90_over`: the p90 is above the target, which the caller reads on the `Gap` (None here).
     None where nothing draws it."""
 
     state: str
@@ -208,7 +207,6 @@ def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mappi
                 over=None if limit is None or not nets else sum(n > limit for n in nets),
                 net_change_s=shift,
                 change=None if shift is None else "same" if abs(shift) < SAME_S else "up" if shift > 0 else "down",
-                p90_over=None if limit is None or p90 is None else Gap("stay", state, p90, limit).over,
             )
         )
     return out

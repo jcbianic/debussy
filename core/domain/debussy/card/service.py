@@ -1805,6 +1805,20 @@ class Cards:
         states = [x for x in cycles.cards.states if not x.end]
         limits = dict(cycles.cards.targets.stay)
         rows = st.stays(phases, [x.id for x in states], limits, now)
+        rows = [
+            replace(
+                r,
+                p90_over=next(
+                    (
+                        g.over
+                        for g in cycles.cards.targets.gaps("", r.state, cost=None, lead_s=None, stay_s=r.net_p90)
+                        if g.measure == "stay"
+                    ),
+                    None,
+                ),
+            )
+            for r in rows
+        ]  # the p90 against the state's target, on its `Gap`: the rule is the target's
         label = {x.id: x.label for x in states}
         name = self._board_names([board]).get(board, board)
         stock = {col: sum(standing[s] for s in held) for col, held in asked}
