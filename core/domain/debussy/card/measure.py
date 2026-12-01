@@ -23,7 +23,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
-from debussy.cycle import UsualRange
+from debussy.kernel.usual import UsualRange
 from debussy.git import Tree
 
 KINDS = ("source", "test")

@@ -11,11 +11,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from statistics import median
 from typing import ClassVar, Literal, Protocol, get_args
 
 from debussy.artifact import ArtifactType
 from debussy.kernel.clock import instant, seconds, shifted
+from debussy.kernel.usual import UsualRange, usual_range
 
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
@@ -290,18 +290,6 @@ class Usual:
 
 
 USUAL_LAST = 30  # the most recent values a usual range is learned from
-USUAL_MIN = 8  # the values below which a figure has no usual range yet
-HAMPEL = 3 * 1.4826  # three scaled median absolute deviations
-
-
-@dataclass(frozen=True)
-class UsualRange:
-    """The usual range of a tracked figure (ADR 0078, card 261): `low` and `high`, None while the history holds fewer than `USUAL_MIN`
-    values, and `n` the values it was learned from. A range is not a threshold: it says what is usual, and judges nothing (ADR 0072, D9)."""
-
-    low: float | None
-    high: float | None
-    n: int
 
 
 @dataclass(frozen=True)
@@ -335,13 +323,7 @@ class Targets:
         for u in self.usual:
             if u.low is not None or u.high is not None:
                 continue
-            seen = list(history.get(u.name, ()))[:USUAL_LAST]
-            if len(seen) < USUAL_MIN:
-                learned[u.name] = UsualRange(None, None, len(seen))
-                continue
-            mid = median(seen)
-            spread = HAMPEL * median(abs(v - mid) for v in seen)
-            learned[u.name] = UsualRange(mid - spread, mid + spread, len(seen))
+            learned[u.name] = usual_range(list(history.get(u.name, ()))[:USUAL_LAST])
         return learned
 
 

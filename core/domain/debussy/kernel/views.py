@@ -28,3 +28,12 @@ class Former(View):
     def text(self) -> str:
         """In a line, for a person: what to write in place of it, or that it is to be removed."""
         return f"{self.place} is now `{self.now}`" if self.now else f"remove {self.place}"
+
+
+class UsualRangeView(View):
+    """The usual range of a figure frozen in a measure (ADR 0078, card 261): `low` and `high`, None while the history held fewer than eight
+    values, and `n` the values it was learned from. A range says what is usual and judges nothing."""
+
+    low: float | None = None
+    high: float | None = None
+    n: int = 0

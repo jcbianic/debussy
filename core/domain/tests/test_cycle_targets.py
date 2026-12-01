@@ -2,7 +2,8 @@
 
 import pytest
 
-from debussy.cycle import Cycle, Cycles, State, Targets, Usual, UsualRange
+from debussy.cycle import Cycle, Cycles, State, Targets, Usual
+from debussy.kernel.usual import UsualRange, usual_range
 from debussy.cycle import model as c
 
 TARGETS = Targets(cost=(("m", 8.0),), lead=(("m", 172800),), stay=(("landing", 900),))
@@ -86,3 +87,8 @@ def test_a_figure_with_a_target_is_not_learned_and_an_untracked_name_is_ignored(
 def test_learning_leaves_the_gaps_as_they_were():
     assert gaps(LEARNS, cost=9.0) == ()
     assert gaps(TARGETS, cost=11.2) == gaps(Targets(**{**TARGETS.__dict__, "usual": LEARNS.usual}), cost=11.2)
+
+
+def test_learning_is_the_kernels_range_of_the_thirty_most_recent():
+    history = {"coverage": [*TEN * 3, 1000.0, 1000.0]}
+    assert LEARNS.learn(history)["coverage"] == usual_range(history["coverage"][:30])

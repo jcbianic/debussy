@@ -11,6 +11,7 @@ instance.py  the instance Debussy runs for, from its `debussy.toml`, and which D
 text.py      the shapes of text every brick shares: a title, one line of 120 characters at most; a duration in words
 period.py    the periods a history of samples is read over, its slots and its buckets, for every brick that keeps one
 views.py     `View`, the base of every brick's views: every field always there, as the OpenAPI schema says (ADR 0016)
+usual.py     the usual range of a figure, Hampel over the values the caller hands over: a board's last 30 cards, an agent's window (`usual_range`, ADR 0078, D12)
 work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0075)
 
 `director.py`: the Directors' logins, in the instance's runtime, readable by their user alone (ADR 0027, 0107).
