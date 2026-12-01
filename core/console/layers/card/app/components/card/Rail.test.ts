@@ -10,7 +10,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, targets: [],
+  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, targets: [], signal: { out: 0, of: 0, unranged: 0, n: 0, need: 8 },
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -193,15 +193,15 @@ test("no demand from the rail for a card off a board, an archived one, or a type
 const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, ...g });
 const folds = (findAll: (s: string) => Element[]) => findAll(".fold").map((f) => ({ title: f.querySelector(".fold__title")!.textContent, open: f.getAttribute("data-open"), count: f.querySelector(".fold__head b")?.textContent }));
 
-test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with its count", async () => {
+test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with no count of its own", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({}), target({ measure: "lead", value: 600, target: 900, over: false, delta: -300 })] }, busy: false, failure: "" });
   assert.deepEqual(findAll(".fold__title").map((t) => t.textContent), ["En cours", "Revue en attente", "Conversations", "Coût", "Cibles", "Métriques", "Qualité", "Réglages"]);
-  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: "1" });
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: undefined });
 });
 
-test("with every target met, « Cibles » is there, folded, and counts none", async () => {
+test("with every target met, « Cibles » is there, folded, and counts nothing", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({ over: false, delta: -1 })] }, busy: false, failure: "" });
-  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: "0" });
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: undefined });
 });
 
 test("a file dropped on the journal line goes up with the line, as its files", async () => {
@@ -285,16 +285,35 @@ test("« En cours » carries the flag « t'attend » when a decision awaits, and
   assert.equal(find("[data-test=card-rail-agents] .fold__head [data-test=fold-flag]"), null);
 });
 
-test("« Cibles » is an alert with the number of targets over, said in full, and none when none is over", async () => {
+test("« Cibles » no longer counts the targets over: the rail's head counts every figure once, and the fold only opens when one is over", async () => {
   const gap = (over: boolean) => ({ measure: "cost", state: "", state_label: "", value: 3, target: 2, over, delta: 1 });
-  const over = (n: number) => ({ ...withHandler(false), targets: Array.from({ length: n }, () => gap(true)) as unknown as CardDetail["targets"] });
-  const num = (find: (s: string) => Element | null) => find("[data-test=card-rail-targets] .fold__head .num")!;
-  const { find, set } = await mount(Rail, { detail: over(1), busy: false, failure: "" });
-  assert.deepEqual([num(find).getAttribute("data-tone"), num(find).getAttribute("aria-label")], ["warn", "1 dépassée"]);
-  await set({ detail: over(2) });
-  assert.equal(num(find).getAttribute("aria-label"), "2 dépassées");
+  const fold = (find: (s: string) => Element | null) => find("[data-test=card-rail-targets]")!;
+  const { find, set } = await mount(Rail, { detail: { ...withHandler(false), targets: [gap(true)] as unknown as CardDetail["targets"] }, busy: false, failure: "" });
+  assert.equal(fold(find).querySelector(".fold__head .num"), null, "no count, no tone on the head");
+  assert.equal(fold(find).hasAttribute("open") || fold(find).querySelector("[data-test=rail-targets]") !== null, true, "opened: one is over");
   await set({ detail: { ...withHandler(false), targets: [gap(false)] as unknown as CardDetail["targets"] } });
-  assert.equal(num(find).getAttribute("data-tone"), null);
+  assert.equal(fold(find).querySelector(".fold__head .num"), null);
+});
+
+const outRow = (): CardDetail["measure"] => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: [
+  { metric: "lines", card: null, repo: null, files: [], head: 2792, reads: "value", why: "", usual: { low: 40, high: 2600, n: 12 }, out: true, delta: 192, side: "high", source: "usual" },
+  { metric: "coverage", card: null, repo: null, files: [], head: 90, reads: "value", why: "", usual: { low: 80, high: 100, n: 12 }, out: false, delta: 0, side: "low", source: "usual" },
+] });
+
+test("the measure's fold opens on « N hors plage » and tells it folded; the rail lists only the figures that are out", async () => {
+  const d = { ...withHandler(false), measure: outRow(), signal: { out: 1, of: 2, unranged: 0, n: 0, need: 8 } };
+  const { find, findAll } = await mount(Rail, { detail: d, busy: false, failure: "" });
+  const head = find("[data-test=card-rail-quality] .fold__head .num")!;
+  assert.deepEqual([head.getAttribute("data-tone"), head.getAttribute("aria-label")], ["warn", "1 hors plage"]);
+  assert.equal(find("[data-test=card-rail-quality] [data-test=range-head]")!.textContent!.trim(), "1 hors plage");
+  assert.deepEqual(findAll("[data-test=card-rail-quality] [data-test=rail-quality-kept] li").map((li) => li.getAttribute("data-metric")), ["lines"]);
+});
+
+test("with nothing out the measure's fold is shut, says « Dans la plage » and carries no tone", async () => {
+  const d = { ...withHandler(false), measure: outRow(), signal: { out: 0, of: 2, unranged: 0, n: 0, need: 8 } };
+  const { find } = await mount(Rail, { detail: d, busy: false, failure: "" });
+  assert.equal(find("[data-test=card-rail-quality] .fold__head .num"), null);
+  assert.equal(find("[data-test=card-rail-quality] [data-test=range-signal]")!.hasAttribute("data-out"), false);
 });
 
 test("a failure of the rail (retype, archive, unarchive) is shown inside the Settings section, so that the popover shows it too", async () => {

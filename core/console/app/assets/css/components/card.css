@@ -540,6 +540,14 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-measure__out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12px; }
 .card-measure__module[data-out] .card-measure__out-word { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); font-weight: 700; }
 .card-measure__module[data-out] .card-measure__bounds { color: var(--sk-ink2); }
+.card-range { display: grid; gap: 2px; margin: 0 0 8px; padding-left: 8px; border-left: 3px solid var(--sk-line); }
+.card-range p { margin: 0; }
+.card-range__head { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.card-range[data-out] { border-left-color: var(--sk-warn); }
+.card-range[data-out] .card-range__head { color: var(--sk-warn); }
+.card-range__kept { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.card-range__kept li { display: grid; gap: 1px; padding-left: 8px; border-left: 3px solid var(--sk-warn); font-size: 13px; overflow-wrap: anywhere; }
+.card-range__kept li > span:first-child { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .card-measure__fold { color: var(--sk-ink2); font-size: 12px; }
 .card-measure__fold summary { cursor: pointer; }
 .card-measure__fold p, .card-measure__fold ul { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }

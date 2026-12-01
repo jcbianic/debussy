@@ -120,7 +120,6 @@
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
       "targets": "Cibles",
-      "targetsOver": "{n} dépassée | {n} dépassées",
       "sessionsOf": "Sessions de {name}",
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes"
@@ -309,6 +308,14 @@
       "noBase": "Aucune base trouvée dans le clone : ce que la carte a changé n'est pas compté.",
       "unreadable": "Le rapport de mesure du dépôt ne se lit pas : ses chiffres manquent.",
       "noReport": "Le board n'écrit pas de rapport de mesure : une étape de test qui nomme son fichier (`report`) donne la couverture, les tests, la complexité et les dettes."
+    },
+    "range": {
+      "within": "Dans la plage",
+      "out": "{n} hors plage",
+      "of": "sur {n} chiffre de la carte | sur {n} chiffres de la carte",
+      "unranged": "{k} sans plage : histoire insuffisante ({n}/{need})",
+      "aria": "{head}, {sub}",
+      "keep": "Les chiffres hors plage"
     },
     "measure": {
       "at": "mesurée le {when}",

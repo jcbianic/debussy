@@ -33,3 +33,14 @@ test("a card never measured says « pas encore mesurée », with no « absente �
   assert.equal(find("[data-test=rail-quality-none]")!.textContent!.trim(), "pas encore mesurée");
   assert.ok(!/absente/.test(find("[data-test=rail-quality-none]")!.parentElement!.textContent!));
 });
+
+test("the rail lists the figures that are out, and only those, each with its words and its gap", async () => {
+  const out = { ...rows[0]!, head: 2792, reads: "value" as const, usual: { low: 40, high: 2600, n: 12 }, out: true, delta: 192, side: "high" as const, source: "usual" as const };
+  const { findAll } = await mount(RailQuality, { measure: measure({ rows: [out, rows[3]!] }) });
+  const kept = findAll("[data-test=rail-quality-kept] li");
+  assert.equal(kept.length, 1);
+  assert.match(kept[0]!.getAttribute("aria-label")!, /^Lignes nettes : \+2792 ; plage habituelle 40 – 2600, hors plage, \+192$/);
+  assert.match(kept[0]!.textContent!, /hors plage, \+192/);
+  const calm = await mount(RailQuality, { measure: measure() });
+  assert.equal(calm.find("[data-test=rail-quality-kept]"), null);
+});
