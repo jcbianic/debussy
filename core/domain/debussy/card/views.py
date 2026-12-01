@@ -13,7 +13,7 @@ from debussy.agent import AssignmentView
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.card import stats as st
 from debussy.card import timeline as tl
-from debussy.card.measure import Metric
+from debussy.card.measure import Metric, Tracked
 from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, running
 from debussy.cycle import (
     ActivityWord,
@@ -867,16 +867,28 @@ class QualityPoint(View):
     values: dict[str, int | float]
 
 
+class UsualView(View):
+    """A figure the board tracks (ADR 0078, card 260): its `name` in Card's vocabulary, the `side` that worries and the targets fixed by
+    hand, in the unit of the figure (None: none). Literal like `GapView.measure`: the view takes no type of Cycle."""
+
+    name: Tracked
+    side: Literal["high", "low", "both"]
+    low: float | None = None
+    high: float | None = None
+
+
 class QualityTrend(View):
     """What a board's repository did over its cards (ADR 0072): `points`, the final measures of the cards that ended in success, in the
     order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
-    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
+    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from);
+    `usual`, the figures the board's file tracks (ADR 0078): read from the file, so there with no point at all."""
 
     board: str
     points: list[QualityPoint]
     hot: list[QualityHot]
     hot_share: float = 0.0
     time_median_s: float | None = None
+    usual: list[UsualView] = []
 
 
 class GapView(View):

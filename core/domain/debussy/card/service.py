@@ -210,6 +210,7 @@ from debussy.card.views import (
     Timeline,
     TurnsView,
     TypeStats,
+    UsualView,
     WaitingCard,
     WaitingCards,
     WaitReason,
@@ -1583,7 +1584,7 @@ class Cards:
         """What the board's repository did over its cards (`QualityTrend`, ADR 0072): the final measures of its cards that ended in
         success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
         the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
-        self._cycle_for(board)
+        usual = self._cycle_for(board).cards.targets.usual
         with self._lock:
             ended = self._final_measures(board)
             every = self._journals.of_each([d.owner(x.id) for x in self._store.listed(board=board, archived=None)], ["measured"])
@@ -1594,7 +1595,8 @@ class Cards:
             for e in lines
             if seconds(e.at, now_) <= st.WEEK and f"{ms.TIME}total" in (m := j.measurement(e)).report
         ]
-        return j.quality(board, ended, times)
+        mine = [UsualView(name=u.name, side=u.side, low=u.low, high=u.high) for u in usual]  # type: ignore[arg-type]
+        return j.quality(board, ended, times).model_copy(update={"usual": mine})
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
