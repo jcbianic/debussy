@@ -60,3 +60,52 @@ test("the signal heads the figures with the brick's count, and the attention ton
   await set({ detail: detail() });
   assert.equal(find("[data-test=figures-signal]"), null);
 });
+
+// ── rail mode (T5b): the same readings, only what is out of range, and the value that sums a section up when nothing is
+const out = (metric: string) => ({ [metric]: { reads: "value", head: 40, out: true, delta: 12, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } } });
+const inRange = { reads: "value", head: 3, out: false, delta: 0, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } };
+const ranged = Object.fromEntries(METRICS.map((m) => [m, inRange]));
+const calm = () => detail({ measure: measure(ranged), signal: { out: 0, of: 8, unranged: 0, n: 0, need: 8 }, targets: [gap({}), gap({ measure: "lead", value: 600, target: 900, delta: -300 })] } as never);
+const angry = () => detail({
+  measure: measure({ ...ranged, ...out("lines"), ...out("debts") }), signal: { out: 3, of: 10, unranged: 0, n: 0, need: 8 },
+  targets: [gap({}), gap({ measure: "lead", value: 7200, target: 3600, over: true, delta: 3600 })],
+} as never);
+
+test("rail: a card in its range shows the cost and the delay that sum it up and « Toutes dans la plage », with nothing out", async () => {
+  const { find, findAll } = await mount(Figures, { detail: calm(), cost, timeline, rail: true });
+  assert.equal(find("[data-section=cost] [data-test=rail-cost-total]")!.textContent, "$10.00");
+  assert.equal(find("[data-section=time] [data-test=time-total]")!.textContent, "1 h 00");
+  assert.match(find("[data-section=measure]")!.textContent!, /Toutes dans la plage/);
+  assert.equal(findAll("[data-state=out]").length, 0);
+  assert.equal(find("[data-attention]"), null);
+  assert.equal(findAll("[data-test=measure-module]").length, 0, "no reading is drawn when none is out");
+});
+
+test("rail: three figures out of range show those three, each in its own section, and no summary in their place", async () => {
+  const { find, findAll } = await mount(Figures, { detail: angry(), cost, timeline, rail: true });
+  const shown = findAll("[data-test=measure-module]");
+  assert.equal(shown.length, 3);
+  assert.ok(shown.every((m) => m.getAttribute("data-state") === "out"));
+  assert.deepEqual(findAll("[data-section=measure] [data-test=measure-module]").map((m) => m.getAttribute("data-metric")), ["lines", "debts"]);
+  assert.equal(findAll("[data-section=time] [data-test=measure-module]").length, 1);
+  assert.equal(find("[data-section=time] [data-test=time-total]"), null);
+  assert.equal(find("[data-section=measure]")!.textContent!.includes("Toutes dans la plage"), false);
+  assert.match(find("[data-test=figures-others]")!.textContent!, /^\s*7 autres dans la plage ou sans plage/);
+});
+
+test("rail: « N autres » is the number of readings not drawn, and the link opens the Metrics tab", async () => {
+  const { find, emitted } = await mount(Figures, { detail: angry(), cost, timeline, rail: true });
+  (find("[data-test=figures-open]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.open, [[]]);
+});
+
+test("the rail and the tab read a figure the same way: same words, same state", async () => {
+  const d = angry();
+  const tab = await mount(Figures, { detail: d, cost, timeline });
+  const rail = await mount(Figures, { detail: d, cost, timeline, rail: true });
+  const read = (m: Element) => [m.getAttribute("aria-label"), m.getAttribute("data-state"), m.getAttribute("data-metric"), m.querySelector("[data-test=measure-figure]")!.textContent, m.querySelector("[data-test=measure-out]")?.textContent];
+  const railed = rail.findAll("[data-test=measure-module]").map(read);
+  const tabbed = tab.findAll("[data-test=measure-module]").filter((m) => m.getAttribute("data-state") === "out").map(read);
+  assert.equal(railed.length, 3);
+  assert.deepEqual(railed, tabbed);
+});

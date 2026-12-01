@@ -4,15 +4,22 @@
 // from the page (the timeline is read once this tab is open).
 import type { CardCost, CardDetail } from "../../utils/cards";
 import type { CardTimelineView } from "../../utils/cardTimeline";
+import type { CardMeasureModule } from "../../utils/cardMeasure";
 
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ detail: CardDetail; cost: CardCost | null; timeline: CardTimelineView | null }>();
+// `rail`: the same figures for the rail, which keeps only what is out of range, or the value that sums a section up, and a way to the tab.
+const props = defineProps<{ detail: CardDetail; cost: CardCost | null; timeline: CardTimelineView | null; rail?: boolean }>();
+const emit = defineEmits<{ open: [] }>();
 const split = computed(() => (props.cost ? cardRailCost(props.cost, tongue.value) : null));
 const targets = computed(() => cardFigureTargets(props.detail.targets, tongue.value));
 const ofCost = computed(() => targets.value.filter((r) => r.key.startsWith("cost:")));
 const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
 const ofTime = computed(() => targets.value.filter((r) => !r.key.startsWith("cost:")));
+const modules = computed(() => (props.detail.measure ? cardMeasureModules(props.detail.measure, tongue.value, props.detail.signal.need) : []).map((m: CardMeasureModule) => ({ ...m, key: m.metric })));
+const delay = computed(() => cardTimeSplit(props.timeline?.lead ?? null, tongue.value));
+const railed = computed(() => cardFigureRail({ cost: ofCost.value, time: ofTime.value, measure: modules.value }));
+const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] : section === "cost" ? ofCost.value : ofTime.value);
 </script>
 
 <template>
@@ -23,22 +30,33 @@ const ofTime = computed(() => targets.value.filter((r) => !r.key.startsWith("cos
     </p>
     <section class="card-figures__section" data-section="cost" data-test="figures-section">
       <h3>{{ t("card.figures.cost") }}</h3>
-      <div v-if="cost && split && cost.total_usd">
+      <div v-if="cost && split && cost.total_usd && !(rail && shown('cost').length)">
         <p class="rail-cost__total"><b class="num" data-test="rail-cost-total">{{ usd(cost.total_usd) }}</b><small>{{ split.models }}</small></p>
-        <CardStackBar name="rail-cost" :aria="split.parts.map((p) => `${p.label} ${p.pct} %`).join(', ')" :parts="split.parts.map((p) => ({ part: p.part, label: p.label, value: usd(p.cost_usd), grow: p.pct || 1, title: `${p.label} ${usd(p.cost_usd)}` }))" />
+        <CardStackBar v-if="!rail" name="rail-cost" :aria="split.parts.map((p) => `${p.label} ${p.pct} %`).join(', ')" :parts="split.parts.map((p) => ({ part: p.part, label: p.label, value: usd(p.cost_usd), grow: p.pct || 1, title: `${p.label} ${usd(p.cost_usd)}` }))" />
       </div>
-      <p v-else class="rail-note" data-test="rail-no-cost">{{ t("card.cost.none") }}</p>
-      <ul v-if="ofCost.length" class="card-measure__modules"><CardReading v-for="r in ofCost" :key="r.key" :reading="r" /></ul>
+      <p v-else-if="!(rail && shown('cost').length)" class="rail-note" data-test="rail-no-cost">{{ t("card.cost.none") }}</p>
+      <ul v-if="shown('cost').length" class="card-measure__modules"><CardReading v-for="r in shown('cost')" :key="r.key" :reading="r" /></ul>
     </section>
     <section class="card-figures__section" data-section="time" data-test="figures-section">
       <h3>{{ t("card.figures.time") }}</h3>
-      <CardTimeBar v-if="timeline" :split="timeline.lead" />
-      <p v-else class="rail-note">{{ t("card.metrics.reading") }}</p>
-      <ul v-if="ofTime.length" class="card-measure__modules"><CardReading v-for="r in ofTime" :key="r.key" :reading="r" /></ul>
+      <template v-if="timeline">
+        <p v-if="rail && !shown('time').length && delay" class="rail-cost__total"><b class="num" data-test="time-total">{{ delay.total }}</b></p>
+        <CardTimeBar v-else-if="!rail" :split="timeline.lead" />
+      </template>
+      <p v-else class="rail-note" data-test="rail-metrics-wait">{{ t("card.metrics.reading") }}</p>
+      <ul v-if="shown('time').length" class="card-measure__modules"><CardReading v-for="r in shown('time')" :key="r.key" :reading="r" /></ul>
     </section>
     <section class="card-figures__section" data-section="measure" data-test="figures-section">
       <h3>{{ t("card.figures.measure") }}</h3>
-      <CardMeasureReadings :measure="detail.measure" :need="detail.signal.need" />
+      <template v-if="rail && detail.measure">
+        <ul v-if="railed.measure.length" class="card-measure__modules"><CardReading v-for="r in railed.measure" :key="r.key" :reading="r" /></ul>
+        <p v-else class="rail-note" data-test="figures-all-in">{{ t("card.figures.allIn") }}</p>
+      </template>
+      <CardMeasureReadings v-else :measure="detail.measure" :need="detail.signal.need" />
     </section>
+    <p v-if="rail" class="card-figures__more" data-test="figures-others">
+      <span v-if="railed.others">{{ t("card.figures.others", { n: railed.others }) }}</span>
+      <button type="button" class="rail-list__open" data-test="figures-open" @click="emit('open')">{{ t("card.measure.open") }}</button>
+    </p>
   </div>
 </template>
