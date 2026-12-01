@@ -1191,7 +1191,7 @@
         "optional": "facultatif",
         "interactive": "interactif",
         "interactiveOptional": "interactif : au choix",
-        "on": "à {states}"
+        "on": "sur {artifacts}"
       },
       "targets": {
         "label": "Les cibles du board",

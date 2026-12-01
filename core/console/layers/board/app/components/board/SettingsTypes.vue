@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // The section Types de carte: a row per type of the active definition, the file's order: its label and id, its path (the states it passes through over the board's), its Handler, its
-// artifacts with the marks of their form (server, captures and their axes, optional, interactive, the recipe it cites, its group), its decisions (where they are taken, their options) and its journal kinds, and its line. Each cell is one
+// artifacts with the marks of their form (server, captures and their axes, optional, interactive, the recipe it cites, its group), its decisions (the artifacts they are taken on, their options) and its journal kinds, and its line. Each cell is one
 // block, so that a stacked row keeps its words together. Values are the view's. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "states" | "types">; places: Record<string, number> | null; linked: boolean }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
-const labels = computed(() => new Map(props.board.states.map((s) => [s.id, s.label || s.id])));
-const named = (ids: readonly string[]) => ids.map((i) => labels.value.get(i) ?? i).join(", ");
+// A decision's `on` are the artifact types it is taken on, not states: said by the labels of the type's artifacts.
+const named = (ty: BoardView["types"][number], ids: readonly string[]) => ids.map((i) => { const a = ty.artifacts.find((x) => x.id === i); return a?.label || i; }).join(", ");
 const cols = computed(() => ({ type: t("board.settings.types.type"), path: t("board.settings.types.path"), handler: t("board.settings.types.handler"), artifacts: t("board.settings.types.artifacts"), decisions: t("board.settings.types.decisions"), line: t("board.settings.types.line") }));
 const line = (i: number) => boardLine(props.places, `types[${i}]`);
 </script>
@@ -47,7 +47,7 @@ const line = (i: number) => boardLine(props.places, `types[${i}]`);
               <ul v-if="ty.decisions.length || ty.journal.length" class="board-list">
                 <li v-for="d in ty.decisions" :key="d.id">
                   <b data-key="types.decisions.label">{{ d.label || d.id }}</b> <small class="num" data-key="types.decisions.id">{{ d.id }}</small>
-                  <span class="board-tag" data-key="types.decisions.on">{{ t("board.settings.types.on", { states: named(d.on) }) }}</span>
+                  <span class="board-tag" data-key="types.decisions.on">{{ t("board.settings.types.on", { artifacts: named(ty, d.on) }) }}</span>
                   <small data-key="types.decisions.options">{{ d.options.map((o) => o.label || o.id).join(" / ") }}</small>
                 </li>
                 <li v-for="j in ty.journal" :key="j.id">

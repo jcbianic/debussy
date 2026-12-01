@@ -8,7 +8,7 @@ const routine = (id: string, more = {}) => ({ id, label: id.toUpperCase(), every
 const state = (r: ReturnType<typeof routine>, more = {}) => ({ routine: r, on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more });
 const RA = routine("hygiene", { quota: "ok", places: 2, type: "m" });
 const RB = routine("audit", { every: 1440 });
-const PLACES = { "routines[0]": 56, "routines[0].when": 60, "routines[1]": 64 };
+const PLACES = { "routines[0]": 56, "routines[0].every": 57, "routines[0].when": 60, "routines[0].when.quota": 61, "routines[1]": 64 };
 const mounted = (props = {}) => mount(SettingsRoutines, { board: { id: "b", routines: [RA, RB] }, routines: [state(RA), state(RB, { on: false, held: "off", why: "coupée sur cette machine" })], places: PLACES, linked: true, ...props });
 const item = (find: (s: string) => Element | null, id: string) => find(`[data-test=board-settings-routine-${id}]`)!;
 const cell = (r: Element, key: string) => text(r.querySelector(`[data-key='${key}']`)!);
@@ -27,6 +27,15 @@ test("a routine says its interval, its type, its title, its brief and its condit
 test("a routine with no condition says none of them, by default", async () => {
   const { find } = await mounted();
   assert.match(cell(item(find, "audit"), "routines.when.quota"), /défaut/);
+});
+
+test("each key has its own line, and a key the file does not write says « défaut » though another of its table is written", async () => {
+  const { find } = await mounted();
+  const r = item(find, "hygiene");
+  assert.match(cell(r, "routines.when.quota"), /L61/);
+  assert.match(cell(r, "routines.when.places"), /défaut/);
+  assert.match(cell(r, "routines.type"), /défaut/);
+  assert.match(cell(r, "routines.every"), /L57/);
 });
 
 test("the switch is this machine's, read only: « coupée sur cette machine », with a link to the board's page", async () => {
@@ -50,7 +59,7 @@ test("the line of a routine, and of its conditions, reveals it while the editor 
   const { find, set, emitted } = await mounted();
   (item(find, "hygiene").querySelector("[data-key='routines.every'] [data-test=board-setting-reveal]") as HTMLElement).click();
   (item(find, "hygiene").querySelector("[data-key='routines.when.quota'] [data-test=board-setting-reveal]") as HTMLElement).click();
-  assert.deepEqual(emitted.reveal, [[56], [60]]);
+  assert.deepEqual(emitted.reveal, [[57], [61]]);
   await set({ linked: false });
   assert.equal(item(find, "hygiene").querySelector("[data-test=board-setting-reveal]"), null);
 });

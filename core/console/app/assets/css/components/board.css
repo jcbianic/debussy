@@ -247,7 +247,6 @@
 .board-alert[data-status="warn"] { color: var(--sk-warn); }
 .board-alert[data-status="bad"] { color: var(--sk-bad); }
 .board-alert:hover { background: var(--sk-sunk); }
-.copy-id__id { font-size: 12px; }
 
 /* The tool row (the view and its legend), then the grids of tiles, the dock and the sections */
 .board-settings__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 10px; }

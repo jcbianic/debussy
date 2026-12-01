@@ -10,8 +10,8 @@ const label = useLabel();
 const ALERT = { clone: tk("board.settings.alert.clone"), routine: tk("board.settings.alert.routine"), migration: tk("board.settings.alert.migration"), former: tk("board.settings.alert.former") } as const;
 const { shortTime } = useFormat();
 const statusText = computed(() => {
-  const { status, problem } = props.health;
-  if (status === "same") return problem ? t("board.unreadable", { problem }) : t("board.settings.health.same");
+  const { status } = props.health;
+  if (status === "same") return props.health.problem ? t("board.unreadable", { problem: props.health.problem }) : t("board.settings.health.same");
   if (status === "changed") return t("board.settings.health.changed");
   if (status === "invalid") return t("board.settings.health.invalid");
   return t("board.settings.health.missing");
@@ -23,7 +23,7 @@ const statusText = computed(() => {
     <UIcon :name="health.tone === 'ok' ? 'i-lucide-circle-check' : health.tone === 'warn' ? 'i-lucide-triangle-alert' : 'i-lucide-file-warning'" class="icon-m" aria-hidden="true" />
     <div class="board-health__body">
       <p class="board-health__status" data-test="board-health-status" :role="health.tone === 'bad' ? 'alert' : undefined">
-        {{ statusText }}<template v-if="health.problem && health.status === 'invalid'"> — {{ health.problem }}</template>{{ " " }}
+        {{ statusText }}<template v-if="health.problem && health.status !== 'same'"> — {{ health.problem }}</template>{{ " " }}
         <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>{{ " " }}
         <span v-if="tally" class="board-health__since num" data-test="board-health-tally">{{ t("board.settings.health.tally", { families: tally.families, set: tally.set, default: tally.default }) }}</span>
       </p>

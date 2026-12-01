@@ -17,12 +17,12 @@ const line = (i: number, key = "") => boardLine(props.places, `routines[${i}]${k
     <li v-for="(r, i) in board.routines" :key="r.id" class="board-settings__entry" :data-test="`board-settings-routine-${r.id}`">
       <h4 class="board-settings__sub" data-key="routines.label">{{ r.label }} <small class="num" data-key="routines.id">{{ r.id }}</small></h4>
       <dl class="board-settings__rows">
-        <BoardSetting data-key="routines.every" :label="t('board.settings.routines.every')" :value="boardEveryText(r.every, tongue)" source="file" :line="line(i)" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
-        <BoardSetting data-key="routines.type" :label="t('board.settings.routines.type')" :value="r.type || t('board.settings.routines.firstType')" source="file" :line="line(i)" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
-        <BoardSetting data-key="routines.title" :label="t('board.settings.routines.title')" :value="r.title" source="file" :line="line(i)" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
-        <BoardSetting data-key="routines.brief" :label="t('board.settings.routines.brief')" :value="r.brief || t('board.settings.identity.none')" source="file" :line="line(i)" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
-        <BoardSetting data-key="routines.when.quota" :label="t('board.settings.routines.quota')" :value="r.quota || '—'" source="file" :line="line(i, '.when')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
-        <BoardSetting data-key="routines.when.places" :label="t('board.settings.routines.places')" :value="r.places ? String(r.places) : '—'" source="file" :line="line(i, '.when')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.every" :label="t('board.settings.routines.every')" :value="boardEveryText(r.every, tongue)" source="file" :line="line(i, '.every')" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.type" :label="t('board.settings.routines.type')" :value="r.type || t('board.settings.routines.firstType')" source="file" :line="line(i, '.type')" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.title" :label="t('board.settings.routines.title')" :value="r.title" source="file" :line="line(i, '.title')" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.brief" :label="t('board.settings.routines.brief')" :value="r.brief || t('board.settings.identity.none')" source="file" :line="line(i, '.brief')" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.when.quota" :label="t('board.settings.routines.quota')" :value="r.quota || '—'" source="file" :line="line(i, '.when.quota')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.when.places" :label="t('board.settings.routines.places')" :value="r.places ? String(r.places) : '—'" source="file" :line="line(i, '.when.places')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
         <BoardSetting
           v-if="stateOf(r.id)" data-test="board-routine-switch" :label="t('board.settings.routines.switch')" :value="stateOf(r.id)!.on ? t('board.settings.routines.on') : t('board.settings.routines.off')"
           source="machine" :to="boardPath(board.id)" :action="t('board.settings.routines.setOnBoard')"

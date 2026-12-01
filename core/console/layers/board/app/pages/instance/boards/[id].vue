@@ -47,7 +47,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
-        <BaseCopyId :id="data.board.id" shown @copy="copy" />
+        <BaseCopyId :id="data.board.id" @copy="copy" />
         <span>{{ data.board.problem ? t('board.unreadableShort') : t('board.config.states', { n: data.board.states.length }, data.board.states.length) }}</span>
         <span v-if="file && file.status !== 'same'" data-test="board-file-status">{{ t('board.config.file', { status: file.status === 'invalid' ? t('board.config.fileInvalid') : file.status === 'changed' ? t('board.config.fileChanged') : t('board.config.fileMissing') }) }}</span>
       </BaseMeta>

@@ -9,7 +9,7 @@ const type = (id: string, more = {}) => ({ id, label: id.toUpperCase(), birth: "
 const FEATURE = type("feature", {
   label: "Fonctionnalité", handler: { function: "handler", agent: "ravel", agent_name: "Ravel" },
   artifacts: [artifact("spec", { label: "Spécification", group: "Cadrage" }), artifact("demo", { label: "Démo", form: "server", recipe: "console" }), artifact("shots", { label: "Captures", form: "captures", axes: { device: ["desktop", "phone"] } }), artifact("note", { label: "Note", optional: true, interactive: "optional" })],
-  decisions: [{ id: "go", label: "Livrer ?", on: ["landing"], options: [{ id: "yes", label: "Livrer", green: true, note: false }, { id: "no", label: "Reprendre", green: false, note: false }] }],
+  decisions: [{ id: "go", label: "Livrer ?", on: ["spec"], options: [{ id: "yes", label: "Livrer", green: true, note: false }, { id: "no", label: "Reprendre", green: false, note: false }] }],
   journal: [{ id: "question", label: "Question au Directeur", by: "session", answers: "" }],
 });
 const BUG = type("bug", { states: ["idea"] });
@@ -51,7 +51,7 @@ test("its decisions say where they are taken and their options; its journal kind
   const r = row(find, "feature");
   assert.match(text(r.querySelector("[data-key='types.decisions.label']")!), /Livrer \?/);
   assert.equal(text(r.querySelector("[data-key='types.decisions.id']")!), "go");
-  assert.match(text(r.querySelector("[data-key='types.decisions.on']")!), /landing/);
+  assert.match(text(r.querySelector("[data-key='types.decisions.on']")!), /sur Spécification/i);
   assert.match(text(r.querySelector("[data-key='types.decisions.options']")!), /Livrer.*Reprendre/);
   assert.match(text(r.querySelector("[data-key='types.journal.label']")!), /Question au Directeur/);
   assert.equal(text(r.querySelector("[data-key='types.journal.id']")!), "question");

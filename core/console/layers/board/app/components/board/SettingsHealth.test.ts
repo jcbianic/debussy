@@ -55,6 +55,13 @@ test("an unreadable definition says there is no link into the file, and why", as
   assert.match(find("[data-test=board-health-nolink]")!.textContent!, /aucun lien vers le fichier : sa définition ne se lit pas/i);
 });
 
+test("the reason an active definition does not read stays said when the file is missing, changed or invalid", async () => {
+  for (const status of ["missing", "changed", "invalid"] as const) {
+    const { find } = await mount(SettingsHealth, props({ health: health({ tone: "bad", status, problem: "states[1].from : inconnu" }) }));
+    assert.match(find("[data-test=board-health]")!.textContent!, /states\[1\]\.from : inconnu/);
+  }
+});
+
 test("a check refused on a definition that reads says its reason, and that there is no link into the file", async () => {
   const { find } = await mount(SettingsHealth, props({ health: health({ tone: "warn", refused: "agent : « zz » n'est plus déclaré" }) }));
   const text = find("[data-test=board-health-nolink]")!.textContent!;
