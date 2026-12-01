@@ -54,3 +54,15 @@ def test_the_refusals_of_arming_have_their_codes(client, world):
     assert client.post(f"/plan/intakes/{n}/arm").status_code == 201
     again = client.post(f"/plan/intakes/{n}/arm")
     assert (again.status_code, again.json()["code"]) == (409, "ARMED")
+
+
+def test_a_blocked_intake_is_409_blocked_on_arm_and_on_arming_and_a_cycle_is_409(client, world):
+    a, b = ready(client, world, "A"), ready(client, world, "B")
+    block = {"kind": "blocked", "by": [f"intake:{b}"]}
+    assert client.post("/plan/changes", json={"key": f"intake:{a}", "change": block}).status_code == 200
+    for got in (client.post(f"/plan/intakes/{a}/arm"), client.get(f"/plan/intakes/{a}/arming")):
+        assert (got.status_code, got.json()["code"]) == (409, "BLOCKED")
+    loop = client.post("/plan/changes", json={"key": f"intake:{b}", "change": {"kind": "blocked", "by": [f"intake:{a}"]}})
+    assert (loop.status_code, loop.json()["code"]) == (409, "CYCLE")
+    seen = next(t["intake"] for c in client.get("/plan").json()["columns"] for t in c["tiles"] if t["intake"]["key"] == f"intake:{a}")
+    assert (seen["blocked"], [x["key"] for x in seen["blockers"]]) == (True, [f"intake:{b}"])
