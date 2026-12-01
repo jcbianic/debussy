@@ -135,6 +135,7 @@
       "hotShare": "Share of the weight of all the files in the window",
       "hotWeight": "cards × lines",
       "median": "debussy test (median 7 d)",
+      "card": "card {n}",
       "points": "{n} pt",
       "series": {
         "linesSource": "Source lines",
@@ -145,18 +146,7 @@
         "debtsLists": "Debts: list entries",
         "debtsEscapes": "Debts: escapes",
         "concentration": "Source: share of the top 5% of files"
-      },
-      "insufficient": "insufficient history ({n}/{need})",
-      "range": "usual range {range} (n {n})",
-      "point": "#{card} · {value}",
-      "pointUncounted": "#{card} · {value} (not counted)",
-      "notCounted": "not counted",
-      "suiteFast": "fast suite",
-      "suiteFull": "full suite",
-      "table": "{label}: value of each card",
-      "tableCard": "Card",
-      "tableValue": "Value",
-      "tableStatus": "Suite"
+      }
     },
     "usual": {
       "title": "Tracked metrics",
@@ -1254,6 +1244,20 @@
         "label": "Shape",
         "network": "Network",
         "islands": "Islands"
+      },
+      "filters": {
+        "theme": "Theme",
+        "type": "Type",
+        "parent": "Mother card",
+        "period": "Delivery period",
+        "count": "Cards shown / cards delivered",
+        "clear": "Clear"
+      },
+      "mother": {
+        "none": "No mother",
+        "delivered": "Mother delivered",
+        "open": "Mother in progress",
+        "closed": "Mother closed"
       }
     }
   }

@@ -135,6 +135,7 @@
       "hotShare": "Part du poids de tous les fichiers de la fenêtre",
       "hotWeight": "cartes × lignes",
       "median": "debussy test (médiane 7 j)",
+      "card": "carte {n}",
       "points": "{n} pt",
       "series": {
         "linesSource": "Lignes de source",
@@ -145,18 +146,7 @@
         "debtsLists": "Dettes : entrées de liste",
         "debtsEscapes": "Dettes : échappatoires",
         "concentration": "Source : part du top 5 % des fichiers"
-      },
-      "insufficient": "histoire insuffisante ({n}/{need})",
-      "range": "plage habituelle {range} (n {n})",
-      "point": "#{card} · {value}",
-      "pointUncounted": "#{card} · {value} (non comptée)",
-      "notCounted": "non comptée",
-      "suiteFast": "suite rapide",
-      "suiteFull": "suite complète",
-      "table": "{label} : valeur de chaque carte",
-      "tableCard": "Carte",
-      "tableValue": "Valeur",
-      "tableStatus": "Suite"
+      }
     },
     "usual": {
       "title": "Métriques suivies",
@@ -1254,6 +1244,20 @@
         "label": "Forme",
         "network": "Réseau",
         "islands": "Îlots"
+      },
+      "filters": {
+        "theme": "Thème",
+        "type": "Type",
+        "parent": "Carte mère",
+        "period": "Période de livraison",
+        "count": "Cartes affichées / cartes livrées",
+        "clear": "Effacer"
+      },
+      "mother": {
+        "none": "Sans mère",
+        "delivered": "Mère livrée",
+        "open": "Mère en cours",
+        "closed": "Mère close"
       }
     }
   }
