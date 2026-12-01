@@ -238,14 +238,14 @@ def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
 def test_the_tracked_figures_of_a_board_are_served_with_its_trend(client, world):
     world.define("auto", AUTO + '[targets.usual]\ncoverage = { side = "both", low = 80, high = 95 }\ndebts = { side = "high" }\n')
     assert client.get("/cards/board/auto/quality").json()["usual"] == [
-        {"name": "coverage", "side": "both", "low": 80, "high": 95, "suite": "", "range": {"low": 80, "high": 95, "n": 0}, "points": []},
+        {"name": "coverage", "side": "both", "low": 80, "high": 95, "suite": "", "range": {"low": 80, "high": 95, "n": 0, "need": 8}, "points": []},
         {
             "name": "debts",
             "side": "high",
             "low": None,
             "high": None,
             "suite": "",
-            "range": {"low": None, "high": None, "n": 0},
+            "range": {"low": None, "high": None, "n": 0, "need": 8},
             "points": [],
         },
     ]
