@@ -1,38 +1,46 @@
 """quota: the account's quota as Debussy reads it and remembers it, behind `Accounts.quota`, `probe`, `history` and `sample`. No
 token is read and no endpoint is called: Claude Code itself reports the quota in the stream of every run (`rate_limit_event`).
 
-    quotas = Quotas(claude, sessions, runtime, ledger, clock=now)
+    quotas = Quotas(meter, harness, ledger, clock=now, runs=sessions.rate_limits)
     quotas.read()            Quota: the newest reading, a run's (kept by Session) or the probe's, and how the probe last went. Cheap:
                              the ledger alone
-    quotas.probe(force)      when the reading is stale and the probe has not tried for a while (or `force`), the smallest run of
-                             Claude Code reports the quota (it spends a little of it); then `read()`
+    quotas.probe(force)      when the reading is stale and the probe has not tried for a while (or `force`), the harness's meter
+                             measures the quota (for Claude Code, its smallest run: it spends a little of it); then `read()`
     quotas.sample()          the engine's pass: the newest reading kept in the ledger, one per slot of 5 minutes (the newest of the
                              slot), those older than 31 days dropped
     quotas.history(period)   QuotaHistory: what was kept over the period (24h, 7d, 30d), a series per window
 
 A probe's reading, and how it went, is kept in the ledger (`quota_probe`): the CLI and the gateway are two processes, and both read
-it; the probe runs Claude Code in an empty folder of the runtime, with the ledger's lock released."""
+it; the measure is made with the ledger's lock released. The tables are those of one harness (`QuotaStore`); `runs` says what its runs
+saw of the quota (Claude's alone: `Sessions.rate_limits`)."""
 
 from __future__ import annotations
 
 import threading
 from collections.abc import Callable
-from pathlib import Path
 
 from debussy.account import model as d
 from debussy.account.model import Quota, QuotaHistory, QuotaSampled, QuotaWindow, Reading, Sample, probe_due, quota_of
-from debussy.account.provider import Provider
+from debussy.account.provider import Meter
 from debussy.account.store import QuotaStore
 from debussy.kernel.errors import DomainError
 from debussy.kernel.period import KEEP_S, SPAN_S, checked_period, slot
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Sessions, rate_windows_of
+from debussy.session.views import RateLimits
 
 
 class Quotas:
-    def __init__(self, claude: Provider, sessions: Sessions, runtime: Path, ledger: Ledger, *, clock: Callable[[], str]):
-        self._claude, self._sessions, self._runtime, self._clock = claude, sessions, runtime, clock
-        self._store, self._lock = QuotaStore(ledger), ledger.lock
+    def __init__(
+        self,
+        meter: Meter,
+        harness: str,
+        ledger: Ledger,
+        *,
+        clock: Callable[[], str],
+        runs: Callable[[], RateLimits | None] = lambda: None,
+    ):
+        self._meter, self._runs, self._clock = meter, runs, clock
+        self._store, self._lock = QuotaStore(ledger, harness), ledger.lock
         self._probing = threading.Lock()  # one probe at a time in this process
 
     def read(self) -> Quota:
@@ -76,20 +84,16 @@ class Quotas:
 
     def _probe(self) -> None:
         at = self._clock()
-        folder = self._runtime / "probe"  # empty: the probe reads no project's settings or memory
-        folder.mkdir(parents=True, exist_ok=True)
         try:
-            said = self._claude.probe(folder)
-            windows = [QuotaWindow(**w.model_dump()) for w in rate_windows_of(list(said.lines))]
-            problem = "" if windows else f"Claude Code n'a pas dit le quota ({said.why})"
+            measured = self._meter.measure()
+            reading, problem = Reading(seen_at=at, windows=list(measured.windows), source=measured.source).model_dump_json(), ""
         except DomainError as e:
-            windows, problem = [], e.why
-        reading = Reading(seen_at=at, windows=windows, source="probe").model_dump_json() if windows else None
+            reading, problem = None, e.why
         with self._lock, self._store.transaction():
             self._store.keep_probe(reading, at, problem)
 
     def _run_reading(self) -> Reading | None:
-        seen = self._sessions.rate_limits()
+        seen = self._runs()
         if seen is None:
             return None
         windows = [QuotaWindow(**w.model_dump()) for w in seen.windows]

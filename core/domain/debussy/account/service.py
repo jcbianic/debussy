@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import tempfile
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.account.model import (
@@ -64,13 +64,14 @@ LIVE = ("starting", "running")  # the statuses of a session with a live run
 
 
 class Accounts:
-    def __init__(self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Quotas, *, clock: Callable[[], str]):
+    def __init__(self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Mapping[str, Quotas], *, clock: Callable[[], str]):
         """`providers`: one per harness that has an account, each saying whose it is (`about`). The first is the instance's main account:
-        the one of a verb that names no harness, the one the instance expects and whose quota `quotas` reads."""
+        the one of a verb that names no harness, the one the instance expects. `quotas`: those of the harnesses whose provider is a `Meter`."""
         self._store, self._lock = AccountStore(ledger), ledger.lock
         self._providers = {p.about.harness: p for p in providers}
-        self._sessions, self._quotas, self._clock = sessions, quotas, clock
+        self._sessions, self._by_harness, self._clock = sessions, quotas, clock
         self._main = providers[0].about.harness
+        self._quotas = quotas[self._main]  # the main one's: what the expected account, the pace and the barriers are about
         self._names = {h.harness: h.name for h in sessions.harnesses()}  # what a person calls each harness's CLI: Session's word
         self._logins = threading.Lock()  # one login under way per harness, handed its secret once
         self._pending: dict[str, tuple[Prompt, Login]] = {}
@@ -171,9 +172,12 @@ class Accounts:
             raise not_found(provider.about.code, f"la déconnexion de {self._name(harness)} a échoué : {said.last}")
         return self.show(harness)
 
-    def quota(self) -> Quota:
+    def quota(self, harness: str = "") -> Quota:
         """The quota and the expected account against the one last seen, from the ledger alone: the console reads it again and again."""
-        q = self._quotas.read()
+        harness, quotas = self._metered(harness)
+        q = quotas.read()
+        if harness != self._main:
+            return q
         with self._lock:
             expected = self._store.expected()
             pacing = self._store.pacing()
@@ -199,8 +203,11 @@ class Accounts:
         levels: tuple[str, ...] = LEVELS
         return levels.index(self.quota().level) <= levels.index(worst)
 
-    def probe(self, force: bool = False) -> Quota:
-        self._quotas.probe(force)
+    def probe(self, force: bool = False, harness: str = "") -> Quota:
+        harness, quotas = self._metered(harness)
+        quotas.probe(force)
+        if harness != self._main:
+            return self.quota(harness)
         expected = self._looked()
         return self.quota().model_copy(update={"expected": expected})
 
@@ -226,6 +233,14 @@ class Accounts:
             return harness, self._providers[harness]
         except KeyError:
             raise invalid("HARNESS", f"{harness!r} n'a pas de compte : {'|'.join(self._providers)}") from None
+
+    def _metered(self, harness: str) -> tuple[str, Quotas]:
+        """The harness a verb names ("": the main one) and its quota's reader: a harness with none has no quota to read."""
+        harness = harness or self._main
+        try:
+            return harness, self._by_harness[harness]
+        except KeyError:
+            raise invalid("HARNESS", f"{harness!r} n'a pas de quota : {'|'.join(self._by_harness)}") from None
 
     def _name(self, harness: str) -> str:
         """What a person calls the harness's CLI, as Session says it."""

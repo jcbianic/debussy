@@ -156,7 +156,7 @@ class Reading(View):
 
     seen_at: str
     windows: list[QuotaWindow]
-    source: Literal["run", "probe"]
+    source: Literal["run", "probe", "provider"]
     session_name: str = ""
 
 

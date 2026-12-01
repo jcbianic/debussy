@@ -49,10 +49,10 @@ from debussy.account.model import (
     QuotaHistory,
     QuotaSampled,
 )
-from debussy.account.provider import Provider
+from debussy.account.provider import Meter, Provider
 from debussy.account.quota import Quotas
 from debussy.account.service import Accounts
-from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
 from debussy.account.vibe import Vibe
 from debussy.kernel.clock import now
 from debussy.kernel.settings import Settings
@@ -64,10 +64,16 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     """The account of the `claude` the environment names, the one the sessions run; `sessions` says whether one runs (no logout then)
     and what their runs saw of the quota; the probe keeps its reading, and the pass the quota's history, in the ledger; the probe runs
     in the runtime's `probe/` folder."""
-    claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir))
+    claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir), settings.runtime)
     vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir)
     providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
-    return Accounts(ledger, providers, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
+    # a quota for each provider that is a `Meter`; what the runs saw of it is Claude's alone
+    quotas = {
+        p.about.harness: Quotas(p, p.about.harness, ledger, clock=clock, runs=sessions.rate_limits if p is claude else lambda: None)
+        for p in providers
+        if isinstance(p, Meter)
+    }
+    return Accounts(ledger, providers, sessions, quotas, clock=clock)
 
 
 __all__ = [
@@ -75,6 +81,7 @@ __all__ = [
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
+    "SCHEMA_V5",
     "Account",
     "AccountCheck",
     "Accounts",
