@@ -1294,10 +1294,33 @@ class WaitingCards(View):
     paused: bool = False
 
 
+class TypePoint(View):
+    """One card of a type's history: the `card`, its `value` (dollars for a cost, seconds for a lead) and its `side` against the figure's
+    range, `above` or `below` it ("": the figure has no range). A value that meets a target exactly is `below`."""
+
+    card: int
+    value: float
+    side: Literal["above", "below", ""] = ""
+
+
+class TypeFigure(View):
+    """A type's cost or lead over its history, the last 30 cards that ended (the lead: those that succeeded): the `median` of their
+    `points`, oldest first, None without any, and the range Cycle reads them against. `kind` `target` is a fixed target (`high`, no
+    `low`, `n` 0); "" is a figure the board does not follow (no bounds, no side)."""
+
+    median: float | None = None
+    low: float | None = None
+    high: float | None = None
+    n: int = 0
+    kind: Literal["usual", "target", ""] = ""
+    points: list[TypePoint] = []
+
+
 class TypeStats(View):
-    """A card type that has a cost or a lead target (ADR 0078), its medians beside them: `cards` that ended within 30 days, the median
-    cost of those (`cost_median_usd`) and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the
-    `cost_target_usd` and `lead_target_s` its board sets (None: none)."""
+    """A card type of a board, its figures: `cost` and `lead` (the history of its last 30 cards that ended, with the range each is read
+    against). The older fields read the same history: `cards` that ended among the last 30, the median cost of those (`cost_median_usd`)
+    and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the `cost_target_usd` and
+    `lead_target_s` its board sets (None: none)."""
 
     type: str
     label: str
@@ -1306,6 +1329,8 @@ class TypeStats(View):
     cost_target_usd: float | None = None
     lead_median_s: int | None = None
     lead_target_s: int | None = None
+    cost: TypeFigure = TypeFigure()
+    lead: TypeFigure = TypeFigure()
 
 
 class StateStays(View):
@@ -1379,7 +1404,7 @@ class BoardStats(View):
     `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
     `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
     share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
-    nothing to draw it from. `by_type`: its types that have a target, each with its medians (empty: the board sets none)."""
+    nothing to draw it from. `by_type`: every type, in the board's order, each with its figures."""
 
     board: str
     cost_24h_usd: float

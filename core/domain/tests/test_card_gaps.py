@@ -182,7 +182,6 @@ def test_the_board_s_stats_give_each_type_its_medians_beside_its_targets(world):
     born(world, at(13), cost=40.0)  # under way: in no median
     world.at = at(14)
     by = world.cards.stats("gaps").by_type
-    assert len(by) == 1  # `plain` has no target
     row = by[0]
     assert (row.type, row.label, row.cards) == ("work", "Travail", 3)
     assert (row.cost_median_usd, row.cost_target_usd) == (5.0, 2.0)  # successes and failures
@@ -198,20 +197,99 @@ def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(worl
     assert (row.cost_median_usd, row.lead_median_s, row.lead_target_s) == (3.0, None, 3600)
 
 
-def test_the_medians_look_at_the_last_30_days_only(world):
+def finish(w, n, when, to="done"):
+    w.at = when
+    w.cards.set(str(n), Change.to_state(to))
+
+
+def figures(w, type="work"):
+    return next(r for r in w.cards.stats("gaps").by_type if r.type == type)
+
+
+def test_every_type_is_listed_in_the_board_s_order_a_type_without_a_finished_card_draws_nothing(world):
+    world.define("gaps", BOARD + TARGETS)
+    born(world, at(10), type="plain")  # under way
+    world.at = at(12)
+    by = world.cards.stats("gaps").by_type
+    assert [r.type for r in by] == ["work", "plain"]  # `plain` has no target
+    for r in by:
+        assert r.cards == 0
+        assert (r.cost.median, r.cost.points, r.lead.median, r.lead.points) == (None, [], None, [])
+
+
+def test_the_cost_history_counts_successes_and_failures_the_lead_history_successes_alone(world):
+    world.define("gaps", BOARD + TARGETS)
+    ids = [born(world, at(10 + i), cost=c) for i, c in enumerate((1.0, 5.0, 9.0))]
+    for n, to in zip(ids, ("done", "dropped", "done")):
+        finish(world, n, at(10 + ids.index(n), 30), to)
+    born(world, at(13), cost=40.0)  # under way: in neither history
+    world.at = at(14)
+    row = figures(world)
+    assert [(p.card, p.value) for p in row.cost.points] == [(ids[0], 1.0), (ids[1], 5.0), (ids[2], 9.0)]
+    assert [(p.card, p.value) for p in row.lead.points] == [(ids[0], 1800), (ids[2], 1800)]
+
+
+def test_the_history_keeps_the_last_30_finished_cards_oldest_first(world):
+    world.define("gaps", BOARD + TARGETS)
+    ids = []
+    for i in range(31):
+        ids.append(born(world, at(10), cost=float(i + 1)))
+        finish(world, ids[-1], at(11, i))
+    world.at = at(13)
+    row = figures(world)
+    assert [p.card for p in row.cost.points] == ids[1:]  # the oldest, ended first, is out
+    assert [p.value for p in row.cost.points] == [float(i) for i in range(2, 32)]
+    assert len(row.lead.points) == 30
+
+
+def test_a_card_finished_40_days_ago_counts_if_it_is_among_the_last_30(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=3.0)
-    world.at = at(11)
-    world.cards.set(str(n), Change.to_state("done"))
+    finish(world, n, at(11))
     world.at = "2026-12-30T12:00:00Z"
-    row = world.cards.stats("gaps").by_type[0]
-    assert (row.cards, row.cost_median_usd, row.lead_median_s) == (0, None, None)
+    row = figures(world)
+    assert (row.cards, row.cost.median, row.lead.median) == (1, 3.0, 3600)
+    assert (row.cost_median_usd, row.lead_median_s) == (3.0, 3600)  # the older fields read the same history
+    assert [p.card for p in row.cost.points] == [n]
 
 
-def test_a_board_without_targets_has_no_type_in_its_stats(world):
+def test_the_median_is_the_mean_of_the_middle_two_of_an_even_count_and_the_middle_of_an_odd_one(world):
+    world.define("gaps", BOARD + TARGETS)
+    for hour, cost in ((10, 1.0), (11, 5.0)):
+        finish(world, born(world, at(hour), cost=cost), at(hour, 30))
+    world.at = at(13)
+    assert figures(world).cost.median == 3.0
+    finish(world, born(world, at(12), cost=9.0), at(12, 30))
+    world.at = at(14)
+    assert figures(world).cost.median == 5.0
+
+
+def test_a_fixed_target_is_the_range_and_each_point_has_its_side(world):
+    world.define("gaps", BOARD + TARGETS)
+    for hour, cost, minutes in ((10, 1.0, 20), (11, 2.0, 60), (12, 5.0, 120)):  # below, exactly met, above
+        finish(world, born(world, at(hour), cost=cost), at(hour + minutes // 60, minutes % 60))
+    world.at = at(20)
+    row = figures(world)
+    assert (row.cost.kind, row.cost.low, row.cost.high, row.cost.n) == ("target", None, 2.0, 0)
+    assert [p.side for p in row.cost.points] == ["below", "below", "above"]  # met exactly is met
+    assert (row.lead.kind, row.lead.low, row.lead.high, row.lead.n) == ("target", None, 3600, 0)
+    assert [p.side for p in row.lead.points] == ["below", "below", "above"]
+
+
+def test_a_figure_without_a_target_has_no_range_and_no_side(world):
     world.define("gaps", BOARD)
-    born(world, at(10))
-    assert world.cards.stats("gaps").by_type == []
+    finish(world, born(world, at(10), cost=3.0), at(11))
+    world.at = at(12)
+    row = figures(world)
+    for fig in (row.cost, row.lead):
+        assert (fig.kind, fig.low, fig.high, fig.n) == ("", None, None, 0)
+        assert [p.side for p in fig.points] == [""]
+    assert row.cost.median == 3.0
+
+
+def test_a_board_without_targets_lists_its_types_all_the_same(world):
+    world.define("gaps", BOARD)
+    assert [r.type for r in world.cards.stats("gaps").by_type] == ["work", "plain"]
 
 
 def test_a_usual_range_changes_no_gap_and_leaves_the_pass_silent(world):

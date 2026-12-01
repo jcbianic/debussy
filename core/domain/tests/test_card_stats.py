@@ -8,6 +8,7 @@ import pytest
 
 from debussy.board import SetCapacity, SetPause
 from debussy.card import BoardLines, BoardStats, Change, NewCard, Write
+from debussy.card.stats import Seen, history
 from debussy.kernel.caller import Caller
 from debussy.kernel.views import View
 from debussy.session import LaunchTerms, SetCeilings, Start, Tell
@@ -271,3 +272,21 @@ def test_a_board_whose_definition_no_longer_reads_says_why_and_counts_nothing(wo
     world.outdate("lines", LINES + '[[decisions]]\nid = "go"\n')
     line = lines(world)["lines"]
     assert line.problem and (line.awaiting, line.running, line.queued, line.failed, line.delivered_7d) == (0, 0, 0, 0, 0)
+
+
+def test_history_is_the_last_30_finished_cards_of_the_type_oldest_first():
+    def seen(card, outcome, ended, type="work", cost=1.0):
+        return Seen(outcome, "2026-11-01T00:00:00Z", ended, cost, type, card)
+
+    cards = [
+        seen(3, "success", "2026-11-03T00:00:00Z", cost=3.0),
+        seen(1, "failure", "2026-11-01T12:00:00Z", cost=1.0),
+        seen(2, "", "2026-11-02T00:00:00Z"),  # under way
+        seen(4, "success", "2026-11-04T00:00:00Z", type="other"),
+    ]
+    got = history(cards, "work")
+    assert [(p.card, p.value) for p in got.cost] == [(1, 1.0), (3, 3.0)]  # a failure counts for the cost
+    assert [(p.card, p.value) for p in got.lead] == [(3, 172_800)]  # successes alone, seconds from birth to the end
+    many = [seen(i, "success", f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z") for i in range(40)]
+    assert [p.card for p in history(many, "work").cost] == list(range(10, 40))
+    assert history([], "work").cost == () and history([], "work").lead == ()

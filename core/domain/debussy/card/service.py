@@ -216,6 +216,8 @@ from debussy.card.views import (
     SubCardView,
     Timeline,
     TurnsView,
+    TypeFigure,
+    TypePoint,
     TypeStats,
     WaitingCard,
     WaitingCards,
@@ -237,6 +239,7 @@ from debussy.cycle import (
     Facts,
     Gap,
     Sort,
+    Targets,
     WaitingView,
 )
 from debussy.git import Gh, Issue, Pull, Ref, is_pull
@@ -3137,30 +3140,31 @@ class Cards:
             own[c.id] = sum(cost for _, cost in mine.values())
             kept.append((c, outcome))
         costs = self._costs([c for c, _ in kept], own)
-        seen = [st.Seen(outcome, c.created_at, c.state_at, costs[c.id], c.type) for c, outcome in kept]
+        seen = [st.Seen(outcome, c.created_at, c.state_at, costs[c.id], c.type, c.id) for c, outcome in kept]
         at = self._clock()
-        return BoardStats.of(board, st.tally(seen, runs, at), self._by_type(cycles, seen, at))
+        return BoardStats.of(board, st.tally(seen, runs, at), self._by_type(cycles, seen))
 
     @staticmethod
-    def _by_type(cycles: Cycles, seen: Sequence[st.Seen], at: str) -> builtins.list[TypeStats]:
-        """The types of a board that have a cost or a lead target (ADR 0078), each with its medians beside them; none without targets."""
+    def _by_type(cycles: Cycles, seen: Sequence[st.Seen]) -> builtins.list[TypeStats]:
+        """Every type of a board, in its order (ADR 0078), each with its history, its medians and the target it is read against."""
         targets = cycles.cards.targets
-        cost, lead, found = dict(targets.cost), dict(targets.lead), st.by_type(seen, at)
+        cost, lead = dict(targets.cost), dict(targets.lead)
         rows = []
         for t in cycles.cards.types:
-            if t.id in cost or t.id in lead:
-                f = found.get(t.id, st.Figures(0, None, None))
-                rows.append(
-                    TypeStats(
-                        type=t.id,
-                        label=t.label,
-                        cards=f.cards,
-                        cost_median_usd=f.cost_median,
-                        cost_target_usd=cost.get(t.id),
-                        lead_median_s=f.lead_median,
-                        lead_target_s=lead.get(t.id),
-                    )
+            h = st.history(seen, t.id)
+            rows.append(
+                TypeStats(
+                    type=t.id,
+                    label=t.label,
+                    cards=h.cards,
+                    cost_median_usd=_rounded(h.cost_median, 6),
+                    cost_target_usd=cost.get(t.id),
+                    lead_median_s=_rounded(h.lead_median, 0),
+                    lead_target_s=lead.get(t.id),
+                    cost=_figure(targets, t.id, h.cost, "cost", cost.get(t.id)),
+                    lead=_figure(targets, t.id, h.lead, "lead", lead.get(t.id)),
                 )
+            )
         return rows
 
     def waiting(self, board: str) -> WaitingCards:
@@ -4026,6 +4030,24 @@ class Cards:
         if c is None:
             raise not_found("UNKNOWN", f"pas de carte {key!r}")
         return c
+
+
+def _rounded(x: float | None, digits: int) -> float | None:
+    return None if x is None else round(x, digits) if digits else round(x)
+
+
+def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: str, target: float | None) -> TypeFigure:
+    """A type's cost or lead: the median of its history's `points` and, when the board fixes a `target`, that as the range, each point's
+    side read on the gap Cycle draws (a target met exactly is met). No target: no bounds and no side."""
+    median = _rounded(st.median(points), 6)
+    if target is None:
+        return TypeFigure(median=median, points=[TypePoint(card=p.card, value=p.value) for p in points])
+    sides = []
+    for p in points:
+        read = {"cost": p.value} if measure == "cost" else {"lead_s": p.value}
+        (gap,) = targets.gaps(type, "", **{"cost": None, "lead_s": None, "stay_s": None, **read})
+        sides.append(TypePoint(card=p.card, value=p.value, side="above" if gap.over else "below"))
+    return TypeFigure(median=median, high=target, n=0, kind="target", points=sides)
 
 
 def _last_measured(journal: Sequence[Entry]) -> Entry | None:

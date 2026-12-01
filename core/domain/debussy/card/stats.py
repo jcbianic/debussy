@@ -26,6 +26,7 @@ class Seen:
     ended: str
     cost: float
     type: str = ""
+    card: int = 0
 
 
 @dataclass(frozen=True)
@@ -63,26 +64,52 @@ def tally(cards: Sequence[Seen], runs: Sequence[tuple[str, float]], now: str) ->
     )
 
 
+HISTORY = 30  # the cards a type's history keeps
+
+
 @dataclass(frozen=True)
-class Figures:
-    """What the cards of one type ended within 30 days: how many, the median cost (successes and failures) and the median seconds
-    from birth to success (None: no success)."""
+class Point:
+    """One card of a type's history: its id and its figure (dollars for a cost, seconds for a lead)."""
 
-    cards: int
-    cost_median: float | None
-    lead_median: int | None
+    card: int
+    value: float
 
 
-def by_type(cards: Sequence[Seen], now: str) -> dict[str, Figures]:
-    """The figures of each type of `cards` that has a card ended within 30 days of `now`; the lead is read as `tally`'s delivery."""
-    recent = [c for c in cards if c.outcome and seconds(c.ended, now) <= MONTH]
-    out: dict[str, Figures] = {}
-    for t in dict.fromkeys(c.type for c in recent):
-        mine = [c for c in recent if c.type == t]
-        cost = _median([c.cost for c in mine])
-        lead = _median([round(seconds(c.born, c.ended)) for c in mine if c.outcome == "success"])
-        out[t] = Figures(len(mine), None if cost is None else round(cost, 6), None if lead is None else round(lead))
-    return out
+@dataclass(frozen=True)
+class History:
+    """What the last 30 cards of one type that ended read, oldest first: `cost` of each (successes and failures), `lead` of those that
+    succeeded (seconds from birth to success). Their medians are None where nothing draws them."""
+
+    cost: tuple[Point, ...] = ()
+    lead: tuple[Point, ...] = ()
+
+    @property
+    def cards(self) -> int:
+        return len(self.cost)
+
+    @property
+    def cost_median(self) -> float | None:
+        return median(self.cost)
+
+    @property
+    def lead_median(self) -> float | None:
+        return median(self.lead)
+
+
+def history(cards: Sequence[Seen], type: str) -> History:
+    """The history of `type` in `cards`, the one definition of it: the 30 last cards that ended for the cost, the 30 last that
+    succeeded for the lead, however long ago (a card under way, or of another type, is in none), oldest first."""
+    done = sorted((c for c in cards if c.type == type and c.outcome), key=lambda c: (c.ended, c.card))
+    wins = [c for c in done if c.outcome == "success"]
+    return History(
+        cost=tuple(Point(c.card, c.cost) for c in done[-HISTORY:]),
+        lead=tuple(Point(c.card, round(seconds(c.born, c.ended))) for c in wins[-HISTORY:]),
+    )
+
+
+def median(points: Sequence[Point]) -> float | None:
+    """The median value of `points`, None without any."""
+    return _median([p.value for p in points])
 
 
 def _costs(runs: Sequence[tuple[str, float]], now: str) -> tuple[float, float]:
