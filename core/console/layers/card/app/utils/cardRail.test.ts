@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel } from "./cardRail.ts";
-import type { CardDetail, CardGroup } from "./cards.ts";
+import type { CardGroup } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 

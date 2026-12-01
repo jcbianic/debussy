@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFigureTargets } from "./cardFigures.ts";
+import { cardFigureSignal, cardFigureTargets } from "./cardFigures.ts";
 import type { CardDetail } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
@@ -27,7 +27,6 @@ test("the console takes the brick's word: a value above its target that the bric
   assert.equal(r!.state, "in");
 });
 
-import { cardFigureSignal } from "./cardFigures.ts";
 const sig = (s: Partial<CardDetail["signal"]> = {}): CardDetail["signal"] => ({ out: 0, of: 0, unranged: 0, n: 0, need: 8, ...s });
 
 test("the signal tells the brick's count and the figures it was counted among, and nothing else", () => {

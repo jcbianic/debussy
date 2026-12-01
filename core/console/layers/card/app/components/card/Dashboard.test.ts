@@ -712,6 +712,6 @@ test("the metrics' tab opens on the same signal as the rail, and shows every rea
   const row = (metric: string, out: boolean) => ({ metric, card: null, repo: null, files: [], head: 5, reads: "value", why: "", usual: null, out, delta: out ? 2 : 0, side: "high", source: "usual" });
   const measure = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 1, based: true, report: "none", rows: [row("lines", true), row("coverage", false)] };
   const { find, findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, signal: { out: 1, of: 2, unranged: 0, n: 0, need: 8 } }) }));
-  assert.equal(find("[data-test=card-panel] [data-test=range-head]")!.textContent!.trim(), "1 hors plage");
+  assert.match(find("[data-test=card-panel] [data-test=figures-signal]")!.textContent!.replace(/\s+/g, " "), /1 hors plage, sur 2 chiffres de la carte/);
   assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
 });

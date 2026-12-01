@@ -195,8 +195,6 @@ test("no demand from the rail for a card off a board, an archived one, or a type
   assert.equal(find("[data-test=card-demand-submit]"), null);
 });
 
-const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, ...g });
-
 const metrics = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"].map((metric) => ({ metric, card: null, repo: null, files: [], head: 3, reads: "value", why: "", usual: { low: 1, high: 28, n: 9 }, out: false, delta: 0, side: "high", source: "usual" })) };
 const outOf = (...which: string[]) => ({ ...metrics, rows: metrics.rows.map((r) => (which.includes(r.metric) ? { ...r, head: 40, out: true, delta: 12 } : r)) });
 const gapOf = (g: object) => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, ...g });
