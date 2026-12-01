@@ -1,10 +1,16 @@
 // Mounts a presenter in the test DOM: its props in; what it draws, and the events it emits, out. Its props stay reactive (`set`).
+// What a test leaves mounted is unmounted once it ends: every file's tests run in one process (`pnpm test`), where a presenter left
+// mounted would be drawn again at each change of language (`inLanguage`) by every test after it, some thousands of them by the end.
+import { afterEach } from "node:test";
 import { createApp, h, nextTick, reactive, ref, type Component, type InjectionKey } from "vue";
 import { assertNoMissingKey, forgetMissingKeys, i18n } from "./i18n.ts";
 
 // `useStickyScroll` is a Nuxt auto-import: here a global. The files of a process share their globals and several delete theirs after each test, so
 // a mount installs a still stand-in when none is there; a test that counts `follow` installs its own.
 const stillScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
+
+const mounted = new Set<() => void>();   // the unmount of each presenter still mounted
+afterEach(() => { for (const unmount of [...mounted]) unmount(); });
 
 export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, () => unknown>, provided: [InjectionKey<never> | symbol, unknown][] = []) {
   (globalThis as Record<string, unknown>).useStickyScroll ??= stillScroll;
@@ -19,13 +25,15 @@ export async function mount(component: Component, props: Record<string, unknown>
   app.use(i18n);   // $t, useI18n and <i18n-t>, in French
   for (const [key, value] of provided) app.provide(key as symbol, value);
   app.mount(el);
+  const unmount = () => { if (mounted.delete(unmount)) { app.unmount(); el.remove(); } };
+  mounted.add(unmount);
   await nextTick();
   assertNoMissingKey();
   // Vue drops an event fired in the same millisecond its listener was attached (a stamp guard): a test that presses a key at once would lose it now and then.
   await new Promise((r) => setTimeout(r, 2));
   return {
     emitted,
-    unmount: () => { app.unmount(); el.remove(); },
+    unmount,
     find: (selector: string) => el.querySelector(selector),
     findAll: (selector: string) => [...el.querySelectorAll(selector)],
     set: async (more: Record<string, unknown>) => { Object.assign(state, more); await nextTick(); },
