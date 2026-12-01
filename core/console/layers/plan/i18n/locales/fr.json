@@ -146,21 +146,17 @@
       "progress": "{done}/{total} finies",
       "working": "{n} en cours",
       "failed": "{n} échouées",
-      "toArm": "{n} à armer",
       "empty": "Aucune entrée",
       "destination": "Destination",
-      "open": "Ouvrir la feature",
       "intakes": "Entrées",
       "none": "Aucune entrée rattachée.",
       "missing": "Cette feature n'existe pas.",
       "back": "Feuille de route",
-      "moved": "« {title} » placée : {horizon}",
       "field": "Feature",
       "noFeature": "Sans feature",
       "new": "Nouvelle feature…",
       "newTitle": "Titre",
-      "newDestination": "Destination : ce qui est vrai quand elle est finie",
-      "attached": "Rattachée à {feature}"
+      "newDestination": "Destination : ce qui est vrai quand elle est finie"
     }
   }
 }

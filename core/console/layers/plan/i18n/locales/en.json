@@ -146,21 +146,17 @@
       "progress": "{done}/{total} finished",
       "working": "{n} in progress",
       "failed": "{n} failed",
-      "toArm": "{n} to arm",
       "empty": "No intake",
       "destination": "Destination",
-      "open": "Open the feature",
       "intakes": "Intakes",
       "none": "No intake attached.",
       "missing": "This feature does not exist.",
       "back": "Road",
-      "moved": "“{title}” placed: {horizon}",
       "field": "Feature",
       "noFeature": "No feature",
       "new": "New feature…",
       "newTitle": "Title",
-      "newDestination": "Destination: what is true once it is finished",
-      "attached": "Attached to {feature}"
+      "newDestination": "Destination: what is true once it is finished"
     }
   }
 }
