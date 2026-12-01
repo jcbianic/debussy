@@ -68,6 +68,22 @@ request) passe par le chantier. Elle garde de Git ses mots, ce que le chantier l
 tient, comme ses fichiers de média. L'archiver ne le touche pas : un archivage se défait. Ce que git garde d'un worktree dont le dossier
 a disparu, git le marque lui-même comme à élaguer : le core ne lui demande rien.
 
+## Amendement (carte 296) : l'établi
+
+Le chantier tient un dossier de plus par carte : **l'établi** (*bench* dans le code), où l'agent prépare les fichiers qu'il dépose.
+
+- **Où.** `<instance>/.cards/<n>/` (`Settings.benches` ; sans instance, `<runtime>/.cards`, la règle de `claude_dir` et de `vibe_dir`). Le
+  dossier `.cards/` porte son propre `.gitignore` (`*`, écrit s'il manque, jamais réécrit) : il s'ignore lui-même et `git status` ne le voit
+  jamais. Pas une ligne dans le `.gitignore` de la racine : le scaffold ne l'écrit qu'à `init`, les instances existantes ne la recevraient pas.
+- **Pour toute carte réveillée**, avec ou sans dépôt : l'établi ne dépend ni de la racine du chantier ni d'un dépôt.
+- **Un pointeur, jamais un cwd.** Le brief le donne comme une donnée (`bench_brief`), sans commande. Le cwd de la carte ne change pas.
+  Tension avec l'ADR 0075 : le chemin de l'instance est ainsi révélé au travail, mais comme un pointeur, pas un accès ; `IN_THE_WORK` tient.
+- **Il part avec la carte** : `clear` le supprime toujours, même quand un dossier de travail est gardé (il ne contient pas de git, il n'y a
+  rien à protéger) ; le `.gitignore` reste. L'archivage ne le touche pas.
+- **Un verbe, pas `Place`.** `Worksites.bench(key) -> str` (vide : pas d'établi). `open` rend `None` sans dépôt et trois appelants de Card
+  s'y appuient ; lui faire porter l'établi aurait changé son sens. L'interface passe de 13 à 14 noms.
+- Accepté : `git add -f` passe outre le `*` ; les cartes déjà en cours n'ont pas l'établi dans leur brief.
+
 ## Les gardes
 
 - Le module dans les couches de `lint-imports`, un contrat « Chantier ne nomme aucune brique » et un qui garde ses fichiers à
