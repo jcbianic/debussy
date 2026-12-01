@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { COST_WINDOWS, agentTabs, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
+import { COST_WINDOWS, agentTabs, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
 import { sourceKinds } from "./library.ts";
@@ -54,12 +54,7 @@ test("a document's mode, size, last edit and question are said in the reader's l
   assert.equal(askLabel({ name: "overview.md" }, en), "Ask a question about overview.md");
 });
 
-test("the cost bars say their range, their runs and their sessions, each agreeing with its number, at 0, 1 and 2", () => {
-  const costs = (n: number) => ({
-    sessions: { histogram: [{ low: 1, high: 2, count: n }] }, runs: { histogram: [{ runs: n, count: 1 }] }, series: [{ day: "2026-11-09", cost_usd: 2, sessions: n }],
-  }) as unknown as Parameters<typeof costBars>[0];
-  assert.equal(costBars(costs(1), en)[0]!.label, "$1.00 to $2.00");
-  assert.equal(costBars(costs(1), fr)[0]!.label, "$1.00 à $2.00");
+test("the run bars say their runs, each agreeing with its number, at 0, 1 and 2", () => {
+  const costs = (n: number) => ({ runs: { histogram: [{ runs: n, count: 1 }] } }) as unknown as Parameters<typeof runBars>[0];
   assert.deepEqual([0, 1, 2].map((n) => runBars(costs(n), en)[0]!.label), ["0 run(s)", "1 run(s)", "2 run(s)"]);
-  assert.deepEqual([0, 1, 2].map((n) => costDays(costs(n), en)[0]!.text), ["$2.00 · 0 session(s)", "$2.00 · 1 session(s)", "$2.00 · 2 session(s)"]);
 });

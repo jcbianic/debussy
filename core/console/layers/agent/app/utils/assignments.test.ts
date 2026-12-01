@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentPlace,
-  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentVersion, lineDiff, listChange, agentTabs, costBars, costDays, costWindow, costWindowQuery,
+  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentVersion, lineDiff, listChange, agentTabs, costWindow, costWindowQuery,
   emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -79,15 +79,6 @@ test("the window of the costs is in the URL, 30 days when none; the gateway is a
   assert.deepEqual(toCostsQuery("7", today), { since: "2026-11-06" });
   assert.deepEqual(toCostsQuery("90", today), { since: "2026-08-15" });
   assert.deepEqual(toCostsQuery("all", today), { since: "" });
-});
-
-test("the bars of the costs: a range each, with its sessions, and a day each, with its dollars", () => {
-  const c = {
-    sessions: { count: 2, mean_usd: 1, median_usd: 1, p90_usd: 1, histogram: [{ low: 1, high: 2, count: 2 }] },
-    series: [{ day: "2026-11-09", sessions: 2, cost_usd: 2 }],
-  } as unknown as Parameters<typeof costBars>[0];
-  assert.deepEqual(costBars(c, FR_TONGUE), [{ key: 0, label: "$1.00 à $2.00", value: 2, text: "2" }]);
-  assert.deepEqual(costDays(c, FR_TONGUE), [{ key: "2026-11-09", label: "2026-11-09", value: 2, text: "$2.00 · 2 session(s)" }]);
 });
 
 test("a conversation's place is « instance » for the Director's own, the name the brick gives its owner for another, the owner's key when none", () => {
