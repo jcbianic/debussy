@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Capacity, Summary } from "../../utils/sessions.ts";
 import State from "./State.vue";
 
-const CAPACITY: Capacity = { running: 1, cap: 4, waiting: 0, paused: false, budget_usd: null, period: "day", spent: 0, budget_held: false, budget_recomputed: false, pace_held: "" };
+const CAPACITY: Capacity = { running: 1, cap: 4, waiting: 0, paused: false, budget_usd: null, period: "day", spent: 0, budget_held: false, budget_recomputed: false, pace_held: "", runner: "" };
 const summary = (statuses: Record<string, number>): Summary => ({ statuses, spent_day: 1.5, spent_week: 12 });
 const props = (statuses: Record<string, number>, status = "all") => ({ summary: summary(statuses), capacity: CAPACITY, status });
 
