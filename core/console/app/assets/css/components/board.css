@@ -820,3 +820,23 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-evolutions__state { padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); font-size: 11px; white-space: nowrap; }
 .board-evolutions__none { margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
 .board-evolution__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; }
+
+/* The Delivered tab (ADR 0111): a tile per theme, tinted by the skin's own tints (neutral past the eighth and for no theme), one opened across the row. */
+.delivered-islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.delivered-tile { --sk-delivered-tint: var(--sk-ink3); border: var(--sk-stroke) solid var(--sk-line); border-left: 4px solid var(--sk-delivered-tint); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
+.delivered-tile[data-tint="red"] { --sk-delivered-tint: var(--sk-tint-red); }
+.delivered-tile[data-tint="orange"] { --sk-delivered-tint: var(--sk-tint-orange); }
+.delivered-tile[data-tint="yellow"] { --sk-delivered-tint: var(--sk-tint-yellow); }
+.delivered-tile[data-tint="green"] { --sk-delivered-tint: var(--sk-tint-green); }
+.delivered-tile[data-tint="teal"] { --sk-delivered-tint: var(--sk-tint-teal); }
+.delivered-tile[data-tint="blue"] { --sk-delivered-tint: var(--sk-tint-blue); }
+.delivered-tile[data-tint="violet"] { --sk-delivered-tint: var(--sk-tint-violet); }
+.delivered-tile[data-tint="pink"] { --sk-delivered-tint: var(--sk-tint-pink); }
+.delivered-tile[data-open] { grid-column: 1 / -1; }
+.delivered-tile__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.delivered-tile__name { font-weight: 600; }
+.delivered-tile__count { color: var(--sk-ink2); font-size: 20px; }
+.delivered-tile__cards { margin: 0; padding: 0 14px 10px; list-style: none; }
+.delivered-card { display: grid; grid-template-columns: 4.5em 1fr auto; gap: 10px; padding: 6px 0; border-top: 1px solid var(--sk-line); color: var(--sk-ink); text-decoration: none; }
+.delivered-card:hover .delivered-card__title { text-decoration: underline; text-underline-offset: 3px; }
+.delivered-card__no, .delivered-card__at { color: var(--sk-ink2); font-size: 12.5px; }

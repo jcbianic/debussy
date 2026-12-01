@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardDelivered } from "../../utils/boardDelivered.ts";
+import Delivered from "./Delivered.vue";
+
+const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "" });
+const full = (): BoardDelivered => ({ board: "flux", board_name: "Flux", total: 3, themes: [{ theme: "Quota", cards: 2 }, { theme: "", cards: 1 }], cards: [card(3, ""), card(2, "Quota"), card(1, "Quota")], parents: [] });
+const empty = (): BoardDelivered => ({ board: "flux", board_name: "Flux", total: 0, themes: [], cards: [], parents: [] });
+const props = (more = {}) => ({ delivered: full(), failure: "", filtered: false, ...more });
+
+test("a board with no card delivered says so", async () => {
+  const { find } = await mount(Delivered, props({ delivered: empty() }));
+  assert.equal(find("[data-test=board-delivered-empty]")!.textContent!.trim(), "Aucune carte livrée sur ce board");
+  assert.equal(find("[data-test=board-delivered-clear]"), null);
+});
+
+test("a filter that leaves nothing says so and offers to clear it", async () => {
+  const { find, emitted } = await mount(Delivered, props({ delivered: empty(), filtered: true }));
+  assert.match(find("[data-test=board-delivered-empty]")!.textContent!, /Aucune carte livrée ne passe ce filtre/);
+  (find("[data-test=board-delivered-clear]") as HTMLElement).click();
+  assert.equal(emitted.clear!.length, 1);
+});
+
+test("the delivered is a tile per theme, in the order the brick gave, « Sans thème » last", async () => {
+  const { findAll, find } = await mount(Delivered, props());
+  assert.deepEqual(findAll("[data-test=delivered-tile-name]").map((e) => e.textContent), ["Quota", "Sans thème"]);
+  assert.equal(find("[data-test=board-delivered-empty]"), null);
+});
+
+test("what is not read yet says it reads, and a failure says why in place of the tiles", async () => {
+  const { find, set } = await mount(Delivered, props({ delivered: null }));
+  assert.ok(find("[data-test=board-delivered-reading]"));
+  await set({ failure: "introuvable" });
+  assert.equal(find("[data-test=board-delivered-failure]")!.textContent!.trim(), "introuvable");
+  assert.equal(find("[data-test=board-delivered-reading]"), null);
+});
