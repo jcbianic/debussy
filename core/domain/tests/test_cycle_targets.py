@@ -1,6 +1,6 @@
 """A board's targets (ADR 0078): what the module Cycle says of a figure against its target, pure; and `Cycles` carrying them."""
 
-from debussy.cycle import Cycle, Cycles, State, Targets, Usual
+from debussy.cycle import Cycle, Cycles, State, Targets, Usual, UsualRange
 from debussy.cycle import model as c
 
 TARGETS = Targets(cost=(("m", 8.0),), lead=(("m", 172800),), stay=(("landing", 900),))
@@ -48,3 +48,38 @@ def test_the_rules_keep_tracked_figures_with_no_target():
     targets = Targets(usual=(Usual("coverage", "low", low=80.0),))
     rules = Cycles.of(Cycle("a", (State("a", "A"),), ""), targets=targets).cards
     assert rules.targets.usual == targets.usual
+
+
+LEARNS = Targets(usual=(Usual("coverage", "low"), Usual("lines", "high", high=500.0)))
+TEN = [10.0, 12.0, 11.0, 13.0, 12.0, 11.0, 10.0, 12.0, 13.0, 11.0]  # median 11.5, MAD 0.5
+
+
+def test_the_usual_range_is_the_median_within_three_scaled_mads():
+    r = LEARNS.learn({"coverage": TEN})["coverage"]  # 11.5 -+ 3 * 1.4826 * 0.5, worked by hand
+    assert (r.n, round(r.low, 4), round(r.high, 4)) == (10, 9.2761, 13.7239)
+
+
+def test_only_the_thirty_most_recent_values_count():
+    old = [1000.0] * 5  # the history is the most recent first: these five are the oldest
+    assert LEARNS.learn({"coverage": [*TEN * 3, *old]})["coverage"] == LEARNS.learn({"coverage": TEN * 3})["coverage"]
+    assert LEARNS.learn({"coverage": [*TEN * 3, *old]})["coverage"].n == 30
+
+
+def test_under_eight_values_there_is_no_range_only_how_many():
+    assert LEARNS.learn({"coverage": TEN[:7]})["coverage"] == UsualRange(None, None, 7)
+    assert LEARNS.learn({"coverage": TEN[:8]})["coverage"].n == 8 and LEARNS.learn({"coverage": TEN[:8]})["coverage"].low is not None
+    assert LEARNS.learn({})["coverage"] == UsualRange(None, None, 0)
+
+
+def test_a_nil_mad_gives_a_range_of_one_point():
+    assert LEARNS.learn({"coverage": [5.0] * 9})["coverage"] == UsualRange(5.0, 5.0, 9)
+
+
+def test_a_figure_with_a_target_is_not_learned_and_an_untracked_name_is_ignored():
+    learned = LEARNS.learn({"coverage": TEN, "lines": TEN, "debts": TEN})
+    assert set(learned) == {"coverage"}
+
+
+def test_learning_leaves_the_gaps_as_they_were():
+    assert gaps(LEARNS, cost=9.0) == ()
+    assert gaps(TARGETS, cost=11.2) == gaps(Targets(**{**TARGETS.__dict__, "usual": LEARNS.usual}), cost=11.2)

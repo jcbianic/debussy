@@ -10,6 +10,7 @@ up, and its judgement, are `judge`'s."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from statistics import median
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Protocol, get_args
 
@@ -288,6 +289,21 @@ class Usual:
     high: float | None = None
 
 
+USUAL_LAST = 30  # the most recent values a usual range is learned from
+USUAL_MIN = 8  # the values below which a figure has no usual range yet
+HAMPEL = 3 * 1.4826  # three scaled median absolute deviations
+
+
+@dataclass(frozen=True)
+class UsualRange:
+    """The usual range of a tracked figure (ADR 0078, card 261): `low` and `high`, None while the history holds fewer than `USUAL_MIN`
+    values, and `n` the values it was learned from. A range is not a threshold: it says what is usual, and judges nothing (ADR 0072, D9)."""
+
+    low: float | None
+    high: float | None
+    n: int
+
+
 @dataclass(frozen=True)
 class Targets:
     """A board's targets (ADR 0078): `cost` in dollars and `lead` in seconds by card type, `stay` in seconds by state, and the figures it
@@ -311,6 +327,22 @@ class Targets:
             ("stay", state, stay_s, dict(self.stay).get(state)),
         )
         return tuple(Gap(m, st, value, target) for m, st, value, target in found if value is not None and target is not None)
+
+    def learn(self, history: Mapping[str, Sequence[float]]) -> dict[str, UsualRange]:
+        """The usual range of each tracked figure with no target set by hand (a fixed target wins, ADR 0078), from its `history`, the most
+        recent value first: the median within three scaled MADs (Hampel) of the last `USUAL_LAST`. Names not tracked are not read."""
+        learned: dict[str, UsualRange] = {}
+        for u in self.usual:
+            if u.low is not None or u.high is not None:
+                continue
+            seen = list(history.get(u.name, ()))[:USUAL_LAST]
+            if len(seen) < USUAL_MIN:
+                learned[u.name] = UsualRange(None, None, len(seen))
+                continue
+            mid = median(seen)
+            spread = HAMPEL * median(abs(v - mid) for v in seen)
+            learned[u.name] = UsualRange(mid - spread, mid + spread, len(seen))
+        return learned
 
 
 @dataclass(frozen=True)
