@@ -433,6 +433,7 @@
       "after": "after {after}",
       "inCharge": "{n} in charge"
     },
+    "talk": { "about": "About the state “{label}” ({id}):", "aboutChip": "about {label}", "aboutDrop": "Stop attaching {label}", "aboutHint": "The state chosen in the drawing goes with your message.", "pickHint": "Choose a state in the drawing to talk about it.", "chip": "Choose it in the drawing" },
     "steward": {
       "dialog": "Conversation with the Steward of {name}",
       "session": "Session",

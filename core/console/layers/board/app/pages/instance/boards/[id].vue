@@ -20,7 +20,13 @@ const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
 const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
 const { docked } = useBoardDockedTalk(talk.open);   // above 1100 px the conversation is a column beside the drawing, which stays within reach
-const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
+// The state chosen in the drawing goes with the message (a cross lets it go); a state the steward names, pressed, is chosen, and under 1100 px the panel steps aside to show it.
+const dropped = ref(false);
+const about = computed(() => { const s = dropped.value ? undefined : flow.value?.states.find((x) => x.id === selected.value); return s ? { id: s.id, label: s.label } : null; });
+watch(selected, () => { dropped.value = false; });
+const tongue = useTongue();
+const tell = async () => { message.value = aboutMessage(message.value, about.value, tongue.value); if (await c.tell(talk.target.value)) await talk.told(); };
+const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
@@ -94,8 +100,8 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow" :docked="docked"
-                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow" :docked="docked" :about="about" :states="flow?.states.map((x) => x.id) ?? []"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" @unabout="dropped = true" @pick-state="pickState" />
     </div>
   </AppPage>
   <AppPage v-else>

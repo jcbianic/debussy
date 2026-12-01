@@ -433,6 +433,7 @@
       "after": "après {after}",
       "inCharge": "{n} en charge"
     },
+    "talk": { "about": "À propos de l'état « {label} » ({id}) :", "aboutChip": "à propos de {label}", "aboutDrop": "Ne plus joindre {label}", "aboutHint": "L'état choisi dans le dessin part avec votre message.", "pickHint": "Choisissez un état dans le dessin pour en parler.", "chip": "Le choisir dans le dessin" },
     "steward": {
       "dialog": "Conversation avec le Steward de {name}",
       "session": "Session",
