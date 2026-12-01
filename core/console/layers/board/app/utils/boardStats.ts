@@ -56,7 +56,7 @@ export function boardStayRows(stays: BoardStays, tongue: Tongue) {
       const sign = s.change === "same" ? "±" : s.change === "down" ? MINUS : "+";
       return {
         text: `${sign}${s.change === "same" ? "0" : span} (${t("board.stays.was", { was: before })})`,
-        label: t(`board.stays.${s.change}`, { span, was: before }),
+        label: s.change === "same" ? t("board.stays.same", { was: before }) : s.change === "down" ? t("board.stays.down", { span, was: before }) : t("board.stays.up", { span, was: before }),
       };
     })();
     const p90Over = !empty && s.p90_over === true;
