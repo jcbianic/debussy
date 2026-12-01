@@ -613,6 +613,15 @@ class CostDay(View):
         return cls.model_validate(x)
 
 
+class CostPoint(View):
+    """A session of the window, as a point of the cost chart: its id (the key a page of the session opens by), when it started and what it
+    cost (USD)."""
+
+    session: str
+    at: str
+    cost_usd: float
+
+
 class DelegatedCosts(View):
     """What the delegations given to one agent cost an agent (USD): how many, the cost of their trees together and on average, and the
     share (0 to 1) of what the agent cost in all."""
@@ -657,7 +666,7 @@ class RunsToSolve(View):
 
 class AgentCosts(View):
     """What an agent's sessions cost, as `Assignments.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
-    it began with the first session), the version it was filtered to (None: all), the distribution and the series; then what the agent
+    it began with the first session), the version it was filtered to (None: all), the distribution, the sessions one by one (`points`, the oldest first) and the series; then what the agent
     cost in all: its own sessions (`own_usd`) and its delegations (`delegated_usd`, by agent delegated to in `delegations`, each tree
     whole: what it delegated in its turn is in it); then how many runs its assignments take to be resolved (`runs`)."""
 
@@ -666,6 +675,7 @@ class AgentCosts(View):
     since: str
     until: str
     sessions: SessionCosts
+    points: list[CostPoint]
     series: list[CostDay]
     own_usd: float
     delegated_usd: float
