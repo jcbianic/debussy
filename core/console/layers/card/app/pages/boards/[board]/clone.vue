@@ -5,6 +5,7 @@
 // goes mute, and hands the presenters what they draw.
 
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { label: tk("card.clone.title") }] });
+const NARROW_BELOW = 640;   // the width under which the tree takes its narrow geometry
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -22,6 +23,15 @@ const notice = computed(() => (state.value ? cloneNotice(state.value, tongue.val
 const drawn = computed(() => (tree.value?.state === "read" || stale.value ? tree.value : undefined));
 const fetched = computed(() => cloneFetch(drawn.value?.fetched_at ?? "", now.value, tongue.value));
 const counts = computed(() => (drawn.value ? cloneCounts(drawn.value) : undefined));
+const box = ref<HTMLElement>();
+const width = ref(1000);
+const narrow = computed(() => width.value < NARROW_BELOW);
+const selected = ref("");
+onMounted(() => {
+  const watch = new ResizeObserver(([e]) => { width.value = Math.floor(e?.contentRect.width ?? width.value); });
+  if (box.value) watch.observe(box.value);
+  onBeforeUnmount(() => watch.disconnect());
+});
 const choose = (e: Event) => router.replace({ query: { ...route.query, repository: (e.target as HTMLSelectElement).value } });
 const copy = async (path: string) => {
   const done = await copyText(path);
@@ -59,8 +69,13 @@ const copy = async (path: string) => {
           { label: t('card.clone.counts.work'), value: counts.work },
           { label: t('card.clone.counts.rest'), value: counts.rest },
         ]" data-test="clone-counts" />
-        <BaseEmpty v-if="!drawn.branches.length">{{ t("card.clone.none") }}</BaseEmpty>
-        <CardCloneList v-else :branches="drawn.branches" :label="t('card.clone.counts.branches')" :now="now" />
+        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length">{{ t("card.clone.none") }}</BaseEmpty>
+        <div ref="box" class="clone-tree-box" data-test="clone-tree-box">
+          <ClientOnly>
+            <CardCloneGraph :tree="drawn" :narrow="narrow" :width="width" :selected="selected" @select="selected = $event" />
+            <template #fallback><USkeleton class="clone-skeleton" :aria-label="t('card.clone.loading')" /></template>
+          </ClientOnly>
+        </div>
         <template v-if="drawn.others.length">
           <h2 class="clone-title">{{ t("card.clone.others") }} · {{ drawn.others.length }}</h2>
           <CardCloneList :branches="drawn.others" :label="t('card.clone.others')" :now="now" />

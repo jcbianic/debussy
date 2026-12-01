@@ -38,12 +38,12 @@ const num = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",
       <template v-for="f in [layout.foot.work, layout.foot.rest]" :key="f?.side">
         <g v-if="f" class="clone-lane clone-lane--rest clone-lane--foot">
           <path class="clone-lead" :d="lead(f.side, f.x, f.y)" />
-          <path class="clone-line" :d="lanePath(f.x, f.y, f.y, f.fy, layout.tx)" />
+          <path class="clone-stroke" :d="lanePath(f.x, f.y, f.y, f.fy, layout.tx)" />
         </g>
       </template>
       <g v-for="l in [...layout.lanes].reverse()" :key="l.branch.name" class="clone-lane" :class="`clone-lane--${laneKind(l.branch)}`" :data-selected="selected === l.branch.name || undefined" data-test="clone-lane">
         <path class="clone-lead" :d="lead(l.side, l.x, l.y)" />
-        <path class="clone-line" :d="lanePath(l.x, l.y, l.last, l.fy, layout.tx)" />
+        <path class="clone-stroke" :d="lanePath(l.x, l.y, l.last, l.fy, layout.tx)" />
         <circle v-for="(d, i) in l.dots" :key="i" class="clone-dot" :class="{ 'clone-dot--open': d.open }" :cx="l.x" :cy="d.y" :r="l.side === 'rest' ? 3.4 : 4.4" data-test="clone-dot" />
         <path v-if="!l.dots.length" class="clone-ref" :d="`M${l.x - 5} ${l.y} H${l.x + 5}`" />
         <text v-if="l.more" class="clone-more" :x="l.x + (l.side === 'work' ? -8 : 8)" :y="l.moreY + 4" :data-side="l.side" data-test="clone-more">+{{ num(l.more) }}</text>

@@ -32,3 +32,71 @@
   .clone-row { grid-template-columns: minmax(0, 1fr) auto; }
   .clone-row__upstream, .clone-row__worktree, .clone-row__commit { grid-column: 1 / -1; }
 }
+
+/* CloneGraph: the wood (SVG, every stroke a class) and its leaves (HTML) on the same coordinates. The trunk and the dormant tone come from the tokens. */
+.clone-tree-box { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
+.clone-tree {
+  --sk-clone-trunk: var(--sk-ink2); --sk-clone-dormant: color-mix(in sRGB, var(--sk-ink3) 70%, transparent); --sk-clone-lane: var(--sk-ink3);
+  --sk-clone-band-work: color-mix(in sRGB, var(--sk-accent) 9%, var(--sk-docked)); --sk-clone-band-rest: color-mix(in sRGB, var(--sk-ink3) 13%, var(--sk-docked));
+  position: relative; margin: 0 auto;
+}
+.clone-wood { position: absolute; inset: 0; overflow: visible; }
+.clone-band--work { fill: var(--sk-clone-band-work); }
+.clone-band--rest { fill: var(--sk-clone-band-rest); }
+.clone-trunk { fill: none; stroke: var(--sk-clone-trunk); stroke-width: 5; stroke-linecap: round; }
+.clone-trunk--fade { opacity: .5; stroke-width: 3; }
+.clone-trunk--far { stroke-width: 2; stroke-dasharray: 1 6; opacity: .7; }
+.clone-stop { fill: var(--sk-clone-trunk); stroke: var(--sk-docked); stroke-width: 1.5; }
+.clone-head { fill: var(--sk-docked); stroke: var(--sk-clone-trunk); stroke-width: 3.5; }
+.clone-headcore { fill: var(--sk-accent); }
+.clone-cut { fill: var(--sk-docked); }
+.clone-tick, .clone-elision, .clone-more { font: 600 10.5px var(--sk-mono, monospace); fill: var(--sk-ink3); font-variant-numeric: tabular-nums; }
+.clone-tick[data-side="work"], .clone-more[data-side="work"] { text-anchor: end; }
+.clone-elision { paint-order: stroke; stroke: var(--sk-docked); stroke-width: 6px; stroke-linejoin: round; }
+.clone-lane--work { --sk-clone-lane: var(--sk-ink3); }
+.clone-lane--rest { --sk-clone-lane: var(--sk-clone-dormant); }
+.clone-lane--lost { --sk-clone-lane: var(--sk-bad); }
+.clone-stroke { fill: none; stroke: var(--sk-clone-lane); stroke-width: 2.6; stroke-linecap: round; }
+.clone-lane--rest .clone-stroke { stroke-width: 1.8; stroke-dasharray: 5 5; }
+.clone-lane--lost .clone-stroke { stroke-dasharray: 2 5; }
+.clone-lane--foot .clone-stroke { stroke-dasharray: 2 6; }
+.clone-lane[data-selected] .clone-stroke { stroke-width: 4; }
+.clone-lead { fill: none; stroke: var(--sk-clone-lane); stroke-width: 1.2; opacity: .45; }
+.clone-ref { stroke: var(--sk-clone-lane); stroke-width: 2.4; stroke-linecap: round; }
+.clone-dot { fill: var(--sk-clone-lane); stroke: var(--sk-docked); stroke-width: 2; }
+.clone-dot--open { fill: var(--sk-docked); stroke: var(--sk-clone-lane); }
+
+.clone-sides { position: sticky; top: 0; z-index: 3; width: 100%; background: linear-gradient(90deg, var(--sk-clone-band-work) 0 var(--sk-clone-tx), var(--sk-clone-band-rest) var(--sk-clone-tx) 100%); border-bottom: 1px solid var(--sk-line2); }
+.clone-side { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.clone-side__label { display: grid; gap: 2px; }
+.clone-side b { font-size: 14px; font-weight: 650; color: var(--sk-ink); }
+.clone-side small { color: var(--sk-ink3); font-size: 11.5px; }
+.clone-side__count { padding: 3px 7px; border-radius: 99px; font: 600 11.5px/1 var(--sk-mono, monospace); font-variant-numeric: tabular-nums; }
+.clone-side--work { color: var(--sk-accent); flex-direction: row-reverse; }
+.clone-side--work .clone-side__label { text-align: right; }
+.clone-side--work .clone-side__count { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); }
+.clone-side--rest { color: var(--sk-ink3); }
+.clone-side--rest .clone-side__count { background: color-mix(in sRGB, var(--sk-ink3) 16%, transparent); border: 1px dashed color-mix(in sRGB, var(--sk-ink3) 45%, transparent); color: var(--sk-ink2); }
+.clone-side--sk-clone-trunk { transform: translateX(-50%); flex-direction: column; justify-content: center; gap: 2px; }
+.clone-side--sk-clone-trunk b { font-family: var(--sk-mono, monospace); }
+
+.clone-leaf { position: absolute; display: flex; flex-direction: column; gap: 5px; padding: 2px 6px 4px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.clone-leaf--work { align-items: flex-end; text-align: right; }
+.clone-leaf--work .clone-leaf__line { justify-content: flex-end; }
+.clone-leaf:hover { background: color-mix(in sRGB, var(--sk-rail-on) 55%, transparent); }
+.clone-leaf[data-selected] { background: var(--sk-rail-on); box-shadow: inset 0 0 0 1px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.clone-leaf--sk-clone-trunk, .clone-leaf--foot { cursor: default; }
+.clone-leaf--sk-clone-trunk:hover, .clone-leaf--foot:hover { background: none; }
+.clone-leaf__line { display: flex; align-items: center; gap: 7px; height: 22px; max-width: 100%; min-width: 0; }
+.clone-leaf__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--sk-ink); font: 600 13.5px/1 var(--sk-mono, monospace); }
+.clone-leaf--rest .clone-leaf__name { color: var(--sk-ink2); font-weight: 500; font-size: 12.5px; }
+.clone-leaf__ind { flex: none; color: var(--sk-ink3); font: 500 12px/1 var(--sk-mono, monospace); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clone-leaf__ind[data-tone="info"] { color: var(--sk-info); }
+.clone-leaf__ind[data-tone="warn"] { color: var(--sk-warn); }
+.clone-leaf__ind[data-tone="bad"] { color: var(--sk-bad); }
+.clone-tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 22px; padding: 0 8px 0 6px; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink2); font: 12px var(--sk-mono, monospace); }
+.clone-tag code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; min-width: 0; }
+.clone-tag [data-tone="ok"], .clone-tag[data-tone="ok"] > span:first-child { color: var(--sk-ok); }
+.clone-tag[data-tone="warn"] > span:first-child { color: var(--sk-warn); }
+.clone-tag[data-tone="bad"] > span:first-child { color: var(--sk-bad); }
+.clone-others { padding: 0 12px; border: 1px dashed var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink2); font-size: 12.5px; line-height: 24px; white-space: nowrap; }
