@@ -19,11 +19,13 @@ another brick, an extension):
     plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on (the ledger alone, asked when the arming opens)
     plans.arm("intake:3", caller)   the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
+    plans.set("intake:3", PlanChange.blocked_by("intake:2"))   # waits for these, all of them replaced; refused: itself, a cycle (CYCLE), an armed one (ARMED)
+                            IntakeView.blockers/blocked/frontier and FeatureView.frontier: read at each reading, never kept; `arm` is refused BLOCKED while one holds
     plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`) read into the ledger, the last valid definition standing
     wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
     SCHEMA_V1, SCHEMA_V2    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card, and a feature's count of its intakes: pure), cut.py (the closed list of cuts: pure),
+Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card, and a feature's count of its intakes: pure), graph.py (the dependencies as a graph over intake numbers, its cycles and its merged survivors: pure), cut.py (the closed list of cuts: pure),
 definition.py (the horizons, as a file says them: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
 `kernel.errors.DomainError`s."""
 
