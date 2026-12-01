@@ -1001,7 +1001,7 @@
         "targets": "No target: nothing is expected of stays, cost or lead time.",
         "routines": "No routine: the board opens no card by itself.",
         "presets": "No preset: the pace is set by hand, on the board's page.",
-        "test": "No step: `debussy test` has nothing to run for this board's cards.",
+        "test": "No step declared: in a Debussy repository, `debussy test` runs Debussy's own steps; elsewhere, nothing.",
         "posts": "No post is held.",
         "groups": "No issue group: no card is armed from an issue."
       },

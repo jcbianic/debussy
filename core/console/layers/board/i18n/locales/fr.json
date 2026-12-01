@@ -1001,7 +1001,7 @@
         "targets": "Aucune cible : rien n'est attendu des séjours, du coût ni du délai.",
         "routines": "Aucune routine : le board n'ouvre aucune carte de lui-même.",
         "presets": "Aucun preset : l'allure se règle à la main, sur la page du board.",
-        "test": "Aucune étape : `debussy test` n'a rien à lancer pour les cartes de ce board.",
+        "test": "Aucune étape déclarée : dans un dépôt de Debussy, `debussy test` lance les étapes de Debussy ; ailleurs, rien.",
         "posts": "Aucun poste n'est tenu.",
         "groups": "Aucun groupe d'issues : aucune carte n'est armée d'une issue."
       },

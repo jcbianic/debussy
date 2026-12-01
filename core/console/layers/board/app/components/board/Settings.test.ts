@@ -79,6 +79,8 @@ test("a family the file does not declare says what its default does; a declared 
   assert.deepEqual(findAll("[data-test=board-settings-test] [data-test=board-setting-reveal]").map((b) => b.textContent!.trim()), ["L88", "L93"]);
   const none = await sections(MINIMAL);
   assert.match(none.find("[data-test=board-settings-watch] [data-test=board-settings-none]")!.textContent!, /non déclaré.*Aucune veille/);
+  // `debussy test` runs Debussy's own steps in a checkout of Debussy: "nothing to run" would be false there
+  assert.match(none.find("[data-test=board-settings-test] [data-test=board-settings-none]")!.textContent!, /dépôt de Debussy.*étapes de Debussy.*ailleurs, rien/);
 });
 
 test("a line is revealed only while the editor shows this file; a click on it says which", async () => {
