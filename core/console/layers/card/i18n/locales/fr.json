@@ -866,7 +866,11 @@
       "answer": "Le prototype propose : réponse « {option} » à « {question} »",
       "answerNote": "Le prototype propose : réponse « {option} » à « {question} », avec la note « {note} »",
       "send": "Envoyer",
-      "ignore": "Ignorer"
+      "ignore": "Ignorer",
+      "kept": "v{n}",
+      "rejudge": "à rejuger",
+      "wasBare": "v{n} {word}",
+      "was": "v{n} {word} · « {note} »"
     },
     "relations": {
       "state": {

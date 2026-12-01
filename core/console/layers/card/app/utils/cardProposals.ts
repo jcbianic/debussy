@@ -4,18 +4,20 @@
 import type { CardFeedbackItem } from "./cardFeedback.ts";
 
 type Mark = "conform" | "adjust";
-type Proposal = { id: string; line: number; text: string; mark?: Mark | null };
+type Proposal = { id: string; line: number; text: string; mark?: Mark | null; version?: number; was?: Mark | null; note?: string };
 type Waiting = Pick<CardFeedbackItem, "artifact" | "line" | "mark"> & { index: number };
 
-/** A proposal, the mark the deposit holds on it (`mark`), the one waiting in the buffer (`pending`, at its place `queued`), and whether either settles it. */
-export type CardProposalState = { id: string; line: number; text: string; mark: Mark | null; pending: Mark | null; queued: number | null; settled: boolean };
+/** A proposal, the mark the deposit holds on it (`mark`), the one waiting in the buffer (`pending`, at its place `queued`), and whether either settles it. `version`: where a kept mark comes from; `was`, `note`: what a reworded proposal had; `rejudge`: it is to be judged again. */
+export type CardProposalState = { id: string; line: number; text: string; mark: Mark | null; pending: Mark | null; queued: number | null; settled: boolean; version: number; was: Mark | null; note: string; rejudge: boolean };
 
 /** The proposals of the artifact `artifact`, each with what waits for it among `waiting` (the buffer's items with their place): the last mark on its line. */
 export function cardProposalsStanding(proposals: readonly Proposal[], waiting: readonly Waiting[], artifact: number): CardProposalState[] {
   return proposals.map((p) => {
     const last = waiting.filter((w) => w.artifact === artifact && w.line === p.line && w.mark).at(-1);
     const mark = p.mark ?? null;
-    return { id: p.id, line: p.line, text: p.text, mark, pending: last?.mark ?? null, queued: last ? last.index : null, settled: !!mark || !!last };
+    const settled = !!mark || !!last;
+    const was = p.was ?? null;
+    return { id: p.id, line: p.line, text: p.text, mark, pending: last?.mark ?? null, queued: last ? last.index : null, settled, version: p.version ?? 0, was, note: p.note ?? "", rejudge: !!was && !settled };
   });
 }
 

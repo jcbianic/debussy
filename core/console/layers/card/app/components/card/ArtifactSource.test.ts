@@ -435,3 +435,18 @@ test("a settled proposal is tinted by its mark, waiting or held", async () => {
   const states = rows(findAll).map((r) => r.getAttribute("data-proposal"));
   assert.deepEqual(states, [null, null, "conform", "open", "adjust"]);
 });
+
+test("a proposal that keeps its mark says the version it comes from", async () => {
+  const kept = of({ lines: PROPOSED, deposit: { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ ...proposals[0]!, mark: "conform", version: 1 }, proposals[1]!, proposals[2]!] } });
+  const { findAll, find } = await mount(ArtifactSource, kept);
+  assert.equal(rows(findAll)[2]!.querySelector("[data-test=proposal-carry]")!.textContent!.trim(), "v1");
+  assert.match(find("[data-test=source-tally]")!.textContent!, /3.*2/);
+});
+
+test("a reworded proposal is to be judged again and recalls the earlier mark and its reason", async () => {
+  const again = of({ lines: PROPOSED, deposit: { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ ...proposals[0]!, was: "adjust", version: 1, note: "pas de courriel" }, proposals[1]!, proposals[2]!] } });
+  const { findAll } = await mount(ArtifactSource, again);
+  const carry = rows(findAll)[2]!.querySelector("[data-test=proposal-carry]")!;
+  assert.match(carry.textContent!, /à rejuger/);
+  assert.match(carry.textContent!, /v1.*invalidée.*pas de courriel/);
+});

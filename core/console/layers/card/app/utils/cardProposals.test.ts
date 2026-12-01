@@ -34,3 +34,17 @@ test("the last mark waiting on a line is the one that counts", () => {
 test("a text with no proposal has no tally to show", () => {
   assert.deepEqual(cardProposalsTally(cardProposalsStanding([], [wait(0, 3, "conform")], 7)), { total: 0, open: 0 });
 });
+
+test("a reworded proposal is to be judged again: it counts as open, and a mark waiting on it settles it", () => {
+  const reworded = [{ id: "P3", line: 5, text: "un export en CSV", mark: null, version: 1, was: "adjust" as const, note: "pas de courriel" }];
+  const [again] = cardProposalsStanding(reworded, [], 7);
+  assert.deepEqual([again!.rejudge, again!.settled, again!.was, again!.note, again!.version], [true, false, "adjust", "pas de courriel", 1]);
+  assert.deepEqual(cardProposalsTally([again!]), { total: 1, open: 1 });
+  const [done] = cardProposalsStanding(reworded, [wait(0, 5, "conform")], 7);
+  assert.deepEqual([done!.rejudge, done!.settled], [false, true]);
+});
+
+test("a proposal that keeps its mark from an earlier version is settled and says which", () => {
+  const [kept] = cardProposalsStanding([{ id: "P1", line: 3, text: "un", mark: "conform", version: 1 }], [], 7);
+  assert.deepEqual([kept!.rejudge, kept!.settled, kept!.version], [false, true, 1]);
+});

@@ -246,3 +246,5 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @media (max-width: 640px) {
   .card-review-form__marks { flex-basis: 100%; order: 2; }
 }
+.source__carry { font-size: 12px; color: var(--sk-ink3); margin-right: 8px; }   /* the version a proposal's mark comes from, or the mark it had before being reworded */
+.source__carry[data-rejudge] b { color: var(--sk-warn, var(--sk-ink2)); font-weight: 600; }

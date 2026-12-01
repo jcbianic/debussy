@@ -7,8 +7,15 @@
 // is an anchor, `L<n>` of its first line. With `numbered` false (the Formatted view) there is no gutter at all: no number, no « + », the row is its content alone. What is marked (`marked`), what a note covers (`noted`) and a diff's line (`kind`) are tinted. A `proposal` (`[Pn]`, ADR 0113) is tinted by its state (`open`, or the mark that settles it) and carries ✓ ✗ set back from it, which say their mark (`judge`).
 import type { CardUnit } from "../../utils/cardText";
 const { t } = useI18n();
-const props = withDefaults(defineProps<{ unit: CardUnit; margin: boolean; numbered?: boolean; marked?: boolean; noted?: boolean; kind?: string; proposal?: "open" | "conform" | "adjust" }>(), { numbered: true, marked: false, noted: false, kind: undefined, proposal: undefined });
+const props = withDefaults(defineProps<{ unit: CardUnit; margin: boolean; numbered?: boolean; marked?: boolean; noted?: boolean; kind?: string; proposal?: "open" | "conform" | "adjust"; carry?: { version: number; rejudge: boolean; was: "conform" | "adjust" | null; note: string } }>(), { numbered: true, marked: false, noted: false, kind: undefined, proposal: undefined, carry: undefined });
 const emit = defineEmits<{ press: [e: PointerEvent, plus: boolean]; mark: [e: MouseEvent]; ask: [e: MouseEvent]; judge: [mark: "conform" | "adjust"] }>();
+const earlier = computed(() => {
+  const c = props.carry;
+  if (!c?.version) return "";
+  if (!c.was) return t("card.proposal.kept", { n: c.version });
+  const word = t(c.was === "conform" ? "card.review.validated" : "card.review.invalidated");
+  return c.note ? t("card.proposal.was", { n: c.version, word, note: c.note }) : t("card.proposal.wasBare", { n: c.version, word });
+});
 const many = computed(() => props.unit.to > props.unit.from);
 const number = computed(() => cardSpanText({ line: props.unit.from, end_line: props.unit.to }));
 const label = computed(() => (many.value ? t("card.review.commentLines", { from: props.unit.from, to: props.unit.to }) : t("card.diff.commentLine", { line: props.unit.from })));
@@ -25,6 +32,7 @@ const label = computed(() => (many.value ? t("card.review.commentLines", { from:
     <div class="source__cell" role="cell"><slot /></div>
     <span v-if="proposal && margin" class="source__judge" role="group">
       <button type="button" data-mark="conform" :aria-pressed="proposal === 'conform'" :aria-label="t('card.review.validate')" :title="t('card.review.validate')" data-test="proposal-conform" @click="emit('judge', 'conform')"><UIcon name="i-lucide-thumbs-up" class="icon-s" /></button>
+      <span v-if="earlier" class="source__carry" :data-rejudge="carry?.rejudge || undefined" data-test="proposal-carry"><b v-if="carry?.rejudge">{{ t("card.proposal.rejudge") }}</b> {{ earlier }}</span>
       <button type="button" data-mark="adjust" :aria-pressed="proposal === 'adjust'" :aria-label="t('card.review.invalidate')" :title="t('card.review.invalidate')" data-test="proposal-adjust" @click="emit('judge', 'adjust')"><UIcon name="i-lucide-thumbs-down" class="icon-s" /></button>
     </span>
   </div>

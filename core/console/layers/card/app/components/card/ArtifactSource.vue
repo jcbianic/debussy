@@ -53,6 +53,7 @@ const standing = computed(() => cardProposalsStanding(props.deposit.proposals ??
 const tally = computed(() => cardProposalsTally(standing.value));
 const proposalAt = computed(() => new Map(standing.value.map((s) => [s.line, s])));
 const stateOf = (u: CardUnit) => { const s = proposalAt.value.get(u.from); return s ? (s.pending ?? s.mark ?? "open") : undefined; };
+const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
 const armed = ref(false);   // the field was opened by a proposal's ✗: its mark is armed
 const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 const queuedAt = computed(() => cardNotesByUnit(units.value, queuedHere.value));
@@ -191,7 +192,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :proposal="stateOf(x)" @judge="judged(x)($event)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)">
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.from)" #notes>
@@ -201,7 +202,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       </template>
     </BaseMarkdown>
     <div v-else class="source__table source__table--lines" role="table">
-      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="kind(x.text)" :proposal="stateOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
+      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="kind(x.text)" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
         <code>{{ x.text || " " }}</code>
         <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
         <template v-if="shown(x.u.from)" #notes>
