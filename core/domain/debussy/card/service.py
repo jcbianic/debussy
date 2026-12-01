@@ -3157,9 +3157,9 @@ class Cards:
                     type=t.id,
                     label=t.label,
                     cards=h.cards,
-                    cost_median_usd=_rounded(h.cost_median, 6),
+                    cost_median_usd=_rounded(h.cost_median),
                     cost_target_usd=cost.get(t.id),
-                    lead_median_s=_rounded(h.lead_median, 0),
+                    lead_median_s=None if h.lead_median is None else round(h.lead_median),
                     lead_target_s=lead.get(t.id),
                     cost=_figure(targets, t.id, h.cost, "cost", cost.get(t.id)),
                     lead=_figure(targets, t.id, h.lead, "lead", lead.get(t.id)),
@@ -4032,14 +4032,14 @@ class Cards:
         return c
 
 
-def _rounded(x: float | None, digits: int) -> float | None:
-    return None if x is None else round(x, digits) if digits else round(x)
+def _rounded(x: float | None) -> float | None:
+    return None if x is None else round(x, 6)
 
 
 def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: str, target: float | None) -> TypeFigure:
     """A type's cost or lead: the median of its history's `points` and, when the board fixes a `target`, that as the range, each point's
     side read on the gap Cycle draws (a target met exactly is met). No target: no bounds and no side."""
-    median = _rounded(st.median(points), 6)
+    median = _rounded(st.median(points))
     if target is None:
         return TypeFigure(median=median, points=[TypePoint(card=p.card, value=p.value) for p in points])
     sides = []
