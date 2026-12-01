@@ -11,10 +11,14 @@ defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
 // Every section is folded by default; a tile, an entry of the dock or an alert opens its section if it was folded, then brings it to the screen.
 const opened = reactive<Record<string, boolean>>({});
+// What lands above the section after the scroll (the drawing of the states, drawn once its section is open) moves it off its place: for a moment after the jump, a change of height brings it back.
+let landing: { id: string; until: number } | null = null;
+const align = (id: string) => document.querySelector(`[data-test="board-settings-${id}"]`)?.scrollIntoView({ block: "start" });
 const goto = async (id: string) => {
   opened[id] = true;
   await nextTick();
-  document.querySelector(`[data-test="board-settings-${id}"]`)?.scrollIntoView({ block: "start" });
+  landing = { id, until: Date.now() + 1500 };
+  align(id);
 };
 // A post's board has the one family, its identity: the page is that section, with no grid nor dock to choose among.
 const alone = computed(() => props.families.length === 1);
@@ -38,15 +42,21 @@ const read = () => {
   Object.assign(dock, boardDockAt(heading.getBoundingClientRect().top, tops, line));
 };
 const onScroll = () => { frame ||= requestAnimationFrame(read); };
+const onResize = () => {
+  if (landing && Date.now() < landing.until) align(landing.id);
+  onScroll();
+};
+const leave = () => { landing = null; };   // the reader takes over: nothing is brought back
 // A section that unfolds or a drawing that lands moves what is on screen without a scroll: the height of the whole is read again too.
 const root = useTemplateRef<HTMLElement>("root");
 let watcher: ResizeObserver | undefined;
 onMounted(() => {
   addEventListener("scroll", onScroll, { passive: true });
-  if (typeof ResizeObserver !== "undefined" && root.value) { watcher = new ResizeObserver(onScroll); watcher.observe(root.value); }
+  for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, leave, { passive: true });
+  if (typeof ResizeObserver !== "undefined" && root.value) { watcher = new ResizeObserver(onResize); watcher.observe(root.value); }
   read();
 });
-onBeforeUnmount(() => { removeEventListener("scroll", onScroll); watcher?.disconnect(); cancelAnimationFrame(frame); });
+onBeforeUnmount(() => { removeEventListener("scroll", onScroll); for (const e of ["wheel", "touchstart", "keydown"]) removeEventListener(e, leave); watcher?.disconnect(); cancelAnimationFrame(frame); });
 defineExpose({ goto });
 </script>
 
