@@ -54,6 +54,7 @@ class PlanView(View):
     cut: Cut
     columns: list[ColumnView]
     triage: list[IntakeView]
+    problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
 
 class NewIdea(View):

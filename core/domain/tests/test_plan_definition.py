@@ -1,0 +1,61 @@
+"""The plan's horizons: read from `plans/plan.toml` by `sync`, the three defaults without it, the last valid definition kept when the
+file is wrong, and an horizon the file no longer declares leaving its intakes in the column of what has none."""
+
+from debussy.kernel.caller import DIRECTOR
+from debussy.plan import Change, Cut, NewIdea, wire
+from debussy.schema import open_ledger
+
+CUT = Cut(columns="horizon", rows="none", scope="all")
+
+
+def plan_on(tmp_path, text=None):
+    file = tmp_path / "plans" / "plan.toml"
+    if text is not None:
+        file.parent.mkdir()
+        file.write_text(text)
+    return wire(open_ledger(":memory:"), file=file), file
+
+
+def keys(plan):
+    return [c.key for c in plan.read(CUT).columns]
+
+
+def test_without_a_file_the_horizons_are_the_three_defaults(tmp_path):
+    plan, _ = plan_on(tmp_path)
+    plan.sync()
+    assert keys(plan) == ["now", "next", "later", ""]
+    assert plan.read(CUT).problem == ""
+
+
+def test_the_file_declares_the_horizons_in_order(tmp_path):
+    plan, _ = plan_on(tmp_path, 'horizons = ["q1", "q2"]\n')
+    plan.sync()
+    assert keys(plan) == ["q1", "q2", ""]
+
+
+def test_a_file_that_is_wrong_leaves_the_last_valid_definition_and_says_why(tmp_path):
+    plan, file = plan_on(tmp_path, 'horizons = ["q1", "q2"]\n')
+    plan.sync()
+    for bad in ('horizons = ["q1", "q1"]', "horizons = [", "horizons = []", 'horizons = [1]'):
+        file.write_text(bad)
+        plan.sync()
+        assert keys(plan) == ["q1", "q2", ""]
+        assert plan.read(CUT).problem != "", bad
+    file.write_text('horizons = ["q3"]')
+    plan.sync()
+    assert (keys(plan), plan.read(CUT).problem) == (["q3", ""], "")
+
+
+def test_an_horizon_the_file_no_longer_declares_drops_its_intakes_in_none_without_rewriting_them(tmp_path):
+    plan, file = plan_on(tmp_path, 'horizons = ["q1", "q2"]\n')
+    plan.sync()
+    a = plan.create(NewIdea(title="A"), DIRECTOR).key
+    plan.set(a, Change.placed("q2"), DIRECTOR)
+    file.write_text('horizons = ["q1"]')
+    plan.sync()
+    cols = {c.key: [t.intake.key for t in c.tiles] for c in plan.read(CUT).columns}
+    assert cols == {"q1": [], "": [a]}
+    assert plan.read(CUT).triage[0].horizon == "q2"
+    file.write_text('horizons = ["q1", "q2"]')
+    plan.sync()
+    assert {c.key: len(c.tiles) for c in plan.read(CUT).columns} == {"q1": 0, "q2": 1, "": 0}
