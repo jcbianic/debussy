@@ -1,7 +1,7 @@
 // The sorting of the intakes still raw: the one in front (j, k), the form that ranks it (board, type, brief), the decisions (rank, make
 // precise, merge, drop, each read again at once) and the undo of the last (z, or the toast's button). Its state is kept by name, so that
 // the page (which binds the keys) and the region (which draws) share it. No card is born here: a decision changes the plan alone.
-import type { PlanBoard, PlanForm, PlanIntake, PlanMotive } from "../utils/plan";
+import type { PlanBoard, PlanForm, PlanIntake, PlanIssue, PlanIssues, PlanMotive } from "../utils/plan";
 
 export function usePlanTriage() {
   const api = usePlanApi();
@@ -10,6 +10,13 @@ export function usePlanTriage() {
   const { busy, failure, run } = useAct();
   const { ready: planReady, plan, error, refresh } = usePlanRead();
   const boardsRead = usePolledRead("plan-boards", () => api.boards(), { outside: true });   // the boards' files: on its period, whatever the ledger says
+  // The issues are GitHub's: read once when the page opens (in the browser, so that the page is not held by it) and again only when asked,
+  // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
+  let fresh = false;
+  const issuesRead = useAsyncData<PlanIssues>("plan-issues", () => { const asked = fresh; fresh = false; return api.issues(asked); }, { server: false, lazy: true });
+  const issues = computed<PlanIssue[]>(() => issuesRead.data.value?.issues ?? []);
+  const issuesFailure = computed(() => issuesRead.data.value?.failure ?? "");
+  const reread = async () => { fresh = true; await issuesRead.refresh(); };
   const ready = Promise.all([planReady, boardsRead.ready]).then(() => undefined);
 
   const intakes = computed<PlanIntake[]>(() => plan.value?.triage ?? []);
@@ -75,10 +82,15 @@ export function usePlanTriage() {
     return done;
   }
 
+  /** An issue taken into the plan: a raw intake like an idea, put in front; the issues are read again (not on GitHub: its answer is cached). */
+  async function take(issue: PlanIssue) {
+    return run(async () => { const made = await api.take(issue); await Promise.all([refresh(), issuesRead.refresh()]); front.value = made.key; });
+  }
+
   /** An idea noted: a raw intake, put in front. True when the plan took it. */
   async function capture(idea: { title: string; brief: string }) {
     return run(async () => { const made = await api.idea(idea); await refresh(); front.value = made.key; });
   }
 
-  return { ready, error, first, intakes, current, index, boards, targets, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
+  return { ready, error, first, intakes, issues, issuesFailure, reread, take, current, index, boards, targets, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
 }

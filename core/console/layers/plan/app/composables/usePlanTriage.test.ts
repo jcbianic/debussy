@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { usePlanTriage } from "./usePlanTriage.ts";
 
 startEach(import.meta.url);
@@ -14,6 +14,7 @@ function serve(raw: ReturnType<typeof idea>[]) {
   const live = [...raw];
   const view = () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, columns: [], triage: live });
   gateway.on("GET /api/plan", view);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "" });
   gateway.on("GET /api/boards", { boards: [board("b1", "Debussy", ["feature", "bug"]), board("b2", "Site", ["page"]), board("b3", "Cassé", ["x"], { problem: "illisible" })], total: 3, pending: [], unloaded: [] });
   gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
     const { key, change } = call.body as { key: string; change: { kind: string } };
@@ -139,5 +140,51 @@ test("an empty plan where nothing was decided is a first use", async () => {
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
   assert.equal(result.first.value, true);
+  await unmount();
+});
+
+const issue = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "", url: "", board: "b1", group: "backlog", card: null });
+
+test("the issues are read once on opening, never on a tick of the ledger, and again only when asked, then GitHub is asked anew", async () => {
+  serve([idea(1, "A")]);
+  gateway.on("GET /api/plan/issues", () => ({ issues: [issue(12, "Le tableau")], failure: "" }));
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await settle();
+  assert.equal(gateway.to("GET /api/plan/issues").length, 1);
+  assert.deepEqual(gateway.to("GET /api/plan/issues")[0]!.query ?? {}, { fresh: false });
+  assert.deepEqual(result.issues.value.map((i) => i.title), ["Le tableau"]);
+  await tick(60_000);
+  assert.equal(gateway.to("GET /api/plan/issues").length, 1);
+  await result.reread();
+  assert.equal(gateway.to("GET /api/plan/issues").length, 2);
+  assert.deepEqual(gateway.to("GET /api/plan/issues")[1]!.query, { fresh: true });
+  await unmount();
+});
+
+test("taking an issue makes it a raw intake in front, and the issues are read again without asking GitHub anew", async () => {
+  const live = serve([idea(1, "A")]);
+  let offered = [issue(12, "Le tableau")];
+  gateway.on("GET /api/plan/issues", () => ({ issues: offered, failure: "" }));
+  gateway.on("POST /api/plan/issues", () => { offered = []; live.push(idea(2, "Le tableau", { source: "issue:acme/produit#12" })); return live[1]; });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await settle();
+  await result.take(result.issues.value[0]!);
+  assert.deepEqual(gateway.to("POST /api/plan/issues")[0]!.body, { board: "b1", group: "backlog", number: 12 });
+  assert.equal(result.current.value?.title, "Le tableau");
+  assert.deepEqual(result.issues.value, []);
+  assert.equal(gateway.to("GET /api/plan/issues").every((c) => (c.query as { fresh: boolean }).fresh === false), true);
+  await unmount();
+});
+
+test("when GitHub fails, the failure is kept and the ideas are still there", async () => {
+  serve([idea(1, "A")]);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "gh auth login" });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await settle();
+  assert.equal(result.issuesFailure.value, "gh auth login");
+  assert.deepEqual(result.intakes.value.map((i) => i.title), ["A"]);
   await unmount();
 });

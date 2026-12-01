@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planPath, planTab, planTabQuery, planTabs } from "./planAddress.ts";
+import { planCut, planCutQuery, planPath, planTab, planTabQuery, planTabs } from "./planAddress.ts";
 import { PLAN_COMMANDS } from "./planCommands.ts";
 import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -36,4 +36,19 @@ test("the page declares the keys of the sorting: rank, clarify, merge, drop, und
     "plan.rank": ["r"], "plan.clarify": ["p"], "plan.merge": ["m"], "plan.drop": ["x"], "plan.undo": ["z"],
     "plan.next": ["j"], "plan.previous": ["k"], "plan.capture": ["n"],
   });
+});
+
+test("the cut of the road is read from ?coupe= and written back as it was, the plain one having no mark", () => {
+  assert.deepEqual(planCut({}), { columns: "horizon", rows: "none", scope: "all" });
+  assert.deepEqual(planCut({ coupe: "horizon:none:all" }), { columns: "horizon", rows: "none", scope: "all" });
+  assert.deepEqual(planCut({ coupe: "release:feature" }), { columns: "release", rows: "feature", scope: "all" });
+  assert.deepEqual(planCut({ coupe: ["release:board:feature:3", null] }), { columns: "release", rows: "board", scope: "feature:3" });
+  assert.deepEqual(planCut({ coupe: "n'importe quoi" }), { columns: "horizon", rows: "none", scope: "all" });
+  assert.deepEqual(planCutQuery({ columns: "horizon", rows: "none", scope: "all" }), {});
+  for (const cut of [{ columns: "release", rows: "feature", scope: "all" }, { columns: "horizon", rows: "board", scope: "feature:3" }])
+    assert.deepEqual(planCut(planCutQuery(cut)), cut);
+});
+
+test("the road's address carries the cut beside the view", () => {
+  assert.equal(planTabs(tongueOf("fr"), { columns: "release", rows: "none", scope: "all" })[1]!.to, "/plan?vue=route&coupe=release%3Anone%3Aall");
 });
