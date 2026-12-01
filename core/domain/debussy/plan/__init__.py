@@ -42,4 +42,17 @@ def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = No
     return Plan(ledger, file=file, boards=boards, cards=cards)
 
 
-__all__ = ["SCHEMA_V1", "Change", "Changed", "Cut", "IntakeView", "NewIdea", "Plan", "PlanIssues", "PlanView", "TakeIssue", "intake_key", "wire"]
+__all__ = [
+    "SCHEMA_V1",
+    "Change",
+    "Changed",
+    "Cut",
+    "IntakeView",
+    "NewIdea",
+    "Plan",
+    "PlanIssues",
+    "PlanView",
+    "TakeIssue",
+    "intake_key",
+    "wire",
+]
