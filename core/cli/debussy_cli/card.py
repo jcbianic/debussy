@@ -291,9 +291,9 @@ def type_lines(s: BoardStats) -> list[str]:
         if t.cost.kind != "target" and t.lead.kind != "target":
             continue
         cost = "-" if t.cost.median is None else f"${t.cost.median:.2f}"
-        cost_target = "-" if t.cost.kind != "target" else f"${t.cost.high:.2f}"
+        cost_target = "-" if t.cost.high is None else f"${t.cost.high:.2f}"
         lead = "-" if t.lead.median is None else duration(round(t.lead.median))
-        lead_target = "-" if t.lead.kind != "target" else duration(round(t.lead.high))
+        lead_target = "-" if t.lead.high is None else duration(round(t.lead.high))
         rows.append(f"type {t.type}  {t.cards} card(s)  cost {cost} (target {cost_target})  lead {lead} (target {lead_target})")
     return rows
 
