@@ -2408,7 +2408,8 @@ class Cards:
             owners = [d.owner(c.id) for c in found]
             targets = cycles.cards.targets
             titles = self._journals.last(owners, j.TITLED)
-            measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}  # one read for every card; a board that tracks no figure reads none
+            # one read for every card; a board that tracks no figure reads none
+            measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}
         now = self._clock()
         asking = {w.id for c in found for w in _for_the_director(read.asked[c.id])}
         names = self._names(  # the requesters' and the authors of the questions: one read
