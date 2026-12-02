@@ -8,9 +8,21 @@ from debussy.session import ServerSeen
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes.")
 
 
-def seen(server, *, given=True, verdict="", status="", ok=0, ko=0, at="2026-11-08T10:00:00Z", latest=False, session="s1", n=1, last_given=True):
+def seen(
+    server, *, given=True, verdict="", status="", ok=0, ko=0, at="2026-11-08T10:00:00Z", latest=False, session="s1", n=1, last_given=True
+):
     return ServerSeen(
-        server=server, given=given, ok=ok, ko=ko, session=session, n=n, at=at, verdict=verdict, status=status, latest=latest, last_given=last_given
+        server=server,
+        given=given,
+        ok=ok,
+        ko=ko,
+        session=session,
+        n=n,
+        at=at,
+        verdict=verdict,
+        status=status,
+        latest=latest,
+        last_given=last_given,
     )
 
 
