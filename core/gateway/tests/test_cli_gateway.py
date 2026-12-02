@@ -150,3 +150,20 @@ def test_a_client_gone_kills_the_command_s_group(live):
     with contextlib.suppress(ProcessLookupError):
         os.killpg(pid, signal.SIGKILL)
     raise AssertionError("the command outlived its client")
+
+
+def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_path, monkeypatch):
+    world, client = served
+    _, _, token = a_run(world)
+    reader = tmp_path / "reader"
+    reader.write_text("#!/bin/sh\ncat \"$1\"\npwd\n")  # a command that reads the path it is given, where it runs
+    reader.chmod(0o755)
+    monkeypatch.setattr(cli, "work_of", lambda settings: replace(Work.of(settings), debussy=reader))
+    body = {"argv": ["notes/brief.md"], "cwd": "/on/the/runners/machine", "env": {}, "stdin": None}
+    sent = {"notes/brief.md": base64.b64encode(b"from the runner\n").decode()}
+    with client.stream("POST", "/cli", json={**body, "files": sent}, headers={"authorization": f"Bearer {token}"}) as r:
+        lines = [json.loads(x) for x in r.iter_lines() if x]
+    out = b"".join(base64.b64decode(x["out"]) for x in lines if "out" in x).decode()
+    assert [x["exit"] for x in lines if "exit" in x] == [0]
+    assert out.startswith("from the runner\n")  # the file is where its relative path says, in a folder of the Hub's
+    assert "/on/the/runners/machine" not in out and out.strip().splitlines()[-1] != "/"
