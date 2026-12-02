@@ -129,3 +129,6 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page-head[data-tools="kept"] .page-head__main > .meta { display: none; }
   .page-head[data-tools="kept"] .page-head__tools { padding-top: 6px; }
 }
+
+.page__rail-title { margin-right: auto; font-size: 13px; font-weight: 600; }
+.page[data-head="card"] .page-head { position: static; }

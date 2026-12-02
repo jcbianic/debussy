@@ -41,6 +41,47 @@ test("an edited draft is kept when the file changes; reset takes the file back",
   await unmount();
 });
 
+test("a file that changes under an edited draft says so; resuming takes the file and asks the check again; an intact draft never says it", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", { workflow: null, places: {} });
+  const { result, unmount } = await open();
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.reread();
+  assert.equal(result.stale.value, false);   // not edited: it followed the file
+
+  result.draft.value = "my edit";
+  gateway.on("GET /api/boards/b1/file", file("v3"));
+  await result.reread();
+  assert.equal(result.draft.value, "my edit");
+  assert.equal(result.stale.value, true);
+
+  await tick(500);   // the typing's own check, settled
+  const asked = gateway.to("POST /api/boards/check").length;
+  result.resume();
+  assert.equal(result.draft.value, "v3");
+  assert.equal(result.stale.value, false);
+  assert.equal(result.dirty.value, false);
+  await tick(0);   // the watcher runs, the timer is set
+  await tick(500);
+  assert.deepEqual(gateway.to("POST /api/boards/check").at(-1)!.body, { text: "v3" });
+  assert.equal(gateway.to("POST /api/boards/check").length, asked + 1);
+  await unmount();
+});
+
+test("going back to the file or saving ends the notice", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  result.draft.value = "my edit";
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.reread();
+  assert.equal(result.stale.value, true);
+  result.reset();
+  assert.equal(result.stale.value, false);
+  await unmount();
+});
+
 test("a missing file leaves the active definition as the draft", async () => {
   gateway.on("GET /api/boards/b1", board("active"));
   gateway.on("GET /api/boards/b1/file", { status: "missing", text: "" });
@@ -168,6 +209,26 @@ test("folding a zone lets go of what was selected inside it, a state or a link t
     assert.equal(result.selected.value === "", selected === "" || gone, selected);
     result.foldZone("one");
   }
+  await unmount();
+});
+
+test("the agent lit in the drawing is let go once the drawing read again no longer has a state it stands on", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const state = (recruits: string[]) => ({ id: "a", label: "A", stage: "a", start: true, end: "", rank: 0, line: 1, anywhere: false, entry: [], types: [], steward: "", recruits });
+  const drawn = (recruits: string[]) => ({ name: "b", start: "a", states: ["a"], workflow: { states: [state(recruits)], edges: [], types: [], flat: true, stage_edges: [], stages: [] } });
+  gateway.on("POST /api/boards/check", drawn(["chopin"]));
+  const { result, unmount } = await open();
+  await tick(0);
+  result.lit.value = "chopin";
+  gateway.on("POST /api/boards/check", drawn(["chopin"]));
+  result.draft.value = `${result.draft.value}\n# same recruit`;
+  await tick(450);
+  assert.equal(result.lit.value, "chopin");
+  gateway.on("POST /api/boards/check", drawn([]));
+  result.draft.value = `${result.draft.value}\n# no recruit`;
+  await tick(450);
+  assert.equal(result.lit.value, "");
   await unmount();
 });
 

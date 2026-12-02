@@ -69,3 +69,8 @@ master du board garde les siennes.
 
 **D8. L'équipe se dit à la naissance.** Le brief de naissance d'un orchestrateur et celui d'un master portent les ids des titulaires et
 des recrues, sans les noms que `debussy board show` donne.
+
+> **Amendement (2026-12-01, carte 277) : la recrue d'un état.**
+> **D1 bis.** Un état peut nommer les recrues qu'on y attend : `[[states]] recruits = ["<agent>", …]`. C'est une intention, dessinée sur le workflow de la page de configuration. Elle ne donne aucun droit, n'entre dans aucun tirage, ne prévient personne quand une carte entre dans l'état et ne change pas la borne de délégation (D6). Chaque id est un agent déclaré et membre de l'équipe : un titulaire, ou un agent listé dans `[board] recruits`. Un board sans cette clé ne peut donc nommer que ses titulaires, et pour nommer une autre recrue il doit d'abord l'écrire, ce qui le borne. Un id n'apparaît qu'une fois par état, et le Stage Steward de l'état n'en est pas la recrue. Le refus nomme l'état et l'agent. La déclaration appartient à Board : elle reste hors de `cycle.State`, que le juge et la passe des cartes lisent.
+> **D4 bis.** Un agent déclaré sur un état ne se renvoie pas : on retire d'abord sa déclaration. Le refus nomme l'état.
+> **D8 bis.** La déclaration n'entre ni dans le brief de naissance ni dans `WorkflowText` : le brief du handler reste la seule instruction. Le diagramme montre l'intention, le brief décide.

@@ -24,8 +24,7 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
       </button>
       <slot name="tools" />
       <span v-if="director" class="topbar__who" :title="director.name" data-test="director-who">
-        <img v-if="director.face" class="topbar__face" :src="director.face" alt="">
-        <span v-else class="topbar__face topbar__initial" aria-hidden="true">{{ director.name.charAt(0).toUpperCase() }}</span>
+        <BaseVoiceFace :voice="director" class="topbar__face" />
         <span class="topbar__name">{{ director.name }}</span>
       </span>
     </div>

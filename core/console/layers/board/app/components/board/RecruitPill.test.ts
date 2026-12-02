@@ -27,7 +27,7 @@ test("its name, its posts and its state are said on hover and focus, in the two 
   assert.match(working.find("[data-test=peek]")!.textContent!, /Ravel/);
   assert.match(working.find("[data-test=peek]")!.textContent!, /au travail/);
   const quiet = await mount(RecruitPill, { recruit: recruit(), presence: "quiet" });
-  assert.match(quiet.find("[data-test=peek]")!.textContent!, /silencieux/);
+  assert.match(quiet.find("[data-test=peek]")!.textContent!, /au repos/);
 });
 
 test("the popover opening says which agent is peeked at, its closing says none, and a click closes it", async () => {

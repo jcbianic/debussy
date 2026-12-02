@@ -19,17 +19,23 @@ type Evolution = {
 const props = defineProps<{
   board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number };
   chat: Chat | null; now: number; busy: boolean; failure: string; persona: Persona | null; retitleFailure: string; narrow: boolean;
-  evolution?: Evolution;
+  evolution?: Evolution; docked?: boolean; about?: { id: string; label: string } | null; states?: readonly string[];   // `docked`: a column of the page beside its content, no panel over it
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const message = defineModel<string>("message", { required: true });
 const files = defineModel<File[]>("files", { required: true });
 const archived = defineModel<boolean>("archived", { required: true });
-defineEmits<{
+const emit = defineEmits<{
   tell: []; pick: [name: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; retitle: [title: string];
-  askEvolution: []; pickEvolution: [card: { id: number; title: string; state: string }]; asked: []; leave: [];
+  unabout: []; pickState: [id: string]; askEvolution: []; pickEvolution: [card: { id: number; title: string; state: string }]; asked: []; leave: [];
 }>();
 const { t } = useI18n();
+// The states the steward names in code are chips to press: they choose the state in the drawing (the page's).
+const talking = useTemplateRef<HTMLElement>("talking");
+const mark = () => { if (talking.value && props.states?.length) markStateChips(talking.value, props.states); };
+onMounted(mark);
+onUpdated(mark);
+const press = (e: Event) => { const id = stateOfChip(e.target as Element); if (id) emit("pickState", id); };
 // The list of conversations: unfolded when the Director chose so, else when there are several and the screen is wide; the choice is forgotten at each opening.
 const chosen = ref<boolean | null>(null);
 watch(open, (o) => { if (o) chosen.value = null; });
@@ -42,8 +48,8 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="t('board.steward.dialog', { name: board.name })" :ui="{ content: 'board-talk' }">
-    <template #content="{ close }">
+  <BoardStewardFrame v-model:open="open" :title="t('board.steward.dialog', { name: board.name })" :docked="!!docked">
+    <template #default="{ close }">
       <SessionTalkHead :head="head" :persona="who" :agent-to="who ? agentPath(who.id) : ''" :session-to="steward && !fresh ? sessionPath(steward) : ''" :busy="busy" :retitle-failure="retitleFailure" @retitle="$emit('retitle', $event)" @dismiss="close">
         <template #mark><UIcon name="i-lucide-crown" class="icon-s talk-head__crown" /></template>
         <template v-if="steward && !fresh" #session>
@@ -58,7 +64,7 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
           <BoardStewardEvolutions v-if="evolving" :requests="evolving.requests" :activity="evolving.activity" :selected="mode === 'card' ? evolving.shown?.card ?? 0 : 0" :asking="mode === 'request'"
                                   @pick="$emit('pickEvolution', $event)" @ask="$emit('askEvolution')" />
         </div>
-        <div class="board-talk__chat">
+        <div ref="talking" class="board-talk__chat" @click="press" @keydown.enter="press">
           <div v-if="evolving && mode === 'request'" class="board-talk__start" data-test="evolution-request">
             <BaseEmpty>{{ t('board.evolutions.requestEmpty') }}</BaseEmpty>
             <BaseAskEvolution v-model:message="message" v-model:files="files" :from="`board:${board.id}`" :from-name="board.name" :target="evolving.target" :busy="busy" :failure="failure" @asked="$emit('asked')" />
@@ -81,6 +87,7 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
           </template>
           <SessionChat v-else-if="steward && chat" :chat="chat" :session="steward.name" :now="now">
             <template #footer>
+              <BoardStewardAbout v-if="about !== undefined" :about="about" @drop="$emit('unabout')" />
               <BaseComposer v-model="message" v-model:files="files" surface="board-steward" :about="`board:${board.id}`" :busy="busy" :failure="failure" :label="t('board.steward.say')"
                             :placeholder="board.problem ? t('board.steward.repair') : t('board.steward.where')" data-test="board-talk" @submit="$emit('tell')" />
             </template>
@@ -89,6 +96,7 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
             <BaseEmpty v-if="steward">{{ t('board.steward.reading') }}</BaseEmpty>
             <BaseEmpty v-else-if="fresh">{{ t('board.steward.freshStart') }}</BaseEmpty>
             <BaseEmpty v-else>{{ t('board.steward.noSteward') }}</BaseEmpty>
+            <BoardStewardAbout v-if="about !== undefined" :about="about" @drop="$emit('unabout')" />
             <BaseComposer v-model="message" v-model:files="files" surface="board-steward" :about="`board:${board.id}`" :busy="busy" :failure="failure" :label="t('board.steward.say')"
                           :placeholder="board.problem ? t('board.steward.repair') : t('board.steward.where')" data-test="board-talk" @submit="$emit('tell')" />
           </div>
@@ -96,5 +104,5 @@ const mode = computed(() => evolving.value?.mode ?? "talk");
       </div>
       </div>
     </template>
-  </USlideover>
+  </BoardStewardFrame>
 </template>

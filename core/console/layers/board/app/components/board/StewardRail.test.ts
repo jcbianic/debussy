@@ -77,3 +77,15 @@ test("each conversation of the rail shows its title first, then its technical na
   assert.ok(facts.querySelector(".board-conversation__name") === null && facts.contains(row.querySelector("small")));
   assert.match(facts.textContent!, /running/);
 });
+
+test("on its definition's page the steward's fold is called by its name, counts its conversations and starts folded; elsewhere it keeps its title and stays open", async () => {
+  const talks = [conversation("steward-flux.2", "2026-01-01T11:00:00Z"), conversation("steward-flux", "2026-01-01T10:00:00Z")];
+  const persona = { id: "r1", name: "Ravel", has_face: false };
+  const here = await mount(StewardRail, { detail: detail(session("m1", "steward-flux"), talks), now: NOW, persona, folded: true });
+  assert.equal(here.find("[data-test=board-rail-steward] .fold__title")!.textContent, "Ravel");
+  assert.equal(here.find("[data-test=board-rail-steward]")!.hasAttribute("data-open"), false);
+  assert.equal(here.find("[data-test=board-rail-steward] .fold__count, [data-test=board-rail-steward] b")!.textContent, "2");
+  const elsewhere = await mount(StewardRail, { detail: detail(session("m1", "steward-flux"), talks), now: NOW, persona });
+  assert.equal(elsewhere.find("[data-test=board-rail-steward] .fold__title")!.textContent, "Steward");
+  assert.equal(elsewhere.find("[data-test=board-rail-steward]")!.hasAttribute("data-open"), true);
+});

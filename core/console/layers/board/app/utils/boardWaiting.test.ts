@@ -9,9 +9,10 @@ import { BOARD } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
 
 test("a file read again replaces a draft left as it was read, and keeps a draft being edited", () => {
-  assert.equal(boardNextDraft("", null, "FILE"), "FILE");   // the first read
-  assert.equal(boardNextDraft("FILE", "FILE", "FILE v2"), "FILE v2");   // not edited: it follows the file
-  assert.equal(boardNextDraft("EDITED", "FILE", "FILE v2"), "EDITED");   // being edited: kept
+  assert.deepEqual(boardNextDraft("", null, "FILE"), { draft: "FILE", stale: false });   // the first read
+  assert.deepEqual(boardNextDraft("FILE", "FILE", "FILE v2"), { draft: "FILE v2", stale: false });   // not edited: it follows the file, no notice
+  assert.deepEqual(boardNextDraft("EDITED", "FILE", "FILE v2"), { draft: "EDITED", stale: true });   // being edited: kept, and the file moved under it
+  assert.deepEqual(boardNextDraft("EDITED", "FILE", "EDITED"), { draft: "EDITED", stale: false });   // the file became what the draft says: nothing to warn of
 });
 
 test("what waits for the Director on a board is worded from the brick's tally, its total first, a part at zero left out; the sidebar's badge is the same total", () => {

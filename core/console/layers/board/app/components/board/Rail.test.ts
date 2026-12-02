@@ -84,3 +84,21 @@ test("a board that has a repository leads to its clone's page; one that has none
   const withClone = await mount(Rail, { detail: cloned });
   assert.equal(withClone.find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
 });
+
+test("on its definition's page the folds are the prototype's, in its order, folded: Définition, Postes, Dépôt (its repositories, and the way to its clone)", async () => {
+  const full = detail();
+  full.board.repositories = [{ id: "app", repository: "jcbianic/debussy", role: "", default: true, product: false }];
+  full.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
+  const recruits = [{ agent: "lead", agent_name: "Lead", posts: ["Board Steward"], cards: 0, reliefs: 0, working: false, has_face: false }];
+  const { find, findAll } = await mount(Rail, { detail: full, here: true, recruits });
+  assert.deepEqual(findAll("section.fold").map((f) => f.getAttribute("data-test")), ["board-rail-definition", "board-rail-posts", "board-rail-clone"]);
+  assert.deepEqual(findAll("section.fold").map((f) => f.hasAttribute("data-open")), [false, false, false]);
+  assert.equal(find("[data-test=board-rail-clone] .fold__title")!.textContent, "Dépôt");
+  assert.match(find("[data-test=board-rail-clone]")!.textContent!, /jcbianic\/debussy/);
+  assert.equal(find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
+});
+
+test("on the board's own page the definition fold stays open, as before", async () => {
+  const { find } = await mount(Rail, { detail: detail() });
+  assert.equal(find("[data-test=board-rail-definition]")!.hasAttribute("data-open"), true);
+});

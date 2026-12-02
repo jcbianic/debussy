@@ -626,3 +626,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .library-empty__where { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 6px 0 0; color: var(--sk-ink2); font-size: 13.5px; }
 .library-empty__link { color: var(--sk-accent); font-weight: 600; text-decoration: none; }
 .library-empty__link:hover, .library-empty__link:focus-visible { text-decoration: underline; }
+
+/* A voice's face (BaseVoiceFace): its initial, where it has no image. The place gives it its size. */
+.voice__initial { display: inline-flex; align-items: center; justify-content: center; background: var(--sk-sunk); color: var(--sk-ink); font-size: 12px; font-weight: 600; }

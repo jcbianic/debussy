@@ -206,7 +206,7 @@ test("a handler with no session at work is quiet, in the reader's words", () => 
   assert.equal(faces({ handler_agent: "ravel", active: 1 }, working).handler?.state, "au travail");
   const fr = faces({ handler_agent: "ravel", active: 0 }, working, { working: tongueOf("fr").t("board.presence.working"), quiet: tongueOf("fr").t("board.presence.quiet") });
   const en = faces({ handler_agent: "ravel", active: 0 }, working, { working: EN_TONGUE.t("board.presence.working"), quiet: EN_TONGUE.t("board.presence.quiet") });
-  assert.deepEqual([fr.handler?.presence, fr.handler?.state, en.handler?.state], ["quiet", "silencieux", "quiet"]);
+  assert.deepEqual([fr.handler?.presence, fr.handler?.state, en.handler?.state], ["quiet", "au repos", "at rest"]);
   assert.equal(faces({ handler_agent: "nobody", active: 1 }).handler, null);   // a handler off the team is not drawn
 });
 

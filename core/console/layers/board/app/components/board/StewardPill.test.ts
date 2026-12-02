@@ -51,7 +51,7 @@ test("its state is one of two words, the same everywhere, in the tooltip too; no
   assert.equal(working.find("[data-test=board-steward-presence]")!.textContent, "au travail");
   assert.match(pill.getAttribute("title")!, /· au travail$/);
   const quiet = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 0, yours: 0 }, presence: "quiet" });
-  assert.equal(quiet.find("[data-test=board-steward-presence]")!.textContent, "silencieux");
+  assert.equal(quiet.find("[data-test=board-steward-presence]")!.textContent, "au repos");
   const unsaid = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 0, yours: 0 } });   // an unreadable board: the pill stays, with no state
   assert.equal(unsaid.find("[data-test=board-steward-presence]"), null);
   assert.equal(unsaid.find("[data-test=board-steward-pill]")!.getAttribute("data-presence"), null);
@@ -62,7 +62,7 @@ test("a board with no steward yet says the first message starts it, whatever its
   const pill = find("[data-test=board-steward-pill]")!;
   assert.match(pill.textContent!, /Ravel\s*à démarrer/);
   assert.equal(find("[data-test=board-steward-presence]"), null);
-  assert.equal(pill.getAttribute("title"), "Démarrer le Board Steward du board Le flux · silencieux");
+  assert.equal(pill.getAttribute("title"), "Démarrer le Board Steward du board Le flux · au repos");
 });
 
 test("the pill says how many conversations are open and how many are for the Director, as icon and figure, each absent at 0", async () => {

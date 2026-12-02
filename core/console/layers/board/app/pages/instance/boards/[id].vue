@@ -13,11 +13,21 @@ const c = useBoardConfig(id);
 const copy = useCopyId();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
-const { mode, data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
+const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
-const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
+const speaker = useDirectorSpeaker();
+const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
+const { docked } = useBoardDockedTalk(talk.open);   // above 1100 px the conversation is a column beside the drawing, which stays within reach
+// The state chosen in the drawing goes with the message (a cross lets it go); a state the steward names, pressed, is chosen, and under 1100 px the panel steps aside to show it.
+const dropped = ref(false);
+const about = computed(() => { const s = dropped.value ? undefined : flow.value?.states.find((x) => x.id === selected.value); return s ? { id: s.id, label: s.label } : null; });
+watch(selected, () => { dropped.value = false; });
+const tongue = useTongue();
+const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));   // its face and its name even before it has a conversation
+const tell = async () => { message.value = aboutMessage(message.value, about.value, tongue.value); if (await c.tell(talk.target.value)) await talk.told(); };
+const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
@@ -28,7 +38,7 @@ await Promise.all([c.ready, team.ready, routined.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
-const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value }) : null));
+const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value, stale: c.stale.value }) : null));
 const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
 // What the view says: a family per table of the file (its status, its count, its lines), over the active definition's places; a routine held makes its family warn.
 const families = computed(() => (data.value ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
@@ -43,7 +53,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
 </script>
 
 <template>
-  <AppPage v-if="data" :rail-label="t('board.one')">
+  <AppPage v-if="data" :rail-label="t('board.one')" head="card">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
@@ -54,11 +64,20 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :tally="talk.tally.value" @open="talk.open.value = true" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :presence="boardAgentPresence(team.recruits.value, flow?.steward ?? '')" :tally="talk.tally.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
-    <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" :alerts="alerts" @save="c.save" @reset="c.reset" @goto="gotoFamily" />
+    <template #rail>
+      <BaseFold name="board-rail-workflow" :title="t('board.flowFacts.fold')" icon="i-lucide-workflow">
+        <BoardWorkflowFacts :flow="flow" :selected="selected" :type="flowType" :director="director" @reveal="c.reveal" />
+      </BaseFold>
+      <BoardStewardRail :detail="data" :now="now" :persona="stewardFace" folded @pick="showTalk" @begin="beginTalk" />
+      <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
+    </template>
+    <div class="board-dock" :data-docked="docked || undefined">
+    <div class="board-dock__main">
+    <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" :alerts="alerts" @save="c.save" @reset="c.reset" @resume="c.resume" @goto="gotoFamily" />
     <div v-if="!boardIsPost(data.board) && file" class="board-settings__tools" data-test="board-tools">
       <BaseSegmented :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
       <BoardSettingsLegend v-if="mode === 'view'" :statuses="families.map((f) => f.status)" />
@@ -66,8 +85,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
     <BoardSettings v-if="boardIsPost(data.board) || mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
       <template #workflow>
-        <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
-        <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
+        <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" :lit="lit" :director="director" :compact="narrow" @select="(key) => (selected = key)" @fold="c.foldZone" @light="(agent) => (lit = agent)" />
       </template>
       <template #clones>
         <BoardRepository v-model:paths="paths" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
@@ -81,13 +99,11 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </BoardSettings>
     <BaseNotice v-if="!boardIsPost(data.board) && mode === 'file' && flowProblem" tone="bad" icon="i-lucide-circle-alert" data-test="board-flow-problem">{{ flowProblem }}</BaseNotice>
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
-    <template #rail>
-      <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
-    </template>
+    </div>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
-                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow" :docked="docked" :about="about" :states="flow?.states.map((x) => x.id) ?? []"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" @unabout="dropped = true" @pick-state="pickState" />
+    </div>
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t('board.page.notFound', { id }) }}</BaseNotice>

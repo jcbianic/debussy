@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardConversation, BoardWatch } from "./boardTeam.ts";
-import { boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardRecruitSub, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardPeekCards, BOARD_PEEK_CARDS, boardAgentTab } from "./boardTeam.ts";
+import { boardAgentPresence, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardRecruitSub, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardPeekCards, BOARD_PEEK_CARDS, boardAgentTab } from "./boardTeam.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -44,7 +44,7 @@ test("the head of a board is the holder of its steward's post, none without one;
   assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel"), undefined, FR_TONGUE), "Parler à RAVEL");
-  assert.equal(boardRecruitText(recruit("ravel"), "quiet", FR_TONGUE), "Parler à RAVEL (silencieux)");
+  assert.equal(boardRecruitText(recruit("ravel"), "quiet", FR_TONGUE), "Parler à RAVEL (au repos)");
   assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working", FR_TONGUE), "Parler à RAVEL (au travail) : vous attend");   // a conversation waits for the Director
 });
 
@@ -123,4 +123,13 @@ test("boardPeekCards: the peek shows at most five cards, then how many more", ()
 test("boardAgentTab: an agent a conversation waits on opens on « Conversation », any other on « En cours »", () => {
   assert.equal(boardAgentTab({ awaits: true }), "talk");
   assert.equal(boardAgentTab({ awaits: false }), "work");
+});
+
+test("a steward's state on the configuration page is read from the team: at work when it works, at rest when it does not, none while the team does not list it", () => {
+  const team = [{ agent: "ravel", working: true }, { agent: "satie", working: false }];
+  assert.equal(boardAgentPresence(team, "ravel"), "working");
+  assert.equal(boardAgentPresence(team, "satie"), "quiet");
+  assert.equal(boardAgentPresence(team, "faure"), undefined);
+  assert.equal(boardAgentPresence([], "ravel"), undefined);
+  assert.equal(boardAgentPresence(team, ""), undefined);
 });

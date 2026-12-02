@@ -259,11 +259,12 @@ class Boards:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
         found = grammar.places(text)
+        known = {a.id: (a.name or a.id, bool(a.face)) for a in self._agents.agents().agents}
         return Checked(
             name=x.name,
             start=x.cards.start,
             states=[s.id for s in x.cards.states],
-            workflow=Workflow.of(x, found),
+            workflow=Workflow.of(x, found, known),
             migration=x.migration,
             former=list(x.former),
             places=found,
@@ -413,7 +414,8 @@ class Boards:
 
     def dismiss(self, key: str, agent: str, caller: Caller = DIRECTOR) -> BoardView:
         """An agent removed from `[board] recruits`, as an edit is: the list stays, empty if it was the last (the team is bounded still).
-        Refused for a holder, who is freed from the posts' page, and not found when it is no recruit of the file."""
+        Refused for a holder, who is freed from the posts' page, for one a state declares (`[[states]] recruits`: withdraw the declaration
+        first), and not found when it is no recruit of the file."""
         with self._lock:
             b = self._need(key)
         files = self._folder()
@@ -424,6 +426,8 @@ class Boards:
             raise refused("HOLDER", f"{agent} tient le poste {post} : il se libère depuis la page Configurer")
         if agent not in (x.recruits or ()):
             raise not_found("RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id}")
+        if states := [i for i, ids in x.placed.items() if agent in ids]:
+            raise refused("PLACED", f"{agent} est déclaré sur l'état {', '.join(states)} : retirez d'abord sa déclaration (recruits)")
         return self.edit(b.id, grammar.team(text, [r for r in x.recruits or () if r != agent]), caller)
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:

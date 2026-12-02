@@ -39,15 +39,26 @@ export function useBoardConfig(id: Ref<string>) {
   const source = computed(() => (data.value && file.value ? boardDraft(data.value.definition, file.value) : null));
   const draft = ref("");
   const dirty = computed(() => source.value !== null && draft.value !== source.value);
-  watch(source, (now, before) => { if (now !== null) draft.value = boardNextDraft(draft.value, before ?? null, now); }, { immediate: true });
+  /** The file changed while the draft was being edited: the draft was kept, and saving it would overwrite that change. */
+  const stale = ref(false);
+  watch(source, (now, before) => {
+    if (now === null) return;
+    const next = boardNextDraft(draft.value, before ?? null, now);
+    draft.value = next.draft;
+    stale.value = stale.value && next.draft !== now ? true : next.stale;
+  }, { immediate: true });
+  watch(dirty, (d) => { if (!d) stale.value = false; });
   /** A link "in the file" may be shown: the editor holds the active definition itself, read, and the file is not one waiting to be adopted. */
   const linked = computed(() => places.value !== null && draft.value === definition.value && file.value?.status !== "changed");
-  const reset = () => { if (source.value !== null) draft.value = source.value; };
+  const reset = () => { if (source.value !== null) draft.value = source.value; stale.value = false; };
+  /** The file taken back over a draft that went stale: the draft is the file, and the workflow is drawn again (the draft's watcher asks the check). */
+  const resume = reset;
 
   // The draft's workflow, asked of the brick once the typing pauses; an answer that comes after a newer ask is dropped.
   const checking = useAct();
   const flow = ref<BoardFlow | null>(null);
   const selected = ref("");
+  const lit = ref("");   // the agent chosen in the band (`DIRECTOR` for the Director): the states it stands on stay lit
   const flowType = ref("");
   const zonesFolded = ref<string[]>([]);   // the workflow's zones drawn as one box (column ids): none by default
   /** Folds a zone, or opens it again; folding lets go of what it hid (a state in it, a link that touches it) in `selected`. */
@@ -61,7 +72,7 @@ export function useBoardConfig(id: Ref<string>) {
   let turn = 0;
   const readFlow = (text: string) => {
     const mine = ++turn;
-    return checking.run(async () => { const c = await api.check(text); if (mine === turn) flow.value = c.workflow; });
+    return checking.run(async () => { const c = await api.check(text); if (mine === turn) { flow.value = c.workflow; if (lit.value && !flowLit(c.workflow, lit.value)?.size) lit.value = ""; } });
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   watch(draft, (text, before) => {
@@ -109,5 +120,5 @@ export function useBoardConfig(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   // The draft is taken from the file here too, for the server's watchers never run again: it renders as the client's first render does.
   const ready = Promise.all([detail.ready, filed, placed]).then(() => { if (draft.value === "" && source.value !== null) draft.value = source.value; });
-  return { mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
+  return { stale, resume, mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, lit, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
 }
