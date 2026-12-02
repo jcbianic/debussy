@@ -207,6 +207,7 @@ MIGRATIONS: tuple[str, ...] = (
     plan.SCHEMA_V2,  # 117. plan_features, plan_blocks, plan_intakes.feature: the features that gather intakes under a destination, and the dependencies' table (ADR 0110, card 265)
     plan.SCHEMA_V3,  # 118. plan_releases, plan_features.release: the releases that gather features, ordered, delivered by the Director (ADR 0110, card 265)
     account.SCHEMA_V5,  # 119. quota_probe, quota_samples rebuilt with a harness: the rows they held are `claude`'s (card 286)
+    runners.SCHEMA_V2,  # 120. orders: what a runner is told to do, given in order, taken once under a secret kept as a hash, ended once (ADR 0106, card 300)
 )
 
 

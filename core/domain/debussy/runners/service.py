@@ -3,7 +3,9 @@ the shared work); a Director's machine joins under its login, and a Director has
 
 from __future__ import annotations
 
+import builtins
 import secrets
+import sqlite3
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -11,9 +13,9 @@ from pathlib import Path
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.runners.model import HUB, PROTOCOL, digest, renews
+from debussy.runners.model import HUB, PROTOCOL, absent, beats, digest, may_cancel, next_offset, proves, renews, well_formed
 from debussy.runners.store import RunnerStore
-from debussy.runners.views import Joined, RunnerView
+from debussy.runners.views import Joined, Order, Report, RunnerView, Taken
 
 
 class Runners:
@@ -63,3 +65,117 @@ class Runners:
             fresh = uuid.uuid4().hex
             self._store.add(fresh, director, name, at, protocol, digest(secret))
             return Joined(id=fresh, token=secret)
+
+    def absent(self, id: str, at: str) -> str:
+        """Why no work is to be sent to the runner `id` at `at` (`''` when it may): retired, or unheard past the delay, with since when."""
+        with self._lock:
+            row = self._store.get(id)
+        if row is None:
+            raise not_found("RUNNER", f"atelier {id!r} inconnu")
+        return absent(id, str(row["joined_at"]), str(row["seen_at"]), str(row["retired_at"]), at)
+
+    def order(self, runner: str, kind: str, body: str, ref: str) -> Order:
+        """Write an order for `runner`. REFUSED `ABSENT` for a runner that is absent (the barrier and this write are not under one lock),
+        INVALID for a kind that is not `<family>.<verb>`."""
+        if not well_formed(kind):
+            raise invalid("ORDER", f"la sorte {kind!r} ne dit pas <famille>.<verbe>")
+        with self._lock, self._ledger.transaction():
+            at = self._clock()
+            why = self.absent(runner, at)
+            if why:
+                raise refused("ABSENT", f"atelier absent : {why}")
+            return self._view(self._order(self._store.add_order(runner, kind, body, ref, at)))
+
+    def cancel(self, order: int) -> Order:
+        """Cancel an order, before its take only."""
+        with self._lock, self._ledger.transaction():
+            row = self._order(order)
+            if not may_cancel(str(row["taken_at"]), str(row["cancelled_at"]), str(row["ended_at"])):
+                raise refused("TAKEN", f"l'ordre {order} est déjà pris, fini ou annulé : il ne s'annule plus")
+            self._store.cancel(order, self._clock())
+            return self._view(self._order(order))
+
+    def pending(self, runner: str, after: int) -> builtins.list[Order]:
+        """The orders of `runner` after the id `after`, in the order they were given, those cancelled or ended left out. Asking is hearing
+        the runner: `seen_at` is written once per beat at most."""
+        with self._lock, self._ledger.transaction():
+            row = self._store.get(runner)
+            at = self._clock()
+            if row is not None and not row["retired_at"] and beats(str(row["seen_at"]), at):
+                self._store.seen(runner, at)
+            return [self._view(r) for r in self._store.pending(runner, after)]
+
+    def take(self, runner: str, order: int, former: str = "") -> Taken:
+        """The runner takes an order: once. A secret is minted and only its hash kept. A runner back from a restart presents the secret of
+        its former take and takes it again under a new one: the former proves nothing then."""
+        secret = secrets.token_urlsafe(32)
+        with self._lock, self._ledger.transaction():
+            row = self._of(runner, order)
+            kept = row["secret_hash"]
+            if row["cancelled_at"] or row["ended_at"] or (row["taken_at"] and not proves(str(kept or ""), former)):
+                raise refused("TAKEN", f"l'ordre {order} n'est plus à prendre")
+            self._store.take(order, self._clock(), digest(secret))
+            return Taken(order=self._view(self._order(order)), secret=secret)
+
+    def taken_with(self, secret: str) -> Order | None:
+        """The order a secret of a take proves, as long as it is neither ended nor cancelled."""
+        with self._lock:
+            row = self._store.with_secret(digest(secret))
+        return None if row is None else self._view(row)
+
+    def report(self, runner: str, order: int, report: Report) -> Order:
+        """The runner says its order ended: once, after its take."""
+        with self._lock, self._ledger.transaction():
+            row = self._of(runner, order)
+            if not row["taken_at"] or row["ended_at"] or row["cancelled_at"]:
+                raise refused("NOT_TAKEN", f"l'ordre {order} n'est pas pris, ou déjà fini")
+            self._store.end(order, self._clock(), report.model_dump_json())
+            return self._view(self._order(order))
+
+    def stream(self, order: int) -> Path:
+        """Where the stream of an order is kept: `<folder>/<order>.stream`."""
+        return self.folder / f"{order}.stream"
+
+    def push(self, runner: str, order: int, offset: int, data: bytes) -> int:
+        """The runner pushes `data` of an order's stream at `offset`: kept once (the same push again changes nothing), a gap refused with
+        the offset expected. Returns the size now kept."""
+        with self._lock:
+            self._of(runner, order)
+        path = self.stream(order)
+        size = path.stat().st_size if path.exists() else 0
+        tail = b""
+        if 0 <= offset <= size and path.exists():
+            with path.open("rb") as f:
+                f.seek(offset)
+                tail = f.read(len(data))
+        end = next_offset(size, offset, data, tail)
+        if end is None:
+            raise refused("OFFSET", f"offset {offset} refusé, attendu {size}")
+        if end > size:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            with path.open("ab") as f:
+                f.write(data[size - offset :])
+        return end
+
+    def orders_of(self, ref: str) -> builtins.list[Order]:
+        """The orders written under `ref`, in the order they were given."""
+        with self._lock:
+            return [self._view(r) for r in self._store.of_ref(ref)]
+
+    def _order(self, id: int) -> sqlite3.Row:
+        row = self._store.order(id)
+        if row is None:
+            raise not_found("ORDER", f"ordre {id} inconnu")
+        return row
+
+    def _of(self, runner: str, order: int) -> sqlite3.Row:
+        row = self._order(order)
+        if row["runner"] != runner:
+            raise not_found("ORDER", f"l'ordre {order} n'est pas de l'atelier {runner!r}")
+        return row
+
+    @staticmethod
+    def _view(row: sqlite3.Row) -> Order:
+        data = dict(row)
+        data["report"] = Report.model_validate_json(data["report"]) if data["report"] else None
+        return Order.model_validate(data)

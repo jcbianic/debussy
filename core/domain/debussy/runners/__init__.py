@@ -14,10 +14,10 @@ from pathlib import Path
 from debussy.kernel.sqlite import Ledger
 from debussy.runners.model import HUB, PROTOCOL
 from debussy.runners.service import Runners
-from debussy.runners.store import SCHEMA_V1
-from debussy.runners.views import Joined, RunnerView
+from debussy.runners.store import SCHEMA_V1, SCHEMA_V2
+from debussy.runners.views import Joined, Order, Report, RunnerView, Taken
 
-__all__ = ["HUB", "PROTOCOL", "SCHEMA_V1", "Joined", "RunnerView", "Runners", "wire"]
+__all__ = ["HUB", "PROTOCOL", "SCHEMA_V1", "SCHEMA_V2", "Joined", "Order", "Report", "RunnerView", "Runners", "Taken", "wire"]
 
 
 def wire(ledger: Ledger, folder: Path) -> Runners:

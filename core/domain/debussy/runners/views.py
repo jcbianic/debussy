@@ -20,3 +20,34 @@ class Joined(View):
 
     id: str
     token: str
+
+
+class Order(View):
+    """An order written for a runner: what to do (`kind`, `body`, both opaque here), for whom (`ref`, its writer's key), and where it stands."""
+
+    id: int
+    runner: str
+    kind: str
+    body: str
+    ref: str
+    at: str
+    taken_at: str
+    cancelled_at: str
+    ended_at: str
+    report: Report | None
+
+
+class Report(View):
+    """How a runner says an order ended: its code, why, and what it knows of it (`native`, `transcript`: opaque here)."""
+
+    code: int
+    why: str = ""
+    native: str = ""
+    transcript: str = ""
+
+
+class Taken(View):
+    """What a take gives back: the order and the secret of this take, in clear this once (only its hash is kept)."""
+
+    order: Order
+    secret: str
