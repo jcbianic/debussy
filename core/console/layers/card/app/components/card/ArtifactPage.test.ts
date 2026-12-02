@@ -219,3 +219,12 @@ test("the provenance is drawn for an artifact a recipe made, and absent for one 
   const hand = await mount(ArtifactPage, of(DEMO, 1));
   assert.equal(hand.find("[data-test=artifact-recipe]"), null);
 });
+
+test("the source of a .py version is drawn in colour, its text as it is", async () => {
+  const base = of(FRAMING, 2, { texts: { 5: "def f():\n    return 1\n" } });
+  const deposit = { ...base.deposit!, name: "core/x.py" };
+  const { find } = await mount(ArtifactPage, { ...base, deposit });
+  const pre = find("pre.card-doc")!;
+  assert.ok(pre.querySelector("[data-tok=keyword]"));
+  assert.equal(pre.textContent, "def f():\n    return 1\n");
+});

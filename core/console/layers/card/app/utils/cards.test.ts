@@ -94,6 +94,10 @@ test("an artifact is drawn as text by its name", () => {
   assert.deepEqual(["x.patch", "CHANGES.DIFF", "cadrage.md", "q.toml"].map((name) => cardArtifactIsDiff({ name })), [true, true, false, false]);
 });
 
+test("a Python file is text, so that its source is read and drawn in colour", () => {
+  assert.deepEqual(["x.py", "x.PYI", "x.pyc", "py"].map((name) => cardArtifactIsText({ name })), [true, true, false, false]);
+});
+
 test("a Mermaid source is text and no image; an SVG is an image and no text", () => {
   assert.equal(cardArtifactIsText({ name: "archi.mmd" }), true);
   assert.equal(cardArtifactIsImage({ name: "archi.mmd" }), false);

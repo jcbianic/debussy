@@ -111,7 +111,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
           @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
         />
         <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
-        <pre v-else class="card-doc">{{ text }}</pre>
+        <BaseCode v-else class="card-doc" :text="text" :of="deposit.name" />
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>
       <CardWholeComment v-if="wholeOpen" :key="`${target?.id}:${quoted.n}`" :name="target!.name" :sent="wholeSent" :queued="wholeQueued" :seed="quoted.text || (deposit && cardArtifactIsVideo(deposit) ? seed : '')" :opened="!!quoted.text" :who="who" @add="buffered" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)" />

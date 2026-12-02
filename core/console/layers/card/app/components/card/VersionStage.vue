@@ -51,7 +51,7 @@ const decision = computed(() => props.version.decision);
             />
             <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && !source" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
-            <pre v-else class="card-doc">{{ texts[d.id] ?? "…" }}</pre>
+            <BaseCode v-else class="card-doc" :text="texts[d.id] ?? '…'" :of="d.name" />
           </template>
           <figcaption><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
         </figure>

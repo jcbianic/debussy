@@ -252,7 +252,8 @@
 
 /* BaseDiff: a diff, line by line, tinted by `data-kind`. */
 .diff { margin: 4px 0 8px; padding: 8px 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
-.diff span { display: block; padding: 0 10px; white-space: pre; }
+/* The lines of BaseDiff and the gutter of a numbered row: not every span of a row, since a token is one. */
+.diff > span, .diff__gut { display: block; padding: 0 10px; white-space: pre; }
 .diff [data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 14%, transparent); color: var(--sk-ok); }
 .diff [data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 14%, transparent); color: var(--sk-bad); }
 .diff [data-kind="hunk"] { background: var(--sk-surface); color: var(--sk-info); }
@@ -263,6 +264,10 @@
 .diff--rows [data-kind="del"] code::before { content: "−"; margin-right: 1ch; }
 .diff--rows [data-kind="ctx"] code::before { content: " "; margin-right: 1ch; }
 .diff--rows code { font: inherit; }
+/* A row's text is in the ink, for its tokens to be read on the tint: the marker alone says added or removed in colour. */
+.diff--rows [data-kind="add"] code, .diff--rows [data-kind="del"] code { color: var(--sk-ink); }
+.diff--rows [data-kind="add"] code::before { color: var(--sk-ok); }
+.diff--rows [data-kind="del"] code::before { color: var(--sk-bad); }
 
 /* BaseTags: labels with a count. */
 .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
