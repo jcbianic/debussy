@@ -1625,11 +1625,14 @@ class Cards:
             raise not_found("NO_HANDLER", f"carte {c.id} : pas de handler, {where}")
         cwd, told, runner = self._pass.workplace(c)
         return self._agents.tell(
-            self._pass.address(c, o, cwd, text, told, self._pass.mother(c), self._pass.provisional(c), runner).model_copy(
-                update={"files": files or []}
-            ),
+            self._with_files(self._pass.address(c, o, cwd, text, told, self._pass.mother(c), self._pass.provisional(c), runner), files),
             caller,
         )
+
+    @staticmethod
+    def _with_files(tell: AssignmentTell, files: builtins.list[Attachment] | None) -> AssignmentTell:
+        """`tell` with the files sent along its message, after those its birth carries (a handler at a runner is sent its brief's)."""
+        return tell.model_copy(update={"files": [*tell.files, *(files or [])]})
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's handler asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session

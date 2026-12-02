@@ -694,10 +694,17 @@ def diff_brief(n: int) -> str:
     )
 
 
-def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
+def clone_at_runner(r: Cloned) -> str:
+    """Where a repository's clone is at a runner, said relative to a card's folder: its default place `<runtime>/clones/<name>` (ADR 0106,
+    D9), never a path of the Hub."""
+    return f"../../clones/{r.repository.rsplit('/', 1)[-1]}"
+
+
+def repositories_brief(c: CardEntry, repositories: Sequence[Cloned], at_runner: bool = False) -> str:
     """What a handler is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
     and the branch Debussy reads the card's diff on in each, `card-<n>`. How to make it is the agent's (ADR 0063). Empty for one
-    repository: its brief is what it always was."""
+    repository: its brief is what it always was. `at_runner`: the handler works at a runner, told the clone's default place there, and
+    nothing the Hub knows of it (its path, whether it is there)."""
     if len(repositories) < 2:
         return ""
     n = c.id
@@ -708,7 +715,7 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
         diff_brief(n),
     ]
     for r in repositories:
-        where = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        where = clone_at_runner(r) if at_runner else f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
         lines.append(
             f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository}{', ' + r.role if r.role else ''} ; clone : {where}"
         )
@@ -723,9 +730,10 @@ def bench_brief(path: str) -> str:
     return f"## Son établi\n`{path}` : un dossier à la carte seule, dans l'instance, ignoré par git, qui part avec elle."
 
 
-def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
+def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]], at_runner: bool = False) -> str:
     """What a card's handler is told of the card's work folders (ADR 0075, D4): one per repository of its board, its own, out of the
-    board's clone, empty at its birth, with the clone it is made from. Data only: what to do with them is the handler's file."""
+    board's clone, empty at its birth, with the clone it is made from. Data only: what to do with them is the handler's file. `at_runner`:
+    each folder is said relative to the card's, and the clone at its default place there (ADR 0106, D9): nothing of the Hub."""
     if not places:
         return ""
     lines = [
@@ -734,7 +742,7 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
         diff_brief(c.id),
     ]
     for r, work in places:
-        clone = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        clone = clone_at_runner(r) if at_runner else f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
         lines.append(f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository} ; dossier de travail : {work} ; clone : {clone}")
     return "\n".join(lines)
 

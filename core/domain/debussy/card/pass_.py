@@ -19,6 +19,7 @@ from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Entry, Journal
+from debussy.session import Attachment
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
@@ -157,14 +158,16 @@ class Pass:
         worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before. The third is the runner the
         folder was opened at (empty: the Hub's): opened by an order that is written before the handler's first message (ADR 0106)."""
         clones = self._boards.repositories(c.board) if c.board else []
-        told = d.repositories_brief(c, clones)
         # the card's bench, with or without a worksite: a pointer, never its cwd (card 296)
         bench = d.bench_brief(self._worksite.bench(str(c.id)))
         place = self._worksite.open(str(c.id), [r.id for r in clones])
         if place is None:
-            return self._boards.workdir(c.board), "\n\n".join(x for x in (told, bench) if x), ""
-        works = d.workplaces_brief(c, list(zip(clones, place.works, strict=True)))
-        return place.home, "\n\n".join(x for x in (told, works, bench) if x), place.runner
+            return self._boards.workdir(c.board), "\n\n".join(x for x in (d.repositories_brief(c, clones), bench) if x), ""
+        at = bool(place.runner)  # D9: at a runner the text names relative folders and the default clone, nothing of the Hub
+        works = [w.rsplit("/", 1)[-1] if at else w for w in place.works]
+        told = d.repositories_brief(c, clones, at)
+        brief = "\n\n".join(x for x in (told, d.workplaces_brief(c, list(zip(clones, works, strict=True)), at), bench) if x)
+        return place.home, brief, place.runner
 
     def provisional(self, c: CardEntry) -> bool:
         """Whether the card's title is still the one derived from its brief, now: read when its handler starts, so a card the
@@ -191,16 +194,17 @@ class Pass:
     ) -> AssignmentTell:
         """A message to the card's handler, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
+        at = bool(runner)  # D9: a handler at a runner is sent the files of its brief, never the paths where the Hub keeps them
         birth = Birth(
             role=o.role,
             owner=f"card:{c.id}",
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother, provisional, self._files(c), self._heads(mother)),
+            brief=d.briefed(c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother)),
             threshold=o.threshold,
             runner=runner,
         )
-        return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
+        return AssignmentTell(name=d.handler(c.id), text=text, birth=birth, files=self._attached(c) if at else [])
 
     def _heads(self, mother: CardEntry | None) -> dict[str, tuple[str, str]]:
         """What the parent card declared in her journal, repository by repository (ADR 0109); empty for a card that has none."""
@@ -209,6 +213,10 @@ class Pass:
     def _files(self, c: CardEntry) -> builtins.list[str]:
         """Where the files of the card's brief are, for its handler to read at their paths (ADR 0080)."""
         return [str(self._media.path(c.id, n)) for n in c.brief_files.splitlines()]
+
+    def _attached(self, c: CardEntry) -> builtins.list[Attachment]:
+        """The files of the card's brief as files, under the names they were given (ADR 0106, D9), for a handler at a runner."""
+        return [Attachment(name=n.split("-", 1)[-1], data=self._media.path(c.id, n).read_bytes()) for n in c.brief_files.splitlines()]
 
     def handler(self, card: int) -> AssignmentView | None:
         """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""

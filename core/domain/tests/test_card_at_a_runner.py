@@ -11,6 +11,7 @@ from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, director
 from debussy.kernel.clock import now, shifted
 from debussy.kernel.errors import DomainError
+from debussy.session import Attachment
 
 BOARD = """
 [board]
@@ -93,3 +94,31 @@ def test_a_card_s_folder_at_a_runner_is_opened_before_its_handler_runs(act, runn
     (launched,) = orders(act, runner, "run.")
     assert opened.id < launched.id and launched.kind == "run.launch"
     assert json.loads(launched.body)["cwd"] == f"runtime:sites/{card}"
+
+
+def first_said(w, card):
+    return w.sessions.get(w.cards.get(str(card)).handler.name).messages[0].body
+
+
+def test_a_handler_at_a_runner_is_told_no_path_of_the_hub(act, runner):
+    act.remote("acme/app")
+    act.clone("act")  # the board's clone is present at the Hub: its path is the Hub's own
+    card = act.cards.create(NewCard(title="Une carte", board="act", files=[Attachment(name="n.txt", data=b"notes")]), ALICE).id
+    said = first_said(act, card)
+    hub = [str(act.folder.parent), str(act.folder)]
+    assert not any(p in said for p in hub), said
+    assert "Ses dossiers de travail" in said and "../../clones/app" in said
+
+
+def test_a_card_s_files_reach_its_handler_at_a_runner_as_files(act, runner):
+    card = act.cards.create(NewCard(title="Une carte", board="act", files=[Attachment(name="n.txt", data=b"notes")]), ALICE).id
+    first = act.sessions.get(act.cards.get(str(card)).handler.name).messages[0]
+    assert [f.label for f in first.files] == ["n.txt"]  # sent as a file the run keeps, under the name it had
+    assert "Fichiers joints" not in first.body.split("Fichiers joints")[0]  # the text itself names no path of the Hub
+    assert str(act.media) not in first.body and "../../" in first.body
+
+
+def test_a_handler_at_the_hub_is_told_what_it_was_told_before(act, runner):
+    card = act.cards.create(NewCard(title="Partagée", board="act", files=[Attachment(name="n.txt", data=b"notes")]), DIRECTOR).id
+    said = first_said(act, card)
+    assert f"- {act.media / str(card)}" in said and "../../" not in said  # the paths where the Hub keeps the files, as before
