@@ -103,7 +103,7 @@ test("`[` and `]` go to the previous and the next line of the frieze that opens 
   assert.equal(cardCourseStep(rows, "nope", -1), "timeline");
 });
 
-const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }, { proof: "capture", state: "promised" }], tickets: [] }, { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised" }], tickets: [] }] } as const;
+const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, outside: [], rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised", found: [], missing: [], why: "" }, { proof: "capture", state: "promised", found: [], missing: [], why: "" }], tickets: [] }, { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised", found: [], missing: [], why: "" }], tickets: [] }] } as const;
 
 test("the Contrat line follows the first piece of the type that carries the contract, once, for a card with a decision as for a flat one", () => {
   const rows = named(frieze({ contract: GRID } as never));

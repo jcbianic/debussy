@@ -4,6 +4,7 @@
 import type { CardContract } from "../../utils/cards";
 
 const props = defineProps<{ contract: CardContract }>();
+const cellOf = (row: CardContract["rows"][number], proof: string) => row.cells.find((c) => c.proof === proof);
 const planned = computed(() => props.contract.promise !== null);
 const { t } = useI18n();
 const tongue = useTongue();
@@ -27,8 +28,9 @@ const PROOFS = [
       <tr v-for="r in contract.rows" :key="r.id" data-test="card-contract-row" :data-criterion="r.id">
         <th scope="row"><b class="num">{{ r.id }}</b> <span data-test="card-contract-text">{{ r.text }}</span></th>
         <template v-for="p in PROOFS" :key="p.proof">
-          <td v-if="r.cells.some((c) => c.proof === p.proof)" class="card-contract__cell" data-state="promised" :data-test="`card-contract-cell-${p.proof}`">
-            <UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}
+          <td v-if="cellOf(r, p.proof)" class="card-contract__cell" :data-state="cellOf(r, p.proof)!.state" :data-test="`card-contract-cell-${p.proof}`">
+            <CardContractStructure v-if="p.proof === 'structure' && cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" />
+            <template v-else><UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}</template>
           </td>
           <td v-else class="card-contract__cell" data-state="none" :data-test="`card-contract-cell-${p.proof}`" :aria-label="t('card.contract.notPromised')">–</td>
         </template>
@@ -36,6 +38,12 @@ const PROOFS = [
       </tr>
     </tbody>
   </table>
+  <p v-if="contract.outside.length" class="card-contract__outside" data-tone="neutral" data-test="card-contract-outside">
+    <b>{{ t("card.contract.outside") }}</b>
+    <span v-for="o in contract.outside" :key="`${o.kind}-${o.name}`" class="card-contract__outside-item" data-test="card-contract-outside-item">
+      {{ [o.name, ...(o.files ? [t("card.contract.files", { n: o.files })] : []), ...o.names].join(" · ") }}
+    </span>
+  </p>
   <p v-if="contract.promise" class="card-contract__promise" data-test="card-contract-promise">
     {{ t("card.contract.promise", { tickets: contract.tickets, bricks: contract.promise.bricks, edges: contract.promise.edges, interfaces: contract.promise.interfaces }) }}
   </p>

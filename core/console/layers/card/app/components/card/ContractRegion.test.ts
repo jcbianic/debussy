@@ -9,9 +9,10 @@ import { ref } from "vue";
 
 startEach(import.meta.url);
 
-const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, rows: [
-  { id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }, { proof: "capture", state: "promised" }], tickets: [] },
-  { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised" }], tickets: [] },
+const S = { found: [], missing: [], why: "" };
+const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, outside: [], rows: [
+  { id: "C1", text: "Un", cells: [{ proof: "test", state: "promised", ...S }, { proof: "capture", state: "promised", ...S }], tickets: [] },
+  { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised", ...S }], tickets: [] },
 ] };
 
 test("with a contract the matrix is drawn, a row per criterion", async () => {
