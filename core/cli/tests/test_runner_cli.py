@@ -24,7 +24,7 @@ def fake_join(monkeypatch, said):
 
 
 def test_a_second_join_from_the_same_folder_keeps_its_id(bare, tmp_path, monkeypatch):
-    said: list[dict] = []
+    said: list[dict[str, str]] = []
     fake_join(monkeypatch, said)
     folder = str(tmp_path / "atelier")
     args = ("runner", "join", "https://hub:3160", "--folder", folder, "--fingerprint", "AB" * 32, "--login", "jc")
@@ -40,7 +40,7 @@ def test_a_second_join_from_the_same_folder_keeps_its_id(bare, tmp_path, monkeyp
 
 
 def test_serve_takes_an_order_of_the_hub_to_its_end(bare, world, tmp_path, monkeypatch):
-    from debussy.runners import HubHttp, HubInMemory
+    from debussy.runners import HubInMemory
 
     runners = world.debussy.runners
     runner = runners.join("jc", "laptop").id
@@ -53,7 +53,6 @@ def test_serve_takes_an_order_of_the_hub_to_its_end(bare, world, tmp_path, monke
     assert r.exit_code == 0, r.output
     ended = runners.orders_of("ref-1")[0]
     assert ended.id == order.id and ended.taken_at and ended.report.code == 1 and "pas de cette sorte" in ended.report.why
-    assert HubHttp  # the real adapter is the one the command names, patched here
 
 
 def test_serve_without_a_join_says_where_to_join(bare, tmp_path):
