@@ -215,8 +215,28 @@ def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, worl
     work = client.get("/cards/board/auto/stats").json()["by_type"][0]
     assert {k: work[k] for k in ("type", "label", "cards")} == {"type": "work", "label": "work", "cards": 0}
     assert not {"cost_median_usd", "cost_target_usd", "lead_median_s", "lead_target_s"} & work.keys()  # the figures carry them now
-    assert work["cost"] == {"median": None, "low": None, "high": 2.0, "n": 0, "kind": "target", "points": []}
-    assert work["lead"] == {"median": None, "low": None, "high": None, "n": 0, "kind": "", "points": []}
+    assert work["cost"] == {
+        "median": None,
+        "low": None,
+        "high": 2.0,
+        "n": 0,
+        "kind": "target",
+        "short": False,
+        "need": 8,
+        "count": 0,
+        "points": [],
+    }
+    assert work["lead"] == {
+        "median": None,
+        "low": None,
+        "high": None,
+        "n": 0,
+        "kind": "",
+        "short": False,
+        "need": 8,
+        "count": 0,
+        "points": [],
+    }
 
 
 def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
