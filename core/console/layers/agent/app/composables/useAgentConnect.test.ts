@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import type { AgentConnectors } from "../utils/agentConnectors.ts";
 import { useAgentConnect } from "./useAgentConnect.ts";
 
@@ -68,7 +68,7 @@ test("confirming sends connect and strict; the toast's Annuler sends account", a
 });
 
 test("a refusal is the failure, the dialog stays open and nothing is read again", async () => {
-  gateway.on("PATCH /api/agents/lead", () => { throw Object.assign(new Error("refused"), { statusCode: 422, data: { why: "serveur non défini" } }); });
+  gateway.on("PATCH /api/agents/lead", () => { throw gateway.failure(422, "serveur non défini"); });
   let done = 0;
   const { result, unmount } = await mountComposable(() => useAgentConnect(ref("lead"), ref("Ravel"), ref(held(null, { strict: PLAN })), async () => { done++; }));
   await result.attach(["linear"]);
