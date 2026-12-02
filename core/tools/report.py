@@ -261,7 +261,7 @@ try:
     spec.loader.exec_module(arch)
     interfaces, exported, verbs = (getattr(arch, f) for f in functions)
     out["names"] = sorted([m, n] for m in interfaces() for n in {*exported(m), *verbs(m)})
-except Exception as e:
+except BaseException as e:  # a file of the tree's own: even a SystemExit or a skip leaves the edges
     out["errors"]["names"] = repr(e)
 print(json.dumps(out))
 """
@@ -299,7 +299,10 @@ def dependency_names(root: Path) -> set[str]:
 def tree_shape(runner: Runner, root: Path) -> dict[str, Any]:
     """The edges and the interface names of the tree at `root`, as `SHAPE` says them (a family it could not read is `None`, its cause in
     `errors`), read in a process that refuses a `debussy` that is not the tree's."""
-    return dict(json.loads(runner([sys.executable, "-I", "-c", SHAPE, str(root), ",".join(ARCH_FUNCTIONS)], root)))
+    try:
+        return dict(json.loads(runner([sys.executable, "-I", "-c", SHAPE, str(root), ",".join(ARCH_FUNCTIONS)], root)))
+    except Exception as e:  # the script died (a tree that is not the one it expects, a crash): both families are lost, nothing else
+        return {"edges": None, "names": None, "errors": {"edges": repr(e), "names": repr(e)}}
 
 
 def edge_count(runner: Runner, root: Path) -> int:

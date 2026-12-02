@@ -416,7 +416,7 @@ def test_the_files_of_each_brick_are_those_the_diff_touches_uncommitted_included
     git(root, "commit", "-qm", "committed")
     touch(root, "core/cli/debussy_cli/app.py", "core/tools/report.py")  # not committed
     git(root, "update-ref", "refs/remotes/origin/HEAD", "HEAD~1")
-    # tracked changes only: the uncommitted file must be added to be seen by `git diff`, as a measure of a card's tree does
+    # `git diff` sees tracked files only: `-N` makes the uncommitted ones count (a file not tracked is not in `bricks`)
     git(root, "add", "-N", "core/cli/debussy_cli/app.py", "core/tools/report.py")
     assert structure_of(root)["bricks"] == {"build": ["build.py"], "card": ["journal.py"], "cli": ["app.py"]}
 
@@ -469,3 +469,23 @@ def test_the_structure_the_report_writes_is_one_the_core_keeps(tmp_path):
     assert not unreadable and structure is not None
     assert structure.names is not None and structure.names.added == (("card", "Card"), ("card", "Card.a"))
     assert structure.unmeasured == {"console": "console"} and structure.edges is not None and structure.bricks is not None
+
+
+def test_a_shape_that_dies_loses_its_two_families_and_nothing_else(tmp_path):
+    root = set_up(tmp_path)
+
+    def runner(argv, cwd):
+        return "" if "-I" in argv else rp.run(argv, cwd)  # the script of each tree gives no JSON
+
+    said: list[str] = []
+    found = rp.structure_figures(runner, root / "core", said.append)
+    assert found["structure.interface.card"] == 0 and found["structure.deps"] == 0 and "structure.edges" not in found
+    assert found["structure"]["unmeasured"] == {"console": "console", "edges": "tool", "names": "tool"} and "bricks" in found["structure"]
+    assert any("edges" in s for s in said)
+
+
+def test_an_architecture_test_that_exits_leaves_the_edges_measured(tmp_path):
+    root = set_up(tmp_path, {"arch": ARCH + FUNCTIONS + "raise SystemExit('no')\n"})
+    found = rp.structure_figures(rp.run, root / "core", print)
+    assert found["structure"]["unmeasured"] == {"console": "console", "names": "tool"} and "edges" in found["structure"]
+    assert found["structure.edges"] == 0
