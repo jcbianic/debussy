@@ -852,10 +852,16 @@ class MeasureRow(View):
 
 
 class ContractCell(View):
-    """One proof a criterion promises; `state` is what it stands at (the promise alone, for now: the measure will fill it)."""
+    """One proof a criterion promises; `state` is what it stands at: `promised` (nothing said yet, or the plan's promise not yet judged),
+    `verified`, `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
+    promised that the measure found (`found`) and did not (`missing`), each as the plan writes it (`card`, `+a→b`, `+brick:Name`), and
+    `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all)."""
 
     proof: Literal["test", "capture", "structure"]
-    state: Literal["promised"] = "promised"
+    state: Literal["promised", "verified", "unproven", "unmeasured"] = "promised"
+    found: list[str] = []
+    missing: list[str] = []
+    why: Literal["", "console", "tool"] = ""
 
 
 class ContractRow(View):
@@ -877,6 +883,16 @@ class ContractPromise(View):
     interfaces: int
 
 
+class ContractOutside(View):
+    """Structure the measure found that no ticket promises, by brick or by edge, never by file: a `brick` (`files` it touched, and the
+    interface names moved under it, `names`, signed) or an `edge` (`+a→b`, `-a→b`)."""
+
+    kind: Literal["brick", "edge"]
+    name: str
+    files: int = 0
+    names: list[str] = []
+
+
 class ContractView(View):
     """A card's contract as its framing promises it: the type of artifact that carries it (where its page places it), the count
     (`criteria`; `promised`, the proofs promised in all) and a row per criterion, in the order of its file. Computed once, by `card.contract`."""
@@ -887,6 +903,7 @@ class ContractView(View):
     rows: list[ContractRow]
     tickets: int = 0  # the tickets of the plan deposited; 0 before it
     promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
+    outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
 
 
 class CardMeasure(View):

@@ -1728,10 +1728,16 @@ class Cards:
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
         figures = self._figures(c, cycles, doing.cost_usd, now)  # read once: the page's targets and its signal are these
-        measure = j.card_measure(m, cycles.cards.targets if cycles else None) if (m := _last_measured(journal)) else None
+        last = _last_measured(journal)
+        measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         return CardDetail(
-            contract=ct.grid(held, w.types),
+            contract=ct.grid(
+                held,
+                w.types,
+                j.measurement(last) if last else None,
+                bool(awaited) or (cycles is not None and cycles.cards.outcome(c.state) == "success"),
+            ),
             card=self._card(c, names),
             title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",

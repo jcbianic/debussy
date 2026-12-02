@@ -9,7 +9,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from debussy.artifact import Artifact
-from debussy.card.views import ContractCell, ContractPromise, ContractRow, ContractView
+from debussy.card import measure as ms
+from debussy.card.views import ContractCell, ContractOutside, ContractPromise, ContractRow, ContractView
 from debussy.cycle import ArtifactTypeView
 from debussy.kernel.errors import invalid
 
@@ -33,9 +34,100 @@ def planned(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> 
     return max(mine, key=lambda a: a.place).deposit.tickets if mine else ()
 
 
-def grid(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> ContractView | None:
+def _edge(text: str) -> tuple[str, ms.Pair]:
+    sign, a, b = text[0], *text[1:].split("→")
+    return sign, (a, b)
+
+
+def _name(text: str) -> tuple[str, ms.Pair]:
+    brick, _, name = text[1:].partition(":")
+    return text[0], (brick, name)
+
+
+def _moved(moved: ms.Moved, sign: str, pair: ms.Pair) -> bool:
+    return pair in (moved.added if sign == "+" else moved.removed)
+
+
+def _promised_elements(tickets: Sequence[Any]) -> list[str]:
+    """What the tickets promise, once each, in the plan's order: bricks, then edges, then interfaces."""
+    return list(
+        dict.fromkeys(
+            [*(b for t in tickets for b in t.bricks), *(e for t in tickets for e in t.edges), *(i for t in tickets for i in t.interfaces)]
+        )
+    )
+
+
+def _read(element: str, s: ms.Structure) -> bool | str:
+    """Whether the measure `s` found a promised `element` (True, False), or why it cannot say (the family's or the brick's reason)."""
+    if element[0] in "+-" and "→" in element:
+        sign, (a, b) = _edge(element)
+        family, bricks, found = s.edges, (a, b), lambda m: _moved(m, sign, (a, b))
+        key = "edges"
+    elif element[0] in "+-":
+        sign, (brick, name) = _name(element)
+        family, bricks, found = s.names, (brick,), lambda m: _moved(m, sign, (brick, name))
+        key = "names"
+    else:
+        family, bricks, found = s.bricks, (element,), lambda m: bool(m.get(element))
+        key = "bricks"
+    if why := next((s.unmeasured[x] for x in bricks if x in s.unmeasured), None):
+        return why
+    return found(family) if family is not None else s.unmeasured.get(key, "tool")
+
+
+def _structure_cell(promised: Sequence[str], measure: ms.Measure | None, validating: bool) -> ContractCell:
+    """The Structure cell of a criterion whose tickets promise `promised`, against the last `measure`'s structure: `promised` before any
+    measure, or before validation while something is missing; `unproven` at validation; `unmeasured` when the measure could not say
+    (and nothing certain is missing); `verified` when all is found."""
+    if measure is None or not promised:
+        return ContractCell(proof="structure")
+    if (s := measure.structure) is None:  # a line written before the structure, or from a report without it, or with no base
+        return ContractCell(proof="structure", state="unmeasured")
+    found, missing, why = [], [], ""
+    for element in promised:
+        got = _read(element, s)
+        if isinstance(got, str):
+            why = why or got
+        else:
+            (found if got else missing).append(element)
+    state = ("unproven" if validating else "promised") if missing else "unmeasured" if why else "verified"
+    return ContractCell.model_validate({"proof": "structure", "state": state, "found": found, "missing": missing, "why": why})
+
+
+def _outside(tickets: Sequence[Any], s: ms.Structure) -> list[ContractOutside]:
+    """The structure `s` moved that no ticket promises, by brick (its files counted, never named; the interface names moved under it) and
+    by edge. A family the measure did not give adds nothing. A brick counts as promised when any ticket names it, in `bricks`, an edge or an interface."""
+    promised = _promised_elements(tickets)
+    edges = {_edge(e) for e in promised if e[0] in "+-" and "→" in e}
+    names = {_name(i) for i in promised if i[0] in "+-" and "→" not in i}
+    named = {b for b in promised if b[0] not in "+-"} | {x for _, (a, b) in edges for x in (a, b)} | {b for _, (b, _n) in names}
+    by_brick: dict[str, ContractOutside] = {}
+    for brick, files in sorted((s.bricks or {}).items()):
+        if brick not in named and brick not in s.unmeasured:
+            by_brick[brick] = ContractOutside(kind="brick", name=brick, files=len(files))
+    for sign, moved in (("+", s.names.added if s.names else ()), ("-", s.names.removed if s.names else ())):
+        for brick, name in moved:
+            if (sign, (brick, name)) not in names and brick not in s.unmeasured:
+                out = by_brick.setdefault(brick, ContractOutside(kind="brick", name=brick))
+                out.names.append(f"{sign}{brick}:{name}")
+    found = [
+        ContractOutside(kind="edge", name=f"{sign}{a}→{b}")
+        for sign, moved in (("-", s.edges.removed if s.edges else ()), ("+", s.edges.added if s.edges else ()))
+        for a, b in moved
+        if (sign, (a, b)) not in edges and a not in s.unmeasured and b not in s.unmeasured
+    ]
+    return [*sorted(by_brick.values(), key=lambda o: o.name), *found]
+
+
+def grid(
+    held: Mapping[int, Artifact],
+    types: Sequence[ArtifactTypeView],
+    measure: ms.Measure | None = None,
+    validating: bool = False,
+) -> ContractView | None:
     """The grid of a card's contract: from the last deposit of the type that declares one among `types`, a row per criterion, its promised
-    cells only, and the tickets of the plan that carry it. None when `promised` finds none."""
+    cells only, and the tickets of the plan that carry it. The Structure cell is judged against the card's last `measure` (None: none
+    taken yet), `validating` saying the card is at its validation (where a promise not found is `unproven`). None when `promised` finds none."""
     if (found := promised(held, types)) is None:
         return None
     carrier, criteria = found
@@ -44,7 +136,12 @@ def grid(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> Con
         ContractRow(
             id=c.id,
             text=c.text,
-            cells=[ContractCell.model_validate({"proof": p}) for p in c.proofs],
+            cells=[
+                _structure_cell(_promised_elements([t for t in tickets if c.id in t.criteria]), measure, validating)
+                if p == "structure"
+                else ContractCell.model_validate({"proof": p})
+                for p in c.proofs
+            ],
             tickets=[t.id for t in tickets if c.id in t.criteria],
         )
         for c in criteria
@@ -59,7 +156,13 @@ def grid(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> Con
         else None
     )
     return ContractView(
-        type=carrier.id, criteria=len(rows), promised=sum(len(r.cells) for r in rows), rows=rows, tickets=len(tickets), promise=promise
+        type=carrier.id,
+        criteria=len(rows),
+        promised=sum(len(r.cells) for r in rows),
+        rows=rows,
+        tickets=len(tickets),
+        promise=promise,
+        outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
     )
 
 

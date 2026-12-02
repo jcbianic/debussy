@@ -4,6 +4,9 @@ the declaration its board gives, whether the framing is checked. A refusal write
 import pytest
 
 from debussy.card import Change, NewCard
+from debussy.card import journal as j
+from debussy.card import measure as ms
+from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -256,3 +259,105 @@ def test_the_promise_is_counted_once_per_brick_edge_and_interface(framed, tmp_pa
 
 def test_a_grid_before_any_plan_has_no_promise_size(framed):  # 311:C12
     assert framed.cards.get("1").contract.promise is None
+
+
+# ------------------------------------------------------------------------------ the Structure cells and the outside row, measured (311:C12, C13)
+
+WORDS = ms.Structure(
+    unmeasured={"console": "console"},
+    bricks={"card": ("journal.py", "measure.py"), "schema": ("lock.py",)},
+    edges=ms.Moved(added=(("card", "artifact"), ("cli", "card")), removed=(("card", "queue"),)),
+    names=ms.Moved(added=(("card", "Cards.contract"), ("card", "Cards.extra")), removed=()),
+)
+
+
+def measured(world, structure, owner=1):
+    zeros = {k: 0 for k in ms.KINDS}
+    m = ms.Measure(commit="abc", dirty=False, base="main", files=(), lines=zeros, added=zeros, removed=zeros, structure=structure)
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(j.measured(owner, "2026-12-02T10:00:00Z", HANDLER, m, "framing"))
+
+
+def promising(world, tmp_path, **promise):
+    world.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], **promise)))], HANDLER)
+
+
+def structure_cell(world):
+    return next(c for c in world.cards.get("1").contract.rows[1].cells if c.proof == "structure")
+
+
+def test_a_promised_structure_found_by_the_measure_is_verified(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["card"], edges=["+card→artifact", "-card→queue"], interfaces=["+card:Cards.contract"])
+    assert structure_cell(framed).state == "promised"  # no measure yet
+    measured(framed, WORDS)
+    cell = structure_cell(framed)
+    assert (cell.state, cell.missing) == ("verified", [])
+    assert cell.found == ["card", "+card→artifact", "-card→queue", "+card:Cards.contract"]
+
+
+def test_a_promised_structure_missing_at_validation_is_unproven(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["card"], edges=["+card→board"])
+    measured(framed, WORDS)
+    before = structure_cell(framed)
+    assert (before.state, before.found, before.missing) == ("promised", ["card"], ["+card→board"])
+    framed.cards.set("1", Change.to_state("done"))  # the board's end: the card is at its validation
+    after = structure_cell(framed)
+    assert (after.state, after.missing) == ("unproven", ["+card→board"])
+
+
+def test_structure_done_outside_the_plan_goes_to_the_outside_row_by_brick_and_edge(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["card"], edges=["+card→artifact"], interfaces=["+card:Cards.contract"])
+    measured(framed, WORDS)
+    out = framed.cards.get("1").contract.outside
+    assert [(o.kind, o.name, o.files, o.names) for o in out] == [
+        ("brick", "card", 0, ["+card:Cards.extra"]),
+        ("brick", "schema", 1, []),
+        ("edge", "-card→queue", 0, []),
+        ("edge", "+cli→card", 0, []),
+    ]
+    assert "journal.py" not in framed.cards.get("1").contract.model_dump_json()
+
+
+def test_a_measure_without_structure_reads_unmeasured(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["card"])
+    measured(framed, None)
+    cell = structure_cell(framed)
+    assert (cell.state, cell.why) == ("unmeasured", "")
+    assert framed.cards.get("1").contract.outside == []
+
+
+def test_a_promise_on_the_console_reads_unmeasured_console(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["console"])
+    measured(framed, WORDS)
+    cell = structure_cell(framed)
+    assert (cell.state, cell.why) == ("unmeasured", "console")
+    framed.cards.set("1", Change.to_state("done"))
+    assert structure_cell(framed).state == "unmeasured"  # never « sans preuve »: nothing could be said
+    assert all(o.name != "console" for o in framed.cards.get("1").contract.outside)
+
+
+def test_a_promise_written_in_the_measure_s_words_is_kept(framed, tmp_path):  # 311:C12
+    (a, b), (c, d), (e, name) = WORDS.edges.added[0], WORDS.edges.removed[0], WORDS.names.added[0]
+    promising(framed, tmp_path, bricks=list(WORDS.bricks), edges=[f"+{a}→{b}", f"-{c}→{d}"], interfaces=[f"+{e}:{name}"])
+    measured(framed, ms.read_structure(ms.structure_data(WORDS)))
+    assert structure_cell(framed).state == "verified"
+
+
+def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(tmp_path):  # 311:C13
+    from conftest import World  # the same migrations, a new process
+
+    folder, at = tmp_path / "boards", tmp_path / "runtime" / "debussy.sqlite"
+    first = World(folder=folder, ledger_at=at)
+    first.define("self", BOARD)
+    first.cards.create(NewCard(title="Le tri", board="self", type="work"))
+    first.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    promising(first, tmp_path, bricks=["card"])
+    measured(first, WORDS)
+    kept = first.cards.get("1").contract
+    first.close()
+    second = World(folder=folder, ledger_at=at)
+    try:
+        assert second.cards.get("1").contract == kept
+        assert kept.rows[1].cells[1].state == "verified"
+    finally:
+        second.close()
