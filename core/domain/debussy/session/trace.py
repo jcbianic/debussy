@@ -203,9 +203,7 @@ def _steps(t: RunTrace) -> list[TraceStep]:
 def _tool(c: Call) -> ToolView:
     """A call as the view shows it: the one place that reads a tool's name for its MCP server (`MCP_TOOL`)."""
     m = MCP_TOOL.match(c.name)
-    return ToolView(
-        name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=c.name[m.end() :] if m else ""
-    )
+    return ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=m[2] if m else "")
 
 
 def _cut(lines: list[str]) -> list[str]:

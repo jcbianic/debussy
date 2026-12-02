@@ -335,18 +335,18 @@ def connectors(name: Annotated[str, typer.Option("--name", help="A server: the o
         for u in e.uses:
             last = f"  last {u.session_name} #{u.n} {u.at}" if u.n else ""
             lines.append(f"agent {u.agent}  {u.mode}  {u.state}{f' ({u.status})' if u.status else ''}  {u.ok} ok {u.ko} ko{last}")
-        u = p.usage
-        if u.since:
-            lines.append(f"tools since {u.since[:10]}")
+        use = p.usage
+        if use.since:
+            lines.append(f"tools since {use.since[:10]}")
         lines += [
             f"tool {t.tool}  {t.ok} ok {t.ko} ko  {', '.join(a.id for a in t.agents)}" + (f"  last {t.last}" if t.last else "")
-            for t in u.tools
+            for t in use.tools
         ]
-        if u.before_ok or u.before_ko:
+        if use.before_ok or use.before_ko:
             lines.append(
-                f"before {u.since[:10]}, no detail: {u.before_ok} ok {u.before_ko} ko"
-                if u.since
-                else f"no detail yet: {u.before_ok} ok {u.before_ko} ko"
+                f"before {use.since[:10]}, no detail: {use.before_ok} ok {use.before_ko} ko"
+                if use.since
+                else f"no detail yet: {use.before_ok} ok {use.before_ko} ko"
             )
         if p.unreadable:
             lines.append(f"! {p.unreadable}")
