@@ -403,7 +403,7 @@
       "awaitsDecision": "attend ta décision",
       "upcoming": "à venir"
     },
-    "contract": { "criterion": "Critère", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promis", "notPromised": "non promise" },
+    "contract": { "criterion": "Critère", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promis", "notPromised": "non promise", "ticket": "Ticket", "promise": "{tickets} tickets · promesse : {bricks} briques, {edges} arêtes, {interfaces} interfaces" },
     "stale": { "code": "STALE", "at": "à {time}", "since": "depuis votre lecture.", "nothingSent": "rien envoyé", "noteKept": "note gardée", "codeHint": "409 en HTTP, 3 en CLI", "close": "Fermer" },
     "decisions": {
       "label": "Ce qu'elle attend",

@@ -581,4 +581,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-contract tbody th b { margin-right: 6px; color: var(--sk-ink2); }
 .card-contract__cell { white-space: nowrap; }
 .card-contract__cell[data-state="promised"] { color: var(--sk-ink); }
+.card-contract__tickets { white-space: nowrap; color: var(--sk-ink2); }
+.card-contract__promise { margin: 8px 0 0; font-size: 12px; color: var(--sk-ink2); }
 .card-contract__cell[data-state="none"] { color: var(--sk-ink2); }

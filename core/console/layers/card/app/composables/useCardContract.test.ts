@@ -6,7 +6,7 @@ import { useCardContract } from "./useCardContract.ts";
 
 startEach(import.meta.url);
 
-const GRID = { type: "framing", criteria: 1, promised: 1, rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }] }] };
+const GRID = { type: "framing", criteria: 1, promised: 1, tickets: 0, promise: null, rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }], tickets: [] }] };
 
 test("the contract is the one the card's read carries: the same key, one request, nothing more", async () => {
   gateway.on("GET /api/cards/7", { card: { id: 7 }, contract: GRID });

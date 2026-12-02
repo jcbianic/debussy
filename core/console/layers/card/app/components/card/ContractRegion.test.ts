@@ -9,9 +9,9 @@ import { ref } from "vue";
 
 startEach(import.meta.url);
 
-const GRID = { type: "framing", criteria: 2, promised: 3, rows: [
-  { id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }, { proof: "capture", state: "promised" }] },
-  { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised" }] },
+const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, rows: [
+  { id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }, { proof: "capture", state: "promised" }], tickets: [] },
+  { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised" }], tickets: [] },
 ] };
 
 test("with a contract the matrix is drawn, a row per criterion", async () => {
@@ -42,4 +42,14 @@ test("the page and the region read the same key and share its timer: a period br
   assert.equal(gateway.to("GET /api/cards/7").length, before + 1);
   unmount();
   await page.unmount();
+});
+
+test("a plan on the card's read gives the Ticket column and the size of the promise, drawn as the view says, nothing computed", async () => {  // 311:C12
+  const planned = { ...GRID, tickets: 2, promise: { bricks: 3, edges: 0, interfaces: 0 }, rows: GRID.rows.map((r, i) => ({ ...r, tickets: i === 0 ? ["T1"] : ["T1", "T2"] })) };
+  gateway.on("GET /api/cards/7", { card: { id: 7 }, contract: planned });
+  const { findAll, find, unmount } = await mount(ContractRegion, { card: "7" });
+  await settle();
+  assert.deepEqual(findAll("[data-test=card-contract-tickets]").map((c) => c.textContent?.trim()), ["T1", "T1, T2"]);
+  assert.match(find("[data-test=card-contract-promise]")!.textContent ?? "", /2 tickets · promesse : 3 briques, 0 arêtes, 0 interfaces/);
+  unmount();
 });

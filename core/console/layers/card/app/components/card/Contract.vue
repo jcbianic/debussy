@@ -3,7 +3,8 @@
 // promises is an empty cell with an icon and the word « promis »; one it does not promise is a dash, no word. It draws the view it is given and computes nothing (card.contract did).
 import type { CardContract } from "../../utils/cards";
 
-defineProps<{ contract: CardContract }>();
+const props = defineProps<{ contract: CardContract }>();
+const planned = computed(() => props.contract.promise !== null);
 const { t } = useI18n();
 const tongue = useTongue();
 const PROOFS = [
@@ -19,6 +20,7 @@ const PROOFS = [
       <tr>
         <th scope="col">{{ t("card.contract.criterion") }}</th>
         <th v-for="p in PROOFS" :key="p.proof" scope="col" data-test="card-contract-head"><UIcon :name="p.icon" class="icon-s" /> {{ tongue.label(p.label) }}</th>
+        <th v-if="planned" scope="col" data-test="card-contract-head">{{ t("card.contract.ticket") }}</th>
       </tr>
     </thead>
     <tbody>
@@ -30,7 +32,11 @@ const PROOFS = [
           </td>
           <td v-else class="card-contract__cell" data-state="none" :data-test="`card-contract-cell-${p.proof}`" :aria-label="t('card.contract.notPromised')">–</td>
         </template>
+        <td v-if="planned" class="card-contract__tickets" data-test="card-contract-tickets">{{ r.tickets.length ? r.tickets.join(", ") : "–" }}</td>
       </tr>
     </tbody>
   </table>
+  <p v-if="contract.promise" class="card-contract__promise" data-test="card-contract-promise">
+    {{ t("card.contract.promise", { tickets: contract.tickets, bricks: contract.promise.bricks, edges: contract.promise.edges, interfaces: contract.promise.interfaces }) }}
+  </p>
 </template>
