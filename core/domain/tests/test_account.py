@@ -191,11 +191,14 @@ def test_a_claude_too_slow_is_not_found(tmp_path):
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")
 
 
+@pytest.mark.slow  # waits the whole `timeout` on a login that never ends
 def test_a_login_that_never_ends_after_its_code_is_stopped(tmp_path):
     stuck = tmp_path / "claude"
-    stuck.write_text("#!/bin/sh\necho 'visit: https://claude.example/x'\nexec sleep 5\n")
+    # The address comes at once, then it never ends: `timeout` is both the time it has to give its address (a loaded machine takes its time
+    # to start a shell: 0.3 s was not enough) and the time `answer` waits for it to end, which it never does.
+    stuck.write_text("#!/bin/sh\necho 'visit: https://claude.example/x'\nexec sleep 60\n")
     stuck.chmod(0o755)
-    prompt = Claude(str(stuck), timeout=0.3).login()
+    prompt = Claude(str(stuck), timeout=5).login()
     said = prompt.answer("bon")
     assert said.code != 0 and prompt.ended() is not None
 
