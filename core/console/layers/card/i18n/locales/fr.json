@@ -47,6 +47,7 @@
       "diff": "Diff",
       "journal": "Journal",
       "metrics": "Métriques",
+      "contract": "Contrat",
       "timeline": "Chronologie"
     },
     "split": {
@@ -402,6 +403,7 @@
       "awaitsDecision": "attend ta décision",
       "upcoming": "à venir"
     },
+    "contract": { "criterion": "Critère", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promis", "notPromised": "non promise" },
     "stale": { "code": "STALE", "at": "à {time}", "since": "depuis votre lecture.", "nothingSent": "rien envoyé", "noteKept": "note gardée", "codeHint": "409 en HTTP, 3 en CLI", "close": "Fermer" },
     "decisions": {
       "label": "Ce qu'elle attend",
@@ -771,6 +773,7 @@
     "panel": {
       "diffHint": "Ce que la carte a modifié : un fichier à gauche, son diff à droite.",
       "metricsHint": "La mesure de la carte : ce qu'elle a changé, et où en est le dépôt.",
+      "contractHint": "Ce que le cadrage promet : un critère par ligne, et les preuves qu'il annonce.",
       "timelineHint": "Le journal de la carte raconté dans le temps, état par état.",
       "readingTimeline": "La chronologie se lit…"
     },

@@ -573,3 +573,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-figures[data-rail] .card-measure__figure { font-size: 15px; }
 .card-figures__more { padding-right: var(--sk-fab-clear); }   /* the floating « + » never sits over the foot of the rail */
 @media (max-width: 700px) { .card-measure__modules { grid-template-columns: minmax(0, 1fr); } }
+/* The contract: a matrix, a row per criterion, a column per proof; a promised proof is an empty cell (icon, « promis »), the others a dash. */
+.card-contract { width: 100%; border-collapse: collapse; font-size: 13px; }
+.card-contract th, .card-contract td { padding: 8px 10px; border-bottom: 1px solid var(--sk-line); text-align: left; vertical-align: baseline; }
+.card-contract thead th { color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.card-contract tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.card-contract tbody th b { margin-right: 6px; color: var(--sk-ink2); }
+.card-contract__cell { white-space: nowrap; }
+.card-contract__cell[data-state="promised"] { color: var(--sk-ink); }
+.card-contract__cell[data-state="none"] { color: var(--sk-ink2); }

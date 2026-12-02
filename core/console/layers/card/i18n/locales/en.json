@@ -47,6 +47,7 @@
       "diff": "Diff",
       "journal": "Journal",
       "metrics": "Metrics",
+      "contract": "Contract",
       "timeline": "Timeline"
     },
     "split": {
@@ -402,6 +403,7 @@
       "awaitsDecision": "awaits your decision",
       "upcoming": "to come"
     },
+    "contract": { "criterion": "Criterion", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promised", "notPromised": "not promised" },
     "stale": { "code": "STALE", "at": "at {time}", "since": "since you read it.", "nothingSent": "nothing sent", "noteKept": "note kept", "codeHint": "409 over HTTP, 3 on the CLI", "close": "Close" },
     "decisions": {
       "label": "What it awaits",
@@ -771,6 +773,7 @@
     "panel": {
       "diffHint": "What the card changed: a file on the left, its diff on the right.",
       "metricsHint": "The card's measure: what it changed, and where the repository stands.",
+      "contractHint": "What the framing promises: a criterion per line, and the proofs it announces.",
       "timelineHint": "The card's journal told through time, state by state.",
       "readingTimeline": "Reading the timeline…"
     },

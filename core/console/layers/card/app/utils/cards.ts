@@ -111,6 +111,11 @@ export const CARD_TIMELINE_TAB = "timeline";
 /** The tab of the card's measure (its eight metrics), the Diff's neighbour in the result stage. */
 export const CARD_METRICS_TAB = "metrics";
 
+/** The tab of the card's contract, the grid its framing promises: the line just after the piece of the type that carries it. */
+export const CARD_CONTRACT_TAB = "contract";
+/** The contract as the detail carries it: computed once by the core (`card.contract`), drawn as it comes. */
+export type CardContract = Schemas["ContractView"];
+
 /** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
 export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
 
@@ -120,7 +125,7 @@ export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => 
 
 /** The tab `?vue=` asks for when the card has it, else `fallback` (the tab the card opens on, `cardOpening`). */
 export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback: string): string {
-  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_METRICS_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_METRICS_TAB, CARD_CONTRACT_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }
 
@@ -137,7 +142,7 @@ export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs 
 
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
 export function cardTabLabel(tab: string, groups: readonly CardGroup[], { label }: Tongue): string {
-  const fixed: Record<string, MessageKey> = { [CARD_JOURNAL_TAB]: tk("card.tabs.journal"), [CARD_DIFF_TAB]: tk("card.tabs.diff"), [CARD_METRICS_TAB]: tk("card.tabs.metrics"), [CARD_TIMELINE_TAB]: tk("card.tabs.timeline"), [CARD_TALK_TAB]: tk("card.tabs.talk") };
+  const fixed: Record<string, MessageKey> = { [CARD_JOURNAL_TAB]: tk("card.tabs.journal"), [CARD_DIFF_TAB]: tk("card.tabs.diff"), [CARD_METRICS_TAB]: tk("card.tabs.metrics"), [CARD_CONTRACT_TAB]: tk("card.tabs.contract"), [CARD_TIMELINE_TAB]: tk("card.tabs.timeline"), [CARD_TALK_TAB]: tk("card.tabs.talk") };
   return fixed[tab] ? label(fixed[tab]) : groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
 }
 
