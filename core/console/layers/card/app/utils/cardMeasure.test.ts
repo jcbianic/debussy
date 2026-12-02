@@ -132,7 +132,7 @@ test("a reading in its range is told in words, not by the absence of a signal: i
   const plain = lines({ head: 100, state: "plain", side: null, source: "" });
   assert.equal(inside.stateWord, "dans la plage");
   assert.equal(plain.stateWord, "");
-  assert.equal(cardMeasureModules(full({ lines: { head: 100, reads: "value", side: "high", source: "usual", state: "in", usual: { low: 40, high: 2600, n: 12 } } }), EN, 8)[0]!.stateWord, "in range");
+  assert.equal(cardMeasureModules(full({ lines: { head: 100, reads: "value", side: "high", source: "usual", state: "in", usual: { low: 40, high: 2600, n: 12, need: 8 } } }), EN, 8)[0]!.stateWord, "in range");
 });
 
 test("a module carries the numbers its track is drawn from: the value and the bounds the brick gives, nothing computed", () => {
@@ -144,17 +144,17 @@ test("a module carries the numbers its track is drawn from: the value and the bo
 // ---- the four states of a reading, explicit (card 263, T5a): the brick's word, the console never compares a value with a bound
 
 test("a module says its state: in its range, out of it, too little history (n of 8), or absent, and nothing for a figure the board does not track", () => {
-  const range = { low: 40, high: 2600, n: 12 };
+  const range = { low: 40, high: 2600, n: 12, need: 8 };
   const m = cardMeasureModules(full({
     lines: { head: 100, reads: "value", side: "high", source: "usual", usual: range, state: "in" },
     concentration: { head: 3, reads: "value", side: "high", source: "usual", usual: range, out: true, delta: 1, state: "out" },
-    hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 }, state: "short" },
+    hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5, need: 8 }, state: "short" },
     coverage: { reads: "absent", why: "fast", side: "low", source: "usual", state: "absent" },
     tests: { head: 4, reads: "value" },
   }), FR, 8);
   assert.deepEqual(m.slice(0, 5).map((x) => x.state), ["in", "out", "short", "absent", "plain"]);
   assert.equal(m[2]!.stateWord, "histoire insuffisante (5/8)");
-  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 }, state: "short" } }), EN, 8)[2]!.stateWord, "not enough history (5/8)");
+  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5, need: 8 }, state: "short" } }), EN, 8)[2]!.stateWord, "not enough history (5/8)");
 });
 
 test("a short reading whose count the brick does not give says no count, never 0/8", () => {
@@ -163,6 +163,6 @@ test("a short reading whose count the brick does not give says no count, never 0
 });
 
 test("a state is the brick's: a value beyond the bounds that the brick does not say out stays in", () => {
-  const [lines] = cardMeasureModules(full({ lines: { head: 99999, reads: "value", side: "low", source: "usual", usual: { low: 40, high: 2600, n: 12 }, out: false, state: "in" } }), FR, 8);
+  const [lines] = cardMeasureModules(full({ lines: { head: 99999, reads: "value", side: "low", source: "usual", usual: { low: 40, high: 2600, n: 12, need: 8 }, out: false, state: "in" } }), FR, 8);
   assert.equal(lines!.state, "in");
 });

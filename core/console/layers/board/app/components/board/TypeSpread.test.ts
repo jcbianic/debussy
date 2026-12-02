@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { boardTypeCells } from "../../utils/boardStats.ts";
+import { boardTypeCells, type BoardStats } from "../../utils/boardStats.ts";
 import { tongueOf } from "../../../../../test/i18n.ts";
 import TypeSpread from "./TypeSpread.vue";
 
-const figure = { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, short: false, need: 8, count: 2, points: [{ card: 3, value: 1.2, side: "below" as const, out: false, latest: false }, { card: 9, value: 2.6, side: "above" as const, out: true, latest: true }] };
+const figure: BoardStats["by_type"][number]["cost"] = { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, short: false, need: 8, count: 2, points: [{ card: 3, value: 1.2, side: "below" as const, out: false, latest: false }, { card: 9, value: 2.6, side: "above" as const, out: true, latest: true }] };
 const cells = (cost = figure) => boardTypeCells([{ type: "m", label: "Moyenne", cards: 2, cost, lead: { median: null, low: null, high: null, n: 0, kind: "", short: false, need: 8, count: 0, points: [] } }], tongueOf("fr"))[0]!.cells;
 
 test("a cell says its median and its range, and itself in a sentence for a screen reader", async () => {

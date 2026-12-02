@@ -15,7 +15,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, unranged: 0, n: 0, need: 8 },
+  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -253,7 +253,7 @@ test("the link of the figures asks the page to open the Metrics tab", async () =
 });
 
 test("the rail and the Metrics tab read a figure in the same words and the same state", async () => {
-  const d = figured(outRange);
+  const d = figured(outRange) as unknown as Record<"detail" | "timeline" | "cost", never>;
   const rail = await mount(Rail, d);
   const tab = await mount(Dashboard, { detail: d.detail, tab: "metrics", now: 0, texts: {}, lines: [], timeline: d.timeline, cost: d.cost });
   const read = (m: Element) => [m.getAttribute("aria-label"), m.getAttribute("data-state"), m.textContent!.replace(/\s+/g, " ").trim()];

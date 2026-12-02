@@ -23,7 +23,7 @@ const phase = (o: Partial<CardPhase>): CardPhase => ({
   total_s: 2460, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
-  card: 1, lead: null, start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  card: 1, lead: null, lead_why: "", start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
   friction: [], phases: [], ...o,
 });
 const said = (parts: { text: string; bold?: boolean }[]) => parts.map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
