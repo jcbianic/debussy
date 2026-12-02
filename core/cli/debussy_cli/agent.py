@@ -225,10 +225,16 @@ def edit_agent(
     no_persona: Annotated[bool, typer.Option("--no-persona", help="No persona: the agent is shown by its title.")] = False,
     add: Annotated[list[str], typer.Option("--add-skill", help="A skill to install on it; repeat it for several.")] = [],  # noqa: B006
     remove: Annotated[list[str], typer.Option("--remove-skill", help="A skill to uninstall; repeat it for several.")] = [],  # noqa: B006
-    connect: Annotated[list[str], typer.Option("--connect", help="An MCP server to attach (`agent connectors`); repeat it for several.")] = [],  # noqa: B006
+    connect: Annotated[
+        list[str], typer.Option("--connect", help="An MCP server to attach (`agent connectors`); repeat it for several.")
+    ] = [],  # noqa: B006
     disconnect: Annotated[list[str], typer.Option("--disconnect", help="An MCP server to detach.")] = [],  # noqa: B006
-    strict: Annotated[bool, typer.Option("--strict", help="Confirm that an agent with no key mcp goes strict: it loses the account's connectors.")] = False,
-    account: Annotated[bool, typer.Option("--account", help="Remove its key mcp: its sessions get the account's connectors again.")] = False,
+    strict: Annotated[
+        bool, typer.Option("--strict", help="Confirm that an agent with no key mcp goes strict: it loses the account's connectors.")
+    ] = False,
+    account: Annotated[
+        bool, typer.Option("--account", help="Remove its key mcp: its sessions get the account's connectors again.")
+    ] = False,
     as_json: Json = False,
 ) -> None:
     """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
@@ -253,7 +259,7 @@ def edit_agent(
         if e.code == "STRICT":
             typer.echo(strict_text(id, debussy.assignments.agent(id).connectors.strict), err=True)
         raise
-    output(done, as_json, lambda e: edit_text(e, req.persona is not None, req.connect or req.disconnect or req.account))
+    output(done, as_json, lambda e: edit_text(e, req.persona is not None, bool(req.connect or req.disconnect or req.account)))
     for name, why in done.uncallable.items():
         typer.echo(f"{id}: {name} not callable: {skill.REASONS[why].format(name=name)}", err=True)
 
