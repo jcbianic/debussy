@@ -243,6 +243,7 @@ class Record:
     models: list[str] = field(default_factory=list)
     exit_code: int | None = None
     timed_out: bool = False
+    ended: str = ""  # "" it ended by itself; `timeout` or `stalled`: it was killed
     seconds: float = 0.0
     stubs: list[dict] = field(default_factory=list)
 
@@ -295,8 +296,8 @@ class Bench:
     condition, launches by the product's own adapter of the role's harness, waits, and gathers the proofs into a `Record`."""
 
     # the clock is the wall one: a Mac that sleeps stops `monotonic`, and the 20 minutes of a run must pass on the wall
-    def __init__(self, where: Where, *, timeout: float = 1200, grace: float = 30, poll: float = 3):
-        self.where, self.timeout, self.grace, self.poll = where, timeout, grace, poll
+    def __init__(self, where: Where, *, timeout: float = 1200, stall: float = 600, grace: float = 30, poll: float = 3):
+        self.where, self.timeout, self.stall, self.grace, self.poll = where, timeout, stall, grace, poll
 
     def play(self, cell: Cell) -> Record:
         w = self.where
@@ -330,17 +331,8 @@ class Bench:
                 argv = adapter.translate(launch)
                 profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
             ref = adapter.launch(launch)
-            timed_out = False
-            killed_at = 0.0
-            while adapter.observe(ref).alive:
-                now = time.time()
-                if now - started > self.timeout and not timed_out:
-                    adapter.kill(ref)  # SIGTERM first: Vibe writes its export and exits
-                    timed_out, killed_at = True, now
-                elif timed_out and now - killed_at > self.grace and ref.pid:
-                    with contextlib.suppress(ProcessLookupError, PermissionError):
-                        os.killpg(ref.pid, signal.SIGKILL)  # a run that ignores SIGTERM (seen on Vibe) must not hold the matrix
-                time.sleep(self.poll)
+            why = wait_run(adapter, ref, logs / f"{cell.id}.jsonl", timeout=self.timeout, stall=self.stall, grace=self.grace, poll=self.poll)
+            timed_out = bool(why)
             events = adapter.observe(ref, steps=10**6)
         _git(repo, "add", "-A")
         diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True).stdout
@@ -363,9 +355,32 @@ class Bench:
             models=[m.model for m in events.summary.models],
             exit_code=events.exit_code,
             timed_out=timed_out,
+            ended=why,
             seconds=round(time.time() - started, 1),
             stubs=[json.loads(x) for x in stubs.read_text().splitlines()] if stubs.is_file() else [],
         )
+
+
+def wait_run(adapter, ref, stream: Path, *, timeout: float, stall: float, grace: float, poll: float, clock=time) -> str:
+    """Waits for a run to end, and kills it when it overruns `timeout` or its stream has not grown for `stall` seconds (Vibe was seen to
+    go silent for good with the same input that, another time, ended in 21 s). SIGTERM first, SIGKILL of the group after `grace`.
+    Says why it was killed (`timeout`, `stalled`), or "" when it ended by itself. On the wall clock: a sleeping Mac stops `monotonic`."""
+    started = last_change = clock.time()
+    size, why, killed_at = -1, "", 0.0
+    while adapter.observe(ref).alive:
+        now = clock.time()
+        grown = stream.stat().st_size if stream.is_file() else 0
+        if grown != size:
+            size, last_change = grown, now
+        if not why and (now - started > timeout or now - last_change > stall):
+            why = "timeout" if now - started > timeout else "stalled"
+            adapter.kill(ref)
+            killed_at = now
+        elif why and now - killed_at > grace and ref.pid:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(ref.pid, signal.SIGKILL)
+        clock.sleep(poll)
+    return why
 
 
 def _files(*folders: Path) -> set[Path]:

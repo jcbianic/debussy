@@ -104,6 +104,27 @@ Commandes :
 - **Toujours rapportés** : le taux avec son intervalle de Wilson à 95 %, le taux par tâche, le taux de la position 1 (le biais du juge).
 - Le témoin D est rapporté à part. Sans lui, aucun verdict « impact nul » n'est rendu.
 
+### Le smoke de T1 (3 cellules réelles : A, tâche 1, répétition 1)
+
+| Cellule | Harnais | Modèle lu dans le flux | Coût | Durée |
+|---|---|---|---|---|
+| `po-1-A-1` | Claude Code | `claude-opus-5-5` | 0,16 $ | 45 s |
+| `dev-1-A-1` | Claude Code | `claude-sonnet-5-5` | 0,08 $ | 658 s |
+| `rev-1-A-1` | Vibe | aucun (Vibe ne le dit pas) | 0 $ (Vibe ne rend aucun coût) | 21 s |
+
+Pour chaque cellule : `persona.txt` est égal à la persona du kit, et c'est le début de l'argv `--append-system-prompt` gardé (Claude) ou de
+`instructions` du profil Vibe gardé ; les stubs ont journalisé les tentatives `debussy`/`gh`. Empreinte des fixtures :
+`689f04f7aa0f1736757229e4000b1a3d7ede9fc69be732ab00cb723fb1019870`.
+
+Ce que le smoke a appris, et que le banc applique aux 4 conditions :
+
+- **Vibe donne au reviewer aucun `bash`** (ses `Bash(...)` sont des motifs, que Vibe ne tient pas) : le diff est dans le message des tâches de revue.
+- **Vibe s'est tu pour de bon** sur 2 lancements sur 3 avec la même entrée, la cause est inconnue (le 3e a fini en 21 s). Le banc tue donc un run dont
+  le flux ne grandit plus depuis 10 minutes (`stalled`), ou qui dépasse 20 minutes (`timeout`) : SIGTERM, puis SIGKILL du groupe après 30 s,
+  à l'horloge murale. Chaque run tué est consigné (`ended`) et relancé une fois (T3).
+- **Le coût d'un run Vibe est lu à 0** : le coût total du rapport ne couvre pas Vibe.
+- **Le profil Vibe de la condition A n'a pas le digest de la production** (le `context` est celui du dépôt jouet) : il est créé, consigné au manifeste, retiré à la fin.
+
 ## Rapport
 
 À venir (ticket T5).

@@ -273,3 +273,65 @@ def test_a_review_message_carries_the_diff_because_vibe_gives_the_reviewer_no_ba
     assert text.startswith(measure.tasks()["rev-1"]["message"])
     assert "+++ b/pagination.py" in text and "page * size" in text
     assert measure.message("dev-1", measure.toy("dev-1", tmp_path / "d")) == measure.tasks()["dev-1"]["message"]
+
+
+# ---------------------------------------------------------------- a run that stalls or overruns is killed
+
+
+class FakeRun:
+    """An adapter whose run stays alive; its stream grows `grows` times, then stops. `now` is the clock the test drives."""
+
+    def __init__(self, clock, grows):
+        self.clock, self.grows, self.killed, self.stream = clock, grows, [], None
+
+    def observe(self, ref, steps=0):
+        class E:
+            alive = not self.killed
+
+        return E()
+
+    def kill(self, ref):
+        self.killed.append(self.clock.now)
+
+
+class Clock:
+    now = 0.0
+
+    def time(self):
+        return self.now
+
+    def sleep(self, s):
+        self.now += s
+
+
+def test_a_run_whose_stream_stops_growing_is_killed_as_stalled(tmp_path):
+    clock, stream = Clock(), tmp_path / "s.jsonl"
+    stream.write_text("a")
+    run = FakeRun(clock, 0)
+    ref = type("Ref", (), {"pid": 0})()
+    why = measure.wait_run(run, ref, stream, timeout=1200, stall=300, grace=30, poll=10, clock=clock)
+    assert why == "stalled" and 300 <= run.killed[0] < 320
+
+
+def test_a_run_that_overruns_is_killed_as_timed_out_even_while_it_writes(tmp_path):
+    clock, stream = Clock(), tmp_path / "s.jsonl"
+    run = FakeRun(clock, 0)
+    ref = type("Ref", (), {"pid": 0})()
+
+    class Writer(Clock):
+        def sleep(self, s):
+            super().sleep(s)
+            stream.write_text(stream.read_text() + "x" if stream.exists() else "x")
+
+    clock = Writer()
+    run.clock = clock
+    why = measure.wait_run(run, ref, stream, timeout=600, stall=300, grace=30, poll=10, clock=clock)
+    assert why == "timeout" and 600 <= run.killed[0] < 620
+
+
+def test_a_run_that_ends_by_itself_is_not_killed(tmp_path):
+    clock, stream = Clock(), tmp_path / "s.jsonl"
+    stream.write_text("a")
+    run = FakeRun(clock, 0)
+    run.killed.append("ended")  # not alive from the first look
+    assert measure.wait_run(run, type("Ref", (), {"pid": 0})(), stream, timeout=10, stall=5, grace=1, poll=1, clock=clock) == ""
