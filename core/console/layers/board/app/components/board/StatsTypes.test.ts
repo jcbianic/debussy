@@ -6,8 +6,8 @@ import StatsTypes from "./StatsTypes.vue";
 const none = { median: null, low: null, high: null, n: 0, kind: "" as const, points: [] };
 const by_type = [
   { type: "m", label: "Moyenne", cards: 2,
-    cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.5, side: "below" as const }, { card: 4, value: 2.1, side: "above" as const }] },
-    lead: { ...none, median: 7200, points: [{ card: 3, value: 7200, side: "" as const }] } },
+    cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.5, side: "below" as const, out: false }, { card: 4, value: 2.1, side: "above" as const, out: true }] },
+    lead: { ...none, median: 7200, points: [{ card: 3, value: 7200, side: "" as const, out: false }] } },
   { type: "s", label: "Petite", cards: 0, cost: none, lead: none },
 ];
 

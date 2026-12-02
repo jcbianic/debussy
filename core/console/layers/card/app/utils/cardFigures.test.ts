@@ -27,7 +27,7 @@ test("the console takes the brick's word: a value above its target that the bric
   assert.equal(r!.state, "in");
 });
 
-const sig = (s: Partial<CardDetail["signal"]> = {}): CardDetail["signal"] => ({ out: 0, of: 0, unranged: 0, n: 0, need: 8, ...s });
+const sig = (s: Partial<CardDetail["signal"]> = {}): CardDetail["signal"] => ({ out: 0, of: 0, others: 0, outside: false, unranged: 0, n: 0, need: 8, ...s });
 
 test("the signal tells the brick's count and the figures it was counted among, and nothing else", () => {
   assert.equal(cardFigureSignal(sig({ out: 3, of: 11 }), FR)!.text, "3 hors plage, sur 11 chiffres de la carte");
@@ -37,7 +37,7 @@ test("the signal tells the brick's count and the figures it was counted among, a
 });
 
 test("the signal draws the attention tone only when the brick counts one out", () => {
-  assert.equal(cardFigureSignal(sig({ out: 2, of: 5 }), FR)!.attention, true);
+  assert.equal(cardFigureSignal(sig({ out: 2, of: 5, outside: true }), FR)!.attention, true);
   assert.equal(cardFigureSignal(sig({ out: 0, of: 5 }), FR)!.attention, false);
 });
 
