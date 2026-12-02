@@ -12,6 +12,7 @@ export type ConnectorLine = Schemas["ConnectorLine"];
 export type ConnectorCatalogue = Schemas["ConnectorCatalogue"];
 export type ConnectorEntry = Schemas["ConnectorEntry"];
 export type ConnectorSeen = Schemas["ConnectorSeen"];
+export type StrictPlan = Schemas["StrictPlan"];
 export type ConnectorPage = Schemas["ConnectorPage"];
 export type ConnectorUse = Schemas["ConnectorUse"];
 export type ConnectorVariable = Schemas["ConnectorVariable"];
@@ -50,9 +51,6 @@ export const connectorCount = (c: Pick<AgentConnectors, "declared">, { t }: Tong
 export const connectorCalls = (l: Pick<ConnectorLine, "state" | "ok" | "ko">, { t }: Tongue): { text: string; label: string } =>
   l.state === "unread" ? { text: "—", label: t("agent.connector.callsUnread") } : { text: `${l.ok} ✓ · ${l.ko} ✕`, label: t("agent.connector.callsLabel", { ok: l.ok, ko: l.ko }) };
 
-/** The line to write in the agent's file to restrict it to `servers`. */
-export const mcpLine = (servers: readonly string[]): string => `mcp = [${servers.map((s) => JSON.stringify(s)).join(", ")}]`;
-
 /** The session of a line's last run, as the Session layer's link wants it (by its id, shown by what a person reads). */
 export const connectorSession = (l: Pick<ConnectorLine, "session" | "session_name">): SessionView =>
   ({ id: l.session, name: l.session_name, label: l.session_name, archived: false }) as SessionView;
@@ -84,8 +82,24 @@ export const connectorsTally = (c: Pick<ConnectorCatalogue, "entries">, q = ""):
 /** The page of a server: the one address that knows it. */
 export const connectorPath = (name: string) => `/library/connectors/${encodeURIComponent(name)}`;
 
-/** An agent's mode on a server, as a pill: `strict` (its key names it), `account` (it has no key and the account's gave it), else `unread` (Vibe). */
+/** An agent's mode, as a pill: `strict` (its key names it), `none` (`mcp = []`), `account` (it has no key and the account's gave it), else `unread` (Vibe). */
 export const connectorMode = (mode: string, { t }: Tongue): { icon: string; label: string } =>
   mode === "strict" ? { icon: "i-lucide-shield", label: t("agent.connector.page.modeStrict") }
     : mode === "account" ? { icon: "i-lucide-cloud", label: t("agent.connector.page.modeAccount") }
+      : mode === "none" ? { icon: "i-lucide-circle-slash", label: t("agent.connector.page.modeNone") }
       : { icon: "i-lucide-circle-minus", label: t("agent.connector.page.modeUnread") };
+
+/** What an agent's key says: `strict` (it names servers), `none` (`mcp = []`), `account` (no key: its sessions get the account's), `unread` (its harness ignores it). */
+export const keyMode = (c: Pick<AgentConnectors, "declared" | "unread">): "strict" | "none" | "account" | "unread" =>
+  c.unread ? "unread" : c.declared == null ? "account" : c.declared.length ? "strict" : "none";
+
+/** What passing to strict with `picked` kept would do, from the plan the brick drew: how many of the account's are kept, lost, and of those lost how many served
+ *  in the window; the lost ones themselves, those called, the never called being only a count. */
+export const strictCounts = (plan: Pick<StrictPlan, "account" | "loses" | "never_called">, picked: readonly string[]) => {
+  const lost = plan.loses.filter((l) => !picked.includes(l.server));
+  return { kept: picked.length, lost: lost.length + plan.never_called, used: lost.filter((l) => l.ok + l.ko > 0).length, lose: lost };
+};
+
+/** The servers `mcp.toml` defines that the key does not yet name, in the catalogue's order: what « Attacher » offers. */
+export const attachable = (c: Pick<ConnectorCatalogue, "entries">, declared: readonly string[] | null): ConnectorEntry[] =>
+  c.entries.filter((e) => e.defined && !(declared ?? []).includes(e.server));
