@@ -38,12 +38,14 @@ class Servers:
         held: Callable[[int], Mapping[int, Artifact]],
         work: Callable[[CardEntry, ArtifactTypeView], tuple[str, Path | None]],
         at: Callable[[CardEntry, ArtifactTypeView], str],
+        runner: Callable[[str], str] = lambda key: "",
     ):
         """What `Cards` hands it of a card, the first two read under the lock, the last two with it released: `card`, the card of a key
         (refused when archived, if asked live); `held`, its deposits by place; `work`, the work folder of an artifact type's repository
-        (None: none); `at`, where a server's command runs, relative to the card's folder (not found when the worksite or the repository is gone)."""
+        (None: none); `at`, where a server's command runs, relative to the card's folder (not found when the worksite or the repository is gone);
+        `runner`, the name of the runner a card's key works at (empty: the Hub), where a server is not launched yet (`AT_RUNNER`)."""
         self._lock, self._worksite, self._cycle_for = lock, worksite, cycle_for
-        self._card, self._held, self._work, self._at = card, held, work, at
+        self._card, self._held, self._work, self._at, self._runner = card, held, work, at, runner
 
     def read(self, key: str, type: str) -> ServerView:
         """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
@@ -58,8 +60,10 @@ class Servers:
         card that is archived; `NOT_DEPOSITED` until the agent has deposited it; not found without a worksite or a folder
         (`SERVER_CWD`); one that is `starting` or `up` is given back, never a second. Told to end (the group, then killed after a
         grace): `off`, `manual`; a server that is not running stays as it is. Either way refused on a card on no board or whose `type`
-        is no server of its type."""
+        is no server of its type; and `AT_RUNNER` for a card that works at a runner (the server comes there with card 226's T6c)."""
         d.director_only(caller, "lancer un serveur" if on else "arrêter un serveur")
+        if on and (at := self._runner(key)):
+            raise refused("AT_RUNNER", f"la carte {key} travaille à l'atelier {at} : le serveur de carte n'y est pas encore (carte 226, T6c)")
         c, a, deposited = self._declared(key, type, live=on)
         if not on:
             found = self._worksite.stop(str(c.id), a.id)

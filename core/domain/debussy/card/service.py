@@ -417,12 +417,13 @@ class Cards:
         self._runners = runners
         gh = Gh()
         self._github = github or issues_by(gh)
+        self._runner_at = lambda key: where(key) or self._runner_of(key)  # the runner a card's key works at, said once for the worksite and the diff
         self._worksite = Worksites(
             folders,
             pulls or gh.pull,
             env,
             copies=copies,
-            where=lambda key: where(key) or self._runner_of(key),
+            where=self._runner_at,
             runners=runners,
             copy_url=copy_url,
             merges=merges or (lambda repository, fresh: gh.merges(repository, fresh)),
@@ -474,6 +475,7 @@ class Cards:
             held=self._held,
             work=self._work_folder,
             at=self._at,
+            runner=lambda key: self._runner_name(self._runner_at(key)),
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -1907,6 +1909,7 @@ class Cards:
             c = self._need(key)
             journal, held = self._journal(c.id)
         wants, changes = self._branch(c, journal, held)
+        at = self._runner_name(self._runner_at(str(c.id)))  # the runner the diff is read for: said by each source read on a copy
         branch, files = changes.branch, changes.files
         where = {
             f"{w.prefix}/{f.path}" if w.prefix else f.path: w.repository for w, r in zip(wants, changes.reads, strict=True) for f in r.files
@@ -1923,7 +1926,7 @@ class Cards:
                 for f in files
             ],
             sources=[
-                bs.said(w, read, copied, fresh)
+                bs.said(w, read, copied, fresh).model_copy(update={"runner_name": at if copied else ""})
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
             ],
         )
@@ -4109,6 +4112,12 @@ class Cards:
         with self._lock:
             c = self._store.card(int(key))
         return self._runners.of(c.director) if c is not None else ""
+
+    def _runner_name(self, runner: str) -> str:
+        """The name of a runner as a person reads it (its id when the register does not know it); empty for the Hub's."""
+        if not runner or self._runners is None:
+            return runner
+        return next((r.name for r in self._runners.list() if r.id == runner), runner)
 
     def _live(self, key: str) -> CardEntry:
         return self._unarchived(self._need(key))
