@@ -4421,14 +4421,23 @@ test("measure: at 1440×900 the document of a file tab begins at 260 px at most,
   const before = errors.length;
   await page.setViewportSize({ width: 1440, height: 900 });
   try {
+    // The top of a box, once the page is hydrated: it has no box (null) for a moment while hydration draws it again.
+    const topOf = async (selector) => {
+      await hydrated();
+      for (let i = 0; i < 50; i++) {
+        await page.evaluate(() => scrollTo(0, 0));
+        const box = await page.locator(selector).first().boundingBox();
+        if (box) return box.y;
+        await page.waitForTimeout(100);
+      }
+      throw new Error(`${selector} has no box`);
+    };
     await page.goto(`${BASE}/boards/mesure/cards/${id}?vue=notes`);
     await page.locator("[data-test=card-version-3] .card-file").waitFor();
-    await page.evaluate(() => scrollTo(0, 0));
-    const tab = (await page.locator("[data-test=card-version-3] .card-file").first().boundingBox()).y;
+    const tab = await topOf("[data-test=card-version-3] .card-file");
     await page.goto(`${BASE}/boards/mesure/cards/${id}/artifacts/notes/3`);
     await page.locator("[data-test=artifact-page] .md").first().waitFor();
-    await page.evaluate(() => scrollTo(0, 0));
-    const full = (await page.locator("[data-test=artifact-page] .md").first().boundingBox()).y;
+    const full = await topOf("[data-test=artifact-page] .md");
     if (process.env.E2E_MEASURE) console.log(`MEASURE ${JSON.stringify({ tab, page: full })}`);
     assert.ok(tab <= AFTER_TAB, `the document of the tab begins ${tab}px from the top, not ${AFTER_TAB} at most`);
     assert.ok(BEFORE.tab - tab >= AT_LEAST_LESS, `the tab gained ${BEFORE.tab - tab}px on ${BEFORE.tab}, not ${AT_LEAST_LESS} at least`);
@@ -5241,7 +5250,8 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   await page.waitForURL(/window=7/);
   await costs.locator("[data-test=agent-cost-figures]").waitFor();   // read again over the other window
   await usual.filter({ hasText: /(sur 7 jours|7 derniers jours)$/ }).waitFor();   // the note names the window
-  await points.first().click();   // a click opens the session
+  await points.first().focus();   // a point is a button and Enter opens its session; a click may land on the point that covers it, the agent having run many sessions by now
+  await page.keyboard.press("Enter");
   await page.waitForURL(/\/observability\/sessions\/[^/]+$/);
   await page.goBack();
   await hydrated();
