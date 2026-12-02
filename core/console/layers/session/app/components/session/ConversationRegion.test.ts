@@ -92,3 +92,17 @@ test("retitling posts the annotation, reads again and tells the owner", async ()
   assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
   assert.deepEqual(emitted.retitled, [[]]);
 });
+
+test("it tells the owner whether a draft is being written, for the session shown", async () => {
+  serve();
+  const { find, emitted, set } = await region({ session: "s1" });
+  await write(find, "un début");
+  assert.deepEqual(emitted.draft?.at(-1), [true]);
+  await set({ session: "s2" });
+  await settle();
+  assert.deepEqual(emitted.draft?.at(-1), [false]);
+  await submit(find);
+  await set({ session: "s1" });
+  await settle();
+  assert.deepEqual(emitted.draft?.at(-1), [true], "the first session's draft is still there");
+});

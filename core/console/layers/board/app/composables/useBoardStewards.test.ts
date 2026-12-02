@@ -99,57 +99,29 @@ test("choosing a keeper filters the queue and picks who is talked to; choosing i
   await unmount();
 });
 
-test("the conversation is read while it is shown, and the message is said to the session of the keeper by its id", async () => {
+test("the keeper's conversation is the region's: showing it reads no session here", async () => {
   gateway.on("GET /api/boards/flux/stewards", stewards);
   gateway.on("GET /api/sessions/s1", session("s1"));
-  gateway.on("POST /api/sessions/s1/messages", {});
-  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
-  await tick(0);
-  result.show("watch");
-  assert.equal(gateway.to("GET /api/sessions/s1").filter((c) => !c.query?.steps).length, 0);   // the activity is not the conversation
-  result.talk();
-  await tick(0);
-  assert.notEqual(result.chat.value, null);
-  result.message.value = "Où en es-tu ?";
-  assert.equal(await result.say(), true);
-  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages").map((c) => c.body), [{ text: "Où en es-tu ?" }]);
-  assert.equal(result.message.value, "");
-  result.open.value = false;
-  await unmount();
-});
-
-test("a message being typed is kept for its keeper when the view goes back to the activity, and from one keeper to another", async () => {
-  gateway.on("GET /api/boards/flux/stewards", two);
-  gateway.on("GET /api/sessions/s1", session("s1"));
-  gateway.on("GET /api/sessions/s2", session("s2"));
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   result.show("watch");
   result.talk();
-  result.message.value = "Pour le premier";
-  result.view.value = "activity";
-  assert.equal(result.message.value, "Pour le premier");
-  result.choose("task-flux-s2");
-  assert.equal(result.message.value, "");
-  result.message.value = "Pour le second";
-  result.choose("task-flux-s1");
-  assert.equal(result.message.value, "Pour le premier");
+  await tick(0);
+  assert.equal(result.view.value, "talk");
+  assert.equal(result.session.value?.id, "s1");
+  assert.equal(gateway.to("GET /api/sessions/s1").filter((c) => !c.query?.steps).length, 0);
   result.open.value = false;
-  assert.equal(result.message.value, "");
   await unmount();
 });
 
-test("a steward not yet born has no session to talk to: nothing is said", async () => {
+test("a steward not yet born has no session to talk to", async () => {
   gateway.on("GET /api/boards/flux/stewards", stewards);
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   result.show("stage:landing");
   result.talk();
-  result.message.value = "Bonjour";
   assert.equal(result.session.value, null);
-  assert.equal(await result.say(), false);
   assert.equal(result.view.value, "activity");   // nobody to talk to: the view does not move
-  assert.equal(gateway.calls.filter((c) => c.method === "POST").length, 0);
   await unmount();
 });
 
@@ -266,22 +238,5 @@ test("switching a post closes its confirmation when it goes through and keeps it
   gateway.on("PUT /api/boards/flux/stewards/watch", stewards);
   assert.equal(await result.switchSteward("watch", false), true);
   assert.equal(result.asking.value, "");
-  await unmount();
-});
-
-test("the files go with the message, by keeper, in base64, and are forgotten once said; files alone are a message", async () => {
-  gateway.on("GET /api/boards/flux/stewards", stewards);
-  gateway.on("GET /api/sessions/s1", session("s1"));
-  gateway.on("POST /api/sessions/s1/messages", {});
-  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
-  await tick(0);
-  result.show("watch");
-  result.talk();
-  await tick(0);
-  result.files.value = [new File(["bonjour"], "n.txt")];
-  assert.equal(await result.say(), true);   // no text: the file is the message
-  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages").at(-1)!.body, { text: "", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
-  assert.deepEqual(result.files.value, []);
-  result.open.value = false;
   await unmount();
 });

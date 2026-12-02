@@ -2,8 +2,7 @@
 // brick says, GET /boards/{id}/stewards, read again and again, the ledger alone, and not at all while its definition is unreadable), the
 // board's watch the tiles badge (taken from the same read), the panel that shows one (its key, or `routine:<id>` for a routine, which has no entry; its view, activity or conversation; the keeper chosen,
 // which filters its queue and is the one talked to), what the keeper at work is doing (the last step of its run, read when its runs change),
-// and the conversation with that keeper, read while it is shown (`useBoardSessionChat`) and said to by id, the message being typed kept for
-// each keeper. Nothing is computed here: who is in charge, which card is next and when are the brick's.
+// and which keeper's session the conversation is of (the conversation itself is the Session layer's region: it reads and says). Nothing is computed here: who is in charge, which card is next and when are the brick's.
 import type { BoardKeeper, BoardStewards, BoardStewardState, BoardStewardsView } from "../utils/boardStewards";
 
 const ROUTINE = "routine:";
@@ -35,13 +34,11 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const shown = ref("");   // the key of the entry whose panel is open, or `routine:<id>`; "": closed
   const view = ref<BoardStewardsView>("activity");
   const keeperName = ref("");   // the keeper chosen (its name); "": the one at work, else the one that failed, else the first
-  const drafts = ref<Record<string, string>>({});   // the message being typed, by keeper
-  const attached = ref<Record<string, File[]>>({});   // the files that go with it, by keeper
   const current = computed(() => stewards.value.find((m) => m.id === shown.value));
   const routine = computed(() => (shown.value.startsWith(ROUTINE) ? shown.value.slice(ROUTINE.length) : ""));
   const open = computed({
     get: () => !!shown.value,
-    set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; drafts.value = {}; attached.value = {}; asking.value = ""; reason.value = ""; relieved.value = null; } },
+    set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; asking.value = ""; reason.value = ""; relieved.value = null; } },
   });
   /** Open the panel on an entry, on its activity, with a keeper chosen if one is named. */
   const show = (key: string, by = "") => { shown.value = key; keeperName.value = by; view.value = "activity"; };
@@ -52,8 +49,6 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
 
   const target = computed<BoardKeeper | undefined>(() => (current.value ? boardKeeperShown(current.value, keeperName.value) : undefined));
   const session = computed(() => (target.value?.session ? { id: target.value.session, name: target.value.name } : null));
-  const files = computed({ get: () => attached.value[target.value?.name ?? ""] ?? [], set: (v: File[]) => { attached.value = { ...attached.value, [target.value?.name ?? ""]: v }; } });
-  const message = computed({ get: () => drafts.value[target.value?.name ?? ""] ?? "", set: (v: string) => { drafts.value = { ...drafts.value, [target.value?.name ?? ""]: v }; } });
 
   /** Open a confirmation of the menu; a relief starts with the keeper shown and no reason, and no confirmation keeps the failure of another. */
   const ask = (what: "relieve" | "suspend" | "resume") => {
@@ -81,18 +76,7 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const runRead = usePolledRead(() => `board-stewards-run-${signature.value}`, () => (live.value?.session ? api.stewardRun(live.value.session) : Promise.resolve(null)), { when: () => false });
   const run = computed(() => (signature.value ? runRead.data.value ?? null : null));
 
-  // The conversation: with the session of the keeper talked to, read while it is shown, said to by its id.
-  const saying = useAct();
-  const { read: conversation, chat } = useBoardSessionChat(computed(() => (view.value === "talk" ? session.value?.id ?? "" : "")), "board-stewards");
   /** Show the conversation, if there is someone to talk to. */
   const talk = () => { if (session.value) view.value = "talk"; };
-  /** Say the message to the session of the keeper; false when it has none (not born) or nothing is written (files alone are a message). */
-  const say = async (): Promise<boolean> => {
-    if (!session.value || (!message.value.trim() && !files.value.length)) return false;
-    if (!(await saying.run(async () => api.say(session.value!.id, message.value, await Promise.all(files.value.map(toUpload)))))) return false;
-    message.value = ""; files.value = [];
-    await conversation.refresh();
-    return true;
-  };
-  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, files, saying, talk, chat, say };
+  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, talk };
 }

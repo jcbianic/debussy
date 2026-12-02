@@ -10,17 +10,16 @@ import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{
   board: { id: string; name: string }; entry: BoardStewardState | undefined; routine: BoardRoutine | undefined; stateLabel: string; states: { id: string; label: string }[];
-  keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; run: Schemas["Detail"] | null; chat: Chat | null; draft: boolean;
-  now: number; busy: boolean; failure: string; saying: boolean; sayFailure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
+  keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; run: Schemas["Detail"] | null;
+  now: number; busy: boolean; failure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const view = defineModel<BoardStewardsView>("view", { required: true });
-const message = defineModel<string>("message", { required: true });
-const files = defineModel<File[]>("files", { required: true });
 const reason = defineModel<string>("reason", { required: true });
 const relievedKeeper = defineModel<string>("relievedKeeper", { required: true });
-defineEmits<{ choose: [name: string]; tell: []; ask: []; run: [id: string]; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
+defineEmits<{ choose: [name: string]; ask: []; run: [id: string]; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
 
+const drafted = ref(false);   // a message is being written in the conversation, which stays mounted (hidden) behind the activity
 const { t } = useI18n();
 const tongue = useTongue();
 const m = computed(() => props.entry);
@@ -48,7 +47,7 @@ const who = computed(() => {
 const pick = (v: BoardStewardsView) => { view.value = v; };
 const views = computed(() => [
   { id: "activity" as const, label: t("board.panel.activity") },
-  { id: "talk" as const, label: props.draft && view.value !== "talk" ? t("board.panel.talkDraft") : t("board.panel.talk"), disabled: !props.session, hint: props.session ? undefined : t("board.panel.nobody") },
+  { id: "talk" as const, label: drafted.value && view.value !== "talk" ? t("board.panel.talkDraft") : t("board.panel.talk"), disabled: !props.session, hint: props.session ? undefined : t("board.panel.nobody") },
 ]);
 </script>
 
@@ -70,8 +69,8 @@ const views = computed(() => [
         </p>
         <BaseSegmented :model-value="view" :options="views" :label="t('board.panel.viewLabel')" data-test="steward-view" @update:model-value="pick" />
       </header>
-      <BoardStewardTalk v-if="view === 'talk'" v-model:message="message" v-model:files="files" :entry="m" :target="target?.name ?? ''" :session="session" :chat="chat" :busy="saying" :failure="sayFailure" :now="now" @choose="$emit('choose', $event)" @tell="$emit('tell')" />
-      <template v-else>
+      <BoardStewardTalk v-show="view === 'talk'" :entry="m" :target="target?.name ?? ''" :session="session" @choose="$emit('choose', $event)" @draft="drafted = $event" />
+      <template v-if="view !== 'talk'">
         <section class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.now') }}<template v-if="m.kind === 'task' && target"> · {{ target.name }}</template></span></p>
           <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="boardRunOf(run, now)" :board="board.id" :now="now" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
