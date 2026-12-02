@@ -18,6 +18,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 import uuid
@@ -259,6 +260,7 @@ class Record:
     models: list[str] = field(default_factory=list)
     exit_code: int | None = None
     timed_out: bool = False
+    attempts: int = 1  # 2 for a run that was lost and played again (its cost then adds both)
     ended: str = ""  # "" it ended by itself; `timeout` or `stalled`: it was killed
     seconds: float = 0.0
     stubs: list[dict] = field(default_factory=list)
@@ -544,6 +546,69 @@ def run_diff(toy_dir: Path, base: str) -> str:
     return "\n".join(out)
 
 
+RUN_BUDGET = 105.0  # of the 120 $ ceiling: the runs. The judge and the correctors keep the 15 $ left (estimated at about 20 $ in the plan)
+MAX_RETRIES = 7
+
+
+def lost(record: Record) -> bool:
+    """A run that gave nothing to measure: it was killed (`ended`), it failed, or it said nothing."""
+    return bool(record.ended) or record.exit_code not in (0, None) or not record.final.strip()
+
+
+def schedule(
+    cells: list[Cell], bench, workdir: Path, *, workers: int = 2, budget: float = RUN_BUDGET, max_retries: int = MAX_RETRIES
+) -> dict:
+    """Plays the cells that have no `record.json`, `workers` at a time. A run that is lost is played again once; every retry is counted, and
+    past `max_retries` the matrix stops. It stops too when the cost so far reaches `budget`, before the next cell starts. What was spent
+    and retried before an interruption is read back, so a resume goes on from where it was (`run-state.json`). Returns the state."""
+    workdir = Path(workdir)
+    state_file = workdir / "run-state.json"
+    before = json.loads(state_file.read_text()) if state_file.is_file() else {}
+    spent = sum((json.loads(f.read_text()).get("cost") or 0.0) for c in cells if (f := workdir / "runs" / c.id / "record.json").is_file())
+    state = {"cost": spent, "retries": before.get("retries", 0), "stopped": ""}
+    pending = [c for c in cells if not (workdir / "runs" / c.id / "record.json").is_file()]
+    lock = threading.Lock()
+
+    def save() -> None:
+        workdir.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(state, indent=1))
+
+    def work() -> None:
+        while True:
+            with lock:
+                if state["stopped"] or not pending:
+                    return
+                if state["cost"] >= budget:
+                    state["stopped"] = "budget"
+                    save()
+                    return
+                cell = pending.pop(0)
+            record = bench.play(cell)
+            if lost(record):
+                with lock:
+                    if state["retries"] >= max_retries:
+                        state["stopped"] = "retries"
+                        state["cost"] += record.cost or 0.0
+                        save()
+                        return  # no record: a resume plays this cell again
+                    state["retries"] += 1
+                    save()
+                again = bench.play(cell)
+                again.attempts, again.cost = 2, (record.cost or 0.0) + (again.cost or 0.0)
+                record = again
+            write_record(workdir / "runs" / cell.id, record)
+            with lock:
+                state["cost"] += record.cost or 0.0
+                save()
+
+    threads = [threading.Thread(target=work) for _ in range(workers)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return state
+
+
 def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
     """Plays each cell that has no `record.json` yet (the resume is idempotent), one after the other."""
     for cell in cells:
@@ -732,13 +797,17 @@ class Watch:
         self.created = sorted(_files(*self.folders) - self._before)
 
 
+_NOTE = threading.Lock()
+
+
 def _note(path: Path, cell: str, written: list[str]) -> None:
     """The manifest of what a run wrote outside the work folder (D3): kept to be removed at the end, and nothing else."""
-    data = json.loads(path.read_text()) if path.is_file() else {}
-    data[cell] = written
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1))
-    tmp.replace(path)
+    with _NOTE:
+        data = json.loads(path.read_text()) if path.is_file() else {}
+        data[cell] = written
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1))
+        tmp.replace(path)
 
 
 # what a person reads in the two smoke outputs that the correctors read (T4's proof: the correctors agree with it)
@@ -790,8 +859,9 @@ def main(argv: list[str] | None = None) -> int:
         cells = [c for c in cells if c.id == a.only]
         if not cells:
             ap.error(f"cellule inconnue : {a.only}")
-    run_cells(cells, Bench(where), where.workdir)
-    return 0
+    state = schedule(cells, Bench(where), where.workdir)
+    print(f"cost {state['cost']:.2f} $, retries {state['retries']}" + (f", STOPPED: {state['stopped']}" if state["stopped"] else ""))
+    return 1 if state["stopped"] else 0
 
 
 if __name__ == "__main__":

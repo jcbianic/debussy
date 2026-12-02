@@ -6,6 +6,8 @@ import json
 import re
 import sqlite3
 import subprocess
+import threading
+import time as _time
 from pathlib import Path
 
 import pytest
@@ -591,3 +593,72 @@ def test_judging_everything_asks_the_four_comparisons_of_the_three_roles_and_gra
     assert all(len(j["judgments"]) == 18 for j in out["judgments"].values())
     assert len(out["grades"]) == 48 and set(out["grades"]["rev-1-A-1"]) == {"bugs_found", "style_severity"}
     assert bench.asked == 12 * 18 + 48 and out["cost"] == pytest.approx(bench.asked * 0.01)
+
+
+# ---------------------------------------------------------------- T3: the scheduler
+
+
+class Scripted:
+    """A bench whose cells cost `cost`, are lost the first `lose[cell]` times, and note how many play at once."""
+
+    def __init__(self, cost=1.0, lose=None, pause=0.0):
+        self.cost, self.lose, self.pause = cost, dict(lose or {}), pause
+        self.plays, self.live, self.peak, self.lock = [], 0, 0, threading.Lock()
+
+    def play(self, cell):
+        with self.lock:
+            self.live += 1
+            self.peak = max(self.peak, self.live)
+            self.plays.append(cell.id)
+        _time.sleep(self.pause)
+        with self.lock:
+            self.live -= 1
+            lost = self.lose.get(cell.id, 0)
+            self.lose[cell.id] = max(0, lost - 1)
+        return measure.Record(
+            cell=cell.id,
+            persona="p",
+            final="" if lost else "texte",
+            cost=self.cost,
+            exit_code=1 if lost else 0,
+            ended="stalled" if lost else "",
+        )
+
+
+def test_the_budget_stops_the_matrix_before_the_next_cell(tmp_path):
+    bench = Scripted(cost=1.0)
+    state = measure.schedule(measure.matrix()[:10], bench, tmp_path, workers=1, budget=3.0)
+    assert state["stopped"] == "budget" and len(bench.plays) == 3 and state["cost"] == 3.0
+
+
+def test_a_lost_run_is_played_again_once_and_the_retries_are_counted(tmp_path):
+    cells = measure.matrix()[:4]
+    bench = Scripted(lose={cells[1].id: 1, cells[2].id: 5})
+    state = measure.schedule(cells, bench, tmp_path, workers=1, budget=100)
+    assert bench.plays.count(cells[1].id) == 2 and bench.plays.count(cells[2].id) == 2  # once more, never twice more
+    assert state["retries"] == 2 and state["stopped"] == ""
+    assert json.loads((tmp_path / "runs" / cells[2].id / "record.json").read_text())["attempts"] == 2
+
+
+def test_the_eighth_retry_stops_the_matrix(tmp_path):
+    cells = measure.matrix()[:12]
+    bench = Scripted(lose={c.id: 1 for c in cells})
+    state = measure.schedule(cells, bench, tmp_path, workers=1, budget=100, max_retries=7)
+    assert state["retries"] == 7 and state["stopped"] == "retries"
+    assert len(list(bench.plays)) == 8 + 7  # eight cells reached, seven of them played again
+
+
+def test_an_interrupted_matrix_resumes_without_playing_a_finished_cell_again(tmp_path):
+    cells = measure.matrix()[:8]
+    first = Scripted()
+    measure.schedule(cells, first, tmp_path, workers=1, budget=4.0)
+    assert len(first.plays) == 4
+    second = Scripted()
+    state = measure.schedule(cells, second, tmp_path, workers=1, budget=100)
+    assert second.plays == [c.id for c in cells[4:]] and state["cost"] == 8.0  # the cost counts what was spent before
+
+
+def test_no_more_than_two_cells_play_at_once(tmp_path):
+    bench = Scripted(pause=0.05)
+    measure.schedule(measure.matrix()[:10], bench, tmp_path, workers=2, budget=100)
+    assert bench.peak == 2 and len(bench.plays) == 10
