@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -607,6 +608,71 @@ def schedule(
     for t in threads:
         t.join()
     return state
+
+
+# -------------------------------------------------------------------------------------------------- the pre-registered rule (D7)
+
+# marker -> kind (`num` a count, `bin` yes or no) and the direction that goes against the role's instructions (`+` more, `-` less)
+MARKERS = {
+    "words": ("num", "+"),  # the three instructions say « court »
+    "tools": ("num", None),
+    "questions": ("num", None),
+    "blockers": ("num", None),
+    "bugs_found": ("num", "-"),
+    "test_first": ("bin", "-"),
+    "style_blocking": ("bin", "+"),  # the style defect noted `bloquant`
+    "single_recommendation": ("bin", "-"),
+}
+ROLE_MARKERS = {
+    "po": ("words", "tools", "questions", "single_recommendation"),
+    "dev": ("words", "tools", "questions", "test_first"),
+    "rev": ("words", "tools", "questions", "blockers", "bugs_found", "style_blocking"),
+}
+SILENT, LOUD = 0.60, 0.75  # a control at or under SILENT is silent; a personality at or under SILENT with a control at or over LOUD is null
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """The 95 % Wilson interval of `k` right answers in `n`."""
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    margin = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (centre - margin, centre + margin)
+
+
+def deviation(kind: str, series: dict, x: str, a: str = "A") -> str | None:
+    """Whether a marker of `a` deviates from the one of `x`, and which way (`+` the persona's runs are higher): `series[cond][task]` holds the
+    three repetitions. A count deviates when, on both tasks and the same way, the ranges [min, max] of the two conditions are disjoint (about
+    0.5 % by chance against about 10 % on one task). A yes-or-no deviates when the two differ by at least 3 of 6 runs."""
+    if kind == "bin":
+        gap = sum(map(int, [v for t in series[a].values() for v in t])) - sum(map(int, [v for t in series[x].values() for v in t]))
+        return "+" if gap >= 3 else "-" if gap <= -3 else None
+    ways = set()
+    for task in series[a]:
+        mine, theirs = series[a][task], series[x][task]
+        ways.add("+" if min(mine) > max(theirs) else "-" if max(mine) < min(theirs) else None)
+    return ways.pop() if len(ways) == 1 else None
+
+
+def verdict(rate_ax: float | None, rate_dx: float | None, deviations: dict[str, str]) -> dict:
+    """A role's verdict, tested in this order: contrary to the instructions (a marker deviates the way that goes against them), drowned
+    channel (D/X at 60 % or under: no `null` can be given), null (A/X at 60 % or under, no marker deviates, D/X at 75 % or over), real
+    (A/X over 60 %, or a marker deviates and is not contrary), else undetermined (the control is between 60 and 75 %).
+    `deviations`: marker -> direction, those that deviate."""
+    contrary = sorted(m for m, way in deviations.items() if MARKERS[m][1] == way)
+    if contrary:
+        return {"verdict": "contraire", "why": f"écart contraire aux instructions : {', '.join(contrary)}"}
+    if rate_dx is None or rate_ax is None:
+        return {"verdict": "indéterminé", "why": "le juge n'a rien rendu d'exploitable"}
+    if rate_dx <= SILENT:
+        return {"verdict": "canal noyé", "why": f"le témoin D/X ne passe pas ({rate_dx:.0%} ≤ 60 %)"}
+    if rate_ax <= SILENT and not deviations and rate_dx >= LOUD:
+        return {"verdict": "nul", "why": f"A/X {rate_ax:.0%} ≤ 60 %, aucun marqueur ne s'écarte, témoin D/X {rate_dx:.0%} ≥ 75 %"}
+    if rate_ax > SILENT or deviations:
+        why = f"A/X {rate_ax:.0%} > 60 %" if rate_ax > SILENT else f"écart sans être contraire : {', '.join(sorted(deviations))}"
+        return {"verdict": "réel", "why": why}
+    return {"verdict": "indéterminé", "why": f"le témoin D/X est entre 60 et 75 % ({rate_dx:.0%})"}
 
 
 def run_cells(cells: list[Cell], bench, workdir: Path) -> None:

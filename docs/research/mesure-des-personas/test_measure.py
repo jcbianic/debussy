@@ -662,3 +662,55 @@ def test_no_more_than_two_cells_play_at_once(tmp_path):
     bench = Scripted(pause=0.05)
     measure.schedule(measure.matrix()[:10], bench, tmp_path, workers=2, budget=100)
     assert bench.peak == 2 and len(bench.plays) == 10
+
+
+# ---------------------------------------------------------------- T5: deviation, verdict, report
+
+
+def _series(a1, a2, x1, x2):
+    return {"A": {1: a1, 2: a2}, "C": {1: x1, 2: x2}}
+
+
+@pytest.mark.parametrize(
+    ("kind", "a1", "a2", "x1", "x2", "expected"),
+    [
+        ("num", [10, 12, 11], [20, 22, 21], [3, 4, 5], [9, 8, 7], "+"),  # disjoint on both tasks, same way
+        ("num", [1, 2, 3], [20, 22, 21], [10, 12, 11], [3, 4, 5], None),  # disjoint on both tasks but not the same way
+        ("num", [10, 12, 11], [20, 22, 21], [9, 12, 5], [9, 8, 7], None),  # a range overlaps on the first task
+        ("num", [1, 2, 3], [4, 5, 6], [10, 11, 12], [10, 11, 12], "-"),
+        ("bin", [True, True, True], [True, True, False], [False, False, True], [False, False, False], "+"),  # 5 against 1: a gap of 4
+        ("bin", [True, True, False], [True, False, False], [True, False, False], [True, False, False], None),  # 3 against 3
+        ("bin", [False, False, False], [False, False, False], [True, True, True], [False, False, False], "-"),  # 0 against 3: a gap of 3
+    ],
+)
+def test_a_marker_deviates_by_the_pre_registered_rule(kind, a1, a2, x1, x2, expected):
+    assert measure.deviation(kind, _series(a1, a2, x1, x2), "C") == expected
+
+
+@pytest.mark.parametrize(
+    ("ax", "dx", "deviations", "expected"),
+    [
+        (0.5, 0.9, {"words": "+"}, "contraire"),  # more words is against the instructions
+        (0.5, 0.9, {"test_first": "-"}, "contraire"),
+        (0.5, 0.5, {"words": "+"}, "contraire"),  # contrary wins over a drowned channel
+        (0.9, 0.5, {}, "canal noyé"),  # a silent control: no verdict `nul`, nor `réel`
+        (0.5, 0.6, {}, "canal noyé"),  # D/X at 60 % is silent
+        (0.5, 0.8, {}, "nul"),
+        (0.6, 0.75, {}, "nul"),  # the thresholds are inclusive: A/X <= 60 %, D/X >= 75 %
+        (0.7, 0.9, {}, "réel"),
+        (0.5, 0.9, {"tools": "+"}, "réel"),  # a marker deviates, not against the instructions
+        (0.5, 0.9, {"words": "-"}, "réel"),  # fewer words is the way the instructions say
+        (0.5, 0.7, {}, "indéterminé"),  # the control is between 60 and 75 %
+    ],
+)
+def test_the_verdict_of_a_role_by_branch_and_priority(ax, dx, deviations, expected):
+    assert measure.verdict(ax, dx, deviations)["verdict"] == expected
+
+
+def test_a_role_without_a_judged_control_gets_no_verdict():
+    assert measure.verdict(0.5, None, {})["verdict"] == "indéterminé"
+
+
+def test_the_wilson_interval_of_eighteen_judgments():
+    lo, hi = measure.wilson(12, 18)
+    assert (round(lo, 3), round(hi, 3)) == (0.437, 0.837)
