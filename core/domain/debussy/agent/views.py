@@ -481,7 +481,7 @@ class DelegationPartner(View):
     """An agent an agent delegates to or receives delegations from, with how many each way."""
 
     agent: str
-    agent_name: str = ""
+    agent_name: str
     given: int  # the delegations it gave this partner
     received: int  # the delegations it received from this partner
 
@@ -628,7 +628,7 @@ class DelegatedCosts(View):
     share (0 to 1) of what the agent cost in all."""
 
     agent: str
-    agent_name: str = ""
+    agent_name: str
     count: int
     cost_usd: float
     mean_usd: float
@@ -776,6 +776,7 @@ class ConnectorEntry(View):
     session_name: str = ""
     n: int = 0
     at: str = ""
+    fix: bool = False  # failed, undefined or lacking a variable (`model.needs_fix`)
 
 
 class ConnectorSeen(View):
@@ -790,6 +791,13 @@ class ConnectorSeen(View):
     at: str = ""
 
 
+class ConnectorTally(View):
+    """How many servers are in a `state`."""
+
+    state: str
+    n: int
+
+
 class ConnectorCatalogue(View):
     """The instance's connectors (`model.Catalogue`): `entries`, worst first; `seen`, those the runs saw and the instance does not hold;
     `to_fix`, the servers failed, undefined or lacking a variable, each counted once; `unreadable`, why `mcp.toml` defines nothing."""
@@ -798,6 +806,9 @@ class ConnectorCatalogue(View):
     seen: list[ConnectorSeen] = []
     to_fix: int = 0
     unreadable: str = ""
+    tally: list[ConnectorTally] = []  # the servers per state, worst first
+    using: int = 0  # the distinct agents that use one
+    absent: int = 0  # the variables `.env.local` does not give, over all the servers
 
 
 class ConnectorPage(View):

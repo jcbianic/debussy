@@ -274,7 +274,7 @@ def connectors(name: Annotated[str, typer.Option("--name", help="A server: the o
         names = ", ".join(sorted({u.agent for u in e.uses})) or "-"
         lost = [v.name for v in e.variables if not v.present]
         last = f"  last {e.session_name} #{e.n} {e.at}" if e.n else ""
-        mark = "! " if e.state in ("failed", "undefined") or lost else "  "
+        mark = "! " if e.fix else "  "
         return f"{mark}{e.server}  {e.state}  {names}  {e.ok} ok {e.ko} ko{last}" + (f"  missing: {', '.join(lost)}" if lost else "")
 
     def text(c: ConnectorCatalogue) -> str:

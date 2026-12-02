@@ -143,8 +143,23 @@ def test_a_server_page_has_the_definition_and_a_line_per_agent(instance):
     assert p.entry.uses[0].agent_name
 
 
-def test_the_seen_section_lists_what_a_strict_run_saw_without_being_given_it(instance):
-    assert [s.server for s in instance.connectors().seen] == ["claude_ai_Gmail"]  # lead is strict: its run saw what it was not given
+def test_the_seen_section_lists_only_what_a_run_called_that_the_instance_does_not_hold(instance, world):
+    assert instance.connectors().seen == []  # lead's run saw Gmail without being given it, and called nothing of it
+    instance.tell(AssignmentTell(name="lead-9", text="Encore.", birth=LEAD))
+    run = world.agent.launches[-1][0].run
+    world.agent.init(run, servers=(("github", "connected"), ("claude.ai Gmail", "connected")))
+    world.agent.call(run, "mcp__claude_ai_Gmail__search", "", ok=True)
+    world.agent.finish(run, result="ok")
+    world.sessions.sweep()
+    assert [(s.server, s.ok) for s in instance.connectors().seen] == [("claude_ai_Gmail", 1)]
+
+
+def test_the_catalogue_counts_its_states_its_agents_and_its_absent_variables_and_marks_what_to_fix(instance):
+    c = instance.connectors()
+    assert sum(t.n for t in c.tally) == len(c.entries) and all(t.n == sum(e.state == t.state for e in c.entries) for t in c.tally)
+    assert c.using == len({u.agent for e in c.entries for u in e.uses})
+    assert c.absent == sum(not v.present for e in c.entries for v in e.variables)
+    assert sum(e.fix for e in c.entries) == c.to_fix
 
 
 def test_an_unknown_server_is_not_found_and_a_bad_name_invalid(instance):

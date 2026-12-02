@@ -118,6 +118,7 @@ from debussy.agent.views import (
     ConnectorEntry,
     ConnectorPage,
     ConnectorSeen,
+    ConnectorTally,
     ConnectorTrouble,
     ConnectorTroubles,
     ConnectorUse,
@@ -1199,6 +1200,7 @@ class Assignments:
                         "uses": uses,
                         "variables": [ConnectorVariable.model_validate(v) for v in variables],
                         "session_name": session_names.get(e.session, e.session),
+                        "fix": d.needs_fix(e.state, absent[e.server]),
                     }
                 )
             )
@@ -1213,7 +1215,15 @@ class Assignments:
             )
             for x in found.seen
         ]
-        return ConnectorCatalogue(entries=entries, seen=seen, to_fix=d.to_fix(found.entries, absent), unreadable=found.unreadable)
+        return ConnectorCatalogue(
+            entries=entries,
+            seen=seen,
+            to_fix=d.to_fix(found.entries, absent),
+            unreadable=found.unreadable,
+            tally=[ConnectorTally(state=s, n=n) for s, n in d.tally(found.entries)],
+            using=d.agents_using(found.entries),
+            absent=sum(len(v) for v in absent.values()),
+        )
 
     def connector_troubles(self) -> ConnectorTroubles:
         """What is wrong with the connectors of the instance's agents, `model.troubles` of the catalogue:

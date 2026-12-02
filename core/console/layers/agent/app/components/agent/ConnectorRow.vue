@@ -24,7 +24,7 @@ const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => 
       <span class="pill" :data-tone="state.tone" data-test="connector-state"><UIcon :name="state.icon" class="icon-s" aria-hidden="true" />{{ state.label }}</span>
       <span v-if="status" class="mcp-why agent-title" data-test="connector-status">{{ status }}</span>
     </span>
-    <span class="skills-row__agents"><AgentConnectorHolders :ids="[...new Set(entry.uses.map((u) => u.agent))]" :listing="listing" /></span>
+    <span class="skills-row__agents"><AgentSkillHolders tab="connectors" :ids="[...new Set(entry.uses.map((u) => u.agent))]" :listing="listing" /></span>
     <span class="mcp-calls" :aria-label="calls.label" data-test="connector-calls">{{ calls.text }}</span>
     <span class="mcp-run" data-test="connector-run">
       <template v-if="entry.at">{{ ago(entry.at, now, tongue) }} · <SessionLink :session="connectorSession(entry)" /></template>

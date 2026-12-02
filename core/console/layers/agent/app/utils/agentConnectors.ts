@@ -64,13 +64,12 @@ export const connectorVariable = (v: ConnectorVariable, { t }: Tongue): { text: 
 /** Where a connector the runs saw comes from, in a word: the domain says `claude.ai` or `account`. */
 export const connectorSource = (source: string, { t }: Tongue): string => (source === "claude.ai" ? t("agent.connector.catalogue.sourceClaudeAi") : t("agent.connector.catalogue.sourceAccount"));
 
-/** What the catalogue's head counts: the servers per state in the tally's order, the agents that use one, and the variables absent. */
-export const connectorSummary = (c: Pick<ConnectorCatalogue, "entries">, tongue: Tongue) => {
-  const tally = connectorTally({ lines: c.entries.map((e) => ({ ...e, status: "" })), leaks: [] }, tongue);
-  const agents = new Set(c.entries.flatMap((e) => e.uses.map((u) => u.agent)));
-  const absent = c.entries.reduce((n, e) => n + e.variables.filter((v) => !v.present).length, 0);
-  return { states: tally, agents: agents.size, absent };
-};
+/** What the catalogue's head counts, as the brick counted it (`tally` worst first, `using`, `absent`): the states dressed as pills. */
+export const connectorSummary = (c: Pick<ConnectorCatalogue, "tally" | "using" | "absent">, tongue: Tongue) => ({
+  states: c.tally.map(({ state, n }) => ({ ...connectorState(state, tongue), state, n, label: tongue.label(n > 1 ? STATES[state]!.many : STATES[state]!.label) })),
+  agents: c.using,
+  absent: c.absent,
+});
 
 /** Whether a server shows under the term: its name, its variables, the agents that use it. No source: a server of `mcp.toml` is the instance's own. */
 export const connectorMatch = (e: Pick<ConnectorEntry, "server" | "uses" | "variables">, filter: LibraryFilter): boolean =>
