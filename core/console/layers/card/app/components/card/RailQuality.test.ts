@@ -35,7 +35,7 @@ test("a card never measured says « pas encore mesurée », with no « absente �
 });
 
 test("the rail lists the figures that are out, and only those, each with its words and its gap", async () => {
-  const out = { ...rows[0]!, head: 2792, reads: "value" as const, usual: { low: 40, high: 2600, n: 12 }, out: true, delta: 192, side: "high" as const, source: "usual" as const };
+  const out = { ...rows[0]!, head: 2792, reads: "value" as const, usual: { low: 40, high: 2600, n: 12, need: 8 }, out: true, delta: 192, side: "high" as const, source: "usual" as const };
   const { findAll } = await mount(RailQuality, { measure: measure({ rows: [out, rows[3]!] }) });
   const kept = findAll("[data-test=rail-quality-kept] li");
   assert.equal(kept.length, 1);
