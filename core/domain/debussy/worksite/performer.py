@@ -23,7 +23,8 @@ class SitePerformer:
     def perform(self, order: Order, secret: str, hub: Hub) -> Report | None:
         body = json.loads(order.body)
         if order.kind == SITE_OPEN:
-            made = self._sites.open(str(body["key"]), list(body["repositories"]))
+            # no repository: the folder alone is wanted, and `open` makes it with one empty work folder
+            made = self._sites.open(str(body["key"]), list(body["repositories"]) or [""])
             return Report(code=0) if made else Report(code=1, why="le chantier ne s'ouvre pas ici")
         if order.kind == SITE_CLEAR:
             kept = self._sites.clear(str(body["key"]))

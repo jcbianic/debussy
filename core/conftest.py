@@ -483,7 +483,7 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
-    def __init__(self, cap=4, folder=None, ledger_at=None, remote=False):
+    def __init__(self, cap=4, folder=None, ledger_at=None, remote=False, product="acme/produit"):
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
@@ -586,7 +586,7 @@ class World:
             files,
             cwd=str(self.folder.parent),
             instance="Test",
-            product="acme/produit",
+            product=product,
             archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
             groups=lambda: self.groups,

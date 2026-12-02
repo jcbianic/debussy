@@ -96,6 +96,23 @@ def test_a_card_s_folder_at_a_runner_is_opened_before_its_handler_runs(act, runn
     assert json.loads(launched.body)["cwd"] == f"runtime:sites/{card}"
 
 
+BARE = BOARD.split("[[repositories]]")[0]
+
+
+def test_a_card_of_a_board_with_no_repository_is_born_at_its_director_s_runner_never_at_the_hub(tmp_path):
+    world = World(folder=tmp_path / "boards", remote=True, product="")  # no Product: a board that names no repository has none
+    try:
+        world.define("bare", BARE)
+        runner = world.runners.join("alice", "laptop").id
+        card = world.cards.create(NewCard(title="Sans dépôt", board="bare"), ALICE).id
+        assert handler_runner(world, card) == runner
+        (opened,) = orders(world, runner, "site.")
+        assert (opened.kind, opened.ref, json.loads(opened.body)["repositories"]) == ("site.open", str(card), [])
+        assert orders(world, runner, "run.")[0].id > opened.id
+    finally:
+        world.close()
+
+
 def first_said(w, card):
     return w.sessions.get(w.cards.get(str(card)).handler.name).messages[0].body
 
@@ -114,7 +131,6 @@ def test_a_card_s_files_reach_its_handler_at_a_runner_as_files(act, runner):
     card = act.cards.create(NewCard(title="Une carte", board="act", files=[Attachment(name="n.txt", data=b"notes")]), ALICE).id
     first = act.sessions.get(act.cards.get(str(card)).handler.name).messages[0]
     assert [f.label for f in first.files] == ["n.txt"]  # sent as a file the run keeps, under the name it had
-    assert "Fichiers joints" not in first.body.split("Fichiers joints")[0]  # the text itself names no path of the Hub
     assert str(act.media) not in first.body and "../../" in first.body
 
 

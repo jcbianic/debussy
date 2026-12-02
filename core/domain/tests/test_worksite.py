@@ -546,6 +546,16 @@ def test_a_runner_opens_and_clears_with_the_hub_s_rules(tmp_path):
     assert [(o.kind, o.report.code) for o in runners.orders_of("12")] == [("site.open", 0), ("site.clear", 0)]
 
 
+def test_a_runner_opens_the_folder_of_a_key_with_no_repository(tmp_path):
+    runners, runner = a_runner(tmp_path)
+    sites = Worksites(tmp_path / "sites", where=lambda key: runner, runners=runners)
+    turn, there = serving(tmp_path, runners, runner)
+    place = sites.open("12", [])
+    assert place is not None and place.runner == runner and place.works == ()  # at a runner, never the Hub's workdir
+    turn.turn()
+    assert (there / "sites/12").is_dir() and [o.report.code for o in runners.orders_of("12")] == [0]
+
+
 def test_a_runner_keeps_a_work_folder_whose_work_is_not_pushed(tmp_path):
     runners, runner = a_runner(tmp_path)
     sites = Worksites(tmp_path / "sites", where=lambda key: runner, runners=runners)

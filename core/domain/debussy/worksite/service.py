@@ -131,8 +131,9 @@ class Worksites:
         return str(home)
 
     def _ordered(self, runner: str, key: str, repositories: Sequence[str]) -> Place | None:
-        """The order `site.open` written for the atelier of `key`, and the place it will make there; None when no order can be written."""
-        if self._runners is None or not repositories:
+        """The order `site.open` written for the atelier of `key`, and the place it will make there, with no repository too: a key
+        at an atelier never falls back to the Hub (ADR 0106, D5). None when no order can be written."""
+        if self._runners is None:
             return None
         body = json.dumps({"key": key, "repositories": list(repositories)})
         self._runners.order(runner, SITE_OPEN, body, key)
