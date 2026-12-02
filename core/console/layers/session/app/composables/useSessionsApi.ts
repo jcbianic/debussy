@@ -1,6 +1,6 @@
 // The gateway's relay for the Session brick: a function per route, no rule. The shapes are in utils/sessions.ts. Only the brick's
 // other composables call it; the pages go through them.
-import type { Ceilings, Detail, Listing, NewSessionRequest, SessionView, SetCeilings, Told, Trace } from "../utils/sessions";
+import type { Ceilings, Detail, Listing, NewSessionRequest, RunnerView, SessionView, SetCeilings, Told, Trace } from "../utils/sessions";
 import type { Tree } from "../utils/sessionTree";
 
 const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
@@ -12,6 +12,8 @@ export const useSessionsApi = (gateway = useGateway()) => ({   // with the Direc
   ceilings: () => gateway<Ceilings>("/api/sessions/ceilings"),
   /** Sets the cap, or hands it back to the environment's (`reset_cap`). The Director alone. */
   setCeilings: (body: SetCeilings) => gateway<Ceilings>("/api/sessions/ceilings", { method: "PUT", body }),
+  /** The runners of the register, the Hub's first: where each was last heard (reads files: outside the ledger). */
+  runners: () => gateway<RunnerView[]>("/api/runners"),
   /** A session: its runs, its messages (light: the ledger only, read again and again). */
   detail: (key: string) => gateway<Detail>(at(key), { query: { steps: 0 } }),
   /** What its runs did: what they said and their tools, the files changed, the context, the folder (dearer: read on demand). */

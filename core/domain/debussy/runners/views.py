@@ -13,6 +13,7 @@ class RunnerView(View):
     seen_at: str
     retired_at: str
     protocol: int
+    absent: str  # why no work goes there now (`silencieux depuis …`, `retiré depuis …`), `''` when it may: the rule is the register's, the console shows it
 
 
 class Joined(View):

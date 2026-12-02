@@ -24,6 +24,16 @@ def test_the_hub_s_runner_is_in_the_register_and_is_shared(runners):
     assert runners.of("") == ""
 
 
+def test_the_register_says_which_runner_is_absent_and_since_when(ledger, tmp_path):
+    clock = {"now": "2026-01-01T00:00:00Z"}
+    runners = Runners(ledger, tmp_path / "runners", clock=lambda: clock["now"])
+    runner = runners.join("jc", "laptop").id
+    absent = lambda: {r.id: r.absent for r in runners.list()}  # noqa: E731
+    assert absent() == {"": "", runner: ""}  # joined a moment ago: present, and the Hub's never is not
+    clock["now"] = "2026-01-01T00:05:00Z"
+    assert absent() == {"": "", runner: "silencieux depuis 2026-01-01T00:00:00Z"}
+
+
 def test_a_second_join_from_the_same_folder_renews_its_token_and_keeps_its_id(runners):
     first = runners.join("jc", "laptop")
     again = runners.join("jc", "laptop", id=first.id, token=first.token)

@@ -29,7 +29,8 @@ class Runners:
     def list(self) -> list[RunnerView]:
         """Every runner of the register, the Hub's included, those retired too."""
         with self._lock:
-            return [RunnerView.model_validate({**dict(r), "seen_at": self._heard(str(r["id"]), r)}) for r in self._store.all()]
+            at = self._clock()
+            return [RunnerView.model_validate({**dict(r), "seen_at": self._heard(str(r["id"]), r), "absent": self._absent(r, at)}) for r in self._store.all()]
 
     def of(self, director: str) -> str:
         """The id of the runner a Director works at: their live one, else the Hub's."""
@@ -78,9 +79,9 @@ class Runners:
         """Why no work is to be sent to the runner `id` at `at` (`''` when it may): retired, or unheard past the delay, with since when."""
         with self._lock:
             row = self._store.get(id)
-        if row is None:
-            raise not_found("RUNNER", f"atelier {id!r} inconnu")
-        return absent(id, str(row["joined_at"]), self._heard(id, row), str(row["retired_at"]), at)
+            if row is None:
+                raise not_found("RUNNER", f"atelier {id!r} inconnu")
+            return self._absent(row, at)
 
     def order(self, runner: str, kind: str, body: str, ref: str) -> Order:
         """Write an order for `runner`. REFUSED `ABSENT` for a runner that is absent (the barrier and this write are not under one lock),
@@ -185,6 +186,10 @@ class Runners:
         """The orders written under `ref`, in the order they were given."""
         with self._lock:
             return [self._view(r) for r in self._store.of_ref(ref)]
+
+    def _absent(self, row: sqlite3.Row, at: str) -> str:
+        id = str(row["id"])
+        return absent(id, str(row["joined_at"]), self._heard(id, row), str(row["retired_at"]), at)
 
     def _heard(self, id: str, row: sqlite3.Row) -> str:
         """When the runner was last heard: the stamp of its last beat, else what its row says."""
