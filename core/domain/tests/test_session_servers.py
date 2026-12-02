@@ -159,7 +159,7 @@ def test_mcp_tool_reads_the_server_and_the_tool_of_a_name():
     from debussy.session.trace import MCP_TOOL
 
     m = MCP_TOOL.match("mcp__claude_ai_Gmail__search_threads")
-    assert (m[1], m[2]) == ("claude_ai_Gmail", "search_threads")
+    assert m and (m[1], m[2]) == ("claude_ai_Gmail", "search_threads")
 
 
 def test_a_trace_says_the_tools_of_each_server_with_their_calls():
