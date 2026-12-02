@@ -476,3 +476,23 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .connector-row .mcp-run { grid-area: run; text-align: right; }
 }
 .mcp-command { display: block; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
+
+/* A server's page, « Par jour »: stacked bars, the successes (accent) under the failures (bad); `--sk-ok` and `--sk-ko` are shares (0 to 1) of the plot. */
+.days { display: grid; gap: 6px; min-width: 0; }
+.days__plot { display: flex; align-items: stretch; gap: 2px; height: 120px; margin: 0; padding: 8px; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.days__bar { position: relative; flex: 1; min-width: 0; display: flex; }
+.days__stack { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.days__ok, .days__ko { display: block; width: 100%; }
+.days__ok { height: calc(var(--sk-ok) * 100%); background: var(--sk-accent); border-radius: 0 0 3px 3px; }
+.days__ko { height: calc(var(--sk-ko) * 100%); background: var(--sk-bad); border-radius: 3px 3px 0 0; }
+.days__bar[data-since]::before { content: ""; position: absolute; inset: -4px auto -4px -1px; border-left: 1px dashed var(--sk-ink3); }
+.days__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--sk-ink2); font-size: 11.5px; }
+.days__key { display: inline-flex; align-items: center; gap: 4px; }
+.days__key[data-kind="ok"] { color: var(--sk-accent); }
+.days__key[data-kind="ko"] { color: var(--sk-bad); }
+.days__dash { display: inline-block; height: 12px; border-left: 1px dashed var(--sk-ink3); }
+/* « Par outil » */
+.agent-tools__since { margin: 0 0 6px; color: var(--sk-ink2); font-size: 12.5px; }
+.agent-tools__share { display: block; width: 64px; height: 4px; border-radius: 2px; background: var(--sk-sunk); }
+.agent-tools__share i { display: block; width: calc(var(--sk-share) * 100%); height: 100%; border-radius: 2px; background: var(--sk-bad); }
+.agent-tools__before { margin: 0; padding: 8px 10px; color: var(--sk-ink3); font-size: 12.5px; opacity: .8; }

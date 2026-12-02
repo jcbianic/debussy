@@ -16,6 +16,7 @@ const PAGE = {
     uses: [use("r", { ok: 300, ko: 8, session: "s1", session_name: "Ravel", at: "2026-11-26T09:00:00Z" }), use("c", { mode: "account", ok: 108, ko: 0 })],
     variables: [{ name: "GITHUB_TOKEN", present: false }, { name: "GITHUB_ORG", present: true }], ok: 408, ko: 8, session: "s1", session_name: "Ravel", at: "2026-11-26T09:00:00Z",
   }),
+  usage: { days: [], tools: [], since: "", before_ok: 0, before_ko: 0 },
   command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], unreadable: "",
 };
 const props = { name: "github", now: Date.parse("2026-11-26T10:14:00Z") };
@@ -101,4 +102,33 @@ test("« Détacher » of a row and the head's popover send the PATCH the agent's
   await click(find("[data-test=add-trigger]"));
   await click(findAll("[data-test=add-agent] input")[1]!);
   assert.deepEqual(gateway.to("PATCH /api/agents/k").map((c) => c.body), [{ connect: ["github"] }]);
+});
+
+const DAYS = Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, "0")}`, ok: i === 24 ? 5 : 0, ko: 0 }));
+
+test("with a detail, « Par jour » and « Par outil » are drawn, the tools after a line saying since when", async () => {
+  serve({ ...PAGE, usage: { days: DAYS, since: "2026-11-18T09:00:00Z", before_ok: 59, before_ko: 1, tools: [{ tool: "list_pull_requests", ok: 5, ko: 0, agents: [{ id: "r", name: "Ravel" }], last: "2026-11-26T09:00:00Z" }] } });
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  assert.equal(findAll("[data-test=day]").length, 30);
+  assert.equal(findAll("[data-test=connector-tool]").length, 1);
+  assert.ok(find("[data-test=tools-since]"));
+  assert.equal(find("[data-test=tools-empty]"), null);
+});
+
+test("with calls but no detail yet, « Par outil » says it starts with the runs after the migration", async () => {
+  serve({ ...PAGE, usage: { days: DAYS, since: "", before_ok: 59, before_ko: 1, tools: [] } });
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  assert.equal(findAll("[data-test=day]").length, 30);
+  assert.match(find("[data-test=tools-empty]")!.textContent!, /commence avec les runs terminés après la migration/);
+});
+
+test("with no call in 30 days, one empty state replaces the graph and the tools", async () => {
+  serve(PAGE);
+  const { find } = await mount(Region, props);
+  await settle();
+  assert.match(find("[data-test=usage-empty]")!.textContent!, /Aucun appel en 30 jours/);
+  assert.equal(find("[data-test=day]"), null);
+  assert.equal(find("[data-test=tools-empty]"), null);
 });
