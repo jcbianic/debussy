@@ -21,3 +21,8 @@ test("a server mcp.toml does not define has no variable, no command and no act",
   assert.match(find("[data-test=connector-undefined]")!.textContent!, /absent de mcp\.toml/);
   assert.equal(findAll("button, [data-test=connector-variables]").length, 0);
 });
+
+test("the name is a link to the server's page", async () => {
+  const { find } = await mount(ConnectorRow, { entry: entry({ server: "github" }), now });
+  assert.equal(find("[data-test=connector-name]")!.getAttribute("href"), "/library/connectors/github");
+});

@@ -641,7 +641,31 @@
         "unread": "not read"
       },
       "copied": "Line copied",
-      "copyFailed": "Copy failed"
+      "copyFailed": "Copy failed",
+      "page": {
+        "title": "Server {name}",
+        "agents": "{n} agent | {n} agents",
+        "calls": "{calls} · 30 d",
+        "noCalls": "no call in 30 days",
+        "lastRun": "last run {when}",
+        "noRun": "no run",
+        "definition": "Definition",
+        "command": "Command",
+        "variables": "Variables",
+        "note": "mcp.toml · edited by hand or by the Instance Steward.",
+        "byAgent": "By agent",
+        "colAgent": "Agent",
+        "colMode": "Mode",
+        "colState": "State",
+        "colCalls": "Calls · 30 d",
+        "colRun": "Last run",
+        "modeStrict": "strict",
+        "modeAccount": "account",
+        "modeUnread": "not read",
+        "missing": "No server “{name}”: neither defined, nor named by an agent, nor seen in the runs.",
+        "reading": "Reading the server…",
+        "noAgent": "No agent uses this server."
+      }
     },
     "instructions": {
       "edit": "Edit",
