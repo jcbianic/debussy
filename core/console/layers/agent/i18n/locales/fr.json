@@ -684,7 +684,11 @@
         "strictNext": "Effective à la prochaine mission.",
         "strictCancel": "Annuler",
         "strictGo": "Passer en strict · {n} serveurs",
-        "strictKeepWord": "garde"
+        "strictKeepWord": "garde",
+        "addTo": "Ajouter à un agent",
+        "addNote": "Prend effet à la prochaine mission de l'agent.",
+        "unreadWhy": "Vibe ignore mcp",
+        "detachFrom": "Détacher"
       }
     },
     "instructions": {

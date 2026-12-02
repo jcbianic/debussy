@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // A server's uses, one row per agent: its face and name (a link to its Connectors tab), its mode (an agent with no key that got the server from the
-// account says « compte »), its state, its calls over 30 days and its last run. Presenter.
+// account says « compte »), its state, its calls over 30 days and its last run, and « Détacher » for an agent whose key names the server (not for « compte »: nothing to detach). Presenter: it emits `detach`.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorMode, connectorSession, connectorState, type ConnectorUse } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
 
 const props = defineProps<{ uses: ConnectorUse[]; listing: AgentListing | null | undefined; now: number }>();
+const emit = defineEmits<{ detach: [agent: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const known = (id: string) => props.listing?.agents.find((a) => a.id === id);
 const COLUMNS = computed<TableColumn[]>(() => [
   { id: "agent", label: t("agent.connector.page.colAgent") }, { id: "mode", label: t("agent.connector.page.colMode") }, { id: "state", label: t("agent.connector.page.colState") },
-  { id: "calls", label: t("agent.connector.page.colCalls") }, { id: "run", label: t("agent.connector.page.colRun") },
+  { id: "calls", label: t("agent.connector.page.colCalls") }, { id: "run", label: t("agent.connector.page.colRun") }, { id: "act", label: "" },
 ]);
 </script>
 
@@ -28,6 +29,9 @@ const COLUMNS = computed<TableColumn[]>(() => [
     <template #cell-run="{ row }">
       <span v-if="row.at" class="mcp-run">{{ ago(row.at, now, tongue) }} · <SessionLink :session="connectorSession(row)" /></span>
       <span v-else class="mcp-run">—</span>
+    </template>
+    <template #cell-act="{ row }">
+      <UButton v-if="row.mode === 'strict'" size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" :label="t('agent.connector.act.detachFrom')" :aria-label="t('agent.connector.act.detach', { name: row.agent_name || row.agent })" data-test="connector-agent-detach" @click="emit('detach', row.agent)" />
     </template>
   </BaseTable>
 </template>

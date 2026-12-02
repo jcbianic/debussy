@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, keyMode, strictCounts, attachable, connectorMode, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
+import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, keyMode, strictCounts, attachable, connectorMode, connectorTargets, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR = tongueOf("fr");
 
@@ -85,4 +85,11 @@ test("the tab counts the servers of the instance, under the term", () => {
   const c = { entries: [entry("github", "connected"), entry("sentry", "failed")], seen: [], to_fix: 0, unreadable: "" };
   assert.deepEqual(connectorsTally(c, ""), { "": 2 });
   assert.deepEqual(connectorsTally(c, "sen"), { "": 1 });
+});
+
+test("the targets of a server: the agents the files declare, ticked where their key names it, an unread one flagged", () => {
+  const a = (id: string, mcp: string[] | null, declared = ["instance"]) => ({ id, shown: id.toUpperCase(), declared_by: declared, mcp });
+  const entry = { server: "github", uses: [{ agent: "v", mode: "unread" }] } as never;
+  const targets = connectorTargets({ agents: [a("r", ["github"]), a("s", []), a("c", null), a("x", ["github"], []), a("v", null)] }, entry);
+  assert.deepEqual(targets.map((t) => [t.id, t.named, t.mode, t.unread]), [["r", true, "strict", false], ["s", false, "none", false], ["c", false, "account", false], ["v", false, "unread", true]]);
 });

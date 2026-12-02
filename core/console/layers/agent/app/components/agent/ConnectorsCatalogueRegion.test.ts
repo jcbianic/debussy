@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import Region from "./ConnectorsCatalogueRegion.vue";
 
 startEach(import.meta.url);
@@ -76,4 +76,29 @@ test("a term that leaves nothing says so, and narrows the rows otherwise", async
   assert.deepEqual(findAll("[data-test=connector-row]").map((r) => r.getAttribute("data-server")), ["github"]);
   await set({ filter: { source: "", q: "zzz" } });
   assert.ok(find("[data-test=connectors-nomatch]"));
+});
+
+test("a row's popover attaches and detaches through the agent's PATCH; a server « vu » has no popover; an agent with no key opens the strict dialog", async () => {
+  const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null };
+  const NO_KEY = { ...KEY, declared: null, strict: { account: 2, never_called: 0, keeps: [{ server: "sentry", ok: 0, ko: 0, called: false, absent: [] }], loses: [] } };
+  gateway.on("GET /api/connectors", () => CATALOGUE);
+  gateway.on("GET /api/agents", () => ({ agents: [
+    { id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"] }, { id: "c", name: "Chopin", shown: "Chopin", declared_by: ["instance"], mcp: null }], organisation: [] }));
+  gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, connectors: KEY }));
+  gateway.on("GET /api/agents/c", () => ({ agent: { id: "c", name: "Chopin" }, connectors: NO_KEY }));
+  gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));
+  gateway.on("PATCH /api/agents/c", () => ({ agent: "c" }));
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  assert.equal(findAll("[data-test=add-trigger]").length, 2);   // one per defined row, none on « Vus dans les runs »
+  const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
+  await click(find("[data-server=sentry] [data-test=add-trigger]"));
+  await click(findAll("[data-test=add-agent] input")[0]!);
+  assert.deepEqual(gateway.to("PATCH /api/agents/r").map((c) => c.body), [{ connect: ["sentry"] }]);
+  await click(findAll("[data-test=add-agent] input")[1]!);
+  assert.ok(find("[data-test=strict-dialog]"));
+  assert.deepEqual(gateway.to("PATCH /api/agents/c"), []);
+  await click(find("[data-test=strict-go]"));
+  assert.deepEqual(gateway.to("PATCH /api/agents/c").map((c) => c.body), [{ connect: ["sentry"], strict: true }]);
+  assert.ok(nuxt.refreshed.length > 0);
 });

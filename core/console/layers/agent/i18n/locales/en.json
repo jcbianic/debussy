@@ -684,7 +684,11 @@
         "strictNext": "Takes effect at the next mission.",
         "strictCancel": "Cancel",
         "strictGo": "Go strict · {n} servers",
-        "strictKeepWord": "keeps"
+        "strictKeepWord": "keeps",
+        "addTo": "Add to an agent",
+        "addNote": "Takes effect at the agent's next mission.",
+        "unreadWhy": "Vibe ignores mcp",
+        "detachFrom": "Detach"
       }
     },
     "instructions": {
