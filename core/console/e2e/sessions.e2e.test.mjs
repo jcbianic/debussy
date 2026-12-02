@@ -389,7 +389,7 @@ test("a cookie written while the browser still waits for its catalogue does not 
     delayed++;
     await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
     await new Promise((r) => setTimeout(r, 500));
-    await route.continue();
+    await route.continue().catch(() => {});   // the page may have left in the meantime
   });
   try {
     writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
@@ -1744,7 +1744,7 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   const held = new Promise((ok) => { release = ok; });
   const cards = new RegExp(`/api/cards/board/${fluxId}$`);
   const matched = (url) => cards.test(url.pathname);
-  const hold = async (route) => { await held; await route.continue(); };
+  const hold = async (route) => { await held; await route.continue().catch(() => {}); };   // released as the route is removed, the page may be gone: nothing left to continue
   await page.route(matched, hold);   // its cards, held back (unrouted by the same two: a route left on keeps the browser's cache off)
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
@@ -3476,7 +3476,7 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
   const { context, page: cold } = await visitor();
   try {
     // Slow reads: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
-    await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue().catch(() => {}); });   // the page may have left in the meantime
     // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
     await cold.addInitScript(() => {
       window.__frames = [];
@@ -3634,7 +3634,7 @@ test("cold start: `/` without a session leads to the door, and the login brings 
 test("cold start without a session: the scene stands from the template to the door, and the moon never starts again", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
-    await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue().catch(() => {}); });   // the page may have left in the meantime
     // Each frame: is a scene there (the template's or Vue's), how far has the moon got (the oldest of them), is the door there?
     await door.addInitScript(() => {
       window.__frames = [];
