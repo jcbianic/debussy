@@ -33,6 +33,7 @@ function send() { emit("send", key.value.trim()); key.value = ""; }
                  :loading="checking" data-test="account-key-check" @click="emit('check')" />
         <AccountLogout :busy="leaving" @logout="emit('logout')" />
       </div>
+      <slot />
     </template>
     <template v-else>
       <p class="account-hint" data-test="account-key-out">{{ keyVerdict(account, tongue).text }}. {{ t("account.key.hint") }}</p>

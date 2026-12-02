@@ -10,6 +10,8 @@ Claude Code answers it with its `auth` commands (`claude.py`), Mistral Vibe with
     provider.logout()        Answer
     provider.probe(folder)   Probe: the smallest run of the CLI, in `folder` (empty), that proves the account works
 
+    meter.measure()          (the protocol `Meter`, apart) Measure: the quota's windows, or DomainError(why) when it could not be read
+
     setup.setup()            (the protocol `Setup`, apart: only a CLI that has a sign-in screen of its own) the CLI's own sign-in run in
                              the caller's terminal, waited for: Answer (its exit code). The port above does not change.
 
@@ -24,6 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
+
+from debussy.account.model import QuotaWindow
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,24 @@ class Provider(Protocol):
     def login(self) -> Prompt: ...
     def logout(self) -> Answer: ...
     def probe(self, folder: Path) -> Probe: ...
+
+
+@dataclass(frozen=True)
+class Measure:
+    """What a harness's quota came to when it was measured: its windows; `blank` why there is none (`billed`: no allowance, billed by use;
+    `denied`: the reading was refused), "" when it is simply empty; `source`: `probe` for a run of the CLI, `provider` for its service."""
+
+    windows: tuple[QuotaWindow, ...] = ()
+    blank: Literal["", "billed", "denied"] = ""
+    source: Literal["probe", "provider"] = "probe"
+
+
+@runtime_checkable
+class Meter(Protocol):
+    """A harness whose quota can be read, apart from `Provider` as `Setup` is: a harness with no quota has no `measure`. A quota that
+    could not be read is a DomainError whose `why` holds no key."""
+
+    def measure(self) -> Measure: ...
 
 
 @runtime_checkable

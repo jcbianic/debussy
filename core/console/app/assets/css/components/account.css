@@ -23,12 +23,16 @@
 
 /* AccountQuota: under the facts, a gauge per window, when it starts again, who read it, and the probe's button. */
 .account-quota { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
-.account-quota h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.account-quota h2, .account-quota h3 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-quota__windows { display: flex; flex-wrap: wrap; gap: 20px 28px; margin: 0; padding: 0; list-style: none; }
 .account-quota__window { display: grid; justify-items: center; gap: 6px; }
 .account-quota__resets { margin: 0; color: var(--sk-ink2); font-size: 12.5px; text-align: center; }
 .account-quota__pace { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
 .account-quota__pace[data-pace="above"] { color: var(--sk-warn); }
+.account-quota__beyond { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
+.account-quota__none { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 13.5px; }
+.account-quota__none .icon-m { color: var(--sk-ink3); }
+.account-quota code { padding: 1px 6px; border-radius: 6px; background: var(--sk-sunk); font: 12px var(--sk-font-mono); }
 
 /* AccountQuotaCard: in the header beside the machine's card, the quota at a glance; dimmed when stale; on a narrow screen, its icon
    and the dot of its level. */
@@ -53,7 +57,7 @@ button.quota-card { cursor: pointer; }
 .quota-pop__who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .quota-pop__other { margin: 0; color: var(--sk-warn); font-size: 12px; }
 .quota-pop__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.quota-pop__row { display: grid; grid-template-columns: 84px 1fr 40px; align-items: center; gap: 2px 10px; font-size: 13px; }
+.quota-pop__row { display: grid; grid-template-columns: 104px 1fr 40px; align-items: center; gap: 2px 10px; font-size: 13px; }
 .quota-pop__label { color: var(--sk-ink); font-weight: 600; }
 .quota-pop__bar { width: 100%; height: 6px; }
 .quota-pop__track { fill: var(--sk-sunk); }
@@ -72,6 +76,13 @@ button.quota-card { cursor: pointer; }
 .quota-pop__pace-state[data-held] { color: var(--sk-warn); }
 .quota-pop__pace-state::first-letter { text-transform: uppercase; }   /* the reason is the barrier's sentence, which starts in lower case */
 .quota-pop__seen { margin: 0; color: var(--sk-ink3); font-size: 12px; }
+/* One group per harness, Claude Code then Mistral Vibe, each titled; what Mistral says with no allowance or no right to see it. */
+.quota-pop__harness { display: grid; gap: 10px; }
+.quota-pop__harness + .quota-pop__harness { padding-top: 12px; border-top: 1px solid var(--sk-line); }
+.quota-pop__name { margin: 0; color: var(--sk-ink3); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.quota-pop__none { display: flex; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.4; }
+.quota-pop__none .icon-s { margin-top: 1px; color: var(--sk-ink3); }
+.quota-card__value--vibe { padding-left: 8px; border-left: 1px solid var(--sk-line2); }
 .quota-pop__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .quota-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .quota-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }

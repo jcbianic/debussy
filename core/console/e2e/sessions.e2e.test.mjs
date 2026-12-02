@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, metaKey, onKilled } from "./env.mjs";
+import { cleanEnv, e2ePorts, freePort, metaKey, onKilled } from "./env.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: the run's `--test-timeout` bounds a whole file, which node runs in a process
 // of its own as one test of the run; `before` has its own.
@@ -32,7 +32,7 @@ const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
-let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "";
+let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "", serviceOutput = "", mistralMode;
 // The boards the instance holds from the start: files at ids of the emitted form, which a new ledger adopts (ADR 0076); a word would be left aside.
 const SELF = "sefbrd", DRAFT = "brw1nn";
 let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0076), read once it is asked for
@@ -84,16 +84,22 @@ before(async () => {
   const product = join(aside, "github", "acme", "demo.git");
   execFileSync("git", ["init", "-q", "-b", "main", product]);   // its trunk named here, not by the machine's init.defaultBranch
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
+  // Mistral's billing API, played (e2e/fake-mistral.py): the mode it plays is the content of `mistralMode`, which a test writes.
+  mistralMode = join(tmp, "mistral-mode");
+  const mistralPort = await freePort();
+  procs.push(spawn("python3", [join(here, "fake-mistral.py"), String(mistralPort), mistralMode], { stdio: "inherit" }));
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_VIBE: join(here, "fake-vibe.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
-    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
+    DEBUSSY_MISTRAL_API: `http://127.0.0.1:${mistralPort}/v1`, DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
   // `debussy start` refuses without the Director's login (typed on a terminal): here, the same login set through the domain
   const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
-  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  const started = spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: ["ignore", "pipe", "pipe"] });
+  for (const [stream, out] of [[started.stdout, process.stdout], [started.stderr, process.stderr]]) stream.on("data", (chunk) => { serviceOutput += chunk; out.write(chunk); });   // seen, and kept: a test reads what the services said
+  procs.unshift(started);   // the first: `debussy stop` ends it, and the last test waits for it (the fake Mistral above is not the start)
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
   // The boards and agents the tests write by hand at a word (`boards/livraison.toml`), read from this file, inscribed in the registry once as a
@@ -3794,6 +3800,112 @@ test("the account page shows Claude Code's section and Mistral Vibe's: a refused
   await page.locator("[data-test=account-key-checked]", { hasText: "fonctionne" }).waitFor();
   await page.click("[data-test=account-key] [data-test=account-logout]");
   await page.click("[data-test=account-key] [data-test=account-logout-confirm]");
+  await page.locator("[data-test=account-key-out]").waitFor();
+});
+
+// The month's allowance of the Mistral key, read at Mistral (e2e/fake-mistral.py plays it, in the mode written in `mistralMode`): « Relire » costs nothing,
+// asks no run and starts no session; a key that may not read its usage says so; the key is nowhere the services say.
+test("the account page shows Mistral's month: « Relire » reads it, spends no session, a 403 is said, and the key is in no log", EACH, async () => {
+  const sessions = async () => (await (await gateway("/sessions")).json()).sessions.length;
+  const KEY = "sk-e2e-7q3zlimn";
+  writeFileSync(mistralMode, "normal");
+  await page.goto(`${BASE}/account`);
+  await hydrated();
+  const section = page.locator("[data-test=account-key]");
+  await section.waitFor();
+  await page.click("[data-test=account-key-start]");
+  await page.locator("[data-test=account-key-field]").fill(KEY);
+  await page.click("[data-test=account-key-send]");
+  await page.locator("[data-test=account-key-verdict]").waitFor();
+  const before = await sessions();
+  await section.locator("[data-test=quota-month]", { hasText: "42 %" }).waitFor();   // read after the login, with no click
+  assert.match(await section.locator("[data-test=quota-seen]").innerText(), /chez Mistral/);
+  assert.equal(await section.locator("[data-test=quota-pacing]").count(), 0);   // no pace for Mistral (Claude Code's section, above, has its own)
+  writeFileSync(mistralMode, "near");
+  await section.locator("[data-test=quota-measure]").click();   // « Relire »
+  await section.locator("[data-test=quota-month]", { hasText: "88 %" }).waitFor();
+  writeFileSync(mistralMode, "payg");
+  await section.locator("[data-test=quota-measure]").click();
+  await section.locator("[data-test=quota-beyond]").waitFor();
+  assert.match(await section.locator("[data-test=quota-month]").innerText(), /112 %/);
+  writeFileSync(mistralMode, "full");
+  await section.locator("[data-test=quota-measure]").click();
+  await section.locator("[role=alert]", { hasText: "Forfait Mistral du mois atteint" }).waitFor();
+  writeFileSync(mistralMode, "billed");
+  await section.locator("[data-test=quota-measure]").click();
+  await section.locator("[data-test=quota-billed]").waitFor();
+  writeFileSync(mistralMode, "denied");
+  await section.locator("[data-test=quota-measure]").click();
+  await section.locator("[data-test=quota-denied]").waitFor();
+  assert.match(await section.locator("[data-test=quota-denied-hint]").innerText(), /see_org_inference_usage/);
+  assert.equal(await sessions(), before, "reading the allowance started no session");
+  assert.doesNotMatch(await page.locator("body").innerText(), /sk-e2e-7q3z/);   // the page may say the end of the key (« …limn »), never the key
+  const said = [serviceOutput];
+  for (const file of readdirSync(join(tmp, "runtime"), { recursive: true }).filter((f) => /\.(log|jsonl?)$/.test(f))) said.push(readFileSync(join(tmp, "runtime", file), "utf8"));
+  for (const text of said) for (const secret of [KEY, KEY.slice(-4)]) if (text.includes(secret)) assert.fail(`the key (or its end) is in what was said: ${secret}`);
+  await section.locator("[data-test=account-logout]").click();
+  await section.locator("[data-test=account-logout-confirm]").click();
+  await page.locator("[data-test=account-key-out]").waitFor();
+});
+
+// Mistral's month in the header, next to Claude Code's: in the pill after a thin rule, as a titled group of the popover, in each state
+// the page has (the month, near, past with payment by use, reached, an API key, a refused key); and nothing in the pill without a key.
+test("the header shows Mistral's month next to Claude Code's: the pill, the popover's two groups, each state", EACH, async () => {
+  const KEY = "sk-e2e-4h8xwpqa";
+  const read = async (mode) => {   // Mistral is asked now (the forced probe spends nothing), then the console loads and reads it
+    writeFileSync(mistralMode, mode);
+    assert.equal((await gateway("/account/quota/probe?harness=vibe", { method: "POST", headers: json, body: JSON.stringify({ force: true }) })).status, 200);
+    await page.goto(`${BASE}/observability/sessions`);
+    await hydrated();
+  };
+  await page.goto(`${BASE}/account`);
+  await hydrated();
+  const section = page.locator("[data-test=account-key]");
+  await section.waitFor();
+  await page.click("[data-test=account-key-start]");
+  await page.locator("[data-test=account-key-field]").fill(KEY);
+  await page.click("[data-test=account-key-send]");
+  await page.locator("[data-test=account-key-verdict]").waitFor();
+  const card = page.locator("[data-test=quota-card]");
+  const mois = page.locator("[data-test=quota-card-vibe]");
+  await read("normal");
+  await mois.waitFor();
+  assert.match(await mois.innerText(), /mois\s*42 %/);
+  assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %.*mois\s*42 %/s);
+  await card.click();
+  const pop = page.locator("[data-test=quota-pop]");
+  await page.locator("[data-test=allowance-pop-month]").waitFor();
+  assert.deepEqual(await pop.locator(".quota-pop__name").allTextContents(), ["Claude Code", "Mistral Vibe"]);
+  assert.match(await page.locator("[data-test=allowance-pop-seen]").innerText(), /chez Mistral/);
+  assert.match(await page.locator("[data-test=account-logout]").innerText(), /Déconnecter Claude Code/);
+  await page.keyboard.press("Escape");
+  await read("near");
+  await page.locator("[data-test=quota-card-vibe][data-tone=warn]").waitFor();
+  await read("payg");
+  await mois.filter({ hasText: "112 %" }).waitFor();
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-month]").innerText(), /au-delà : facturé à l'usage/);
+  await page.keyboard.press("Escape");
+  await read("full");
+  await mois.filter({ hasText: "100 %" }).waitFor();
+  assert.equal(await card.getAttribute("data-tone"), "bad");
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-closed]").innerText(), /Forfait Mistral du mois atteint/);
+  await page.keyboard.press("Escape");
+  await read("billed");   // an API key: the pill says nothing of Mistral, the popover says why
+  await card.waitFor();
+  assert.equal(await mois.count(), 0);
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-billed]").innerText(), /Facturée à l'usage : pas de forfait\./);
+  await page.keyboard.press("Escape");
+  await read("denied");
+  assert.equal(await mois.count(), 0);
+  await card.click();
+  assert.match(await page.locator("[data-test=allowance-pop-denied]").innerText(), /Usage non lisible/);
+  await page.locator("[data-test=allowance-pop-account]").click();
+  await page.waitForURL(/\/account$/);
+  await section.locator("[data-test=account-logout]").click();
+  await section.locator("[data-test=account-logout-confirm]").click();
   await page.locator("[data-test=account-key-out]").waitFor();
 });
 

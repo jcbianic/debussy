@@ -26,6 +26,7 @@ export function instanceEnv(shell, root, e2e) {
   return {
     ...cleanEnv(shell), DEBUSSY_INSTANCE: join(root, "instance"), DEBUSSY_RUNTIME: join(root, "runtime"),
     DEBUSSY_CLAUDE: join(e2e, "fake-claude.py"), DEBUSSY_GH: join(e2e, "fake-gh.py"), DEBUSSY_VIBE: join(e2e, "fake-vibe.py"),
+    DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",   // nothing answers there: the console's `look` of the Mistral allowance never reaches Mistral (ADR 0020 D12)
   };
 }
 

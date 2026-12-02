@@ -165,6 +165,18 @@ Vibe garde la réponse de `GET /api/vibe/whoami` (clé API) dans `<VIBE_HOME>/wh
 - **Non mesuré** : le contenu réel pour une clé du navigateur et pour une clé créée à la main (T0, qui demande le Directeur) ; ce format est
   lu dans le code, non observé.
 
+## Le budget Mistral (`GET billing/budget`, carte 286, ticket 1)
+
+Mesuré le 01/12/2026 avec la clé `chat` de l'instance (plan TEAM), en-tête `Authorization` seul, délai de 5 s ; fixtures dans
+`core/domain/tests/fixtures/vibe/billing/chat/`. Les cas sans clé `api` ni 403 possibles sont **dérivés du code** (`derive-du-code/billing/`).
+
+- **Unité de `usage_percentage`** : 0–100 (observé 7,51 pour un `initial_budget` de 510 EUR ; en 0–1 ce serait 751 %, sans blocage).
+- **`reset_at`** : instant UTC `…Z`, le 1er du mois suivant (`2027-01-01T00:00:00Z`). Vibe le type `str | None`.
+- **Clé `chat`** : `vibe_budget` rempli, `payg_enabled` vaut `false` (pas nul : le repli sur `billing/subscription`, `vibe_payg_enabled`,
+  n'a pas été vu). La réponse porte en plus `api_budget` et des champs à plat, ignorés par Vibe.
+- **Clé `api`** : non observée. Vibe ne lit jamais le budget d'une clé qui n'est pas `chat` ; `vibe_budget` nul ou `initial_budget ≤ 0` = pas de forfait.
+- **403** : non observé. Vibe le lit au statut seul, le corps n'est jamais lu.
+
 ## À refaire avec une clé
 
 Q2 (priorité, trousseau), Q3, Q5 (bonne clé, modèle le plus petit), Q6, Q7 (valeurs), Q8 (coût), Q9, Q10 (`allowlist`/`denylist`), Q11

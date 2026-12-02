@@ -137,6 +137,11 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         with touching() as t:
             demo.get(url)
         touched[route] = sorted(set(t))
+    # Mistral Vibe's quota is polled by the header (card 286): the same route, read for another harness, touches nothing either
+    assert demo.get("/account/quota", params={"harness": "vibe"}).status_code == 200
+    with touching() as t:
+        demo.get("/account/quota", params={"harness": "vibe"})
+    assert sorted(set(t)) == [], "the quota of Mistral Vibe is read from the ledger alone (no request to Mistral)"
     assert {r: t for r, t in touched.items() if t and r not in TOUCHING} == {}
     assert [r for r in TOUCHING if not touched[r]] == [], "no longer touches anything: leaves TOUCHING"
 

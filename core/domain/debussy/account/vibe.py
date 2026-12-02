@@ -12,6 +12,9 @@ Identity and end date are not said: Vibe does not say them. The plan is read fro
                                      key goes to the file, not the Mac's keychain), without the shell's key nor any other `VIBE_*`; the file
                                      then put back in mode 0600
     vibe.logout()                    the key's line taken out of the file, the others kept
+    vibe.measure()                   the month's allowance, read from Mistral (`GET billing/budget`, and `billing/subscription` when
+                                     payg is not said), with the key in the `Authorization` header alone and no process: it spends nothing.
+                                     Never asked for a key whose cached plan is `api`: that has no allowance (ADR 0020 D12 amended)
     vibe.probe(folder)               the smallest `vibe -p` (one turn, a few tokens, no tool), run in `folder`, empty, under VIBE_HOME and
                                      without the shell's own key; its export goes to a folder that is then removed
 
@@ -26,14 +29,21 @@ import os
 import re
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from debussy.account.provider import About, Answer, Probe, Status
-from debussy.kernel import dotenv
+from debussy.account.model import QuotaWindow
+from debussy.account.provider import About, Answer, Measure, Probe, Status
+from debussy.kernel import clock, dotenv
 from debussy.kernel.errors import invalid, not_found
 
+API = "https://api.mistral.ai/v1"  # `DEBUSSY_MISTRAL_API` replaces it (the tests, the e2e: a played Mistral)
+API_TIMEOUT = 5.0
+PERCENT = 100.0  # `usage_percentage` is 0 to 100 (observed, card 286 T1): the one place the unit is held
+HTTP_FORBIDDEN = 403
 CONSOLE_URL = "https://console.mistral.ai/api-keys"
 VAR = "MISTRAL_API_KEY"
 TIMEOUT = 60.0  # a turn of the model, not a local command
@@ -49,8 +59,9 @@ PROBE = ("-p", "ping", "--max-turns", "1", "--max-tokens", "20", "--enabled-tool
 class Vibe:
     about = About("vibe", "VIBE", "aucune clé Mistral n'est enregistrée pour cette instance", key=VAR)
 
-    def __init__(self, vibe: str, folder: Path, *, timeout: float = TIMEOUT):
+    def __init__(self, vibe: str, folder: Path, *, timeout: float = TIMEOUT, api: str = API, api_timeout: float = API_TIMEOUT):
         self._vibe, self._dir, self._timeout = vibe, folder, timeout
+        self._api, self._api_timeout = api.rstrip("/"), api_timeout
 
     def status(self) -> Status:
         key = self._key()
@@ -106,6 +117,65 @@ class Vibe:
         said = Answer(r.returncode, clean(r.stdout, key), clean(r.stderr, key))
         return Probe(r.returncode == 0, "" if r.returncode == 0 else said.last, tuple(said.out.splitlines()))
 
+    def measure(self) -> Measure:
+        """The month's allowance: one `month` window; none (`blank`) for a key with no allowance (`billed`) or that may not read it
+        (`denied`, a 403, read from the status alone as Vibe does). A reading that failed is MISTRAL, said without the key."""
+        key = self._key()
+        if not key:
+            return Measure()
+        if self._plan(key) == "api":
+            return Measure(blank="billed", source="provider")
+        try:
+            budget = self._get("billing/budget", key)
+            if budget is None:
+                return Measure(blank="denied", source="provider")
+            held = budget.get("vibe_budget")
+            if held is not None and not isinstance(held, dict):
+                raise ValueError("vibe_budget")
+            if held is None or not _number(held.get("initial_budget"), 0) > 0:
+                return Measure(blank="billed", source="provider")
+            used = _number(held.get("usage_percentage"), None)
+            if used is None:
+                raise ValueError("usage_percentage")
+            payg = held.get("payg_enabled")
+            if payg is None:
+                payg = self._payg(key)
+            reset = held.get("reset_at")
+            resets_at = clock.restamped(reset) if isinstance(reset, str) and reset else ""
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, AttributeError, TypeError) as e:
+            raise not_found("MISTRAL", clean(f"le quota Mistral n'a pas pu être lu : {_why(e)}", key)) from None
+        used = max(0.0, used) / PERCENT
+        window = QuotaWindow(
+            kind="month",
+            used=used,
+            resets_at=resets_at,
+            status="rejected" if used >= 1 and not payg else "allowed",
+            beyond="billed" if payg else "refused",
+        )
+        return Measure(windows=(window,), source="provider")
+
+    def _payg(self, key: str) -> bool:
+        """Whether payg is on, when the budget does not say: `billing/subscription`; Vibe's own rule: a failure is off."""
+        try:
+            return bool((self._get("billing/subscription", key) or {}).get("vibe_payg_enabled"))
+        except urllib.error.URLError, TimeoutError, OSError, ValueError, AttributeError:
+            return False
+
+    def _get(self, path: str, key: str) -> dict[str, Any] | None:
+        """`GET <api>/<path>` with the key in the `Authorization` header alone: its JSON object; None for a 403 (the status says all, the
+        body is not read); another status or a body that is no object raises."""
+        request = urllib.request.Request(f"{self._api}/{path}", headers={"Authorization": f"Bearer {key}"})
+        try:
+            with urllib.request.urlopen(request, timeout=self._api_timeout) as r:
+                body = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == HTTP_FORBIDDEN:
+                return None
+            raise
+        if not isinstance(body, dict):
+            raise ValueError("la réponse n'est pas un objet")
+        return body
+
     # ------------------------------------------------------------------------------------------------------------------ the key
 
     def _plan(self, key: str) -> str:
@@ -155,6 +225,22 @@ class KeyPrompt:
 
     def cancel(self) -> None:
         return None
+
+
+def _number(value: object, default: float | None) -> Any:
+    """A number the way JSON says it (a bool is not one), else `default`."""
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else default
+
+
+def _why(e: BaseException) -> str:
+    """What went wrong, in a word: the status Mistral answered, or the kind of failure; never its body."""
+    if isinstance(e, urllib.error.HTTPError):
+        return f"Mistral a répondu {e.code}"
+    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+        return "Mistral n'a pas répondu à temps"
+    if isinstance(e, urllib.error.URLError):
+        return "Mistral n'est pas joignable"
+    return "la réponse de Mistral est illisible"
 
 
 def clean(text: str, key: str) -> str:

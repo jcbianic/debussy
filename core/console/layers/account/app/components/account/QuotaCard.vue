@@ -4,11 +4,12 @@
 // A closed quota (ADR 0094, `quota.closed`) shows its reopening time in the pastille, and its popover opens with a block: « Quota atteint : rien ne démarre »,
 // the cards in line (`queued`), when everything resumes by itself and « Relancer maintenant » (`relaunch`, a forced probe); what the last try found is `tried`
 // (the quota answered: everything restarted, or it is still closed), and the popover closing says it was read (`settled`). Dimmed when the reading is stale; nothing before a first reading. When Claude Code was seen logged in to another account than the one
-// the instance expects, it says so, reading or not, and the popover leads to the Compte page. Presenter: the layout reads the account
+// the instance expects, it says so, reading or not, and the popover leads to the Compte page. Mistral Vibe's month (`vibe`, the allowance of its key) follows Claude Code's windows after a thin rule, and is a group of its own in the popover
+// (`AccountAllowancePop`); the dot takes the worst of both; an API key, a refused key, no key or no reading show no month in the pill. Presenter: the layout reads the account
 // (when the popover opens: Claude Code is asked, never in the background) and logs out.
 import type { Account, AccountPaceKind, AccountPaceMode, AccountQuota, AccountTried } from "../../utils/account";
 
-const props = withDefaults(defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null; now: number }>(), { queued: 0, relaunching: false, tried: null });
+const props = withDefaults(defineProps<{ quota: AccountQuota | null; vibe?: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null; now: number }>(), { vibe: null, queued: 0, relaunching: false, tried: null });
 const emit = defineEmits<{ open: []; logout: []; pace: [mode: AccountPaceMode, kind: AccountPaceKind]; relaunch: []; settled: [] }>();
 const open = ref(false);
 const { t } = useI18n();
@@ -26,27 +27,36 @@ const refused = computed(() => {
 const target = computed(() => props.quota?.pacing?.mode === "target");
 const kind = computed(() => (props.quota?.pacing?.kind as AccountPaceKind | undefined) ?? "seven_day");
 const kinds = computed(() => PACE_KINDS.map((k) => ({ id: k.id, label: tongue.value.label(k.label) })));
+const months = computed(() => (props.vibe && allowanceOf(props.vibe) === "windows" ? props.vibe.reading!.windows : []));
+const vibeSays = computed(() => !!props.vibe && ["windows", "billed", "denied"].includes(allowanceOf(props.vibe)));
+const claudeSays = computed(() => !!props.quota && !!(props.quota.reading?.windows.length || props.quota.expected.differs || target.value));
+const tone = computed(() => quotaWorst(props.quota ? (closed.value ? "bad" : props.quota.level) : null, ...months.value.map((w) => (props.vibe?.closed ? "bad" : w.level))));
 const who = computed(() => props.account?.email || props.quota?.expected.seen || "");
 </script>
 
 <template>
-  <UPopover v-if="quota && (quota.reading?.windows.length || quota.expected.differs || target)" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="quota-card" :data-tone="closed ? 'bad' : accountTone(quota.level)" :data-stale="!quota.fresh || undefined"
-            :title="accountExpectedSaid(quota.expected, tongue) || t('account.quotaOf', { seen: quotaSeen(quota, now, tongue) })" data-test="quota-card">
+  <UPopover v-if="claudeSays || months.length" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
+    <button type="button" class="quota-card" :data-tone="tone" :data-stale="(quota ? !quota.fresh : !vibe?.fresh) || undefined"
+            :title="quota ? accountExpectedSaid(quota.expected, tongue) || t('account.quotaOf', { seen: quotaSeen(quota, now, tongue) }) : t('account.quotaOf', { seen: quotaSeen(vibe!, now, tongue) })" data-test="quota-card">
       <UIcon name="i-lucide-gauge" class="icon-s" />
       <span class="quota-card__dot" aria-hidden="true" />
-      <span v-for="w in quota.reading?.windows" :key="w.kind" class="quota-card__value num" :data-tone="accountTone(w.level)">
+      <span v-for="w in quota?.reading?.windows" :key="w.kind" class="quota-card__value num" :data-tone="accountTone(w.level)">
+        <small>{{ quotaShort(w, tongue) }}</small>{{ quotaPct(w) }}
+      </span>
+      <span v-for="w in months" :key="w.kind" class="quota-card__value quota-card__value--vibe num" :data-tone="accountTone(w.level)" :title="t('account.allowance.pill')" data-harness="vibe" data-test="quota-card-vibe">
         <small>{{ quotaShort(w, tongue) }}</small>{{ quotaPct(w) }}
       </span>
       <span v-if="closed" class="quota-card__until num" :title="t('account.hold.until')" data-test="quota-card-until">
         <UIcon name="i-lucide-clock" class="icon-s" />{{ hold?.at }}
       </span>
-      <span v-if="quota.expected.differs" class="quota-card__other" data-test="quota-card-other">
+      <span v-if="quota?.expected.differs" class="quota-card__other" data-test="quota-card-other">
         <UIcon name="i-lucide-user-x" class="icon-s" /><span class="quota-card__other-text">{{ t("account.otherAccount") }}</span>
       </span>
     </button>
     <template #content>
       <div class="quota-pop" data-test="quota-pop">
+        <section v-if="quota" class="quota-pop__harness" data-test="quota-pop-claude">
+        <p v-if="vibeSays" class="quota-pop__name">{{ t("account.claudeCode") }}</p>
         <p class="quota-pop__who" data-test="quota-pop-who">
           <UIcon name="i-lucide-user-round" class="icon-s" />
           <span>{{ who || (account ? t("account.noAccount") : t("account.accountUnread")) }}</span>
@@ -85,19 +95,21 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
           <div v-if="target" class="quota-pop__choice" role="group" :aria-label="t('account.pacing.window')" data-test="quota-pace-window">
             <button v-for="k in kinds" :key="k.id" type="button" class="quota-pop__option" :aria-pressed="k.id === kind" :data-test="`quota-pace-kind-${k.id}`" @click="emit('pace', 'target', k.id)">{{ k.label }}</button>
           </div>
-          <p v-if="pacingState(quota, tongue)" class="quota-pop__pace-state" :data-held="!!quota.pacing.held || undefined" data-test="quota-pace-state">{{ pacingState(quota, tongue) }}</p>
+          <p v-if="pacingState(quota, tongue)" class="quota-pop__pace-state" :data-held="!!quota.pacing?.held || undefined" data-test="quota-pace-state">{{ pacingState(quota, tongue) }}</p>
           <p class="quota-pop__seen" data-test="quota-pace-outside">{{ t("account.pacing.outside") }}</p>
         </div>
         <p class="quota-pop__seen">{{ quotaSeen(quota, now, tongue) }}</p>
+        </section>
+        <AccountAllowancePop v-if="vibe && vibeSays" :quota="vibe" :now="now" @leave="open = false" />
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
         <div class="quota-pop__actions">
           <NuxtLink to="/observability/quota" class="quota-pop__link" data-test="quota-pop-link" @click="open = false">
             {{ t("account.seeUsage") }} <UIcon name="i-lucide-arrow-right" class="icon-s" />
           </NuxtLink>
-          <NuxtLink v-if="quota.expected.differs" to="/account" class="quota-pop__link" data-test="quota-pop-account" @click="open = false">
+          <NuxtLink v-if="quota?.expected.differs" to="/account" class="quota-pop__link" data-test="quota-pop-account" @click="open = false">
             {{ t("account.seeAccount") }} <UIcon name="i-lucide-arrow-right" class="icon-s" />
           </NuxtLink>
-          <AccountLogout v-if="account?.logged_in" :busy="leaving" @logout="emit('logout')" />
+          <AccountLogout v-if="account?.logged_in" :busy="leaving" :label="t('account.logOutClaude')" @logout="emit('logout')" />
         </div>
       </div>
     </template>

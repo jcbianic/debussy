@@ -1,4 +1,4 @@
-// The account's quota, shared under the key "account-quota" (the header's card and the Compte page both read it, one timer): read
+// The account's quota, shared under the key "account-quota" (Mistral Vibe's, `harness: "vibe"`, under "account-quota-vibe") (the header's card and the Compte page both read it, one timer): read
 // again every minute (cheap: the ledger and a small file); `look` asks the probe to read it again when it is stale (at most once per
 // 30 min, the gateway decides), as the console opens; `measure` has it read now; `reload` reads it again (after an act on the account).
 import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/account";
@@ -7,13 +7,14 @@ import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/ac
 // answered, or is still closed; `n`: the cards in line when it was asked); `refusedAt` is when it found the quota still closed, "" otherwise.
 // `queued` (the layout gives it) is how many cards wait in line for the quota, which the instance's attention says: when the quota reopens by itself (never by that
 // click), a toast says it and how many cards resumed; `dismiss` forgets a result that was read.
-export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<number>> } = {}) {
+export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<number>>; harness?: "vibe" } = {}) {
   const api = useAccountApi();
-  const { data: quota, refresh } = usePolledRead("account-quota", () => api.quota().catch(() => null), { default: () => null, ms: 60_000 });
-  if (o.look) onMounted(() => { api.probe().then((q) => { quota.value = q; }).catch(() => {}); });
+  const harness = o.harness ?? "";
+  const { data: quota, refresh } = usePolledRead(harness ? `account-quota-${harness}` : "account-quota", () => api.quota(harness).catch(() => null), { default: () => null, ms: 60_000 });
+  if (o.look) onMounted(() => { api.probe(false, harness).then((q) => { quota.value = q; }).catch(() => {}); });
 
   const act = useAct();
-  const measure = () => act.run(async () => { quota.value = await api.probe(true); });
+  const measure = () => act.run(async () => { quota.value = await api.probe(true, harness); });
   const tried = ref<AccountTried | null>(null);
   const relaunch = (n = 0) => act.run(async () => {
     const q = await api.probe(true);

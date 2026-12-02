@@ -11,13 +11,13 @@ brick (the CLI, the gateway, `debussy.build`):
     accounts.login(caller)                  # Login: the address where the person signs in; Claude Code then waits for the code
     accounts.code("…", caller)              # the code that page gave: the account, logged in
     accounts.logout(caller)                 # refused while a session runs
-    accounts.quota()                        # Quota: the newest reading of the quota, a run's or the probe's, and whether it is fresh
-    accounts.probe(force=False)             # a stale quota read again by the probe (a tiny run of Claude Code), at most every 30 min
+    accounts.quota(harness="")             # Quota (harness: the main one's by default): the newest reading of the quota, a run's or the probe's, and whether it is fresh
+    accounts.probe(force=False, harness="")  # a stale quota read again by the probe (a tiny run of Claude Code), at most every 30 min
     accounts.set_pace("target", "five_hour", caller)   # the pace asked of the quota (burn|target, on five_hour|seven_day): Quota.pacing
     accounts.history("7d")                  # QuotaHistory: the quota over the period (24h, 7d, 30d), a series per window
     accounts.sample()                       # the engine's pass: who is logged in, when due; the newest reading kept, one per 5 min, 31 days
 
-    SCHEMA_V1 … SCHEMA_V4    its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1 … SCHEMA_V5    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it: model.py (the account, a login, the expected account, the quota, when to probe it, its history's buckets; pure), claude.py (Claude Code's `auth`
 commands and the probe, the processes), quota.py (the readings: the runs', kept by Session, and the probe's, in
@@ -49,11 +49,11 @@ from debussy.account.model import (
     QuotaHistory,
     QuotaSampled,
 )
-from debussy.account.provider import Provider
+from debussy.account.provider import Meter, Provider
 from debussy.account.quota import Quotas
 from debussy.account.service import Accounts
-from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
-from debussy.account.vibe import Vibe
+from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.account.vibe import API, Vibe
 from debussy.kernel.clock import now
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -64,10 +64,18 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     """The account of the `claude` the environment names, the one the sessions run; `sessions` says whether one runs (no logout then)
     and what their runs saw of the quota; the probe keeps its reading, and the pass the quota's history, in the ledger; the probe runs
     in the runtime's `probe/` folder."""
-    claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir))
-    vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir)
+    claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir), settings.runtime)
+    vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir, api=settings.env.get("DEBUSSY_MISTRAL_API", API))
     providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
-    return Accounts(ledger, providers, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
+    # a quota for each provider that is a `Meter`; what the runs saw of it is Claude's alone
+    quotas = {
+        p.about.harness: Quotas(
+            p, p.about.harness, ledger, clock=clock, runs=(lambda: sessions.rate_limits()) if p.about == claude.about else lambda: None
+        )
+        for p in providers
+        if isinstance(p, Meter)
+    }
+    return Accounts(ledger, providers, sessions, quotas, clock=clock)
 
 
 __all__ = [
@@ -75,6 +83,7 @@ __all__ = [
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
+    "SCHEMA_V5",
     "Account",
     "AccountCheck",
     "Accounts",

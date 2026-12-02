@@ -31,3 +31,8 @@ test("the Director's login is `apercu`, with a password the domain accepts (8 ch
   assert.equal(LOGIN, "apercu");
   assert.ok(PASSWORD.length >= 8);
 });
+
+test("the throwaway instance never reaches Mistral: its API is a loopback address nothing answers at", () => {
+  const env = instanceEnv({ PATH: "/usr/bin", DEBUSSY_MISTRAL_API: "https://api.mistral.ai/v1" }, "/tmp/debussy-apercu-x", "/e2e");
+  assert.match(env.DEBUSSY_MISTRAL_API, /^http:\/\/127\.0\.0\.1:9\//);
+});

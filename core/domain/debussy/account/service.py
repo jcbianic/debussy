@@ -20,8 +20,8 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
                             is expected; the probe when the pace follows the target, the reading is stale and a message waits, or when the
                             quota is closed with no end known and the reading is stale; the newest reading kept, one per slot of 5 minutes
 
-`expect`, `quota`, `probe`, `history` and `sample` are Claude Code's alone (ADR 0020 D9, D12): Mistral's quota and expected account are out
-of scope. The login under way lives in this object, in the process that started it (the gateway for the console, the command for a
+`expect` and `sample` are Claude Code's alone (ADR 0020 D9, D12): Mistral's expected account is out of scope. `quota`, `probe` and `history`
+take a `harness` (the main one's by default): Mistral Vibe's month is read from its billing, once per call (ADR 0020 D12, amended by card 286). The login under way lives in this object, in the process that started it (the gateway for the console, the command for a
 terminal), one per harness. Logging in and out, and choosing the expected account, are the Director's acts: refused to a session
 (ADR 0018: a guard against a mistake, not a boundary). Who Claude Code was seen logged in to is kept each time it is asked (`show`,
 `probe`, or the pass when it is due), in the brick's table. A secret (a code, a key) is held by the login and given to the provider:
@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import tempfile
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.account.model import (
@@ -64,13 +64,16 @@ LIVE = ("starting", "running")  # the statuses of a session with a live run
 
 
 class Accounts:
-    def __init__(self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Quotas, *, clock: Callable[[], str]):
+    def __init__(
+        self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Mapping[str, Quotas], *, clock: Callable[[], str]
+    ):
         """`providers`: one per harness that has an account, each saying whose it is (`about`). The first is the instance's main account:
-        the one of a verb that names no harness, the one the instance expects and whose quota `quotas` reads."""
+        the one of a verb that names no harness, the one the instance expects. `quotas`: those of the harnesses whose provider is a `Meter`."""
         self._store, self._lock = AccountStore(ledger), ledger.lock
         self._providers = {p.about.harness: p for p in providers}
-        self._sessions, self._quotas, self._clock = sessions, quotas, clock
+        self._sessions, self._by_harness, self._clock = sessions, quotas, clock
         self._main = providers[0].about.harness
+        self._quotas = quotas[self._main]  # the main one's: what the expected account, the pace and the barriers are about
         self._names = {h.harness: h.name for h in sessions.harnesses()}  # what a person calls each harness's CLI: Session's word
         self._logins = threading.Lock()  # one login under way per harness, handed its secret once
         self._pending: dict[str, tuple[Prompt, Login]] = {}
@@ -171,9 +174,12 @@ class Accounts:
             raise not_found(provider.about.code, f"la déconnexion de {self._name(harness)} a échoué : {said.last}")
         return self.show(harness)
 
-    def quota(self) -> Quota:
+    def quota(self, harness: str = "") -> Quota:
         """The quota and the expected account against the one last seen, from the ledger alone: the console reads it again and again."""
-        q = self._quotas.read()
+        harness, quotas = self._metered(harness)
+        q = quotas.read()
+        if harness != self._main:
+            return q.model_copy(update={"pacing": None})
         with self._lock:
             expected = self._store.expected()
             pacing = self._store.pacing()
@@ -182,7 +188,7 @@ class Accounts:
     def holds(self) -> str:
         """What the pace holds back, the reason ("" nothing): the ledger alone, never the probe, for the pass asks it every 2 s."""
         q = self.quota()
-        return quota_holds(q) or q.pacing.held
+        return quota_holds(q) or (q.pacing.held if q.pacing else "")
 
     def set_pace(self, mode: str, kind: str, caller: Caller = DIRECTOR) -> Quota:
         """The pace asked of the quota: `mode` (burn, target) on the window `kind` (five_hour, seven_day): the quota as it now is."""
@@ -199,8 +205,11 @@ class Accounts:
         levels: tuple[str, ...] = LEVELS
         return levels.index(self.quota().level) <= levels.index(worst)
 
-    def probe(self, force: bool = False) -> Quota:
-        self._quotas.probe(force)
+    def probe(self, force: bool = False, harness: str = "") -> Quota:
+        harness, quotas = self._metered(harness)
+        quotas.probe(force)
+        if harness != self._main:
+            return self.quota(harness)
         expected = self._looked()
         return self.quota().model_copy(update={"expected": expected})
 
@@ -211,7 +220,7 @@ class Accounts:
         """The engine's pass: Claude Code asked who is logged in when it is due (`model.look_due`), and the newest reading kept."""
         self._looked()
         q = self.quota()
-        if q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
+        if q.pacing and q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
             self._quotas.probe()  # the pace judges a fresh reading: read it again, once per STALE_S, only for a message that waits
         elif q.closed is not None and not q.closed.until and probe_due(q, self._clock()):
             self._quotas.probe()  # closed with no end known: the only way out is to read it again, once per STALE_S (ADR 0094)
@@ -226,6 +235,14 @@ class Accounts:
             return harness, self._providers[harness]
         except KeyError:
             raise invalid("HARNESS", f"{harness!r} n'a pas de compte : {'|'.join(self._providers)}") from None
+
+    def _metered(self, harness: str) -> tuple[str, Quotas]:
+        """The harness a verb names ("": the main one) and its quota's reader: a harness with none has no quota to read."""
+        harness = harness or self._main
+        try:
+            return harness, self._by_harness[harness]
+        except KeyError:
+            raise invalid("HARNESS", f"{harness!r} n'a pas de quota : {'|'.join(self._by_harness)}") from None
 
     def _name(self, harness: str) -> str:
         """What a person calls the harness's CLI, as Session says it."""

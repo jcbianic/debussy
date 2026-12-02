@@ -22,13 +22,15 @@
       "five_hour": "5 h",
       "seven_day": "7 j",
       "seven_day_opus": "7 j Opus",
-      "seven_day_sonnet": "7 j Sonnet"
+      "seven_day_sonnet": "7 j Sonnet",
+      "month": "mois"
     },
     "window": {
       "five_hour": "5 heures",
       "seven_day": "7 jours",
       "seven_day_opus": "7 jours, Opus",
-      "seven_day_sonnet": "7 jours, Sonnet"
+      "seven_day_sonnet": "7 jours, Sonnet",
+      "month": "forfait du mois"
     },
     "pace": {
       "on": "dans la cible (cible {target} %)",
@@ -40,7 +42,8 @@
       "bySession": "par la session {name}",
       "byProbe": "par la sonde",
       "stale": " (périmé)",
-      "read": "lu {ago} {by}{stale}"
+      "read": "lu {ago} {by}{stale}",
+      "byProvider": "chez Mistral"
     },
     "resets": {
       "done": "est reparti",
@@ -73,6 +76,8 @@
     "code": "Code de connexion",
     "validate": "Valider",
     "again": "Recommencer",
+    "claudeCode": "Claude Code",
+    "logOutClaude": "Déconnecter Claude Code",
     "logOut": "Se déconnecter",
     "logOutConfirm": "Confirmer la déconnexion",
     "cancel": "Annuler",
@@ -152,6 +157,18 @@
       "reopenedTitle": "Le quota est reparti à {at}.",
       "reopenedCards": "{n} carte a repris d'elle-même. | {n} cartes ont repris d'elles-mêmes.",
       "until": "Heure de reprise"
+    },
+    "allowance": {
+      "name": "Mistral Vibe",
+      "pill": "Mistral Vibe, forfait du mois",
+      "beyond": "au-delà : facturé à l'usage",
+      "closed": "Forfait Mistral du mois atteint : {resets}.",
+      "billed": "Facturée à l'usage : pas de forfait.",
+      "denied": "Usage non lisible : la clé n'a pas le droit de le voir.",
+      "deniedHint": "Il lui faut la permission {permission}, à donner dans la console Mistral ; les sessions, elles, tournent.",
+      "failed": "La lecture chez Mistral a échoué : {problem}",
+      "measure": "Relire",
+      "measureHint": "Lit le forfait chez Mistral : ne dépense rien"
     }
   }
 }

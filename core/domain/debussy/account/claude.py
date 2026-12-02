@@ -23,10 +23,11 @@ import threading
 from pathlib import Path
 from typing import Any, Literal
 
-from debussy.account.model import Account
-from debussy.account.provider import About, Probe, Status
+from debussy.account.model import Account, QuotaWindow
+from debussy.account.provider import About, Measure, Probe, Status
 from debussy.account.provider import Answer as Answer  # re-exported: the Claude adapter's own words
 from debussy.kernel.errors import not_found
+from debussy.session import rate_windows_of
 
 TIMEOUT = 30.0
 URL = re.compile(r"https://\S+")
@@ -87,8 +88,9 @@ class ClaudeAccount:
 
     about = About("claude", "CLAUDE", "Claude Code n'est pas connecté")
 
-    def __init__(self, claude: Claude):
+    def __init__(self, claude: Claude, runtime: Path | None = None):
         self.claude = claude
+        self._runtime = runtime
 
     def status(self) -> Status:
         said = self.claude.status()
@@ -104,6 +106,18 @@ class ClaudeAccount:
     def probe(self, folder: Path) -> Probe:
         said = self.claude.probe(folder)
         return Probe(said.code == 0, said.last, tuple(said.out.splitlines()))
+
+    def measure(self) -> Measure:
+        """The quota, as Claude Code says it in the smallest run (the probe), made in an empty folder of the runtime: the probe reads no
+        project's settings or memory. No window said is a DomainError."""
+        assert self._runtime is not None, "a ClaudeAccount that measures is given a runtime"
+        folder = self._runtime / "probe"
+        folder.mkdir(parents=True, exist_ok=True)
+        said = self.probe(folder)
+        windows = tuple(QuotaWindow(**w.model_dump()) for w in rate_windows_of(list(said.lines)))
+        if not windows:
+            raise not_found("CLAUDE", f"Claude Code n'a pas dit le quota ({said.why})")
+        return Measure(windows)
 
 
 class Prompt:

@@ -1,6 +1,6 @@
 # ADR 0020 — Le compte : Claude Code le tient, Debussy le montre et demande à Claude Code de s'y connecter
 
-**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais).
+**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais ; 2026-12-01, carte 286 : le quota Mistral).
 
 Les sessions tournent sous un compte Claude Code, et `v5` ne disait rien de lui : pour savoir qui est connecté, sur quelle offre, ou
 pour se connecter, il fallait sortir de Debussy et lancer `claude` à la main. Cet ADR dit où le compte se range dans `v5` et ce que
@@ -148,9 +148,17 @@ harnais a un adaptateur. D1 en est amendé : « le compte Claude Code » devient
   est lavé avant d'être gardé ou montré ; l'environnement du `vibe` lancé n'a pas la clé du shell.
 - **Vérifier** (`Accounts.check`, `POST /account/check`, `debussy account check`) essaie le compte avec la sonde du CLI et ne garde rien :
   il rend le compte, si ça a marché, pourquoi sinon, et quand. Elle dépense un peu (de quota pour Claude, de jetons pour Mistral).
-- **Ce qui reste à Claude seul** : le compte attendu (D8), le quota, sa sonde et son historique (D3, D5, D10). Le quota Mistral et son
-  compte attendu sont hors périmètre.
-- **Les bords** : `show`, `login`, `code`, `logout` et `check` prennent le harnais (`claude` par défaut ; CLI `--harness`, passerelle
+- **Le quota d'un harnais passe par `Meter`** (*amendé 2026-12-01, carte 286 ; accord du Directeur*) : un protocole à part, comme `Setup`
+  (`measure()` rend les fenêtres du quota, ou lève `DomainError` quand il n'a pas pu être lu). Claude le lit comme avant (sa sonde) ;
+  Mistral Vibe lit le **forfait du mois** chez Mistral : `GET <api>/billing/budget`, et `GET <api>/billing/subscription` quand `payg_enabled`
+  n'est pas dit. L'adresse est `https://api.mistral.ai/v1`, ou `DEBUSSY_MISTRAL_API` (les tests et l'e2e, un faux Mistral). Cet appel
+  **ne se fait jamais pour une clé dont le plan en cache est `api`** (pas de forfait : « facturée à l'usage », sans réseau) ; la clé ne
+  passe que dans l'en-tête `Authorization`, le délai est de 5 s, il ne lance aucun processus et **ne dépense rien**. Un 403 se lit au
+  statut seul (le corps n'est pas lu : « usage non lisible ») ; une erreur ne dit que le statut, lavée de la clé, jamais le corps. La
+  fenêtre est `month` (`usage_percentage` est de 0 à 100, observé), sans allure.
+- **Ce qui reste à Claude seul** : le compte attendu (D8), l'allure, la barrière (jusqu'au ticket « barrière par harnais ») et l'historique
+  (jusqu'à la relecture périodique, cartes suivantes). Le compte attendu de Mistral reste hors périmètre.
+- **Les bords** : `show`, `login`, `code`, `logout`, `check`, `quota` et `probe` prennent le harnais (`claude` par défaut ; CLI `--harness`, passerelle
   `?harness=`) ; la page Compte a une section « Mistral Vibe » à côté de celle de Claude Code. Le compte Claude garde sa forme ; celui
   d'un harnais à clé est une `KeyAccount` (indice, source), sans rien de ce que son CLI ne dit pas.
 

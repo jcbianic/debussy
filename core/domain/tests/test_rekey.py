@@ -310,8 +310,8 @@ WITHOUT_ID = {
     "messages": "at state delivered_at sender_kind",
     "queue_ceilings": "hold_at paused_at",
     "quota_pace": "mode kind set_at",
-    "quota_probe": "reading probed_at problem",
-    "quota_samples": "at kind resets_at",
+    "quota_probe": "harness reading probed_at problem",
+    "quota_samples": "harness at kind resets_at",
     "instructions": "digest persona text",  # the text a run was given, kept as it was: a record with no id, never rewritten
     "runners": "id director name joined_at seen_at retired_at ready token_hash",  # the register of the places where runs happen: a Director's login, a machine's name and uuid, no board nor agent (ADR 0106)
     "run_models": "model",

@@ -10,7 +10,8 @@ import type { AskReply } from "./receipt.ts";
 type Awaiting = Schemas["AwaitingCard"];
 type Capacity = Schemas["Capacity"];
 type Host = Schemas["HostView"];
-type Quota = Schemas["Quota"];
+/** What the Home reads of the quota: its level, and each window's share (the quota of a harness may say more, the Home does not need it). */
+type Quota = { level: Schemas["Quota"]["level"]; reading: { windows: { reset: boolean; used: number }[] } | null };
 type Line = Schemas["BoardLine"];
 type Conversation = Schemas["Conversation"];
 
@@ -29,7 +30,7 @@ export interface HomeReads {
   lines?: Reading<readonly Line[] | undefined>; linesError?: Reading<unknown>; resumeBoard?: (id: string) => Promise<unknown>;
   capacity: Reading<Schemas["Capacity"] | undefined>; capacityError: Reading<unknown>;
   host: Reading<Schemas["HostView"] | undefined>; hostError: Reading<unknown>;
-  quota: Reading<Schemas["Quota"] | null | undefined>;
+  quota: Reading<Quota | null | undefined>;
   /** The closed quota's relaunch, which the layout owns with the quota (ADR 0094): the act, whether it is under way, and when the last try found the quota still closed ("" none). */
   /** The answers given and not yet resumed (`/cards/awaiting`), and the read of the cards again once one is given or told again. */
   answered?: Reading<Schemas["AnsweredCard"][] | undefined>; refresh?: () => Promise<unknown>;

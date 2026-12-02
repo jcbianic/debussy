@@ -13,7 +13,9 @@ const { ready, account, unreadable, reload, login, starting, send, sending, logi
   expectFailure } = useAccount();
 const mistral = useAccountKey();
 const { quota, reload: reloadQuota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
+const allowance = useAccountQuota({ harness: "vibe", look: true });
 watch(() => account.value?.expected, () => reloadQuota());
+watch(() => mistral.account.value?.logged_in, () => allowance.measure());   // an act on the key (log in, log out): Mistral's month is read again, free
 await Promise.all([ready, mistral.ready]);
 const now = useNow();   // since when the quota and the key were read, drawn alike by the server and the browser
 useHead({ title: () => t("account.title") });
@@ -49,6 +51,8 @@ useHead({ title: () => t("account.title") });
     <AccountKey v-else-if="mistral.account.value" :now="now" :account="mistral.account.value" :starting="mistral.starting.value" :sending="mistral.sending.value"
                 :failure="mistral.loginFailure.value" :leaving="mistral.leaving.value" :logout-failure="mistral.logoutFailure.value"
                 :checking="mistral.checking.value" :check="mistral.check.value" :check-failure="mistral.checkFailure.value"
-                @start="mistral.login" @send="mistral.send" @logout="mistral.logout" @check="mistral.verify" />
+                @start="mistral.login" @send="mistral.send" @logout="mistral.logout" @check="mistral.verify">
+      <AccountAllowance :quota="allowance.quota.value" :now="now" :busy="allowance.measuring.value" :failure="allowance.measureFailure.value" @measure="allowance.measure" />
+    </AccountKey>
   </AppPage>
 </template>

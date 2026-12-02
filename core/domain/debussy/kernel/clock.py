@@ -32,6 +32,11 @@ def stamp(t: datetime | float) -> str:
     return (t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)).strftime(STAMP)
 
 
+def restamped(iso: str) -> str:
+    """An ISO 8601 instant from outside (any zone, fractions of a second) as the ledger stamps it; ValueError when it is not one."""
+    return stamp(datetime.fromisoformat(iso))
+
+
 def seconds(since: str, until: str) -> float:
     """The seconds from one stamp to another (negative when `until` is earlier)."""
     return (instant(until) - instant(since)).total_seconds()
