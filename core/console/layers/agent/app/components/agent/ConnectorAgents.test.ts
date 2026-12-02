@@ -23,3 +23,11 @@ test("an agent the listing does not know is its name, with no link", async () =>
   assert.equal(find("[data-test=connector-agent-link]"), null);
   assert.match(find("[data-test=connector-agent]")!.textContent!, /GHOST/);
 });
+
+test("Détacher is offered to an agent whose key names the server, and emits it; never to one served by the account", async () => {
+  const { findAll, emitted } = await mount(Agents, { uses: [use("r", "strict"), use("c", "account")], listing, now });
+  const rows = findAll("[data-test=connector-agent]");
+  assert.equal(rows[1]!.querySelector("[data-test=connector-agent-detach]"), null);
+  (rows[0]!.querySelector("[data-test=connector-agent-detach]") as HTMLElement).click();
+  assert.deepEqual(emitted.detach, [["r"]]);
+});
