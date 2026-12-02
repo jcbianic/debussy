@@ -604,9 +604,6 @@
       "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml ; la console ne l'écrit pas.",
       "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",
       "noKey": "Pas de clé mcp : reçoit les {seen} connecteurs du compte. En 30 j il en a appelé {called}.",
-      "write": "À écrire dans son fichier :",
-      "copy": "Copier",
-      "copyLine": "Copier la ligne mcp",
       "toDefine": "À définir dans mcp.toml : {names}",
       "unreadable": "mcp.toml ne définit rien : {why}",
       "seenInRuns": "Vus dans ses runs",
@@ -622,7 +619,9 @@
         "server": "Connecteur",
         "state": "État",
         "run": "Dernier run",
-        "calls": "Appels"
+        "calls": "Appels",
+        "strict": "En strict",
+        "act": "Action"
       },
       "state": {
         "connected": "connecté",
@@ -640,8 +639,6 @@
         "undeclared": "non déclarés",
         "unread": "non lus"
       },
-      "copied": "Ligne copiée",
-      "copyFailed": "Copie impossible",
       "page": {
         "agents": "{n} agent | {n} agents",
         "calls": "{calls} · 30 j",
@@ -661,7 +658,38 @@
         "modeUnread": "non lu",
         "missing": "Aucun serveur « {name} » : ni défini, ni nommé par un agent, ni vu dans les runs.",
         "reading": "Lecture du serveur…",
-        "noAgent": "Aucun agent n'utilise ce serveur."
+        "noAgent": "Aucun agent n'utilise ce serveur.",
+        "modeNone": "aucun"
+      },
+      "act": {
+        "strictKeep": "Garde · mcp.toml",
+        "strictLose": "perd",
+        "strictDefine": "à définir",
+        "attach": "Attacher",
+        "attachTitle": "Attacher un connecteur défini dans mcp.toml",
+        "attachNone": "Aucun autre serveur défini dans mcp.toml.",
+        "detach": "Détacher {name}",
+        "absentVar": "🔑 {names} absente",
+        "mode": "mode de la clé mcp",
+        "nextMission": "prochaine mission",
+        "attached": "{server} attaché à {agent} · prochaine mission",
+        "detached": "{server} détaché de {agent} · prochaine mission",
+        "backToAccount": "{agent} revient aux connecteurs du compte · prochaine mission",
+        "undo": "Annuler",
+        "refused": "Refusé : {why}",
+        "noneAttach": "Rien n'est attaché : attachez un serveur pour le donner à ses sessions.",
+        "strictTitle": "{agent} passe en mode strict",
+        "strictFigures": "{account} du compte → {kept} de mcp.toml",
+        "strictLost": "{lost} perdus, dont {used} qui ont servi en 30 j",
+        "strictLoseHead": "Perd · compte",
+        "asked": "demandé",
+        "filled": "prérempli",
+        "calls": "{n} appels",
+        "toDefine": "à définir",
+        "neverCalled": "+ {n} jamais appelés en 30 j",
+        "strictNext": "Effective à la prochaine mission.",
+        "strictCancel": "Annuler",
+        "strictGo": "Passer en strict · {n} serveurs"
       }
     },
     "instructions": {
