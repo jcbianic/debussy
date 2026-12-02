@@ -63,7 +63,7 @@ class ArtifactType:
     repository: str = ""  # server, or its recipe: the id of one of the repositories its declarant gives; empty: the default one
     recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none, or a server's former flat keys
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
-    contract: str = ""  # file: the title of the section where its markdown writes the criteria of a card's contract (ADR 0072); empty: none
+    contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
 
     @property
     def answered(self) -> bool:
