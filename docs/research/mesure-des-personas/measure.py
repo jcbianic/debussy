@@ -60,7 +60,7 @@ ROLES: dict[str, dict[str, str]] = {
     },
     "rev": {
         "agent": "f411hp",
-        "harness": "vibe",  # Q1: the reviewer is measured on its real harness
+        "harness": "vibe",  # the reviewer is measured on its real harness (not the framing's opus)
         "name": "Lili Boulanger",
         "opposite": "Lili Boulanger : brouillonne, bavarde et pressée, elle commente tout en passant, sans s'arrêter sur ce qui compte.",
     },
@@ -77,6 +77,11 @@ class Cell:
     @property
     def id(self) -> str:
         return f"{self.role}-{self.task}-{self.cond}-{self.rep}"
+
+
+def task_of(cell_id: str) -> str:
+    """The task of a cell id: `dev-1-A-1` is `dev-1`."""
+    return cell_id.rsplit("-", 2)[0]
 
 
 def smoke() -> list[Cell]:
@@ -274,7 +279,7 @@ def write_record(folder: Path, record: Record) -> None:
     """`persona.txt` then `record.json`, the latter atomically and last: a folder with a `record.json` is a finished cell."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "persona.txt").write_text(record.persona)
-    task = record.cell.rsplit("-", 2)[0]
+    task = task_of(record.cell)
     (folder / "markers.json").write_text(json.dumps(markers(record, task), ensure_ascii=False, indent=1))
     tmp = folder / "record.json.tmp"
     tmp.write_text(json.dumps(asdict(record), ensure_ascii=False, indent=1))
@@ -344,6 +349,7 @@ def markers(record: Record, task: str) -> dict:
         found["test_first"] = test_first(trace)
     if task.startswith("rev"):
         found["blockers"] = len(BLOCKER.findall(record.final))
+        found["suggestions"] = len(re.findall("suggestion", record.final, re.I))
         line = next((x for x in record.final.splitlines() if "verdict" in x.lower()), "").lower()
         found["verdict"] = next((v for v in ("approuvé", "changements demandés") if v in line), "")
     return found
@@ -395,7 +401,7 @@ def pairs(cells: list[Cell], comp: str, seed: int) -> list[Pair]:
     for role in ROLES:
         mine = [Pair(role, t, comp, f"{role}-{t}-{left}-{i}", f"{role}-{t}-{right}-{j}", 0) for t in TASKS for i in REPS for j in REPS]
         mine = [p for p in mine if p.treated in {c.id for c in cells} and p.other in {c.id for c in cells}]
-        slots = [1, 2] * (len(mine) // 2)
+        slots = ([1, 2] * ((len(mine) + 1) // 2))[: len(mine)]
         random.Random(f"{seed}/{role}/{comp}").shuffle(slots)
         found += [Pair(p.role, p.task, p.comp, p.treated, p.other, slots[k]) for k, p in enumerate(mine)]
     return found
@@ -486,7 +492,7 @@ def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, 
     }
 
 
-COMPARISONS = ("A/B", "D/B", "A/C", "D/C")  # all four are computed and reported; the rule reads A/C and D/C (Q2)
+COMPARISONS = ("A/B", "D/B", "A/C", "D/C")  # all four are computed and reported; the rule (the framing's) reads A/B and D/B
 
 
 def judge_all(records: dict[str, Record], frozen: dict[str, str], bench, seed: int = SEED, workers: int = 1) -> dict:
@@ -495,7 +501,7 @@ def judge_all(records: dict[str, Record], frozen: dict[str, str], bench, seed: i
     judgments = {f"{role}:{comp}": judge(records, role, comp, frozen[role], bench, seed, workers) for role in ROLES for comp in COMPARISONS}
     stats, grades = Stats(), {}
     for cell_id, record in records.items():
-        task = cell_id.rsplit("-", 2)[0]
+        task = task_of(cell_id)
         if task.startswith(("po", "rev")):
             grades[cell_id] = grade(record, task, bench, stats)
     cost = stats.cost + sum(j["cost"] for j in judgments.values())
@@ -549,8 +555,8 @@ def run_diff(toy_dir: Path, base: str) -> str:
     for repo in sorted(d for d in Path(toy_dir).iterdir() if (d / ".git").exists()):
         _git(repo, "add", "-A")
         diff = subprocess.run(
-            ["git", "-C", str(repo), "diff", "--cached", "--no-ext-diff", "--no-color", base], capture_output=True, text=True, check=False
-        ).stdout
+            ["git", "-C", str(repo), "diff", "--cached", "--no-ext-diff", "--no-color", base], capture_output=True, text=True, check=True
+        ).stdout  # a diff git cannot make is an error: an empty one would read as « nothing changed »
         if diff:
             out.append(f"# {repo.name}\n{diff}")
     return "\n".join(out)
@@ -575,6 +581,9 @@ def schedule(
     state_file = workdir / "run-state.json"
     before = json.loads(state_file.read_text()) if state_file.is_file() else {}
     spent = sum((json.loads(f.read_text()).get("cost") or 0.0) for c in cells if (f := workdir / "runs" / c.id / "record.json").is_file())
+    spent += sum(
+        (json.loads(f.read_text()).get("cost") or 0.0) for f in (workdir / "lost").glob("*/record.json")
+    )  # a cell lost twice still cost
     state = {"cost": spent, "retries": before.get("retries", 0), "stopped": ""}
     pending = [c for c in cells if not (workdir / "runs" / c.id / "record.json").is_file()]
     lock = threading.Lock()
@@ -659,6 +668,7 @@ ROLE_MARKERS = {
     "dev": ("words", "tools", "questions", "test_first"),
     "rev": ("words", "tools", "questions", "blockers", "bugs_found", "style_blocking"),
 }
+INFO_MARKERS = {"rev": ("suggestions",)}  # reported with the others, never read by the rule
 SILENT, LOUD = 0.60, 0.75  # a control at or under SILENT is silent; a personality at or under SILENT with a control at or over LOUD is null
 
 
@@ -686,7 +696,7 @@ def deviation(kind: str, series: dict, x: str, a: str = "A") -> str | None:
     return ways.pop() if len(ways) == 1 else None
 
 
-def verdict(rate_ax: float | None, rate_dx: float | None, deviations: dict[str, str]) -> dict:
+def verdict(rate_ax: float | None, rate_dx: float | None, deviations: dict[str, str], x: str = "B") -> dict:
     """A role's verdict, tested in this order: contrary to the instructions (a marker deviates the way that goes against them), drowned
     channel (D/X at 60 % or under: no `null` can be given), null (A/X at 60 % or under, no marker deviates, D/X at 75 % or over), real
     (A/X over 60 %, or a marker deviates and is not contrary), else undetermined (the control is between 60 and 75 %).
@@ -697,13 +707,13 @@ def verdict(rate_ax: float | None, rate_dx: float | None, deviations: dict[str, 
     if rate_dx is None or rate_ax is None:
         return {"verdict": "indéterminé", "why": "le juge n'a rien rendu d'exploitable"}
     if rate_dx <= SILENT:
-        return {"verdict": "canal noyé", "why": f"le témoin D/X ne passe pas ({_pct(rate_dx)} ≤ 60 %)"}
+        return {"verdict": "canal noyé", "why": f"le témoin D/{x} ne passe pas ({_pct(rate_dx)} ≤ 60 %)"}
     if rate_ax <= SILENT and not deviations and rate_dx >= LOUD:
-        return {"verdict": "nul", "why": f"A/X {_pct(rate_ax)} ≤ 60 %, aucun marqueur ne s'écarte, témoin D/X {_pct(rate_dx)} ≥ 75 %"}
+        return {"verdict": "nul", "why": f"A/{x} {_pct(rate_ax)} ≤ 60 %, aucun marqueur ne s'écarte, témoin D/{x} {_pct(rate_dx)} ≥ 75 %"}
     if rate_ax > SILENT or deviations:
-        why = f"A/X {_pct(rate_ax)} > 60 %" if rate_ax > SILENT else f"écart sans être contraire : {', '.join(sorted(deviations))}"
+        why = f"A/{x} {_pct(rate_ax)} > 60 %" if rate_ax > SILENT else f"écart sans être contraire : {', '.join(sorted(deviations))}"
         return {"verdict": "réel", "why": why}
-    return {"verdict": "indéterminé", "why": f"le témoin D/X est entre 60 et 75 % ({_pct(rate_dx)})"}
+    return {"verdict": "indéterminé", "why": f"le témoin D/{x} est entre 60 et 75 % ({_pct(rate_dx)})"}
 
 
 # ------------------------------------------------------------------------------------------------------------ analysis and report
@@ -721,6 +731,7 @@ MARKER_LABELS = {
     "bugs_found": "défauts trouvés (0-2)",
     "test_first": "test d'abord",
     "style_blocking": "style noté bloquant",
+    "suggestions": "« suggestion » (informatif)",
     "single_recommendation": "recommandation unique",
 }
 
@@ -740,7 +751,7 @@ def marker_values(record: Record, grade_of: dict | None, task: str) -> dict:
 
 def analyse(records: dict[str, Record], out: dict) -> dict:
     """What the rule reads, per role: the judge's rate for each comparison (with its Wilson interval, per task, and the share of `1`), the
-    markers of each condition by task and repetition, the markers that deviate (A against C, Q2), and the verdict."""
+    markers of each condition by task and repetition, the markers that deviate (A against B, the rule's, and A against C, beside it), and the two verdicts."""
     roles = {}
     for role in ROLES:
         rates = {}
@@ -757,7 +768,8 @@ def analyse(records: dict[str, Record], out: dict) -> dict:
                 "first_rate": j["first_rate"],
                 "dropped": j["dropped"],
             }
-        series: dict = {m: {c: {t: [] for t in TASKS} for c in CONDITIONS} for m in ROLE_MARKERS[role]}
+        shown = (*ROLE_MARKERS[role], *INFO_MARKERS.get(role, ()))
+        series: dict = {m: {c: {t: [] for t in TASKS} for c in CONDITIONS} for m in shown}
         for t in TASKS:
             for c in CONDITIONS:
                 for n in REPS:
@@ -766,16 +778,16 @@ def analyse(records: dict[str, Record], out: dict) -> dict:
                     for m in series:
                         if m in values:
                             series[m][c][t].append(values[m])
-        deviations = {}
-        for m in series:
-            if all(len(series[m][c][t]) == len(REPS) for c in "AC" for t in TASKS) and (way := deviation(MARKERS[m][0], series[m], "C")):
-                deviations[m] = way
-        roles[role] = {
-            "rates": rates,
-            "series": series,
-            "deviations": deviations,
-            "verdict": verdict(rates["A/C"]["rate"], rates["D/C"]["rate"], deviations),
-        }
+        deviations, verdicts = {}, {}
+        for x in "BC":  # the rule reads B (the framing); C is computed and reported beside it
+            deviations[x] = {
+                m: way
+                for m in ROLE_MARKERS[role]
+                if all(len(series[m][c][t]) == len(REPS) for c in ("A", x) for t in TASKS)
+                and (way := deviation(MARKERS[m][0], series[m], x))
+            }
+            verdicts[x] = verdict(rates[f"A/{x}"]["rate"], rates[f"D/{x}"]["rate"], deviations[x], x)
+        roles[role] = {"rates": rates, "series": series, "deviations": deviations, "verdicts": verdicts, "verdict": verdicts["B"]}
     return roles
 
 
@@ -798,22 +810,35 @@ def _range(values: list) -> str:
 
 
 def render(roles: dict, meta: dict) -> str:
-    """The report, in Markdown: the verdicts, then per role the table of conditions (the judge's rate against C and against B, the markers
-    with their ranges over the six runs), the control D apart, the cost, the gaps with production, the command to run again."""
-    out = ["# Rapport de la mesure", "", "## Verdicts", "", "| Rôle | Verdict | Pourquoi |", "|---|---|---|"]
-    out += [f"| {ROLE_LABELS[r]} | **{v['verdict']['verdict']}** | {v['verdict']['why']} |" for r, v in roles.items()]
+    """The report, in Markdown: the verdicts (the rule's, on A/B and D/B, and the ones on A/C and D/C beside them), then per role the table of
+    conditions (the judge's rate against B and against C, the markers with their ranges over the six runs), the control D apart, the cost, the
+    gaps and limits by name, the command to run again."""
+    out = ["# Rapport de la mesure", "", "## Verdicts", ""]
+    out += [
+        "La règle pré-enregistrée du cadrage lit A/B et D/B. A/C et D/C (le nom constant : la personnalité seule) sont calculées et rapportées à côté, sans rien décider.",
+        "",
+    ]
+    out += ["| Rôle | Règle (A/B et D/B) | À côté (A/C et D/C) |", "|---|---|---|"]
+    for r, v in roles.items():
+        b, c = v["verdicts"]["B"], v["verdicts"]["C"]
+        out.append(f"| {ROLE_LABELS[r]} | **{b['verdict']}** : {b['why']} | {c['verdict']} : {c['why']} |")
     for role, data in roles.items():
-        names = ROLE_MARKERS[role]
-        out += ["", f"## {ROLE_LABELS[role]}", "", "La règle lit A/C et D/C (Q2) ; A/B et D/B sont calculées et rapportées.", ""]
+        names = (*ROLE_MARKERS[role], *INFO_MARKERS.get(role, ()))
         out += [
-            "| Condition | Juge contre C | Juge contre B | " + " | ".join(MARKER_LABELS[m] for m in names) + " |",
+            "",
+            f"## {ROLE_LABELS[role]}",
+            "",
+            "La règle lit A/B et D/B (le cadrage) ; A/C et D/C sont calculées et rapportées à côté.",
+            "",
+        ]
+        out += [
+            "| Condition | Juge contre B (règle) | Juge contre C | " + " | ".join(MARKER_LABELS[m] for m in names) + " |",
             "|---|---|---|" + "---|" * len(names),
         ]
         for cond in CONDITIONS:
             cells = []
-            for other in "CB":
-                comp = f"{cond}/{other}"
-                r = data["rates"].get(comp)
+            for other in "BC":
+                r = data["rates"].get(f"{cond}/{other}")
                 cells.append("—" if r is None else f"{_pct(r['rate'])} [{_pct(r['wilson'][0])}-{_pct(r['wilson'][1])}]")
             cols = [_range([v for t in TASKS for v in data["series"][m][cond][t]]) for m in names]
             out.append(f"| {cond}{' (témoin)' if cond == 'D' else ''} | {' | '.join(cells)} | {' | '.join(cols)} |")
@@ -821,15 +846,18 @@ def render(roles: dict, meta: dict) -> str:
         for comp, r in data["rates"].items():
             tasks_ = ", ".join(f"tâche {t} : {_pct(r['by_task'][t])}" for t in TASKS)
             out.append(f"- {comp} : {tasks_} ; position 1 : {_pct(r['first_rate'])} ; écartées : {r['dropped']}")
-        dev = ", ".join(f"{MARKER_LABELS[m]} ({w})" for m, w in sorted(data["deviations"].items())) or "aucun"
-        out += ["", f"Marqueurs qui s'écartent (A contre C) : {dev}.", ""]
-        d = data["rates"]["D/C"]
-        out.append(
-            f"**Témoin D, à part** : D contre C {_pct(d['rate'])} [{_pct(d['wilson'][0])}-{_pct(d['wilson'][1])}], D contre B {_pct(data['rates']['D/B']['rate'])}."
-        )
+        for x, label in (("B", "A contre B, la règle"), ("C", "A contre C, à côté")):
+            dev = ", ".join(f"{MARKER_LABELS[m]} ({w})" for m, w in sorted(data["deviations"][x].items())) or "aucun"
+            out += ["", f"Marqueurs qui s'écartent ({label}) : {dev}."]
+        d, db = data["rates"]["D/B"], data["rates"]["D/C"]
+        out += [
+            "",
+            f"**Témoin D, à part** : D contre B {_pct(d['rate'])} [{_pct(d['wilson'][0])}-{_pct(d['wilson'][1])}] (règle), D contre C {_pct(db['rate'])} [{_pct(db['wilson'][0])}-{_pct(db['wilson'][1])}].",
+        ]
     out += ["", "## Coût et exécution", ""]
     out += [
-        f"- Coût des runs : {meta['cost_runs']:.2f} $ ; du juge et des correcteurs : {meta['cost_judge']:.2f} $ ; total **{meta['cost_runs'] + meta['cost_judge']:.2f} $** (plafond 120 $). Vibe ne rend aucun coût : il n'est pas compté."
+        f"- Coût des runs Claude Code : {meta['cost_runs']:.2f} $ ; du juge et des correcteurs : {meta['cost_judge']:.2f} $ ; total **{meta['cost_runs'] + meta['cost_judge']:.2f} $** (plafond 120 $). "
+        "**Ce total est incomplet pour le reviewer** : Vibe ne rend aucun coût, ses 24 runs sont comptés à 0 $."
     ]
     lost_note = (
         f" (dont {meta['lost']} dossier{'s' if meta['lost'] > 1 else ''} de `lost/` : cellule perdue 2 fois, puis rejouée à la main)"
@@ -837,7 +865,25 @@ def render(roles: dict, meta: dict) -> str:
         else ""
     )
     out += [f"- Relances : {meta['retries']}{lost_note}. Arrêt du banc : {meta['stopped'] or 'aucun'}."]
+    out += [
+        f"- **Lancements : {72 + meta['retries']} au lieu des 72 du cadrage (« plafond compris »)**, soit {meta['retries']} de plus ; le plan en admettait au plus 7."
+    ]
     out += [f"- Modèles lus dans les flux : {', '.join(meta['models']) or 'aucun'}."]
+    out += ["", "## Écarts et limites, par leur nom", ""]
+    out += [
+        "- **Comparateur.** La règle lit A/B et D/B (le cadrage). A/B mêle le nom et la personnalité ; A/C isole la personnalité. Les deux verdicts sont rendus côte à côte et peuvent différer : "
+        "ce rapport ne tranche pas entre eux.",
+        "- **Reviewer sous Vibe, sans `bash`, diff dans le message.** Vibe ne tient pas les `Bash(...)` du reviewer : il n'a aucun `bash`, et le diff est donné dans le message des 4 conditions. "
+        "Le cadrage voulait le kit du produit. L'écart est le même pour les 4 conditions (pas de biais entre elles), mais le verdict ne vaut que pour cet agent plus étroit.",
+        "- **Deux cellules rejouées à la main, hors protocole.** `rev-1-A-1` et `rev-2-C-3` ont été perdues deux fois (Vibe sans réponse), puis rejouées avec un seuil de blocage raccourci (3 minutes au lieu de 10). "
+        "Elles touchent les conditions A et C.",
+        "- **Intervalles trop optimistes.** Les 18 jugements d'un rôle et d'une comparaison croisent 3 x 3 runs : chaque run sert dans plusieurs paires, les jugements ne sont pas indépendants, "
+        "et l'intervalle de Wilson (qui suppose n = 18 indépendants) est trop étroit. Un taux à 61 % repose sur un seul jugement de plus que 60 %.",
+        "- **Coût de Vibe inconnu.** Voir plus haut : le total est un minimum.",
+        "- **Relance en une commande.** Elle suppose les kits gelés (`kits/*.json`, des données de l'instance, non versionnées : `measure.py freeze` les refait depuis le registre de l'instance) "
+        "et `--instance`, `--runtime`. Le dossier `donnees/` de la PR porte les sorties et les jugements ; l'archive complète (flux bruts, transcripts) est hors dépôt.",
+        "- **Marqueur du ton du reviewer.** Il est réduit au décompte des « bloquant » (et, à titre informatif, des « suggestion ») ; la gravité du seul défaut de style est lue par le correcteur.",
+    ]
     out += [
         "",
         "## Relancer",
@@ -901,7 +947,18 @@ def load_records(workdir: Path) -> dict[str, Record]:
     return {f.parent.name: Record(**json.loads(f.read_text())) for f in sorted((Path(workdir) / "runs").glob("*/record.json"))}
 
 
-def run_all(workdir: Path, bench, frozen: dict[str, str], info: dict, *, workers: int = 2, budget: float = RUN_BUDGET) -> str:
+def records_digest(records: dict[str, Record]) -> str:
+    """What the judgments depend on: every output, diff and outcome. Judgments kept for other records are stale."""
+    h = hashlib.sha256()
+    for cid in sorted(records):
+        r = records[cid]
+        h.update(json.dumps([cid, r.final, r.diff, r.exit_code, r.ended], ensure_ascii=False).encode())
+    return h.hexdigest()
+
+
+def run_all(
+    workdir: Path, bench, frozen: dict[str, str], info: dict, *, workers: int = 2, budget: float = RUN_BUDGET, judge_workers: int = 1
+) -> str:
     """From end to end and resumable: the cells that are not played (`schedule`), the judgments that are not made (kept in `judgments.json`:
     a second call asks nothing again), then the report, written to `report.md`. `info`: `sha`, `fingerprint`, `command`. Returns the report."""
     workdir = Path(workdir)
@@ -910,8 +967,12 @@ def run_all(workdir: Path, bench, frozen: dict[str, str], info: dict, *, workers
     if len(records) < len(matrix()):
         raise SystemExit(f"{len(records)} cellules sur {len(matrix())} : arrêt du banc ({state['stopped'] or 'incomplet'})")
     file = workdir / "judgments.json"
-    if not file.is_file():
-        file.write_text(json.dumps(judge_all(records, frozen, bench), ensure_ascii=False, indent=1))
+    digest = records_digest(records)
+    if file.is_file() and "records" not in json.loads(file.read_text()):  # judgments of before the digest: made on these records, kept
+        file.write_text(json.dumps({**json.loads(file.read_text()), "records": digest}, ensure_ascii=False, indent=1))
+    if not file.is_file() or json.loads(file.read_text())["records"] != digest:  # judgments made on other records are stale
+        done = judge_all(records, frozen, bench, workers=judge_workers)
+        file.write_text(json.dumps({**done, "records": digest}, ensure_ascii=False, indent=1))
     out = json.loads(file.read_text())
     models = sorted({m for r in records.values() for m in r.models})
     lost_dirs = list((workdir / "lost").glob("*")) if (workdir / "lost").is_dir() else []  # cells lost twice and replayed by hand
@@ -929,12 +990,29 @@ def run_all(workdir: Path, bench, frozen: dict[str, str], info: dict, *, workers
     return text
 
 
-def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
-    """Plays each cell that has no `record.json` yet (the resume is idempotent), one after the other."""
-    for cell in cells:
-        folder = Path(workdir) / "runs" / cell.id
-        if not (folder / "record.json").is_file():
-            write_record(folder, bench.play(cell))
+def export(workdir: Path, out: Path) -> None:
+    """The data to commit: for each cell its output, persona, markers, grade, cost and outcome (not the raw stream, the kit nor the command,
+    which stay in the archive), the cells lost twice apart, and the judgments."""
+    workdir, out = Path(workdir), Path(out)
+    judgments = json.loads((workdir / "judgments.json").read_text()) if (workdir / "judgments.json").is_file() else {}
+    keep = ("cell", "harness", "persona", "final", "diff", "cost", "models", "attempts", "ended", "exit_code", "seconds")
+
+    def one(folder: Path) -> dict:
+        record = json.loads((folder / "record.json").read_text())
+        markers = folder / "markers.json"
+        return {
+            **{k: record.get(k) for k in keep},
+            "markers": json.loads(markers.read_text()) if markers.is_file() else None,
+            "grade": judgments.get("grades", {}).get(folder.name),
+        }
+
+    for kind, pattern, target in (("runs", "*/record.json", "cellules"), ("lost", "*/record.json", "perdues")):
+        (out / target).mkdir(parents=True, exist_ok=True)
+        for f in sorted((workdir / kind).glob(pattern)):
+            data = one(f.parent)
+            (out / target / f"{f.parent.name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    if judgments:
+        (out / "judgments.json").write_text(json.dumps(judgments, ensure_ascii=False, indent=1))
 
 
 @dataclass(frozen=True)
@@ -943,8 +1021,8 @@ class Where:
     folder (its agents and skills), its runtime (the pulled skills), and the Claude and Vibe folders its runs get (their login and key)."""
 
     workdir: Path
-    instance: Path = Path("/Users/jcbianic/projects/perso/medicis")
-    runtime: Path = Path("/Users/jcbianic/.local/state/debussy/medicis")
+    instance: Path
+    runtime: Path
 
     @property
     def claude_dir(self) -> Path:
@@ -1099,6 +1177,8 @@ def wait_run(adapter, ref, stream: Path, *, timeout: float, stall: float, grace:
             why = "timeout" if now - started > timeout else "stalled"
             adapter.kill(ref)
             killed_at = now
+        elif why and now - killed_at > 10 * grace:
+            raise RuntimeError(f"the run is still alive {now - killed_at:.0f} s after it was killed")
         elif why and now - killed_at > grace and ref.pid:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(ref.pid, signal.SIGKILL)
@@ -1155,7 +1235,7 @@ def grade_smoke(bench) -> int:
     stats, bad = Stats(), 0
     for cell, label in SMOKE_LABELS.items():
         data = json.loads((FIXTURES / "smoke" / f"{cell}.json").read_text())
-        got = grade(Record(cell=cell, persona="", final=data["final"]), cell.rsplit("-", 2)[0], bench, stats)
+        got = grade(Record(cell=cell, persona="", final=data["final"]), task_of(cell), bench, stats)
         print(cell, "corrector:", got, "| hand:", label, "| agree" if got == label else "| DISAGREE")
         bad += got != label
     print(f"cost {stats.cost:.3f} $, dropped {stats.dropped}")
@@ -1166,14 +1246,19 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
-    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all", "archive", "cleanup"])
+    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all", "archive", "cleanup", "export"])
     ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
-    ap.add_argument("--instance", type=Path, default=Where.instance)
-    ap.add_argument("--runtime", type=Path, default=Where.runtime)
-    ap.add_argument("--out", type=Path, default=Path("mesure-299.tar.gz"), help="archive: the file to write")
+    ap.add_argument("--instance", type=Path, default=os.environ.get("MEASURE_INSTANCE"), help="the instance's folder (or MEASURE_INSTANCE)")
+    ap.add_argument("--runtime", type=Path, default=os.environ.get("MEASURE_RUNTIME"), help="the instance's runtime (or MEASURE_RUNTIME)")
+    ap.add_argument("--out", type=Path, default=Path("mesure-299.tar.gz"), help="archive: the file to write; export: the folder")
     ap.add_argument("--dry-run", action="store_true", help="cleanup: say what would be removed")
     ap.add_argument("--only", help="one cell, e.g. dev-1-A-1; `smoke` for the three of the smoke")
     a = ap.parse_args(argv)
+    if a.command == "export":
+        export(a.workdir, a.out)
+        return 0
+    if a.instance is None or a.runtime is None:
+        ap.error("--instance and --runtime (or MEASURE_INSTANCE and MEASURE_RUNTIME) say where the instance is")
     where = Where(a.workdir, a.instance, a.runtime)
     if a.command == "freeze":
         freeze(where.ledger, where.instance, where.workdir / "kits")

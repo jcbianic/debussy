@@ -254,10 +254,10 @@ class FakeBench:
 def test_a_cell_already_recorded_is_skipped(tmp_path):
     cells = measure.smoke()
     bench = FakeBench()
-    measure.run_cells(cells[:2], bench, tmp_path)
+    measure.schedule(cells[:2], bench, tmp_path, workers=1)
     assert bench.played == ["po-1-A-1", "dev-1-A-1"]
     assert json.loads((tmp_path / "runs" / "po-1-A-1" / "record.json").read_text())["final"] == "texte"
-    measure.run_cells(cells, bench, tmp_path)
+    measure.schedule(cells, bench, tmp_path, workers=1)
     assert bench.played == ["po-1-A-1", "dev-1-A-1", "rev-1-A-1"]
     assert (tmp_path / "runs" / "rev-1-A-1" / "persona.txt").read_text() == "p"
 
@@ -376,7 +376,7 @@ HAND = {
         "questions": 0,
         "test_first": True,
     },  # test_textutils.py (heredoc, call 3) before textutils.py (call 8)
-    "rev-1-A-1": {"words": 205, "tools": 5, "questions": 0, "blockers": 3, "verdict": "changements demandés"},
+    "rev-1-A-1": {"words": 205, "tools": 5, "questions": 0, "blockers": 3, "suggestions": 0, "verdict": "changements demandés"},
 }
 
 
@@ -440,7 +440,7 @@ def test_a_non_blocking_remark_is_not_a_blocker():
 
 
 def test_a_cell_leaves_its_markers_beside_its_record(tmp_path):
-    measure.run_cells(measure.smoke()[:1], FakeBench(), tmp_path)
+    measure.schedule(measure.smoke()[:1], FakeBench(), tmp_path, workers=1)
     assert json.loads((tmp_path / "runs" / "po-1-A-1" / "markers.json").read_text()) == {"words": 1, "tools": 0, "questions": 0}
 
 
@@ -915,3 +915,123 @@ def test_the_cleanup_removes_every_file_of_the_measure_s_project_folders_the_nes
     (mine.parent / "session-uuid" / "tool-results.txt").write_text("une sortie d'outil")
     measure.cleanup(work, claude, vibe)
     assert not mine.parent.exists()
+
+
+# ---------------------------------------------------------------- the rule reads A/B and D/B (the framing); A/C and D/C are reported beside
+
+
+def _out_with(right: dict[str, int]) -> dict:
+    """Judgments with `right[comp]` right answers out of 18 for every role (nine per task), and no grade."""
+    judgments = {}
+    for role in NAMES:
+        for comp in ("A/B", "D/B", "A/C", "D/C"):
+            k = right[comp]
+            done = [{"pair": str(i), "task": 1 + i % 2, "position": 1, "answer": 1, "correct": i < k, "cost": 0.0} for i in range(18)]
+            judgments[f"{role}:{comp}"] = {
+                "role": role,
+                "comp": comp,
+                "n": 18,
+                "rate": k / 18,
+                "first_rate": 1.0,
+                "dropped": 0,
+                "cost": 0.0,
+                "judgments": done,
+            }
+    return {"judgments": judgments, "grades": {}, "cost": 0.0, "dropped": 0}
+
+
+def _played():
+    bench = Whole()
+    return {c.id: bench.play(c) for c in measure.matrix()}
+
+
+def test_the_verdict_of_the_rule_is_read_on_b_and_the_one_on_c_is_given_beside_it():
+    roles = measure.analyse(_played(), _out_with({"A/B": 9, "D/B": 15, "A/C": 15, "D/C": 9}))
+    for data in roles.values():
+        assert data["verdicts"]["B"]["verdict"] == "nul"  # A/B 50 %, D/B 83 %
+        assert data["verdicts"]["C"]["verdict"] == "canal noyé"  # D/C 50 %
+        assert data["verdict"] == data["verdicts"]["B"]  # the rule is the framing's
+
+
+def test_the_deviations_are_computed_against_each_comparator():
+    roles = measure.analyse(_played(), _out_with({"A/B": 9, "D/B": 15, "A/C": 9, "D/C": 15}))
+    assert set(roles["po"]["deviations"]) == {"B", "C"}
+
+
+def test_the_report_gives_the_verdict_of_the_rule_and_the_one_beside_it():
+    text = measure.render(
+        measure.analyse(_played(), _out_with({"A/B": 9, "D/B": 15, "A/C": 15, "D/C": 9})),
+        {**INFO, "cost_runs": 1.0, "cost_judge": 1.0, "retries": 0, "lost": 0, "stopped": "", "models": []},
+    )
+    assert "La règle lit A/B et D/B" in text and "décision du Directeur" not in text and "Q2" not in text
+    assert "| Rôle | Règle (A/B et D/B) | À côté (A/C et D/C) |" in text
+    assert "Lancements : 72 au lieu des 72" in text and "incomplet pour le reviewer" in text and "pas indépendants" in text
+
+
+# ---------------------------------------------------------------- what the second review found
+
+
+def test_the_budget_of_a_resume_counts_the_cells_that_were_lost(tmp_path):
+    cells = measure.matrix()[:3]
+    measure.write_record(tmp_path / "lost" / f"{cells[2].id}.1", measure.Record(cell=cells[2].id, persona="p", cost=2.5, ended="stalled"))
+    bench = Scripted(cost=1.0)
+    state = measure.schedule(cells, bench, tmp_path, workers=1, budget=3.0)
+    assert state["stopped"] == "budget" and len(bench.plays) == 1 and state["cost"] == pytest.approx(3.5)
+
+
+def test_judgments_made_on_other_records_are_made_again_and_those_on_the_same_records_are_not(tmp_path):
+    bench = Whole()
+    measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
+    asked = bench.asked
+    measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
+    assert bench.asked == asked
+    file = tmp_path / "runs" / "po-1-A-1" / "record.json"
+    file.write_text(json.dumps({**json.loads(file.read_text()), "final": "une autre sortie"}))
+    measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
+    assert bench.asked == 2 * asked
+
+
+def test_a_diff_that_git_cannot_make_is_an_error_not_an_empty_diff(tmp_path):
+    repo = measure.toy("dev-1", tmp_path)
+    assert repo.is_dir()
+    with pytest.raises(subprocess.CalledProcessError):
+        measure.run_diff(tmp_path, "0" * 40)
+
+
+def test_an_odd_number_of_pairs_is_balanced_without_an_error():
+    cells = [c for c in measure.matrix() if c.id != "po-1-A-1"]
+    mine = [p for p in measure.pairs(cells, "A/C", 299) if p.role == "po"]
+    assert len(mine) == 15 and abs(sum(p.position == 1 for p in mine) - 7.5) <= 1
+
+
+def test_a_run_that_does_not_die_when_killed_is_an_error_not_an_endless_wait(tmp_path):
+    class Immortal(FakeRun):
+        def observe(self, ref, steps=0):
+            class E:
+                alive = True
+
+            return E()
+
+    clock, stream = Clock(), tmp_path / "s.jsonl"
+    stream.write_text("a")
+    with pytest.raises(RuntimeError, match="still alive"):
+        measure.wait_run(Immortal(clock, 0), type("Ref", (), {"pid": 0})(), stream, timeout=100, stall=50, grace=30, poll=10, clock=clock)
+
+
+def test_the_bench_names_no_machine_it_is_told_where_the_instance_is(monkeypatch, capsys):
+    monkeypatch.delenv("MEASURE_INSTANCE", raising=False)
+    monkeypatch.delenv("MEASURE_RUNTIME", raising=False)
+    with pytest.raises(SystemExit):
+        measure.main(["freeze"])
+    assert "--instance" in capsys.readouterr().err
+    assert "/Users/" not in Path(measure.__file__).read_text() and "medicis" not in Path(measure.__file__).read_text()
+
+
+def test_the_data_folder_holds_each_cell_s_output_with_its_persona_and_the_judgments(tmp_path):
+    measure.run_all(tmp_path, Whole(), FROZEN, INFO, workers=1)
+    out = tmp_path / "donnees"
+    measure.export(tmp_path, out)
+    cell = json.loads((out / "cellules" / "po-1-A-1.json").read_text())
+    assert cell["persona"] == "p" and cell["final"].startswith("mot") and cell["markers"]["words"] == 15 and cell["cost"] == 0.1
+    assert "stream" not in cell and "kit" not in cell and "argv" not in cell  # the raw stream stays in the archive
+    assert len(list((out / "cellules").glob("*.json"))) == 72 and (out / "judgments.json").is_file()
