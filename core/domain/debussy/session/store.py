@@ -812,7 +812,7 @@ class SessionStore:
         """What the runs of `role` (all when empty) that ended after `since` said of each server, by server and `given`: the calls added
         up, the last run that said anything (`session`, `n`, `at`), the last that gave a verdict (`verdict`, `status`: `connected` when a
         call worked or `init` said so, `failed` when `init` said `failed` or `needs-auth` and no call worked, else none) and whether the
-        server was seen in the role's last strict run (`latest`)."""
+        server was seen in the role's last strict run (`latest`) and whether the role's last ended run was given it (`last_given`)."""
         return self._db.execute(
             "WITH w AS (SELECT x.server, x.given, x.ok, x.ko, x.status, r.started_at, r.n, r.session_id,"
             " CASE WHEN x.ok > 0 OR x.status = 'connected' THEN 'connected'"
@@ -822,15 +822,19 @@ class SessionStore:
             " strict AS (SELECT r.id FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.servers <> ''"
             " AND r.status NOT IN " + _LIVE + " AND r.ended_at > ? AND (? = '' OR s.role = ?)"
             " ORDER BY r.started_at DESC, r.id DESC LIMIT 1),"
+            " newest AS (SELECT r.servers FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.status NOT IN " + _LIVE +
+            " AND (? = '' OR s.role = ?) ORDER BY r.started_at DESC, r.id DESC LIMIT 1),"
             " last AS (SELECT server, given, status, session_id, n, started_at, MAX(started_at) FROM w GROUP BY server, given),"
             " judged AS (SELECT server, given, verdict, status, MAX(started_at) FROM w WHERE verdict <> '' GROUP BY server, given)"
             " SELECT g.server, g.given, g.ok, g.ko, l.session_id AS session, l.n, l.started_at AS at,"
             " COALESCE(j.verdict, '') AS verdict, COALESCE(j.status, l.status) AS status,"
-            " EXISTS (SELECT 1 FROM run_servers y WHERE y.run_id = (SELECT id FROM strict) AND y.server = g.server AND y.given = 0) AS latest"
+            " EXISTS (SELECT 1 FROM run_servers y WHERE y.run_id = (SELECT id FROM strict) AND y.server = g.server AND y.given = 0) AS latest,"
+            " EXISTS (SELECT 1 FROM newest, json_each(CASE WHEN newest.servers = '' THEN '[]' ELSE newest.servers END) j"
+            " WHERE j.value = g.server) AS last_given"
             " FROM (SELECT server, given, SUM(ok) AS ok, SUM(ko) AS ko FROM w GROUP BY server, given) g"
             " JOIN last l ON l.server = g.server AND l.given IS g.given"
             " LEFT JOIN judged j ON j.server = g.server AND j.given IS g.given ORDER BY g.server, g.given",
-            (since, role, role, since, role, role),
+            (since, role, role, since, role, role, role, role),
         ).fetchall()
 
     def save_run_models(self, run: str, served: Iterable[ModelUsage]) -> None:

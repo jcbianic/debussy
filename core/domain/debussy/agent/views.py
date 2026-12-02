@@ -706,6 +706,7 @@ class ConnectorLine(View):
     session_name: str = ""
     n: int = 0
     at: str = ""
+    pending: str = ""  # `next` (named, not yet given to a run) or `gone` (dropped, its last run was given it)
 
 
 class StrictKeep(View):
@@ -756,6 +757,7 @@ class AgentConnectors(View):
     problems: int = 0
     unreadable: str = ""
     strict: StrictPlan | None = None
+    detached: list[ConnectorLine] = []  # dropped from the key, still given to the last run
 
     @classmethod
     def of(cls, c: d.Connectors, names: Mapping[str, str], plan: d.StrictPlan | None = None) -> AgentConnectors:
@@ -769,6 +771,7 @@ class AgentConnectors(View):
             update={
                 "lines": [line(x) for x in c.lines],
                 "leaks": [line(x) for x in c.leaks],
+                "detached": [line(x) for x in c.detached],
                 "strict": None if plan is None else StrictPlan.model_validate(plan),
             }
         )
