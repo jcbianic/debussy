@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import StatsTypes from "./StatsTypes.vue";
 
-const none = { median: null, low: null, high: null, n: 0, kind: "" as const, points: [] };
+const none = { median: null, low: null, high: null, n: 0, kind: "" as const, short: false, need: 8, count: 0, points: [] };
 const by_type = [
   { type: "m", label: "Moyenne", cards: 2,
-    cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.5, side: "below" as const, out: false }, { card: 4, value: 2.1, side: "above" as const, out: true }] },
-    lead: { ...none, median: 7200, points: [{ card: 3, value: 7200, side: "" as const, out: false }] } },
+    cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, short: false, need: 8, count: 2, points: [{ card: 3, value: 1.5, side: "below" as const, out: false, latest: false }, { card: 4, value: 2.1, side: "above" as const, out: true, latest: true }] },
+    lead: { ...none, median: 7200, count: 1, points: [{ card: 3, value: 7200, side: "" as const, out: false, latest: true }] } },
   { type: "s", label: "Petite", cards: 0, cost: none, lead: none },
 ];
 

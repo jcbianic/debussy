@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFigureSignal, cardFigureTargets } from "./cardFigures.ts";
+import { cardFigureSignal, cardFigureTargets, readingTrack, type FigureReading } from "./cardFigures.ts";
 import type { CardDetail } from "./cards.ts";
-import type { FigureReading } from "./cardFigures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
@@ -54,7 +53,6 @@ test("figures without a range yet are said with the fewest values behind one and
 
 // ---- the track of a reading (card 263, review 2): geometry only, the state is the brick's
 
-import { readingTrack } from "./cardFigures.ts";
 const read = (r: Partial<FigureReading>): FigureReading => ({ key: "k", label: "L", figure: "1", state: "in", stateWord: "", out: false, outWord: "", bounds: "", aria: "", value: 5, low: 0, high: 10, ...r });
 
 test("a reading in its range has a band and a mark, a reading out has a diamond", () => {

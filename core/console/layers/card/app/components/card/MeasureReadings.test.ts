@@ -8,7 +8,7 @@ import MeasureReadings from "./MeasureReadings.vue";
 
 type Row = CardMeasure["rows"][number];
 const METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
-const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, out: false, delta: 0, side: null, source: "", ...r });
+const row = (metric: Row["metric"], r: Partial<Row> = {}): Row => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, out: false, delta: 0, side: null, source: "", state: "plain", ...r });
 const measure = (over: Partial<Record<Row["metric"], Partial<Row>>> = {}): CardMeasure => ({
   at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: METRICS.map((k) => row(k, over[k])),
 });
@@ -49,7 +49,7 @@ test("the files are folded under « Lesquels », « Lequel » for one, and the d
 });
 
 const css = () => readFileSync(resolve(import.meta.dirname, "../../../../../app/assets/css/components/card.css"), "utf8").split("\n").filter((l) => l.startsWith(".card-measure"));
-const out = measure({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", out: true, delta: 192 } });
+const out = measure({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", out: true, delta: 192, state: "out" } });
 
 test("a figure that is out carries the tone, the icon and the words together, and says it to a screen reader", async () => {
   const { findAll } = await mount(MeasureReadings, { need: 8, measure: out });
@@ -63,10 +63,11 @@ test("a figure that is out carries the tone, the icon and the words together, an
   assert.equal(findAll("[data-out]").length, 1, "the seven others carry nothing");
 });
 
-test("a value beyond its bound that the brick does not say out shows nothing: the console compares nothing", async () => {
-  const beyond = measure({ lines: { head: 99999, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", out: false } });
-  const { findAll } = await mount(MeasureReadings, { need: 8, measure: beyond });
-  assert.equal(findAll("[data-out], [data-test=measure-out], [data-test=measure-bounds]").length, 0);
+test("a value beyond its bound that the brick does not say out is in its range: the console compares nothing", async () => {
+  const beyond = measure({ lines: { head: 99999, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", out: false, state: "in" } });
+  const { findAll, find } = await mount(MeasureReadings, { need: 8, measure: beyond });
+  assert.equal(findAll("[data-out], [data-test=measure-out]").length, 0);
+  assert.match(find("[data-test=measure-state]")!.textContent!, /dans la plage/);
 });
 
 test("a measure with no figure out has no tone, no notice and no alert icon", async () => {

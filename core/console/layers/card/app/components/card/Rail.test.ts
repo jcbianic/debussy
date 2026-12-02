@@ -195,12 +195,12 @@ test("no demand from the rail for a card off a board, an archived one, or a type
   assert.equal(find("[data-test=card-demand-submit]"), null);
 });
 
-const metrics = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"].map((metric) => ({ metric, card: null, repo: null, files: [], head: 3, reads: "value", why: "", usual: { low: 1, high: 28, n: 9 }, out: false, delta: 0, side: "high", source: "usual" })) };
-const outOf = (...which: string[]) => ({ ...metrics, rows: metrics.rows.map((r) => (which.includes(r.metric) ? { ...r, head: 40, out: true, delta: 12 } : r)) });
-const gapOf = (g: object) => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, ...g });
+const metrics = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"].map((metric) => ({ metric, card: null, repo: null, files: [], head: 3, reads: "value", why: "", usual: { low: 1, high: 28, n: 9 }, out: false, delta: 0, side: "high", source: "usual", state: "in" })) };
+const outOf = (...which: string[]) => ({ ...metrics, rows: metrics.rows.map((r) => (which.includes(r.metric) ? { ...r, head: 40, out: true, delta: 12, state: "out" } : r)) });
+const gapOf = (g: object) => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, kind: "target", status: "within", low: null, high: 2, n: 0, side: "high", out: false, source: "target", ...g });
 const figured = (d: object, over: Record<string, unknown> = {}) => ({ detail: { ...detail(null, "flux"), ...d } as unknown as CardDetail, busy: false, failure: "", cost: { card: 1, total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 10 }], models: [], families: [], phases: [] }, timeline: { lead: { work_s: 3600, job_run_s: 0, job_queued_s: 0, jobs_s: 0, wait_s: 0, system_s: 0, total_s: 3600 }, runs: 1, sessions: 1, interventions: 0 }, ...over }) as never;
-const inRange = { measure: metrics, signal: { out: 0, of: 10, others: 10, outside: false, unranged: 0, n: 0, need: 8 }, targets: [gapOf({}), gapOf({ measure: "lead", value: 600, target: 900, delta: -300 })] };
-const outRange = { measure: outOf("lines", "debts"), signal: { out: 3, of: 10, others: 7, outside: true, unranged: 0, n: 0, need: 8 }, targets: [gapOf({}), gapOf({ measure: "lead", value: 7200, target: 3600, over: true, delta: 3600 })] };
+const inRange = { measure: metrics, signal: { out: 0, of: 10, others: 10, outside: false, within: true, unranged: 0, n: 0, need: 8 }, targets: [gapOf({}), gapOf({ measure: "lead", value: 600, target: 900, delta: -300 })] };
+const outRange = { measure: outOf("lines", "debts"), signal: { out: 3, of: 10, others: 7, outside: true, within: false, unranged: 0, n: 0, need: 8 }, targets: [gapOf({}), gapOf({ measure: "lead", value: 7200, target: 3600, over: true, delta: 3600 })] };
 
 test("the rail has one fold for the figures, « Métriques »: no « Coût », « Cibles » or « Qualité » of their own", async () => {
   const { findAll } = await mount(Rail, figured(outRange));
