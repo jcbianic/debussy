@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The warning before an agent with no key goes strict (ADR 0098, card 307): the figures first (the account's, kept, lost, and those lost that served in
+// The warning before an agent with no key goes strict (ADR 0098): the figures first (the account's, kept, lost, and those lost that served in
 // 30 days), what it keeps (`mcp.toml`'s servers: the one asked is locked, those already called are ticked) and what it loses (the account's), and a button
 // that names the act and the number. Focus starts on Annuler, which writes nothing. Presenter: it sends nothing, it emits `confirm`.
 import { strictCounts, type StrictPlan } from "../../utils/agentConnectors.ts";

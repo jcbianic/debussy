@@ -1,4 +1,4 @@
-// An agent's Connectors tab (ADR 0098, card 307): its connectors, read from the key the page reads (`agent-<id>`: one request for both, ADR 0104 D1), the
+// An agent's Connectors tab (ADR 0098): its connectors, read from the key the page reads (`agent-<id>`: one request for both, ADR 0104 D1), the
 // instance's catalogue for the servers it could attach, and the act (`useAgentConnect`), after which both are read again. Never polled: `mcp.toml` is a file.
 import { attachable, type ConnectorCatalogue } from "../utils/agentConnectors";
 import { LIBRARY_KEYS } from "../utils/library";
