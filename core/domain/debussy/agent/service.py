@@ -945,7 +945,7 @@ class Assignments:
         `fingerprint` no longer names the file, and the refusals of the harness (`_settings`). Then each part is written in this order,
         each refused before it writes (a refusal stops the parts after it): its instructions (`_write_instructions`), its harness, model,
         effort, title and description (`Folder.write`, one key each, the rest of the file as it was: INVALID `BAD_AGENT` when it cannot be
-        done so), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
+        done so), its MCP servers (`_mcp_key`: `connect`, `disconnect`, `strict`, `account`; the key `mcp` alone, in the same write), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
         persona that plays it (`Personas.cast`: one line of `cast.toml`, HELD, NO_PERSONA). No version is made but by the instructions:
         the next assignment is born of the new one, one under way keeps its own. Files are written with the lock released."""
         if not is_director(caller):
@@ -956,6 +956,7 @@ class Assignments:
             raise refused("CHANGED", f"{AGENTS}/{id}.toml a changé depuis que vous l'avez ouvert : rien n'a été écrit")
         keys, dropped = self._settings(id, req)
         keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
+        keys.update(self._mcp_key(id, raw, req))
         instructions = None
         if req.instructions is not None:
             instructions = self._write_instructions(id, path, raw, req.instructions, req.message, caller)
@@ -978,6 +979,52 @@ class Assignments:
             instructions=instructions,
             skills=skills,
             uncallable=uncallable,
+        )
+
+    def _mcp_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None] | None]:
+        """The key `mcp` `req` writes, none when it leaves it as it is. Refused before anything is written, in this order: INVALID `MCP`
+        (`account` with a `connect` or a `disconnect`, `strict` with no `connect`), NOT_FOUND `NO_SERVER` (a `connect` that `mcp.toml` does
+        not define: it says those it does, or why it reads none), NOT_FOUND `NOT_CONNECTED` (a `disconnect` the key does not hold), REFUSED
+        `STRICT` (a `connect` on an agent with no key, without `strict`: it says what the agent would lose). The write is a function of the
+        text read under the lock, so two attaches lose none."""
+        if not (req.connect or req.disconnect or req.strict or req.account):
+            return {}
+        if req.account and (req.connect or req.disconnect):
+            raise invalid("MCP", "retirer la clé mcp (account) ne se combine ni avec connect, ni avec disconnect")
+        if req.strict and not req.connect:
+            raise invalid("MCP", "strict confirme un connect : donnez le serveur à attacher")
+        try:
+            held = identity.mcp_of(raw.decode())
+        except tomllib.TOMLDecodeError:
+            raise invalid("BAD_AGENT", f"{AGENTS}/{id}.toml ne se lit pas : éditez-le à la main") from None
+        if req.account:
+            return {} if held is None else {"mcp": None}
+        defined, unreadable = self._connectors.read()
+        if unknown := [n for n in req.connect if n not in defined]:
+            known = f"il définit : {', '.join(sorted(defined))}" if defined else "il ne définit aucun serveur"
+            raise not_found("NO_SERVER", f"{', '.join(unknown)} : mcp.toml n'en définit pas ({unreadable or known})")
+        if gone := [n for n in req.disconnect if n not in (held or ())]:
+            raise not_found("NOT_CONNECTED", f"{', '.join(gone)} n'est pas dans la clé mcp de {id} : {', '.join(held or ()) or 'aucune clé'}")
+        if held is None and req.connect and not req.strict:
+            raise refused("STRICT", self._loss(id, req.connect))
+        made = [n for n in dict.fromkeys([*(n for n in held or () if n not in req.disconnect), *req.connect])]
+        if held is not None and made == held:
+            return {}
+
+        def servers(text: str) -> list[str]:
+            current = identity.mcp_of(text) or []
+            return list(dict.fromkeys([*(n for n in current if n not in req.disconnect), *req.connect]))
+
+        return {"mcp": servers}
+
+    def _loss(self, id: str, asked: Sequence[str]) -> str:
+        """What `id` would lose if `asked` were attached: the account's connectors its runs saw, those it called first."""
+        plan = self.agent(id).connectors.strict
+        lost = [x for x in plan.loses] if plan is not None else []
+        said = ", ".join(f"{x.server} ({x.ok + x.ko} appels)" for x in lost) or "aucun connecteur appelé"
+        return (
+            f"{id} n'a pas de clé mcp : ses sessions reçoivent les connecteurs du compte. Attacher {', '.join(asked)} la passe en mode "
+            f"strict, et elle ne recevrait plus que ses serveurs. Elle perd : {said}. Confirmez avec strict."
         )
 
     def _write_instructions(self, id: str, path: Path, raw: bytes, text: str, message: str, caller: Caller) -> Instructions:
@@ -1136,7 +1183,9 @@ class Assignments:
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
         on = self._on(mine if not error else None)
-        return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld), names)
+        found = d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
+        plan = d.strict_plan(found, {n: s.env for n, s in defined.items()}, self._connectors.present({v for s in defined.values() for v in s.env}))
+        return AgentConnectors.of(found, names, plan)
 
     def _states(self, known: _Organisation) -> tuple[dict[str, McpServer], str, dict[str, d.Connectors]]:
         """The servers `mcp.toml` defines, why it is unreadable, and `model.connectors` of each agent `known` declares, by id."""

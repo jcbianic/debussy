@@ -770,3 +770,9 @@ def _persona(
     ):
         raise bad(".persona.description", f"un texte non vide est attendu ({DESCRIPTION_MAX} caractères au plus)")
     return Persona(word, name.strip() if name else "", face, personality)
+
+
+def mcp_of(text: str) -> list[str] | None:
+    """The MCP servers an agent's file names (None when it writes no key `mcp`: its sessions get the account's connectors)."""
+    value = tomllib.loads(text).get("mcp")
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else None

@@ -709,11 +709,41 @@ class ConnectorLine(View):
     at: str = ""
 
 
+class StrictKeep(View):
+    """A server `mcp.toml` defines that a key would let the agent keep (`model.Keep`): its calls, whether it `called` it, its `absent` variables."""
+
+    server: str
+    ok: int = 0
+    ko: int = 0
+    called: bool = False
+    absent: list[str] = []
+
+
+class StrictLoss(View):
+    """A connector of the account that a key would take away (`model.Loss`): its calls, and whether it `to_define` in `mcp.toml`."""
+
+    server: str
+    ok: int = 0
+    ko: int = 0
+    to_define: bool = False
+
+
+class StrictPlan(View):
+    """What the passage to strict does to an agent without a key (`model.StrictPlan`): the `account`'s connectors its runs saw, what it
+    `keeps`, what it `loses`, and how many of the account's it `never_called`."""
+
+    account: int = 0
+    keeps: list[StrictKeep] = []
+    loses: list[StrictLoss] = []
+    never_called: int = 0
+
+
 class AgentConnectors(View):
     """The state of an agent's connectors: the servers it names (`declared`, None for none: its sessions get the account's) and its
     `harness`, which may read nothing of them (`unread`); `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and how many were
     `idle` (no key); `suggested`, the servers called, which a key `mcp` could name, and those of them that `to_define` in `mcp.toml`;
-    `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing."""
+    `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing; `strict`, what a key would keep and lose
+    (None for an agent that has one, or whose harness reads nothing of them)."""
 
     declared: list[str] | None = None
     harness: str = ""
@@ -726,15 +756,23 @@ class AgentConnectors(View):
     to_define: list[str] = []
     problems: int = 0
     unreadable: str = ""
+    strict: StrictPlan | None = None
 
     @classmethod
-    def of(cls, c: d.Connectors, names: Mapping[str, str]) -> AgentConnectors:
-        """`c` shown, each line's session read by what a person reads of it (`names`, by session id; the id itself when unknown)."""
+    def of(cls, c: d.Connectors, names: Mapping[str, str], plan: d.StrictPlan | None = None) -> AgentConnectors:
+        """`c` shown, each line's session read by what a person reads of it (`names`, by session id; the id itself when unknown), with the
+        `plan` of its passage to strict."""
 
         def line(x: d.Connector) -> ConnectorLine:
             return ConnectorLine.model_validate(x).model_copy(update={"session_name": names.get(x.session, x.session)})
 
-        return cls.model_validate(c).model_copy(update={"lines": [line(x) for x in c.lines], "leaks": [line(x) for x in c.leaks]})
+        return cls.model_validate(c).model_copy(
+            update={
+                "lines": [line(x) for x in c.lines],
+                "leaks": [line(x) for x in c.leaks],
+                "strict": None if plan is None else StrictPlan.model_validate(plan),
+            }
+        )
 
 
 class ConnectorVariable(View):
@@ -859,6 +897,10 @@ class AgentEdit(BaseModel):
     message: str = ""  # the commit's message of the instructions; empty: `agent(<id>) : instructions`
     install: list[str] = []  # skills installed on it; one a library offers is pulled first
     uninstall: list[str] = []  # skills uninstalled from it
+    connect: list[str] = []  # MCP servers attached to it (`mcp.toml` defines them); on an agent with no key, only with `strict`
+    disconnect: list[str] = []  # MCP servers detached from it (they are in its key)
+    strict: bool = False  # confirms the passage of an agent with no key to strict: its sessions no longer get the account's connectors
+    account: bool = False  # removes its key `mcp`: its sessions get the account's connectors again (alone: no connect, no disconnect)
 
 
 class AgentKey(View):
