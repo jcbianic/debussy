@@ -181,4 +181,8 @@ def test_a_server_page_says_its_tools_with_the_agents_that_called_them_and_where
     assert got["list_pull_requests"][:2] == (2, 0) and got["create_pull_request"][:2] == (0, 1)
     assert got["list_pull_requests"][2][0][0] == "lead" and got["list_pull_requests"][2][0][1]
     assert u.since and len(u.days) == 30 and u.days[-1].ok == 2
+    page = instance.connector("github")
+    assert (
+        (page.entry.ok, page.entry.ko) == (sum(x.ok for x in u.days), sum(x.ko for x in u.days)) == (2, 1)
+    )  # the head is what the bars add up to
     assert SECRET not in instance.connector("github").model_dump_json()

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // A server's calls by day: one stacked bar a day, the successes under the failures, each as tall as its share of the busiest day, a tooltip a day, a
 // dashed line at the day the per-tool detail starts (`since`, empty: none yet) and a legend with icons. Presenter; used by the server's page alone.
+// The brick cuts the days at the ledger's midnight (UTC): the bars are named, and `since` and today read, in that same zone, so that no line falls a day aside.
 import { dayLabel, dayOf } from "../../../../../app/utils/format.ts";
 import type { ConnectorDay } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ days: readonly ConnectorDay[]; since: string; now: number }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const { zone } = useFormat();
+const zone = ref("UTC");   // the zone the brick cut the days in, not the reader's
 const calls = (ok: number, ko: number) => t("agent.connector.page.dayCalls", { ok, ko });
 const top = computed(() => Math.max(0, ...props.days.map((d) => d.ok + d.ko)));
 const startDay = computed(() => dayOf(props.since, zone.value));
