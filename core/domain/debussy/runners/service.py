@@ -66,6 +66,12 @@ class Runners:
             self._store.add(fresh, director, name, at, protocol, digest(secret))
             return Joined(id=fresh, token=secret)
 
+    def proves(self, id: str, token: str) -> bool:
+        """Whether `token` is the one the live runner `id` holds: the one check of a runner's token, which the gateway's door makes."""
+        with self._lock:
+            row = self._store.get(id)
+        return row is not None and not row["retired_at"] and bool(id) and proves(str(row["token_hash"]), token)
+
     def absent(self, id: str, at: str) -> str:
         """Why no work is to be sent to the runner `id` at `at` (`''` when it may): retired, or unheard past the delay, with since when."""
         with self._lock:

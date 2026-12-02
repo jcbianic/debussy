@@ -22,4 +22,5 @@ Adding a brick: its router module here, its line in `app.ROUTERS`.
     them.
 `openapi.py`: the gateway's contract, its OpenAPI document as JSON, printed.
 `queue.py`: the Queue brick over HTTP.
+`runners.py`: the door of the runners, `/runners/*`: their join, their orders, their streams and the files they fetch, a runner's token its key (card 300, ADR 0106).
 """

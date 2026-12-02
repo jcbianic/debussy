@@ -438,14 +438,11 @@ FOR_TESTS["library"] = set()
 FOR_TESTS["plan"] = set()
 FOR_TESTS["runners"] = {
     "PROTOCOL",
-    "Joined",
-    "RunnerView",
-    "Taken",
     "HubInMemory",
     "Performer",
     "Serve",
     "serve",
-}  # the runner's half before its CLI (card 300): HubInMemory, Performer, Serve and serve, which PR 3 retires; the Hub's id, the protocol number and what the register says, which T4.2a's tests read; Session reads them from T4.2a's second ticket
+}  # the runner's half before its CLI (card 300): HubInMemory, Performer, Serve and serve, which PR 3 retires; the Hub's id and the protocol number, which T4.2a's tests read; Joined, RunnerView and Taken left it with the door, which answers with them (300-2.1)
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to pass it on; the edges keep it unnamed
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
@@ -696,8 +693,8 @@ INTERFACE = {
     ),  # one pull from a source, once (the pin does not move): + take, read, record, renew: an offer found and read at its source's version, the lines of what was pulled, the line whose source moved taken there, which Agent's kinds, Board and the instance's copied kinds each wrote out; - blob (read, at the kind's limit), - stale and - keep (renew, with or without a write), - Declared.offers (a pass-through to Upstream.offers); Offer says the line `pulled` from it; card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
     "runners": (
         16,
-        14,
-    ),  # card 300 (300-1.5): + Hub, HubInMemory, Performer, Serve, serve, the runner's half of the orders, which Session's `performer` is given; push is now called by it, so it leaves VERBS_FOR_TESTS; # card 300 (300-1.2, ADR 0106 D2): + SCHEMA_V2, Order, Report, Taken and the verbs absent, order, cancel, pending, take, taken_with, report, stream, push, orders_of: the orders a runner is given, takes once, reports and streams, which Session writes and reads from 300-1.3; card 248 (T4.2a, ADR 0106): the register: HUB, PROTOCOL, SCHEMA_V1, Joined, RunnerView, Runners, wire; its verbs list, of, join, and usable (T4.2a, 1.2: whether a session may be born at a runner, which Session asks at each start)
+        15,
+    ),  # card 300 (300-2.1): + proves, the one check of a runner's token, which the gateway's door makes at every `/runners/{id}/…` (the names stay: Joined, RunnerView and Taken now have the door as their user); card 300 (300-1.5): + Hub, HubInMemory, Performer, Serve, serve, the runner's half of the orders, which Session's `performer` is given; push is now called by it, so it leaves VERBS_FOR_TESTS; # card 300 (300-1.2, ADR 0106 D2): + SCHEMA_V2, Order, Report, Taken and the verbs absent, order, cancel, pending, take, taken_with, report, stream, push, orders_of: the orders a runner is given, takes once, reports and streams, which Session writes and reads from 300-1.3; card 248 (T4.2a, ADR 0106): the register: HUB, PROTOCOL, SCHEMA_V1, Joined, RunnerView, Runners, wire; its verbs list, of, join, and usable (T4.2a, 1.2: whether a session may be born at a runner, which Session asks at each start)
     "worksite": (
         3,
         14,

@@ -12,6 +12,7 @@
     /queue…         the Queue brick: the line of long commands (queue.py)
     GET  /limits    the most a person may type where the console asks it, each brick's and each extension's (limits.py)
     POST /cli       the CLI of a run's work, run for the session its run token proves; a run's token alone opens it (cli.py, card 221)
+    /runners…       the door of the runners: their join, their orders, their streams and the files they fetch (runners.py, ADR 0106)
     GET  /changes   a stream that tells the console the ledger changed, so that it reads again what it shows (changes.py, ADR 0087)
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
@@ -59,6 +60,7 @@ from debussy_gateway import (
     limits,
     plan,
     queue,
+    runners,
     session,
 )
 
@@ -194,6 +196,7 @@ def create_app(
     app.include_router(limits.router(bricks, edges))
     app.include_router(changes.router(watch))
     app.include_router(cli.router(bricks))
+    app.include_router(runners.router(bricks, directors, watch))
     edges.mount(app, bricks)
     return app
 
