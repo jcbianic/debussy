@@ -15,9 +15,9 @@ const PARTS = [
 ] as const;
 
 /** The delay in four parts, in the order they are drawn: the work, the jobs (their execution and their queue), the Director's wait,
- * the system; a part at zero is left out. `total` is the brick's, `aria` names each part. None when the card has no delay (it failed) or no time yet. */
+ * the system; a part at zero is left out. `total` is the brick's, `aria` names each part. None when the card has no delay (it failed): `cardTimeAbsent` says why. */
 export function cardTimeSplit(lead: CardLead | null, tongue: Tongue): { total: string; aria: string; parts: { part: (typeof PARTS)[number]["part"]; label: string; seconds: number; value: string }[] } | null {
-  if (!lead || lead.total_s <= 0) return null;
+  if (!lead) return null;
   const seconds = { work: lead.work_s, jobs: lead.jobs_s, wait: lead.wait_s, system: lead.system_s };
   const parts = PARTS.map((p) => ({ part: p.part, label: tongue.label(p.label), seconds: seconds[p.part], value: lasting(seconds[p.part], tongue) })).filter((p) => p.seconds > 0);
   return { total: lasting(lead.total_s, tongue), aria: parts.map((p) => `${p.label} ${p.value}`).join(", "), parts };
@@ -31,4 +31,9 @@ export function cardTimeCounts(tl: CardTimelineView, { t }: Tongue): { label: st
     { label: t("card.metrics.sessions"), value: String(tl.sessions) },
     { label: t("card.metrics.interventions"), value: String(tl.interventions) },
   ];
+}
+
+/** Why a card has no delay, as the brick says it (`Timeline.lead_why`): the time is absent, never 0, and says its reason. */
+export function cardTimeAbsent(why: "" | "failed", { t }: Tongue): string {
+  return why === "failed" ? t("card.time.failed") : t("card.quality.absent");
 }

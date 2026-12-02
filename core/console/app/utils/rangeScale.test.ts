@@ -2,20 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rangeScale } from "./rangeScale.ts";
 
-test("a value inside the range lands between the band's edges, not pinned", () => {
+test("a value inside the range lands between the band's edges", () => {
   const s = rangeScale({ low: 10, high: 20 }, [15]);
   const { left, width } = s.band!;
   const at = s.place(15);
-  assert.equal(at.pinned, false);
   assert.ok(at.pct > left && at.pct < left + width);
   assert.ok(s.place(10).pct <= s.place(15).pct && s.place(15).pct <= s.place(20).pct);
 });
 
-test("a far value is pinned to the edge of the scale and says so", () => {
+test("a far value is held at the edge of the scale", () => {
   const s = rangeScale({ low: 10, high: 20 }, [15, 1000, -1000]);
-  assert.deepEqual(s.place(1000), { pct: 100, pinned: true });
-  assert.deepEqual(s.place(-1000), { pct: 0, pinned: true });
-  assert.equal(s.place(15).pinned, false);
+  assert.deepEqual(s.place(1000), { pct: 100 });
+  assert.deepEqual(s.place(-1000), { pct: 0 });
 });
 
 test("a range with no width (MAD = 0) is still drawn, at a minimal width", () => {

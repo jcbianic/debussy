@@ -1,15 +1,15 @@
 // The geometry of a value on its range, shared by whoever draws one (a card's reading track, a type's cloud of points, a board's trend): where a
-// value sits in %, how wide the band is, and whether a value was pinned to the scale's edge. Geometry alone: whether a value is in range, and on
+// value sits in %, how wide the band is (a value beyond the scale is held at its edge). Geometry alone: whether a value is in range, and on
 // which side it is out, come from the brick, never from this file.
 
 export type Range = { low: number | null; high: number | null };
-export type Place = { pct: number; pinned: boolean };
+export type Place = { pct: number };
 
 /** Least width of a band, in %: a range with no width (a MAD of 0) is still seen. */
 const MIN_BAND = 2;
 
 /** The scale of a `range` over the `values` drawn on it. With bounds, the scale is the band and one band's width on each side (a bound alone, a fixed
- * target, starts at 0), and a value beyond is pinned to the edge. Without, it runs from the lowest value to the highest. */
+ * target, starts at 0), and a value beyond is held at the edge. Without, it runs from the lowest value to the highest. */
 export function rangeScale(range: Range, values: readonly number[]) {
   const { low, high } = range;
   const bounded = low !== null || high !== null;
@@ -28,7 +28,7 @@ export function rangeScale(range: Range, values: readonly number[]) {
   const pct = (v: number) => (to === from ? 50 : ((v - from) / (to - from)) * 100);
   const place = (v: number): Place => {
     const p = pct(v);
-    return p < 0 ? { pct: 0, pinned: true } : p > 100 ? { pct: 100, pinned: true } : { pct: p, pinned: false };
+    return { pct: Math.min(100, Math.max(0, p)) };
   };
   if (!bounded) return { band: null, place };
   const start = low === null ? from : low;

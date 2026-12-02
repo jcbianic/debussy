@@ -66,25 +66,18 @@ const CAUSES: Record<Exclude<CardMeasureRow["why"], "">, MessageKey> = { fast: t
 const GAPS = new Set<Metric>(["lines", "tests", "complexity", "debts"]); // the figure of these is a gap: signed
 
 /** The four states of a reading (card 263): in its range, out of it, too little history to have one, absent; `plain` for a figure its board does not track. */
-export type ReadingState = "in" | "out" | "short" | "absent" | "plain";
-/** The state of a reading, from what the brick says of it: never from a value and a bound. */
-export function readingState(r: { reads: string; out: boolean; side: string | null; source: string; usual: { low: number | null; high: number | null } | null }): ReadingState {
-  if (r.reads === "absent") return "absent";
-  if (r.out) return "out";
-  if (r.side === null) return "plain";
-  return r.source === "usual" && (!r.usual || (r.usual.low === null && r.usual.high === null)) ? "short" : "in";
-}
+export type ReadingState = CardMeasureRow["state"];
 
 /** One of the eight modules of a measure, worded: its icon and name, its headline figure (`figure`, which is also what the tab draws), the
  * brick's `reads` kept for the style, what a screen reader hears (`aria`), the detail and the files folded under the figure. */
-export type CardMeasureModule = { metric: Metric; icon: string; label: string; figure: string; reads: CardMeasureRow["reads"]; aria: string; detail: string[]; files: string[]; out: boolean; outWord: string; bounds: string; state: ReadingState; stateWord: string };
+export type CardMeasureModule = { metric: Metric; icon: string; label: string; figure: string; reads: CardMeasureRow["reads"]; aria: string; detail: string[]; files: string[]; out: boolean; outWord: string; bounds: string; state: ReadingState; stateWord: string; value: number | null; low: number | null; high: number | null };
 
 /** The eight modules of a measure in their fixed order (`need`: the values a range asks, the brick's `signal.need`). The head, its reading and its cause are the brick's (`measure.heads`): this only
  * chooses the words, the sign, the count or the percentage. */
 export function cardMeasureModules(m: CardMeasure, tongue: Tongue, need: number): CardMeasureModule[] {
   const { t, label } = tongue;
   const num = (v: number) => String(v).replace(".", ",");
-  /** The bounds a figure was read against, in its own unit: « plage habituelle 40 – 2600 », « cible ≤ 10 ». Only said for a figure `out`. */
+  /** The bounds a figure was read against, in its own unit: « plage habituelle 40 – 2600 », « cible ≤ 10 ». Said when the brick read the figure against some. */
   const bounds = (r: CardMeasureRow) => {
     const u = r.usual;
     const unit = r.metric === "coverage" ? " %" : "";
@@ -92,7 +85,7 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue, need: number)
     return span ? `${r.source === "target" ? t("card.measure.target") : t("card.measure.usual")} ${span}` : "";
   };
   return m.rows.map((r) => {
-    const state = readingState(r);
+    const state = r.state;
     const cause = r.why ? label(CAUSES[r.why]) : "";
     const absent = [t("card.quality.absent"), cause].filter(Boolean).join(" · ");
     const figure = r.reads === "absent" ? absent
@@ -103,12 +96,13 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue, need: number)
     const words = (figures: CardMeasureRow["card"], skipZero = false) => (figures ?? []).filter((f) => !(skipZero && f.value === 0)).map((f) => cardQualityFigure(f, r.metric, tongue)).join(" · ");
     // `out` is the brick's word (Cycle): the console words it and never compares a value with a bound
     const outWord = r.out ? `${t("card.measure.out")}, ${signed(r.delta)}` : "";
-    const span = r.out ? bounds(r) : "";
+    const span = state === "out" || state === "in" ? bounds(r) : "";
+    const stateWord = state === "short" ? (r.usual ? t("card.measure.short", { n: r.usual.n, need }) : t("card.measure.shortNoCount")) : state === "in" ? t("card.measure.in") : "";
     const said = `${label(NAMES[r.metric])} : ${r.reads === "absent" ? [t("card.quality.absent"), cause].filter(Boolean).join(", ") : figure}`;
     return {
       metric: r.metric, icon: ICONS[r.metric], label: label(NAMES[r.metric]), figure, reads: r.reads, out: r.out, outWord, bounds: span,
-      state, stateWord: state === "short" ? t("card.measure.short", { n: r.usual?.n ?? 0, need }) : "",
-      aria: r.out ? `${said} ; ${[span, outWord].filter(Boolean).join(", ")}` : said,
+      state, stateWord, value: r.head ?? null, low: r.usual?.low ?? null, high: r.usual?.high ?? null,
+      aria: state === "out" ? `${said} ; ${[span, outWord].filter(Boolean).join(", ")}` : stateWord ? `${said} ; ${[span, stateWord].filter(Boolean).join(", ")}` : said,
       detail: [words(r.card, true), words(r.repo)].filter(Boolean), files: r.files,
     };
   });

@@ -162,7 +162,8 @@
       "work": "Travail",
       "jobs": "Jobs",
       "wait": "Attente du Directeur",
-      "system": "Système"
+      "system": "Système",
+      "failed": "absent · la carte a échoué"
     },
     "figures": { "allIn": "Toutes dans la plage", "others": "{n} autre dans la plage ou sans plage | {n} autres dans la plage ou sans plage", "cost": "Coût", "time": "Temps", "measure": "Mesure", "signal": "Aucun hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte", "unranged": "{unranged} sans plage, histoire insuffisante ({n}/{need})" },
     "metrics": {
@@ -322,6 +323,8 @@
       "noPatch": "aucune ligne de patch",
       "open": "Ouvrir les métriques",
       "short": "histoire insuffisante ({n}/{need})",
+      "shortNoCount": "histoire insuffisante",
+      "in": "dans la plage",
       "out": "hors plage",
       "usual": "plage habituelle",
       "target": "cible",

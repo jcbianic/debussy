@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardTimeCounts, cardTimeSplit } from "./cardTime.ts";
+import { cardTimeAbsent, cardTimeCounts, cardTimeSplit } from "./cardTime.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 const EN_TONGUE = tongueOf("en");
@@ -22,9 +22,15 @@ test("the seconds of the parts add up to the delay of the brick, which the conso
   assert.equal(cardTimeSplit({ ...lead, total_s: 7200 }, FR_TONGUE)!.total, "2 h 00");
 });
 
-test("no delay (a card that failed), or nothing yet: no split", () => {
+test("no delay (a card that failed): no split, and the brick's reason is worded, never a hole or a 0", () => {
   assert.equal(cardTimeSplit(null, FR_TONGUE), null);
-  assert.equal(cardTimeSplit({ work_s: 0, job_run_s: 0, job_queued_s: 0, jobs_s: 0, wait_s: 0, system_s: 0, total_s: 0 }, FR_TONGUE), null);
+  assert.equal(cardTimeAbsent("failed", FR_TONGUE), "absent · la carte a échoué");
+  assert.equal(cardTimeAbsent("failed", EN_TONGUE), "absent · the card failed");
+});
+
+test("a delay of zero seconds is still a delay the brick gave: a split with no part, not an absence", () => {
+  const s = cardTimeSplit({ work_s: 0, job_run_s: 0, job_queued_s: 0, jobs_s: 0, wait_s: 0, system_s: 0, total_s: 0 }, FR_TONGUE)!;
+  assert.equal(s.parts.length, 0);
 });
 
 test("the bar's label names its parts, in French and in English", () => {

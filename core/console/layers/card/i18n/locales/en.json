@@ -162,7 +162,8 @@
       "work": "Work",
       "jobs": "Jobs",
       "wait": "Director's wait",
-      "system": "System"
+      "system": "System",
+      "failed": "absent · the card failed"
     },
     "figures": { "allIn": "All in range", "others": "{n} other in range or without a range | {n} others in range or without a range", "cost": "Cost", "time": "Time", "measure": "Measure", "signal": "None out of range, among {of} figures of the card | {n} out of range, among {of} figures of the card | {n} out of range, among {of} figures of the card", "unranged": "{unranged} without a range, not enough history ({n}/{need})" },
     "metrics": {
@@ -322,6 +323,8 @@
       "noPatch": "no patch line",
       "open": "Open the metrics",
       "short": "not enough history ({n}/{need})",
+      "shortNoCount": "not enough history",
+      "in": "in range",
       "out": "out of range",
       "usual": "usual range",
       "target": "target",
