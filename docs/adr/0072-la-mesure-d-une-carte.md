@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9). Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), et par la carte 310 (voir « Amendement (carte 310) » : D4). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -130,6 +130,29 @@ appli web, ses tests par `npm test`) n'avait que les lignes et la concentration,
   `QualityPoint`) : elle porte, par chiffre suivi, le chiffre de tête de chaque carte (ticket 2 de la carte 261), sans coût en runs.
 - Les amendements se renvoient : la règle qui calcule la plage est l'ADR 0078, D12.
 
+## Amendement (carte 310) : la structure par brique, une clé typée du rapport
+
+D4 voulait un objet plat `nom → nombre`. Les arêtes, les noms d'interface et les fichiers d'une carte sont des listes : codés dans les
+noms, le chiffre de tête et la ligne Structure de l'onglet Métriques les compteraient comme des mouvements.
+
+- **D4, amendé : le rapport reste plat, plus une clé `structure` de forme fermée.** Le core la valide et la garde (`Measure.structure`)
+  sans savoir ce qu'est une brique du dépôt ; une `structure` mal formée est écartée entière, le rapport reste lisible et ses nombres
+  sont gardés.
+- **La forme** : `bricks` (brique → fichiers touchés), `edges` et `names` (`added`, `removed` : des paires), `unmeasured` (famille →
+  raison, `console` ou `tool`). Chaque famille est donnée, ou dite `tool` : une liste vide ne dit jamais « non mesuré ». Calculée entre
+  la merge-base et l'arbre mesuré, non commité compris, en suite rapide comme complète ; sans merge-base, la clé n'existe pas.
+- **Brique** (au sens de la mesure) : un enfant direct de `debussy`, plus `cli` et `gateway`, le nœud du graphe de `structure.edges`.
+  Ce n'est pas la brique de l'ADR 0014 : `artifact` en est une ici. Une seule unité pour les trois familles.
+- **Arête** : `(a, b)`, `a` importe `b` (grimp, `as_packages`). `structure.edges` vaut toujours les arêtes ajoutées moins les retirées.
+- **Nom d'interface** : `brique:Nom`, chaque nom de `exported(m) ∪ verbs(m)` pour `m` de `interfaces()`, lus dans le
+  `tests/test_architecture.py` de chaque arbre : une seule définition du verbe.
+- **Fichiers par brique** : `git diff --name-only --no-renames <merge-base>`, rangés par préfixe de paquet ; tests, docs, outils et
+  console hors brique.
+- **`console`** est non mesuré, sans condition : aucun code ne mesure encore une couche TS, la carte qui le fera retire l'entrée. La
+  phrase « non mesuré : console » appartient à l'affichage (ADR 0070, D6).
+- Ne changent pas : le chiffre de tête de `structure`, la ligne Structure de l'onglet Métriques, `schema.lock`. La carte 311 lit
+  `measurement(e).structure`.
+
 ## Amendement à l'ADR 0063, D3
 
 Une puce de plus, ce que Debussy lit lui-même de git parce qu'un chiffre déposé par un agent ne serait qu'une affirmation :
@@ -140,8 +163,9 @@ aussi notée dans l'ADR 0063.
 ## Les mots
 
 *Measurement* / mesure, *measurement report* / rapport de mesure, *baseline* / référence, *hotspot* / point chaud, *trend* / tendance
-(glossaire), *usual range* / plage habituelle (carte 261). On évite *score*, *grade*, *KPI*, *dette technique* (seules les dettes que le dépôt a déclarées
-sont comptées), et pour la plage : *seuil*, *intervalle de confiance*, *anomalie* (une plage est apprise et ne juge pas).
+(glossaire), *usual range* / plage habituelle (carte 261), *brick* / brique (au sens de la mesure), *edge* / arête, *interface name* /
+nom d'interface (carte 310). On évite *score*, *grade*, *KPI*, *dette technique* (seules les dettes que le dépôt a déclarées sont
+comptées), et pour la plage : *seuil*, *intervalle de confiance*, *anomalie* (une plage est apprise et ne juge pas).
 
 ## Hors périmètre, repoussé
 
