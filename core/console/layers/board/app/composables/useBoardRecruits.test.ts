@@ -39,7 +39,7 @@ test("the board's definition read for the first time is no change: the recruits 
   await unmount();
 });
 
-test("showing a recruit opens its panel on its default conversation, read through the session's routes", async () => {
+test("showing a recruit opens its panel on its default conversation, its session shown (the region reads it)", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
   gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
   gateway.on("GET /api/sessions/s1", session("s1"));
@@ -50,7 +50,8 @@ test("showing a recruit opens its panel on its default conversation, read throug
   assert.equal(result.open.value, true);
   assert.equal(result.title.value, "Satie · debussy");   // who, where: the recruit's name, the board's
   assert.equal(result.selected.value, "talk-flux-satie");
-  assert.notEqual(result.chat.value, null);
+  assert.equal(result.session.value?.id, "s1");
+  assert.equal(gateway.to("GET /api/sessions/s1").length, 0, "the composable reads no session");
   result.open.value = false;
   assert.equal(result.agent.value, "");
   await unmount();
@@ -85,42 +86,33 @@ test("a read-only the brick says real is said « lecture seule » and nothing mo
 test("a message goes to the conversation aimed at: the default, a picked one, a new one; the agent is read again once told", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
   gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
-  gateway.on("GET /api/sessions/s1", session("s1"));
   gateway.on(POST, told);
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
-  assert.equal(await result.tell(), false);   // nobody is shown yet
+  await assert.rejects(result.tell("Bonjour"), /nobody/);   // nobody is shown yet
   result.show("satie");
   await tick(0);
-  assert.equal(await result.tell(), false);   // nothing written
-  result.message.value = "Bonjour";
-  assert.equal(await result.tell(), true);
+  await result.tell("Bonjour");
   assert.deepEqual(gateway.to(POST)[0]!.body, { text: "Bonjour" });
-  assert.equal(result.message.value, "");
   result.pick("talk-flux-satie");
-  result.message.value = "Encore";
-  await result.tell();
+  await result.tell("Encore");
   assert.deepEqual(gateway.to(POST)[1]!.body, { text: "Encore", conversation: "talk-flux-satie" });
   result.begin();
   assert.equal(result.fresh.value, true);
   assert.equal(result.session.value, null);
-  result.message.value = "Autre sujet";
-  await result.tell();
+  await result.tell("Autre sujet");
   assert.deepEqual(gateway.to(POST)[2]!.body, { text: "Autre sujet", new: true });
   assert.equal(result.fresh.value, false);   // the one it made born is shown
   await unmount();
 });
 
-test("a run that ended before the conversation was first read still has its trace read", async () => {
-  // under load the run ends between two reads: the first read already says « done », and no run is « live » for the trace to follow
+test("a message the brick refuses is thrown to the region, which keeps the draft", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
   gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
-  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "talk", status: "done" }, runs: [{ id: "r1", status: "done" }], messages: [], steps: [] });
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on(POST, () => { throw gateway.failure(409, "Debussy est en pause"); });
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   result.show("satie");
   await tick(0);
-  await tick(0);
-  assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
+  await assert.rejects(result.tell("Bonjour"), /en pause/);
   await unmount();
 });
 
@@ -192,22 +184,6 @@ test("dismissing deletes the recruit's route, reads the team again and says wher
   assert.equal(await result.dismiss("farrenc"), true);
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel"]);
   assert.equal(result.written.value, "boards/flux.toml");
-  await unmount();
-});
-
-test("retitling annotates the recruit's conversation shown, then reads its conversations and the chat again", async () => {
-  gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
-  gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
-  gateway.on("GET /api/sessions/s1", session("s1"));
-  gateway.on("POST /api/sessions/s1/annotate", { id: "s1" });
-  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1", true, "debussy"));
-  await result.ready;
-  result.show("satie");
-  await tick(0);
-  const before = gateway.to(AT).length;
-  assert.equal(await result.retitle("Mon titre"), true);
-  assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
-  assert.equal(gateway.to(AT).length, before + 1);
   await unmount();
 });
 

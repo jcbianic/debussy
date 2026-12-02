@@ -25,6 +25,7 @@ test("the trace is read while a run goes, and not on an idle session", async () 
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { unmount } = await open();
   const first = gateway.to("GET /api/sessions/s1/trace").length;
+  assert.ok(first >= 1, "a run that ended before the first read still has its trace read");
   await tick(6000);
   assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first, "nothing goes, nothing read again");
   await unmount();

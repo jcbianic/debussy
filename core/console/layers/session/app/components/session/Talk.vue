@@ -7,7 +7,7 @@ import type { TalkHeadRow } from "../../utils/talkHead";
 
 defineProps<{
   title: string; conversations: (TalkHeadRow & { name: string })[]; session: { id: string; name: string } | null; selected: string; fresh: boolean;
-  persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>;
+  persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>; files?: boolean;
   context?: string; speech?: string; placeholder?: string; start?: string; freshLabel?: string; bar?: string;
 }>();
 const open = defineModel<boolean>("open", { required: true });

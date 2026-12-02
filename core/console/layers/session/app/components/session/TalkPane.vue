@@ -15,9 +15,9 @@ import type { TalkHeadRow } from "../../utils/talkHead";
 
 const props = withDefaults(defineProps<{
   title: string; conversations: (TalkHeadRow & { name: string })[]; session: { id: string; name: string } | null; selected: string; fresh: boolean;
-  persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>;
+  persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>; files?: boolean;
   context?: string; speech?: string; placeholder?: string; start?: string; freshLabel?: string; bar?: string;
-}>(), { context: "", send: undefined, speech: undefined, placeholder: undefined, start: undefined, freshLabel: undefined, bar: undefined });
+}>(), { context: "", send: undefined, files: true, speech: undefined, placeholder: undefined, start: undefined, freshLabel: undefined, bar: undefined });
 const { t } = useI18n();   // what a page does not say, the panel says in the reader's language
 const speechText = computed(() => props.speech ?? t("session.talk.speech"));
 const placeholderText = computed(() => props.placeholder ?? t("session.talk.placeholder"));
@@ -34,7 +34,7 @@ const choose = (name: string) => (name ? emit("pick", name) : emit("begin"));
 </script>
 
 <template>
-  <SessionConversationRegion class="talk__body" :session="session && !fresh ? session.id : ''" :send="send" :composer="{ surface: 'agent-talk', dataTest: 'talk', label: speechText, placeholder: placeholderText, files: true }" @retitled="emit('retitled')">
+  <SessionConversationRegion class="talk__body" :session="session && !fresh ? session.id : ''" :send="send" :composer="{ surface: 'agent-talk', dataTest: 'talk', label: speechText, placeholder: placeholderText, files }" @retitled="emit('retitled')">
     <template #head="{ persona: spoken, retitle, busy, failure }">
       <SessionTalkHead :head="head" :persona="spoken ?? persona" :agent-to="agentTo" :session-to="session && !fresh ? sessionPath(session) : ''" :busy="busy" :retitle-failure="failure" @retitle="retitle" @dismiss="emit('dismiss')">
         <template v-if="session && !fresh" #session>

@@ -1,6 +1,6 @@
 // « Converser » from anywhere an agent is shown (ADR 0050): the panel of the Director's conversations with the agent chosen, read once it
-// is (its file and its conversations, through the Agent brick's route) and opened on the spot, the conversation itself being the agent's
-// page's (useAgentConversation). Nobody is gated: when the brick refuses (the agent's file does not allow it, Debussy is paused) the
+// is (its file and its conversations, through the Agent brick's route) and opened on the spot, the choice of its conversation being the agent's
+// page's (useAgentConversation), and the conversation itself the Session layer's region. Nobody is gated: when the brick refuses (the agent's file does not allow it, Debussy is paused) the
 // panel says why, in the brick's own words, where the message was to go. One panel serves every agent of the page: choosing another
 // shows it, at its default conversation.
 export function useAgentTalkPanel() {
@@ -15,10 +15,9 @@ export function useAgentTalkPanel() {
   /** Open the panel on an agent, at its default conversation. */
   const show = (id: string) => {
     talk.pick("");
-    talk.message.value = "";
     agent.value = id;
     talk.open.value = true;
   };
-  const tell = () => talk.tell(agent.value);
-  return { ...talk, agent, detail, title, show, tell };
+  const send = (text: string, files: File[]) => talk.tell(agent.value, text, files);
+  return { ...talk, agent, detail, title, show, send, reload: refresh };
 }

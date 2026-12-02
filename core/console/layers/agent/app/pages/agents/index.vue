@@ -16,7 +16,6 @@ const router = useRouter();
 const roster = computed(() => (data.value ? agentRoster(data.value, rosterPlace(route.query)) : null));
 const places = computed(() => [{ id: "", label: t("agent.roster.all") }, ...(roster.value?.places ?? []).map((p) => ({ id: p.scope, label: p.name }))]);
 const choose = (place: string) => router.replace({ query: rosterQuery(route.query, place) });
-const now = useNow();
 const panel = useAgentTalkPanel();
 const panelFace = computed(() => { const a = panel.detail.value?.agent; return a ? { id: a.id, name: a.name || a.id, has_face: !!a.face } : null; });   // « Converser » on an agent: its conversations in a panel, on the spot
 </script>
@@ -37,9 +36,9 @@ const panelFace = computed(() => { const a = panel.detail.value?.agent; return a
       <AgentRoster v-else :roster="roster" @talk="panel.show" />
     </template>
 
-    <SessionTalk v-model:open="panel.open.value" v-model:message="panel.message.value" v-model:files="panel.files.value" :title="panel.title.value" :conversations="panel.conversations.value" :session="panel.session.value"
-                 :persona="panelFace" :agent-to="panel.agent.value ? agentPath(panel.agent.value) : ''" :retitle-failure="panel.retitling.failure.value"
-                 :selected="panel.selected.value" :fresh="panel.fresh.value" :chat="panel.chat.value" :now="now" :busy="panel.telling.busy.value || panel.retitling.busy.value" :failure="panel.telling.failure.value"
-                 @tell="panel.tell" @pick="panel.pick" @begin="panel.begin" @retitle="panel.retitle" />
+    <SessionTalk v-model:open="panel.open.value" :title="panel.title.value" :conversations="panel.conversations.value" :session="panel.session.value"
+                 :persona="panelFace" :agent-to="panel.agent.value ? agentPath(panel.agent.value) : ''" :send="panel.send"
+                 :selected="panel.selected.value" :fresh="panel.fresh.value"
+                 @pick="panel.pick" @begin="panel.begin" @retitled="panel.reload" />
   </AppPage>
 </template>

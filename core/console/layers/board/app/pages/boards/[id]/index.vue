@@ -241,12 +241,12 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :now="now"
                        :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @run="runRoutine" @switch="switchOne" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
-    <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" v-model:message="recruited.message.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
+    <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
                      :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
-                     :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :retitle-failure="recruited.retitling.failure.value"
-                     :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value || recruited.retitling.busy.value" :failure="recruited.telling.failure.value"
+                     :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="recruited.tell"
+                     :selected="recruited.selected.value" :fresh="recruited.fresh.value" :now="now"
                      :speech="$t('board.page.talkSpeech')" :start="$t('board.page.talkStart')"
-                     @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" @retitle="recruited.retitle" />
+                     @pick="recruited.pick" @begin="recruited.begin" @retitled="recruited.reload" />
   </AppPage>
   <AppPage v-else>
     <template v-if="shown && !error" #title><BaseMark :icon="boardIcon(shown)" :tint="shown.color" size="l" data-test="board-mark" />{{ shown.name }}</template>

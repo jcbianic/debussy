@@ -94,8 +94,6 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   stewards: (id: string) => gateway<BoardStewards>(`${at(id)}/stewards`),
   /** A steward relieved now, by the Director, a reason required (the brick refuses it while it works or its post is off): a new session of its post, told what its former kept. `name`: which task steward. */
   relieveSteward: (id: string, post: string, reason: string, name = "") => gateway<Schemas["Told"]>(`${at(id)}/stewards/${encodeURIComponent(post)}/relieve`, { method: "POST", body: { reason, name } }),
-  /** A message said to a session, by its id (the Session brick's route): a steward's session, whose panel is open. */
-  say: (session: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
   /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
   switchSteward: (id: string, post: string, on: boolean) => gateway<BoardStewards>(`${at(id)}/stewards/${encodeURIComponent(post)}`, { method: "PUT", body: { on } }),
   /** A routine's card opened now, whatever holds it back. */

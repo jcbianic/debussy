@@ -46,3 +46,11 @@ test("it says what the Director does: pick, begin and dismiss from the head; a r
   (find("[data-test=talk-head-close]") as HTMLElement).click();
   assert.deepEqual(emitted.dismiss, [[]]);
 });
+
+test("files are offered unless the owner's route takes none", async () => {
+  const offered = await mount();
+  assert.ok(offered.find("[data-test=attach]"));
+  offered.unmount();
+  const none = await mount({ ...base, files: false });
+  assert.equal(none.find("[data-test=attach]"), null);
+});
