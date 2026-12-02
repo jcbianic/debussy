@@ -54,3 +54,9 @@ test("Échap closes the menu", async () => {
   await m.set({});
   assert.equal(m.find("[role=menu]"), null);
 });
+
+test("Clore offers Terminer and Abandonner, verbs and not participles", async () => {
+  const m = await opened({ thread: thread() });
+  assert.equal(m.find("[data-act=close-done]")!.textContent!.trim(), "Terminer");
+  assert.equal(m.find("[data-act=close-dropped]")!.textContent!.trim(), "Abandonner");
+});

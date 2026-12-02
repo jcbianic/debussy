@@ -23,10 +23,19 @@ test("while the conversation is read it says so; a read that failed says so too 
   assert.equal(failed.find("[data-test=thread-reading]"), null);
 });
 
-test("the cross asks to close it", async () => {
+test("the cross hides the panel, and says so", async () => {
   const { find, emitted } = await mount(ThreadPane, base);
-  (find("[data-test=thread-close]") as HTMLElement).click();
-  assert.deepEqual(emitted.close, [[]]);
+  (find("[data-test=thread-hide]") as HTMLElement).click();
+  assert.deepEqual(emitted.hide, [[]]);
+  assert.equal(find("[data-test=thread-hide]")!.getAttribute("aria-label"), "Fermer le panneau");
+});
+
+test("an actions row the layout gives is drawn under the head, before the conversation is read; none is drawn without it", async () => {
+  const withRow = await mount(ThreadPane, base, { actions: () => "GESTES" });
+  assert.match(withRow.find("[data-test=thread-actions]")!.textContent!, /GESTES/);
+  assert.equal(withRow.find("[data-test=thread-reading]")!.textContent!.length > 0, true);
+  const without = await mount(ThreadPane, base);
+  assert.equal(without.find("[data-test=thread-actions]"), null);
 });
 
 test("a footer the layout gives is drawn under the conversation once it is read, and not before", async () => {

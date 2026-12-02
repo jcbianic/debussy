@@ -68,6 +68,31 @@ test("a closed card's dots are all done and its outcome is told; one abandoned h
   assert.match(dropped.find("[data-test=thread-open] .sr-only")!.textContent!, /Apprentissage, Clos, abandonné/);
 });
 
+test("a closed conversation says « Clos, fait » or « Clos, abandonné » in its state's title and to a screen reader, with ✓ or ✕ and its short word", async () => {
+  const cases = [["done", "Clos, fait", "fait", "i-lucide-check"], ["dropped", "Clos, abandonné", "abandonné", "i-lucide-x"]] as const;
+  for (const [outcome, told, word, icon] of cases) {
+    const { find } = await mount(ThreadRow, { thread: thread({ state: "closed", outcome, place: "Debussy" }) });
+    assert.equal(find("li")!.getAttribute("data-outcome"), outcome);
+    assert.equal(find("[data-test=thread-state]")!.getAttribute("title"), told);
+    assert.equal(find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
+    assert.match(find("[data-test=thread-open] .sr-only")!.textContent!, new RegExp(`Conversation, ${told}`));
+    assert.equal(find("[data-test=thread-outcome]")!.textContent!.trim(), word);
+    assert.equal(find("[data-test=thread-outcome]")!.getAttribute("aria-hidden"), "true");
+    assert.equal(find("[data-test=thread-outcome]")!.nextElementSibling, find("[data-test=thread-place]"), "the word comes before the place");
+  }
+  const bare = await mount(ThreadRow, { thread: thread({ state: "closed" }) });
+  assert.equal(bare.find("[data-test=thread-outcome]"), null);
+  assert.equal(bare.find("li")!.getAttribute("data-outcome"), null);
+});
+
+test("a closed card is told the same: failure is ✕ and « Clos, abandonné », success ✓ and « Clos, abouti »", async () => {
+  for (const [outcome, told, icon] of [["failure", "Clos, abandonné", "i-lucide-x"], ["success", "Clos, abouti", "i-lucide-check"]] as const) {
+    const { find } = await mount(ThreadRow, { thread: thread({ type: "request", state: "closed", session: "", card: 9, outcome }) });
+    assert.equal(find("[data-test=thread-state]")!.getAttribute("title"), told);
+    assert.equal(find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
+  }
+});
+
 test("a thread with no agent says no empty « · », and a card's thread has no page of a session to ask for", async () => {
   const { find, emitted } = await mount(ThreadRow, { thread: thread({ type: "request", agent: "", session: "", card: 9 }) });
   assert.equal(find("[data-test=thread-agent]"), null);

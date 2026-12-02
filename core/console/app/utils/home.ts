@@ -181,9 +181,11 @@ export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "in
 export type ThreadState = Conversation["assignment"]["hand"]["who"];
 /** Where a card stands on the course of its board: stage `at` (from 0) of `of`, named `label`. */
 export interface HomeStep { at: number; of: number; label: string }
+/** How a thread ended, in the words of its source: a card's state end (`success`, `failure`), a conversation's assignment (ADR 0092: `done`, `dropped`). */
+export type ThreadOutcome = "success" | "failure" | "done" | "dropped";
 /** A thread as a row: `key` (the assignment's, or `card:<n>`), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet.
  * A card's thread (T5) has its number in `card` (0 for a conversation), its `step` (null when its state is no stage: the one it was abandoned in) and, closed, its `outcome` (the state's end). */
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: "" | "success" | "failure"; said?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
 /** A gesture on a thread, as its row says it to the Home (T6): the menu's, a reply sent or a question answered, the composer cancelled, and the menu opened (what it needs is read then). */
 export type ThreadAct =
   | { act: "relaunch" | "pull" | "decide" | "cancel" | "opened"; thread: HomeThread }
@@ -191,6 +193,8 @@ export type ThreadAct =
   | { act: "send"; thread: HomeThread; text: string }
   | { act: "answer"; card: number; reply: AskReply };
 /** Whether a thread can be replied to in place: a conversation by its door (an instance's subject is spoken to through its session, which must exist), a card by the questions that wait on it. */
+/** Whether a thread can be closed by the Director: a conversation that is not closed yet (a card is closed by its board). */
+export const homeCanClose = (th: HomeThread): boolean => !th.card && th.state !== "closed";
 export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
 /** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
 export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: string; name: string; about: string }
@@ -211,7 +215,7 @@ export function homeThreads(conversations: readonly Conversation[], now: number)
       key: a.key, type: TYPE_OF[c.kind], state: a.hand.who, agent: a.role_name, title: a.current?.title || a.title || a.label || a.name,
       place: c.kind === "about" ? c.about_name || c.about : c.board_name || c.board, since: a.hand.since,
       minutes: Math.max(0, Math.floor((now - (Date.parse(a.hand.since) || now)) / 60_000)), session: a.current?.id ?? "",
-      said: a.hand.said, door: { kind: c.kind, agent: a.role, board: c.board, name: a.name, about: c.about },
+      outcome: a.hand.who === "closed" && (a.outcome === "done" || a.outcome === "dropped") ? a.outcome : "", said: a.hand.said, door: { kind: c.kind, agent: a.role, board: c.board, name: a.name, about: c.about },
     });
   }
   return threads;
@@ -306,7 +310,9 @@ export type HomeSource = "conversations" | "learnings" | "requests";
 export const THREAD_NOTICE_WORDS: Record<HomeSource, MessageKey> = {
   conversations: tk("shell.home.threads.notice.conversations"), learnings: tk("shell.home.threads.notice.learnings"), requests: tk("shell.home.threads.notice.requests"),
 };
-export const THREAD_OUTCOME_WORDS: Record<"success" | "failure", MessageKey> = { success: tk("shell.home.threads.outcome.success"), failure: tk("shell.home.threads.outcome.failure") };
+export const THREAD_OUTCOME_WORDS: Record<ThreadOutcome, MessageKey> = {
+  success: tk("shell.home.threads.outcome.success"), failure: tk("shell.home.threads.outcome.failure"), done: tk("shell.home.threads.outcome.done"), dropped: tk("shell.home.threads.outcome.dropped"),
+};
 
 /** The boards whose cards are threads: the instance's own (learnings) and the post boards (requests), as the list of boards says (`is_self`, `model`); a board that does not read has no state and gives none. */
 /** The boards the instance made, the posts' aside: a new instance has none, though the core gave its Instance Steward a board of requests (ADR 0051). */

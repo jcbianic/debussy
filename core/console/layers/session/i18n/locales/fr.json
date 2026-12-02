@@ -339,7 +339,7 @@
     },
     "thread": {
       "page": "Session",
-      "close": "Fermer",
+      "hide": "Fermer le panneau",
       "failed": "La conversation n'a pas pu être lue.",
       "reading": "La conversation se lit…"
     }

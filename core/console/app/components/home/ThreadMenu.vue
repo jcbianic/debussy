@@ -11,7 +11,7 @@ const shown = ref(false);
 const toggle = () => { shown.value = !shown.value; if (shown.value) emit("opened"); };
 const choose = (done: () => void) => { shown.value = false; done(); };
 const page = computed(() => !!(props.thread.session || props.thread.card));
-const closable = computed(() => !props.thread.card && props.thread.state !== "closed");
+const closable = computed(() => homeCanClose(props.thread));
 </script>
 
 <template>
@@ -26,8 +26,8 @@ const closable = computed(() => !props.thread.card && props.thread.state !== "cl
       <template v-if="closable">
         <hr>
         <div class="menu__label">{{ t('shell.home.threads.menu.close') }}</div>
-        <button type="button" role="menuitem" data-act="close-done" @click="choose(() => emit('close', 'done'))"><UIcon name="i-lucide-check" class="icon-s" />{{ t('shell.home.threads.menu.done') }}</button>
-        <button type="button" role="menuitem" data-act="close-dropped" @click="choose(() => emit('close', 'dropped'))"><UIcon name="i-lucide-x" class="icon-s" />{{ t('shell.home.threads.menu.dropped') }}</button>
+        <button type="button" role="menuitem" data-act="close-done" @click="choose(() => emit('close', 'done'))"><UIcon name="i-lucide-check" class="icon-s" />{{ t('shell.home.threads.closing.done') }}</button>
+        <button type="button" role="menuitem" data-act="close-dropped" @click="choose(() => emit('close', 'dropped'))"><UIcon name="i-lucide-x" class="icon-s" />{{ t('shell.home.threads.closing.dropped') }}</button>
       </template>
     </div>
   </span>

@@ -506,7 +506,9 @@
         "step": "Stage {at} of {of}: {label}",
         "outcome": {
           "success": "succeeded",
-          "failure": "abandoned"
+          "failure": "abandoned",
+          "done": "done",
+          "dropped": "dropped"
         },
         "menu": {
           "label": "Actions on “{title}”",
@@ -517,14 +519,22 @@
           "relaunch": "Relaunch",
           "pull": "Open the PR",
           "decide": "Rule on it",
-          "close": "Close",
-          "done": "Done",
-          "dropped": "Dropped"
+          "close": "Close"
         },
         "reply": {
           "placeholder": "Your reply to {agent}…",
           "send": "Send",
           "cancel": "Cancel"
+        },
+        "closing": {
+          "done": "Mark done",
+          "dropped": "Drop",
+          "refused": "Close refused",
+          "label": "Close:",
+          "group": "Close the conversation",
+          "doneTitle": "Close the conversation as done",
+          "droppedTitle": "Close the conversation as dropped",
+          "said": "Conversation closed: {outcome}"
         }
       }
     },

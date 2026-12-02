@@ -94,6 +94,7 @@ const homeReads: HomeReads = {
 };
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
+const closePanel = async (outcome: "done" | "dropped") => { if (panelled.value && (await home.close(panelled.value, outcome))) thread.close(); };   // the panel hides only once the conversation is closed: a refusal leaves it open, with its toast
 const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
@@ -172,6 +173,9 @@ await settledReads();   // what the header and the sidebar draw is read before t
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
     <SessionThread v-model:open="thread.open.value" :title="thread.title.value" :session="thread.session.value" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+      <template v-if="panelled && home.canClose(panelled)" #actions>
+        <HomeThreadClose :busy="home.answering.value" @close="closePanel" />
+      </template>
       <template v-if="panelled && home.canReply(panelled) && panelled.door" #footer>
         <BaseComposer v-model="panelText" surface="reply" :busy="home.answering.value" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: panelled.agent })" data-test="panel-reply" @submit="tellPanel" />
       </template>

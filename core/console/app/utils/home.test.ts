@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeCanClose, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -201,6 +201,12 @@ test("a thread's type is read from its kind, its state from the hand and its age
   assert.equal(talk!.session, "s-a");
 });
 
+test("a closed conversation's thread carries its outcome, done or dropped; an open one, or an unknown word, carries none", () => {
+  const ended = (key: string, who: string, outcome: string) => { const c = conv(key, "talk", who, 5) as { assignment: Record<string, unknown> }; c.assignment.outcome = outcome; return c as never; };
+  const [done, dropped, open, odd] = homeThreads([ended("a", "closed", "done"), ended("b", "closed", "dropped"), ended("c", "idle", "done"), ended("d", "closed", "weird")], TNOW);
+  assert.deepEqual([done, dropped, open, odd].map((t) => t!.outcome), ["done", "dropped", "", ""]);
+});
+
 test("the threads are ordered: yours, failed, working, in line, at rest, closed; the oldest first, and the latest closed first", () => {
   const view = homeThreadView(homeThreads([
     conv("closed-old", "talk", "closed", 600), conv("closed-new", "talk", "closed", 60), conv("idle", "talk", "idle", 5), conv("queued", "talk", "queued", 5),
@@ -335,4 +341,12 @@ test("the thread a request just made is found by its session or its card, never 
   assert.equal(homeIsFresh(th({ session: "" }), { session: "", card: 0 }), false, "an empty session is no match");
   assert.equal(homeIsFresh(th({ session: "s1" }), { session: "s9", card: 0 }), false);
   assert.equal(homeIsFresh(th({ session: "s9" }), null), false);
+});
+
+test("a conversation can be closed unless it is already closed; a card never", () => {
+  const th = (o: Record<string, unknown>) => ({ key: "k", type: "conversation", state: "agent", ...o }) as never;
+  assert.equal(homeCanClose(th({})), true);
+  assert.equal(homeCanClose(th({ state: "failed" })), true);
+  assert.equal(homeCanClose(th({ state: "closed" })), false);
+  assert.equal(homeCanClose(th({ type: "learning", card: 7 })), false);
 });

@@ -7112,7 +7112,40 @@ test("the menu of a thread closes a conversation as done: it leaves « Tout » f
   await row.locator("[data-test=thread-menu]").click();
   await page.locator("[role=menuitem][data-act=close-done]").click();
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
-  assert.match(await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).locator("[data-test=thread-open] .sr-only").innerText(), /Clos/);
+  const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." });
+  assert.match(await closed.locator("[data-test=thread-open] .sr-only").innerText(), /Clos, fait/, "its row says how it ended");
+  assert.equal(await closed.getAttribute("data-outcome"), "done");
+});
+
+test("the panel of a conversation closes it as done: the panel hides, the row says « Clos, fait », the assignment reads `done`, and reopened it offers no closing", EACH, async () => {
+  const id = agentNamed("Fil clos du panneau");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Un fil clos depuis le panneau." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const open = page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil clos depuis le panneau." });
+  await open.waitFor({ timeout: 30000 });   // the run ended: a conversation that works is refused its closing (WORKING)
+  await open.locator("[data-test=thread-open]").click();
+  const acts = page.locator("[data-test=thread-actions]");
+  await acts.waitFor();
+  assert.match(await acts.innerText(), /Clore/);
+  assert.match(await acts.locator("[data-act=close-done]").innerText(), /Terminer/);
+  assert.match(await acts.locator("[data-act=close-dropped]").innerText(), /Abandonner/);
+  await acts.locator("[data-act=close-done]").click();
+  await page.locator("[data-test=thread-title]").waitFor({ state: "detached" });   // the panel hides
+  const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil clos depuis le panneau." });
+  await closed.waitFor({ timeout: 30000 });
+  assert.equal(await closed.getAttribute("data-outcome"), "done");
+  assert.match(await closed.locator("[data-test=thread-open] .sr-only").innerText(), /Clos, fait/);
+  await page.locator("[data-slot=title]", { hasText: "Conversation close : fait" }).waitFor();
+  const read = await (await gateway("/instance/conversations")).json();
+  const mine = read.conversations.find((c) => c.assignment.role === id && c.assignment.outcome === "done");
+  assert.ok(mine, "the assignment reads `done`");
+  await closed.locator("[data-test=thread-open]").click();
+  await page.locator("[data-test=thread-hide]").waitFor();
+  assert.equal(await page.locator("[data-test=thread-actions]").count(), 0, "a closed conversation offers no closing");
+  assert.equal(await page.locator("[data-test=thread-hide]").getAttribute("aria-label"), "Fermer le panneau");
 });
 
 test("`agent learn` makes a thread « apprentissage » on the Home, at its stage, with no emitted id and a page to lead to", EACH, async () => {

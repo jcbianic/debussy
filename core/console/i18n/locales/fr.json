@@ -506,7 +506,9 @@
         "step": "Étape {at} sur {of} : {label}",
         "outcome": {
           "success": "abouti",
-          "failure": "abandonné"
+          "failure": "abandonné",
+          "done": "fait",
+          "dropped": "abandonné"
         },
         "menu": {
           "label": "Gestes sur « {title} »",
@@ -517,14 +519,22 @@
           "relaunch": "Relancer",
           "pull": "Ouvrir la PR",
           "decide": "Trancher",
-          "close": "Clore",
-          "done": "Fait",
-          "dropped": "Abandonné"
+          "close": "Clore"
         },
         "reply": {
           "placeholder": "Ta réponse à {agent}…",
           "send": "Envoyer",
           "cancel": "Annuler"
+        },
+        "closing": {
+          "done": "Terminer",
+          "dropped": "Abandonner",
+          "refused": "Clôture refusée",
+          "label": "Clore :",
+          "group": "Clore la conversation",
+          "doneTitle": "Clore la conversation : faite",
+          "droppedTitle": "Clore la conversation : abandonnée",
+          "said": "Conversation close : {outcome}"
         }
       }
     },
