@@ -1896,10 +1896,10 @@ test("the board's steward, born with the board, is told in its panel opened from
   await page.locator("[data-test=board-editor]").waitFor();
   await page.locator("[data-test=page-rail] [data-test=board-rail-steward] .fold__head").click();   // its fold in the rail, folded (card 277)
   await page.locator("[data-test=board-conversation]").first().click();   // the conversation that wrote its file, its one (shown by its label, card 87b)
-  const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
+  const panel = page.locator("[data-test=board-talk-docked]");   // above 1100 px, a column beside the drawing, no panel over it (card 277)
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
-  await page.keyboard.press("Escape");
+  await panel.locator("[data-test=talk-head-close]").click();
   await panel.waitFor({ state: "detached" });
   await page.locator("[data-test=board-steward] a").waitFor();
   await page.locator("[data-test=board-steward] a").click();
@@ -5508,7 +5508,7 @@ test("« Converser » on an agent's badge of the Agents page opens its conversat
   await panel.locator("[data-test=talk]").first().waitFor();
   await page.getByRole("dialog", { name: "Conversation avec AIR" }).waitFor();   // the dialog's hidden title, once the agent is read
   assert.match(page.url(), /\/agents$/);   // on the spot: no navigation
-  assert.equal(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), "/agents/air");   // the name leads to the agent's page
+  await panel.locator("a[data-test=talk-head-agent][href='/agents/air']").waitFor();   // the name leads to the agent's page, once its persona is read (after the title)
   await panel.locator("[data-test=talk]").fill("Bonjour depuis le tableau");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis le tableau").first().waitFor({ timeout: 20000 });
