@@ -492,6 +492,7 @@ test("the old address of the agents, /organisation, is permanent: its query and 
   await hydrated();
   await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));   // the browser's own navigation: the route sends on
   await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
+  await expected(404, "/api/agents/card-handler");   // no agent has that id yet: its page reads it and is told so, which may land after the address
 });
 
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
@@ -5291,8 +5292,10 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   try {
     await page.evaluate(() => scrollTo(0, 400));
     await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
-    // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it.
-    await page.locator(".page-title").click();
+    // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it. A click of the mouse at its place: a
+    // locator's click first scrolls what it judges clipped into view, which took the page back to the top and the header out of compact.
+    const title = await page.locator(".page-title").boundingBox();
+    await page.mouse.click(title.x + Math.min(8, title.width / 2), title.y + title.height / 2);
     const before = await page.evaluate(() => scrollY);
     await page.keyboard.press("Tab");
     const reached = await page.evaluate(() => document.activeElement?.matches("[data-test=product]") ?? false);
