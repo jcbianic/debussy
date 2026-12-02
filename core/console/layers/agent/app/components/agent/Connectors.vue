@@ -6,7 +6,7 @@
 // agent with no key gets the column « En strict » (what the passage would keep or lose).
 import { connectorMode, connectorTally, keyMode, type AgentConnectors, type ConnectorEntry, type ConnectorLine } from "../../utils/agentConnectors.ts";
 
-const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string }>();
+const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string; version?: number }>();
 defineEmits<{ attach: [servers: string[]]; detach: [server: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -18,7 +18,9 @@ const COLUMNS = computed<TableColumn[]>(() => [
   ...(mode.value === "account" && props.connectors.strict ? [{ id: "strict", label: t("agent.connector.col.strict") }] : []),
   ...(mode.value === "strict" ? [{ id: "act", label: t("agent.connector.col.act") }] : []),
 ]);
-const rowAttrs = (l: ConnectorLine) => ({ "data-test": "agent-mcp", ...(l.state === "unread" ? { "data-dim": "" } : {}), ...(l.state === "undeclared" ? { class: "mcp-leak" } : {}) });
+const rows = computed(() => [...props.connectors.lines, ...props.connectors.detached]);   // a detached server stays until the next run
+const pending = computed(() => rows.value.some((l) => l.pending));
+const rowAttrs = (l: ConnectorLine) => ({ "data-test": "agent-mcp", ...(l.pending === "gone" ? { "data-gone": "" } : {}), ...(l.state === "unread" ? { "data-dim": "" } : {}), ...(l.state === "undeclared" ? { class: "mcp-leak" } : {}) });
 const tally = computed(() => connectorTally(props.connectors, tongue.value));
 const none = computed(() => props.connectors.declared != null && !props.connectors.declared.length);
 const unread = computed(() => props.connectors.unread);
@@ -31,6 +33,7 @@ const modePill = computed(() => connectorMode(mode.value, tongue.value));
       <span class="pill" data-outline :data-mode="mode" data-test="agent-mcp-mode"><UIcon :name="modePill.icon" class="icon-s" aria-hidden="true" />{{ modePill.label }}</span>
       <AgentConnectorAttach :candidates="candidates ?? []" :busy="busy" @attach="$emit('attach', $event)" />
     </div>
+    <p v-if="version && pending" class="mcp-version agent-title" data-test="agent-mcp-version">{{ t("agent.connector.version", { n: version }) }}</p>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="agent-mcp-failure">{{ failure }}</BaseNotice>
     <template v-if="none">
       <BaseNotice tone="info" icon="i-lucide-info">{{ t("agent.connector.none") }}</BaseNotice>
@@ -51,7 +54,7 @@ const modePill = computed(() => connectorMode(mode.value, tongue.value));
           {{ connectors.declared == null ? t("agent.connector.seenInRuns") : t("agent.connector.declared") }} <BasePill>{{ connectors.lines.length }}</BasePill>
           <span v-if="connectors.declared == null && connectors.idle" class="agent-costs__note" data-test="agent-mcp-hidden">{{ t("agent.connector.idle", { n: connectors.idle }) }}</span>
         </h3>
-        <AgentConnectorsTable v-if="connectors.lines.length" :rows="connectors.lines" :columns="COLUMNS" :row-attrs="rowAttrs" :now="now" :plan="connectors.strict ?? null" :busy="busy" @detach="$emit('detach', $event)" />
+        <AgentConnectorsTable v-if="rows.length" :rows="rows" :columns="COLUMNS" :row-attrs="rowAttrs" :now="now" :plan="connectors.strict ?? null" :busy="busy" @detach="$emit('detach', $event)" />
         <BaseEmpty v-else>{{ t("agent.connector.noneSeen") }}</BaseEmpty>
       </section>
       <section v-if="connectors.leaks.length" class="mcp-section" data-test="agent-mcp-leaks">

@@ -5,8 +5,8 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR = tongueOf("fr");
 
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
-  ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorLine;
-const base = { declared: ["a"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null } as AgentConnectors;
+  ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more }) as ConnectorLine;
+const base = { declared: ["a"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [] } as AgentConnectors;
 
 test("every state has an icon and a word, never a colour alone", () => {
   for (const s of ["failed", "undefined", "unknown", "connected", "undeclared", "unread"]) {

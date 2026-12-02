@@ -8,16 +8,16 @@ import Region from "./ConnectorsRegion.vue";
 
 startEach(import.meta.url);
 
-const line = (server: string, state = "connected", more: Record<string, unknown> = {}) => ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more });
+const line = (server: string, state = "connected", more: Record<string, unknown> = {}) => ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more });
 const entry = (server: string) => ({ server, state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" });
-const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [line("github")], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null };
+const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [line("github")], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [] };
 const NO_KEY = {
   ...KEY, declared: null, seen: 3, idle: 1, suggested: ["github", "notion"], lines: [line("github", "connected", { ok: 5 }), line("notion", "connected", { ok: 2 })],
   strict: { account: 3, never_called: 1, keeps: [{ server: "github", ok: 5, ko: 0, called: true, absent: [] }, { server: "linear", ok: 0, ko: 0, called: false, absent: [] }], loses: [{ server: "notion", ok: 2, ko: 0, to_define: true }] },
 };
 const props = { agent: "r", now: Date.parse("2026-11-26T10:14:00Z") };
 const serve = (connectors: unknown) => {
-  gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, connectors }));
+  gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, versions: [{ number: 14, declared: true }], connectors }));
   gateway.on("GET /api/connectors", () => ({ entries: [entry("github"), entry("linear")], seen: [], to_fix: 0, unreadable: "" }));
   gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));
 };
@@ -84,4 +84,11 @@ test("a refusal (422) is a notice, and the table does not change", async () => {
   assert.match(find("[data-test=agent-mcp-failure]")!.textContent!, /serveur non défini/);
   assert.deepEqual(findAll("[data-test=agent-mcp-lines] [data-test=agent-mcp]").map((r) => r.querySelector(".mcp-name")!.textContent), ["github"]);
   assert.equal(nuxt.toasts.length, 0);
+});
+
+test("the version a mission born now is of is read from the agent's page, and said once something waits for the next mission", async () => {
+  serve({ ...KEY, lines: [line("github", "connected", { pending: "next" })] });
+  const { find } = await mount(Region, props);
+  await settle();
+  assert.match(find("[data-test=agent-mcp-version]")!.textContent!, /v14 · effective à la prochaine mission/);
 });

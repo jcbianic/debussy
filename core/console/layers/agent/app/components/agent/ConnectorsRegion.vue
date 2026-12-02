@@ -9,7 +9,7 @@ const picked = computed({ get: () => view.strict.value?.picked ?? [], set: (v) =
 
 <template>
   <div data-test="connectors-region">
-    <AgentConnectors v-if="view.connectors.value" :connectors="view.connectors.value" :now="now" :candidates="view.candidates.value" :busy="view.busy.value" :failure="view.failure.value"
+    <AgentConnectors v-if="view.connectors.value" :connectors="view.connectors.value" :now="now" :candidates="view.candidates.value" :busy="view.busy.value" :failure="view.failure.value" :version="view.version.value"
                      @attach="view.attach" @detach="(server) => view.detach([server])" />
     <AgentStrictDialog v-if="view.strict.value && view.connectors.value?.strict" v-model:open="asking" v-model:picked="picked" :agent="view.name.value" :plan="view.connectors.value.strict" :asked="view.strict.value.asked"
                        :busy="view.busy.value" :failure="view.failure.value" @confirm="view.confirmStrict" />
