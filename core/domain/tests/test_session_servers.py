@@ -245,7 +245,9 @@ def test_a_ledger_of_before_the_detail_migrates_and_keeps_its_servers(tmp_path):
     old.db.execute(
         "INSERT INTO sessions(id, name, started_at, owner_kind, requester_kind, status) VALUES ('s', 'n', '2026-01-01T00:00:00Z', 'ticket', 'director', 'done')"
     )
-    old.db.execute("INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('r', 's', 1, 'done', '2026-01-01T00:00:00Z', 'director')")
+    old.db.execute(
+        "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('r', 's', 1, 'done', '2026-01-01T00:00:00Z', 'director')"
+    )
     old.db.execute("INSERT INTO run_servers VALUES ('r', 'github', 'connected', 3, 1, NULL)")
     old.db.commit()
     old.db.close()

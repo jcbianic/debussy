@@ -115,12 +115,15 @@ from debussy.agent.views import (
     Birth,
     Commit,
     ConnectorCatalogue,
+    ConnectorDay,
     ConnectorEntry,
     ConnectorPage,
     ConnectorSeen,
     ConnectorTally,
+    ConnectorTool,
     ConnectorTrouble,
     ConnectorTroubles,
+    ConnectorUsage,
     ConnectorUse,
     ConnectorVariable,
     CostDay,
@@ -166,6 +169,7 @@ from debussy.session import (
     Kit,
     LaunchTerms,
     McpServer,
+    ServerUsage,
     Sessions,
     SessionState,
     SessionView,
@@ -1253,7 +1257,26 @@ class Assignments:
             entry = ConnectorEntry(server=name, state="unknown", defined=False)
         server = defined.get(name)
         return ConnectorPage(
-            entry=entry, command=server.command if server else "", args=list(server.args) if server else [], unreadable=unreadable
+            entry=entry,
+            command=server.command if server else "",
+            args=list(server.args) if server else [],
+            unreadable=unreadable,
+            usage=self._connector_usage(name),
+        )
+
+    def _connector_usage(self, name: str) -> ConnectorUsage:
+        """What the runs of the last 30 days called of the server `name`, Session's `server_usage` with the roles that called each tool as links."""
+        got: ServerUsage = self._sessions.server_usage(name)
+        names = self.agent_names({r for t in got.tools for r in t.roles})
+        return ConnectorUsage(
+            days=[ConnectorDay(day=x.day, ok=x.ok, ko=x.ko) for x in got.days],
+            tools=[
+                ConnectorTool(tool=t.tool, ok=t.ok, ko=t.ko, agents=[AgentLink(id=r, name=names.get(r, r)) for r in t.roles], last=t.last)
+                for t in got.tools
+            ],
+            since=got.since,
+            before_ok=got.before.ok,
+            before_ko=got.before.ko,
         )
 
     def _catalogue_view(self, found: d.Catalogue, defined: Mapping[str, McpServer]) -> ConnectorCatalogue:

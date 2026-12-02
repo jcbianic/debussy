@@ -51,7 +51,6 @@ import json
 import os
 import secrets
 import time
-from datetime import date, timedelta
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -541,14 +540,14 @@ class Sessions:
         """What the ended runs of the last `days` days (today included) called of the MCP server `server` (ADR 0098, D11): its calls day
         by day, the zeros too; its tools, from the runs that kept the detail, with the roles that called them and the start of the last
         run; where the detail starts (`since`); and what the runs of before it called, with no detail. A read of the ledger alone."""
-        today = date.fromisoformat(self._clock()[:10])
-        first = (today - timedelta(days=days - 1)).isoformat()
+        now = self._clock()
+        stamps = [shifted(now, -(days - 1 - i) * 86400)[:10] for i in range(days)]
+        first = stamps[0]
         with self._lock:
             by_day = {d: (o, k) for d, o, k in self._store.server_days(server, first)}
             rows = self._store.server_tools(server, first)
             since = self._store.tools_since()
             before = self._store.server_before(server, first)
-        stamps = [(today - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
         series = [ServerDay(day=x, ok=by_day.get(x, (0, 0))[0], ko=by_day.get(x, (0, 0))[1]) for x in stamps]
         tools: dict[str, ServerTool] = {}
         for tool, role, ok, ko, last in rows:
