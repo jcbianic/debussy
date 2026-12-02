@@ -4257,6 +4257,23 @@ test("opened alone, the address of an artifact runs no script in the console's o
   blocked(before);
 });
 
+test("the source of a .py artifact is drawn in colour, and the browser hydrates onto what the server drew", EACH, async () => {
+  const id = await prototypeCard("Une source Python à lire");
+  const source = join(tmp, "x.py");
+  writeFileSync(source, "def f(x):\n    return x  # tel quel\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", source).status, 0);
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
+  await hydrated();
+  const keyword = page.locator("[data-view=source] [data-tok=keyword]");
+  await keyword.first().waitFor();
+  assert.match(await keyword.first().innerText(), /^def$/);
+  await page.reload();   // the server draws the same tokens as the browser: no hydration mismatch
+  await hydrated();
+  await keyword.first().waitFor();
+  assert.deepEqual(errors.splice(before).filter((m) => /hydrat|mismatch/i.test(m)), []);
+});
+
 // An SVG that tries what a hostile one would: its handler, its script, and a request out. Drawn as an image, none of it runs or leaves.
 const PIEGE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" onload="fetch('/api/svg-a-couru')">
   <script>fetch('/api/svg-a-couru')</script>
