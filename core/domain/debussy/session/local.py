@@ -32,6 +32,12 @@ from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session.places import Roots
 from debussy.session.runner import Launch, LaunchError, Ref, at
+from debussy.session.stream import Step, Summary
+from debussy.session.trace import RunTrace
+
+type StreamReader = Callable[[Path], tuple[Summary, tuple[Step, ...], RunTrace]]
+"""What a harness's adapter says of a run's stream file: its summary, its steps and its trace. The adapter reads its own run's file
+with it, and the Hub reads the file a runner pushed with the same one (`remote.Remote`): one parse, here and there."""
 
 SKIPPED = {"node_modules"}  # and every hidden folder
 

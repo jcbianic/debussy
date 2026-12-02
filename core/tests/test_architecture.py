@@ -102,7 +102,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "local", "_supervise", "fake"},
+    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "remote", "local", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents", "personas", "connectors"},
     "board": {"service", "store", "files"},
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
@@ -436,7 +436,6 @@ FOR_TESTS["runners"] = {
     "PROTOCOL",
     "Joined",
     "RunnerView",
-    "Order",
     "Report",
     "Taken",
 }  # the Hub's id, the protocol number and what the register says, which T4.2a's tests read; Session reads them from T4.2a's second ticket
@@ -445,13 +444,9 @@ FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to p
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS: dict[str, set[str]] = {
     "runners": {
-        "absent",
-        "order",
-        "orders_of",
         "push",
-        "stream",
         "taken_with",
-    },  # the orders (card 300, 300-1.2): Session writes and reads them from 300-1.3
+    },  # the orders (card 300, 300-1.2): Session writes and reads them from 300-1.3; `push` and `taken_with` are the runner's and the bearer's, from 300-1.4 and 300-1.5
 }  # `deposit` is the CLI's verb since it deposits a set
 
 
@@ -928,6 +923,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "vibe",
         "vibe_stream",
         "harnesses",
+        "remote",  # `Remote`, the adapter that writes orders, tested alone with the runner played by hand (card 300, 300-1.3)
         "barriers",
         "model",
         "store",

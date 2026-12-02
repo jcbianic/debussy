@@ -43,7 +43,7 @@ another brick, an extension):
 Behind it, the brick's own files: model.py and barriers.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
 into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure) and
-harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness) with local.py (what a run on this machine is whatever its harness: its supervised process, its files, its skill set) and _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
+harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness, and a run of a session at a runner to `Remote`) and remote.py (`Remote`: what writes the orders a runner takes, ADR 0106) with local.py (what a run on this machine is whatever its harness: its supervised process, its files, its skill set) and _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure), places.py (the keys of a place: a run's folder crosses the seam as `runtime:work/224`, never an absolute path, pure).
 Refusals are `kernel.errors.DomainError`s.
@@ -66,11 +66,13 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.runners import Runners
-from debussy.session.claude import ClaudeLocal
+from debussy.session.claude import TRAITS as CLAUDE
+from debussy.session.claude import ClaudeLocal, read_stream
 from debussy.session.fake import FakeAgent
 from debussy.session.harnesses import Harnesses
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
+from debussy.session.remote import Remote
 from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
 from debussy.session.store import (
     SCHEMA_V1,
@@ -162,7 +164,8 @@ def wire(
     vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir, roots=roots)
     return Sessions(
         ledger,
-        Harnesses([claude, vibe]),  # the first is the harness of a session that names none
+        # the first is the harness of a session that names none; a session at a runner goes to `Remote`, which reads a stream as Claude Code's
+        Harnesses([claude, vibe], remote=Remote(runners, {CLAUDE.harness: read_stream}) if runners is not None else None),
         media=settings.runtime / "media" / "sessions",
         roots=roots,
         model=env.get("DEBUSSY_MODEL", "sonnet"),

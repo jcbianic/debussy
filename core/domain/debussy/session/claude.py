@@ -84,7 +84,7 @@ class ClaudeLocal:
     def send(self, session: str, launch: Launch) -> Ref:
         return self._run(launch, ["--resume", session])
 
-    def ready(self, harness: str) -> str:
+    def ready(self, harness: str, runner: str = "") -> str:
         """Always ready: `debussy start` checks Claude Code in its preflight."""
         return ""
 

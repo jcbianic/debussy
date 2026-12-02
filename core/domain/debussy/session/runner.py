@@ -8,7 +8,7 @@ The port is `AgentRunner`, four verbs and one question; one adapter per harness,
   observe(ref, n)    where the run stands: alive, exit code, what it cost and said so far, its last `n` steps, and once it has
                      ended, the transcript of its session (the one `ref` carries, when the ledger knows it already)
   kill(ref)          SIGTERM the run's process group
-  ready(harness)     why the harness cannot launch, in one line for the Director, or "" when it can: the rule a launch is refused
+  ready(harness, runner)  why the harness cannot launch (at `runner`, `''` this machine: a local adapter ignores it), in one line for the Director, or "" when it can: the rule a launch is refused
                      by (`LaunchError(why)` says the same words), so the guard and the reason shown are one
   traits()           the harnesses it runs, each with what it is (`Traits`), the one a session that names none runs on first
 
@@ -106,6 +106,8 @@ class Events:
     transcript: PlaceKey | None = None
     trace: RunTrace = field(default_factory=RunTrace)
     native: str = ""  # the id the harness gave the session, as soon as the run says it ("": not yet, or a harness that takes ours)
+    waiting: bool = False  # a run at a runner whose order is not taken yet (ADR 0106): it is `starting`, and nothing says more
+    withdrawn: str = ""  # why a run at a runner will not run (its order cancelled, or refused): it fails as a launch that failed
 
 
 class LaunchError(Exception):
@@ -129,5 +131,5 @@ class AgentRunner(Protocol):
     def send(self, session: str, launch: Launch) -> Ref: ...
     def observe(self, ref: Ref, steps: int = 0) -> Events: ...
     def kill(self, ref: Ref) -> None: ...
-    def ready(self, harness: str) -> str: ...
+    def ready(self, harness: str, runner: str = "") -> str: ...
     def traits(self) -> Sequence[Traits]: ...

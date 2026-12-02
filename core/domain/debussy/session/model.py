@@ -700,6 +700,11 @@ def ended_note(name: str, run: Run) -> str:
 LAUNCH_S = 30  # how long a run may wait for its process before the pass calls it lost: a launch takes a moment, not this
 
 
+def reached(pid: int | None, taken: bool) -> bool:
+    """Whether a run reached its harness: a local one has a pid; one at a runner, its order was taken."""
+    return pid is not None or taken
+
+
 def launching(r: Run, at: str) -> bool:
     """Whether the run is still being launched at `at`: written `starting` with no pid yet, its launcher (a thread of this process or
     another process) about to write its pid or its failure. The pass leaves it to its launcher, `LAUNCH_S` at most: no process to

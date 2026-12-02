@@ -626,7 +626,7 @@ class Sessions:
             families=[FamilyCostView(family=f.model, cost_usd=f.cost_usd, estimated=f.estimated) for f in families],
         )
 
-    def harnesses(self) -> Sequence[HarnessView]:
+    def harnesses(self, runner: str = "") -> Sequence[HarnessView]:
         """The harnesses a session may run on, as the runner says them (`Traits`), the default first: each with the model its sessions get
         when none is named (the instance's, where the harness takes Debussy's models), and why it cannot launch, if it cannot."""
         return [
@@ -637,7 +637,7 @@ class Sessions:
                 models=t.models,
                 model=self._model if t.models else "",
                 unheld=list(t.unheld),
-                why=self._runner.ready(t.harness),
+                why=self._runner.ready(t.harness, runner),
             )
             for i, t in enumerate(self._runner.traits())
         ]
@@ -986,7 +986,9 @@ class Sessions:
         cwd = self._keyed(s.cwd)
         if cwd != s.cwd:  # a row of before the keys: its key is written at its first launch, so that it stays no longer mixed
             self._store.save_session(replace(s, cwd=cwd))
-        launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
+        launched = any(
+            d.reached(r.pid, self._taken(r.id)) for r in runs
+        )  # a run that failed to launch never reached its harness: this is a birth
         own_id = self._traits(s.harness).own_id
         resume = d.resumes(own_id, s.native, launched)
         given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
@@ -1025,6 +1027,10 @@ class Sessions:
             resume_as=s.native or s.id if own_id else s.id,
         )
 
+    def _taken(self, run: str) -> bool:
+        """Whether the order of a run at a runner was taken (a run on this machine has none)."""
+        return self._runners is not None and any(o.taken_at for o in self._runners.orders_of(run))
+
     def _launch(self, x: _Launching) -> bool:
         """After the commit, with the lock released: start the run's process. A launch that fails ends the run and leaves its messages
         pending; its pid, or its failure, is written in a second transaction."""
@@ -1048,11 +1054,24 @@ class Sessions:
     def _settle(self, r: Run) -> int:
         """Where a live run stands, from its process (read with the lock released); returns 1 when it ended. A run still being
         launched is left to its launcher: its process is not registered yet, and would read as gone."""
-        if d.launching(r, self._clock()):
-            return 0
         with self._lock:
-            ref = self._ref(r, self._need(r.session))
+            held = self._need(r.session)
+            ref = self._ref(r, held)
+        if not held.runner and d.launching(r, self._clock()):  # at a runner there is no process to wait for: its order says
+            return 0
         ev = self._runner.observe(ref)
+        if ev.waiting:  # its order is not taken yet: it stays `starting`
+            return 0
+        if ev.withdrawn:  # the runner will not run it: as a launch that failed, the run fails and its messages wait again
+            with self._lock, self._store.transaction():
+                now_r = self._store.run(r.id)
+                if now_r is None or not now_r.live:
+                    return 0
+                self._store.save_run(replace(now_r, status="failed", ended_at=self._clock(), result=ev.withdrawn))
+                self._store.undeliver(r.id)
+                self._refresh(r.session)
+                self._act("launch", now_r.requested_by, r.session, r.id, outcome="failed", detail=ev.withdrawn)
+            return 1
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
             now_r = self._store.run(r.id)
