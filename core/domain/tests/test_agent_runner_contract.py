@@ -4,16 +4,20 @@ for the tests. Each case runs on both, so the fake cannot drift from the real th
 import stat
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
-from debussy.session import FakeAgent, RateWindowView
-from debussy.session.claude import ClaudeLocal
+from debussy.runners import HubInMemory, Runners, serve
+from debussy.schema import open_ledger
+from debussy.session import FakeAgent, RateWindowView, performer
+from debussy.session.claude import ClaudeLocal, read_stream
+from debussy.session.harnesses import Harnesses
 from debussy.session.places import PlaceKey
+from debussy.session.remote import Remote
 from debussy.session.runner import AgentRunner, Events, Launch, Ref
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
@@ -32,6 +36,7 @@ out({"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1
 out({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.2, "resetsAt": 1794236400, "status": "allowed"}}}})
 out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}})
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
+open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_TOKEN"])  # for a test that cannot know the token of a run at a runner
 while not os.path.exists(gate):
     time.sleep(0.02)
 out({"type": "result", "result": open(gate).read(), "total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "modelUsage": {"m": {"contextWindow": 200000}}})
@@ -105,7 +110,65 @@ class Local:
         raise AssertionError("the run did not end")
 
 
-@pytest.fixture(params=["fake", "local"])
+class AtRunner:
+    """The adapter `remote`: the same stand-in, run by a runner that takes its orders from the Hub after each verb (`turn`)."""
+
+    def __init__(self, tmp_path, stub: Path, gates: Path):
+        runtime = tmp_path / "runner"
+        self.gates = gates
+        runners = Runners(open_ledger(":memory:"), tmp_path / "runners")
+        self.id = runners.join("jc", "laptop").id
+        self.turn = serve(HubInMemory(runners, self.id, {}), {"run": performer(runtime, {"DEBUSSY_CLAUDE": str(stub)})}, runtime).turn
+        self.runner = _Turning(Harnesses([], remote=Remote(runners, {"claude": read_stream})), self.id, self.turn)
+
+    def started(self, ref: Ref) -> None:
+        Local.started(self, ref)  # type: ignore[arg-type]
+
+    def transcript(self, ref: Ref) -> str:
+        path = Local.transcript(self, ref)  # type: ignore[arg-type]
+        return (
+            "runtime:" + path.split("runner/", 1)[1]
+        )  # under the runner's own root, so the key crosses the protocol as a key, never as a path
+
+    def end(self, ref: Ref, result: str) -> None:
+        written = self.gates / f".{ref.run}"
+        written.write_text(result)
+        written.rename(self.gates / (self.gates / "token").read_text())  # the secret of the take, which the run said
+
+    def until_ended(self, ref: Ref) -> Events:
+        return Local.until_ended(self, ref)  # type: ignore[arg-type]
+
+
+class _Turning:
+    """The Hub's side of `remote`, each verb followed by a turn of the runner."""
+
+    def __init__(self, hub: Harnesses, runner: str, turn):
+        self._hub, self._runner, self._turn = hub, runner, turn
+        self._claude_dir: Path | None = None
+
+    def launch(self, launch: Launch) -> Ref:
+        ref = self._hub.launch(replace(launch, runner=self._runner, harness="claude"))
+        self._turn()
+        return ref
+
+    def send(self, session: str, launch: Launch) -> Ref:
+        ref = self._hub.send(session, replace(launch, runner=self._runner, harness="claude"))
+        self._turn()
+        return ref
+
+    def observe(self, ref: Ref, steps: int = 0) -> Events:
+        self._turn()
+        return self._hub.observe(ref, steps)
+
+    def kill(self, ref: Ref) -> None:
+        self._hub.kill(ref)
+        self._turn()
+
+    def ready(self, harness: str, runner: str = "") -> str:
+        return self._hub.ready(harness, self._runner)
+
+
+@pytest.fixture(params=["fake", "local", "remote"])
 def adapter(request, tmp_path, monkeypatch):
     if request.param == "fake":
         return Fake(FakeAgent())
@@ -115,6 +178,10 @@ def adapter(request, tmp_path, monkeypatch):
     gates = tmp_path / "gates"
     gates.mkdir()
     monkeypatch.setenv("GATES", str(gates))
+    if request.param == "remote":
+        at_runner = AtRunner(tmp_path, stub, gates)
+        at_runner.runner._claude_dir = Settings(home=None, runtime=tmp_path / "runner").claude_dir
+        return at_runner
     return Local(
         ClaudeLocal(
             tmp_path / "logs", work=Work.of(Settings(home=None, runtime=tmp_path / "data")), claude=str(stub), claude_dir=tmp_path / "cd"
@@ -156,7 +223,7 @@ def test_a_resumed_session_gets_a_run_of_its_own(adapter):
     adapter.end(first, "un")
     adapter.until_ended(first)
     again = adapter.runner.send("s-1", launch("r-2"))
-    assert again.run == "r-2" and again.pid != first.pid
+    assert again.run == "r-2" and (again.pid is None or again.pid != first.pid)  # the Hub knows no pid of a run at a runner
     adapter.started(again)
     adapter.end(again, "deux")
     assert adapter.until_ended(again).summary.result == "deux"

@@ -106,6 +106,10 @@ class ClaudeLocal:
     def kill(self, ref: Ref) -> None:
         self._runs.stop(ref)
 
+    def stream(self, run: str) -> Path:
+        """The file a run's stream is written to: what a runner pushes to its Hub."""
+        return self._runs.file(run, "jsonl")
+
     # --------------------------------------------------------------- internal
 
     def _run(self, launch: Launch, which: list[str]) -> Ref:

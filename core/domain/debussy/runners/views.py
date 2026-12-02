@@ -40,7 +40,7 @@ class Order(View):
 class Report(View):
     """How a runner says an order ended: its code, why, and what it knows of it (`native`, `transcript`: opaque here)."""
 
-    code: int
+    code: int | None  # `None`: the run is gone with no exit code (killed)
     why: str = ""
     native: str = ""
     transcript: str = ""
