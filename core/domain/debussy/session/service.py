@@ -422,6 +422,10 @@ class Sessions:
         that is over: a token dies with its run. The gateway is the only one that checks a token."""
         with self._lock:
             run = self._store.live_run_of(hashlib.sha256(token.encode()).hexdigest()) if token else None
+            if run is None and token and self._runners is not None:  # a run at a runner: the secret of its take, while its order stands
+                order = self._runners.taken_with(token)
+                found = self._store.run(order.ref) if order is not None and order.kind.startswith("run.") else None
+                run = found if found is not None and found.live else None
         return Bearer(run.session, run.id) if run else None
 
     def held(self, owner: str, role: str) -> SessionView | None:
@@ -992,12 +996,14 @@ class Sessions:
         own_id = self._traits(s.harness).own_id
         resume = d.resumes(own_id, s.native, launched)
         given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
-        token = secrets.token_urlsafe(32)  # the run's own, given to its work through the launch; the ledger keeps its hash
+        # the run's own, given to its work through the launch; the ledger keeps its hash. A run at a runner has none yet: its token is minted
+        # by the take of its order, and proved by `Runners.taken_with` (ADR 0106 D5)
+        token = "" if s.runner else secrets.token_urlsafe(32)
         run = replace(
             run,
             instructions=None if given is None else d.digest(given),
             resumed=resume,
-            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            token_hash=hashlib.sha256(token.encode()).hexdigest() if token else None,  # NULL: none yet
         )
         if kit is not None and given:
             self._store.keep_instructions(d.digest(given), kit.persona, kit.instructions)
@@ -1243,6 +1249,7 @@ class Sessions:
             period=period,
             spent=spent,
             pace=pace,
+            absent=self._runners.absent(runner, self._clock()) if runner and self._runners is not None else "",
         )
 
     def _keyed(self, cwd: str, known: bool = False, runner: str = "") -> PlaceKey:

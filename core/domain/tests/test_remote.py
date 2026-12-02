@@ -35,6 +35,7 @@ class Site:
             media=tmp_path / "media",
             roots={"runtime": tmp_path / "runtime"},
             runners=self.runners,
+            clock=clock,
         )
 
     def tell(self, name="alpha", text="bonjour", harness=""):
@@ -165,3 +166,74 @@ def test_a_session_at_a_runner_wired_without_remote_still_says_not_yet_reachable
         bare.launch(
             Launch(session="s", run="r", told=(), cwd=PlaceKey("runtime:work/1"), model="sonnet", harness="claude", runner=site.runner)
         )
+
+
+def test_a_message_to_a_session_at_a_silent_runner_waits_and_says_since_when(site):
+    site.later = DAY
+    site.tell()
+    detail = site.sessions.get("alpha")
+    assert detail.session.held == "ABSENT" and "silencieux depuis" in detail.session.held_why
+    assert [m.state for m in detail.messages] == ["pending"] and detail.runs == []
+    assert site.orders() == [] and site.agent.launches == []  # no order is written, nothing runs at the hub
+
+
+def test_a_message_waits_for_a_retired_runner_and_says_so(site):
+    site.tell()
+    site.runners.report(site.runner, site.taken().id, Report(code=0))
+    site.sessions.sweep()
+    site.runners.join("jc", "desktop")  # another folder of the Director: the former runner is retired
+    site.again()
+    detail = site.sessions.get("alpha")
+    assert detail.session.held == "ABSENT" and "retiré" in detail.session.held_why
+    assert [m.state for m in detail.messages][-1] == "pending" and len(detail.runs) == 1
+    assert site.orders() == []
+
+
+def test_a_runner_heard_again_opens_the_barrier_at_the_next_pass(site):
+    site.later = DAY
+    site.tell()
+    site.sessions.sweep()
+    assert site.sessions.get("alpha").session.held == "ABSENT" and site.sessions.get("alpha").runs == []
+    site.orders()  # the runner asks for its orders: it is heard
+    site.sessions.sweep()
+    detail = site.sessions.get("alpha")
+    assert detail.session.held == "" and [m.state for m in detail.messages] == ["delivered"]
+    (order,) = site.orders()
+    assert order.ref == detail.runs[0].id
+
+
+def _bearing(site, name="alpha"):
+    """The runner takes the order of the session's run: the secret of its take."""
+    (order,) = [o for o in site.orders() if o.ref == site.sessions.get(name).runs[-1].id]
+    return order, site.runners.take(site.runner, order.id).secret
+
+
+def test_a_run_at_a_runner_is_born_with_no_token_and_the_secret_of_its_take_proves_it(site):
+    site.tell()
+    run = site.sessions.get("alpha").runs[0]
+    assert site.sessions.bearer("") is None
+    order, secret = _bearing(site)
+    bearer = site.sessions.bearer(secret)
+    assert bearer is not None and (bearer.session, bearer.run) == (site.sessions.get("alpha").session.id, run.id)
+    site.runners.report(site.runner, order.id, Report(code=0))
+    site.sessions.sweep()
+    assert site.sessions.bearer(secret) is None  # it dies with its run
+
+
+def test_an_order_keeps_no_run_token_in_clear(site):
+    site.tell()
+    order, secret = _bearing(site)
+    assert all(secret not in o.model_dump_json() for o in site.runners.orders_of(order.ref))
+    assert secret not in json.dumps(site.sessions.get("alpha").runs[0].model_dump())  # nor does the run, which has no hash of it either
+
+
+def test_a_secret_of_a_take_proves_no_session_of_another_runner(site):
+    other = site.runners.join("ana", "desk").id
+    site.sessions.tell(Tell(name="beta", text="salut", start=Start(cwd="runtime:work/2", runner=other)), DIRECTOR)
+    site.tell()
+    _, secret = _bearing(site)
+    (theirs,) = site.runners.pending(other, 0)
+    own = site.runners.take(other, theirs.id).secret
+    assert site.sessions.bearer(secret).session == site.sessions.get("alpha").session.id
+    assert site.sessions.bearer(own).session == site.sessions.get("beta").session.id
+    assert site.sessions.bearer(secret).run != site.sessions.bearer(own).run

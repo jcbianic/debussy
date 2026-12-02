@@ -445,8 +445,7 @@ FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the 
 VERBS_FOR_TESTS: dict[str, set[str]] = {
     "runners": {
         "push",
-        "taken_with",
-    },  # the orders (card 300, 300-1.2): Session writes and reads them from 300-1.3; `push` and `taken_with` are the runner's and the bearer's, from 300-1.4 and 300-1.5
+    },  # the orders (card 300, 300-1.2): Session writes and reads them from 300-1.3; `push` is the runner's, from 300-1.5; `taken_with` is the bearer's (300-1.4)
 }  # `deposit` is the CLI's verb since it deposits a set
 
 
