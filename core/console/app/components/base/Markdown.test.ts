@@ -89,3 +89,15 @@ test("the slot unit draws the text unit by unit, given the lines of each block a
   assert.equal(plain.find(".u"), null);
   assert.equal(plain.findAll("li").length, 3);
 });
+
+test("a fence in a language the shell knows is drawn in colour, any other as plain text", async () => {
+  const py = await mount(Markdown, { text: "```py\ndef f(): return 1\n```" });
+  assert.equal(py.find("pre")?.getAttribute("data-lang"), "py");
+  assert.deepEqual(py.findAll("pre [data-tok]").map((s) => s.textContent), ["def", "f", "return", "1"]);
+  assert.equal(py.find("pre code")?.textContent, "def f(): return 1");
+  for (const fence of ["```rust\nfn f() -> u8 { 1 }\n```", "```\ndef f(): return 1\n```"]) {
+    const plain = await mount(Markdown, { text: fence });
+    assert.equal(plain.findAll("[data-tok]").length, 0);
+    assert.equal(plain.find("pre code")?.textContent, fence.split("\n")[1]);
+  }
+});
