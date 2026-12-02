@@ -545,6 +545,42 @@ class ServerSeen(View):
     last_given: bool = False
 
 
+class ServerDay(View):
+    """The calls of an MCP server on one day (`YYYY-MM-DD`, the day its run started): `ok` worked, `ko` failed."""
+
+    day: str
+    ok: int
+    ko: int
+
+
+class ServerCalls(View):
+    """Calls that worked (`ok`) and failed (`ko`)."""
+
+    ok: int
+    ko: int
+
+
+class ServerTool(View):
+    """A tool of an MCP server, by its name without the prefix: its calls, the roles of the sessions that called it, and the start of the
+    run of the last call."""
+
+    tool: str
+    ok: int
+    ko: int
+    roles: list[str]
+    last: str
+
+
+class ServerUsage(View):
+    """What the ended runs of a window called of an MCP server (ADR 0098, D11): `days`, one entry a day with the zeros; `tools`, from the runs
+    that kept the detail; `since`, the end of the first run that did (empty: none yet); `before`, the calls of the runs that did not."""
+
+    days: list[ServerDay]
+    tools: list[ServerTool]
+    since: str
+    before: ServerCalls
+
+
 class ConnectorView(View):
     name: str
     status: str
