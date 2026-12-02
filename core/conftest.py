@@ -70,9 +70,9 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
     sys.path.insert(0, str(_ext.parent))
 
 # The edges' harnesses (fixtures; modules of their own, no new `conftest`: mypy would take them for one module).
-for _tests in ("cli", "gateway"):
+for _tests in ("cli", "gateway", "tools"):
     sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
-pytest_plugins = ["cli_harness", "gateway_harness"]
+pytest_plugins = ["cli_harness", "gateway_harness", "proves_plugin", "pytester"]
 
 
 class FixtureIds(Ids):
