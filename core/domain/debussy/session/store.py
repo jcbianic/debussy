@@ -822,8 +822,9 @@ class SessionStore:
             " strict AS (SELECT r.id FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.servers <> ''"
             " AND r.status NOT IN " + _LIVE + " AND r.ended_at > ? AND (? = '' OR s.role = ?)"
             " ORDER BY r.started_at DESC, r.id DESC LIMIT 1),"
-            " newest AS (SELECT r.servers FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.status NOT IN " + _LIVE +
-            " AND (? = '' OR s.role = ?) ORDER BY r.started_at DESC, r.id DESC LIMIT 1),"
+            " newest AS (SELECT r.servers FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.status NOT IN "
+            + _LIVE
+            + " AND (? = '' OR s.role = ?) ORDER BY r.started_at DESC, r.id DESC LIMIT 1),"
             " last AS (SELECT server, given, status, session_id, n, started_at, MAX(started_at) FROM w GROUP BY server, given),"
             " judged AS (SELECT server, given, verdict, status, MAX(started_at) FROM w WHERE verdict <> '' GROUP BY server, given)"
             " SELECT g.server, g.given, g.ok, g.ko, l.session_id AS session, l.n, l.started_at AS at,"
