@@ -2906,7 +2906,7 @@ class Cards:
             doing = self._read_activity(board, cycles, live).activity if live and cycles is not None else {}
             for c in cards:
                 at = cycles.cards.outcome if cycles is not None else lambda _: ""
-                ended = [at(state) for _, state in kids.get(c.id, ())]
+                ended = [at(state) for _, state, _ in kids.get(c.id, ())]
                 made[c.id] = CardProgress(
                     id=c.id,
                     state=c.state,
