@@ -571,6 +571,14 @@ def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_wi
     assert untimed(line) == {} and not j_measure(line).unreadable
 
 
+def test_a_report_step_that_writes_structure_leaves_it_in_the_measured_line(world, cli, terminal, work, reporting):
+    terminal.report = '{"structure": {"bricks": {}, "edges": {"added": [], "removed": []}, "names": {"added": [], "removed": []}, "unmeasured": {"console": "console"}}}'
+    assert cli("test", env=work).exit_code == 0
+    [line] = measures(world)
+    s = j_measure(line).structure
+    assert s is not None and s.unmeasured == {"console": "console"} and s.edges is not None and s.edges.added == ()
+
+
 def test_an_empty_report_is_one_that_cannot_be_read(world, cli, terminal, work, reporting):
     terminal.report = ""
     assert cli("test", env=work).exit_code == 0  # an empty file is a report that cannot be read, and the line says so
