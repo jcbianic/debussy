@@ -603,7 +603,7 @@
       "tally": "Connecteurs par état",
       "none": "mcp = [] · aucune de ses sessions ne reçoit de connecteur. Retirer son dernier serveur ne la rend pas au compte : `debussy agent edit --account` retire la clé.",
       "noneSeen": "Aucun connecteur, et aucun vu dans ses runs.",
-      "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml ; la console ne l'écrit pas.",
+      "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml.",
       "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",
       "noKey": "Pas de clé mcp : reçoit les {seen} connecteurs du compte. En 30 j il en a appelé {called}.",
       "unreadable": "mcp.toml ne définit rien : {why}",

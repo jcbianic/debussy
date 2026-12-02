@@ -307,6 +307,8 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .strict__figures { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
 .strict__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .strict__cols .holders-pop__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strict__cols .check { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.strict__cols .check .pill { white-space: normal; overflow-wrap: anywhere; }
 .strict__acts { display: flex; justify-content: flex-end; gap: 8px; }
 @media (width <= 640px) { .strict__cols { grid-template-columns: minmax(0, 1fr); } }
 .mcp-table tr[data-dim] { opacity: .62; }
