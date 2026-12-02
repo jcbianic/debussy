@@ -604,7 +604,6 @@
       "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml ; la console ne l'écrit pas.",
       "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",
       "noKey": "Pas de clé mcp : reçoit les {seen} connecteurs du compte. En 30 j il en a appelé {called}.",
-      "toDefine": "À définir dans mcp.toml : {names}",
       "unreadable": "mcp.toml ne définit rien : {why}",
       "seenInRuns": "Vus dans ses runs",
       "declared": "Déclarés",
@@ -670,14 +669,9 @@
         "attachNone": "Aucun autre serveur défini dans mcp.toml.",
         "detach": "Détacher {name}",
         "absentVar": "🔑 {names} absente",
-        "mode": "mode de la clé mcp",
-        "nextMission": "prochaine mission",
         "attached": "{server} attaché à {agent} · prochaine mission",
         "detached": "{server} détaché de {agent} · prochaine mission",
-        "backToAccount": "{agent} revient aux connecteurs du compte · prochaine mission",
         "undo": "Annuler",
-        "refused": "Refusé : {why}",
-        "noneAttach": "Rien n'est attaché : attachez un serveur pour le donner à ses sessions.",
         "strictTitle": "{agent} passe en mode strict",
         "strictFigures": "{account} du compte → {kept} de mcp.toml",
         "strictLost": "{lost} perdus, dont {used} qui ont servi en 30 j",
@@ -689,7 +683,8 @@
         "neverCalled": "+ {n} jamais appelés en 30 j",
         "strictNext": "Effective à la prochaine mission.",
         "strictCancel": "Annuler",
-        "strictGo": "Passer en strict · {n} serveurs"
+        "strictGo": "Passer en strict · {n} serveurs",
+        "strictKeepWord": "garde"
       }
     },
     "instructions": {

@@ -2,26 +2,36 @@
 // An agent's MCP connectors (ADR 0098): a tally by state, what the agent's key says (or that it has none and receives the account's, with the
 // line to write to restrict it), a table of its servers with their state, last run and calls over 30 days, and apart what its runs saw
 // without it declaring them. Agent's rule gives the lines already sorted, worst first, and the state of each: nothing is judged here.
-// Presenter: copying is the page's (`copy`).
-import { connectorTally, mcpLine, type AgentConnectors, type ConnectorLine } from "../../utils/agentConnectors.ts";
+// Presenter: attaching and detaching are the region's (`attach`, `detach`); an act bar gives the key's mode and « Attacher », a row's ⊘ detaches, and an
+// agent with no key gets the column « En strict » (what the passage would keep or lose).
+import { connectorMode, connectorTally, keyMode, type AgentConnectors, type ConnectorEntry, type ConnectorLine } from "../../utils/agentConnectors.ts";
 
-const props = defineProps<{ connectors: AgentConnectors; now: number }>();
-defineEmits<{ copy: [text: string] }>();
+const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string }>();
+defineEmits<{ attach: [servers: string[]]; detach: [server: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const mode = computed(() => keyMode(props.connectors));
+const acts = computed(() => mode.value !== "unread");
 const COLUMNS = computed<TableColumn[]>(() => [
   { id: "server", label: t("agent.connector.col.server") }, { id: "state", label: t("agent.connector.col.state") },
   { id: "run", label: t("agent.connector.col.run") }, { id: "calls", label: t("agent.connector.col.calls"), align: "end", hint: t("agent.connector.callsWindow") },
+  ...(mode.value === "account" && props.connectors.strict ? [{ id: "strict", label: t("agent.connector.col.strict") }] : []),
+  ...(mode.value === "strict" ? [{ id: "act", label: t("agent.connector.col.act") }] : []),
 ]);
 const rowAttrs = (l: ConnectorLine) => ({ "data-test": "agent-mcp", ...(l.state === "unread" ? { "data-dim": "" } : {}), ...(l.state === "undeclared" ? { class: "mcp-leak" } : {}) });
 const tally = computed(() => connectorTally(props.connectors, tongue.value));
 const none = computed(() => props.connectors.declared != null && !props.connectors.declared.length);
 const unread = computed(() => props.connectors.unread);
-const line = computed(() => mcpLine(props.connectors.suggested));
+const modePill = computed(() => connectorMode(mode.value, tongue.value));
 </script>
 
 <template>
   <div class="mcp" data-test="agent-mcp-view">
+    <div v-if="acts" class="mcp-bar" data-test="agent-mcp-bar">
+      <span class="pill" data-outline :data-mode="mode" data-test="agent-mcp-mode"><UIcon :name="modePill.icon" class="icon-s" aria-hidden="true" />{{ modePill.label }}</span>
+      <AgentConnectorAttach :candidates="candidates ?? []" :busy="busy" @attach="$emit('attach', $event)" />
+    </div>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="agent-mcp-failure">{{ failure }}</BaseNotice>
     <template v-if="none">
       <BaseNotice tone="info" icon="i-lucide-info">{{ t("agent.connector.none") }}</BaseNotice>
       <BaseEmpty>{{ t("agent.connector.noneSeen") }}</BaseEmpty>
@@ -33,15 +43,7 @@ const line = computed(() => mcpLine(props.connectors.suggested));
       </ul>
       <div class="mcp-lead" data-test="agent-mcp-lead">
         <BaseNotice v-if="unread" tone="info" icon="i-lucide-info">{{ t("agent.connector.vibe") }}</BaseNotice>
-        <template v-else-if="connectors.declared == null">
-          <BaseNotice tone="warn" icon="i-lucide-plug"><i18n-t keypath="agent.connector.noKey" tag="span"><template #seen><b>{{ connectors.seen }}</b></template><template #called><b>{{ connectors.suggested.length }}</b></template></i18n-t></BaseNotice>
-          <div v-if="connectors.suggested.length" class="mcp-cmd">
-            <UIcon name="i-lucide-arrow-right" class="icon-s" aria-hidden="true" /><span class="agent-costs__note">{{ t("agent.connector.write") }}</span>
-            <code data-test="agent-mcp-suggested">{{ line }}</code>
-            <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :label="t('agent.connector.copy')" :aria-label="t('agent.connector.copyLine')" data-test="agent-mcp-copy" @click="$emit('copy', line)" />
-            <span v-if="connectors.to_define.length" class="mcp-why">{{ t("agent.connector.toDefine", { names: connectors.to_define.join(", ") }) }}</span>
-          </div>
-        </template>
+        <BaseNotice v-else-if="connectors.declared == null" tone="warn" icon="i-lucide-plug"><i18n-t keypath="agent.connector.noKey" tag="span"><template #seen><b>{{ connectors.seen }}</b></template><template #called><b>{{ connectors.suggested.length }}</b></template></i18n-t></BaseNotice>
         <BaseNotice v-else tone="info" icon="i-lucide-info">{{ t("agent.connector.strict") }}</BaseNotice>
       </div>
       <section class="mcp-section" data-test="agent-mcp-lines">
@@ -49,7 +51,7 @@ const line = computed(() => mcpLine(props.connectors.suggested));
           {{ connectors.declared == null ? t("agent.connector.seenInRuns") : t("agent.connector.declared") }} <BasePill>{{ connectors.lines.length }}</BasePill>
           <span v-if="connectors.declared == null && connectors.idle" class="agent-costs__note" data-test="agent-mcp-hidden">{{ t("agent.connector.idle", { n: connectors.idle }) }}</span>
         </h3>
-        <AgentConnectorsTable v-if="connectors.lines.length" :rows="connectors.lines" :columns="COLUMNS" :row-attrs="rowAttrs" :now="now" />
+        <AgentConnectorsTable v-if="connectors.lines.length" :rows="connectors.lines" :columns="COLUMNS" :row-attrs="rowAttrs" :now="now" :plan="connectors.strict ?? null" :busy="busy" @detach="$emit('detach', $event)" />
         <BaseEmpty v-else>{{ t("agent.connector.noneSeen") }}</BaseEmpty>
       </section>
       <section v-if="connectors.leaks.length" class="mcp-section" data-test="agent-mcp-leaks">
