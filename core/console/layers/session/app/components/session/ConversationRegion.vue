@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The region of a session's conversation (ADR 0104 D3), the one place the console reads one: given the id of the session, it reads it (`useSessionConversation`),
 // draws what was said and done in it, run by run, and the field to say more, keeps the draft (one per session, and one for a session not yet born, `""`), says what is
-// written and reads the session again, and renames it. What varies is `send(text, files)`, the route of the owner (the agent's, the steward's, the card's); without it, the
+// written and reads the session again, and renames it. What varies is `send(text, files)`, the route of the owner (whoever the conversation is with); without it, the
 // message goes to the session's own. The owner keeps the choice of the thread (take one, begin one, close it) and draws its head in the slot `head` (who is spoken to,
 // the session read, `retitle`, `busy`, `failure`); `retitled` tells it to read its own list again, `draft` whether a message is being written. The default slot is what the owner puts above the thread (its bar, its
 // context); `empty` is what is drawn while nothing is read (`reading`: a session is, but its read has not answered). `composer` is the field's words: its `surface`, its
