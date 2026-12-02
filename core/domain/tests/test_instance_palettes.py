@@ -75,19 +75,27 @@ def test_a_valid_palette_gives_its_name_and_its_tokens_by_mode():
     assert light["docked"] == "#f8f9fe" and dark["ink"] == "#112233"
 
 
+def test_a_composed_token_given_as_a_colour_is_kept_in_its_mode_only_and_a_palette_without_any_still_reads():
+    text = made(cast="#ff48b0", glow="rgb(0 0 0 / 0)")
+    _, light, dark = palette.parse(text)
+    assert light["cast"] == "#ff48b0" and light["glow"] == "rgb(0 0 0 / 0)"
+    assert not set(dark) & set(palette.DERIVED)
+    assert set(palette.parse(made())[1]) == set(palette.TOKENS)
+
+
 @pytest.mark.parametrize(
     ("text", "key", "mode"),
     [
         (made(ink="url(x.png)"), "ink", "light"),
         (made(ink="var(--sk-ground)"), "ink", "light"),
-        (made(accent_fill="#ffffff"), "accent-fill", "light"),  # a composed token is the console's
+        (made(glow="0 0 9px red"), "glow", "light"),  # a composed token is given as a colour, nothing else
         (made(nonsense="#ffffff"), "nonsense", "light"),
         (made(docked="rgb(1 2 3 / .5)"), "docked", "light"),
         (made(docked="#12345680"), "docked", "light"),
         (made().replace('\nink = "#112233"', "", 1), "ink", "dark"),  # a token absent
     ],
 )
-def test_a_value_that_is_no_colour_a_composed_token_or_a_translucent_docked_is_refused_by_key_and_mode(text, key, mode):
+def test_a_value_that_is_no_colour_a_composed_token_that_is_not_one_or_a_translucent_docked_is_refused_by_key_and_mode(text, key, mode):
     kind, code, why = refusal(lambda: palette.parse(text))
     assert (kind, code) == (Kind.INVALID, "BAD_PALETTE") and key in why and f"({mode})" in why
 

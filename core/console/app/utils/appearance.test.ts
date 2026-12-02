@@ -411,14 +411,23 @@ test("library.css is imported, reads every colour of a palette from the variable
   const derived = ["accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b"].map((t) => `--sk-${t}`);
   for (const token of Object.keys(orbite.light)) {
     assert.ok(token in light, `${token}: given in light mode`);
-    if (derived.includes(token)) assert.doesNotMatch(light[token] ?? "", /--sk-lib-/, `${token}: composed, not read`);
-    else {
-      const name = token.replace("--sk-", "");
+    const name = token.replace("--sk-", "");
+    if (derived.includes(token)) {
+      assert.match(light[token] ?? "", new RegExp(`var\\(--sk-lib-${name},`), `${token}: reads the palette's first, the composition after`);
+      assert.match(dark[token] ?? "", new RegExp(`var\\(--sk-lib-dark-${name},`), `${token} (dark)`);
+      assert.doesNotMatch(dark[token] ?? "", /--sk-lib-(?!dark-)/, `${token} (dark): never the light colour`);
+    } else {
       assert.equal(light[token], `var(--sk-lib-${name})`, token);
       assert.equal(dark[token], `var(--sk-lib-dark-${name})`, `${token} (dark)`);
     }
   }
-  assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).filter((t) => !derived.includes(t)).sort(), "dark mode redraws the colours; the composed ones follow them");
+  assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort(), "dark mode redraws the colours and the composed tokens");
+});
+
+test("the head of a palette carries the composed token it gives, and only in its mode", () => {
+  const head = paletteHead("library:aurore", [pulled("aurore", { light: { ground: "#fff", cast: "#ff48b0" }, dark: { ground: "#000" } })]);
+  assert.match(head.style, /--sk-lib-cast:#ff48b0;/);
+  assert.doesNotMatch(head.style, /--sk-lib-dark-cast/);
 });
 
 test("what library.css composes writes no colour of its own: the palette's tokens, mixed", () => {
