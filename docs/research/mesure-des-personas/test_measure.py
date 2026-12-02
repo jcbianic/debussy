@@ -252,3 +252,24 @@ def test_a_cell_already_recorded_is_skipped(tmp_path):
     measure.run_cells(cells, bench, tmp_path)
     assert bench.played == ["po-1-A-1", "dev-1-A-1", "rev-1-A-1"]
     assert (tmp_path / "runs" / "rev-1-A-1" / "persona.txt").read_text() == "p"
+
+
+# ---------------------------------------------------------------- the manifest lists only what the measure created
+
+
+def test_the_manifest_lists_what_a_run_created_and_never_what_was_there(tmp_path):
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "production.toml").write_text("deja la")
+    with measure.Watch(tmp_path / "agents", tmp_path / "skill-sets") as watch:
+        (tmp_path / "agents" / "mesure.toml").write_text("nouveau")
+        (tmp_path / "skill-sets" / "x").mkdir(parents=True)
+        (tmp_path / "skill-sets" / "x" / "SKILL.md").write_text("nouveau")
+    assert watch.created == sorted([tmp_path / "agents" / "mesure.toml", tmp_path / "skill-sets" / "x" / "SKILL.md"])
+
+
+def test_a_review_message_carries_the_diff_because_vibe_gives_the_reviewer_no_bash(tmp_path):
+    repo = measure.toy("rev-1", tmp_path / "r")
+    text = measure.message("rev-1", repo)
+    assert text.startswith(measure.tasks()["rev-1"]["message"])
+    assert "+++ b/pagination.py" in text and "page * size" in text
+    assert measure.message("dev-1", measure.toy("dev-1", tmp_path / "d")) == measure.tasks()["dev-1"]["message"]

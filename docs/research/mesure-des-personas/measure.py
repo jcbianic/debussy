@@ -7,11 +7,13 @@ Le banc passe par les adaptateurs de harnais du produit (`ClaudeLocal`, `VibeLoc
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import random
 import shutil
+import signal
 import subprocess
 import sqlite3
 import sys
@@ -143,6 +145,16 @@ def fingerprint() -> str:
     for p in sorted(x for x in FIXTURES.rglob("*") if x.is_file() and "__pycache__" not in x.parts and x.suffix != ".pyc"):
         h.update(p.relative_to(FIXTURES).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
     return h.hexdigest()
+
+
+def message(task: str, repo: Path) -> str:
+    """What the agent is told: the task's frozen message; for a review, the diff of `main...feature` too. Vibe gives the reviewer no `bash`
+    (its `Bash(...)` tools are patterns, which Vibe does not hold), so it could not run the diff itself: the four conditions get it alike."""
+    text = tasks()[task]["message"]
+    if not tasks()[task].get("branch"):
+        return text
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "main...feature"], capture_output=True, text=True, check=True).stdout
+    return f"{text}\n\n```diff\n{diff}```"
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -282,8 +294,8 @@ class Bench:
     """The one seam that touches the world (section 3 of the plan): `play(cell)` lays the toy repository out, composes the kit of the
     condition, launches by the product's own adapter of the role's harness, waits, and gathers the proofs into a `Record`."""
 
-    def __init__(self, where: Where, *, timeout: float = 1200, poll: float = 3):
-        self.where, self.timeout, self.poll = where, timeout, poll
+    def __init__(self, where: Where, *, timeout: float = 1200, grace: float = 30, poll: float = 3):
+        self.where, self.timeout, self.grace, self.poll = where, timeout, grace, poll
 
     def play(self, cell: Cell) -> Record:
         w = self.where
@@ -299,7 +311,7 @@ class Bench:
         launch = Launch(
             session=str(uuid.uuid4()),
             run=cell.id,
-            told=((tasks()[task]["message"], ()),),
+            told=((message(task, repo), ()),),
             cwd=keyed(str(repo.resolve()), w.roots),
             model=kit.model,
             effort=kit.effort,
@@ -308,29 +320,30 @@ class Bench:
         )
         logs = folder / "logs"
         started = time.monotonic()
-        if harness == "claude":
-            adapter = ClaudeBench(logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots)
-            argv, profile = adapter.translate(kit), ""
-            before: set[Path] = set()
-        else:
-            adapter = VibeLocal(logs, work=work, vibe_dir=w.vibe_dir, roots=w.roots)
-            before = _files(w.vibe_dir / "agents", w.vibe_dir / "skill-sets")
-            argv = adapter.translate(launch)
-            profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
-        ref = adapter.launch(launch)
-        timed_out = False
-        while True:
+        with Watch(w.vibe_dir / "agents", w.vibe_dir / "skill-sets") as watch:
+            if harness == "claude":
+                adapter = ClaudeBench(logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots)
+                argv, profile = adapter.translate(kit), ""
+            else:
+                adapter = VibeLocal(logs, work=work, vibe_dir=w.vibe_dir, roots=w.roots)
+                argv = adapter.translate(launch)
+                profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
+            ref = adapter.launch(launch)
+            timed_out = False
+            killed_at = 0.0
+            while adapter.observe(ref).alive:
+                now = time.monotonic()
+                if now - started > self.timeout and not timed_out:
+                    adapter.kill(ref)  # SIGTERM first: Vibe writes its export and exits
+                    timed_out, killed_at = True, now
+                elif timed_out and now - killed_at > self.grace and ref.pid:
+                    with contextlib.suppress(ProcessLookupError, PermissionError):
+                        os.killpg(ref.pid, signal.SIGKILL)  # a run that ignores SIGTERM (seen on Vibe) must not hold the matrix
+                time.sleep(self.poll)
             events = adapter.observe(ref, steps=10**6)
-            if not events.alive:
-                break
-            if time.monotonic() - started > self.timeout:
-                adapter.kill(ref)
-                timed_out = True
-            time.sleep(self.poll)
-        events = adapter.observe(ref, steps=10**6)
         _git(repo, "add", "-A")
         diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True).stdout
-        manifest = sorted(_files(w.vibe_dir / "agents", w.vibe_dir / "skill-sets") - before)
+        manifest = [*watch.created]
         if harness == "claude":
             manifest += sorted((w.claude_dir / "projects").glob(f"*/{launch.session}.jsonl"))
         _note(Path(w.workdir) / "manifest.json", cell.id, [str(x) for x in manifest])
@@ -355,7 +368,22 @@ class Bench:
 
 
 def _files(*folders: Path) -> set[Path]:
-    return {p for f in folders for p in f.rglob("*") if p.is_file()} if folders else set()
+    return {p for f in folders for p in f.rglob("*") if p.is_file()}
+
+
+class Watch:
+    """What appears in `folders` while it is open: `created`, sorted. The snapshot is taken for every harness, so that what was already
+    there (the instance's own profiles) is never taken for something the measure wrote."""
+
+    def __init__(self, *folders: Path):
+        self.folders, self.created = folders, []
+
+    def __enter__(self) -> Watch:
+        self._before = _files(*self.folders)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.created = sorted(_files(*self.folders) - self._before)
 
 
 def _note(path: Path, cell: str, written: list[str]) -> None:
