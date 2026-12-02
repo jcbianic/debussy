@@ -1894,3 +1894,22 @@ def test_card_show_json_carries_the_grid_get_computes(world, tmp_path, cli):
     shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
     assert shown == world.cards.get("1").contract.model_dump(mode="json")
     assert shown["promised"] == 4 and [r["id"] for r in shown["rows"]] == ["C1", "C2"]
+
+
+def test_a_plan_that_leaves_a_criterion_with_no_ticket_exits_2_and_names_it(world, tmp_path, cli):  # 311:C11
+    world.define(
+        "auto",
+        CONTRACT_BOARD.replace(
+            'contract = "Critères d\'acceptation"',
+            'contract = "Critères d\'acceptation"\n[[types.artifacts]]\nid = "build-plan"\nplan = true',
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "cadrage.md"
+    f.write_text(PROMISE)
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(f)).exit_code == 0
+    p = tmp_path / "plan.md"
+    p.write_text('```toml contract\n[[tickets]]\nid = "T1"\ncriteria = ["C1"]\n```\n')
+    r = cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(p))
+    assert r.exit_code == 2
+    assert "CONTRACT" in r.output and "C2 n'est porté par aucun ticket" in r.output

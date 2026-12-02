@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), et par la carte 310 (voir « Amendement (carte 310) » : D4), et par la carte 308 (le contrat promis). Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), et par la carte 310 (voir « Amendement (carte 310) » : D4), et par la carte 308 (le contrat promis), et par la carte 311 (le bloc du plan). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -206,3 +206,26 @@ La carte 305 fait du contrat d'une carte la grille de ses critères et de leurs 
   critère. `debussy card show` (`contract: 4 criteria · 6 proofs promised`, et `--json`) et `GET /cards/{id}` la lisent telle
   quelle ; la console la dessine (`CardContractRegion`) sans rien calculer. Aucun verbe nouveau.
 - **D9 tient.** Une case « promis » ne juge rien et ne bloque rien : seul le dépôt d'une promesse mal formée est refusé.
+
+## Amendement (carte 311) : le bloc du plan
+
+La 311 donne au plan de construction de quoi répondre au cadrage : quel ticket porte quel critère, et quelle structure il promet.
+
+- **Un type d'artefact porte le plan quand son board le dit** : `plan = true` sur un `[[types.artifacts]]` de forme `file`, dans un
+  type de carte dont un autre artefact porte `contract` (sinon il n'y aurait rien à recouper), au plus un par type de carte. Le cœur
+  ne nomme ni le plan ni un type de carte : un type qui ne déclare rien est exempt (la carte `quick`).
+- **Le bloc** : un seul bloc de code clôturé dont la chaîne d'information est exactement `toml contract`, un seul fichier `.md`. Un
+  exemple de syntaxe dans un plan s'écrit en bloc `toml` simple. Il contient `[[tickets]]` et rien d'autre ; chaque ticket a `id` (un
+  mot, unique), `criteria` (au moins un `Cn`) et, facultatifs, `bricks`, `edges` (`+a→b`, `-a→b` : `a` importe `b`) et `interfaces`
+  (`+brique:Nom`, `-brique:Nom`), dans le vocabulaire du rapport de mesure (310). La forme est fermée : une autre clé, `tests`
+  comprise (c'est la preuve qui déclare son critère), est refusée `CONTRACT` avec le ticket en cause. Une brique ou un nom inconnus ne
+  sont pas refusés : la promesse n'est pas tenue et finit « sans preuve ».
+- **Lu au dépôt, gardé avec lui** (`content`, comme les critères : ni colonne ni migration), puis recoupé dans `Cards.deposit`, dans
+  le bloc `prepare` : un refus jette les fichiers copiés. Le contrôle ne s'applique que si le dernier cadrage de la carte porte des
+  critères : un cadrage d'avant la 308, ou un type sans contrat, n'a rien à recouper, et rien n'est rétroactif.
+- **Quatre refus `CONTRACT`** (`card/contract.py`, `crossed`) : pas de bloc ; un ticket cite un `Cn` que le cadrage ne promet pas ; un
+  `Cn` n'a aucun ticket ; un critère promis `structure` dont aucun ticket ne promet de brique, d'arête ni d'interface. Le plan ne liste
+  pas de preuves : il ne peut retirer que `structure`, et en ajoute dès qu'un ticket en promet. Le contrôle porte sur la forme de la
+  promesse, jamais sur l'état des preuves.
+- **Une limite.** Une promesse de structure dit ce que la carte fait bouger, jamais ce qu'elle laisse en place : un critère négatif
+  (« schema.lock ne bouge pas ») se prouve par un test.

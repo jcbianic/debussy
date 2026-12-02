@@ -99,7 +99,7 @@ def test_the_grid_has_a_row_per_criterion_in_file_order_with_its_promised_cells_
     card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
     view = card.cards.get("1").contract
     assert view.type == "framing"
-    assert [(r.id, r.text) for r in view.rows] == [("C1", "un"), ("C2", "2 blocs"), ("C5", "cinq")]
+    assert [(r.id, r.text) for r in view.rows] == [("C1", "un"), ("C2", "deux"), ("C5", "cinq")]
     assert [[c.proof for c in r.cells] for r in view.rows] == [["test"], ["capture", "structure"], ["test", "capture", "structure"]]
     assert {c.state for r in view.rows for c in r.cells} == {"promised"}
 
