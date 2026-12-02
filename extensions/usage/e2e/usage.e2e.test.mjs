@@ -158,7 +158,8 @@ test("the Director's gestures leave a trace of words of the code: no text they w
     assert.equal(d.reword, "none");
     assert.equal(d.files, 0);
   }
-  assert.ok(drafts.every((d) => Object.values(d).every((v) => typeof v === "string" || (Number.isInteger(v) && v !== WITNESS.length))), "a number that is the text's length");
+  // a duration (`active_ms`, `first_ms`) is a number of its own, which may happen to equal the text's length (13 ms): only the others are compared
+  assert.ok(drafts.every((d) => Object.entries(d).every(([k, v]) => typeof v === "string" || (Number.isInteger(v) && (k.endsWith("_ms") || v !== WITNESS.length)))), "a number that is the text's length");
   // The visit of the card's page: how deep it was read and the folds seen (one of the rail's for a second or more).
   const visit = lines.find((l) => l.type === "visit" && l.page === "cards-id");
   assert.ok(Number.isInteger(visit.depth) && visit.depth >= 0 && visit.depth <= 10, `depth: ${visit.depth}`);

@@ -503,7 +503,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-flow-key .gdisc { width: 16px; height: 16px; }
 .board-flow-key .gdisc > * { width: 10px; height: 10px; }
 @media (max-width: 640px) {
-  .board-flow__scroll { margin: 0 -16px; padding: 0 16px 6px; overflow-x: auto; }
+  .board-flow__scroll { margin: 0 -14px; padding: 0 14px 6px; overflow-x: auto; }   /* bleeds to the fold's border: its body's padding (.board-fold__body) */
   .board-flow__scroll .board-flow__svg { max-width: none; }
   .board-who { flex-wrap: wrap; }
   .board-who__group[data-level="state"] { order: 3; flex: 1 1 100%; border-left: 0; border-top: var(--sk-stroke) solid var(--sk-line); }

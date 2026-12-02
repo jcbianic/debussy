@@ -492,6 +492,7 @@ test("the old address of the agents, /organisation, is permanent: its query and 
   await hydrated();
   await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));   // the browser's own navigation: the route sends on
   await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
+  await expected(404, "/api/agents/card-handler");   // no agent has that id yet: its page reads it and is told so, which may land after the address
 });
 
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
@@ -1587,12 +1588,13 @@ test("a board's configuration draws its workflow in its section États, with its
   await hydrated();
   assert.equal(await page.locator("[data-test=board-settings-states]").getAttribute("data-open"), null);   // every section is folded
   await page.click("[data-test=board-tile-states]");   // a tile opens its section
-  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").waitFor();   // the drawing and its facts are in the section, not in the rail
-  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-flow-facts]").count(), 0);
+  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").waitFor();   // the drawing is in the section, its facts in the rail (card 277)
+  assert.equal(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").count(), 0);
+  const facts = page.locator("[data-test=page-rail] [data-test=board-rail-workflow] [data-test=board-flow-facts]");
   assert.ok(await page.locator("[data-test=board-settings-states] tr[data-test=board-state-on-hold]").count());   // a row per state
   assert.equal(await page.locator("[data-test=board-settings-states] [data-test=board-state-capacity]").count(), 0);   // the capacity is this machine's: the board's page sets it
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").click();
-  assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /On y vient de partout/);
+  assert.match(await facts.innerText(), /On y vient de partout/);
   await page.goto(`${BASE}/instance/boards/${SELF}?vue=fichier`);
   await hydrated();
   await page.locator("[data-test=board-editor]").waitFor();
@@ -1608,7 +1610,7 @@ test("a board's configuration draws its workflow in its section États, with its
   await page.click("[data-test=board-tile-states]");
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-done]").waitFor();   // the drawing follows the draft, not the active definition
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-done]").click();
-  assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /Il faut un artefact « La PR »/);
+  assert.match(await facts.innerText(), /par le handler\nLa PR\nune pièce déposée/);   // what it takes to enter, by whose hand
   await page.click("[data-test=board-flow-reveal]");   // the fact's link goes to the draft's line: the file's mode, the editor focused
   await page.locator("[data-test=board-editor]").waitFor();
   await page.waitForFunction(() => document.activeElement === document.querySelector("[data-test=board-editor]"));
@@ -1679,9 +1681,15 @@ test("the rail of a board's configuration holds its steward and its conversation
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   const rail = page.locator("[data-test=page-rail]");
-  await rail.locator("[data-test=board-steward], [data-test=board-conversation-new]").first().waitFor();   // its steward and its conversations stay in the rail, which opens its panel
+  const steward = rail.locator("[data-test=board-rail-steward]");   // its steward and its conversations stay in the rail, folded under its name (card 277), and open its panel
+  assert.equal(await steward.getAttribute("data-open"), null);
+  await steward.locator(".fold__head").click();
+  await steward.locator("[data-test=board-steward], [data-test=board-conversation-new]").first().waitFor();
   for (const gone of ["board-definition-link", "board-repository", "board-clone-block", "board-recipes"]) assert.equal(await rail.locator(`[data-test=${gone}]`).count(), 0, gone);
-  await rail.locator("[data-test=board-facts]").waitFor();   // its definition (the date of the active one, how its file stands) stays, with its posts held, folded
+  const definition = rail.locator("[data-test=board-rail-definition]");   // its definition (the date of the active one, how its file stands) stays, folded, with its posts held, folded
+  assert.equal(await definition.getAttribute("data-open"), null);
+  await definition.locator(".fold__head").click();
+  await rail.locator("[data-test=board-facts]").waitFor();
   assert.match(await rail.locator("[data-test=board-facts]").innerText(), /Fichier/);
   assert.equal(await rail.locator("[data-test=board-rail-posts]").getAttribute("data-open"), null);
   await page.click("[data-test=board-tile-repositories]");
@@ -1737,7 +1745,8 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-editor]").waitFor();
   await crumbs().locator("[aria-current=page]", { hasText: "Le flux" }).waitFor();   // reached by its id, its crumb says its name
   assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Le flux/);
-  await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its steward leads the rail
+  await page.locator("[data-test=page-rail] [data-test=board-rail-steward] .fold__head").click();   // its steward is in the rail, folded under its name (card 277)
+  await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();
   await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).click();
   await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
@@ -1886,11 +1895,12 @@ test("the board's steward, born with the board, is told in its panel opened from
   await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the steward too: wait for the configuration's
   await fileMode();
   await page.locator("[data-test=board-editor]").waitFor();
+  await page.locator("[data-test=page-rail] [data-test=board-rail-steward] .fold__head").click();   // its fold in the rail, folded (card 277)
   await page.locator("[data-test=board-conversation]").first().click();   // the conversation that wrote its file, its one (shown by its label, card 87b)
-  const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
+  const panel = page.locator("[data-test=board-talk-docked]");   // above 1100 px, a column beside the drawing, no panel over it (card 277)
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
-  await page.keyboard.press("Escape");
+  await panel.locator("[data-test=talk-head-close]").click();
   await panel.waitFor({ state: "detached" });
   await page.locator("[data-test=board-steward] a").waitFor();
   await page.locator("[data-test=board-steward] a").click();
@@ -1903,7 +1913,7 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await hydrated();
   const pill = page.locator(".page-head [data-test=board-steward-pill]");
   await pill.locator("[data-test=board-steward-presence]").waitFor();   // its steward, started from the rail of its configuration above
-  assert.match(await pill.locator("[data-test=board-steward-presence]").innerText(), /^(au travail|silencieux)$/);   // two words, always the same
+  assert.match(await pill.locator("[data-test=board-steward-presence]").innerText(), /^(au travail|au repos)$/);   // two words, always the same
   assert.match(await pill.getAttribute("title"), /Board Steward/);   // its post's name is in the tooltip
   assert.equal(await page.locator("header.topbar [data-test=board-steward-pill]").count(), 0);   // the app's header carries none
   assert.equal(await page.locator("[data-test=board-stewards] [data-test=board-steward-pill]").count(), 0);   // nor the Veille fold
@@ -5282,8 +5292,10 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   try {
     await page.evaluate(() => scrollTo(0, 400));
     await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
-    // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it.
-    await page.locator(".page-title").click();
+    // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it. A click of the mouse at its place: a
+    // locator's click first scrolls what it judges clipped into view, which took the page back to the top and the header out of compact.
+    const title = await page.locator(".page-title").boundingBox();
+    await page.mouse.click(title.x + Math.min(8, title.width / 2), title.y + title.height / 2);
     const before = await page.evaluate(() => scrollY);
     await page.keyboard.press("Tab");
     const reached = await page.evaluate(() => document.activeElement?.matches("[data-test=product]") ?? false);
@@ -5499,7 +5511,7 @@ test("« Converser » on an agent's badge of the Agents page opens its conversat
   await panel.locator("[data-test=talk]").first().waitFor();
   await page.getByRole("dialog", { name: "Conversation avec AIR" }).waitFor();   // the dialog's hidden title, once the agent is read
   assert.match(page.url(), /\/agents$/);   // on the spot: no navigation
-  assert.equal(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), "/agents/air");   // the name leads to the agent's page
+  await panel.locator("a[data-test=talk-head-agent][href='/agents/air']").waitFor();   // the name leads to the agent's page, once its persona is read (after the title)
   await panel.locator("[data-test=talk]").fill("Bonjour depuis le tableau");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis le tableau").first().waitFor({ timeout: 20000 });
@@ -5540,7 +5552,7 @@ test("a board's team is in its header: the steward's pill, five faces with their
   await faces.first().waitFor();
   const labels = await faces.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   assert.equal(labels.length, 4);
-  assert.match(labels[0], /^Parler à SATIE \((au travail|silencieux)\)$/);   // a face says whom it talks to and its state, in two words
+  assert.match(labels[0], /^Parler à SATIE \((au travail|au repos)\)$/);   // a face says whom it talks to and its state, in two words
   assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 1);
   assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "···");
   assert.equal(await page.locator("[data-test=talk-button]").count(), 0);   // no separate « Converser » beside a face
@@ -5612,7 +5624,7 @@ test("a board of seven agents: five faces and « +1 », a peek with the card, «
   const peek = page.locator("[data-test=peek]");
   await peek.locator("[data-test=peek-card]").waitFor();
   assert.match(await peek.locator("[data-test=peek-card]").first().innerText(), new RegExp(`#${n}\\s+Une carte qui travaille`));
-  assert.match(await peek.locator("[data-test=board-recruit-presence]").innerText(), /au travail|silencieux/);
+  assert.match(await peek.locator("[data-test=board-recruit-presence]").innerText(), /au travail|au repos/);
   // a click: the panel opens on « En cours », a line for the session
   await face.click();
   const panel = page.locator("[role=dialog][data-state=open]");
