@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
+import json
+import re
+import sqlite3
+import subprocess
+
+import pytest
+
 import measure
+from debussy.kernel.work import Work
+from debussy.session.claude import ClaudeLocal
+from debussy.session.runner import Launch
+from debussy.session.vibe import VibeLocal
+from debussy.session.views import Kit
 
 NAMES = {"po": "Clara Schumann", "dev": "Vivaldi", "rev": "Lili Boulanger"}
 
@@ -32,15 +44,6 @@ def test_the_persona_of_each_condition():
 
 
 # ---------------------------------------------------------------- the four conditions differ only by the persona
-
-import json
-import re
-
-from debussy.kernel.work import Work
-from debussy.session.claude import ClaudeLocal
-from debussy.session.runner import Launch
-from debussy.session.views import Kit
-from debussy.session.vibe import VibeLocal
 
 
 def frozen(role: str) -> dict:
@@ -86,7 +89,7 @@ def test_the_four_conditions_differ_only_by_the_persona_on_vibe(tmp_path):
         launch = Launch(session="s", run="r", told=(("x", ()),), cwd="", model="", kit=kit)
         args = vibe.translate(launch)
         name = args[args.index("--agent") + 1]
-        seen[c] = {k: v for k, v in _profile(tmp_path / "vibe" / "agents" / f"{name}.toml").items()}
+        seen[c] = dict(_profile(tmp_path / "vibe" / "agents" / f"{name}.toml"))
     for c in "BCD":
         a, b = dict(seen["A"]), dict(seen[c])
         a.pop("instructions"), b.pop("instructions")
@@ -113,28 +116,32 @@ def test_a_measured_claude_run_has_no_hooks(tmp_path):
 
 # ---------------------------------------------------------------- the environment of a run
 
-import os
-import subprocess
-import sys
-
 
 def test_a_run_finds_the_stubs_first_and_no_debussy_variable(tmp_path):
     work = measure.BenchWork(run_dir=tmp_path / "run")
-    base = {"PATH": "/usr/bin:/bin", "DEBUSSY_HOME": "/x", "DEBUSSY_RUNTIME": "/y", "DEBUSSY_TOKEN": "t", "DEBUSSY_JOB_ID": "9", "VIRTUAL_ENV": "/v", "HOME": "/h"}
+    base = {
+        "PATH": "/usr/bin:/bin",
+        "DEBUSSY_HOME": "/x",
+        "DEBUSSY_RUNTIME": "/y",
+        "DEBUSSY_TOKEN": "t",
+        "DEBUSSY_JOB_ID": "9",
+        "VIRTUAL_ENV": "/v",
+        "HOME": "/h",
+    }
     env = work.env(base)
     assert not [k for k in env if k.startswith("DEBUSSY_")]
     assert "VIRTUAL_ENV" not in env and env["HOME"] == "/h"
     for tool in ("debussy", "gh"):
-        found = subprocess.run(["which", tool], env=env, capture_output=True, text=True).stdout.strip()
+        found = subprocess.run(["which", tool], env=env, capture_output=True, text=True, check=False).stdout.strip()
         assert found == str(measure.STUBS / tool)
 
 
 def test_the_stubs_log_what_was_attempted_and_refuse_the_ledger(tmp_path):
     work = measure.BenchWork(run_dir=tmp_path / "run")
     env = work.env({"PATH": "/usr/bin:/bin"})
-    out = subprocess.run(["debussy", "card", "show", "--id", "299"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    out = subprocess.run(["debussy", "card", "show", "--id", "299"], env=env, capture_output=True, text=True, cwd=tmp_path, check=False)
     assert out.returncode == 3 and "indisponible pendant la mesure" in out.stderr
-    subprocess.run(["gh", "pr", "create"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    subprocess.run(["gh", "pr", "create"], env=env, capture_output=True, text=True, cwd=tmp_path, check=False)
     log = [json.loads(x) for x in (tmp_path / "run" / "stubs.jsonl").read_text().splitlines()]
     assert [(x["tool"], x["argv"][:2]) for x in log] == [("debussy", ["card", "show"]), ("gh", ["pr", "create"])]
 
@@ -143,11 +150,13 @@ def test_the_debussy_stub_runs_tests_and_commands_in_place(tmp_path):
     work = measure.BenchWork(run_dir=tmp_path / "run")
     env = work.env({"PATH": "/usr/bin:/bin"})
     (tmp_path / "test_ok.py").write_text("def test_ok():\n    assert True\n")
-    t = subprocess.run(["debussy", "test"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    t = subprocess.run(["debussy", "test"], env=env, capture_output=True, text=True, cwd=tmp_path, check=False)
     assert t.returncode == 0 and "1 passed" in t.stdout
-    r = subprocess.run(["debussy", "run", "--detach", "--", "echo", "bonjour"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    r = subprocess.run(
+        ["debussy", "run", "--detach", "--", "echo", "bonjour"], env=env, capture_output=True, text=True, cwd=tmp_path, check=False
+    )
     job = re.search(r"\d+", r.stdout).group()
-    w = subprocess.run(["debussy", "run", "wait", "--id", job], env=env, capture_output=True, text=True, cwd=tmp_path)
+    w = subprocess.run(["debussy", "run", "wait", "--id", job], env=env, capture_output=True, text=True, cwd=tmp_path, check=False)
     assert "bonjour" in w.stdout
 
 
@@ -161,8 +170,7 @@ def _git(repo, *args):
 def test_a_toy_repository_is_the_same_twice(tmp_path):
     for task in ("po-1", "dev-1", "rev-1", "rev-2"):
         a, b = measure.toy(task, tmp_path / "a" / task), measure.toy(task, tmp_path / "b" / task)
-        shas = lambda r: _git(r, "rev-parse", "--all").splitlines()  # noqa: E731
-        assert shas(a) == shas(b)
+        assert _git(a, "rev-parse", "--all").splitlines() == _git(b, "rev-parse", "--all").splitlines()
         assert (a / "AGENTS.md").is_file()
         assert _git(a, "ls-remote", "origin", "next").split()[0] == _git(a, "rev-parse", "main")
 
@@ -183,9 +191,6 @@ def test_each_task_has_a_frozen_message_and_the_fingerprint_is_stable():
 
 # ---------------------------------------------------------------- freeze
 
-import sqlite3
-
-import pytest
 
 AGENT_IDS = {"po": "bzqavy", "dev": "xm7fc1", "rev": "f411hp"}
 

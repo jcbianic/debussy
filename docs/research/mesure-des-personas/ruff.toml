@@ -1,0 +1,3 @@
+extend = "../../../core/pyproject.toml"
+# Les fixtures portent des défauts plantés exprès (carte 299) : jamais lintées, jamais corrigées.
+extend-exclude = ["fixtures"]

@@ -14,8 +14,8 @@ import os
 import random
 import shutil
 import signal
-import subprocess
 import sqlite3
+import subprocess
 import sys
 import time
 import tomllib
@@ -23,13 +23,14 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Self
 
 from debussy.kernel.work import CONTEXT, Work
 from debussy.session.claude import ClaudeLocal
 from debussy.session.places import keyed
 from debussy.session.runner import Launch
-from debussy.session.views import Kit
 from debussy.session.vibe import VibeLocal
+from debussy.session.views import Kit
 
 SEED = 299
 CONDITIONS = "ABCD"
@@ -175,7 +176,9 @@ def toy(task: str, dest: Path) -> Path:
     dest = Path(dest)
     repo, origin = dest / "repo", dest / "origin.git"
     repo.mkdir(parents=True)
-    shutil.copytree(source / "main" if review else source, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    shutil.copytree(
+        source / "main" if review else source, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache")
+    )
     shutil.copy(FIXTURES / "contexte.md", repo / "AGENTS.md")
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "add", "-A")
@@ -324,14 +327,18 @@ class Bench:
         started = time.time()
         with Watch(w.vibe_dir / "agents", w.vibe_dir / "skill-sets") as watch:
             if harness == "claude":
-                adapter = ClaudeBench(logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots)
+                adapter = ClaudeBench(
+                    logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots
+                )
                 argv, profile = adapter.translate(kit), ""
             else:
                 adapter = VibeLocal(logs, work=work, vibe_dir=w.vibe_dir, roots=w.roots)
                 argv = adapter.translate(launch)
                 profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
             ref = adapter.launch(launch)
-            why = wait_run(adapter, ref, logs / f"{cell.id}.jsonl", timeout=self.timeout, stall=self.stall, grace=self.grace, poll=self.poll)
+            why = wait_run(
+                adapter, ref, logs / f"{cell.id}.jsonl", timeout=self.timeout, stall=self.stall, grace=self.grace, poll=self.poll
+            )
             timed_out = bool(why)
             events = adapter.observe(ref, steps=10**6)
         _git(repo, "add", "-A")
@@ -394,7 +401,7 @@ class Watch:
     def __init__(self, *folders: Path):
         self.folders, self.created = folders, []
 
-    def __enter__(self) -> Watch:
+    def __enter__(self) -> Self:
         self._before = _files(*self.folders)
         return self
 
