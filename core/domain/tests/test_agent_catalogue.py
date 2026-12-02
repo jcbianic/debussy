@@ -1,4 +1,4 @@
-"""The catalogue of the instance's MCP connectors (ADR 0098, card 307): the pure rule `model.catalogue`, then through
+"""The catalogue of the instance's MCP connectors (ADR 0098): the pure rule `model.catalogue`, then through
 `Assignments.connectors()` and `connector(name)` on an instance with `mcp.toml` and `.env.local`. No value of a variable leaves."""
 
 import pytest
