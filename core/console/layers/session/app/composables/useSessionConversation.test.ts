@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
+import { directorVoice } from "../../../../app/utils/persona.ts";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useSessionConversation } from "./useSessionConversation.ts";
 
@@ -103,5 +104,16 @@ test("a session that cannot be read says so and draws no chat", async () => {
   const { result, unmount } = await open();
   assert.ok(result.error.value);
   assert.equal(result.chat.value, null);
+  await unmount();
+});
+
+test("the Director is drawn with their name and image in the chat", async () => {
+  const director = { name: "jc", has_avatar: true };
+  gateway.on("GET /api/director/persona", director);
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")], "assignment:1"));
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { result, unmount } = await open();
+  assert.deepEqual(result.chat.value?.who?.director, director);
+  assert.equal(directorVoice(result.chat.value?.who?.director).face, "/api/director/avatar");
   await unmount();
 });
