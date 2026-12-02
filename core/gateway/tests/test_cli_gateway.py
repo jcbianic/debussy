@@ -11,6 +11,7 @@ import socket
 import threading
 import time
 from dataclasses import replace
+from typing import Any
 
 import pytest
 import uvicorn
@@ -45,7 +46,12 @@ def a_run(world, name="alpha"):
 def call(client, token, *argv, env=None, stdin=None, cwd="/", files=None):
     """What the route answers: (status, the lines it streamed as dicts, stdout, stderr, exit) with the bytes put back."""
     headers = {"authorization": f"Bearer {token}"} if token is not None else {}
-    body = {"argv": list(argv), "cwd": cwd, "env": env or {}, "stdin": base64.b64encode(stdin).decode() if stdin is not None else None}
+    body: dict[str, Any] = {
+        "argv": list(argv),
+        "cwd": cwd,
+        "env": env or {},
+        "stdin": base64.b64encode(stdin).decode() if stdin is not None else None,
+    }
     if files is not None:  # what a runner's launcher sends; the Hub's sends none
         body["files"] = files
     with client.stream("POST", "/cli", json=body, headers=headers) as r:
@@ -161,10 +167,10 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
     world, client = served
     _, _, token = a_run(world)
     reader = tmp_path / "reader"
-    reader.write_text("#!/bin/sh\ncat \"$1\"\npwd\n")  # a command that reads the path it is given, where it runs
+    reader.write_text('#!/bin/sh\ncat "$1"\npwd\n')  # a command that reads the path it is given, where it runs
     reader.chmod(0o755)
     monkeypatch.setattr(cli, "work_of", lambda settings: replace(Work.of(settings), debussy=reader))
-    body = {"argv": ["notes/brief.md"], "cwd": "/on/the/runners/machine", "env": {}, "stdin": None}
+    body: dict[str, Any] = {"argv": ["notes/brief.md"], "cwd": "/on/the/runners/machine", "env": {}, "stdin": None}
     sent = {"notes/brief.md": base64.b64encode(b"from the runner\n").decode()}
     with client.stream("POST", "/cli", json={**body, "files": sent}, headers={"authorization": f"Bearer {token}"}) as r:
         lines = [json.loads(x) for x in r.iter_lines() if x]
@@ -176,7 +182,9 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
 
 def a_runner_run(world, name="alpha"):
     """A live run of a session at a runner whose order the runner took: (the session, the secret of the take, which is the run's token)."""
-    world.sessions._runner = Harnesses([world.agent], remote=Remote(world.runners, {"claude": read_stream}))  # the world's router reaches runners
+    world.sessions._runner = Harnesses(
+        [world.agent], remote=Remote(world.runners, {"claude": read_stream})
+    )  # the world's router reaches runners
     runner = world.runners.join("jc", "laptop").id
     told = world.sessions.tell(
         Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="runtime:work/1", instructions="x", runner=runner))

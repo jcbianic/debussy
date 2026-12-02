@@ -134,4 +134,6 @@ def test_a_run_at_a_runner_finds_the_launcher_pinned_to_its_hub_first_on_its_pat
     work = Work.pinned("https://hub.example:3152", "AB" * 32, tmp=tmp_path / "tmp")
     server = site.serving({"run": performer(site.there, {"DEBUSSY_CLAUDE": str(site.claude)}, work)})
     ev = site.ended(site.launch(), server)
-    assert '"https://hub.example:3152"' in ev.summary.result and f'"{"ab" * 32}"' in ev.summary.result  # the Hub's door, pinned, not a gateway here
+    assert (
+        '"https://hub.example:3152"' in ev.summary.result and f'"{"ab" * 32}"' in ev.summary.result
+    )  # the Hub's door, pinned, not a gateway here

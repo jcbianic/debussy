@@ -16,6 +16,7 @@ import threading
 import time
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, ClassVar
 
 import pytest
 import uvicorn
@@ -289,7 +290,7 @@ def test_the_launcher_ignores_an_http_proxy(gate):
 class Recorder(http.server.BaseHTTPRequestHandler):
     """A door that answers every command with an exit 0 and keeps what it was sent: `seen`, the (headers, body) of each request."""
 
-    seen: list[tuple[dict[str, str], dict]] = []
+    seen: ClassVar[list[tuple[dict[str, str], dict[str, Any]]]] = []
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
@@ -359,7 +360,7 @@ def test_a_runner_launcher_sends_the_files_its_words_name_and_nothing_else(tmp_p
 
 
 def test_a_run_at_the_hub_sends_no_files(tmp_path):
-    server, url, _ = a_door(tmp_path, tls=False)
+    server, _, _ = a_door(tmp_path, tls=False)
     try:
         port = server.server_address[1]
         launcher = Launcher(tmp_path, port)

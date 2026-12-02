@@ -54,7 +54,9 @@ class Command(BaseModel):
     cwd: str
     env: dict[str, str] = {}
     stdin: str | None = None  # base64
-    files: dict[str, str] | None = None  # relative path -> base64: sent by a runner's launcher only (None: the Hub's, which runs where it was)
+    files: dict[str, str] | None = (
+        None  # relative path -> base64: sent by a runner's launcher only (None: the Hub's, which runs where it was)
+    )
 
 
 def work_of(settings: Settings) -> Work:
@@ -164,7 +166,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         bearer: Bearer | None = await asyncio.to_thread(lambda: d.sessions.bearer(token_of(request)))
         if bearer is None:
             return director.refused("NO_RUN", NO_RUN)
-        if of_the_machine(command.argv) and await asyncio.to_thread(lambda: d.sessions.get(bearer.session).session.runner):
+        at = await asyncio.to_thread(lambda: d.sessions.get(bearer.session).session.runner) if of_the_machine(command.argv) else ""
+        if at:
             return StreamingResponse(refusal(AT_RUNNER), media_type="application/x-ndjson")
         work = work_of(d.settings)
         env = work.relayed(command.env, os.environ, bearer)
