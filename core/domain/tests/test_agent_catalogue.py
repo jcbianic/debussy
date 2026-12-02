@@ -161,3 +161,24 @@ def test_an_unknown_server_is_not_found_and_a_bad_name_invalid(instance):
     with pytest.raises(DomainError) as e:
         instance.connector("a b")
     assert (e.value.kind, e.value.code) == ("invalid", "SERVER")
+
+
+def a_run_calling(world, instance, name, *tools):
+    instance.tell(AssignmentTell(name=name, text="Encore.", birth=LEAD))
+    run = world.agent.launches[-1][0].run
+    world.agent.init(run, servers=(("github", "connected"),))
+    for tool, ok in tools:
+        world.agent.call(run, f"mcp__github__{tool}", "", ok=ok)
+    world.agent.finish(run, result="ok")
+    world.sessions.sweep()
+
+
+def test_a_server_page_says_its_tools_with_the_agents_that_called_them_and_where_the_detail_starts(instance, world):
+    assert instance.connector("github").usage.tools == []  # the fixture's run called nothing
+    a_run_calling(world, instance, "lead-8", ("list_pull_requests", True), ("list_pull_requests", True), ("create_pull_request", False))
+    u = instance.connector("github").usage
+    got = {t.tool: (t.ok, t.ko, [(a.id, a.name) for a in t.agents]) for t in u.tools}
+    assert got["list_pull_requests"][:2] == (2, 0) and got["create_pull_request"][:2] == (0, 1)
+    assert got["list_pull_requests"][2][0][0] == "lead" and got["list_pull_requests"][2][0][1]
+    assert u.since and len(u.days) == 30 and u.days[-1].ok == 2
+    assert SECRET not in instance.connector("github").model_dump_json()

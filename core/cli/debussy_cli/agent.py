@@ -19,7 +19,8 @@
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
     debussy agent connectors [--name SERVER] [--json]
         the MCP servers of the instance: state, the agents that name them, calls (ok/ko over 30 days), last run, variables absent (by
-        name, never a value) and, apart, the connectors the runs saw; with --name, one server's definition and a line per agent
+        name, never a value) and, apart, the connectors the runs saw; with --name, one server's definition, a line per agent and one per tool (the runs
+        before the detail on one line)
     debussy agent assignments --name ID [--among own|given|received] [--limit N] [--offset N] [--json]
         a page of an agent's assignments (own), of the delegations they gave (given) or of its own that are delegations (received),
         newest first, each with the version of the agent it was born of (0 for given: another agent's); the total
@@ -334,6 +335,19 @@ def connectors(name: Annotated[str, typer.Option("--name", help="A server: the o
         for u in e.uses:
             last = f"  last {u.session_name} #{u.n} {u.at}" if u.n else ""
             lines.append(f"agent {u.agent}  {u.mode}  {u.state}{f' ({u.status})' if u.status else ''}  {u.ok} ok {u.ko} ko{last}")
+        u = p.usage
+        if u.since:
+            lines.append(f"tools since {u.since[:10]}")
+        lines += [
+            f"tool {t.tool}  {t.ok} ok {t.ko} ko  {', '.join(a.id for a in t.agents)}" + (f"  last {t.last}" if t.last else "")
+            for t in u.tools
+        ]
+        if u.before_ok or u.before_ko:
+            lines.append(
+                f"before {u.since[:10]}, no detail: {u.before_ok} ok {u.before_ko} ko"
+                if u.since
+                else f"no detail yet: {u.before_ok} ok {u.before_ko} ko"
+            )
         if p.unreadable:
             lines.append(f"! {p.unreadable}")
         return "\n".join(lines)
