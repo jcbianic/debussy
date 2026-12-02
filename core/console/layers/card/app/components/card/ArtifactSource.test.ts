@@ -80,7 +80,18 @@ test("a capture has no margin: the rows are read, none is commentable", async ()
 
 test("a diff is tinted by what its lines begin with", async () => {
   const { findAll } = await mount(ArtifactSource, of({ diff: true, lines: ["@@ -1 +1 @@", "-ancien", "+nouveau", " tel quel"] }));
-  assert.deepEqual(rows(findAll).map((r) => r.getAttribute("data-kind")), ["hunk", "del", "add", null]);
+  assert.deepEqual(rows(findAll).map((r) => r.getAttribute("data-kind")), ["hunk", "del", "add", "ctx"]);
+});
+
+test("a .py deposit is drawn in colour in the Source view, and marking a row works as before", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, name: "core/x.py" };
+  const { findAll, emitted } = await mount(ArtifactSource, of({ deposit, lines: ["def f():", "    return None", ""] }));
+  assert.ok(rows(findAll)[0]!.querySelector("code [data-tok=keyword]"));
+  assert.deepEqual(rows(findAll).map((r) => r.querySelector("code")!.textContent), ["def f():", "    return None", " "]);
+  assert.ok(rows(findAll).every((r) => r.getAttribute("data-kind") === null));
+  await click(rows(findAll)[1]!.querySelector("[data-test=source-add]"));
+  assert.equal(findAll("[data-test=source-composer]").length, 1);
+  assert.equal(emitted.comment, undefined);
 });
 
 test("each row is an anchor, L<n>, so that the buffer can lead to its line", async () => {
