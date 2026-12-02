@@ -22,6 +22,8 @@ def refuse():
 if argv[:1] == ["test"]:
     sys.exit(subprocess.run([os.environ["BENCH_PYTHON"], "-m", "pytest", "-q"]).returncode)
 if argv[:1] == ["run"] and argv[1:3] == ["wait", "--id"] and len(argv) > 3:
+    if not argv[3].isdigit():
+        refuse()
     try:
         sys.stdout.write(open(os.path.join(jobs, argv[3])).read())
     except OSError:

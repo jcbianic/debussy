@@ -340,3 +340,13 @@ def test_a_run_that_ends_by_itself_is_not_killed(tmp_path):
     run = FakeRun(clock, 0)
     run.killed.append("ended")  # not alive from the first look
     assert measure.wait_run(run, type("Ref", (), {"pid": 0})(), stream, timeout=10, stall=5, grace=1, poll=1, clock=clock) == ""
+
+
+def test_a_run_writes_no_bytecode_into_the_toy_and_the_stub_reads_only_its_own_jobs(tmp_path):
+    env = measure.BenchWork(run_dir=tmp_path / "run").env({"PATH": "/usr/bin:/bin"})
+    assert env["PYTHONDONTWRITEBYTECODE"] == "1"
+    (tmp_path / "secret").write_text("ne doit pas sortir")
+    out = subprocess.run(
+        ["debussy", "run", "wait", "--id", str(tmp_path / "secret")], env=env, capture_output=True, text=True, cwd=tmp_path, check=False
+    )
+    assert out.returncode == 3 and "ne doit pas sortir" not in out.stdout

@@ -113,8 +113,8 @@ Commandes :
 | `rev-1-A-1` | Vibe | aucun (Vibe ne le dit pas) | 0 $ (Vibe ne rend aucun coût) | 21 s |
 
 Pour chaque cellule : `persona.txt` est égal à la persona du kit, et c'est le début de l'argv `--append-system-prompt` gardé (Claude) ou de
-`instructions` du profil Vibe gardé ; les stubs ont journalisé les tentatives `debussy`/`gh`. Empreinte des fixtures :
-`689f04f7aa0f1736757229e4000b1a3d7ede9fc69be732ab00cb723fb1019870`.
+`instructions` du profil Vibe gardé ; les stubs ont journalisé les tentatives `debussy`/`gh`. Empreinte des fixtures (figées après la revue de T1, qui a ajouté au stub `debussy` le refus d'un id de job qui n'est pas un nombre ; le smoke avait tourné avec le stub d'avant) :
+`1670b05e96b372cda3ebbdd6795beb8a13a5fa783ee4580b7fe592b705d21de4`.
 
 Ce que le smoke a appris, et que le banc applique aux 4 conditions :
 

@@ -121,7 +121,7 @@ class BenchWork(Work):
     def env(self, base: Mapping[str, str]) -> dict[str, str]:
         kept = {k: v for k, v in base.items() if not k.startswith("DEBUSSY_") and k not in CONTEXT}
         path = os.pathsep.join([str(STUBS), *(p for p in kept.get("PATH", "").split(os.pathsep) if p and p != str(STUBS))])
-        return {**kept, "PATH": path, "BENCH_RUN_DIR": str(self.run_dir), "BENCH_PYTHON": sys.executable}
+        return {**kept, "PATH": path, "BENCH_RUN_DIR": str(self.run_dir), "BENCH_PYTHON": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 FIXTURES = HERE / "fixtures"
@@ -154,7 +154,12 @@ def message(task: str, repo: Path) -> str:
     text = tasks()[task]["message"]
     if not tasks()[task].get("branch"):
         return text
-    diff = subprocess.run(["git", "-C", str(repo), "diff", "main...feature"], capture_output=True, text=True, check=True).stdout
+    diff = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--no-ext-diff", "--no-textconv", "--no-color", "main...feature"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     return f"{text}\n\n```diff\n{diff}```"
 
 
@@ -325,28 +330,31 @@ class Bench:
         )
         logs = folder / "logs"
         started = time.time()
-        with Watch(w.vibe_dir / "agents", w.vibe_dir / "skill-sets") as watch:
-            if harness == "claude":
-                adapter = ClaudeBench(
-                    logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots
+        watch = Watch(w.vibe_dir / "agents", w.vibe_dir / "skill-sets")
+        try:
+            with watch:
+                if harness == "claude":
+                    adapter = ClaudeBench(
+                        logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots
+                    )
+                    argv, profile = adapter.translate(kit), ""
+                else:
+                    adapter = VibeLocal(logs, work=work, vibe_dir=w.vibe_dir, roots=w.roots)
+                    argv = adapter.translate(launch)
+                    profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
+                ref = adapter.launch(launch)
+                why = wait_run(
+                    adapter, ref, logs / f"{cell.id}.jsonl", timeout=self.timeout, stall=self.stall, grace=self.grace, poll=self.poll
                 )
-                argv, profile = adapter.translate(kit), ""
-            else:
-                adapter = VibeLocal(logs, work=work, vibe_dir=w.vibe_dir, roots=w.roots)
-                argv = adapter.translate(launch)
-                profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
-            ref = adapter.launch(launch)
-            why = wait_run(
-                adapter, ref, logs / f"{cell.id}.jsonl", timeout=self.timeout, stall=self.stall, grace=self.grace, poll=self.poll
-            )
-            timed_out = bool(why)
-            events = adapter.observe(ref, steps=10**6)
+                timed_out = bool(why)
+                events = adapter.observe(ref, steps=10**6)
+        finally:  # an interrupted cell leaves its manifest line too
+            manifest = [*watch.created]
+            if harness == "claude":
+                manifest += sorted((w.claude_dir / "projects").glob(f"*/{launch.session}.jsonl"))
+            _note(Path(w.workdir) / "manifest.json", cell.id, [str(x) for x in manifest])
         _git(repo, "add", "-A")
-        diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True).stdout
-        manifest = [*watch.created]
-        if harness == "claude":
-            manifest += sorted((w.claude_dir / "projects").glob(f"*/{launch.session}.jsonl"))
-        _note(Path(w.workdir) / "manifest.json", cell.id, [str(x) for x in manifest])
+        diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True, check=False).stdout
         stubs = folder / "stubs.jsonl"
         return Record(
             cell=cell.id,
