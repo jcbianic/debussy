@@ -154,6 +154,7 @@
 .thread__step .steps i[data-now] { border-color: var(--sk-now, var(--sk-accent)); background: var(--sk-now, var(--sk-accent)); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-now, var(--sk-accent)) 25%, transparent); }
 .thread[data-state="director"] .thread__step { --sk-now: var(--sk-human); }
 .thread[data-state="failed"] .thread__step { --sk-now: var(--sk-bad); }
+.thread__outcome { flex: none; color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
 .thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
 .thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }

@@ -7112,7 +7112,9 @@ test("the menu of a thread closes a conversation as done: it leaves « Tout » f
   await row.locator("[data-test=thread-menu]").click();
   await page.locator("[role=menuitem][data-act=close-done]").click();
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
-  assert.match(await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).locator("[data-test=thread-open] .sr-only").innerText(), /Clos/);
+  const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." });
+  assert.match(await closed.locator("[data-test=thread-open] .sr-only").innerText(), /Clos, fait/, "its row says how it ended");
+  assert.equal(await closed.getAttribute("data-outcome"), "done");
 });
 
 test("`agent learn` makes a thread « apprentissage » on the Home, at its stage, with no emitted id and a page to lead to", EACH, async () => {

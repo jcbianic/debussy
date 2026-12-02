@@ -506,7 +506,9 @@
         "step": "Étape {at} sur {of} : {label}",
         "outcome": {
           "success": "abouti",
-          "failure": "abandonné"
+          "failure": "abandonné",
+          "done": "fait",
+          "dropped": "abandonné"
         },
         "menu": {
           "label": "Gestes sur « {title} »",

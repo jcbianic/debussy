@@ -506,7 +506,9 @@
         "step": "Stage {at} of {of}: {label}",
         "outcome": {
           "success": "succeeded",
-          "failure": "abandoned"
+          "failure": "abandoned",
+          "done": "done",
+          "dropped": "dropped"
         },
         "menu": {
           "label": "Actions on “{title}”",
