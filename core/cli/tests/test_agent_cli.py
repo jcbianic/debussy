@@ -485,3 +485,43 @@ def test_edit_has_a_persona_play_an_agent_and_personas_lists_who_holds_what(worl
     assert none.exit_code == 0 and "no persona" in none.output
     assert agent(world, monkeypatch, "edit", "--id", b, "--persona", "ghost", noun="agent").exit_code == 1
     assert agent(world, monkeypatch, "edit", "--id", b, noun="agent").exit_code == 2
+
+
+SECRET = "s3cr3t-307-VALUE"
+
+
+def catalogue_instance(world):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text('mcp = ["github", "ghost"]\n')
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN", "NOTES_KEY"]\n')
+    (root / ".env.local").write_text(f"GITHUB_TOKEN={SECRET}\n")
+
+
+def test_connectors_lists_the_servers_with_their_state_and_absent_variables_and_no_value(world, monkeypatch):
+    catalogue_instance(world)
+    out = agent(world, monkeypatch, "connectors", noun="agent")
+    assert out.exit_code == 0
+    assert SECRET not in out.output
+    lines = out.output.splitlines()
+    assert lines[0] == "Connectors: 2 to fix"
+    assert lines[1].split()[:2] == ["!", "ghost"] and "undefined" in lines[1]
+    assert "github" in lines[2] and "unknown" in lines[2] and "lead" in lines[2] and "missing: NOTES_KEY" in lines[2]
+    j = agent(world, monkeypatch, "connectors", "--json", noun="agent")
+    assert SECRET not in j.output
+    assert json.loads(j.output)["to_fix"] == 2
+
+
+def test_connectors_name_details_a_server_and_never_a_value(world, monkeypatch):
+    catalogue_instance(world)
+    out = agent(world, monkeypatch, "connectors", "--name", "github", noun="agent")
+    assert out.exit_code == 0 and SECRET not in out.output
+    assert "npx" in out.output and "GITHUB_TOKEN  present" in out.output and "NOTES_KEY  absent" in out.output
+    assert "lead" in out.output
+    assert SECRET not in agent(world, monkeypatch, "connectors", "--name", "github", "--json", noun="agent").output
+
+
+def test_connectors_name_exits_1_for_an_unknown_server_and_2_for_a_bad_name(world, monkeypatch):
+    catalogue_instance(world)
+    assert agent(world, monkeypatch, "connectors", "--name", "inconnu", noun="agent").exit_code == 1
+    assert agent(world, monkeypatch, "connectors", "--name", "a b", noun="agent").exit_code == 2

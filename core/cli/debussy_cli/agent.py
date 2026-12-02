@@ -17,6 +17,9 @@
         the personas of the instance: the word `--persona` takes, the name, and the agent that plays it
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
+    debussy agent connectors [--name SERVER] [--json]
+        the MCP servers of the instance: state, the agents that name them, calls (ok/ko over 30 days), last run, variables absent (by
+        name, never a value) and, apart, the connectors the runs saw; with --name, one server's definition and a line per agent
     debussy agent assignments --name ID [--among own|given|received] [--limit N] [--offset N] [--json]
         a page of an agent's assignments (own), of the delegations they gave (given) or of its own that are delegations (received),
         newest first, each with the version of the agent it was born of (0 for given: another agent's); the total
@@ -64,6 +67,8 @@ from debussy.agent import (
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
+    ConnectorCatalogue,
+    ConnectorPage,
     Delegation,
     DocumentList,
     NewAgent,
@@ -258,6 +263,46 @@ def personas_agent(as_json: Json = False) -> None:
         return
     lines = [f"{p.word}  « {p.name} »" + (f"  played by {p.agent_name} ({p.agent})" if p.agent else "") for p in found]
     typer.echo("\n".join(lines) or "no persona")
+
+
+@agents.command("connectors")
+@guarded
+def connectors(name: Annotated[str, typer.Option("--name", help="A server: the one to detail.")] = "", as_json: Json = False) -> None:
+    """The instance's MCP servers with their state, the agents that name them and their absent variables (names only); with --name, one server."""
+
+    def row(e: Any) -> str:
+        names = ", ".join(sorted({u.agent for u in e.uses})) or "-"
+        lost = [v.name for v in e.variables if not v.present]
+        last = f"  last {e.session_name} #{e.n} {e.at}" if e.n else ""
+        mark = "! " if e.state in ("failed", "undefined") or lost else "  "
+        return f"{mark}{e.server}  {e.state}  {names}  {e.ok} ok {e.ko} ko{last}" + (f"  missing: {', '.join(lost)}" if lost else "")
+
+    def text(c: ConnectorCatalogue) -> str:
+        lines = [f"Connectors: {c.to_fix} to fix" if c.to_fix else "Connectors:", *(row(e) for e in c.entries)]
+        if c.unreadable:
+            lines.append(f"! {c.unreadable}")
+        if c.seen:
+            lines.append("Seen in the runs:")
+            lines += [f"  {s.server}  {s.source}  {s.ok} ok {s.ko} ko  {', '.join(a.id for a in s.agents)}" for s in c.seen]
+        return "\n".join(lines)
+
+    def page(p: ConnectorPage) -> str:
+        e = p.entry
+        lines = [f"{e.server}  {e.state}" + ("" if e.defined else "  (not defined)")]
+        if e.defined:
+            lines.append(f"command {' '.join([p.command, *p.args])}")
+        lines += [f"{v.name}  {'present' if v.present else 'absent'}" for v in e.variables]
+        for u in e.uses:
+            last = f"  last {u.session_name} #{u.n} {u.at}" if u.n else ""
+            lines.append(f"agent {u.agent}  {u.mode}  {u.state}{f' ({u.status})' if u.status else ''}  {u.ok} ok {u.ko} ko{last}")
+        if p.unreadable:
+            lines.append(f"! {p.unreadable}")
+        return "\n".join(lines)
+
+    if name.strip():
+        output(wiring.debussy().assignments.connector(name.strip()), as_json, page)
+    else:
+        output(wiring.debussy().assignments.connectors(), as_json, text)
 
 
 @agents.command("show")
