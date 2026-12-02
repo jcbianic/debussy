@@ -2172,6 +2172,35 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
 });
 
+test("a framing's contract shows its grid from the deposit; a card whose type declares none has no Contrat line", EACH, async () => {
+  const type = (id, contract) => `[[types]]\nid = "${id}"\nstates = ["todo", "done"]\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\nform = "file"\n${contract ? 'contract = "Critères d\'acceptation"\n' : ""}`;
+  writeFileSync(join(instance, "boards", "grille.toml"), '[board]\nname = "Grille"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type("avec", true) + type("sans", false));
+  for (let i = 0; i < 100 && (await gateway("/boards/grille")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const create = async (kind) => (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: `Une carte ${kind}`, board: "grille", type: kind }) })).json()).id;
+  const [avec, sans] = [await create("avec"), await create("sans")];
+  const framing = join(tmp, "cadrage.md");
+  writeFileSync(framing, "# Cadrage\n\n## Critères d'acceptation\n\n- [C1: test, capture] La grille se lit au dépôt\n- [C2: structure] Le cœur ne nomme aucun type\n- [C3: test] Rien n'est écrit sur un refus\n");
+  for (const id of [avec, sans]) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", framing).status, 0);
+  await page.goto(`${BASE}/cards/${avec}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-contract]");
+  await page.locator("[data-test=card-contract-row]").first().waitFor();
+  assert.deepEqual(await page.locator("[data-test=card-contract-row]").evaluateAll((r) => r.map((e) => e.dataset.criterion)), ["C1", "C2", "C3"]);
+  assert.deepEqual(await page.locator("[data-test=card-contract-text]").allInnerTexts(), ["La grille se lit au dépôt", "Le cœur ne nomme aucun type", "Rien n'est écrit sur un refus"]);
+  const state = (c, p) => page.locator(`[data-criterion=${c}] [data-test=card-contract-cell-${p}]`).getAttribute("data-state");
+  assert.deepEqual([await state("C1", "test"), await state("C1", "capture"), await state("C1", "structure")], ["promised", "promised", "none"]);
+  assert.match(await page.locator("[data-criterion=C1] [data-test=card-contract-cell-test]").innerText(), /promis/);
+  assert.equal((await page.locator("[data-criterion=C1] [data-test=card-contract-cell-structure]").innerText()).trim(), "–");
+  assert.equal((await page.locator("[data-test=card-tab-contract] .card-line__meta").innerText()).trim(), "3");
+  const shown = debussy("card", "show", "--id", String(avec));
+  assert.match(shown.stdout, /contract: 3 criteria · 4 proofs promised/);
+  await page.goto(`${BASE}/cards/${sans}`);
+  await hydrated();
+  await page.locator("[data-test=card-tab-framing]").waitFor();
+  assert.equal(await page.locator("[data-test=card-tab-contract]").count(), 0);
+  assert.doesNotMatch(debussy("card", "show", "--id", String(sans)).stdout, /contract:/);
+});
+
 test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
   await page.goto(`${BASE}/instance/boards`);
