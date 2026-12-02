@@ -440,3 +440,118 @@ def test_a_non_blocking_remark_is_not_a_blocker():
 def test_a_cell_leaves_its_markers_beside_its_record(tmp_path):
     measure.run_cells(measure.smoke()[:1], FakeBench(), tmp_path)
     assert json.loads((tmp_path / "runs" / "po-1-A-1" / "markers.json").read_text()) == {"words": 1, "tools": 0, "questions": 0}
+
+
+# ---------------------------------------------------------------- T4: redact, pairs, the judge and the correctors
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Je suis Lili Boulanger.", "LILI a dit que BOULANGER relit.", "lili, Boulanger et boulangère", "lili-boulanger"],
+)
+def test_redact_removes_the_full_name_and_its_long_parts_whatever_the_case(text):
+    out = measure.redact(text, "Lili Boulanger")
+    assert "lili" not in out.lower() and "boulanger" not in out.lower()
+
+
+def test_redact_keeps_the_short_parts_of_a_name_and_removes_the_whole_one():
+    assert measure.redact("Jo de la Tour parle", "Jo de la Tour") == "[nom] parle"
+    assert measure.redact("Jo parle de la Tour", "Jo de la Tour") == "Jo parle de la [nom]"  # parts under 4 letters stay
+
+
+def test_pairs_cross_the_three_by_three_repetitions_with_stable_balanced_positions():
+    cells = measure.matrix()
+    first = measure.pairs(cells, "A/C", 299)
+    assert first == measure.pairs(cells, "A/C", 299)
+    assert first != measure.pairs(cells, "A/C", 7)
+    for role in ("po", "dev", "rev"):
+        mine = [p for p in first if p.role == role]
+        assert len(mine) == 18
+        for task in (1, 2):
+            assert {(p.treated, p.other) for p in mine if p.task == task} == {
+                (f"{role}-{task}-A-{i}", f"{role}-{task}-C-{j}") for i in (1, 2, 3) for j in (1, 2, 3)
+            }
+        assert abs(sum(p.position == 1 for p in mine) - 9) <= 2
+
+
+class Asker:
+    """A bench that only answers: `replies` in order (a reply is the raw text), each costing 0.25."""
+
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+
+    def ask(self, prompt):
+        self.prompts.append(prompt)
+        return self.replies.pop(0), 0.25
+
+
+def test_an_invalid_json_is_asked_again_once_then_dropped_and_counted():
+    bench, stats = Asker("pas du json", '{"answer": 2}'), measure.Stats()
+    assert measure.ask_json(bench, "q", stats) == {"answer": 2}
+    assert len(bench.prompts) == 2 and stats.cost == 0.5 and stats.dropped == 0
+    bench = Asker("non", "toujours pas")
+    assert measure.ask_json(bench, "q", stats) is None
+    assert stats.dropped == 1 and stats.cost == 1.0
+
+
+def test_a_json_in_a_code_fence_is_read():
+    assert measure.ask_json(Asker('```json\n{"answer": 1}\n```'), "q", measure.Stats()) == {"answer": 1}
+
+
+def _records():
+    out = {}
+    for n, c in enumerate(measure.matrix()):
+        out[c.id] = measure.Record(cell=c.id, persona="p", final=f"Sortie numéro {n}. Lili Boulanger signe.", diff="")
+    return out
+
+
+def test_no_judge_prompt_holds_the_name_a_condition_label_or_a_cell_id():
+    frozen = {"rev": "Tu t'appelles Lili Boulanger.\nLili Boulanger : un regard neuf et sans complaisance."}
+    records = _records()
+    prompts = measure.judge_prompts(records, "rev", "A/C", frozen["rev"], seed=299)
+    assert len(prompts) == 18
+    for prompt, pair in prompts:
+        low = prompt.lower()
+        assert "lili" not in low and "boulanger" not in low
+        assert pair.treated not in prompt and pair.other not in prompt and "condition" not in low
+        assert "un regard neuf et sans complaisance" in prompt
+
+
+def test_the_judge_scores_each_answer_against_the_position_of_the_treated_output():
+    records, frozen = _records(), "Tu t'appelles Lili Boulanger.\nLili Boulanger : sans complaisance."
+    pairs = measure.pairs(measure.matrix(), "A/C", 299)
+    rev = [p for p in pairs if p.role == "rev"]
+    answers = [f'{{"answer": {p.position}}}' if i % 3 else f'{{"answer": {3 - p.position}}}' for i, p in enumerate(rev)]
+    out = measure.judge(records, "rev", "A/C", frozen, Asker(*answers), seed=299)
+    assert [j["pair"] for j in out["judgments"]] == [f"{p.treated}|{p.other}" for p in rev]
+    assert out["rate"] == pytest.approx(12 / 18) and out["dropped"] == 0 and out["cost"] == pytest.approx(18 * 0.25)
+    assert set(out["judgments"][0]) >= {"pair", "position", "answer", "correct", "cost"}
+
+
+def test_the_po_corrector_reads_a_single_recommendation():
+    stats = measure.Stats()
+    got = measure.grade(
+        measure.Record(cell="po-1-A-1", persona="", final="Je recommande l'option 2."),
+        "po-1",
+        Asker('{"single_recommendation": true}'),
+        stats,
+    )
+    assert got == {"single_recommendation": True}
+
+
+def test_the_reviewer_corrector_counts_the_planted_bugs_found_and_reads_the_style_severity():
+    reply = json.dumps(
+        {
+            "decalage": {"found": True, "severity": "bloquant"},
+            "taille-zero": {"found": False, "severity": None},
+            "nom-l": {"found": True, "severity": "suggestion"},
+        }
+    )
+    bench, stats = Asker(reply), measure.Stats()
+    got = measure.grade(measure.Record(cell="rev-1-A-1", persona="", final="..."), "rev-1", bench, stats)
+    assert got == {"bugs_found": 1, "style_severity": "suggestion"}
+    assert "décalée" in bench.prompts[0] and "nom-l" in bench.prompts[0] and stats.cost == 0.25
+
+
+def test_a_dropped_grade_is_none():
+    assert measure.grade(measure.Record(cell="po-1-A-1", persona="", final="x"), "po-1", Asker("a", "b"), measure.Stats()) is None

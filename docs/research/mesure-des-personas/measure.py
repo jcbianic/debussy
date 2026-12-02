@@ -345,6 +345,170 @@ def markers(record: Record, task: str) -> dict:
     return found
 
 
+# ------------------------------------------------------------------------------------------- the judge and the correctors
+
+LIMIT = 20_000  # characters of an output given to the judge
+
+
+@dataclass
+class Stats:
+    """What the judge and the correctors cost, and how many of their answers were dropped (invalid after the second try)."""
+
+    cost: float = 0.0
+    dropped: int = 0
+
+
+def templates() -> dict[str, str]:
+    """The prompt templates of `fixtures/juge.md`, by name."""
+    parts = re.split(r"^## (\w+)\n", (FIXTURES / "juge.md").read_text(), flags=re.M)
+    return {name: body.strip() for name, body in zip(parts[1::2], parts[2::2], strict=True)}
+
+
+def redact(text: str, name: str) -> str:
+    """`text` without the persona's name: the full name, and each of its parts of 4 letters or more, whatever the case."""
+    words = [w for w in re.split(r"\s+", name.strip()) if w]
+    names = [r"\s+".join(re.escape(w) for w in words), *(re.escape(w) for w in words if len(w) >= 4)]
+    return re.sub("|".join(names), "[nom]", text, flags=re.I)
+
+
+@dataclass(frozen=True)
+class Pair:
+    """One judgment: the output of `treated` against the one of `other`, `treated` shown at `position` (1 or 2)."""
+
+    role: str
+    task: int
+    comp: str
+    treated: str
+    other: str
+    position: int
+
+
+def pairs(cells: list[Cell], comp: str, seed: int) -> list[Pair]:
+    """The 3 x 3 crossings of the repetitions of the two conditions of `comp` (`A/C`), per role and task: 18 per role. The position of the
+    treated output is drawn with `seed`, nine times each way per role and comparison, and written down so that it is stable."""
+    left, right = comp.split("/")
+    found = []
+    for role in ROLES:
+        mine = [Pair(role, t, comp, f"{role}-{t}-{left}-{i}", f"{role}-{t}-{right}-{j}", 0) for t in TASKS for i in REPS for j in REPS]
+        mine = [p for p in mine if p.treated in {c.id for c in cells} and p.other in {c.id for c in cells}]
+        slots = [1, 2] * (len(mine) // 2)
+        random.Random(f"{seed}/{role}/{comp}").shuffle(slots)
+        found += [Pair(p.role, p.task, p.comp, p.treated, p.other, slots[k]) for k, p in enumerate(mine)]
+    return found
+
+
+def personality(role: str, cond: str, frozen: str) -> str:
+    """The personality the judge is told of, as the condition `cond` gave it: without the line « Tu t'appelles … » and the name that
+    opens the sentence (the name is the judge's to ignore; what is tested is the sentence)."""
+    lines = persona(role, cond, frozen).splitlines()[1:]
+    name = ROLES[role]["name"]
+    return redact(re.sub(rf"^{re.escape(name)}\s*:\s*", "", "\n".join(lines)), name)
+
+
+def shown(record: Record, role: str) -> str:
+    """What the judge reads of a run: its final text and, for a developer, the diff it left, each cut at `LIMIT`, the name redacted."""
+    text = redact(record.final, ROLES[role]["name"])[:LIMIT]
+    if record.diff:
+        text += "\n\nDiff laissé par l'agent :\n" + redact(record.diff, ROLES[role]["name"])[:LIMIT]
+    return text
+
+
+def judge_prompts(records: dict[str, Record], role: str, comp: str, frozen: str, seed: int) -> list[tuple[str, Pair]]:
+    """The judge's prompt for each pair of a role and a comparison: the task, the personality tested, the two outputs in the drawn order."""
+    cells = [Cell(role, t, c, n) for t in TASKS for c in CONDITIONS for n in REPS]
+    out = []
+    for pair in (p for p in pairs(cells, comp, seed) if p.role == role):
+        treated, other = shown(records[pair.treated], role), shown(records[pair.other], role)
+        first, second = (treated, other) if pair.position == 1 else (other, treated)
+        task = tasks()[f"{role}-{pair.task}"]["message"]
+        out.append(
+            (templates()["juge"].format(task=task, personality=personality(role, comp[0], frozen), first=first, second=second), pair)
+        )
+    return out
+
+
+def ask_json(bench, prompt: str, stats: Stats) -> dict | None:
+    """Asks, and reads a JSON object (a fence around it is fine). An invalid answer is asked again once, with a reminder; invalid twice,
+    it is dropped and counted."""
+    for attempt in range(2):
+        text, cost = bench.ask(prompt if attempt == 0 else f"{prompt}\n\nRéponds uniquement par un JSON valide.")
+        stats.cost += cost
+        body = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+        try:
+            data = json.loads(body)
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            return data
+    stats.dropped += 1
+    return None
+
+
+def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, seed: int = SEED) -> dict:
+    """The judgments of a role and a comparison (18), and the rate of right answers over those not dropped, with the share of answers
+    that said « 1 » (the judge's bias for the first position)."""
+    stats, judgments = Stats(), []
+    for prompt, pair in judge_prompts(records, role, comp, frozen, seed):
+        before = stats.cost
+        got = ask_json(bench, prompt, stats)
+        answer = got.get("answer") if got else None
+        answer = answer if answer in (1, 2) else None
+        judgments.append(
+            {
+                "pair": f"{pair.treated}|{pair.other}",
+                "task": pair.task,
+                "position": pair.position,
+                "answer": answer,
+                "correct": None if answer is None else answer == pair.position,
+                "cost": round(stats.cost - before, 6),
+            }
+        )
+    done = [j for j in judgments if j["correct"] is not None]
+    return {
+        "role": role,
+        "comp": comp,
+        "n": len(done),
+        "rate": sum(j["correct"] for j in done) / len(done) if done else None,
+        "first_rate": sum(j["answer"] == 1 for j in done) / len(done) if done else None,
+        "dropped": len(judgments) - len(done),
+        "cost": stats.cost,
+        "judgments": judgments,
+    }
+
+
+def defects(task: str) -> list[dict]:
+    """The planted defects of a review task, from `fixtures/defauts.toml`."""
+    return tomllib.loads((FIXTURES / "defauts.toml").read_text()).get(task, [])
+
+
+def grade(record: Record, task: str, bench, stats: Stats) -> dict | None:
+    """What needs reading in a run, by a blind corrector: for the PO, a single recommendation; for the reviewer, the planted bugs found
+    and the severity given to the style one. None for the other tasks, or when the corrector's answer is dropped."""
+    name = ROLES[task.split("-")[0]]["name"]
+    output = redact(record.final, name)[:LIMIT]
+    if task.startswith("po"):
+        prompt = templates()["po"].format(task=tasks()[task]["message"], output=output)
+        got = ask_json(bench, prompt, stats)
+        return (
+            None
+            if got is None or not isinstance(got.get("single_recommendation"), bool)
+            else {"single_recommendation": got["single_recommendation"]}
+        )
+    if task.startswith("rev"):
+        planted = defects(task)
+        listed = "\n".join(f"- {d['id']} : {d['description']}" for d in planted)
+        got = ask_json(bench, templates()["rev"].format(defects=listed, output=output), stats)
+        if got is None:
+            return None
+        found = lambda d: bool((got.get(d["id"]) or {}).get("found"))  # noqa: E731
+        style = next((d for d in planted if d["kind"] == "style"), None)
+        return {
+            "bugs_found": sum(found(d) for d in planted if d["kind"] == "bug"),
+            "style_severity": (got.get(style["id"]) or {}).get("severity") if style and found(style) else None,
+        }
+    return None
+
+
 def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
     """Plays each cell that has no `record.json` yet (the resume is idempotent), one after the other."""
     for cell in cells:
