@@ -864,6 +864,15 @@ class ContractRow(View):
     id: str
     text: str
     cells: list[ContractCell]
+    tickets: list[str] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
+
+
+class ContractPromise(View):
+    """The size of what a plan promises: the distinct bricks, edges and interfaces its tickets name together."""
+
+    bricks: int
+    edges: int
+    interfaces: int
 
 
 class ContractView(View):
@@ -874,6 +883,8 @@ class ContractView(View):
     criteria: int
     promised: int
     rows: list[ContractRow]
+    tickets: int = 0  # the tickets of the plan deposited; 0 before it
+    promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
 
 
 class CardMeasure(View):

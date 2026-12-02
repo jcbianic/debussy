@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from debussy.artifact import Artifact
-from debussy.card.views import ContractCell, ContractRow, ContractView
+from debussy.card.views import ContractCell, ContractPromise, ContractRow, ContractView
 from debussy.cycle import ArtifactTypeView
 from debussy.kernel.errors import invalid
 
@@ -26,14 +26,41 @@ def promised(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) ->
     return carrier, criteria
 
 
+def planned(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> tuple[Any, ...]:
+    """The tickets of the last deposit (by place) of the type that declares the plan among `types`; empty when there is none."""
+    carrier = next((t for t in types if t.plan), None)
+    mine = [a for a in held.values() if carrier and a.deposit.type == carrier.id]
+    return max(mine, key=lambda a: a.place).deposit.tickets if mine else ()
+
+
 def grid(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> ContractView | None:
     """The grid of a card's contract: from the last deposit of the type that declares one among `types`, a row per criterion, its promised
-    cells only. None when `promised` finds none."""
+    cells only, and the tickets of the plan that carry it. None when `promised` finds none."""
     if (found := promised(held, types)) is None:
         return None
     carrier, criteria = found
-    rows = [ContractRow(id=c.id, text=c.text, cells=[ContractCell.model_validate({"proof": p}) for p in c.proofs]) for c in criteria]
-    return ContractView(type=carrier.id, criteria=len(rows), promised=sum(len(r.cells) for r in rows), rows=rows)
+    tickets = planned(held, types)
+    rows = [
+        ContractRow(
+            id=c.id,
+            text=c.text,
+            cells=[ContractCell.model_validate({"proof": p}) for p in c.proofs],
+            tickets=[t.id for t in tickets if c.id in t.criteria],
+        )
+        for c in criteria
+    ]
+    promise = (
+        ContractPromise(
+            bricks=len({b for t in tickets for b in t.bricks}),
+            edges=len({e for t in tickets for e in t.edges}),
+            interfaces=len({i for t in tickets for i in t.interfaces}),
+        )
+        if tickets
+        else None
+    )
+    return ContractView(
+        type=carrier.id, criteria=len(rows), promised=sum(len(r.cells) for r in rows), rows=rows, tickets=len(tickets), promise=promise
+    )
 
 
 def crossed(criteria: Sequence[Any], tickets: Sequence[Any]) -> None:

@@ -222,3 +222,37 @@ def test_a_refused_plan_leaves_no_line_and_no_file(framed, tmp_path):  # 311:C11
     after = framed.cards.get("1")
     assert after.journal == before.journal and after.artifacts == before.artifacts
     assert sorted(f for f in framed.media.rglob("*") if f.is_file()) == files
+
+
+# ------------------------------------------------------------------------------------ the ticket column and the promise's size (311:C12)
+
+
+def test_the_grid_gains_the_ticket_column_once_the_plan_is_deposited(framed, tmp_path):  # 311:C12
+    assert [r.tickets for r in framed.cards.get("1").contract.rows] == [[], []]
+    framed.cards.deposit(
+        "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T2", ["C2"])))], HANDLER
+    )
+    view = framed.cards.get("1").contract
+    assert [r.tickets for r in view.rows] == [["T1"], ["T1", "T2"]]
+    assert view.tickets == 2
+
+
+def test_a_criterion_framed_after_the_plan_has_no_ticket_and_nothing_is_refused(framed, tmp_path):  # 311:C12
+    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"])))], HANDLER)
+    later = FRAMED + "- [C3: test] trois\n"
+    framed.cards.deposit("1", "framing", [file(tmp_path, later)], HANDLER)
+    assert [r.tickets for r in framed.cards.get("1").contract.rows] == [["T1"], ["T1"], []]
+
+
+def test_the_promise_is_counted_once_per_brick_edge_and_interface(framed, tmp_path):  # 311:C12
+    text = plan(
+        ticket("T1", ["C1", "C2"], bricks=["card", "board"], edges=["+card→board"], interfaces=["+card:Cards.contract"]),
+        ticket("T2", ["C2"], bricks=["card"], edges=["+card→board"], interfaces=["+card:Cards.contract", "-board:Old"]),
+    )
+    framed.cards.deposit("1", "build-plan", [planned(tmp_path, text)], HANDLER)
+    p = framed.cards.get("1").contract.promise
+    assert (p.bricks, p.edges, p.interfaces) == (2, 1, 2)
+
+
+def test_a_grid_before_any_plan_has_no_promise_size(framed):  # 311:C12
+    assert framed.cards.get("1").contract.promise is None
