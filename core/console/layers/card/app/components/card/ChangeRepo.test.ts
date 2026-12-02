@@ -77,6 +77,16 @@ test("a card at an atelier that has not pushed reads « carte sans branche », n
   assert.doesNotMatch(text, /introuvable|clone/);
 });
 
+test("a diff read for a card at a runner says where, and nothing pushed says it too", async () => {
+  const read = { ...SOURCE, copied: true, runner_name: "portable" };
+  const { find } = await mount(ChangeRepo, { source: read });
+  assert.match(find("[data-test=card-repo-runner]")!.textContent!, /à l'atelier portable/);
+  const none = { ...read, missing: "head" as const, missing_from: "default" as const, looked: ["origin/card-42"], files: 0 };
+  const text = (await mount(ChangeRepo, { source: none })).find("[data-test=card-repo-notice]")!.textContent!;
+  assert.match(text, /À l'atelier portable : rien de poussé/);
+  assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo-runner]"), null);
+});
+
 test("an unreadable clone is a warning that names no ref", async () => {
   const { find } = await mount(ChangeRepo, { source: { ...SOURCE, missing: "clone", looked: ["/c/app"], files: 0 } });
   const notice = find("[data-test=card-repo-notice]")!;

@@ -19,12 +19,11 @@ from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Entry, Journal
-from debussy.session import Attachment
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
 from debussy.kernel.text import clipped_title
-from debussy.session import Told
+from debussy.session import Attachment, Told
 from debussy.worksite import Worksites
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)

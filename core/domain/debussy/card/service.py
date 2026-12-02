@@ -417,7 +417,7 @@ class Cards:
         self._runners = runners
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._runner_at = lambda key: where(key) or self._runner_of(key)  # the runner a card's key works at, said once for the worksite and the diff
+        self._said_where = where
         self._worksite = Worksites(
             folders,
             pulls or gh.pull,
@@ -4112,6 +4112,10 @@ class Cards:
         with self._lock:
             c = self._store.card(int(key))
         return self._runners.of(c.director) if c is not None else ""
+
+    def _runner_at(self, key: str) -> str:
+        """The runner a card's key works at, said once for the worksite and the diff: the one `where` says, else `_runner_of`'s."""
+        return self._said_where(key) or self._runner_of(key)
 
     def _runner_name(self, runner: str) -> str:
         """The name of a runner as a person reads it (its id when the register does not know it); empty for the Hub's."""

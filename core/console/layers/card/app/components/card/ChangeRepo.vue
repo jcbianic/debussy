@@ -23,12 +23,14 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       <code class="mono card-repo__refs">
         <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span><span v-if="source.stale" class="card-repo__stale" data-test="card-repo-stale"><UIcon name="i-lucide-clock-alert" class="icon-s" />{{ source.fetched_at ? t("card.changes.staleSince", { ago: ago(source.fetched_at, now) }) : t("card.changes.stale") }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
       </code>
+      <span v-if="source.runner_name" class="card-repo__copy" data-test="card-repo-runner"><UIcon name="i-lucide-laptop" class="icon-s" />{{ t("card.changes.atRunner", { name: source.runner_name }) }}</span>
       <span v-if="source.fetched_at && !source.stale" class="card-repo__copy" data-test="card-repo-read"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.changes.readAgo", { ago: ago(source.fetched_at, now) }) }}</span>
       <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
     </header>
     <BaseNotice v-if="source.missing" :tone="warned ? 'warn' : undefined" :icon="warned ? 'i-lucide-triangle-alert' : 'i-lucide-info'" data-test="card-repo-notice">
       <span class="card-repo__why">
-        <b v-if="noBranch">{{ t("card.changes.missing.noBranch") }}</b>
+        <b v-if="noBranch && source.runner_name">{{ t("card.changes.missing.nothingPushed", { name: source.runner_name }) }}</b>
+        <b v-else-if="noBranch">{{ t("card.changes.missing.noBranch") }}</b>
         <b v-else-if="source.missing === 'base'">{{ t("card.changes.missing.base", { name: source.base }) }}</b>
         <b v-else-if="source.missing === 'head'">{{ t("card.changes.missing.head", { name: source.head }) }}</b>
         <b v-else>{{ t("card.changes.missing.clone") }}</b>

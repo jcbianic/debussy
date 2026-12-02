@@ -1105,7 +1105,7 @@ class DiffSource(View):
     stale: bool  # the base was declared or read in the pull request, found on `origin/…`, and the fetch of this read did not work: as fresh as the last one that did
     fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
     copied: bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name` (card 226): never `stale`, `fetched_at` says its age
-    runner_name: str = ""  # the runner the card works at, as a person reads it (ADR 0106, D10); empty: the Hub: what the diff says it is read for
+    runner_name: str = ""  # the runner the card works at, as a person reads it (ADR 0106, D10); empty: the Hub's
 
 
 class CardDiff(View):

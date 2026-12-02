@@ -715,7 +715,13 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned], at_runner: 
         diff_brief(n),
     ]
     for r in repositories:
-        where = clone_at_runner(r) if at_runner else f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        where = (
+            clone_at_runner(r)
+            if at_runner
+            else f"{r.path} (présent)"
+            if r.present
+            else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        )
         lines.append(
             f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository}{', ' + r.role if r.role else ''} ; clone : {where}"
         )
@@ -742,7 +748,13 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]], at_runn
         diff_brief(c.id),
     ]
     for r, work in places:
-        clone = clone_at_runner(r) if at_runner else f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        clone = (
+            clone_at_runner(r)
+            if at_runner
+            else f"{r.path} (présent)"
+            if r.present
+            else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        )
         lines.append(f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository} ; dossier de travail : {work} ; clone : {clone}")
     return "\n".join(lines)
 

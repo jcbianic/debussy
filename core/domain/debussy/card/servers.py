@@ -63,7 +63,9 @@ class Servers:
         is no server of its type; and `AT_RUNNER` for a card that works at a runner (the server comes there with card 226's T6c)."""
         d.director_only(caller, "lancer un serveur" if on else "arrêter un serveur")
         if on and (at := self._runner(key)):
-            raise refused("AT_RUNNER", f"la carte {key} travaille à l'atelier {at} : le serveur de carte n'y est pas encore (carte 226, T6c)")
+            raise refused(
+                "AT_RUNNER", f"la carte {key} travaille à l'atelier {at} : le serveur de carte n'y est pas encore (carte 226, T6c)"
+            )
         c, a, deposited = self._declared(key, type, live=on)
         if not on:
             found = self._worksite.stop(str(c.id), a.id)
