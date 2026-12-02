@@ -13,6 +13,8 @@ when a full suite left their files, and gives only `tests.pytest`, `.console`, `
     structure.interface.<module>, .deps, .edges   what the branch moved (HEAD minus the merge-base, zeros included) of a module's pinned
                                                `INTERFACE`, of the direct dependencies and of the import links between modules (grimp); in
                                                both tracks, left out and said when there is no merge-base or grimp
+    structure                                  not a number: the closed key of card 310 (ADR 0072, D4 amended), the edges and interface names
+                                               the branch added and removed and the files it touched, by brick, and what is not measured
 
 A number that cannot be computed is left out and said on stderr (a metric the report omits is shown absent, never 0); the script exits 0
 whatever it could not compute. `python tools/report.py [--fast] [FILE]` writes FILE (default `.venv/debussy-report.json`)."""
@@ -28,9 +30,10 @@ import tarfile
 import tempfile
 import tomllib
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 Runner = Callable[[Sequence[str], Path], str]  # a command and its folder to its output, whatever its exit code; OSError if it cannot start
 
@@ -228,19 +231,39 @@ def junit_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
 
 # -------------------------------------------------------------------------------------------------------------------------- structure
 
-EDGES = """
-import importlib.util, sys
-import grimp
-root = sys.argv[1]
+ARCH_FUNCTIONS = ("interfaces", "exported", "verbs")  # what the script loads from each tree's architecture test
+# Run once per tree, in a process of its own that puts the tree's packages first and refuses another's `debussy`: the edges between bricks
+# (grimp) and the interface names (`brick`, `Name`), each family in its own `try`, a failure kept as its cause and the family `null`.
+SHAPE = """
+import importlib.util, json, sys
+root, functions = sys.argv[1], sys.argv[2].split(",")
 dirs = {"debussy": f"{root}/core/domain", "debussy_cli": f"{root}/core/cli", "debussy_gateway": f"{root}/core/gateway"}
 sys.path[:0] = dirs.values()
 for pkg, d in dirs.items():
     spec = importlib.util.find_spec(pkg)
     if not spec or not spec.origin or not spec.origin.startswith(d):
         raise SystemExit(f"{pkg} is not the tree's: {spec and spec.origin}")
-g = grimp.build_graph(*dirs, include_external_packages=False, cache_dir=None)
-mods = [*sorted(g.find_children("debussy")), "debussy_cli", "debussy_gateway"]
-print(sum(1 for a in mods for b in mods if a != b and g.direct_import_exists(importer=a, imported=b, as_packages=True)))
+out = {"edges": None, "names": None, "errors": {}}
+try:
+    import grimp
+    g = grimp.build_graph(*dirs, include_external_packages=False, cache_dir=None)
+    mods = [*sorted(g.find_children("debussy")), "debussy_cli", "debussy_gateway"]
+    brick = lambda m: {"debussy_cli": "cli", "debussy_gateway": "gateway"}.get(m, m.removeprefix("debussy."))
+    out["edges"] = sorted(
+        [brick(a), brick(b)] for a in mods for b in mods if a != b and g.direct_import_exists(importer=a, imported=b, as_packages=True)
+    )
+except Exception as e:
+    out["errors"]["edges"] = repr(e)
+try:
+    spec = importlib.util.spec_from_file_location("tree_architecture", f"{root}/core/tests/test_architecture.py")
+    arch = importlib.util.module_from_spec(spec)
+    sys.modules["tree_architecture"] = arch
+    spec.loader.exec_module(arch)
+    interfaces, exported, verbs = (getattr(arch, f) for f in functions)
+    out["names"] = sorted([m, n] for m in interfaces() for n in {*exported(m), *verbs(m)})
+except Exception as e:
+    out["errors"]["names"] = repr(e)
+print(json.dumps(out))
 """
 WORKSPACE_FOLDERS = ("", "domain", "cli", "gateway")
 
@@ -273,29 +296,90 @@ def dependency_names(root: Path) -> set[str]:
     return (names - own) | {f"npm:{n}" for k in ("dependencies", "devDependencies") for n in package.get(k, {})}
 
 
+def tree_shape(runner: Runner, root: Path) -> dict[str, Any]:
+    """The edges and the interface names of the tree at `root`, as `SHAPE` says them (a family it could not read is `None`, its cause in
+    `errors`), read in a process that refuses a `debussy` that is not the tree's."""
+    return dict(json.loads(runner([sys.executable, "-I", "-c", SHAPE, str(root), ",".join(ARCH_FUNCTIONS)], root)))
+
+
 def edge_count(runner: Runner, root: Path) -> int:
-    """The ordered pairs of modules (the children of `debussy`, `debussy_cli`, `debussy_gateway`) where one imports the other, read by grimp
-    in a process that puts the tree's own packages first and refuses to count another's."""
-    return int(runner([sys.executable, "-I", "-c", EDGES, str(root)], root).strip())
+    """The ordered pairs of bricks where one imports the other, in the tree at `root`."""
+    edges = tree_shape(runner, root)["edges"]
+    if edges is None:
+        raise RuntimeError("the edges of the tree cannot be read")
+    return len(edges)
 
 
-def structure_move(runner: Runner, new: Path, old: Path, say: Callable[[str], None]) -> dict[str, int]:
-    """What `new` moved of the structure against `old`, each family apart (one that cannot be read is left out and said)."""
+Shapes = tuple[dict[str, Any], dict[str, Any]]  # the shape of the tree measured, then of its base
+
+
+def structure_move(runner: Runner, new: Path, old: Path, say: Callable[[str], None], shapes: Shapes | None = None) -> dict[str, int]:
+    """What `new` moved of the structure against `old`, each family apart (one that cannot be read is left out and said). `shapes`: those of
+    the two trees, when already read."""
     found: dict[str, int] = {}
 
     def interface() -> dict[str, int]:
         a, b = (interface_sums((r / "core/tests/test_architecture.py").read_text()) for r in (new, old))
         return {f"structure.interface.{m}": a.get(m, 0) - b.get(m, 0) for m in sorted(a | b)}
 
+    def edges() -> dict[str, int]:
+        after, before = shapes or (tree_shape(runner, new), tree_shape(runner, old))
+        if after["edges"] is None or before["edges"] is None:
+            raise RuntimeError("the edges of a tree cannot be read")
+        return {"structure.edges": len(after["edges"]) - len(before["edges"])}
+
     for what, compute in (
         ("interface", interface),
         ("deps", lambda: {"structure.deps": len(dependency_names(new)) - len(dependency_names(old))}),
-        ("edges", lambda: {"structure.edges": edge_count(runner, new) - edge_count(runner, old)}),
+        ("edges", edges),
     ):
         try:
             found.update(compute())
         except Exception as e:
             say(f"report: structure {what} left out: {e!r}")
+    return found
+
+
+def brick_of(path: str) -> tuple[str, str] | None:
+    """The brick a changed file belongs to and its path in it, or None: tests, docs, tools, the console and the rest are in none."""
+    parts = path.split("/")
+    if set(parts) & {"tests", "__tests__", "e2e"} or parts[-1].startswith("test_"):
+        return None
+    for prefix, brick in (("core/cli/debussy_cli/", "cli"), ("core/gateway/debussy_gateway/", "gateway")):
+        if path.startswith(prefix):
+            return brick, path[len(prefix) :]
+    if path.startswith("core/domain/debussy/") and len(rest := parts[3:]) >= 1:
+        name = rest[0][:-3] if len(rest) == 1 and rest[0].endswith(".py") else rest[0] if len(rest) > 1 else ""
+        return (name, "/".join(rest[1:]) or rest[0]) if name and name != "__init__" else None
+    return None
+
+
+def bricks_touched(runner: Runner, root: Path, base: str) -> dict[str, list[str]]:
+    """The files `git diff` says the tree changed against `base` (the working tree's, not committed included), by brick."""
+    found: dict[str, list[str]] = {}
+    for path in runner(["git", "diff", "--name-only", "--no-renames", base], root).splitlines():
+        if (hit := brick_of(path)) is not None:
+            found.setdefault(hit[0], []).append(hit[1])
+    return {b: sorted(files) for b, files in sorted(found.items())}
+
+
+def structure_detail(runner: Runner, root: Path, shapes: Shapes, base: str, say: Callable[[str], None]) -> dict[str, Any]:
+    """The `structure` key of the report (ADR 0072 D4, amended): each family given or, when it cannot be read, said `tool` and said on
+    stderr; the console is never measured."""
+    new, old = shapes
+    found: dict[str, Any] = {"unmeasured": {"console": "console"}}
+    for family in ("edges", "names"):
+        if new[family] is None or old[family] is None:
+            found["unmeasured"][family] = "tool"
+            say(f"report: structure {family} not measured: {new['errors'].get(family) or old['errors'].get(family)}")
+            continue
+        was, now = {tuple(p) for p in old[family]}, {tuple(p) for p in new[family]}
+        found[family] = {"added": sorted(map(list, now - was)), "removed": sorted(map(list, was - now))}
+    try:
+        found["bricks"] = bricks_touched(runner, root, base)
+    except Exception as e:
+        found["unmeasured"]["bricks"] = "tool"
+        say(f"report: structure bricks not measured: {e!r}")
     return found
 
 
@@ -311,13 +395,18 @@ def base_tree(runner: Runner, root: Path, base: str) -> Iterator[Path]:
         yield out
 
 
-def structure_figures(runner: Runner, core: Path, say: Callable[[str], None]) -> dict[str, int]:
-    """The structure the branch moved against its merge-base with `origin/HEAD`; no merge-base, nothing."""
+def structure_figures(runner: Runner, core: Path, say: Callable[[str], None]) -> dict[str, Any]:
+    """The structure the branch moved against its merge-base with `origin/HEAD`: the numbers, and the key `structure`; no merge-base,
+    nothing. The shape of each tree is read once."""
     base = runner(["git", "merge-base", "HEAD", "origin/HEAD"], core).strip()
     if not base:
         raise RuntimeError("no merge-base with origin/HEAD: no structure to compare")
     with base_tree(runner, core.parent, base) as old:
-        return structure_move(runner, core.parent, old, say)
+        shapes = (tree_shape(runner, core.parent), tree_shape(runner, old))
+        return {
+            **structure_move(runner, core.parent, old, say, shapes),
+            "structure": structure_detail(runner, core.parent, shapes, base, say),
+        }
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- report
@@ -325,12 +414,12 @@ def structure_figures(runner: Runner, core: Path, say: Callable[[str], None]) ->
 
 def report(
     runner: Runner, core: Path, say: Callable[[str], None] = lambda s: print(s, file=sys.stderr), fast: bool = False
-) -> dict[str, float]:
+) -> dict[str, Any]:
     """Every number that can be computed; each metric apart, so that one that cannot leaves the others and is said. `fast`: the fast track's,
     with no coverage, no ESLint and no e2e, even when their files are there."""
-    found: dict[str, float] = {}
+    found: dict[str, Any] = {}
 
-    def take(what: str, compute: Callable[[], dict[str, int] | dict[str, float]]) -> None:
+    def take(what: str, compute: Callable[[], Mapping[str, Any]]) -> None:
         try:
             found.update(compute())
         except Exception as e:  # a tool that is not there, an output that is not what it was: the number is left out
