@@ -64,7 +64,7 @@ class ArtifactType:
     recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none, or a server's former flat keys
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
-    plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (card 311)
+    plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
 
     @property
     def answered(self) -> bool:
@@ -136,7 +136,7 @@ class Criterion:
 
 @dataclass(frozen=True)
 class Ticket:
-    """A ticket of the plan's `toml contract` block (card 311): its `id`, the criteria it carries (`Cn`), and the structure it promises, each
+    """A ticket of the plan's `toml contract` block (ADR 0072): its `id`, the criteria it carries (`Cn`), and the structure it promises, each
     optional: its `bricks`, its `edges` (`+a→b`, `-a→b`: `a` imports `b`) and its `interfaces` (`+brick:Name`, `-brick:Name`)."""
 
     id: str
@@ -144,10 +144,6 @@ class Ticket:
     bricks: tuple[str, ...] = ()
     edges: tuple[str, ...] = ()
     interfaces: tuple[str, ...] = ()
-
-    @property
-    def promises_structure(self) -> bool:
-        return bool(self.bricks or self.edges or self.interfaces)
 
 
 @dataclass(frozen=True)
@@ -493,7 +489,7 @@ def _contract_blocks(text: str) -> list[str]:
 
 
 def tickets(text: str) -> tuple[Ticket, ...]:
-    """The tickets of a plan's `toml contract` block (card 311): `[[tickets]]` with `id` (one word, once), `criteria` (`Cn`, at least one) and,
+    """The tickets of a plan's `toml contract` block (ADR 0072): `[[tickets]]` with `id` (one word, once), `criteria` (`Cn`, at least one) and,
     optionally, `bricks`, `edges` (`±a→b`) and `interfaces` (`±brick:Name`). The form is closed: another key, the table's too, is refused.
     None when the text has no such block; refused `CONTRACT`, naming the ticket, when the block is malformed, or twice."""
     blocks = _contract_blocks(text)
@@ -534,9 +530,9 @@ def tickets(text: str) -> tuple[Ticket, ...]:
         for c in lists["criteria"]:
             if not _CRITERION_ID.fullmatch(c):
                 raise bad(f"« {c} » n'est pas un critère (`Cn`, par exemple C1)")
-        for e in lists["edges"]:
-            if not _EDGE.fullmatch(e):
-                raise bad(f"l'arête « {e} » s'écrit `+a→b` ou `-a→b` (a importe b)")
+        for edge in lists["edges"]:
+            if not _EDGE.fullmatch(edge):
+                raise bad(f"l'arête « {edge} » s'écrit `+a→b` ou `-a→b` (a importe b)")
         for i in lists["interfaces"]:
             if not _INTERFACE.fullmatch(i):
                 raise bad(f"l'interface « {i} » s'écrit `+brique:Nom` ou `-brique:Nom`")

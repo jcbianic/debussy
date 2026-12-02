@@ -54,7 +54,7 @@ def crossed(criteria: Sequence[Any], tickets: Sequence[Any]) -> None:
         carrying = [t for t in tickets if c.id in t.criteria]
         if not carrying:
             raise invalid("CONTRACT", f"{c.id} n'est porté par aucun ticket")
-        if "structure" in c.proofs and not any(t.promises_structure for t in carrying):
+        if "structure" in c.proofs and not any(t.bricks or t.edges or t.interfaces for t in carrying):
             raise invalid(
                 "CONTRACT",
                 f"{c.id} promet `structure` au cadrage, mais ses tickets ({', '.join(t.id for t in carrying)}) ne promettent ni brique, ni arête, ni interface",
