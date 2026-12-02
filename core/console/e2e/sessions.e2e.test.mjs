@@ -4604,6 +4604,8 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     await openFold("Réglages");
     assert.match(await page.locator("[data-test=card-facts]").innerText(), /Créée par/);
     await openFold("Métriques");
+    assert.equal(await page.locator("[data-test=card-rail-metrics] [data-test=rail-metrics]").count(), 0, "the rail keeps what is out or sums up, not the counts");
+    await page.click("[data-test=card-rail-metrics] [data-test=figures-open]");   // the counts are the Metrics tab's
     const metrics = await page.locator("[data-test=rail-metrics]").innerText();
     for (const label of ["Runs", "Sessions", "Interventions du Directeur"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
     assert.equal(await page.locator("[data-test=card-totals]").count(), 0);
