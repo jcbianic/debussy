@@ -225,3 +225,33 @@ def test_the_cut_by_release_by_feature_puts_each_intake_in_its_features_release(
 
 def test_the_cut_by_release_by_board_is_admitted(w):
     assert w.plans.read(Cut(columns="release", rows="board")).cut.columns == "release"
+
+
+def test_a_release_whose_intakes_are_all_dropped_or_merged_is_ready_one_at_least(w):
+    gone, joined, keeper = intake(w, "a"), intake(w, "b"), intake(w, "c")
+    r = release(w)
+    file(w, feature(w, gone, joined), r)
+    w.plans.set(gone, PlanChange.dropped("en double"), DIRECTOR)
+    w.plans.set(joined, PlanChange.merged(keeper), DIRECTOR)
+    assert state(w, r) == "ready"
+
+
+def test_a_release_with_no_intake_at_all_stays_not_ready_even_after_others_are_dropped(w):
+    other = intake(w)
+    r = release(w)
+    file(w, feature(w), r)
+    w.plans.set(other, PlanChange.dropped("en double"), DIRECTOR)
+    assert state(w, r) == "open"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [PlanChange.dropped("en double"), PlanChange.merged("intake:2"), PlanChange.triaged("unclear")],
+    ids=["drop", "merge", "triage"],
+)
+def test_an_armed_intake_is_neither_dropped_merged_nor_sorted_again(w, change):
+    armed = intake(w, "a")
+    assert intake(w, "b") == "intake:2"
+    w.plans.arm(armed, DIRECTOR)
+    refusal(lambda: w.plans.set(armed, change, DIRECTOR), Kind.REFUSED, "ARMED")
+    assert [t.intake.key for c in w.plans.read(HORIZONS).columns if c.live for t in c.tiles] == [armed]
