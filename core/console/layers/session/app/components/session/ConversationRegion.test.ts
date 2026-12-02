@@ -106,3 +106,11 @@ test("it tells the owner whether a draft is being written, for the session shown
   await settle();
   assert.deepEqual(emitted.draft?.at(-1), [true], "the first session's draft is still there");
 });
+
+test("a region that goes away says there is no draft any more, so the owner's tab does not keep saying there is one", async () => {
+  serve();
+  const { find, emitted, unmount } = await region({ session: "s1" });
+  await write(find, "un début");
+  unmount();
+  assert.deepEqual(emitted.draft?.at(-1), [false]);
+});

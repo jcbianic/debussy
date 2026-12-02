@@ -17,7 +17,8 @@ const props = defineProps<{
 const emit = defineEmits<{ retitled: []; draft: [writing: boolean] }>();
 const now = useNow();
 const { data, chat, persona, text, files, sending, annotating, submit, retitle } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !!props.composer.files, retitled: () => emit("retitled") });
-watch(text, (v) => emit("draft", !!v.trim()));   // the owner's tab says « message en cours » while one is written
+watch(text, (v) => emit("draft", !!v.trim()), { immediate: true });
+onBeforeUnmount(() => emit("draft", false));   // the owner's tab says « message en cours » while one is written
 const who = computed(() => chat.value?.persona ?? persona.value);
 const busy = computed(() => sending.busy.value || annotating.busy.value);
 </script>
