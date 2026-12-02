@@ -516,3 +516,66 @@ test("the grain a style may lay is a token of the theme, the one estampe draws w
   assert.match(css("theme/base.css"), /:root\s*\{[^}]*--sk-grain:\s*url\("data:image\/svg\+xml/);
   assert.match(styleTokens("estampe")["--sk-backdrop"] ?? "", /^var\(--sk-grain\), var\(--sk-ground\)$/);
 });
+
+/** The colour OKLab says: the inverse of `oklab`, back in sRGB as `rgb(r g b)`. */
+function fromOklab([L, a, b]: [number, number, number]): string {
+  const [l, m, s] = [L + 0.3963377774 * a + 0.2158037573 * b, L - 0.1055613458 * a - 0.0638541728 * b, L - 0.0894841775 * a - 1.291485548 * b].map((x) => x ** 3) as [number, number, number];
+  const linear = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  const [r, g, bl] = linear.map((c) => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
+  return `rgb(${[r, g, bl].map((c) => (c as number).toFixed(3)).join(" ")})`;
+}
+
+/** `color-mix(in oklab, a p%, b)` of two opaque colours. */
+function mix(a: string, percent: number, b: string): string {
+  const [x, y] = [oklab(a), oklab(b)], p = percent / 100;
+  return fromOklab([x[0] * p + y[0] * (1 - p), x[1] * p + y[1] * (1 - p), x[2] * p + y[2] * (1 - p)]);
+}
+
+/** A colour laid over the others, from the ground up, as the eye sees it. */
+function flat(...layers: string[]): string {
+  const [ground = "", ...on] = layers;
+  const [r, g, b] = on.reduce((under, layer) => over(rgba(layer), under), rgba(ground));
+  return `rgb(${[r, g, b].map((c) => (c as number).toFixed(3)).join(" ")})`;
+}
+
+/** What `[data-tok]` rules of components/base.css draw: kind -> [the tint the colour is taken from, its share of the mix with the ink]. */
+function codeColours(): Record<string, [string, number]> {
+  const rules = [...css("components/base.css").matchAll(/^\[data-tok="(\w+)"\]\s*\{([^}]*)\}/gm)];
+  return Object.fromEntries(rules.map(([, kind = "", body = ""]) => {
+    const [, from = "", share = ""] = /color:\s*color-mix\(in oklab,\s*var\(--sk-([\w-]+)\)\s+(\d+)%,\s*var\(--sk-ink\)\)/.exec(body) ?? [];
+    assert.ok(from, `[data-tok=${kind}]: a colour mixed toward the ink`);
+    return [kind, [from, Number(share)]];
+  }));
+}
+
+test("every code token reads on every ground code is drawn on, in every palette and mode, and none is green or red", () => {
+  const colours = codeColours();
+  assert.deepEqual(Object.keys(colours).sort(), ["attr", "comment", "keyword", "name", "number", "string", "tag"]);
+  for (const [kind, [from]] of Object.entries(colours)) assert.ok(!/^(ok|bad|tint-green|tint-red)$/.test(from), `${kind} is drawn from ${from}`);
+  for (const { id } of PALETTES) {
+    for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
+      const v = (name: string) => tokens[`--sk-${name}`] ?? "";
+      const tint = (c: string, a: number) => `rgb(${rgba(c).slice(0, 3).join(" ")} / ${a})`;
+      const grounds: [string, string][] = [
+        ["a block", flat(v("ground"), v("surface"), v("sunk"))],
+        ["the context of a diff", flat(v("ground"), v("raised"))],
+        ["an added line of a diff", flat(v("ground"), v("raised"), tint(v("ok"), 0.14))],
+        ["a removed line of a diff", flat(v("ground"), v("raised"), tint(v("bad"), 0.14))],
+        ["an added line of a source", flat(v("ground"), v("raised"), tint(v("ok"), 0.1))],
+        ["a removed line of a source", flat(v("ground"), v("raised"), tint(v("bad"), 0.1))],
+      ];
+      for (const [on, ground] of grounds) {
+        for (const [kind, [from, share]] of Object.entries(colours)) {
+          const ratio = contrast(mix(v(from), share, v("ink")), ground, ground);
+          assert.ok(ratio >= 4.5, `${id} (${mode}): ${kind} on ${on} is ${ratio.toFixed(2)}, under 4.5`);
+        }
+        if (/diff|source/.test(on) && /added|removed/.test(on)) assert.ok(contrast(v("ink"), ground, ground) >= 4.5, `${id} (${mode}): the ink on ${on}`);
+      }
+    }
+  }
+});
+
+test("the Source view's code keeps its ligatures cut: the cell's font shorthand resets them, so the cell says them after it", () => {
+  const rule = css("components/card-artifact.css").match(/^\.source__table--lines \.source__cell\s*\{([^}]*)\}/m)![1]!;
+  assert.match(rule, /font:[^;]*;[^}]*font-variant-ligatures:\s*none/);
+});

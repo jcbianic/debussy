@@ -51,6 +51,8 @@ const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) 
 /** The lines a comment was reached on, when the focus is for this file. */
 const lit = computed(() => (props.focus && props.focus.path === props.file.path ? props.focus.flash : null));
 const flashed = (c: { line: number; end_line?: number | null; side: string }) => !!lit.value && c.side === lit.value.side && c.line === lit.value.line && (c.end_line ?? c.line) === lit.value.end_line;
+/** Every row cut into tokens by its language, read once per file: not with `rows`, which a drag recomputes at each move of the pointer. */
+const tokens = computed(() => cardDiffTokens(props.file.rows, props.file.path));
 const hunks = computed(() => props.file.rows.filter((r) => r.kind === "hunk").length);
 const lost = computed(() => mine.value.filter((c) => !whole(c)));
 const old = computed(() => props.file.comments.filter((c) => c.outdated || !whole(c)));
@@ -144,7 +146,7 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
           <span class="diff__gut">
             <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
-          <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code>{{ x.r.text || " " }}</code>
+          <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code><BaseTokens v-if="x.r.text" :tokens="tokens[x.i]!" /><template v-else>{{ " " }}</template></code>
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" class="card-notes" data-test="card-notes">
           <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" :data-flash="flashed(c) || undefined" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>

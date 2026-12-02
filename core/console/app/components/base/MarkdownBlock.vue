@@ -11,7 +11,7 @@ const outlined = inject<Ref<boolean | undefined>>("mdOutlined", ref(false));
 <template>
   <component :is="`h${Math.min(6, block.level + under)}`" v-if="block.kind === 'heading'" :id="outlined ? block.id : undefined" :tabindex="outlined ? -1 : undefined"><BaseMarkdownInline :nodes="block.inline" /></component>
   <p v-else-if="block.kind === 'paragraph'"><BaseMarkdownInline :nodes="block.inline" /></p>
-  <pre v-else-if="block.kind === 'code'" :data-lang="block.lang || undefined"><code>{{ block.text }}</code></pre>
+  <BaseCode v-else-if="block.kind === 'code'" :text="block.text" :of="block.lang" :data-lang="block.lang || undefined" />
   <blockquote v-else-if="block.kind === 'quote'"><BaseMarkdownInline :nodes="block.inline" /></blockquote>
   <component :is="block.ordered ? 'ol' : 'ul'" v-else-if="block.kind === 'list'" :start="block.start === 1 ? undefined : block.start" :class="{ md__alone: unit }" :data-depth="unit?.depth || undefined" :data-end="unit?.end || undefined">
     <li v-for="(item, j) in block.items" :key="j">

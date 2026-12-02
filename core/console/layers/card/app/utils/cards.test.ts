@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardAheadText, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffWarned, cardContextsToggled } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, DEMO, QUESTIONS, QUESTIONS_WIDE, COURSE } from "../../test/fixtures.ts";
@@ -92,6 +93,15 @@ test("an artifact is drawn as text by its name", () => {
   assert.deepEqual(["cadrage.md", "q.toml", "x.patch", "demo.png", "rapport.pdf"].map((name) => cardArtifactIsText({ name })), [true, true, true, false, false]);
   assert.deepEqual(["cadrage.md", "NOTES.MARKDOWN", "q.toml", "x.patch"].map((name) => cardArtifactIsMarkdown({ name })), [true, true, false, false]);
   assert.deepEqual(["x.patch", "CHANGES.DIFF", "cadrage.md", "q.toml"].map((name) => cardArtifactIsDiff({ name })), [true, true, false, false]);
+});
+
+test("a Python file is text, so that its source is read and drawn in colour", () => {
+  assert.deepEqual(["x.py", "x.PYI", "x.pyc", "py"].map((name) => cardArtifactIsText({ name })), [true, true, false, false]);
+});
+
+test("a TypeScript or an HTML file is text too, the other spellings and the Vue files are not", () => {
+  assert.deepEqual(["x.ts", "x.MTS", "page.html", "a.HTM"].map((name) => cardArtifactIsText({ name })), [true, true, true, true]);
+  assert.deepEqual(["x.tsx", "x.vue", "html", "x.htmlx"].map((name) => cardArtifactIsText({ name })), [false, false, false, false]);
 });
 
 test("a Mermaid source is text and no image; an SVG is an image and no text", () => {
@@ -381,4 +391,12 @@ test("the diff's warning counts the repositories without a base or a clone, neve
   assert.equal(cardDiffWarned([]), 0);
   assert.equal(cardDiffWarned([SOURCE, { ...SOURCE, missing: "head" }]), 0);
   assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }, { ...SOURCE, missing: "head" }, SOURCE]), 2);
+});
+
+test("every extension a lexer of highlight reads is text, so that no language is coloured out of reach", () => {
+  const dir = new URL("../../../../app/utils/highlight/", import.meta.url);
+  const declared = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "lexer.ts")
+    .flatMap((f) => [...(/extensions:\s*\[([^\]]*)\]/.exec(readFileSync(new URL(f, dir), "utf8"))?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+  assert.ok(declared.length >= 10, "the lexers' extensions are found");
+  assert.deepEqual(declared.filter((ext) => !cardArtifactIsText({ name: `x.${ext}` })), []);
 });
