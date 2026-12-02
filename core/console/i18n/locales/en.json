@@ -519,14 +519,18 @@
           "relaunch": "Relaunch",
           "pull": "Open the PR",
           "decide": "Rule on it",
-          "close": "Close",
-          "done": "Done",
-          "dropped": "Dropped"
+          "close": "Close"
         },
         "reply": {
           "placeholder": "Your reply to {agent}…",
           "send": "Send",
           "cancel": "Cancel"
+        },
+        "closing": {
+          "done": "Mark done",
+          "dropped": "Drop",
+          "refused": "Close refused",
+          "said": "Conversation closed: {outcome}"
         }
       }
     },

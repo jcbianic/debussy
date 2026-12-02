@@ -4,7 +4,7 @@
 // told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanReply, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, THREAD_OUTCOME_WORDS, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -80,10 +80,11 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   // The Director's answer where the question is shown, and « Lui redire »: the card's journal and its retell (ADR 0040); a toast says what telling came to, or why not.
   const toast = useToast();
   const { t } = useI18n();
+  const label = useLabel();
   const acting = useAct();
   const gateway = useGateway();   // with the Director's session (ADR 0027)
   const answered = computed(() => reads.answered?.value ?? []);
-  const refused = () => toast.add({ title: t("shell.home.answers.refused"), description: acting.failure.value, color: "error" });
+  const refused = (title = t("shell.home.answers.refused")) => toast.add({ title, description: acting.failure.value, color: "error" });
   const answer = async (card: number, reply: AskReply) => {
     let said = { told: "", why: "" };
     if (!(await acting.run(async () => { said = await gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }); }))) return refused();
@@ -115,9 +116,13 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     await reads.refreshThreads?.();
     return true;
   };
-  const close = async (th: HomeThread, outcome: "done" | "dropped") => {
-    if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) return refused();
+  const canClose = homeCanClose;
+  /** Closes a conversation with an outcome: a toast says what came of it, and the threads are read again only after a success. */
+  const close = async (th: HomeThread, outcome: "done" | "dropped"): Promise<boolean> => {
+    if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) { refused(t("shell.home.threads.closing.refused")); return false; }
+    toast.add({ title: t("shell.home.threads.closing.said", { outcome: label(THREAD_OUTCOME_WORDS[outcome]) }) });
     await reads.refreshThreads?.();
+    return true;
   };
   const relaunchThread = async (th: HomeThread) => {
     if (!th.card) return compose(th);   // a conversation has no relaunch: a message does it
@@ -152,7 +157,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);   // « opened »: the menu needs the card's pull request
   };
-  return { hand: computed(() => counts.value.hand), openDemand, made, act, canReply, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
+  return { hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

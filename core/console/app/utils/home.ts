@@ -193,6 +193,8 @@ export type ThreadAct =
   | { act: "send"; thread: HomeThread; text: string }
   | { act: "answer"; card: number; reply: AskReply };
 /** Whether a thread can be replied to in place: a conversation by its door (an instance's subject is spoken to through its session, which must exist), a card by the questions that wait on it. */
+/** Whether a thread can be closed by the Director: a conversation that is not closed yet (a card is closed by its board). */
+export const homeCanClose = (th: HomeThread): boolean => !th.card && th.state !== "closed";
 export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
 /** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
 export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: string; name: string; about: string }

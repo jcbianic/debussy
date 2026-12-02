@@ -519,14 +519,18 @@
           "relaunch": "Relancer",
           "pull": "Ouvrir la PR",
           "decide": "Trancher",
-          "close": "Clore",
-          "done": "Fait",
-          "dropped": "Abandonné"
+          "close": "Clore"
         },
         "reply": {
           "placeholder": "Ta réponse à {agent}…",
           "send": "Envoyer",
           "cancel": "Annuler"
+        },
+        "closing": {
+          "done": "Terminer",
+          "dropped": "Abandonner",
+          "refused": "Clôture refusée",
+          "said": "Conversation close : {outcome}"
         }
       }
     },

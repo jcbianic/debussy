@@ -427,9 +427,28 @@ test("closing a conversation sends the outcome the Director chose to its assignm
   gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
   let read = 0;
   const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
-  await result.close(hthread(), "dropped");
+  assert.equal(await result.close(hthread(), "dropped"), true);
   assert.deepEqual(gateway.to("POST /api/assignments/assignment%3Aa1/close")[0]!.body, { outcome: "dropped" });
   assert.equal(read, 1);
+  assert.equal(nuxt.toasts[0]!.title, "Conversation close : abandonné");
+  await unmount();
+});
+
+test("a refused closing is a toast « Clôture refusée » with the server's why, reads nothing again and answers false", async () => {
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", () => { throw gateway.failure(409, "Ravel travaille : arrête d'abord son run"); });
+  let read = 0;
+  const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
+  assert.equal(await result.close(hthread(), "done"), false);
+  assert.equal(nuxt.toasts[0]!.title, "Clôture refusée");
+  assert.match(nuxt.toasts[0]!.description!, /arrête d'abord son run/);
+  assert.equal(read, 0);
+  await unmount();
+});
+
+test("a thread says whether it can be closed: the rule is the Home's, once", async () => {
+  const { result, unmount } = await open(reads());
+  assert.equal(result.canClose(hthread()), true);
+  assert.equal(result.canClose(hthread({ state: "closed" })), false);
   await unmount();
 });
 
