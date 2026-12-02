@@ -766,6 +766,11 @@ def test_nuxt_builds_where_it_is_told():
     assert "process.env.CONSOLE_OUTPUT_DIR" in (Path(stack.__file__).resolve().parents[2] / "console" / "nuxt.config.ts").read_text()
 
 
+def test_nuxt_never_asks_for_its_telemetry_consent():
+    """A build has no terminal: Nuxt's consent prompt would crash it (`uv_tty_init returned EINVAL`)."""
+    assert "telemetry: false" in (Path(stack.__file__).resolve().parents[2] / "console" / "nuxt.config.ts").read_text()
+
+
 # ---- the services of a start that was lost
 
 
