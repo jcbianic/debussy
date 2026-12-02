@@ -20,5 +20,5 @@ def grid(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView]) -> Con
     mine = [a for a in held.values() if a.deposit.type == carrier.id]
     if not mine or not (criteria := max(mine, key=lambda a: a.place).deposit.criteria):
         return None
-    rows = [ContractRow(id=c.id, text=c.text, cells=[ContractCell(proof=p) for p in c.proofs]) for c in criteria]
+    rows = [ContractRow(id=c.id, text=c.text, cells=[ContractCell.model_validate({"proof": p}) for p in c.proofs]) for c in criteria]
     return ContractView(type=carrier.id, criteria=len(rows), promised=sum(len(r.cells) for r in rows), rows=rows)

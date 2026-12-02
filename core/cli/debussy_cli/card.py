@@ -236,7 +236,9 @@ def contract_line(d: CardDetail) -> list[str]:
     c = d.contract
     if c is None:
         return []
-    return [f"contract: {c.criteria} {'criterion' if c.criteria == 1 else 'criteria'} · {c.promised} {'proof' if c.promised == 1 else 'proofs'} promised"]
+    return [
+        f"contract: {c.criteria} {'criterion' if c.criteria == 1 else 'criteria'} · {c.promised} {'proof' if c.promised == 1 else 'proofs'} promised"
+    ]
 
 
 def measure_lines(d: CardDetail) -> list[str]:
