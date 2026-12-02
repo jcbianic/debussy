@@ -168,3 +168,16 @@ test("the Diff row warns with the number of repositories without a base, and not
   assert.match(one.getAttribute("aria-label")!, /1 dépôt sans base/);
   assert.match((await warn(3))!.getAttribute("aria-label")!, /3 dépôts sans base/);
 });
+
+test("a card with a contract has a Contrat line after its framing, with its count of criteria, which opens its view; without one there is none", async () => {
+  const contract = { type: "framing", criteria: 4, promised: 6, rows: [] };
+  const { find, emitted, set } = await mount(Course, PROPS({ contract }));
+  const line = find("[data-test=card-tab-contract]") as HTMLButtonElement;
+  assert.match(line.textContent!, /Contrat/);
+  assert.equal(line.querySelector(".card-line__meta")!.textContent!.trim(), "4");
+  assert.equal(line.closest("li")!.previousElementSibling!.querySelector("[data-test=card-tab-framing]") !== null, true);
+  line.click();
+  assert.deepEqual(emitted.select?.at(-1), ["contract"]);
+  await set({ detail: PROPS().detail });
+  assert.equal(find("[data-test=card-tab-contract]"), null);
+});

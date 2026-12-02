@@ -6,7 +6,7 @@
 // view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler">; active: string; diff?: number | null; diffWarn?: number; fresh?: readonly string[] }>(), { diff: null, diffWarn: 0, fresh: () => [] });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler"> & Partial<Pick<CardDetail, "contract">>; active: string; diff?: number | null; diffWarn?: number; fresh?: readonly string[] }>(), { diff: null, diffWarn: 0, fresh: () => [] });
 const emit = defineEmits<{ select: [tab: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -31,10 +31,11 @@ const pieceName = (r: { tab: string; label: string; state: keyof typeof PIECE })
 const PIECE = { awaits: tk("card.frieze.awaits"), decided: tk("card.frieze.decided"), expected: tk("card.frieze.expected"), optional: tk("card.frieze.optional"), deposited: tk("card.frieze.deposited") };
 const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_DIFF_TAB]: { icon: "i-lucide-git-compare", label: tk("card.tabs.diff") }, [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") },
+  [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
   [CARD_TALK_TAB]: { icon: "i-lucide-messages-square", label: tk("card.tabs.talk") }, [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
 };
 /** What a tool says at its right: the files of the Diff, the lines of the Journal, the metrics measured. */
-const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : null);
+const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
 </script>
 
 <template>

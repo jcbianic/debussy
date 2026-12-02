@@ -129,6 +129,13 @@ watch(() => props.detail.card.id, () => { early.value = false; });
           </header>
           <CardFigures :detail="detail" :cost="cost ?? null" :timeline="timeline ?? null" />
         </template>
+        <template v-else-if="tab === CARD_CONTRACT_TAB">
+          <header class="card-panel__head">
+            <h2>{{ t("card.tabs.contract") }}</h2>
+            <small>{{ t("card.panel.contractHint") }}</small>
+          </header>
+          <slot name="contract" />
+        </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">
           <header class="card-panel__head">
             <h2>{{ t("card.tabs.timeline") }}</h2>
