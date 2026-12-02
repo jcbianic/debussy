@@ -1,0 +1,45 @@
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--ink3); }
+.nw { white-space: nowrap; }
+/* The header has no navigation: the language switch takes the free space. */
+.lang { margin-left: auto; }
+
+/* Four proofs: a promise, then the fact that holds it. */
+.ideas { padding-block: clamp(56px, 8vw, 96px); }
+.ideas__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; margin: 0; padding: 0; list-style: none; }
+.ideas__list li { display: grid; grid-template-columns: 18px 1fr; gap: 14px; padding-top: 18px; border-top: 2px solid var(--line2); }
+.ideas__list .px { margin-top: 3px; color: var(--accent); }
+.ideas__list h3 { margin-bottom: 10px; font-size: 15px; line-height: 1.45; letter-spacing: .04em; }
+.ideas__list p { max-width: 58ch; font-size: 16px; }
+.ideas__list p + p { margin-top: 8px; color: var(--ink2); }
+@media (width <= 820px) { .ideas__list { grid-template-columns: 1fr; gap: 0; } .ideas__list li { padding: 22px 0; border-top-width: 1px; } }
+
+/* What you need: every line in plain view, nothing folded. */
+.needs { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line2); }
+.needs li { padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink2); max-width: 64ch; }
+.needs li:nth-child(-n+4) { color: var(--ink); }
+
+/* Install: two numbered steps, the install command then the start of an instance, then the README for the rest. */
+.call { display: flex; flex-direction: column; gap: 32px; }
+.steps { display: flex; flex-direction: column; gap: 36px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.step { counter-increment: step; }
+.step__h { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; font-size: 15px; line-height: 1.45; letter-spacing: .04em; }
+.step__h::before { content: counter(step); flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--accent); color: var(--accent); font-size: 13px; }
+.step__note { margin-top: 12px; max-width: 64ch; color: var(--ink2); font-size: 15px; }
+/* A command name stays whole and in its own case, even in an uppercase heading. */
+.step__h code { text-transform: none; letter-spacing: 0; }
+.needs code, .step__note code { white-space: nowrap; }
+.cmd { border: 1px solid var(--line2); background: var(--sunk); box-shadow: var(--hard); }
+.cmd__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 0 16px; border-bottom: 1px solid var(--line); color: var(--ink3); font-size: 12.5px; letter-spacing: .08em; }
+.cmd__copy { min-height: 40px; padding: 0 16px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--ink2); font: 700 12.5px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.cmd__copy:hover { color: var(--ink); background: var(--surface); }
+.cmd__copy[data-done] { color: var(--ok); }
+.cmd pre { margin: 0; padding: 18px 16px 20px; font: 400 14.5px/1.6 var(--font); white-space: pre-wrap; }
+/* Narrow screens: the URL is longer than the line, so it may break anywhere rather than overflow. */
+@media (width <= 1100px) { .cmd pre { overflow-wrap: anywhere; } }
+.cmd code { padding: 0; border: 0; background: none; font-size: 1em; color: var(--ink); }
+.cmd__p { color: var(--accent); user-select: none; }
+.call__more { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.call__url { color: var(--ink2); font-size: 14px; }
+.call__url:hover { color: var(--ink); }
+@media (width <= 480px) { .call__more .btn { flex: 1 1 100%; } }

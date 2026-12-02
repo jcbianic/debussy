@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in Debussy does not work as it should.
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Debussy is in development and ships nightly builds, so the exact version helps a lot.
+        Please leave out private code, tokens and conversation excerpts. Maintainers triage issues when they can; this form promises no
+        reply time.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Debussy version
+      description: The tag you installed, a nightly for instance (`v0.2.0-nightly.15`). The installer prints it on a line `installing debussy <tag>`.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran or the screens you used, in order.
+      placeholder: |
+        1. debussy init ...
+        2. debussy start
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual
+      description: What you expected to happen, and what happened instead (error text, exit code, a screenshot).
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Node, pnpm and Claude Code versions, logs, a workaround.

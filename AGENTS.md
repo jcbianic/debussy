@@ -15,7 +15,8 @@ fails, git is leaking back: remove the leak, since neither guard takes an except
 
 `core/` is Debussy. `extensions/` holds each extension's intent, the template for a new one, and the code of those that have one (the
 core's `pytest` runs their tests); the core never names an extension (ADR 0057). `instance/` holds one folder per instance until each has
-its own repository (ADR 0015). `docs/` holds the glossary, the ADRs and the design notes.
+its own repository (ADR 0015). `site/` holds the sources of the public page (GitHub Pages) and its build. `docs/` holds the glossary, the
+ADRs and the design notes.
 
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** and **modules** (`docs/GLOSSARY.md`), and three
 **edges** that serve it: the CLI, the gateway, the console.

@@ -1,0 +1,224 @@
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+{{ICONS}}
+<symbol id="i-pause" viewBox="0 0 9 9"><path d="M2 1h2v7h-2zM5 1h2v7h-2z" fill="currentColor"/></symbol>
+<symbol id="i-cursor" viewBox="0 0 9 9"><path d="M0 0h1v1h-1zM0 1h2v1h-2zM0 2h3v1h-3zM0 3h4v1h-4zM0 4h5v1h-5zM0 5h3v1h-3zM0 6h1v1h-1zM3 5h1v2h-1zM4 7h1v1h-1z" fill="currentColor"/><path d="M1 2h1v1h-1zM1 3h2v1h-2zM1 4h3v1h-3zM1 5h1v1h-1z" fill="var(--ground)"/></symbol>
+</defs></svg>
+
+<header class="top">
+  <div class="wrap top__bar">
+    <a class="brand" href="#main" data-ta="aria-label:brand_home" aria-label="Debussy, back to top"><svg class="lockup" viewBox="0 0 349.83 103.3" aria-hidden="true"><use href="#i-lockup"/></svg></a>
+    <div class="lang" role="group" data-ta="aria-label:lang_label" aria-label="Language">
+      <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+    </div>
+    <a class="top__gh" href="{{REPO}}">GitHub</a>
+    <a class="btn btn--primary btn--small" href="#install" data-t="cta_top">Install</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="hero__top">
+        <h1 id="hero-title"><span data-t="h1a">Focus your attention</span><span data-t="h1b">on what matters.</span></h1>
+        <div class="hero__side">
+          <p class="hero__lede"><strong class="hero__promise" data-t="promise">Direct a team of code agents. Answer only the questions that need you.</strong> <span data-t="lede">Debussy is open source (<span class="nw">Apache-2.0</span>). Agents work in small steps you can review one by one. It runs on your machine.</span></p>
+          <p class="hero__by" data-t="by">Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents.</p>
+          <div class="hero__actions" id="hero-cta">
+            <a class="btn btn--primary" href="#install"><span data-t="cta_install">Install</span><svg class="px" aria-hidden="true"><use href="#i-down"/></svg></a>
+            <a class="btn btn--ghost" href="{{REPO}}" data-t="cta_gh">View on GitHub</a>
+            <a class="hero__more" href="#seq" data-t="hero_more">See the console in eight shots</a>
+          </div>
+          <p class="hero__fine" data-t="fine">For developers who already run code agents every day. macOS and Linux.</p>
+        </div>
+      </div>
+
+      <figure class="player" id="seq" aria-labelledby="seq-title" aria-describedby="seq-story">
+        <h2 class="sr-only" id="seq-title" data-t="seq_title">Debussy in eight shots</h2>
+        <ol class="sr-only" id="seq-story">
+          <li data-t="cap1">What waits for your decision</li><li data-t="cap2">Between two decisions, the agents produce</li><li data-t="cap3">The question comes with its options and its recommendation</li><li data-t="cap4">Every step can be reread</li>
+          <li data-t="cap5">You set the pace at which the quota is spent</li><li data-t="cap6">The decision point is written in the board’s file</li><li data-t="cap7">A lesson comes in as a PR you merge</li><li data-t="cap8">Install</li>
+        </ol>
+
+        <!-- The stage. Tomorrow: replace .seq with <video muted playsinline loop poster="…"><track kind="captions" …></video>; the bar stays. -->
+        <div class="stage" id="stage" data-scene="1">
+          <div class="seq" aria-hidden="true">
+            <div class="chrome">
+              <svg class="px mark"><use href="#i-mark-16"/></svg><b>Debussy</b>
+              <span class="chrome__crumbs">/ <span class="c1" data-t="cr1">Home</span><span class="c2" data-t="cr2">Board · api</span><span class="c3" data-t="cr3">Card 41</span><span class="c4" data-t="cr4">Card 41 · traces</span><span class="c5" data-t="cr5">Card 41 · cost</span><span class="c6" data-t="cr6">boards/k7m2qx.toml</span><span class="c7" data-t="cr7">Agent · developer</span><span class="c8">—</span></span>
+            </div>
+
+            <div class="scene on" data-n="1">
+              <div class="h" data-t="sh1">Yours</div>
+              <div class="home">
+                <div class="home__row home__row--you"><b>api</b><span class="muted" data-t="h_r1">5 in progress</span><span class="you" data-t="h_y2">Yours: 2</span></div>
+                <div class="home__row"><b>site</b><span class="muted" data-t="h_r2">3 in progress</span><span class="you zero" data-t="h_y0">Yours: 0</span></div>
+                <div class="home__row home__row--you"><b>docs</b><span class="muted" data-t="h_r3">1 in progress</span><span class="you" data-t="h_y1">Yours: 1</span></div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="2">
+              <div class="cols">
+                <div class="col"><div class="col__n" data-t="b_c1">Framing</div>
+                  <div class="tl"><span class="tl__t" data-t="b_t1">Rewrite the CSV export</span><span class="tl__s"><span data-t="b_s0">Framing</span></span></div>
+                  <div class="tl tl--mv mvA"><span class="tl__t" data-t="b_t2">Paginate /events</span><span class="tl__s"><span class="s1" data-t="b_s1">Plan</span><span class="s2" data-t="b_s2">Review</span><span class="s3" data-t="b_s3">Landing</span></span></div>
+                </div>
+                <div class="col"><div class="col__n" data-t="b_c2">Building</div>
+                  <div class="tl"><span class="tl__t" data-t="b_t3">Retry webhooks</span><span class="tl__s"><span data-t="b_s4">Implementation</span></span></div>
+                  <div class="tl ghost"><span class="tl__t">·</span><span class="tl__s"><span>·</span></span></div>
+                  <div class="tl tl--mv mvB"><span class="tl__t" data-t="b_t4">Session cache</span><span class="tl__s"><span class="s1" data-t="b_s5">Proof</span><span class="s2" data-t="b_s6">Delivered</span></span></div>
+                </div>
+                <div class="col"><div class="col__n" data-t="b_c3">Delivery</div>
+                  <div class="tl"><span class="tl__t" data-t="b_t5">Upgrade to Postgres 17</span><span class="tl__s"><span><i class="dot ok"></i><span style="position:static" data-t="b_s6">Delivered</span></span></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="3">
+              <div class="qs">
+                <div class="pn qs__card"><div class="pn__h"><span data-t="q_card">Card 41</span><span>Plan</span></div>
+                  <ul><li><i class="dot"></i><span data-t="q_l1">framing filed</span></li><li><i class="dot"></i><span data-t="q_l2">plan in progress</span></li><li><i class="dot h2"></i><span data-t="q_l3">question for you</span></li></ul></div>
+                <div class="q">
+                  <div class="q__from" data-t="q_from">The architect asks</div>
+                  <div class="q__t" data-t="q_t">Paginate /events: cursor or offset?</div>
+                  <div class="q__why" data-t="q_why">Events keep arriving while a client reads them.</div>
+                  <div class="q__opts">
+                    <div class="q__opt q__opt--rec"><span data-t="q_o1">Cursor</span><small data-t="q_rec">recommended</small></div>
+                    <div class="q__opt" data-t="q_o2">Offset</div>
+                    <div class="q__opt" data-t="q_o3">Both</div>
+                  </div>
+                  <div class="q__acts">
+                    <span class="q__yes" data-t="q_yes">Answer</span><span class="q__batch" data-t="q_batch">3 questions · answer as a batch</span>
+                    <svg class="cur"><use href="#i-cursor"/></svg>
+                  </div>
+                  <div class="q__ans"><svg class="px"><use href="#i-check"/></svg><span data-t="q_ans">Answered: cursor. 2 questions left.</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="4">
+              <div class="tr">
+                <div>
+                  <div class="dag pn"><div class="pn__h"><span data-t="t_dag">Work graph</span><span class="muted">DAG</span></div>
+                    <svg viewBox="0 0 360 170" style="padding:10px">
+                      <path d="M70 30 H110 M180 30 H220 M250 45 V75 M220 90 H180 M110 90 H70 M40 105 V135"/>
+                      <g class="n"><rect x="5" y="15" width="65" height="30"/><text x="14" y="34" data-t="d1">framing</text></g>
+                      <g class="n"><rect x="110" y="15" width="70" height="30"/><text x="122" y="34">plan</text></g>
+                      <g class="n"><rect x="220" y="15" width="95" height="30"/><text x="230" y="34" data-t="d3">build-plan</text></g>
+                      <g class="n"><rect x="180" y="75" width="105" height="30" transform="translate(40 0)"/><text x="232" y="94">PR</text></g>
+                      <g class="n"><rect x="5" y="75" width="105" height="30" transform="translate(70 0)"/><text x="88" y="94" data-t="d5">review</text></g>
+                      <g class="n"><rect x="5" y="135" width="75" height="30"/><text x="16" y="154" data-t="d6">demo</text></g>
+                    </svg>
+                  </div>
+                  <ol class="tline" style="margin-top:1em">
+                    <li><time>09:12</time><span data-t="tl1">architect · framing filed</span></li>
+                    <li class="y"><time>09:40</time><span data-t="tl2">you · decision</span></li>
+                    <li><time>10:05</time><span data-t="tl3">developer · PR opened</span></li>
+                    <li><time>10:51</time><span data-t="tl4">reviewer · review filed</span></li>
+                    <li><time>11:20</time><span data-t="tl5">prover · demo filed</span></li>
+                  </ol>
+                </div>
+                <div class="diff pn"><div class="pn__h"><span>events.py</span><span class="muted">+14 −6</span></div>
+<pre><span class="d">-    rows = db.events(offset=page * 50)</span><span class="a">+    rows = db.events(after=cursor, limit=50)</span><span class="a">+    next_cursor = rows[-1].id if rows else None</span>     return page(rows, next_cursor)
+<span class="d">-def page(rows, n):</span><span class="a">+def page(rows, cursor):</span>     ...</pre>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="5">
+              <div class="qt">
+                <div class="pn bars-pn"><div class="pn__h"><span data-t="c_h">Cost of card 41</span><span class="muted" data-t="c_by">by who worked</span></div>
+                  <div class="bars">
+                    <div class="bar"><span data-t="c_a1">architect</span><i style="width:38%"></i></div>
+                    <div class="bar"><span data-t="c_a2">developer</span><i style="width:92%"></i></div>
+                    <div class="bar"><span data-t="c_a3">reviewer</span><i style="width:30%"></i></div>
+                    <div class="bar"><span data-t="c_a4">prover</span><i style="width:22%"></i></div>
+                  </div>
+                </div>
+                <div class="pn pop"><div class="pn__h"><span>Quota</span></div>
+                  <div style="padding:.9em">
+                    <div class="row"><span data-t="c_w5">5-hour window</span><span>48%</span></div><div class="meter"><i style="width:48%"></i></div>
+                    <div class="row"><span data-t="c_ww">Week</span><span>31%</span></div><div class="meter w"><i style="width:31%"></i></div>
+                    <div class="pace"><span data-t="c_pace">Pace</span><b data-t="c_target">Follow the target</b></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="6">
+              <div class="fl">
+                <div class="pn code"><div class="pn__h"><span>boards/k7m2qx.toml</span><span class="muted" data-t="f_repo">in your instance’s repository</span></div>
+<pre><span class="c"># …</span>
+<span class="k">[[states]]</span>
+id = <span class="s">"validation"</span>
+label = <span class="s" data-t="f_l1">"To validate"</span>
+when = { artifact = <span class="s">"demo"</span> }
+
+<span class="k">[[states]]</span>
+id = <span class="s">"landing"</span>
+label = <span class="s" data-t="f_l2">"Landing"</span>
+when = [{ artifact = <span class="s">"pr"</span> }<span class="type">, { decision = "validation" }</span>]</pre>
+                </div>
+                <div class="pn"><div class="pn__h"><span data-t="f_cy">The board’s cycle</span></div>
+                  <div class="strip">
+                    <div><span data-t="f_s1">Review</span><i class="dot"></i></div>
+                    <div><span data-t="f_s2">Proof</span><i class="dot"></i></div>
+                    <div><span data-t="f_s3">To validate</span><span class="you" data-t="f_you">you decide</span></div>
+                    <div><span data-t="f_s4">Landing</span><i class="dot"></i></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="7">
+              <div class="ag">
+                <div class="pn"><div class="pn__h"><span data-t="a_h">Versions · developer</span><span class="muted">v3 → v4</span></div>
+                  <div class="vers">
+                    <div class="ver"><b>v3</b><i style="width:86%"></i><small data-t="a_cost">cost per card</small></div>
+                    <div class="ver new"><b>v4</b><i style="width:61%"></i><small data-t="a_cost">cost per card</small></div>
+                    <div class="ver"><b>v3</b><i style="width:48%"></i><small data-t="a_runs">runs to solve</small></div>
+                    <div class="ver new"><b>v4</b><i style="width:70%"></i><small data-t="a_runs">runs to solve</small></div>
+                  </div>
+                </div>
+                <div class="learn">
+                  <span class="learn__btn" data-t="a_learn">Learn from its missions</span>
+                  <svg class="cur"><use href="#i-cursor"/></svg>
+                  <div class="pn picks"><div class="pn__h"><span data-t="a_among">The missions to read again</span></div>
+                    <div class="picks__row"><span data-t="a_many">How many</span><b>3</b><small data-t="a_hint">the most recent, from 1 to 100</small><span class="picks__open" data-t="a_open">Open</span></div></div>
+                  <div class="pr"><span data-t="a_pr">PR · the agent’s file · lessons from 3 missions</span><span class="you" data-t="a_merge">yours to merge</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene" data-n="8">
+              <div class="end"><div><svg class="mark" viewBox="0 0 96 96"><use href="#i-mark"/></svg><strong data-t="e_t">Answer only the questions that need you.</strong><span data-t="cta_install">Install</span></div></div>
+            </div>
+          </div>
+
+          <p class="stage__tag" aria-hidden="true" data-t="tag">Simulated preview · illustrative examples</p>
+          <span class="stage__speed" aria-hidden="true" data-t="speed">Sped up</span>
+          <p class="stage__cap" aria-hidden="true"><span class="c1" data-t="cap1">What waits for your decision</span><span class="c2" data-t="cap2">Between two decisions, the agents produce</span><span class="c3" data-t="cap3">The question comes with its options and its recommendation</span><span class="c4" data-t="cap4">Every step can be reread</span><span class="c5" data-t="cap5">You set the pace at which the quota is spent</span><span class="c6" data-t="cap6">The decision point is written in the board’s file</span><span class="c7" data-t="cap7">A lesson comes in as a PR you merge</span><span class="c8" data-t="cap8">Install</span></p>
+        </div>
+
+        <div class="pbar">
+          <button class="pbar__play" type="button" id="play" aria-pressed="false" data-ta="aria-label:play_label" aria-label="Play the sequence"><svg class="px i-play" aria-hidden="true"><use href="#i-play"/></svg><svg class="px i-pause" aria-hidden="true"><use href="#i-pause"/></svg></button>
+          <ol class="chapters" id="chapters">
+            <li style="flex:5"><button type="button" data-ch="1" data-ta="aria-label:ch1" aria-label="Shot 1: what is yours"></button></li>
+            <li style="flex:6"><button type="button" data-ch="2" data-ta="aria-label:ch2" aria-label="Shot 2: the board"></button></li>
+            <li style="flex:8"><button type="button" data-ch="3" data-ta="aria-label:ch3" aria-label="Shot 3: a question"></button></li>
+            <li style="flex:7"><button type="button" data-ch="4" data-ta="aria-label:ch4" aria-label="Shot 4: the traces"></button></li>
+            <li style="flex:5"><button type="button" data-ch="5" data-ta="aria-label:ch5" aria-label="Shot 5: the quota"></button></li>
+            <li style="flex:6"><button type="button" data-ch="6" data-ta="aria-label:ch6" aria-label="Shot 6: the board’s file"></button></li>
+            <li style="flex:6"><button type="button" data-ch="7" data-ta="aria-label:ch7" aria-label="Shot 7: learning"></button></li>
+            <li style="flex:3"><button type="button" data-ch="8" data-ta="aria-label:ch8" aria-label="Shot 8: the end"></button></li>
+          </ol>
+          <span class="pbar__time" id="time" aria-hidden="true">0:00 / 0:46</span>
+        </div>
+        <figcaption class="player__note" data-t="note">Preview built for this page; examples are illustrative. Shot 2 is sped up.</figcaption>
+      </figure>
+    </div>
+  </section>

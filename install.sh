@@ -1,14 +1,14 @@
 #!/bin/sh
 # Install the `debussy` command on macOS or Linux: uv if it is missing, then Debussy's CLI as a uv tool, at a published version.
 #
-#   gh auth status >/dev/null 2>&1 || gh auth login
-#   curl -fsSL -H "Authorization: Bearer $(gh auth token)" https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | sh
 #
 # DEBUSSY_VERSION   the tag to install (default: the highest vX.Y.Z published)
 # DEBUSSY_REPO      the repository to install from (default: https://github.com/jcbianic/debussy.git)
 #
-# Rerunning it installs again (an upgrade, or another version). The repository is private: git reaches it over HTTPS through the
-# GitHub CLI's login, which the script hands to git (`gh auth setup-git`) when git cannot read it yet. git never asks for a password.
+# Rerunning it installs again (an upgrade, or another version). The repository is public: git reads it anonymously. Only when git cannot
+# read it (a private fork named by DEBUSSY_REPO, say) does the script hand the GitHub CLI's login to git (`gh auth setup-git`).
+# git never asks for a password.
 set -eu
 export GIT_TERMINAL_PROMPT=0
 
@@ -28,9 +28,9 @@ has git || fail "git is missing"
 published() { git ls-remote --tags --refs "$REPO" 'v*' 2>/dev/null; }
 if ! tags=$(published); then
   has gh && gh auth status >/dev/null 2>&1 ||
-    fail "cannot read $REPO: log in to GitHub first (gh auth login), then run this again"
+    fail "cannot read $REPO: check the network and the address; for a private repository, log in to GitHub first (gh auth login), then run this again"
   gh auth setup-git
-  tags=$(published) || fail "cannot read $REPO with this GitHub login: does it have read access?"
+  tags=$(published) || fail "cannot read $REPO, even with this GitHub login: check the address"
 fi
 
 if [ -n "${DEBUSSY_VERSION:-}" ]; then

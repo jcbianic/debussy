@@ -1,0 +1,85 @@
+  <section class="section ideas" aria-label="Debussy">
+    <div class="wrap">
+      <ul class="ideas__list">
+        <li><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><div>
+          <h3 data-t="p1h">Questions that arrive ready to answer</h3>
+          <p data-t="p1a">When an agent needs you, it asks. The question comes with its options and the one it recommends.</p>
+          <p data-t="p1b">Answer several at once: the answers go back as a batch.</p></div></li>
+        <li><svg class="px" aria-hidden="true"><use href="#i-term"/></svg><div>
+          <h3 data-t="p2h">You choose where you decide</h3>
+          <p data-t="p2a">Decision points are written in the board’s file, in your instance’s repository.</p>
+          <p data-t="p2b">An agent can ask for a decision. It never takes it.</p></div></li>
+        <li><svg class="px" aria-hidden="true"><use href="#i-diff"/></svg><div>
+          <h3 data-t="p3h">Agents learn only when you ask</h3>
+          <p data-t="p3a">An agent learns only on your request. It rereads its past missions and proposes a change to its own file.</p>
+          <p data-t="p3b">The change comes as a pull request. You merge it, or you don’t.</p></div></li>
+        <li><svg class="px" aria-hidden="true"><use href="#i-glass"/></svg><div>
+          <h3 data-t="p4h">You set the pace of your quota</h3>
+          <p data-t="p4a">Choose to follow a target or to burn through: Debussy holds back what would start when the window you track is over its target.</p>
+          <p data-t="p4b">Track the 5-hour window or the 7-day one.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="needs" aria-labelledby="needs-title">
+    <div class="wrap split">
+      <header>
+        <h2 id="needs-title" data-t="needs_h">What you need.</h2>
+      </header>
+      <ul class="split__body needs">
+        <li data-t="n1">macOS or Linux. Windows is not supported: the installer stops there.</li>
+        <li data-t="n2">Node 22 with pnpm, and git.</li>
+        <li><span class="nw">Claude Code</span><span data-t="n3">, installed and signed in to your account. <code>debussy start</code> refuses to run without it.</span></li>
+        <li data-t="n4">Debussy installs <code>uv</code> for you if it is missing.</li>
+        <li data-t="n5">Your code goes where your agents already send it. Debussy keeps none of your agents’ account tokens.</li>
+        <li data-t="n6">The console listens on <code>127.0.0.1</code> by default. Debussy has no telemetry: there is none in the code.</li>
+        <li data-t="n7">The console speaks English and French.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-title">
+    <div class="wrap split">
+      <header>
+        <h2 id="install-title" data-t="install_h">Install.</h2>
+      </header>
+      <div class="split__body call">
+        <ol class="steps">
+          <li class="step">
+            <h3 class="step__h" data-t="s1h">Install the <code>debussy</code> command</h3>
+            <div class="cmd">
+              <div class="cmd__bar"><span aria-hidden="true">sh</span>
+                <button class="cmd__copy" type="button" data-copy="cmd-install"><span data-t="copy">Copy</span></button></div>
+              <pre id="cmd-install"><span class="cmd__p" aria-hidden="true">$ </span><code>{{INSTALL}}</code></pre>
+            </div>
+            <p class="step__note" data-t="s1n">It installs the <code>debussy</code> command, and says what is still missing from the requirements above.</p>
+          </li>
+          <li class="step">
+            <h3 class="step__h" data-t="s2h">Start a new instance</h3>
+            <div class="cmd">
+              <div class="cmd__bar"><span aria-hidden="true">sh</span>
+                <button class="cmd__copy" type="button" data-copy="cmd-start"><span data-t="copy">Copy</span></button></div>
+              <pre id="cmd-start"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy init --name "My instance" --product owner/repo --folder my-instance</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>cd my-instance &amp;&amp; debussy start</code></pre>
+            </div>
+            <p class="step__note" data-t="s2n">The first <code>start</code> builds the console, then prints its link: open it.</p>
+          </li>
+        </ol>
+        <span class="sr-only" role="status" id="copy-status"></span>
+        <div class="call__more">
+          <a class="btn btn--ghost" href="{{REPO}}#start-a-new-instance"><span data-t="call_readme">Read the README</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="call__url" href="{{REPO}}">github.com/jcbianic/debussy</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <svg class="lockup" viewBox="0 0 349.83 103.3" role="img" aria-label="Debussy"><use href="#i-lockup"/></svg>
+    <p data-t="foot">Apache-2.0 · Debussy is the name of this project; the license doesn’t grant it.</p>
+  </div>
+</footer>
+
+<div class="dock" id="dock"><a class="btn btn--primary" href="#install" data-t="cta_install">Install</a></div>
