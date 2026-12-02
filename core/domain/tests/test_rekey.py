@@ -277,6 +277,7 @@ HISTORY = {
     "run_models": "run_id",
     "run_servers": "run_id",
     "run_skills": "run_id",
+    "run_tools": "run_id",
     "runs": "id session_id result transcript by_ref",
     "session_model_base": "session_id",
     "sessions": "id name requester_ref cwd archived_reason title args kit",
@@ -316,6 +317,7 @@ WITHOUT_ID = {
     "runners": "id director name joined_at seen_at retired_at ready token_hash",  # the register of the places where runs happen: a Director's login, a machine's name and uuid, no board nor agent (ADR 0106)
     "run_models": "model",
     "run_servers": "server status",  # an MCP server's key and what `init` said of it: no id
+    "run_tools": "server tool",  # an MCP server's key and the name of one of its tools: no id
     "run_skills": "skills",  # skill names and their calls: no id
     "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy servers instructions token_hash",  # token_hash: the SHA-256 of the run's token, which cites nothing; expects, missing: tool names; debussy: version@commit; servers: the MCP servers a Kit gave, names
     "session_ceilings": "runner budget_period recomputed_at set_by set_at",
