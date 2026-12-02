@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useSessionConversation } from "./useSessionConversation.ts";
 
 startEach(import.meta.url);

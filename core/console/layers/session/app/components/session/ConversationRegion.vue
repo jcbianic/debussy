@@ -15,35 +15,9 @@ const props = defineProps<{
   composer: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean };
 }>();
 const emit = defineEmits<{ retitled: []; draft: [writing: boolean] }>();
-const api = useSessionsApi();
 const now = useNow();
-const { data, chat, persona, refresh } = useSessionConversation(() => props.session);
-const sending = useAct();
-const annotating = useAct();
-
-const drafts = ref<Record<string, string>>({});
-const attached = ref<Record<string, File[]>>({});
-const text = computed({ get: () => drafts.value[props.session] ?? "", set: (v: string) => { drafts.value = { ...drafts.value, [props.session]: v }; } });
-const files = computed({
-  get: () => (props.composer.files ? attached.value[props.session] ?? [] : undefined),
-  set: (v: File[] | undefined) => { attached.value = { ...attached.value, [props.session]: v ?? [] }; },
-});
-
+const { data, chat, persona, text, files, sending, annotating, submit, retitle } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !!props.composer.files, retitled: () => emit("retitled") });
 watch(text, (v) => emit("draft", !!v.trim()));   // the owner's tab says « message en cours » while one is written
-const submit = () => sending.run(async () => {
-  const sent = files.value ?? [];
-  if (!text.value.trim() && !sent.length) return;
-  if (props.send) await props.send(text.value, sent);
-  else await api.tell(props.session, text.value, await Promise.all(sent.map(toUpload)));
-  drafts.value = { ...drafts.value, [props.session]: "" };
-  attached.value = { ...attached.value, [props.session]: [] };
-  await refresh();
-});
-const retitle = (title: string) => annotating.run(async () => {
-  await api.annotate(props.session, title);
-  await refresh();
-  emit("retitled");
-});
 const who = computed(() => chat.value?.persona ?? persona.value);
 const busy = computed(() => sending.busy.value || annotating.busy.value);
 </script>
