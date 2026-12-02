@@ -352,8 +352,7 @@
       "never": "jamais entendu",
       "silent": "silencieux depuis {when}",
       "retired": "retiré depuis {when}",
-      "present": "présent",
-      "none": "Aucun atelier inscrit."
+      "present": "présent"
     }
   }
 }

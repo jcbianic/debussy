@@ -352,8 +352,7 @@
       "never": "never heard",
       "silent": "silent since {when}",
       "retired": "retired since {when}",
-      "present": "present",
-      "none": "No runner joined."
+      "present": "present"
     }
   }
 }
