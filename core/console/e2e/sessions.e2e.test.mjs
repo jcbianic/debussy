@@ -1744,7 +1744,8 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-editor]").waitFor();
   await crumbs().locator("[aria-current=page]", { hasText: "Le flux" }).waitFor();   // reached by its id, its crumb says its name
   assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Le flux/);
-  await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its steward leads the rail
+  await page.locator("[data-test=page-rail] [data-test=board-rail-steward] .fold__head").click();   // its steward is in the rail, folded under its name (card 277)
+  await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();
   await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).click();
   await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
@@ -1893,6 +1894,7 @@ test("the board's steward, born with the board, is told in its panel opened from
   await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the steward too: wait for the configuration's
   await fileMode();
   await page.locator("[data-test=board-editor]").waitFor();
+  await page.locator("[data-test=page-rail] [data-test=board-rail-steward] .fold__head").click();   // its fold in the rail, folded (card 277)
   await page.locator("[data-test=board-conversation]").first().click();   // the conversation that wrote its file, its one (shown by its label, card 87b)
   const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
@@ -1910,7 +1912,7 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await hydrated();
   const pill = page.locator(".page-head [data-test=board-steward-pill]");
   await pill.locator("[data-test=board-steward-presence]").waitFor();   // its steward, started from the rail of its configuration above
-  assert.match(await pill.locator("[data-test=board-steward-presence]").innerText(), /^(au travail|silencieux)$/);   // two words, always the same
+  assert.match(await pill.locator("[data-test=board-steward-presence]").innerText(), /^(au travail|au repos)$/);   // two words, always the same
   assert.match(await pill.getAttribute("title"), /Board Steward/);   // its post's name is in the tooltip
   assert.equal(await page.locator("header.topbar [data-test=board-steward-pill]").count(), 0);   // the app's header carries none
   assert.equal(await page.locator("[data-test=board-stewards] [data-test=board-steward-pill]").count(), 0);   // nor the Veille fold
@@ -5547,7 +5549,7 @@ test("a board's team is in its header: the steward's pill, five faces with their
   await faces.first().waitFor();
   const labels = await faces.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   assert.equal(labels.length, 4);
-  assert.match(labels[0], /^Parler à SATIE \((au travail|silencieux)\)$/);   // a face says whom it talks to and its state, in two words
+  assert.match(labels[0], /^Parler à SATIE \((au travail|au repos)\)$/);   // a face says whom it talks to and its state, in two words
   assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 1);
   assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "···");
   assert.equal(await page.locator("[data-test=talk-button]").count(), 0);   // no separate « Converser » beside a face
@@ -5619,7 +5621,7 @@ test("a board of seven agents: five faces and « +1 », a peek with the card, «
   const peek = page.locator("[data-test=peek]");
   await peek.locator("[data-test=peek-card]").waitFor();
   assert.match(await peek.locator("[data-test=peek-card]").first().innerText(), new RegExp(`#${n}\\s+Une carte qui travaille`));
-  assert.match(await peek.locator("[data-test=board-recruit-presence]").innerText(), /au travail|silencieux/);
+  assert.match(await peek.locator("[data-test=board-recruit-presence]").innerText(), /au travail|au repos/);
   // a click: the panel opens on « En cours », a line for the session
   await face.click();
   const panel = page.locator("[role=dialog][data-state=open]");
