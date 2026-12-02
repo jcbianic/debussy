@@ -5,9 +5,9 @@ import type { AgentConnectors, ConnectorLine } from "../../utils/agentConnectors
 import Connectors from "./Connectors.vue";
 
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
-  ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorLine;
+  ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more }) as ConnectorLine;
 const strict = {
-  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "", strict: null,
+  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "", strict: null, detached: [],
   lines: [line("linear", "failed", { status: "needs-auth", ko: 3, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" }), line("figma", "undefined"), line("github", "connected", { ok: 34, ko: 1, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" })],
   leaks: [line("gmail", "undeclared", { ok: 2, session: "s2", session_name: "Ravel", at: "2026-11-26T08:00:00Z" })],
 } as AgentConnectors;
@@ -101,4 +101,22 @@ test("a mcp.toml that defines nothing says why", async () => {
 test("the headers are columns for screen readers", async () => {
   const { findAll } = await mount(Connectors, props);
   assert.ok(findAll("th").every((th) => th.getAttribute("scope") === "col"));
+});
+
+test("a server the last run was not given carries « prochaine mission »; a detached one stays, struck and dimmed, until the next run", async () => {
+  const c = { ...strict, lines: [line("github", "connected", { pending: "next" }), line("linear", "connected")], detached: [line("figma", "connected", { pending: "gone", ok: 4 })], leaks: [] } as AgentConnectors;
+  const { find, findAll } = await mount(Connectors, { ...props, connectors: c, version: 14 });
+  const rows = findAll("[data-test=agent-mcp-lines] [data-test=agent-mcp]");
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=agent-mcp-next]") !== null), [true, false, true]);
+  assert.match(rows[0]!.textContent!, /prochaine mission/);
+  assert.deepEqual(rows.map((r) => r.hasAttribute("data-gone")), [false, false, true]);
+  assert.equal(rows[2]!.querySelector(".mcp-name")!.textContent, "figma");
+  assert.equal(rows[2]!.querySelector("[data-test=agent-mcp-detach]"), null);   // already detached: nothing to undo here
+  assert.match(find("[data-test=agent-mcp-version]")!.textContent!, /v14 · effective à la prochaine mission/);
+});
+
+test("with nothing pending there is no pill and no version line", async () => {
+  const { find } = await mount(Connectors, { ...props, version: 14 });
+  assert.equal(find("[data-test=agent-mcp-next]"), null);
+  assert.equal(find("[data-test=agent-mcp-version]"), null);
 });

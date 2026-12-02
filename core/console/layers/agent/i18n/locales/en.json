@@ -598,6 +598,8 @@
         "agentsOf": "{n} agent | {n} agents"
       },
       "account": "account",
+      "next": "next mission",
+      "version": "v{n} · effective on the next mission",
       "tally": "Connectors by state",
       "none": "mcp = [] · none of its sessions receives a connector.",
       "noneSeen": "No connector, and none seen in its runs.",

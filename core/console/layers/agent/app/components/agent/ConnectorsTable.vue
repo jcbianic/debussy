@@ -16,6 +16,7 @@ const why = (l: ConnectorLine) => (l.state === "undeclared" ? t("agent.connector
     <template #cell-server="{ row }"><span class="mcp-name">{{ row.server }}</span></template>
     <template #cell-state="{ row }">
       <span class="pill" :data-tone="connectorState(row.state, tongue).tone" data-test="agent-mcp-state"><UIcon :name="connectorState(row.state, tongue).icon" class="icon-s" aria-hidden="true" />{{ connectorState(row.state, tongue).label }}</span>
+      <span v-if="row.pending" class="pill" data-tone="info" data-test="agent-mcp-next"><UIcon name="i-lucide-clock" class="icon-s" aria-hidden="true" />{{ t("agent.connector.next") }}</span>
       <span v-if="why(row)" class="mcp-why agent-title">{{ why(row) }}</span>
     </template>
     <template #cell-run="{ row }">
@@ -27,7 +28,7 @@ const why = (l: ConnectorLine) => (l.state === "undeclared" ? t("agent.connector
       <span v-else class="pill" data-tone="warn" data-test="agent-mcp-strict">{{ t("agent.connector.act.strictLose") }}<template v-if="plan?.loses.some((l) => l.server === row.server && l.to_define)"> · {{ t("agent.connector.act.strictDefine") }}</template></span>
     </template>
     <template #cell-act="{ row }">
-      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" :disabled="busy" :aria-label="t('agent.connector.act.detach', { name: row.server })" :title="t('agent.connector.act.detach', { name: row.server })" data-test="agent-mcp-detach" @click="$emit('detach', row.server)" />
+      <UButton v-if="row.pending !== 'gone'" size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" :disabled="busy" :aria-label="t('agent.connector.act.detach', { name: row.server })" :title="t('agent.connector.act.detach', { name: row.server })" data-test="agent-mcp-detach" @click="$emit('detach', row.server)" />
     </template>
     <template #cell-calls="{ row }"><span class="mcp-calls" :aria-label="connectorCalls(row, tongue).label">{{ connectorCalls(row, tongue).text }}</span></template>
   </BaseTable>

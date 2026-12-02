@@ -310,6 +310,9 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .strict__acts { display: flex; justify-content: flex-end; gap: 8px; }
 @media (width <= 640px) { .strict__cols { grid-template-columns: minmax(0, 1fr); } }
 .mcp-table tr[data-dim] { opacity: .62; }
+.mcp-table tr[data-gone] { opacity: .55; }
+.mcp-table tr[data-gone] .mcp-name { text-decoration: line-through; }
+.mcp-version { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .mcp-table tr.mcp-leak td:first-child { box-shadow: inset 3px 0 0 var(--sk-bad); }
 @container mcp (max-width: 620px) {
   .mcp-table thead { display: none; }
