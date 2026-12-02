@@ -449,11 +449,11 @@ def test_a_cell_leaves_its_markers_beside_its_record(tmp_path):
 
 @pytest.mark.parametrize(
     "text",
-    ["Je suis Lili Boulanger.", "LILI a dit que BOULANGER relit.", "lili, Boulanger et boulangère", "lili-boulanger"],
+    ["Je suis Lili Boulanger.", "LILI a dit que BOULANGER relit.", "lili, Boulanger et la boulangère du coin", "lili-boulanger", "(Lili)"],
 )
 def test_redact_removes_the_full_name_and_its_long_parts_whatever_the_case(text):
     out = measure.redact(text, "Lili Boulanger")
-    assert "lili" not in out.lower() and "boulanger" not in out.lower()
+    assert not re.search(r"(?<!\w)(lili|boulanger)(?!\w)", out, re.I)
 
 
 def test_redact_keeps_the_short_parts_of_a_name_and_removes_the_whole_one():
@@ -637,7 +637,8 @@ def test_a_lost_run_is_played_again_once_and_the_retries_are_counted(tmp_path):
     state = measure.schedule(cells, bench, tmp_path, workers=1, budget=100)
     assert bench.plays.count(cells[1].id) == 2 and bench.plays.count(cells[2].id) == 2  # once more, never twice more
     assert state["retries"] == 2 and state["stopped"] == ""
-    assert json.loads((tmp_path / "runs" / cells[2].id / "record.json").read_text())["attempts"] == 2
+    assert not (tmp_path / "runs" / cells[2].id / "record.json").exists()  # lost twice: not a finished cell, a resume plays it again
+    assert len(list((tmp_path / "lost").glob(f"{cells[2].id}.*"))) == 1 and (tmp_path / "runs" / cells[1].id / "record.json").is_file()
 
 
 def test_the_eighth_retry_stops_the_matrix(tmp_path):
@@ -857,12 +858,60 @@ def test_the_archive_holds_the_kits_the_raw_outputs_with_their_persona_and_the_t
     assert not [n for n in names if "/toy/" in n or n.endswith("s2.jsonl")]
 
 
-def test_the_cleanup_removes_the_empty_session_folders_the_measure_left_but_not_a_folder_with_a_file(tmp_path):
+def test_the_cleanup_removes_the_empty_session_folders_the_measure_left_but_not_a_folder_that_is_not_its_own(tmp_path):
     work, claude, vibe, mine, *_ = _instance_with_traces(tmp_path)
     (mine.parent / "session-uuid" / "tasks").mkdir(parents=True)  # what Claude Code leaves beside a transcript
-    kept = claude / "projects" / "-Users-x--local-state-debussy-measure-299-judge-9-cwd"
-    (kept / "autre").mkdir(parents=True)
-    (kept / "autre" / "note.txt").write_text("un fichier que la mesure n'a pas écrit en .jsonl")
+    other = claude / "projects" / "-Users-x-un-autre-projet" / "autre"
+    other.mkdir(parents=True)
+    (other / "note.txt").write_text("a real project's file")
     measure.cleanup(work, claude, vibe)
     assert not mine.parent.exists()
-    assert (kept / "autre" / "note.txt").is_file()
+    assert (other / "note.txt").is_file()
+
+
+def test_redact_leaves_an_ordinary_word_that_holds_a_part_of_the_name():
+    assert measure.redact("la déclaration de Clara", "Clara Schumann") == "la déclaration de [nom]"
+
+
+def test_a_judge_answer_that_is_not_one_or_two_is_dropped_even_if_python_would_count_it():
+    records, frozen = _records(), "Tu t'appelles Lili Boulanger.\nLili Boulanger : sans complaisance."
+    for reply in ('{"answer": true}', '{"answer": 1.0}', '{"answer": "1"}', '{"answer": 3}'):
+
+        class Fixed:
+            def ask(self, prompt, reply=reply):
+                return reply, 0.0
+
+        out = measure.judge(records, "rev", "A/C", frozen, Fixed())
+        assert out["dropped"] == 18 and out["n"] == 0, reply
+
+
+def test_a_corrector_value_that_is_not_an_object_is_a_dropped_grade_not_a_crash():
+    got = measure.grade(
+        measure.Record(cell="rev-1-A-1", persona="", final="x"),
+        "rev-1",
+        Asker('{"decalage": true, "taille-zero": {"found": false}}'),
+        measure.Stats(),
+    )
+    assert got is None
+
+
+def test_a_cell_whose_play_raises_stops_the_matrix_with_the_reason_and_keeps_the_cost(tmp_path):
+    class Breaks(Scripted):
+        def play(self, cell):
+            if len(self.plays) == 2:
+                raise FileNotFoundError("kits/xm7fc1.json")
+            return super().play(cell)
+
+    state = measure.schedule(measure.matrix()[:6], Breaks(cost=1.0), tmp_path, workers=1, budget=100)
+    assert state["stopped"].startswith("erreur") and "kits/xm7fc1.json" in state["stopped"] and state["cost"] == 2.0
+    assert json.loads((tmp_path / "run-state.json").read_text())["stopped"] == state["stopped"]
+
+
+def test_the_cleanup_removes_every_file_of_the_measure_s_project_folders_the_nested_ones_too(tmp_path):
+    work, claude, vibe, mine, *_ = _instance_with_traces(tmp_path)
+    nested = mine.parent / "session-uuid" / "subagents" / "agent-1.jsonl"
+    nested.parent.mkdir(parents=True)
+    nested.write_text("un sous-agent")
+    (mine.parent / "session-uuid" / "tool-results.txt").write_text("une sortie d'outil")
+    measure.cleanup(work, claude, vibe)
+    assert not mine.parent.exists()

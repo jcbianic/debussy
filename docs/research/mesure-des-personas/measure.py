@@ -372,7 +372,7 @@ def redact(text: str, name: str) -> str:
     """`text` without the persona's name: the full name, and each of its parts of 4 letters or more, whatever the case."""
     words = [w for w in re.split(r"\s+", name.strip()) if w]
     names = [r"\s+".join(re.escape(w) for w in words), *(re.escape(w) for w in words if len(w) >= 4)]
-    return re.sub("|".join(names), "[nom]", text, flags=re.I)
+    return re.sub(rf"(?<!\w)(?:{'|'.join(names)})(?!\w)", "[nom]", text, flags=re.I)  # whole words: « déclaration » holds « clara »
 
 
 @dataclass(frozen=True)
@@ -457,7 +457,7 @@ def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, 
         stats = Stats()
         got = ask_json(bench, prompt, stats)
         answer = got.get("answer") if got else None
-        answer = answer if answer in (1, 2) else None
+        answer = answer if type(answer) is int and answer in (1, 2) else None  # `True == 1` and `1.0 == 1` are no answer
         return {
             "pair": f"{pair.treated}|{pair.other}",
             "task": pair.task,
@@ -529,7 +529,9 @@ def grade(record: Record, task: str, bench, stats: Stats) -> dict | None:
         planted = defects(task)
         listed = "\n".join(f"- {d['id']} : {d['description']}" for d in planted)
         got = ask_json(bench, templates()["rev"].format(defects=listed, output=output), stats)
-        if got is None:
+        if got is None or any(got.get(d["id"]) is not None and not isinstance(got.get(d["id"]), dict) for d in planted):
+            if got is not None:
+                stats.dropped += 1  # a corrector's answer of another shape is an invalid answer, dropped and counted
             return None
         found = lambda d: bool((got.get(d["id"]) or {}).get("found"))  # noqa: E731
         style = next((d for d in planted if d["kind"] == "style"), None)
@@ -581,6 +583,15 @@ def schedule(
         workdir.mkdir(parents=True, exist_ok=True)
         state_file.write_text(json.dumps(state, indent=1))
 
+    def keep_lost(cell: Cell, record: Record) -> None:
+        folder = workdir / "lost"
+        write_record(folder / f"{cell.id}.{len(list(folder.glob(f'{cell.id}.*'))) + 1}", record)
+
+    def fail(error: Exception) -> None:
+        with lock:
+            state["stopped"] = f"erreur : {error!r}"
+            save()
+
     def work() -> None:
         while True:
             with lock:
@@ -591,19 +602,32 @@ def schedule(
                     save()
                     return
                 cell = pending.pop(0)
-            record = bench.play(cell)
+            try:
+                record = bench.play(cell)
+            except Exception as error:  # a worker that dies silently would drop its cell and still let the run end as a success
+                return fail(error)
             if lost(record):
                 with lock:
                     if state["retries"] >= max_retries:
                         state["stopped"] = "retries"
                         state["cost"] += record.cost or 0.0
+                        keep_lost(cell, record)
                         save()
-                        return  # no record: a resume plays this cell again
+                        return  # no record in `runs`: a resume plays this cell again
                     state["retries"] += 1
                     save()
-                again = bench.play(cell)
+                try:
+                    again = bench.play(cell)
+                except Exception as error:
+                    return fail(error)
                 again.attempts, again.cost = 2, (record.cost or 0.0) + (again.cost or 0.0)
                 record = again
+                if lost(record):  # lost twice: not a finished cell, whatever the file would say; kept apart, and a resume plays it again
+                    with lock:
+                        state["cost"] += record.cost or 0.0
+                        keep_lost(cell, record)
+                        save()
+                    continue
             write_record(workdir / "runs" / cell.id, record)
             with lock:
                 state["cost"] += record.cost or 0.0
@@ -826,17 +850,16 @@ def render(roles: dict, meta: dict) -> str:
 
 
 def cleanup(workdir: Path, claude_dir: Path, vibe_dir: Path, *, dry_run: bool = False) -> list[Path]:
-    """Removes what the measure wrote into the instance, and nothing else (D3): the transcripts of its runs, the `.jsonl` files of the folders of
-    `<claude_dir>/projects/` that Claude Code named after the measure's work folder (the name holds `measure-299`; `manifest.json` lists them
-    too, for the audit, but a cell that overwrote another's line must not leave one behind), and the Vibe profiles the runs used, when
+    """Removes what the measure wrote into the instance, and nothing else (D3): every file of the folders of `<claude_dir>/projects/` that Claude Code
+    named after the measure's work folder (the name holds `measure-299`; its transcripts and what a session leaves beside them; `manifest.json`
+    lists them too, for the audit only, since concurrent cells overwrote each other's lines), and the Vibe profiles the runs used, when
     the file on disk is exactly the profile a record kept (a name is the digest of its content: a profile of the production cannot match).
     A folder it empties is removed. Returns what it removed (or would, with `dry_run`)."""
     workdir = Path(workdir)
     found: list[Path] = []
     projects = Path(claude_dir) / "projects"
-    found += sorted(
-        projects.glob("*measure-299*/*.jsonl")
-    )  # Claude Code names a project folder after the cwd: the measure's alone hold this
+    # Claude Code names a project folder after the cwd, so the folders that hold `measure-299` are the measure's alone: every file in them goes
+    found += sorted(f for folder in projects.glob("*measure-299*") for f in folder.rglob("*") if f.is_file())
     for record in load_records(workdir).values():
         if record.harness == "vibe" and "--agent" in record.argv and record.profile:
             profile = Path(vibe_dir) / "agents" / f"{record.argv[record.argv.index('--agent') + 1]}.toml"
