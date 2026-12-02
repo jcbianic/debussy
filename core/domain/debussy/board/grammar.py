@@ -1029,7 +1029,9 @@ class _Reader:
         if len(planned) > 1:
             raise self.bad(f"{at}.artifacts[{planned[1]}].plan", "un seul plan par type de carte")
         if planned and not any(a.contract for a in artifacts):
-            raise self.bad(f"{at}.artifacts[{planned[0]}].plan", "un plan recoupe un contrat : le type de carte n'a aucun artefact avec `contract`")
+            raise self.bad(
+                f"{at}.artifacts[{planned[0]}].plan", "un plan recoupe un contrat : le type de carte n'a aucun artefact avec `contract`"
+            )
         own = {a.id for a in artifacts}
         decisions = tuple(
             self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))

@@ -1055,7 +1055,18 @@ class Cards:
         with self._artifacts.prepare(
             f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
         ) as ready:
+            if a.plan:
+                self._cross(c, ready)
             return self._put(key, a, ready, caller)
+
+    def _cross(self, c: CardEntry, ready: Sequence[tuple[str, Any]]) -> None:
+        """A plan prepared for deposit, crossed with the criteria the card's last framing promises (card 311); a framing that promises none
+        (none yet, or deposited before the contract) leaves nothing to cross. Refused `CONTRACT`, nothing written."""
+        with self._lock:
+            held = self._held(c.id)
+        found = ct.promised(held, self._cycle_for(c.board).cards.type_of(Facts(type=c.type)).artifacts)
+        if found is not None:
+            ct.crossed(found[1], [t for _, deposit in ready for t in deposit.tickets])
 
     def _put(
         self, key: str, a: ArtifactTypeView, ready: Sequence[tuple[str, Any]], caller: Caller, made: Mapping[str, str] = {}

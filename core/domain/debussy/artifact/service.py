@@ -23,6 +23,7 @@ from debussy.artifact.model import (
     Proposal,
     Question,
     Shot,
+    Ticket,
     checked_url,
     commit_read,
     configured,
@@ -36,6 +37,7 @@ from debussy.artifact.model import (
     prototype,
     questionnaire,
     served,
+    tickets,
 )
 from debussy.artifact.store import ArtifactStore
 from debussy.kernel.caller import Caller, pair
@@ -117,6 +119,7 @@ class Artifacts:
                         dropped=r.dropped,
                         proposals=r.proposals,
                         criteria=r.criteria,
+                        tickets=r.tickets,
                     ),
                 )
                 for r, n in zip(found, kept, strict=True)
@@ -209,6 +212,7 @@ class _Read(NamedTuple):
     dropped: tuple[str, ...] = ()
     proposals: tuple[Proposal, ...] = ()
     criteria: tuple[Criterion, ...] = ()
+    tickets: tuple[Ticket, ...] = ()
 
 
 def _proposals(f: Path) -> tuple[Proposal, ...]:
@@ -231,6 +235,18 @@ def _criteria(f: Path, section: str) -> tuple[Criterion, ...]:
         return criteria(f.read_text(encoding="utf-8"), section)
     except UnicodeDecodeError:
         raise invalid("CONTRACT", f"{f.name} n'est pas un texte : le contrat s'y écrit en Markdown") from None
+    except FileNotFoundError:
+        raise not_found("FILE", f"pas de fichier {f}") from None
+    except OSError as e:
+        raise invalid("FILE", f"{f} : {e.strerror}") from None
+
+
+def _tickets(f: Path) -> tuple[Ticket, ...]:
+    """The tickets of the markdown file that carries a plan; a file that is not text is refused."""
+    try:
+        return tickets(f.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise invalid("CONTRACT", f"{f.name} n'est pas un texte : le plan s'écrit en Markdown") from None
     except FileNotFoundError:
         raise not_found("FILE", f"pas de fichier {f}") from None
     except OSError as e:
@@ -260,6 +276,10 @@ def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[
         if len(files) != 1 or files[0].suffix.lower() != ".md":
             raise invalid("CONTRACT", f"{t.label} : un dépôt qui porte le contrat est un seul fichier .md")
         return [_Read(files[0], proposals=_proposals(files[0]), criteria=_criteria(files[0], t.contract))], ""
+    if t.form == "file" and t.plan:
+        if len(files) != 1 or files[0].suffix.lower() != ".md":
+            raise invalid("CONTRACT", f"{t.label} : un dépôt qui porte le plan est un seul fichier .md")
+        return [_Read(files[0], proposals=_proposals(files[0]), tickets=_tickets(files[0]))], ""
     return [_Read(f, proposals=_proposals(f) if t.form == "file" else ()) for f in files], ""
 
 

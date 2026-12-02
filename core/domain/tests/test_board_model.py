@@ -1547,7 +1547,7 @@ def test_a_file_artifact_declares_it_carries_the_plan_block_of_a_card_type_with_
 def test_a_plan_is_refused_outside_a_file_twice_in_a_type_or_without_a_contract_beside_it():  # 311:C11
     contract = FRAMING + 'contract = "Critères"\n[[types.artifacts]]\n'
     assert "file" in refused(minimal(contract + PLAN + 'form = "link"\n'))
-    assert "plan" in refused(minimal(contract + PLAN + "[[types.artifacts]]\nid = \"other\"\nplan = true\n"))
+    assert "plan" in refused(minimal(contract + PLAN + '[[types.artifacts]]\nid = "other"\nplan = true\n'))
     assert "contrat" in refused(minimal(FRAMING + "\n[[types.artifacts]]\n" + PLAN))
     assert "plan" in refused(minimal(contract + PLAN.replace("true", "3")))
 

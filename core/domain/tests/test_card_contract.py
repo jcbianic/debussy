@@ -99,7 +99,7 @@ def test_the_grid_has_a_row_per_criterion_in_file_order_with_its_promised_cells_
     card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
     view = card.cards.get("1").contract
     assert view.type == "framing"
-    assert [(r.id, r.text) for r in view.rows] == [("C1", "un"), ("C2", "deux"), ("C5", "cinq")]
+    assert [(r.id, r.text) for r in view.rows] == [("C1", "un"), ("C2", "2 blocs"), ("C5", "cinq")]
     assert [[c.proof for c in r.cells] for r in view.rows] == [["test"], ["capture", "structure"], ["test", "capture", "structure"]]
     assert {c.state for r in view.rows for c in r.cells} == {"promised"}
 
@@ -188,11 +188,13 @@ def test_a_plan_that_keeps_every_criterion_and_structure_is_deposited(framed, tm
 
 def test_a_plan_on_a_type_that_declares_no_contract_is_not_checked(card, tmp_path):  # 311:C11
     card.cards.deposit("2", "framing", [file(tmp_path, FRAMED)], DIRECTOR)
-    assert card.cards.deposit("2", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], HANDLER)
+    assert card.cards.deposit("2", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], DIRECTOR)
 
 
 def test_a_plan_may_add_a_structure_the_framing_did_not_promise(framed, tmp_path):  # 311:C11
-    assert framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→artifact"])))], HANDLER)
+    assert framed.cards.deposit(
+        "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→artifact"])))], HANDLER
+    )
 
 
 def test_a_plan_is_not_checked_when_the_framing_promises_nothing(card, tmp_path):  # 311:C11
@@ -200,14 +202,14 @@ def test_a_plan_is_not_checked_when_the_framing_promises_nothing(card, tmp_path)
 
 
 @pytest.mark.parametrize(
-    "text, said",
+    ("text", "said"),
     [
         (f"{FENCE}toml contract\n[[tickets]\n{FENCE}\n", "TOML"),
         (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T1", ["C1"])), "T1"),
         (plan(ticket("T1", ["C1", "C2"], bricks=["card"], tests=["x"])), "T1"),
         (plan(ticket("T1", ["C1", "C2"], edges=["card->x"])), "T1"),
         (plan(ticket("T1", ["C1", "c2"], bricks=["card"])), "T1"),
-        (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=plan(ticket("T2", ["C1"]))), "deux"),
+        (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=plan(ticket("T2", ["C1"]))), "2 blocs"),
     ],
 )
 def test_a_malformed_block_is_refused_with_its_ticket(framed, tmp_path, text, said):  # 311:C11
