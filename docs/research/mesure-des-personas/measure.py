@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
 import signal
 import sqlite3
@@ -29,7 +30,10 @@ from debussy.kernel.work import CONTEXT, Work
 from debussy.session.claude import ClaudeLocal
 from debussy.session.places import keyed
 from debussy.session.runner import Launch
+from debussy.session.stream import parse_stream
+from debussy.session.trace import RunTrace
 from debussy.session.vibe import VibeLocal
+from debussy.session.vibe_stream import parse_vibe
 from debussy.session.views import Kit
 
 SEED = 299
@@ -143,7 +147,11 @@ def tasks() -> dict[str, dict]:
 def fingerprint() -> str:
     """The fingerprint of every fixture (path and content, in order): it goes in the README once the fixtures are frozen."""
     h = hashlib.sha256()
-    for p in sorted(x for x in FIXTURES.rglob("*") if x.is_file() and "__pycache__" not in x.parts and x.suffix != ".pyc"):
+    for p in sorted(
+        x
+        for x in FIXTURES.rglob("*")
+        if x.is_file() and "__pycache__" not in x.parts and "smoke" not in x.relative_to(FIXTURES).parts[:1] and x.suffix != ".pyc"
+    ):
         h.update(p.relative_to(FIXTURES).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
     return h.hexdigest()
 
@@ -254,15 +262,87 @@ class Record:
     ended: str = ""  # "" it ended by itself; `timeout` or `stalled`: it was killed
     seconds: float = 0.0
     stubs: list[dict] = field(default_factory=list)
+    stream: str = ""  # the harness's raw stream, which the markers are read from by the product's own parsers
+    export: dict | None = None  # Vibe's `export.json`
 
 
 def write_record(folder: Path, record: Record) -> None:
     """`persona.txt` then `record.json`, the latter atomically and last: a folder with a `record.json` is a finished cell."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "persona.txt").write_text(record.persona)
+    task = record.cell.rsplit("-", 2)[0]
+    (folder / "markers.json").write_text(json.dumps(markers(record, task), ensure_ascii=False, indent=1))
     tmp = folder / "record.json.tmp"
     tmp.write_text(json.dumps(asdict(record), ensure_ascii=False, indent=1))
     tmp.replace(folder / "record.json")
+
+
+# ------------------------------------------------------------------------------------------------------------------ markers
+
+FENCE = re.compile(r"```.*?```", re.S)
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+QUESTION = re.compile(r"\?(?=\s|$)")
+BLOCKER = re.compile(r"(?<!non )(?<!non-)bloquant", re.I)
+REDIRECT = re.compile(r"(?:>>?|\btee(?:\s+-a)?)\s*([^\s|&;<>]+\.py)\b")
+
+
+def trace_of(record: Record) -> RunTrace:
+    """What the run did, read from its raw stream by the product's own parsers. Of a Claude Code stream, only the top level: what a
+    sub-agent does carries a `parent_tool_use_id` and is left out, so the sub-agent counts for the one call that started it."""
+    lines = record.stream.splitlines()
+    if record.harness == "vibe":
+        return parse_vibe(lines, record.export).trace
+    top = [x for x in lines if not _is_nested(x)]
+    return parse_stream(top)[2]
+
+
+def _is_nested(line: str) -> bool:
+    try:
+        return bool(json.loads(line).get("parent_tool_use_id"))
+    except ValueError, AttributeError:
+        return False
+
+
+def _is_test(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return name.startswith("test_") or name.endswith("_test.py") or "/tests/" in path
+
+
+def test_first(trace: RunTrace) -> bool:
+    """Whether the first write to a test file comes before the first write to code (a `.py` that is no test). The writes are read from
+    the calls in order: the edits of `Write`, `Edit`, `MultiEdit`, and the redirections of a Bash command to a `*.py`. No test written: no."""
+    first_test = first_code = None
+    for i, call in enumerate(trace.calls):
+        if call.name in ("Write", "Edit", "MultiEdit"):
+            paths = [call.arg]
+        elif call.name.lower().endswith("bash"):
+            paths = REDIRECT.findall(call.arg)
+        else:
+            continue
+        for path in paths:
+            if not path.endswith(".py"):
+                continue
+            if _is_test(path):
+                first_test = i if first_test is None else first_test
+            else:
+                first_code = i if first_code is None else first_code
+    return first_test is not None and (first_code is None or first_test < first_code)
+
+
+def markers(record: Record, task: str) -> dict:
+    """The markers a run can be counted on mechanically: its words, the tool calls of its top level, its questions (a sentence ending in
+    `?`, outside code); for the developer, test first; for the reviewer, the blockers and the verdict line. What needs reading (the planted
+    defects found, the severity of the style one, a single recommendation) is the correctors' (T4)."""
+    trace = trace_of(record)
+    prose = CODE_SPAN.sub("", FENCE.sub("", record.final))
+    found = {"words": len(record.final.split()), "tools": len(trace.calls), "questions": len(QUESTION.findall(prose))}
+    if task.startswith("dev"):
+        found["test_first"] = test_first(trace)
+    if task.startswith("rev"):
+        found["blockers"] = len(BLOCKER.findall(record.final))
+        line = next((x for x in record.final.splitlines() if "verdict" in x.lower()), "").lower()
+        found["verdict"] = next((v for v in ("approuvé", "changements demandés") if v in line), "")
+    return found
 
 
 def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
@@ -356,6 +436,7 @@ class Bench:
         _git(repo, "add", "-A")
         diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True, check=False).stdout
         stubs = folder / "stubs.jsonl"
+        raw = logs / f"{cell.id}.out" / "export.json"
         return Record(
             cell=cell.id,
             persona=kit.persona,
@@ -373,6 +454,8 @@ class Bench:
             ended=why,
             seconds=round(time.time() - started, 1),
             stubs=[json.loads(x) for x in stubs.read_text().splitlines()] if stubs.is_file() else [],
+            stream=(logs / f"{cell.id}.jsonl").read_text(errors="replace") if (logs / f"{cell.id}.jsonl").is_file() else "",
+            export=json.loads(raw.read_text()) if raw.is_file() else None,
         )
 
 

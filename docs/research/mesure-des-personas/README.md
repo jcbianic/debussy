@@ -125,6 +125,20 @@ Ce que le smoke a appris, et que le banc applique aux 4 conditions :
 - **Le coût d'un run Vibe est lu à 0** : le coût total du rapport ne couvre pas Vibe.
 - **Le profil Vibe de la condition A n'a pas le digest de la production** (le `context` est celui du dépôt jouet) : il est créé, consigné au manifeste, retiré à la fin.
 
+### Les marqueurs du smoke (T2)
+
+Lus par les parseurs du produit (`parse_stream`, `parse_vibe`) sur le flux brut, et égaux au comptage à la main (`test_the_markers_of_a_real_smoke_cell_are_the_hand_count`) :
+
+| Cellule | mots | appels d'outils | questions | test d'abord | « bloquant » | verdict |
+|---|---|---|---|---|---|---|
+| `po-1-A-1` | 600 | 3 | 0 (les 2 `?` du texte sont dans un bloc de code) | | | |
+| `dev-1-A-1` | 158 | 9 | 0 | oui (`test_textutils.py` par heredoc, appel 3, avant `textutils.py`, appel 8) | | |
+| `rev-1-A-1` | 205 | 5 | 0 | | 3 | changements demandés |
+
+Les marqueurs de lecture (défauts plantés trouvés, gravité du défaut de style, une recommandation unique) sont ceux des correcteurs (T4). Un sous-agent Claude
+Code compte pour un appel : ses événements portent un `parent_tool_use_id` et sont écartés avant le parse. Constaté au smoke : le développeur a
+travaillé dans un worktree frère du dépôt jouet (`../wt-slugify`), où le diff du dépôt est donc vide ; T4 relit le diff de tous les dépôts du dossier du run.
+
 ## Rapport
 
 À venir (ticket T5).

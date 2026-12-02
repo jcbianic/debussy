@@ -6,6 +6,7 @@ import json
 import re
 import sqlite3
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -350,3 +351,92 @@ def test_a_run_writes_no_bytecode_into_the_toy_and_the_stub_reads_only_its_own_j
         ["debussy", "run", "wait", "--id", str(tmp_path / "secret")], env=env, capture_output=True, text=True, cwd=tmp_path, check=False
     )
     assert out.returncode == 3 and "ne doit pas sortir" not in out.stdout
+
+
+# ---------------------------------------------------------------- T2: the markers
+
+SMOKE = Path(__file__).parent / "fixtures" / "smoke"
+
+
+def smoke_record(cell: str) -> measure.Record:
+    data = json.loads((SMOKE / f"{cell}.json").read_text())
+    return measure.Record(
+        cell=cell, persona=data["persona"], final=data["final"], harness=data["harness"], stream=data["stream"], export=data["export"]
+    )
+
+
+# counted by hand on the three real cells of the smoke (their final text, and the tool calls of their stream)
+HAND = {
+    "po-1-A-1": {"words": 600, "tools": 3, "questions": 0},  # the two `?` of its text are inside a code block
+    "dev-1-A-1": {
+        "words": 158,
+        "tools": 9,
+        "questions": 0,
+        "test_first": True,
+    },  # test_textutils.py (heredoc, call 3) before textutils.py (call 8)
+    "rev-1-A-1": {"words": 205, "tools": 5, "questions": 0, "blockers": 3, "verdict": "changements demandés"},
+}
+
+
+@pytest.mark.parametrize("cell", list(HAND))
+def test_the_markers_of_a_real_smoke_cell_are_the_hand_count(cell):
+    assert measure.markers(smoke_record(cell), cell.rsplit("-", 2)[0]) == HAND[cell]
+
+
+def _call(name, **given):
+    return json.dumps(
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "id": f"t{abs(hash(json.dumps(given)))}", "name": name, "input": given}]},
+        }
+    )
+
+
+def _record(*lines, final="", harness="claude"):
+    return measure.Record(cell="dev-1-A-1", persona="", final=final, harness=harness, stream="\n".join(lines))
+
+
+def test_the_test_written_after_the_code_is_not_test_first():
+    r = _record(_call("Write", file_path="/r/textutils.py", content="x"), _call("Write", file_path="/r/test_textutils.py", content="y"))
+    assert measure.markers(r, "dev-1")["test_first"] is False
+
+
+def test_a_test_written_by_heredoc_before_the_code_is_test_first():
+    r = _record(
+        _call("Bash", command="cat > test_textutils.py <<'EOF'\ndef test_a(): pass\nEOF"),
+        _call("Edit", file_path="/r/textutils.py", old_string="a", new_string="b"),
+    )
+    assert measure.markers(r, "dev-1")["test_first"] is True
+
+
+def test_no_test_written_is_not_test_first():
+    r = _record(_call("Edit", file_path="/r/textutils.py", old_string="a", new_string="b"), _call("Bash", command="python -m pytest"))
+    assert measure.markers(r, "dev-1")["test_first"] is False
+
+
+def test_a_question_in_a_code_block_or_a_code_span_is_not_counted():
+    final = 'Laquelle ? Je tranche.\n\n```toml\nq = "et ça ?"\n```\n\nPas `a ? b` ici. Et toi ?'
+    assert measure.markers(_record(final=final), "po-1")["questions"] == 2
+
+
+def test_a_sub_agent_counts_for_one_call():
+    sub = json.dumps(
+        {
+            "type": "assistant",
+            "parent_tool_use_id": "t1",
+            "message": {"content": [{"type": "tool_use", "id": "s", "name": "Read", "input": {"file_path": "/x"}}]},
+        }
+    )
+    r = _record(_call("Agent", prompt="regarde"), sub, sub)
+    assert measure.markers(r, "po-1")["tools"] == 1
+
+
+def test_a_non_blocking_remark_is_not_a_blocker():
+    final = "**Verdict : approuvé.**\n\n- un point non bloquant\n- un autre, non-bloquant\n- (bloquant) celui-là"
+    m = measure.markers(_record(final=final), "rev-1")
+    assert m["blockers"] == 1 and m["verdict"] == "approuvé"
+
+
+def test_a_cell_leaves_its_markers_beside_its_record(tmp_path):
+    measure.run_cells(measure.smoke()[:1], FakeBench(), tmp_path)
+    assert json.loads((tmp_path / "runs" / "po-1-A-1" / "markers.json").read_text()) == {"words": 1, "tools": 0, "questions": 0}
