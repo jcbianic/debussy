@@ -859,6 +859,36 @@ class ConnectorCatalogue(View):
     absent: int = 0  # the variables `.env.local` does not give, over all the servers
 
 
+class ConnectorDay(View):
+    """The calls of a server on one day (`YYYY-MM-DD`), `ok` that worked and `ko` that failed."""
+
+    day: str
+    ok: int
+    ko: int
+
+
+class ConnectorTool(View):
+    """A tool of a server, by its name without the prefix: its calls over the window, the agents that called it, and the start of the run of
+    the last call."""
+
+    tool: str
+    ok: int
+    ko: int
+    agents: list[AgentLink] = []
+    last: str = ""
+
+
+class ConnectorUsage(View):
+    """What the runs of the last 30 days called of a server: `days` (a day each, zeros too), `tools`, from the runs that kept the detail,
+    `since`, the end of the first run that did (empty: none yet) and `before`, the calls `ok`/`ko` of the runs that kept none."""
+
+    days: list[ConnectorDay] = []
+    tools: list[ConnectorTool] = []
+    since: str = ""
+    before_ok: int = 0
+    before_ko: int = 0
+
+
 class ConnectorPage(View):
     """One server: its `entry` and its definition in `mcp.toml` (`command` and `args`, empty when it is not defined), `unreadable`, why the file defines nothing."""
 
@@ -866,6 +896,7 @@ class ConnectorPage(View):
     command: str = ""
     args: list[str] = []
     unreadable: str = ""
+    usage: ConnectorUsage = ConnectorUsage()
 
 
 class ConnectorTrouble(View):

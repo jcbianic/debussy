@@ -103,6 +103,19 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
   `connect` ou `disconnect`, comme `strict` sans `connect`.
 - L'effet vient à la prochaine mission (D6) : `mcp` est dans `VERSIONED`, une mission née avant garde sa version.
 
+## Mesure par outil (T3, carte 307)
+
+D11 s'étend : le détail par outil commence avec les runs qui se terminent après la migration 119 (`session.SCHEMA_V26`), sans rattrapage.
+
+- `run_tools(run_id, server, tool, ok, ko)` garde, à la fin du run et au même appel que `run_servers`, les appels par outil
+  (`mcp__<serveur>__<outil>`, `trace.MCP_TOOL` en lit les deux). `runs.tools` vaut 1 pour un run qui a gardé ce détail, NULL pour un run
+  terminé avant : c'est le patron de `runs.instructions` (V21), et il dit d'où part le détail sans lire d'horloge de migration.
+- `Sessions.server_usage(server, days=30)` rend les jours (zéros compris, pris de `run_servers`, donc valables aussi avant la migration),
+  les outils (avec les rôles qui les ont appelés et le départ du dernier run), `since` (la fin du premier run à `tools = 1`) et `before`
+  (les appels des runs sans détail). Le jour est celui du départ du run, comme la série de `agent costs`.
+- `debussy agent connectors --name <serveur>` imprime une ligne par outil, `tools since <jour>` et une ligne « before <jour>, no detail »
+  pour les runs d'avant.
+
 ## Risques
 
 - Un connecteur qui fuit malgré le mode strict (plugin, `.mcp.json`) : mesuré absent avec cette ligne de lancement ; l'état

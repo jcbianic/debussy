@@ -521,6 +521,45 @@ def test_connectors_name_details_a_server_and_never_a_value(world, monkeypatch):
     assert SECRET not in agent(world, monkeypatch, "connectors", "--name", "github", "--json", noun="agent").output
 
 
+def test_connectors_name_says_each_tool_and_the_line_of_before_the_detail(world, monkeypatch):
+    catalogue_instance(world)
+    with world.ledger.lock:
+        world.ledger.db.execute(
+            "INSERT INTO sessions(id, name, role, started_at, owner_kind, requester_kind, status) VALUES ('s', 'old-s', 'lead', '2026-06-01T00:00:00Z', 'ticket', 'director', 'done')"
+        )
+        world.ledger.db.execute(
+            "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('old', 's', 1, 'done', ?, 'director')",
+            (world.sessions._clock(),),
+        )
+        world.ledger.db.execute("INSERT INTO run_servers VALUES ('old', 'github', 'connected', 3, 1, NULL)")
+        world.ledger.db.execute(
+            "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('older', 's', 2, 'done', ?, 'director')",
+            (world.sessions._clock(),),
+        )
+        world.ledger.db.execute("INSERT INTO run_servers VALUES ('older', 'github', 'connected', 4, 1, NULL)")
+        world.ledger.db.execute("INSERT INTO run_tools VALUES ('old', 'github', 'list_pull_requests', 3, 1)")
+        world.ledger.db.execute("UPDATE runs SET tools = 1, ended_at = '2026-06-01T00:00:00Z' WHERE id = 'old'")
+    out = agent(world, monkeypatch, "connectors", "--name", "github", noun="agent").output
+    assert "tools since 2026-06-01" in out
+    assert "before 2026-06-01, no detail: 4 ok 1 ko" in out
+    assert any(ln.split()[:4] == ["tool", "list_pull_requests", "3", "ok"] for ln in out.splitlines())
+
+
+def test_connectors_name_without_detail_says_the_runs_have_none(world, monkeypatch):
+    catalogue_instance(world)
+    with world.ledger.lock:
+        world.ledger.db.execute(
+            "INSERT INTO sessions(id, name, role, started_at, owner_kind, requester_kind, status) VALUES ('s', 'old-s', 'lead', '2026-06-01T00:00:00Z', 'ticket', 'director', 'done')"
+        )
+        world.ledger.db.execute(
+            "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('old', 's', 1, 'done', ?, 'director')",
+            (world.sessions._clock(),),
+        )
+        world.ledger.db.execute("INSERT INTO run_servers VALUES ('old', 'github', 'connected', 4, 1, NULL)")
+    out = agent(world, monkeypatch, "connectors", "--name", "github", noun="agent").output
+    assert "no detail yet: 4 ok 1 ko" in out and "tools since" not in out
+
+
 def test_connectors_name_exits_1_for_an_unknown_server_and_2_for_a_bad_name(world, monkeypatch):
     catalogue_instance(world)
     assert agent(world, monkeypatch, "connectors", "--name", "inconnu", noun="agent").exit_code == 1
