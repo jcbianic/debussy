@@ -56,12 +56,18 @@ def test_an_unread_agent_never_makes_a_server_fail():
 
 def test_the_seen_section_holds_neither_defined_nor_named_keys_sorted_by_calls():
     states = {
-        "a": state_of(None, seen("ghost", given=None, verdict="connected", ok=1), seen("claude_ai_Gmail", given=None, verdict="connected", ok=5, ko=1)),
+        "a": state_of(
+            None, seen("ghost", given=None, verdict="connected", ok=1), seen("claude_ai_Gmail", given=None, verdict="connected", ok=5, ko=1)
+        ),
         "b": state_of(["github"], seen("github", verdict="connected", ok=1), seen("claude_ai_Calendar", given=False, latest=True, ok=1)),
     }
     c = d.catalogue(states, {"github"}, "")
     assert table(c.entries) == [("github", "connected")]
-    assert [(s.server, s.source, s.ok + s.ko) for s in c.seen] == [("claude_ai_Gmail", "claude.ai", 6), ("claude_ai_Calendar", "claude.ai", 1), ("ghost", "account", 1)]
+    assert [(s.server, s.source, s.ok + s.ko) for s in c.seen] == [
+        ("claude_ai_Gmail", "claude.ai", 6),
+        ("claude_ai_Calendar", "claude.ai", 1),
+        ("ghost", "account", 1),
+    ]
 
 
 def test_calls_add_up_and_the_last_run_is_the_latest_use():

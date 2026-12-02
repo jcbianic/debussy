@@ -83,12 +83,6 @@ from debussy.agent.personas import Personas
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
 from debussy.agent.views import (
-    ConnectorCatalogue,
-    ConnectorEntry,
-    ConnectorPage,
-    ConnectorSeen,
-    ConnectorUse,
-    ConnectorVariable,
     AgentAnswer,
     AgentAssignment,
     AgentAssignments,
@@ -120,8 +114,14 @@ from debussy.agent.views import (
     AssignmentView,
     Birth,
     Commit,
+    ConnectorCatalogue,
+    ConnectorEntry,
+    ConnectorPage,
+    ConnectorSeen,
     ConnectorTrouble,
     ConnectorTroubles,
+    ConnectorUse,
+    ConnectorVariable,
     CostDay,
     CostPoint,
     DelegatedCosts,
@@ -172,7 +172,9 @@ from debussy.session import (
     Told,
 )
 
-CONNECTOR_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")  # a server's name as a view asks it: a defined one, or a key the runs saw (`claude_ai_Gmail`)
+CONNECTOR_NAME = re.compile(
+    r"[A-Za-z0-9_-]{1,64}"
+)  # a server's name as a view asks it: a defined one, or a key the runs saw (`claude_ai_Gmail`)
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
 TALK_TITLE_BRIEF = (
@@ -1167,7 +1169,9 @@ class Assignments:
                 raise not_found("NO_SERVER", f"Aucun serveur « {name} » : ni défini, ni nommé par un agent, ni vu dans les runs.")
             entry = ConnectorEntry(server=name, state="unknown", defined=False)
         server = defined.get(name)
-        return ConnectorPage(entry=entry, command=server.command if server else "", args=list(server.args) if server else [], unreadable=unreadable)
+        return ConnectorPage(
+            entry=entry, command=server.command if server else "", args=list(server.args) if server else [], unreadable=unreadable
+        )
 
     def _catalogue_view(self, found: d.Catalogue, defined: Mapping[str, McpServer]) -> ConnectorCatalogue:
         """`found` shown: agents and sessions by name, each defined server's variables checked against `.env.local` by name."""
