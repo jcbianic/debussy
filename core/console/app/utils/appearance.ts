@@ -96,18 +96,22 @@ const stack = (v: unknown) => { const f = family(v); return f && `"${f}", ${FALL
 const whole = (low: number, high: number, step = 1) => (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= low && v <= high && (v - low) % step === 0 ? v : undefined);
 const oneOf = <W extends string>(...words: W[]) => (v: unknown) => words.find((w) => w === v);
 const px = (n?: number) => (n === undefined ? undefined : `${n}px`);
+/** A number within its bounds, written in em, else nothing. */
+const em = (low: number, high: number) => (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= low && v <= high ? `${v}em` : undefined);
 
-const ELEVATION = { flat: "none", soft: "inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast)", hard: "4px 4px 0 0 var(--sk-cast)", lip: "0 6px 0 0 var(--sk-cast)" };
+const ELEVATION = { flat: "none", soft: "inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast)", hard: "4px 4px 0 0 var(--sk-cast)", print: "3px 3px 0 0 var(--sk-cast)", lip: "0 6px 0 0 var(--sk-cast)" };
 const GRID = (size: number) => `linear-gradient(var(--sk-texture) 1px, transparent 1px) 0 0 / ${size}px ${size}px, linear-gradient(90deg, var(--sk-texture) 1px, transparent 1px) 0 0 / ${size}px ${size}px`;
 const AURA = "radial-gradient(60% 50% at 100% 0%, var(--sk-aura-a), transparent 70%), radial-gradient(50% 45% at 0% 100%, var(--sk-aura-b), transparent 70%)";
-const TEXTURE = { none: () => [], grid: (size: number) => [GRID(size)], grain: () => ["var(--sk-grain)"], aura: () => [AURA], "aura-grid": (size: number) => [AURA, GRID(size)] };
+const DOTS = (size: number) => `radial-gradient(var(--sk-texture) 1.2px, transparent 1.6px) 0 0 / ${size}px ${size}px`;
+const TEXTURE = { none: () => [], grid: (size: number) => [GRID(size)], dots: (size: number) => [DOTS(size)], grain: () => ["var(--sk-grain)"], aura: () => [AURA], "aura-grid": (size: number) => [AURA, GRID(size)] };
 
 /** The tokens a pulled style's values give, each checked again against the bounds and the lists of the domain (instance/style.py): a value
  *  out of them is ignored, never copied. What is written is the console's: a family's stack, a length, a word, or an expression of the
  *  palette's tokens (the elevation, the glass, the texture); nothing of the file reaches the head as text. */
 function styleVars(values: Readonly<Record<string, unknown>>): [string, string | undefined][] {
-  const elevation = oneOf("flat", "soft", "hard", "lip")(values.elevation);
-  const texture = oneOf("none", "grid", "grain", "aura", "aura-grid")(values.texture);
+  const elevation = oneOf("flat", "soft", "hard", "print", "lip")(values.elevation);
+  const texture = oneOf("none", "grid", "dots", "grain", "aura", "aura-grid")(values.texture);
+  const font = oneOf("ui", "mono")(values["font-label"]);
   const density = typeof values.density === "number" && values.density >= 0.8 && values.density <= 1.4 ? String(values.density) : undefined;
   return [
     ["--sk-font-ui", stack(values["font-ui"])],
@@ -117,6 +121,11 @@ function styleVars(values: Readonly<Record<string, unknown>>): [string, string |
     ["--sk-title-size", px(whole(14, 40)(values["title-size"]))],
     ["--sk-title-weight", whole(300, 800, 100)(values["title-weight"])?.toString()],
     ["--sk-title-case", oneOf("none", "uppercase")(values["title-case"])],
+    ["--sk-title-tracking", em(-0.05, 0.1)(values["title-tracking"])],
+    ["--sk-label-tracking", em(0, 0.3)(values["label-tracking"])],
+    ["--sk-font-label", font && `var(--sk-font-${font})`],
+    ["--sk-stroke", px(whole(1, 3)(values.stroke))],
+    ["--sk-round", px(whole(0, 99)(values.round))],
     ["--sk-density", density],
     ["--sk-elevation", elevation && ELEVATION[elevation]],
     ["--sk-key-depth", elevation && (elevation === "lip" ? "4px" : "0px")],

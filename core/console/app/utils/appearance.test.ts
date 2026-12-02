@@ -491,20 +491,56 @@ test("each value of a style becomes the token the console writes for it, from th
   assert.equal(vars["--sk-key-depth"], "4px");   // a lip is a key: it sinks when pressed
   assert.match(vars["--sk-glass"] ?? "", /^blur\(/);
   assert.match(vars["--sk-backdrop"] ?? "", /var\(--sk-aura-a\)[\s\S]*16px 16px[\s\S]*var\(--sk-ground\)$/);
+  const more = { "title-tracking": -0.02, "label-tracking": 0.16, "font-label": "mono", stroke: 2, round: 6 };
+  const grammar = Object.fromEntries(styleHead("library:sobre", [pulledStyle("sobre", more)]).vars.split(";").filter(Boolean).map((d) => [d.slice(0, d.indexOf(":")), d.slice(d.indexOf(":") + 1)]));
+  assert.deepEqual(grammar, { "--sk-title-tracking": "-0.02em", "--sk-label-tracking": "0.16em", "--sk-font-label": "var(--sk-font-mono)", "--sk-stroke": "2px", "--sk-round": "6px" });
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { "font-label": "ui" })]).vars, "--sk-font-label:var(--sk-font-ui);");
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { elevation: "print" })]).vars, "--sk-elevation:3px 3px 0 0 var(--sk-cast);--sk-key-depth:0px;");
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "dots", "texture-size": 18 })]).vars, "--sk-backdrop:radial-gradient(var(--sk-texture) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--sk-ground);");
   const written = Object.values(vars).join(" ");   // the colours are the palette's: none written here
   assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i);
   assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "grain" })]).vars, "--sk-backdrop:var(--sk-grain), var(--sk-ground);");
 });
 
 test("a value the console does not know, of another type or out of its bounds, is ignored and never copied into the head", () => {
-  const hostile = { radius: "4px;background:url(x)", "font-ui": 'x";}', texture: "url(x)", glass: "true", density: 3, "title-weight": 450, css: "body{}" };
+  const hostile = { radius: "4px;background:url(x)", "font-ui": 'x";}', texture: "url(x)", glass: "true", density: 3, "title-weight": 450, css: "body{}",
+    "font-label": 'x";}', stroke: "2px;background:url(x)", round: 100, "label-tracking": -0.1, "title-tracking": 0.2, elevation: "3px" };
   for (const [key, value] of Object.entries({ ...hostile, radius: 999 })) {
     const head = styleHead("library:sobre", [pulledStyle("sobre", { [key]: value })]);
     assert.deepEqual(head, { style: "partition", vars: "" }, `${key} = ${JSON.stringify(value)}`);
   }
   const head = styleHead("library:sobre", [pulledStyle("sobre", { ...hostile, "title-size": 20 })]);
   assert.doesNotMatch(head.vars, /url|background|x";|body|999/);
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { stroke: 4 })]).vars, "");
   assert.equal(head.vars, "--sk-title-size:20px;");
+});
+
+/** What debussy-templates will write for each style the core ships (card 313, TT): the values of its own file, over the base « orbite ». */
+const TEMPLATES: Record<string, Record<string, unknown>> = {
+  strip: { "font-ui": "Schibsted Grotesk", "font-display": "Schibsted Grotesk", radius: 3, "panel-radius": 3, density: 1, "title-weight": 600, "title-size": 26, "title-case": "none",
+    "title-tracking": -0.01, "label-tracking": 0.1, "font-label": "mono", stroke: 1, round: 99, elevation: "flat", glass: false, texture: "none" },
+  partition: { "font-ui": "Schibsted Grotesk", "font-display": "Newsreader", radius: 10, "panel-radius": 10, density: 1.2, "title-weight": 500, "title-size": 26, "title-case": "none",
+    "title-tracking": -0.005, "label-tracking": 0.1, "font-label": "mono", stroke: 1, round: 99, elevation: "flat", glass: false, texture: "none" },
+  estampe: { "font-ui": "Schibsted Grotesk", "font-display": "Big Shoulders", radius: 0, "panel-radius": 0, density: 1, "title-weight": 800, "title-size": 36, "title-case": "uppercase",
+    "title-tracking": 0.01, "label-tracking": 0.16, "font-label": "mono", stroke: 1, round: 0, elevation: "print", glass: false, texture: "grain" },
+  contraste: { "font-ui": "Archivo", "font-display": "Archivo", radius: 6, "panel-radius": 6, density: 1.1, "title-weight": 800, "title-size": 34, "title-case": "uppercase",
+    "title-tracking": -0.02, "label-tracking": 0.06, "font-label": "ui", stroke: 2, round: 6, elevation: "hard", glass: false, texture: "dots", "texture-size": 18 },
+  clavier: { "font-ui": "Rubik", "font-display": "Rubik", radius: 8, "panel-radius": 18, density: 1.1, "title-weight": 600, "title-size": 28, "title-case": "none",
+    "title-tracking": -0.01, "label-tracking": 0.08, "font-label": "ui", stroke: 1, round: 6, elevation: "lip", glass: false, texture: "none" },
+};
+
+test("the grammar says every style the core ships: Orbite's tokens, over-written by a style's template values, are those of its own file", () => {
+  /** Said alike: the first family of a stack, numbers read (.01em = 0.01em), `var(--sk-radius)` resolved. */
+  const same = (tokens: Record<string, string>) => Object.fromEntries(Object.entries(tokens).map(([k, v]) => {
+    const resolved = v.replace("var(--sk-radius)", tokens["--sk-radius"] ?? "");
+    const first = k.startsWith("--sk-font-") && !v.startsWith("var(") ? (/^"([^"]+)"/.exec(v)?.[1] ?? v) : resolved;
+    return [k, first.replace(/(^|[\s:(,])(-?)\.(\d)/g, "$1$20.$3").replace(/\s+/g, " ")];
+  }));
+  for (const [id, values] of Object.entries(TEMPLATES)) {
+    const head = styleHead("library:t", [pulledStyle("t", values, { base: "orbite" })]);
+    const written = Object.fromEntries(head.vars.split(";").filter(Boolean).map((d) => [d.slice(0, d.indexOf(":")), d.slice(d.indexOf(":") + 1)]));
+    assert.deepEqual(same({ ...styleTokens("orbite"), ...written }), same(styleTokens(id)), id);
+  }
 });
 
 test("the families a style may name are those the console declares (nuxt.config.ts), as the domain's FONTS", () => {

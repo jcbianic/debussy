@@ -7060,7 +7060,7 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
   const light = tokens(false), dark = { ...light, ...tokens(true) };
   const rows = (mode) => TOKENS.map((k) => `${k} = "${mode[k]}"\n`).join("");
   const palette = `name = "Aube"\n[light]\n${rows(light)}[dark]\n${rows(dark)}`;
-  const style = 'name = "Sobre"\nbase = "partition"\nradius = 4\npanel-radius = 4\nelevation = "flat"\ntexture = "grid"\ntexture-size = 20\n';
+  const style = 'name = "Sobre"\nbase = "partition"\nradius = 4\npanel-radius = 4\nelevation = "flat"\ntexture = "dots"\ntexture-size = 20\nstroke = 2\n';
   for (const [path, text] of [["palettes/aube.toml", palette], ["styles/sobre.toml", style]]) {
     mkdirSync(dirname(join(templates, path)), { recursive: true });
     writeFileSync(join(templates, path), text);
@@ -7100,12 +7100,15 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
     await page.waitForFunction(() => document.documentElement.dataset.style === "partition");   // its base dresses it, its values over it
     const radius = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sk-radius").trim());
     assert.equal(await radius(), "4px");
+    const stroke = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sk-stroke").trim());
+    assert.equal(await stroke(), "2px");
     await page.keyboard.press("Escape");
     await page.reload();   // the server's render has both from the first byte
     await page.locator("#rail").waitFor();
     assert.equal(await dataset("palette"), "library:aube");
     assert.equal(await dataset("style"), "partition");
     assert.equal(await radius(), "4px");
+    assert.equal(await stroke(), "2px");   // the server's render writes it too
     // The style's file no longer reads: it is offered no more, and the cookie that names it falls back to the default style.
     writeFileSync(join(instance, "styles", "sobre.toml"), style.replace("radius = 4\n", "radius = 99\n"));
     await page.reload();

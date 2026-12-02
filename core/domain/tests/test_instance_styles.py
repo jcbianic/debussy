@@ -33,6 +33,11 @@ elevation = "flat"
 glass = false
 texture = "grain"
 texture-size = 16
+title-tracking = -0.01
+label-tracking = 0.16
+font-label = "mono"
+stroke = 2
+round = 6
 """
 
 
@@ -48,6 +53,11 @@ def test_the_fonts_are_the_families_the_console_declares_and_the_bases_its_style
     assert set(style.FONTS) == set(re.findall(r'\{ name: "([^"]+)"', families))
     styles = (CONSOLE / "app/utils/appearance.ts").read_text().split("export const STYLES = [")[1].split("] as const")[0]
     assert tuple(re.findall(r'\{ id: "([a-z-]+)"', styles)) == style.BASES
+
+
+def test_every_key_of_the_grammar_is_read_by_the_console():
+    head = (CONSOLE / "app/utils/appearance.ts").read_text().split("function styleVars(")[1].split("\n}\n")[0]
+    assert [k for k in style.KEYS if f"values.{k}" not in head and f'values["{k}"]' not in head] == []
 
 
 def test_a_valid_style_gives_its_name_its_base_and_its_values_typed():
@@ -69,6 +79,13 @@ def test_a_valid_style_gives_its_name_its_base_and_its_values_typed():
         ('font-ui = "Comic; }"', "font-ui"),
         ('font-display = "Archivo, url(x)"', "font-display"),
         ('texture = "url(x)"', "texture"),
+        ("stroke = 4", "stroke"),
+        ("round = 100", "round"),
+        ("title-tracking = 0.2", "title-tracking"),
+        ("label-tracking = -0.1", "label-tracking"),
+        ('font-label = "Rubik"', "font-label"),
+        ('texture = "stars"', "texture"),
+        ('elevation = "3px"', "elevation"),
         ('css = "html { background: red }"', "css"),
         ("panel-radius = 33", "panel-radius"),
         ("title-size = 13", "title-size"),

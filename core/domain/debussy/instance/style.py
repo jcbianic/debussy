@@ -1,6 +1,7 @@
 """style: a style a library offers, as data (ADR 0093, D12), pure. A style is a TOML file, `styles/<word>.toml`, with a `base`, one of the
 console's styles (`BASES`), and values taken from a white list (`KEYS`), each typed and bounded: the fonts, named among those the console
-knows (`FONTS`), the radii, the size, weight and case of the titles, the density, the elevation, the glass, the texture and its size. No
+knows (`FONTS`), the radii, the size, weight and case of the titles, the tracking of titles and labels, the labels' font (`ui` or `mono`), the stroke, the round of the pills, the density, the elevation, the
+glass, the texture and its size. No
 CSS string is admitted: an unknown key, a type or a value out of its bounds or its list is refused (`BAD_STYLE`), naming the key. The
 console checks each value again before it writes it on `<html>`.
 
@@ -46,9 +47,14 @@ KEYS: dict[str, tuple[type, Any, str]] = {  # by key: its type, its rule, and th
     "title-weight": _ints(300, 800, 100),
     "title-case": _one("none", "uppercase"),
     "density": (float, lambda v: 0.8 <= v <= 1.4, "un nombre de 0,8 à 1,4"),
-    "elevation": _one("flat", "soft", "hard", "lip"),
+    "title-tracking": (float, lambda v: -0.05 <= v <= 0.1, "un nombre de -0,05 à 0,1 (em)"),
+    "label-tracking": (float, lambda v: 0 <= v <= 0.3, "un nombre de 0 à 0,3 (em)"),
+    "font-label": _one("ui", "mono"),
+    "stroke": _ints(1, 3),
+    "round": _ints(0, 99),
+    "elevation": _one("flat", "soft", "hard", "print", "lip"),
     "glass": (bool, lambda v: True, "un booléen"),
-    "texture": _one("none", "grid", "grain", "aura", "aura-grid"),
+    "texture": _one("none", "grid", "dots", "grain", "aura", "aura-grid"),
     "texture-size": _ints(8, 64),
 }
 
