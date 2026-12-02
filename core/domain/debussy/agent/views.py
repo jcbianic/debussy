@@ -481,7 +481,7 @@ class DelegationPartner(View):
     """An agent an agent delegates to or receives delegations from, with how many each way."""
 
     agent: str
-    agent_name: str
+    agent_name: str = ""
     given: int  # the delegations it gave this partner
     received: int  # the delegations it received from this partner
 
@@ -628,7 +628,7 @@ class DelegatedCosts(View):
     share (0 to 1) of what the agent cost in all."""
 
     agent: str
-    agent_name: str
+    agent_name: str = ""
     count: int
     cost_usd: float
     mean_usd: float
@@ -735,6 +735,78 @@ class AgentConnectors(View):
             return ConnectorLine.model_validate(x).model_copy(update={"session_name": names.get(x.session, x.session)})
 
         return cls.model_validate(c).model_copy(update={"lines": [line(x) for x in c.lines], "leaks": [line(x) for x in c.leaks]})
+
+
+class ConnectorVariable(View):
+    """A variable a server's definition names, and whether `.env.local` gives it a value. Its name only: the value never reaches a view."""
+
+    name: str
+    present: bool
+
+
+class ConnectorUse(View):
+    """One agent's use of a server (`model.Use`): its `agent` (the key) and `agent_name`, its `mode` (`strict`, `account`, `unread`), the
+    `state` and `status` the rule judged, its calls and the last run that said anything (`session`, `session_name`, `n`, `at`)."""
+
+    agent: str
+    agent_name: str = ""
+    mode: str
+    state: str
+    status: str = ""
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    session_name: str = ""
+    n: int = 0
+    at: str = ""
+
+
+class ConnectorEntry(View):
+    """A server of the instance (`model.Entry`): its worst `state`, whether `mcp.toml` `defined` it, its `uses` by agent, its `variables`
+    (by name), its calls and its last run."""
+
+    server: str
+    state: str
+    defined: bool
+    uses: list[ConnectorUse] = []
+    variables: list[ConnectorVariable] = []
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    session_name: str = ""
+    n: int = 0
+    at: str = ""
+
+
+class ConnectorSeen(View):
+    """A connector the runs saw that the instance neither defines nor names (`model.Seen`): its `source` (`claude.ai` or `account`), its
+    calls and the `agents` whose runs saw it."""
+
+    server: str
+    source: str
+    ok: int = 0
+    ko: int = 0
+    agents: list[AgentLink] = []
+    at: str = ""
+
+
+class ConnectorCatalogue(View):
+    """The instance's connectors (`model.Catalogue`): `entries`, worst first; `seen`, those the runs saw and the instance does not hold;
+    `to_fix`, the servers failed, undefined or lacking a variable, each counted once; `unreadable`, why `mcp.toml` defines nothing."""
+
+    entries: list[ConnectorEntry] = []
+    seen: list[ConnectorSeen] = []
+    to_fix: int = 0
+    unreadable: str = ""
+
+
+class ConnectorPage(View):
+    """One server: its `entry` and its definition in `mcp.toml` (`command` and `args`, empty when it is not defined), `unreadable`, why the file defines nothing."""
+
+    entry: ConnectorEntry
+    command: str = ""
+    args: list[str] = []
+    unreadable: str = ""
 
 
 class ConnectorTrouble(View):

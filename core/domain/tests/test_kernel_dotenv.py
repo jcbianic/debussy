@@ -46,3 +46,11 @@ def test_a_file_is_put_back_in_mode_0600(tmp_path):
     dotenv.secure(f)
     assert stat.S_IMODE(f.stat().st_mode) == 0o600
     dotenv.secure(tmp_path / "none")  # no file: nothing to do
+
+
+def test_present_names_the_variables_that_have_a_value_and_never_a_value(tmp_path):
+    f = tmp_path / ".env.local"
+    f.write_text("A=1\nexport B='two'\nC=\nD=old\nD=\nE=\"\"\nF=x\nF=last\n#G=1\n")
+    got = dotenv.present(f, ["A", "B", "C", "D", "E", "F", "G", "H"])
+    assert got == {"A", "B", "F"} and all(isinstance(n, str) for n in got)
+    assert dotenv.present(tmp_path / "none", ["A"]) == set()
