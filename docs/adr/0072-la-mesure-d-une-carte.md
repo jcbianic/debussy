@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), par la carte 310 (voir « Amendement (carte 310) » : D4), par la carte 308 (le contrat promis) et la carte 311 (le bloc du plan). Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), par la carte 310 (voir « Amendement (carte 310) » : D4), par la carte 308 (le contrat promis), la carte 311 (le bloc du plan) et la carte 309 (les preuves d'un critère). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -152,6 +152,19 @@ noms, le chiffre de tête et la ligne Structure de l'onglet Métriques les compt
   phrase « non mesuré : console » appartient à l'affichage (ADR 0070, D6).
 - Ne changent pas : le chiffre de tête de `structure`, la ligne Structure de l'onglet Métriques, `schema.lock`. La carte 311 lit
   `measurement(e).structure`.
+
+## Amendement (carte 309) : la preuve d'un test voyage jusqu'à la mesure
+
+- **D1** : une preuve de test est un **nom du rapport**, pas un format nouveau : `proof:<carte>:<Cn>:<suite>:<test>`. Le rapport reste un
+  objet plat `nom → nombre` et le cœur ne lit toujours pas JUnit : c'est `tools/report.py` qui le lit. Le nom vaut `1` quand la suite a
+  lancé le test (une mesure ne s'écrit que si `debussy test` passe : un test présent et non ignoré a passé), `0` quand les sources le
+  déclarent et que la suite ne l'a pas lancé (voie rapide : l'e2e et les tests `slow`). Ces noms sont hors de `REPORTED` : ils ne font ni
+  écart à la référence ni chiffre de tête.
+- **D2** : « seule la carte courante compte » s'écrit une fois, à l'écriture : `measure(…, card=n)` ne garde que les noms `proof:<n>:`.
+  Les déclarations des cartes passées, qui restent dans le code, n'alourdissent pas la ligne `measured`.
+- **Déclarer** : pytest, `@pytest.mark.proves("309:C1")` (le marqueur est déclaré, `--strict-markers`) ; le crochet de `proves_plugin`
+  le recopie dans `user_properties`, donc dans le JUnit. node:test, le titre du test s'ouvre par la déclaration (`test("309:C2 …")`),
+  pour la suite de la console comme pour l'e2e. Un test peut déclarer plusieurs critères.
 
 ## Amendement à l'ADR 0063, D3
 
