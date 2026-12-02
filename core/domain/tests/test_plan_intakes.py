@@ -3,6 +3,8 @@ can be undone by the change `set` handed back."""
 
 from __future__ import annotations
 
+from contextlib import suppress
+
 import pytest
 
 from debussy.kernel.caller import DIRECTOR
@@ -136,6 +138,7 @@ def test_no_change_moves_a_card(plan: Plan, ledger: Ledger):
     n = int(key.split(":")[1])
     ledger.db.execute("UPDATE plan_intakes SET card = 7 WHERE id = ?", (n,))  # a card is armed by a later ticket: set it as that one will
     for _, change in variants(plan):
-        plan.set(key, PlanChange.triaged("raw"), DIRECTOR)
-        plan.set(key, change, DIRECTOR)
+        with suppress(DomainError):  # an armed intake is refused some decisions (ARMED): none of them, taken or refused, touches its card
+            plan.set(key, PlanChange.triaged("raw"), DIRECTOR)
+            plan.set(key, change, DIRECTOR)
         assert ledger.db.execute("SELECT card FROM plan_intakes WHERE id = ?", (n,)).fetchone()[0] == 7

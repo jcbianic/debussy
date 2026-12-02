@@ -50,10 +50,11 @@ def of_feature(intakes: list[IntakeView]) -> FeatureProgress:
     )  # fmt: skip
 
 
-def release_state(delivered: bool, p: FeatureProgress) -> Literal["open", "ready", "delivered", "reopened"]:
-    """A release is *ready* when it has intakes and every one is finished; *delivered* once the Director said so, *reopened* when it was and
-    an intake is no longer finished (a card reopened): said by reading, nothing is rewritten."""
-    whole = p.total > 0 and p.done == p.total
+def release_state(delivered: bool, p: FeatureProgress, had_intakes: bool) -> Literal["open", "ready", "delivered", "reopened"]:
+    """A release is *ready* when it has had an intake (`had_intakes`, the dropped and merged ones count) and every one still alive is finished;
+    *delivered* once the Director said so, *reopened* when it was and an intake is no longer finished (a card reopened): said by reading,
+    nothing is rewritten."""
+    whole = had_intakes and p.done == p.total
     if delivered:
         return "delivered" if p.done == p.total else "reopened"
     return "ready" if whole else "open"

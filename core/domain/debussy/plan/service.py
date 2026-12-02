@@ -239,9 +239,15 @@ class Plan:
                 f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None, [v.key for v in held[f.id] if v.frontier]
             )
 
+        sorted_in = {
+            i.feature for i in intakes
+        }  # every intake, the dropped and merged included: a release that had one at least is not empty
         made = [
             ReleaseView.of(
-                r, progress.release_state(bool(r.delivered_at), p), p, [m.feature_key(f.id) for f in features if f.release == r.id]
+                r,
+                progress.release_state(bool(r.delivered_at), p, any(f.id in sorted_in for f in features if f.release == r.id)),
+                p,
+                [m.feature_key(f.id) for f in features if f.release == r.id],
             )
             for r in releases
             for p in [progress.of_feature([v for f in features if f.release == r.id for v in held[f.id]])]
@@ -337,8 +343,10 @@ class Plan:
             return IntakeView.of(self._found(self._store.add(made)))
 
     def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
-        if change.kind == "blocked":
-            self._unarmed(key)
+        if change.kind in ("blocked", "triaged", "dropped", "merged") and not key.startswith(("feature:", "release:")):
+            self._unarmed(
+                key
+            )  # an armed intake is read from its card: dropping, merging or sorting it again would take it out of « En cours »
         with self._lock, self._store.transaction():
             if key.startswith("release:"):
                 undo = self._release_changed(m.release_number(key), change, caller)
