@@ -298,8 +298,8 @@ test("« Cibles » is an alert with the number of targets over, said in full, an
 });
 
 const outRow = (): CardDetail["measure"] => ({ at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none", rows: [
-  { metric: "lines", card: null, repo: null, files: [], head: 2792, reads: "value", why: "", usual: { low: 40, high: 2600, n: 12 }, out: true, delta: 192, side: "high", source: "usual" },
-  { metric: "coverage", card: null, repo: null, files: [], head: 90, reads: "value", why: "", usual: { low: 80, high: 100, n: 12 }, out: false, delta: 0, side: "low", source: "usual" },
+  { metric: "lines", card: null, repo: null, files: [], head: 2792, reads: "value", why: "", usual: { low: 40, high: 2600, n: 12, need: 8 }, out: true, delta: 192, side: "high", source: "usual" },
+  { metric: "coverage", card: null, repo: null, files: [], head: 90, reads: "value", why: "", usual: { low: 80, high: 100, n: 12, need: 8 }, out: false, delta: 0, side: "low", source: "usual" },
 ] });
 
 test("the measure's fold opens on « N hors plage » and tells it folded; the rail lists only the figures that are out", async () => {

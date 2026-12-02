@@ -452,11 +452,17 @@ def test_a_card_created_with_a_file_serves_it_by_its_name_and_no_other(client, w
 
 
 def test_every_response_says_its_lock_time(client):
-    r = client.get("/cards/counts")
-    timing = dict(part.strip().split(";dur=") for part in r.headers["server-timing"].split(","))
-    assert set(timing) == {"lock-wait", "lock-hold", "total"}
+    holds = []
+    for _ in range(20):
+        r = client.get("/cards/counts")
+        timing = dict(part.strip().split(";dur=") for part in r.headers["server-timing"].split(","))
+        assert set(timing) == {"lock-wait", "lock-hold", "total"}
+        holds.append(float(timing["lock-hold"]))
+        if holds[-1] > 0:
+            break
     if os.environ.get("DEBUSSY_TEST_LEDGER") != "file":  # on a file a GET reads apart and takes no lock
-        assert float(timing["lock-hold"]) > 0
+        # the header says tenths of a millisecond: a read that holds the lock under 50 µs says 0.0, so about one read in thirty did; twenty in a row do not
+        assert max(holds) > 0
 
 
 def _held_ledger(world):

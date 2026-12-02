@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { cardProposalsStanding, cardProposalsTally } from "./cardProposals.ts";
 
 const P = [
-  { id: "P1", line: 3, text: "une seule liste", mark: null },
-  { id: "P2", line: 4, text: "pas de courriel", mark: "adjust" as const },
-  { id: "P3", line: 5, text: "un export", mark: null },
+  { id: "P1", line: 3, text: "une seule liste", mark: null, version: 0, was: null, note: "" },
+  { id: "P2", line: 4, text: "pas de courriel", mark: "adjust" as const, version: 0, was: null, note: "" },
+  { id: "P3", line: 5, text: "un export", mark: null, version: 0, was: null, note: "" },
 ];
 const wait = (index: number, line: number, mark?: "conform" | "adjust", artifact = 7) => ({ index, artifact, line, text: "", ...(mark ? { mark } : {}) });
 
@@ -45,6 +45,6 @@ test("a reworded proposal is to be judged again: it counts as open, and a mark w
 });
 
 test("a proposal that keeps its mark from an earlier version is settled and says which", () => {
-  const [kept] = cardProposalsStanding([{ id: "P1", line: 3, text: "un", mark: "conform", version: 1 }], [], 7);
+  const [kept] = cardProposalsStanding([{ id: "P1", line: 3, text: "un", mark: "conform", version: 1, was: null, note: "" }], [], 7);
   assert.deepEqual([kept!.rejudge, kept!.settled, kept!.version], [false, true, 1]);
 });

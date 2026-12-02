@@ -389,7 +389,7 @@ test("a cookie written while the browser still waits for its catalogue does not 
     delayed++;
     await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
     await new Promise((r) => setTimeout(r, 500));
-    await route.continue();
+    await route.continue().catch(() => {});   // the page may have left in the meantime
   });
   try {
     writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
@@ -1744,7 +1744,7 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   const held = new Promise((ok) => { release = ok; });
   const cards = new RegExp(`/api/cards/board/${fluxId}$`);
   const matched = (url) => cards.test(url.pathname);
-  const hold = async (route) => { await held; await route.continue(); };
+  const hold = async (route) => { await held; await route.continue().catch(() => {}); };   // released as the route is removed, the page may be gone: nothing left to continue
   await page.route(matched, hold);   // its cards, held back (unrouted by the same two: a route left on keeps the browser's cache off)
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
@@ -3390,7 +3390,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Missions are on every tab
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
-  await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
+  await page.locator("[data-test=host-history] svg").first().waitFor();   // the gateway's pass sampled the machine when it started; a machine that reports its thermal pressure draws a second chart (card 107)
   assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
   // In its history: the header's quota card is a button too, its name « 5 h … 7 j … ».
   await page.locator("[data-test=host-history]").getByRole("button", { name: "7 j", exact: true }).click();
@@ -3476,7 +3476,7 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
   const { context, page: cold } = await visitor();
   try {
     // Slow reads: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
-    await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue().catch(() => {}); });   // the page may have left in the meantime
     // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
     await cold.addInitScript(() => {
       window.__frames = [];
@@ -3634,7 +3634,7 @@ test("cold start: `/` without a session leads to the door, and the login brings 
 test("cold start without a session: the scene stands from the template to the door, and the moon never starts again", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
-    await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue().catch(() => {}); });   // the page may have left in the meantime
     // Each frame: is a scene there (the template's or Vue's), how far has the moon got (the oldest of them), is the door there?
     await door.addInitScript(() => {
       window.__frames = [];
@@ -4421,14 +4421,23 @@ test("measure: at 1440×900 the document of a file tab begins at 260 px at most,
   const before = errors.length;
   await page.setViewportSize({ width: 1440, height: 900 });
   try {
+    // The top of a box, once the page is hydrated: it has no box (null) for a moment while hydration draws it again.
+    const topOf = async (selector) => {
+      await hydrated();
+      for (let i = 0; i < 50; i++) {
+        await page.evaluate(() => scrollTo(0, 0));
+        const box = await page.locator(selector).first().boundingBox();
+        if (box) return box.y;
+        await page.waitForTimeout(100);
+      }
+      throw new Error(`${selector} has no box`);
+    };
     await page.goto(`${BASE}/boards/mesure/cards/${id}?vue=notes`);
     await page.locator("[data-test=card-version-3] .card-file").waitFor();
-    await page.evaluate(() => scrollTo(0, 0));
-    const tab = (await page.locator("[data-test=card-version-3] .card-file").first().boundingBox()).y;
+    const tab = await topOf("[data-test=card-version-3] .card-file");
     await page.goto(`${BASE}/boards/mesure/cards/${id}/artifacts/notes/3`);
     await page.locator("[data-test=artifact-page] .md").first().waitFor();
-    await page.evaluate(() => scrollTo(0, 0));
-    const full = (await page.locator("[data-test=artifact-page] .md").first().boundingBox()).y;
+    const full = await topOf("[data-test=artifact-page] .md");
     if (process.env.E2E_MEASURE) console.log(`MEASURE ${JSON.stringify({ tab, page: full })}`);
     assert.ok(tab <= AFTER_TAB, `the document of the tab begins ${tab}px from the top, not ${AFTER_TAB} at most`);
     assert.ok(BEFORE.tab - tab >= AT_LEAST_LESS, `the tab gained ${BEFORE.tab - tab}px on ${BEFORE.tab}, not ${AT_LEAST_LESS} at least`);
@@ -5216,9 +5225,10 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   const points = costs.locator("[data-test=agent-cost-chart] .line-chart__point");
   await points.first().waitFor();   // a point a session
   assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \$\d+\.\d\d$/);   // hovering says the date and the exact cost
-  const usual = costs.locator("[data-test=agent-cost-usual]");   // a handful of sessions: the points stay, the band does not, and the note says why
-  assert.match(await usual.innerText(), /^histoire insuffisante \(\d+\/8\) sur /);
-  assert.equal(await costs.locator(".line-chart__band").count(), 0);
+  const usual = costs.locator("[data-test=agent-cost-usual]");   // the note says the usual range once the agent has run enough sessions (8), else why there is no band: how many it has run by now depends on the tests before this one
+  const said = await usual.innerText();
+  assert.match(said, /^(histoire insuffisante \(\d+\/8\) sur |plage habituelle .+ · \d+ session\(s\), )/);
+  if (said.startsWith("histoire")) assert.equal(await costs.locator(".line-chart__band").count(), 0);   // too few sessions: the points stay, the band does not
   assert.equal(await costs.locator("[data-tone], [data-test=agent-cost-chart] .warn").count(), 0);   // no session is judged
   assert.equal(await costs.locator("[data-test=agent-costs-detail]").getAttribute("data-open"), null);   // the detail is folded
   await costs.locator("[data-test=agent-costs-detail] .fold__head").click();
@@ -5239,8 +5249,9 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
   await page.waitForURL(/window=7/);
   await costs.locator("[data-test=agent-cost-figures]").waitFor();   // read again over the other window
-  await usual.filter({ hasText: /sur 7 jours$/ }).waitFor();   // the note names the window
-  await points.first().click();   // a click opens the session
+  await usual.filter({ hasText: /(sur 7 jours|7 derniers jours)$/ }).waitFor();   // the note names the window
+  await points.first().focus();   // a point is a button and Enter opens its session; a click may land on the point that covers it, the agent having run many sessions by now
+  await page.keyboard.press("Enter");
   await page.waitForURL(/\/observability\/sessions\/[^/]+$/);
   await page.goBack();
   await hydrated();
@@ -5651,8 +5662,10 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     const waiting = page.locator("[data-test=queue-waiting] [data-test^=queue-job-]");
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /file en pause/);
+    // The light says the worst part, here the line: a machine that is loaded (it is, when the suite runs beside others) would say itself, so it reads fine here.
+    await page.route("**/api/host", async (route) => { const real = await route.fetch(); await route.fulfill({ response: real, json: { ...(await real.json()), level: "ok" } }); });
     await page.goto(BASE);
-    await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();   // the light says the worst part, here the line
+    await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();
     await page.goto(`${BASE}/observability/queue`);
     await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
@@ -5661,6 +5674,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await page.goto(`${BASE}/observability/host`);   // from another tab, the badge counts the job that runs
     assert.equal(await page.locator("[data-test=tab-count-File]").innerText(), "1");
   } finally {   // whatever the test left: the line runs again and the job is stopped
+    await page.unroute("**/api/host").catch(() => {});
     await gateway("/queue/resume", { method: "POST", headers: json, body: "{}" }).catch(() => {});
     for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {
       if (j.state === "queued" || j.state === "running") await gateway(`/queue/jobs/${j.id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});

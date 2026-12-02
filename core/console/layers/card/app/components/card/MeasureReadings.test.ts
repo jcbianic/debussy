@@ -49,7 +49,7 @@ test("the files are folded under « Lesquels », « Lequel » for one, and the d
 });
 
 const css = () => readFileSync(resolve(import.meta.dirname, "../../../../../app/assets/css/components/card.css"), "utf8").split("\n").filter((l) => l.startsWith(".card-measure"));
-const out = measure({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12 }, side: "high", source: "usual", out: true, delta: 192 } });
+const out = measure({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", out: true, delta: 192 } });
 
 test("a figure that is out carries the tone, the icon and the words together, and says it to a screen reader", async () => {
   const { findAll } = await mount(MeasureReadings, { measure: out });
@@ -64,7 +64,7 @@ test("a figure that is out carries the tone, the icon and the words together, an
 });
 
 test("a value beyond its bound that the brick does not say out shows nothing: the console compares nothing", async () => {
-  const beyond = measure({ lines: { head: 99999, reads: "value", usual: { low: 40, high: 2600, n: 12 }, side: "high", source: "usual", out: false } });
+  const beyond = measure({ lines: { head: 99999, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", out: false } });
   const { findAll } = await mount(MeasureReadings, { measure: beyond });
   assert.equal(findAll("[data-out], [data-test=measure-out], [data-test=measure-bounds]").length, 0);
 });

@@ -109,7 +109,7 @@ test("a measure says what its figures lack: an uncommitted tree, no base, a repo
 
 // ---- a figure out of its range (card 262, T1): the console reads `out` and never compares
 
-const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12 }, side: "high", source: "usual", ...r } }), FR)[0]!;
+const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", ...r } }), FR)[0]!;
 
 test("a figure the brick says is out says « hors plage » with its gap and where its bound comes from, and a screen reader hears it", () => {
   const m = lines({ out: true, delta: 192 });
@@ -118,7 +118,7 @@ test("a figure the brick says is out says « hors plage » with its gap and wher
 });
 
 test("the same in English, and a fixed target is called a target", () => {
-  const [m] = cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: null, high: 2600, n: 0 }, side: "high", source: "target", out: true, delta: 192 } }), EN);
+  const [m] = cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: null, high: 2600, n: 0, need: 8 }, side: "high", source: "target", out: true, delta: 192 } }), EN);
   assert.deepEqual([m!.outWord, m!.bounds], ["out of range, +192", "target ≤ 2600"]);
   assert.equal(m!.aria, "Net lines : +2792 ; target ≤ 2600, out of range, +192");
 });
