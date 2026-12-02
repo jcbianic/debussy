@@ -20,6 +20,9 @@ from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Start, Tell
+from debussy.session.claude import read_stream
+from debussy.session.harnesses import Harnesses
+from debussy.session.remote import Remote
 from debussy_gateway import cli
 from debussy_gateway.app import create_app
 
@@ -39,10 +42,12 @@ def a_run(world, name="alpha"):
     return told.session, told.run, world.agent.launches[-1][0].token
 
 
-def call(client, token, *argv, env=None, stdin=None, cwd="/"):
+def call(client, token, *argv, env=None, stdin=None, cwd="/", files=None):
     """What the route answers: (status, the lines it streamed as dicts, stdout, stderr, exit) with the bytes put back."""
     headers = {"authorization": f"Bearer {token}"} if token is not None else {}
     body = {"argv": list(argv), "cwd": cwd, "env": env or {}, "stdin": base64.b64encode(stdin).decode() if stdin is not None else None}
+    if files is not None:  # what a runner's launcher sends; the Hub's sends none
+        body["files"] = files
     with client.stream("POST", "/cli", json=body, headers=headers) as r:
         if r.status_code != 200:
             r.read()
@@ -167,3 +172,34 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
     assert [x["exit"] for x in lines if "exit" in x] == [0]
     assert out.startswith("from the runner\n")  # the file is where its relative path says, in a folder of the Hub's
     assert "/on/the/runners/machine" not in out and out.strip().splitlines()[-1] != "/"
+
+
+def a_runner_run(world, name="alpha"):
+    """A live run of a session at a runner whose order the runner took: (the session, the secret of the take, which is the run's token)."""
+    world.sessions._runner = Harnesses([world.agent], remote=Remote(world.runners, {"claude": read_stream}))  # the world's router reaches runners
+    runner = world.runners.join("jc", "laptop").id
+    told = world.sessions.tell(
+        Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="runtime:work/1", instructions="x", runner=runner))
+    )
+    (order,) = world.runners.pending(runner, 0)
+    return told.session, world.runners.take(runner, order.id).secret
+
+
+def test_a_runner_run_s_cli_acts_as_its_session_through_the_door(served):
+    world, client = served
+    session, secret = a_runner_run(world)
+    other, _, _ = a_run(world, "beta")
+    status, _, out, err, code = call(client, secret, "whoami", env={"DEBUSSY_SESSION_ID": other}, files={})
+    assert status == 200 and code == [0], err
+    assert f"session {session}\n" in out.decode() and "name alpha" in out.decode()
+
+
+def test_a_verb_of_the_machine_from_a_runner_run_is_refused(served):
+    world, client = served
+    _, secret = a_runner_run(world)
+    for argv in (("run", "--", "true"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
+        status, _, out, err, code = call(client, secret, *argv, files={})
+        assert (status, code, out) == (200, [3], b""), argv  # refused: the stream says it, exit 3
+        assert "atelier" in err.decode() and "T5" in err.decode()
+    _, _, _, _, code = call(client, secret, "whoami", files={})
+    assert code == [0]  # what is not of the machine still runs
