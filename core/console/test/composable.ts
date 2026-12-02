@@ -5,14 +5,16 @@
 import { afterEach, beforeEach, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createApp, defineComponent, nextTick, shallowRef, type App } from "vue";
+import { LEDGER } from "../app/utils/polling.ts";
 import { assertNoMissingKey, forgetMissingKeys, i18n } from "./i18n.ts";
 import { gateway, nuxt, reset } from "./nuxt.ts";
 
 export { gateway, nuxt, shallowRef };   // shallowRef: for a layer outside the console, which cannot import vue itself
 
-/** Fresh state, and the clock under the test's hand. */
+/** Fresh state (the gateway, Nuxt's, the ledger's feed), and the clock under the test's hand. */
 export function start() {
   reset();
+  LEDGER.said(""); LEDGER.lost();   // the console's one feed, fresh: no mark yet (a test's first one is no move), the stream closed
   mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"] });
 }
 

@@ -13,7 +13,7 @@ export function usePlanTriage() {
   // The issues are GitHub's: read once when the page opens (in the browser, so that the page is not held by it) and again only when asked,
   // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
   let fresh = false;
-  const issuesRead = useAsyncData<PlanIssues>("plan-issues", () => { const asked = fresh; fresh = false; return api.issues(asked); }, { server: false, lazy: true });
+  const issuesRead = useRead<PlanIssues>("plan-issues", () => { const asked = fresh; fresh = false; return api.issues(asked); }, { server: false, lazy: true });
   const issues = computed<PlanIssue[]>(() => issuesRead.data.value?.issues ?? []);
   const issuesFailure = computed(() => issuesRead.data.value?.failure ?? "");
   const reread = async () => { fresh = true; await issuesRead.refresh(); };
