@@ -137,7 +137,7 @@ class Worksites:
         body = json.dumps({"key": key, "repositories": list(repositories)})
         self._runners.order(runner, SITE_OPEN, body, key)
         home = f"{SITE_ROOT}:{SITE_DIR}/{key}"
-        return Place(home=home, works=tuple(f"{home}/{r or 'work'}" for r in repositories))
+        return Place(home=home, works=tuple(f"{home}/{r or 'work'}" for r in repositories), runner=runner)
 
     def changes(self, key: str, asked: Sequence[tuple[str, str, Path, Ref, Ref]]) -> Changes:
         """What each head changed against its base, repository by repository `(prefix, name, clone, head, base)`, the prefix being the one

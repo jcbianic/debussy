@@ -35,6 +35,7 @@ SITE_ROOT, SITE_DIR = "runtime", "sites"  # a key at an atelier: `runtime:sites/
 class Place:
     home: str  # the owner's folder, out of any repository
     works: tuple[str, ...]  # a work folder per repository, in the order they were given, empty at its birth
+    runner: str = ""  # the runner the folder is opened at, by an order (ADR 0106); empty: here, at the Hub
 
 
 @dataclass(frozen=True)

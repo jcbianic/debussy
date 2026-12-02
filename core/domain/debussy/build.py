@@ -344,6 +344,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         wake=lambda b, state: waking(boards, keeper.start, b, state),
         jobs=lambda: card_jobs(line)(),
         history=lambda owners: card_history(line)(owners),
+        runners=register,
     )  # a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)

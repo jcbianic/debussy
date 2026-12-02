@@ -70,8 +70,8 @@ class Pass:
             if handler:
                 tell = AssignmentTell(name=handler.key)
             else:
-                cwd, told = self.workplace(c)
-                tell = self.address(c, o, cwd, "", told, self.mother(c), self.provisional(c))
+                cwd, told, runner = self.workplace(c)
+                tell = self.address(c, o, cwd, "", told, self.mother(c), self.provisional(c), runner)
             self._agents.tell(tell, caller)
         except DomainError:
             return False
@@ -151,19 +151,20 @@ class Pass:
             last = self._journals.last(list(owners), ("resumed",))
         return {owners[o]: e.at for o, e in last.items()}
 
-    def workplace(self, c: CardEntry) -> tuple[str, str]:
+    def workplace(self, c: CardEntry) -> tuple[str, str, str]:
         """Where the card's handler works and what it is told of its board's repositories, read with the lock released (ADR 0075, D3,
         D4): its worksite's folder, out of any repository, and in it a work folder per repository, where its delegations build; else (no
-        worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
+        worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before. The third is the runner the
+        folder was opened at (empty: the Hub's): opened by an order that is written before the handler's first message (ADR 0106)."""
         clones = self._boards.repositories(c.board) if c.board else []
         told = d.repositories_brief(c, clones)
         # the card's bench, with or without a worksite: a pointer, never its cwd (card 296)
         bench = d.bench_brief(self._worksite.bench(str(c.id)))
         place = self._worksite.open(str(c.id), [r.id for r in clones])
         if place is None:
-            return self._boards.workdir(c.board), "\n\n".join(x for x in (told, bench) if x)
+            return self._boards.workdir(c.board), "\n\n".join(x for x in (told, bench) if x), ""
         works = d.workplaces_brief(c, list(zip(clones, place.works, strict=True)))
-        return place.home, "\n\n".join(x for x in (told, works, bench) if x)
+        return place.home, "\n\n".join(x for x in (told, works, bench) if x), place.runner
 
     def provisional(self, c: CardEntry) -> bool:
         """Whether the card's title is still the one derived from its brief, now: read when its handler starts, so a card the
@@ -186,6 +187,7 @@ class Pass:
         repositories: str = "",
         mother: CardEntry | None = None,
         provisional: bool = False,
+        runner: str = "",
     ) -> AssignmentTell:
         """A message to the card's handler, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
@@ -196,6 +198,7 @@ class Pass:
             cwd=cwd,
             brief=d.briefed(c, o.brief, repositories, mother, provisional, self._files(c), self._heads(mother)),
             threshold=o.threshold,
+            runner=runner,
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
 

@@ -44,6 +44,9 @@ from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
+from debussy.session.claude import read_stream
+from debussy.session.harnesses import Harnesses
+from debussy.session.remote import Remote
 from debussy.worksite import Worksites
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
@@ -480,7 +483,7 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
-    def __init__(self, cap=4, folder=None, ledger_at=None):
+    def __init__(self, cap=4, folder=None, ledger_at=None, remote=False):
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
@@ -500,10 +503,12 @@ class World:
             atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)
             folder = Path(made) / "boards"
         self.folder = folder
-        self.runners = Runners(ledger, self.folder.parent / "runtime" / "runners")
+        self.runners = Runners(ledger, self.folder.parent / "runtime" / "runners", clock=clock)
         self.sessions = Sessions(
             ledger,
-            self.agent,
+            Harnesses([self.agent], remote=Remote(self.runners, {"claude": read_stream}))
+            if remote  # a session at a runner writes its orders, taken by hand; else the fake agent runs it as it would at the Hub
+            else self.agent,
             runners=self.runners,
             terms=lambda owner, role: self.terms_of(owner, role),
             labels=lambda owners: self.assignments.labels(owners),
@@ -616,6 +621,7 @@ class World:
             merges=outside(ledger, "GitHub's merged pull requests", self._merges),
             copies=self.folder.parent / "runtime" / "copies",
             where=lambda key: self.atelier.get(key, ""),
+            runners=self.runners,
             copy_url=lambda name: f"file://{self.copy_of.get(name, self.folder.parent / 'absent')}",
         )
         self.journal = Journal(
