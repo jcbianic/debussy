@@ -29,9 +29,9 @@ test("what has nothing to be drawn from shows « — », and no read yet says so
   assert.equal(find("[data-test=board-stats-none]"), null);
 });
 
-const none = { median: null, low: null, high: null, n: 0, kind: "" as const, points: [] };
+const none = { median: null, low: null, high: null, n: 0, kind: "" as const, short: false, need: 8, count: 0, points: [] };
 const by_type = [
-  { type: "m", label: "Moyenne", cards: 3, cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.8, side: "below" as const }] }, lead: { ...none, median: 7200, points: [{ card: 3, value: 7200, side: "" as const }] } },
+  { type: "m", label: "Moyenne", cards: 3, cost: { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, short: false, need: 8, count: 1, points: [{ card: 3, value: 1.8, side: "below" as const, out: false, latest: true }] }, lead: { ...none, median: 7200, count: 1, points: [{ card: 3, value: 7200, side: "" as const, out: false, latest: true }] } },
   { type: "s", label: "Petite", cards: 0, cost: none, lead: none },
 ];
 
