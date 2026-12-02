@@ -2,6 +2,7 @@
 // composables call it; the pages go through them.
 import type { LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
+import type { ConnectorCatalogue } from "../utils/agentConnectors";
 import type { Instructions } from "../utils/agentInstructions";
 import type { PersonaView, AgentAssignments, AgentCosts, AgentDetail, AgentEdit, AgentEdited, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentDelegations } from "../utils/agentDelegations";
@@ -13,6 +14,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   list: (query: Record<string, string | number> = {}) => gateway<AssignmentListing>("/api/assignments", { query }),
   /** Every agent declared (the core's, the instance's), each with its assignments: files are read, so it is read once, never polled. */
   agents: () => gateway<AgentListing>("/api/agents"),
+  /** The instance's MCP connectors: each server's state, its uses by agent, its variables by name, and what the runs saw of the others. Files are read: shown, never polled. */
+  connectors: () => gateway<ConnectorCatalogue>("/api/connectors"),
   /** One agent, its assignments and its versions: its file is read, so it is read once, never polled. */
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** A page of the agent's assignments (`among`: own, given, received; `version`: only those born of it, with `own` and `received`; `partner`: only those with that agent, never with `own`), newest first, with how many there are in all: on demand, when its tab is shown. */
