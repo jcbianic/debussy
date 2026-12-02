@@ -17,6 +17,7 @@ from debussy.artifact.model import (
     PROTOTYPE_MAX,
     Artifact,
     ArtifactType,
+    Criterion,
     Deposit,
     Node,
     Proposal,
@@ -25,6 +26,7 @@ from debussy.artifact.model import (
     checked_url,
     commit_read,
     configured,
+    criteria,
     dag,
     diagram,
     is_image,
@@ -114,6 +116,7 @@ class Artifacts:
                         nodes=r.nodes,
                         dropped=r.dropped,
                         proposals=r.proposals,
+                        criteria=r.criteria,
                     ),
                 )
                 for r, n in zip(found, kept, strict=True)
@@ -205,6 +208,7 @@ class _Read(NamedTuple):
     nodes: tuple[Node, ...] = ()
     dropped: tuple[str, ...] = ()
     proposals: tuple[Proposal, ...] = ()
+    criteria: tuple[Criterion, ...] = ()
 
 
 def _proposals(f: Path) -> tuple[Proposal, ...]:
@@ -217,6 +221,18 @@ def _proposals(f: Path) -> tuple[Proposal, ...]:
         return proposals(f.read_text(encoding="utf-8"))
     except UnicodeDecodeError:
         return ()
+    except OSError as e:
+        raise invalid("FILE", f"{f} : {e.strerror}") from None
+
+
+def _criteria(f: Path, section: str) -> tuple[Criterion, ...]:
+    """The criteria of the markdown file that carries a contract, in its `section`; a file that is not text is refused."""
+    try:
+        return criteria(f.read_text(encoding="utf-8"), section)
+    except UnicodeDecodeError:
+        raise invalid("CONTRACT", f"{f.name} n'est pas un texte : le contrat s'y écrit en Markdown") from None
+    except FileNotFoundError:
+        raise not_found("FILE", f"pas de fichier {f}") from None
     except OSError as e:
         raise invalid("FILE", f"{f} : {e.strerror}") from None
 
@@ -240,6 +256,10 @@ def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[
         prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
     if t.form == "questionnaire":
         return [_Read(f, questionnaire(read_text(f))) for f in files], ""
+    if t.form == "file" and t.contract:
+        if len(files) != 1 or files[0].suffix.lower() != ".md":
+            raise invalid("CONTRACT", f"{t.label} : un dépôt qui porte le contrat est un seul fichier .md")
+        return [_Read(files[0], proposals=_proposals(files[0]), criteria=_criteria(files[0], t.contract))], ""
     return [_Read(f, proposals=_proposals(f) if t.form == "file" else ()) for f in files], ""
 
 
