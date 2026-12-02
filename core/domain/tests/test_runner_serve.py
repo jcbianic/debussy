@@ -8,6 +8,7 @@ import sys
 import time
 from dataclasses import replace
 
+from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Runners, serve
 from debussy.schema import open_ledger
 from debussy.session import performer
@@ -125,3 +126,12 @@ def test_a_runner_restarted_takes_no_order_twice_and_resumes_its_streams(tmp_pat
     assert site.hub.takes == 1  # the order taken is not taken again
     assert ev.summary.result == "fait"
     assert [s.text for s in site.remote.observe(ref, steps=5).steps] == ["avant"]  # what was pushed before the restart is still there, once
+
+
+def test_a_run_at_a_runner_finds_the_launcher_pinned_to_its_hub_first_on_its_path(tmp_path):
+    stub = "import json, shutil\nprint(json.dumps({'type': 'result', 'result': open(shutil.which('debussy')).read(), 'num_turns': 1}), flush=True)\n"
+    site = Site(tmp_path, stub)
+    work = Work.pinned("https://hub.example:3152", "AB" * 32, tmp=tmp_path / "tmp")
+    server = site.serving({"run": performer(site.there, {"DEBUSSY_CLAUDE": str(site.claude)}, work)})
+    ev = site.ended(site.launch(), server)
+    assert '"https://hub.example:3152"' in ev.summary.result and f'"{"ab" * 32}"' in ev.summary.result  # the Hub's door, pinned, not a gateway here

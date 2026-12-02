@@ -24,6 +24,7 @@ from typing import Annotated, Any
 import typer
 
 from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.work import Work
 from debussy.runners import HubHttp, RunnerView
 from debussy_cli import wiring
 from debussy_cli.common import Json, guarded
@@ -103,7 +104,8 @@ def serve_(
 
     kept = _read(folder)
     hub = HubHttp(str(kept["url"]), str(kept["fingerprint"]), str(kept["id"]), str(kept["token"]))
-    turn = debussy.runners.serve(hub, {"run": debussy.session.performer(folder / "runs", os.environ)}, folder)
+    work = Work.pinned(str(kept["url"]), str(kept["fingerprint"]))  # its runs reach the Hub's door by a launcher that pins it
+    turn = debussy.runners.serve(hub, {"run": debussy.session.performer(folder / "runs", os.environ, work)}, folder)
     try:
         while True:
             turn.turn()
