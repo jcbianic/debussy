@@ -10,12 +10,13 @@ In French, a runner is an *atelier*, and the Hub is the *siège*.
     serve(hub, {"run": performer}, folder).turn()   # a runner's half: it takes its Hub's orders once each, in order, and entrusts each to its family's `Performer`
 
 Behind it: model.py (`HUB`, `PROTOCOL`, `renews`: pure), store.py (its table), service.py (`Runners`), views.py (`RunnerView`, `Joined`, `Order`,
-`Report`, `Taken`), hub.py (`Hub`, what a runner asks of its Hub, and `HubInMemory`, its adapter in the Hub's own process) and serve.py (`serve`,
+`Report`, `Taken`), hub.py (`Hub`, what a runner asks of its Hub, and `HubInMemory`, its adapter in the Hub's own process), http.py (`HubHttp`, its adapter across the network, pinned by the door's fingerprint) and serve.py (`serve`,
 `Performer`: the runner's turn)."""
 
 from pathlib import Path
 
 from debussy.kernel.sqlite import Ledger
+from debussy.runners.http import HubHttp
 from debussy.runners.hub import Hub, HubInMemory
 from debussy.runners.model import HUB, PROTOCOL
 from debussy.runners.serve import Performer, Serve, serve
@@ -29,6 +30,7 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "Hub",
+    "HubHttp",
     "HubInMemory",
     "Joined",
     "Order",
