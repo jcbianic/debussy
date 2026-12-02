@@ -68,7 +68,7 @@ for m in re.finditer(r"^PROGRESS card=(\d+) text=(.*)$", prompt, re.M):
 for m in re.finditer(r"^RUN (.+)$", prompt, re.M):  # a command of the work, run to its end, its output kept for whoever reads it
     done = subprocess.run(m.group(1), shell=True, check=False, capture_output=True, text=True)
     Path("run.out").write_text(done.stdout + done.stderr)
-for m in re.finditer(r"^WHOAMI$", prompt, re.M):  # what the run's own CLI says of it (`debussy whoami`), kept in `whoami.out` beside the fake: at a runner, through the Hub's door
+if re.search(r"^WHOAMI$", prompt, re.M):  # what the run's own CLI says of it (`debussy whoami`), kept in `whoami.out` beside the fake: at a runner, through the Hub's door
     done = subprocess.run(["debussy", "whoami"], check=False, capture_output=True, text=True)
     Path("whoami.out").write_text(f"{done.returncode}\n{done.stdout}{done.stderr}")
 for m in re.finditer(r"^FILED name=(\S+)$", prompt, re.M):  # writes `note.txt` here and tells a new session of it by --file: at a runner, the file crosses the door with the command
