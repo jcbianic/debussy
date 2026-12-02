@@ -35,6 +35,7 @@ test("the search goes with the read, and a new search is read again", async () =
 
 test("the read is made again when the ledger moves, not on a timer", async () => {
   gateway.on("GET /api/cards/board/flux/delivered", DELIVERED);
+  LEDGER.said("g:1");   // the console's one feed keeps its last mark from test to test: a first mark that differs would count as a move
   const { unmount } = await mountComposable(() => useBoardDelivered(shallowRef("flux"), shallowRef(""), () => true));
   try {
     LEDGER.said("g:1");
