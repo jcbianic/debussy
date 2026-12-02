@@ -2,6 +2,7 @@
 dropped). The account (which writes the key) and the session (which asks whether it is there) share it, so they cannot disagree.
 
     read(path, name)         the value, "" when the file or the variable is missing or the last line leaves it empty
+    present(path, names)     the names, among `names`, the file gives a value (never the value itself)
     write(path, name, value) the file replaced whole, mode 0600, the variable's line set (`value`) or taken out (None), other lines kept
     secure(path)             the file put back in mode 0600 (what a tool that wrote it does not guarantee)
     setting(line, name)      what one line gives to `name`, None when it gives it to nothing else"""
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 
@@ -27,6 +29,10 @@ def read(path: Path, name: str) -> str:
         if (m := setting(line, name)) is not None:
             value = m
     return value
+
+
+def present(path: Path, names: Iterable[str]) -> set[str]:
+    return {n for n in names if read(path, n)}
 
 
 def write(path: Path, name: str, value: str | None) -> None:

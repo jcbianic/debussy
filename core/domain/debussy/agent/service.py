@@ -59,6 +59,7 @@ import contextlib
 import contextvars
 import hashlib
 import json
+import re
 import threading
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -82,6 +83,12 @@ from debussy.agent.personas import Personas
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
 from debussy.agent.views import (
+    ConnectorCatalogue,
+    ConnectorEntry,
+    ConnectorPage,
+    ConnectorSeen,
+    ConnectorUse,
+    ConnectorVariable,
     AgentAnswer,
     AgentAssignment,
     AgentAssignments,
@@ -165,6 +172,7 @@ from debussy.session import (
     Told,
 )
 
+CONNECTOR_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")  # a server's name as a view asks it: a defined one, or a key the runs saw (`claude_ai_Gmail`)
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
 TALK_TITLE_BRIEF = (
@@ -1125,10 +1133,8 @@ class Assignments:
         on = self._on(mine if not error else None)
         return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld), names)
 
-    def connector_troubles(self) -> ConnectorTroubles:
-        """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
-        what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
-        known = self._organisation(set())
+    def _states(self, known: _Organisation) -> tuple[dict[str, McpServer], str, dict[str, d.Connectors]]:
+        """The servers `mcp.toml` defines, why it is unreadable, and `model.connectors` of each agent `known` declares, by id."""
         defined, unreadable = self._connectors.read()
         states = {}
         for id, (mine, error) in known.declared.items():
@@ -1136,6 +1142,78 @@ class Assignments:
                 seen = self._sessions.servers_seen(role=id)
                 on = self._on(mine)
                 states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
+        return defined, unreadable, states
+
+    def connectors(self) -> ConnectorCatalogue:
+        """The instance's connectors (`model.catalogue`): each server's worst state, its uses by agent, its variables by name (present or
+        not, never a value) and what the runs saw of the others. A read of the ledger, of `mcp.toml`'s `stat` and of `.env.local`'s."""
+        known = self._organisation(set())
+        defined, unreadable, states = self._states(known)
+        found = d.catalogue(states, set(defined), unreadable)
+        return self._catalogue_view(found, defined)
+
+    def connector(self, name: str) -> ConnectorPage:
+        """One server of `connectors()` with its definition: NOT_FOUND `NO_SERVER` for a name neither defined, nor named, nor seen; INVALID
+        `SERVER` for a name that cannot be one."""
+        if not CONNECTOR_NAME.fullmatch(name):
+            raise invalid("SERVER", f"Un nom de serveur tient en lettres, chiffres, _ et -, 64 caractères au plus : {name!r}.")
+        known = self._organisation(set())
+        defined, unreadable, states = self._states(known)
+        found = d.catalogue(states, set(defined), unreadable)
+        view = self._catalogue_view(found, defined)
+        entry = next((e for e in view.entries if e.server == name), None)
+        if entry is None:
+            if not any(x.server == name for x in view.seen):
+                raise not_found("NO_SERVER", f"Aucun serveur « {name} » : ni défini, ni nommé par un agent, ni vu dans les runs.")
+            entry = ConnectorEntry(server=name, state="unknown", defined=False)
+        server = defined.get(name)
+        return ConnectorPage(entry=entry, command=server.command if server else "", args=list(server.args) if server else [], unreadable=unreadable)
+
+    def _catalogue_view(self, found: d.Catalogue, defined: Mapping[str, McpServer]) -> ConnectorCatalogue:
+        """`found` shown: agents and sessions by name, each defined server's variables checked against `.env.local` by name."""
+        present = self._connectors.present({n for s in defined.values() for n in s.env})
+        sessions = {u.session for e in found.entries for u in e.uses if u.session} | {e.session for e in found.entries if e.session}
+        session_names = self._sessions.names(sessions)
+        agents = self.agent_names({u.agent for e in found.entries for u in e.uses} | {a for s in found.seen for a in s.agents})
+        absent: dict[str, list[str]] = {}
+        entries = []
+        for e in found.entries:
+            env = defined[e.server].env if e.server in defined else ()
+            variables = d.variables(env, present)
+            absent[e.server] = [v.name for v in variables if not v.present]
+            uses = [
+                ConnectorUse.model_validate(u).model_copy(
+                    update={"agent_name": agents.get(u.agent, u.agent), "session_name": session_names.get(u.session, u.session)}
+                )
+                for u in e.uses
+            ]
+            entries.append(
+                ConnectorEntry.model_validate(e).model_copy(
+                    update={
+                        "uses": uses,
+                        "variables": [ConnectorVariable.model_validate(v) for v in variables],
+                        "session_name": session_names.get(e.session, e.session),
+                    }
+                )
+            )
+        seen = [
+            ConnectorSeen(
+                server=x.server,
+                source=x.source,
+                ok=x.ok,
+                ko=x.ko,
+                agents=[AgentLink(id=a, name=agents.get(a, a)) for a in x.agents],
+                at=x.at,
+            )
+            for x in found.seen
+        ]
+        return ConnectorCatalogue(entries=entries, seen=seen, to_fix=d.to_fix(found.entries, absent), unreadable=found.unreadable)
+
+    def connector_troubles(self) -> ConnectorTroubles:
+        """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
+        what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        known = self._organisation(set())
+        defined, unreadable, states = self._states(known)
         found = d.troubles(states, unreadable)
 
         def links(ids: Iterable[str]) -> list[AgentLink]:

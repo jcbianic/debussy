@@ -709,6 +709,143 @@ def troubles(states: Mapping[str, Connectors], unreadable: str) -> Troubles:
     )
 
 
+@dataclass(frozen=True)
+class Use:
+    """One agent's use of a server: its `mode` (`strict`: it names the server; `account`: no key, its runs saw it; `unread`: its harness
+    reads nothing of it), what the rule judged (`state`, `status`), its calls and the last run that said anything of it."""
+
+    agent: str
+    mode: str
+    state: str
+    status: str = ""
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    n: int = 0
+    at: str = ""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A server of the instance (defined or named): its worst `state`, its `uses` by agent, and its calls (their sum) and last run (the
+    latest of its uses)."""
+
+    server: str
+    state: str
+    defined: bool
+    uses: tuple[Use, ...]
+    ok: int
+    ko: int
+    session: str
+    n: int
+    at: str
+
+
+@dataclass(frozen=True)
+class Seen:
+    """A connector the runs saw that the instance neither defines nor names: its `source` (`claude.ai` or `account`), its calls and the
+    `agents` whose runs saw it."""
+
+    server: str
+    source: str
+    ok: int
+    ko: int
+    agents: tuple[str, ...]
+    at: str
+
+
+@dataclass(frozen=True)
+class Catalogue:
+    """The instance's connectors: its `entries` (defined or named, worst first), what the runs `seen` of the others (most called first),
+    and why `mcp.toml` is `unreadable`."""
+
+    entries: list[Entry]
+    seen: list[Seen]
+    unreadable: str
+
+
+@dataclass(frozen=True)
+class Variable:
+    name: str
+    present: bool
+
+
+def _source(server: str) -> str:
+    return "claude.ai" if server.startswith("claude_ai_") else "account"
+
+
+def _use(agent: str, mode: str, x: Connector) -> Use:
+    return Use(agent, mode, x.state, x.status, x.ok, x.ko, x.session, x.n, x.at)
+
+
+def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: str) -> Catalogue:
+    """The connectors of the instance, `connectors` of each agent (`states`, by id) gathered by server. The instance's section is the
+    servers defined or named. A server named but not defined is `undefined`; else its state is the worst of the agents that name it, and,
+    when none does, of the no-key agents' lines that saw it, `unknown` by default. The others (neither defined nor named), seen in a
+    no-key agent's lines or leaked, are listed apart by calls, with their source."""
+    named = {n for c in states.values() for n in c.declared or ()}
+    by_server: dict[str, list[Use]] = {}
+    for id in sorted(states):
+        c = states[id]
+        for x in c.lines:
+            if c.unread:
+                mode = "unread"
+            elif c.declared is None:
+                mode = "account"
+            else:
+                mode = "strict"
+            by_server.setdefault(x.server, []).append(_use(id, mode, x))
+    entries = []
+    for server in sorted(defined | named):
+        # named: the agents that name it; named by none: the no-key agents that saw it
+        uses = [u for u in by_server.get(server, ()) if (u.mode != "account") == (server in named)]
+        state = "undefined" if server not in defined else min((u.state for u in uses), key=WORST_FIRST.index, default="unknown")
+        last = max(uses, key=lambda u: u.at, default=None)
+        entries.append(
+            Entry(
+                server,
+                state,
+                server in defined,
+                tuple(uses),
+                sum(u.ok for u in uses),
+                sum(u.ko for u in uses),
+                last.session if last else "",
+                last.n if last else 0,
+                last.at if last else "",
+            )
+        )
+    entries.sort(key=lambda e: (WORST_FIRST.index(e.state), e.server))
+    others: dict[str, list[tuple[str, Connector]]] = {}
+    for id in sorted(states):
+        c = states[id]
+        for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.leaks):
+            if x.server not in defined and x.server not in named:
+                others.setdefault(x.server, []).append((id, x))
+    seen = [
+        Seen(
+            server,
+            _source(server),
+            sum(x.ok for _, x in rows),
+            sum(x.ko for _, x in rows),
+            tuple(sorted({id for id, _ in rows})),
+            max(x.at for _, x in rows),
+        )
+        for server, rows in others.items()
+    ]
+    seen.sort(key=lambda s: (-(s.ok + s.ko), s.server))
+    return Catalogue(entries, seen, unreadable)
+
+
+def variables(env: Sequence[str], present: set[str]) -> list[Variable]:
+    """The variables a server's definition names (`env`), each with whether `.env.local` gives it a value. Names only, never a value."""
+    return [Variable(n, n in present) for n in env]
+
+
+def to_fix(entries: Sequence[Entry], absent: Mapping[str, Sequence[str]]) -> int:
+    """The servers of the instance to fix, each counted once: failed, undefined, or with a variable absent (`absent`, by server)."""
+    return sum(e.state in ("failed", "undefined") or bool(absent.get(e.server)) for e in entries)
+
+
 UNCOMMITTED_BEFORE = "Ce fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit."  # the line the core adds when the file was not clean before the Director wrote
 
 
