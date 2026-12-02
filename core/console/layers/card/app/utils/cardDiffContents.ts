@@ -78,8 +78,10 @@ function sectionGroups(files: readonly CardChange[], by: CardDiffBy, keep: (c: C
   });
 }
 
-/** A repository's block is drawn when the card did something there (files, a pull request), or when a fault stops its reading (card 306). */
-const touched = (s: CardDiffSource, own: readonly CardChange[]) => own.length > 0 || s.pull > 0 || s.missing === "clone" || s.missing === "base";
+/** A repository's block is drawn when the card did something there (files, a pull request), or when a fault stops its reading (card 306): a
+ *  clone or base missing, or a head missing that the card declared (only the default's absent `card-N` is no fault). */
+const touched = (s: CardDiffSource, own: readonly CardChange[]) =>
+  own.length > 0 || s.pull > 0 || s.missing === "clone" || s.missing === "base" || (s.missing === "head" && s.missing_from !== "default");
 
 export function cardDiffContents(files: readonly CardChange[], sources: readonly CardDiffSource[], view: CardDiffView): CardDiffContents {
   const q = view.filter.trim().toLowerCase();

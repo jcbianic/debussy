@@ -115,6 +115,11 @@ test("a repository with no head of the card is hidden: it is no fault", () => {
   assert.deepEqual(ids(cardDiffContents([file("a.py", "source")], [repo("app"), repo("api", { missing: "head", missing_from: "default" })], view())), ["app"]);
 });
 
+test("a declared head that cannot be found keeps its section: the fault is the card's own", () => {
+  const c = cardDiffContents([file("a.py", "source")], [repo("app"), repo("api", { missing: "head", missing_from: "declared" })], view());
+  assert.deepEqual(ids(c), ["app", "api"]);
+});
+
 test("no repository kept: the first source alone, with what it says", () => {
   const c = cardDiffContents([], [repo("app", { missing: "head", missing_from: "default" }), repo("api", { missing: "head", missing_from: "default" })], view());
   assert.deepEqual(ids(c), ["app"]);

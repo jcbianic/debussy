@@ -211,6 +211,13 @@ test("no repository touched: the default's block alone, with its notice", async 
   assert.ok(find("[data-test=card-repo-notice]"));
 });
 
+test("what is not drawn does not say there is nothing to compare: only a block shown can lack", async () => {
+  const merged = { ...SOURCE, pull: 7, pull_url: "https://github.com/a/b/pull/7", pull_state: "merged", files: 0 };
+  const hidden = { ...SOURCE, repository: "templates", missing: "head" as const, missing_from: "default" as const, files: 0 };
+  const { find } = await mount(Changes, { files: [], sources: [merged, hidden] });
+  assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+});
+
 test("a repository whose base is missing shows no file list, and the right pane says there is nothing to compare when no file is shown", async () => {
   const lost = { ...SOURCE, missing: "base" as const, missing_from: "default" as const, looked: ["refs/remotes/origin/HEAD"], files: 0 };
   const { find, findAll, emitted } = await mount(Changes, { files: [], sources: [lost] });

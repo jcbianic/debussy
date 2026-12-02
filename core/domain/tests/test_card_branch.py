@@ -190,6 +190,13 @@ def test_a_board_with_no_repositories_reads_the_product_by_its_id_and_its_name(a
     assert (s.repository, s.repository_name) == ("product", "acme/produit")
 
 
+def test_an_instance_with_no_product_names_no_repository(act):
+    act.boards._product = ""  # the world's Product taken away: the board then has no repository at all
+    c = new(act)
+    [s] = act.cards.diff(c).sources
+    assert (s.repository, s.repository_name) == ("", "")
+
+
 def test_a_review_comment_is_checked_against_the_declared_diff(act):
     c = new(act)
     stacked(act.folder.parent)

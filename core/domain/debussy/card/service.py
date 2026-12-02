@@ -1171,9 +1171,10 @@ class Cards:
         if not c.board:
             return [], Changes()
         repositories = self._boards.repositories(c.board)
-        default_id = next((r.id for r in repositories if r.default), "")
+        default = next((r for r in repositories if r.default), None)
+        default_id = default.id if default else ""
         clones = [
-            (default_id, True, self._boards.workdir(c.board), next((r.repository for r in repositories if r.default), "")),
+            (default_id, True, self._boards.workdir(c.board), default.repository if default else ""),
             *((r.id, False, r.path, r.repository) for r in repositories if not r.default and r.present),
         ]
         clones = [x for x in clones if only is None or x[0] == only]

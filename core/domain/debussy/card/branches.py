@@ -74,16 +74,16 @@ def wanted(
         head, base = head or (p.head if p else ""), base or (p.base if p else "") or lent
         out.append(
             Want(
-                repo,
-                name,
-                "" if default else repo,
-                path,
-                Ref(head) if head else Ref(d.branch(card), prefix=True),
-                Ref(base) if base else Ref(),
-                head_from,
-                base_from,
-                url,
-                p.state if p else "",
+                repository=repo,
+                name=name,
+                prefix="" if default else repo,
+                clone=path,
+                head=Ref(head) if head else Ref(d.branch(card), prefix=True),
+                base=Ref(base) if base else Ref(),
+                head_from=head_from,
+                base_from=base_from,
+                pull=url,
+                pull_state=p.state if p else "",
             )
         )
     return out
