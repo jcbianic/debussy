@@ -351,6 +351,16 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
 
 
+def test_a_framing_without_its_contract_exits_2_and_says_the_line(world, tmp_path, cli):
+    world.define("auto", AUTO.replace('id = "demo"', 'id = "demo"\ncontract = "Critères d\'acceptation"', 1))
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "cadrage.md"
+    f.write_text("## Critères d'acceptation\n\n- [C1: test] un\n- sans repère\n")
+    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
+    assert r.exit_code == 2
+    assert "CONTRACT" in r.output and "ligne 4" in r.output
+
+
 def test_a_diagram_too_big_is_refused_with_its_code_and_the_journal_stays(world, tmp_path, cli):
     world.define("auto", AUTO)
     world.paused = True
