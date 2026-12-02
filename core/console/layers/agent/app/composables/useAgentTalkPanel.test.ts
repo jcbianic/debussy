@@ -20,16 +20,14 @@ test("showing an agent opens its panel on it: its detail is read once, and its t
   await unmount();
 });
 
-test("choosing another agent shows it, not the previous one, and forgets the message written", async () => {
+test("choosing another agent shows it, not the previous one", async () => {
   gateway.on("GET /api/agents/ravel", detail("ravel", "Ravel"));
   gateway.on("GET /api/agents/satie", detail("satie"));
   const { result, unmount } = await mountComposable(() => useAgentTalkPanel());
   result.show("ravel");
   await tick(0);
-  result.message.value = "à moitié écrit";
   result.show("satie");
   assert.equal(result.detail.value, null);   // satie is being read: ravel's is not shown as hers
-  assert.equal(result.message.value, "");
   await tick(0);
   assert.equal(result.title.value, "Conversation avec satie");
   await unmount();
@@ -41,8 +39,7 @@ test("a message goes to the agent shown; the first one makes a conversation born
   const { result, unmount } = await mountComposable(() => useAgentTalkPanel());
   result.show("ravel");
   await tick(0);
-  result.message.value = "Bonjour";
-  assert.equal(await result.tell(), true);
+  await result.send("Bonjour", []);
   assert.deepEqual(gateway.to("POST /api/agents/ravel/conversations")[0]?.body, { text: "Bonjour", files: [] });
   assert.equal(gateway.to("GET /api/agents/ravel").length >= 2, true);
   await unmount();
@@ -54,9 +51,6 @@ test("Debussy paused: the panel says so, in the brick's words, and keeps the mes
   const { result, unmount } = await mountComposable(() => useAgentTalkPanel());
   result.show("ravel");
   await tick(0);
-  result.message.value = "Bonjour";
-  assert.equal(await result.tell(), false);
-  assert.match(result.telling.failure.value, /en pause/);
-  assert.equal(result.message.value, "Bonjour");
+  await assert.rejects(result.send("Bonjour", []), /en pause/);   // the region says it, in the brick's words, and keeps the message
   await unmount();
 });
