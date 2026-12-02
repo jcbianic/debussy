@@ -21,7 +21,10 @@ export function useAgentConnect(id: Ref<string>, name: Ref<string>, connectors: 
     return true;
   }
   const who = () => name.value || id.value;
-  const said = (key: string, servers: string[]) => t(key, { server: servers.join(", "), agent: who() });
+  const said = (attached: boolean, servers: string[]) => {
+    const p = { server: servers.join(", "), agent: who() };
+    return attached ? t("agent.connector.act.attached", p) : t("agent.connector.act.detached", p);
+  };
 
   /** Attaches `servers`; false when nothing was written (the strict dialog is open, or the brick refused). */
   async function attach(servers: string[]): Promise<boolean> {
@@ -31,13 +34,13 @@ export function useAgentConnect(id: Ref<string>, name: Ref<string>, connectors: 
       failure.value = "";
       return false;
     }
-    return write({ connect: servers }, said("agent.connector.act.attached", servers), { disconnect: servers });
+    return write({ connect: servers }, said(true, servers), { disconnect: servers });
   }
-  const detach = (servers: string[]) => write({ disconnect: servers }, said("agent.connector.act.detached", servers), { connect: servers });
+  const detach = (servers: string[]) => write({ disconnect: servers }, said(false, servers), { connect: servers });
   async function confirmStrict(): Promise<boolean> {
     if (!strict.value) return false;
     const { picked } = strict.value;
-    if (!(await write({ connect: picked, strict: true }, said("agent.connector.act.attached", picked), { account: true }))) return false;
+    if (!(await write({ connect: picked, strict: true }, said(true, picked), { account: true }))) return false;
     strict.value = null;
     return true;
   }

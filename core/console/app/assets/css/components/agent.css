@@ -302,15 +302,23 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .mcp-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 14px; }
 .mcp-cmd code { min-width: 0; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
 .mcp-cmd .mcp-why { flex-basis: 100%; }
+.mcp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.strict { display: grid; gap: 14px; }
+.strict__figures { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.strict__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.strict__cols .holders-pop__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strict__acts { display: flex; justify-content: flex-end; gap: 8px; }
+@media (width <= 640px) { .strict__cols { grid-template-columns: minmax(0, 1fr); } }
 .mcp-table tr[data-dim] { opacity: .62; }
 .mcp-table tr.mcp-leak td:first-child { box-shadow: inset 3px 0 0 var(--sk-bad); }
 @container mcp (max-width: 620px) {
   .mcp-table thead { display: none; }
-  .mcp-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "server calls" "state run"; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
+  .mcp-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "server calls" "state run" "act act"; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
   .mcp-table tbody tr:last-child { border-bottom: 0; }
   .mcp-table td { padding: 0; border: 0; }
   .mcp-table td:nth-child(1) { grid-area: server; } .mcp-table td:nth-child(2) { grid-area: state; }
   .mcp-table td:nth-child(3) { grid-area: run; text-align: right; } .mcp-table td:nth-child(4) { grid-area: calls; }
+  .mcp-table td:nth-child(5) { grid-area: act; justify-self: end; }
   .mcp-table tr.mcp-leak td:first-child { box-shadow: none; } .mcp-table tr.mcp-leak { box-shadow: inset 3px 0 0 var(--sk-bad); }
   .mcp-cmd { padding-left: 0; }
 }

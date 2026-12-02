@@ -7,7 +7,7 @@ import Connectors from "./Connectors.vue";
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
   ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorLine;
 const strict = {
-  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "",
+  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "", strict: null,
   lines: [line("linear", "failed", { status: "needs-auth", ko: 3, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" }), line("figma", "undefined"), line("github", "connected", { ok: 34, ko: 1, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" })],
   leaks: [line("gmail", "undeclared", { ok: 2, session: "s2", session_name: "Ravel", at: "2026-11-26T08:00:00Z" })],
 } as AgentConnectors;
@@ -45,20 +45,41 @@ test("without a leak there is no section for it", async () => {
   assert.equal(find("[data-test=agent-mcp-leaks]"), null);
 });
 
-test("without a key: a warning says what it receives and the line to write is offered, copied on a click", async () => {
-  const c = { ...strict, declared: null, seen: 23, idle: 20, suggested: ["github", "slack"], to_define: ["slack"], leaks: [], lines: [line("github", "connected", { ok: 12 }), line("slack", "connected", { ok: 3 })] } as AgentConnectors;
-  const { find, emitted } = await mount(Connectors, { ...props, connectors: c });
+test("without a key: a warning says what it receives, no line to copy is offered, and the table says what a strict key keeps or loses", async () => {
+  const strictPlan = { account: 23, never_called: 20, keeps: [{ server: "github", ok: 12, ko: 0, called: true, absent: [] }], loses: [{ server: "slack", ok: 3, ko: 0, to_define: true }] };
+  const c = { ...strict, declared: null, seen: 23, idle: 20, suggested: ["github", "slack"], to_define: ["slack"], leaks: [], strict: strictPlan, lines: [line("github", "connected", { ok: 12 }), line("slack", "connected", { ok: 3 })] } as AgentConnectors;
+  const { find, findAll } = await mount(Connectors, { ...props, connectors: c });
   assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /reçoit les 23 connecteurs du compte/);
-  assert.equal(find("[data-test=agent-mcp-suggested]")!.textContent!.trim(), 'mcp = ["github", "slack"]');
-  assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /À définir dans mcp\.toml : slack/);
+  assert.equal(find("[data-test=agent-mcp-copy]"), null);
+  assert.equal(find("[data-test=agent-mcp-suggested]"), null);
   assert.match(find("[data-test=agent-mcp-hidden]")!.textContent!, /20 jamais appelés/);
-  (find("[data-test=agent-mcp-copy]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.copy, [['mcp = ["github", "slack"]']]);
+  assert.deepEqual(findAll("[data-test=agent-mcp-strict]").map((x) => x.textContent!.trim()), ["garde", "perd · à définir"]);
+  assert.equal(findAll("[data-test=agent-mcp-detach]").length, 0);
+});
+
+test("the act bar says the key's mode in a pill, and attaching emits the servers asked", async () => {
+  const { find, emitted } = await mount(Connectors, { ...props, candidates: [{ server: "slack", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" }] });
+  assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /strict/);
+  (find("[data-test=attach-pop] input") as HTMLInputElement).click();
+  await new Promise((r) => setTimeout(r));
+  (find("[data-test=attach-go]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.attach, [[["slack"]]]);
+});
+
+test("on a strict key each row has a Détacher, which emits its server; a refusal is a notice", async () => {
+  const { find, findAll, emitted } = await mount(Connectors, { ...props, failure: "refusé" });
+  const detach = findAll("[data-test=agent-mcp-lines] [data-test=agent-mcp-detach]");
+  assert.equal(detach.length, 3);
+  (detach[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.detach, [["figma"]]);
+  assert.match(find("[data-test=agent-mcp-failure]")!.textContent!, /refusé/);
 });
 
 test("a key that names nothing says so and draws no table", async () => {
   const { find } = await mount(Connectors, { ...props, connectors: { ...strict, declared: [], lines: [], leaks: [], problems: 0 } });
   assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /mcp = \[\]/);
+  assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /aucun/);
+  assert.ok(find("[data-test=attach-trigger]"));   // attaching stays possible: no warning, it loses nothing
   assert.equal(find("table"), null);
 });
 
@@ -66,6 +87,8 @@ test("on Vibe the key is ignored and the lines are dimmed, their calls unread", 
   const c = { ...strict, harness: "vibe", unread: true, problems: 0, leaks: [], lines: [line("github", "unread")] } as AgentConnectors;
   const { find, findAll } = await mount(Connectors, { ...props, connectors: c });
   assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /Mistral Vibe/);
+  assert.equal(find("[data-test=agent-mcp-bar]"), null);   // no act on Vibe
+  assert.equal(findAll("[data-test=agent-mcp-detach]").length, 0);
   assert.equal(findAll("[data-test=agent-mcp]")[0]!.hasAttribute("data-dim"), true);
   assert.match(findAll("[data-test=agent-mcp]")[0]!.textContent!, /non lu[\s\S]*—/);
 });

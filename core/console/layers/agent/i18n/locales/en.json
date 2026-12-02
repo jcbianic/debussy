@@ -604,7 +604,6 @@
       "strict": "Its sessions have only these connectors, defined in mcp.toml; the console does not write it.",
       "vibe": "Mistral Vibe: the mcp key is ignored, the state is not read.",
       "noKey": "No mcp key: receives the account's {seen} connectors. In 30 days it called {called}.",
-      "toDefine": "To define in mcp.toml: {names}",
       "unreadable": "mcp.toml defines nothing: {why}",
       "seenInRuns": "Seen in its runs",
       "declared": "Declared",
@@ -670,14 +669,9 @@
         "attachNone": "No other server is defined in mcp.toml.",
         "detach": "Detach {name}",
         "absentVar": "🔑 {names} absent",
-        "mode": "mode of the mcp key",
-        "nextMission": "next mission",
         "attached": "{server} attached to {agent} · next mission",
         "detached": "{server} detached from {agent} · next mission",
-        "backToAccount": "{agent} is back on the account's connectors · next mission",
         "undo": "Undo",
-        "refused": "Refused: {why}",
-        "noneAttach": "Nothing is attached: attach a server to give it to its sessions.",
         "strictTitle": "{agent} goes strict",
         "strictFigures": "{account} of the account → {kept} of mcp.toml",
         "strictLost": "{lost} lost, {used} of which served in 30 d",
@@ -689,7 +683,8 @@
         "neverCalled": "+ {n} never called in 30 d",
         "strictNext": "Takes effect at the next mission.",
         "strictCancel": "Cancel",
-        "strictGo": "Go strict · {n} servers"
+        "strictGo": "Go strict · {n} servers",
+        "strictKeepWord": "keeps"
       }
     },
     "instructions": {
