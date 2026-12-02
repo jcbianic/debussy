@@ -24,8 +24,7 @@ from typing import Annotated, Any
 import typer
 
 from debussy.kernel.errors import invalid, not_found
-from debussy.runners import HubHttp, RunnerView, serve
-from debussy.session import performer
+from debussy.runners import HubHttp, RunnerView
 from debussy_cli import wiring
 from debussy_cli.common import Json, guarded
 
@@ -99,9 +98,12 @@ def serve_(
     once: Annotated[bool, typer.Option("--once", help="Take what waits once, then stop.")] = False,
 ) -> None:
     """Take the Hub's orders and run them here, until Ctrl-C."""
+    import debussy.runners  # the function `serve` and the file `serve.py` share a name: reached by attribute, never imported as a file
+    import debussy.session
+
     kept = _read(folder)
     hub = HubHttp(str(kept["url"]), str(kept["fingerprint"]), str(kept["id"]), str(kept["token"]))
-    turn = serve(hub, {"run": performer(folder / "runs", os.environ)}, folder)
+    turn = debussy.runners.serve(hub, {"run": debussy.session.performer(folder / "runs", os.environ)}, folder)
     try:
         while True:
             turn.turn()
