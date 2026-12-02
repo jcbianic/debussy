@@ -52,15 +52,17 @@ coque             app/ : lire, agir, cadrer, écrire, clavier, langue, temps, ap
 propriétés qu'il a déjà : deux lecteurs d'une même clé partagent la donnée et le minuteur (`usePolledRead`), et plusieurs composants
 donnent leurs actes au même clavier (`useCommands` les accumule).
 
-*Amendement de la carte 304 (2026-12-02) : la coque lit le code en couleur.* Par cette décision, la coque s'élargit de quatre noms :
-`highlight(lignes, de)` et son type `Token` (`app/utils/highlight.ts`), `BaseCode`, qui dessine un bloc, et `BaseTokens`, qui dessine
-une ligne. `de` est le langage d'une clôture Markdown ou le chemin d'un fichier ; les jetons d'une ligne, mis bout à bout, redonnent
-exactement la ligne, et un langage inconnu la rend telle quelle, sans couleur. Ces noms vont dans la coque pour la raison qui y a mis
-`BaseMarkdown` et `BaseDiff` : lire du code fait partie de la lecture de base de la console, et deux couches en dessinent (la coque dans
-ses blocs Markdown, la carte dans son diff et ses artefacts). Les langages restent privés : un fichier par langage sous
-`app/utils/highlight/`, avec leur boucle commune, sans `index.ts` pour que Nuxt ne les importe pas. Ajouter un langage ne change donc
-pas l'interface. Si une instance veut un jour apporter le sien, `provideLanguage` (sur le modèle de `provideOverlay`, ADR 0057) en
-sera la seconde source, et ce sera une autre décision. Quand l'interface de la coque sera épinglée, ces quatre noms y figureront.
+*Amendement de la carte 304 (2026-12-02) : la coque lit le code en couleur.* Par cette décision, la coque s'élargit de trois noms :
+`highlight(lignes, de)` (`app/utils/highlight.ts`, son seul export), `BaseCode`, qui dessine un bloc, et `BaseTokens`, qui dessine une
+ligne. `de` est le langage d'une clôture Markdown ou le chemin d'un fichier ; les jetons d'une ligne, mis bout à bout, redonnent
+exactement la ligne, et un langage inconnu la rend telle quelle, sans couleur. Le type d'un jeton n'est pas exporté : il reste dans
+`highlight/lexer.ts`, et un appelant qui garde des jetons les décrit par leur forme, `{ text, kind? }` (`cardDiffTokens`). Ces noms vont
+dans la coque pour la raison qui y a mis `BaseMarkdown` et `BaseDiff` : lire du code fait partie de la lecture de base de la console, et
+deux couches en dessinent (la coque dans ses blocs Markdown, la carte dans son diff et ses artefacts). Les langages restent privés : un
+fichier par langage sous `app/utils/highlight/`, avec leur boucle commune (`lexer.ts`), sans `index.ts` pour que Nuxt ne les importe pas.
+Ajouter un langage ne change donc pas l'interface. Rien ne permet aujourd'hui à une instance d'apporter le sien ; si le besoin vient, une
+piste serait un `provideLanguage` sur le modèle de `provideOverlay` (ADR 0057), et ce serait une autre décision. Quand l'interface de la
+coque sera épinglée, ces trois noms y figureront.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
