@@ -294,6 +294,7 @@ class Bench:
     """The one seam that touches the world (section 3 of the plan): `play(cell)` lays the toy repository out, composes the kit of the
     condition, launches by the product's own adapter of the role's harness, waits, and gathers the proofs into a `Record`."""
 
+    # the clock is the wall one: a Mac that sleeps stops `monotonic`, and the 20 minutes of a run must pass on the wall
     def __init__(self, where: Where, *, timeout: float = 1200, grace: float = 30, poll: float = 3):
         self.where, self.timeout, self.grace, self.poll = where, timeout, grace, poll
 
@@ -319,7 +320,7 @@ class Bench:
             kit=kit,
         )
         logs = folder / "logs"
-        started = time.monotonic()
+        started = time.time()
         with Watch(w.vibe_dir / "agents", w.vibe_dir / "skill-sets") as watch:
             if harness == "claude":
                 adapter = ClaudeBench(logs, work=work, claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots)
@@ -332,7 +333,7 @@ class Bench:
             timed_out = False
             killed_at = 0.0
             while adapter.observe(ref).alive:
-                now = time.monotonic()
+                now = time.time()
                 if now - started > self.timeout and not timed_out:
                     adapter.kill(ref)  # SIGTERM first: Vibe writes its export and exits
                     timed_out, killed_at = True, now
@@ -362,7 +363,7 @@ class Bench:
             models=[m.model for m in events.summary.models],
             exit_code=events.exit_code,
             timed_out=timed_out,
-            seconds=round(time.monotonic() - started, 1),
+            seconds=round(time.time() - started, 1),
             stubs=[json.loads(x) for x in stubs.read_text().splitlines()] if stubs.is_file() else [],
         )
 
