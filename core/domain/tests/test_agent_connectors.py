@@ -242,3 +242,12 @@ def test_an_unreadable_file_is_told_whole(world):
         "unrestricted": [{"id": "open", "name": "open"}],
         "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
     }
+
+
+def test_an_absent_variable_is_no_trouble_of_the_attention(world):
+    root, a = team(world, {"lead": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN"]\n')
+    before = a.connector_troubles().model_dump()
+    assert not (root / ".env.local").exists()
+    assert (before["failed"], before["undefined"]) == ([], [])
+    (root / ".env.local").write_text("GITHUB_TOKEN=x\n")
+    assert a.connector_troubles().model_dump() == before

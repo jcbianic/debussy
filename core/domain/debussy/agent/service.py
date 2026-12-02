@@ -1216,11 +1216,11 @@ class Assignments:
         return ConnectorCatalogue(entries=entries, seen=seen, to_fix=d.to_fix(found.entries, absent), unreadable=found.unreadable)
 
     def connector_troubles(self) -> ConnectorTroubles:
-        """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
+        """What is wrong with the connectors of the instance's agents, `model.troubles` of the catalogue:
         what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
         known = self._organisation(set())
         defined, unreadable, states = self._states(known)
-        found = d.troubles(states, unreadable)
+        found = d.troubles(d.catalogue(states, set(defined), unreadable))
 
         def links(ids: Iterable[str]) -> list[AgentLink]:
             return [AgentLink(id=i, name=known.names[i]) for i in ids]

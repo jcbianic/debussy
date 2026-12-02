@@ -17,7 +17,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from math import isqrt
 from typing import Any, NamedTuple, Protocol
@@ -689,31 +689,11 @@ class Troubles:
     unreadable: str
 
 
-def troubles(states: Mapping[str, Connectors], unreadable: str) -> Troubles:
-    """The problems of `states`, the connectors of each agent by id. One trouble per server and kind; Vibe reads nothing, so it has none."""
-    found: dict[str, dict[str, list[str]]] = {"failed": {}, "undeclared": {}, "undefined": {}}
-    said: dict[str, str] = {}  # what `init` said of a server, `needs-auth` first: it is the one that asks the Director for a login
-    for id in sorted(states):
-        c = states[id]
-        for x in (*c.lines, *c.leaks):
-            if x.state in found:
-                found[x.state].setdefault(x.server, []).append(id)
-                if x.status and said.get(x.server) != "needs-auth":
-                    said[x.server] = x.status
-    out = {k: [Trouble(s, said.get(s, k) if k == "failed" else k, tuple(a)) for s, a in sorted(v.items())] for k, v in found.items()}
-    return Troubles(
-        out["failed"],
-        out["undeclared"],
-        out["undefined"],
-        [id for id in sorted(states) if states[id].declared is None and not states[id].unread],
-        unreadable if out["undefined"] else "",
-    )
-
-
 @dataclass(frozen=True)
 class Use:
     """One agent's use of a server: its `mode` (`strict`: it names the server; `account`: no key, its runs saw it; `unread`: its harness
-    reads nothing of it), what the rule judged (`state`, `status`), its calls and the last run that said anything of it."""
+    reads nothing of it; `leak`, a server its strict run was given without naming it), what the rule judged (`state`, `status`), its calls and
+    the last run that said anything of it. `server` is set on `Catalogue.rows`, where the uses are not under their server."""
 
     agent: str
     mode: str
@@ -724,6 +704,7 @@ class Use:
     session: str = ""
     n: int = 0
     at: str = ""
+    server: str = ""
 
 
 @dataclass(frozen=True)
@@ -758,11 +739,14 @@ class Seen:
 @dataclass(frozen=True)
 class Catalogue:
     """The instance's connectors: its `entries` (defined or named, worst first), what the runs `seen` of the others (most called first),
-    and why `mcp.toml` is `unreadable`."""
+    and why `mcp.toml` is `unreadable`. `modes` (each agent's mode, by id) and `rows` (every line and leak of every agent, in agent
+    order, a leak in the mode `leak`) are what `troubles` projects: the attention reads the catalogue, not the agents again."""
 
     entries: list[Entry]
     seen: list[Seen]
     unreadable: str
+    modes: Mapping[str, str] = field(default_factory=dict)
+    rows: tuple[Use, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -776,7 +760,7 @@ def _source(server: str) -> str:
 
 
 def _use(agent: str, mode: str, x: Connector) -> Use:
-    return Use(agent, mode, x.state, x.status, x.ok, x.ko, x.session, x.n, x.at)
+    return Use(agent, mode, x.state, x.status, x.ok, x.ko, x.session, x.n, x.at, x.server)
 
 
 def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: str) -> Catalogue:
@@ -785,17 +769,15 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
     when none does, of the no-key agents' lines that saw it, `unknown` by default. The others (neither defined nor named), seen in a
     no-key agent's lines or leaked, are listed apart by calls, with their source."""
     named = {n for c in states.values() for n in c.declared or ()}
+    modes = {id: "unread" if c.unread else "account" if c.declared is None else "strict" for id, c in states.items()}
     by_server: dict[str, list[Use]] = {}
+    rows: list[Use] = []
     for id in sorted(states):
         c = states[id]
         for x in c.lines:
-            if c.unread:
-                mode = "unread"
-            elif c.declared is None:
-                mode = "account"
-            else:
-                mode = "strict"
-            by_server.setdefault(x.server, []).append(_use(id, mode, x))
+            by_server.setdefault(x.server, []).append(_use(id, modes[id], x))
+        rows += [_use(id, modes[id], x) for x in c.lines]
+        rows += [_use(id, "leak", x) for x in c.leaks]
     entries = []
     for server in sorted(defined | named):
         # named: the agents that name it; named by none: the no-key agents that saw it
@@ -834,7 +816,27 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
         for server, rows in others.items()
     ]
     seen.sort(key=lambda s: (-(s.ok + s.ko), s.server))
-    return Catalogue(entries, seen, unreadable)
+    return Catalogue(entries, seen, unreadable, modes, tuple(rows))
+
+
+def troubles(found: Catalogue) -> Troubles:
+    """The problems of the catalogue `found`. One trouble per server and kind, over every agent's lines and leaks (not only the ones the
+    catalogue's states keep); Vibe reads nothing, so it has none. The agents `unrestricted` are those in the mode `account`."""
+    kinds: dict[str, dict[str, list[str]]] = {"failed": {}, "undeclared": {}, "undefined": {}}
+    said: dict[str, str] = {}  # what `init` said of a server, `needs-auth` first: it is the one that asks the Director for a login
+    for u in found.rows:
+        if u.state in kinds:
+            kinds[u.state].setdefault(u.server, []).append(u.agent)
+            if u.status and said.get(u.server) != "needs-auth":
+                said[u.server] = u.status
+    out = {k: [Trouble(s, said.get(s, k) if k == "failed" else k, tuple(a)) for s, a in sorted(v.items())] for k, v in kinds.items()}
+    return Troubles(
+        out["failed"],
+        out["undeclared"],
+        out["undefined"],
+        [id for id in sorted(found.modes) if found.modes[id] == "account"],
+        found.unreadable if out["undefined"] else "",
+    )
 
 
 def variables(env: Sequence[str], present: set[str]) -> list[Variable]:
