@@ -24,7 +24,7 @@ const presence = (r: RunnerView) => ({
     <li v-for="r in runners" :key="r.id" class="runners__row" data-test="runner" :data-runner="r.id">
       <b>{{ r.id ? r.name : t('session.runners.hub') }}</b>
       <span>{{ r.id ? r.director : t('session.runners.shared') }}</span>
-      <BasePill :tone="state(r) === 'present' ? 'good' : 'warn'" outline data-test="runner-state" :data-state="state(r)">{{ presence(r) }}</BasePill>
+      <BasePill :tone="state(r) === 'present' ? 'ok' : 'warn'" outline data-test="runner-state" :data-state="state(r)">{{ presence(r) }}</BasePill>
       <small v-if="r.id">{{ heard(r) }} · {{ t('session.runners.protocol', { n: r.protocol }) }}</small>
       <BaseCopyId v-if="r.id" :id="r.id" @copy="$emit('copy', $event)" />
     </li>
