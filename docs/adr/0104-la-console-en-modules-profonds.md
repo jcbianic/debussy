@@ -1,6 +1,7 @@
 # ADR 0104 — La console en modules profonds : une interface par brique, des régions qui lisent, des pages qui composent
 
-**Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur). Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in
+**Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur) ; D3 et la part de T2 qui l'admet : construits par la carte 265
+(ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in
 the console* d'AGENTS.md ; ne touche ni au clavier (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures
 (ADR 0087).
 

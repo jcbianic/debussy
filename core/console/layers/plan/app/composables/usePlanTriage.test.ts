@@ -1,0 +1,253 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
+import { usePlanIntake } from "./usePlanIntake.ts";
+import { PLAN_NEW_FEATURE } from "../utils/plan.ts";
+import { usePlanTriage } from "./usePlanTriage.ts";
+
+startEach(import.meta.url);
+
+const idea = (n: number, title: string, more: Record<string, unknown> = {}) =>
+  ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "", group: "", type: "", triage: "raw", reason: "", done_by: null, merged_into: "", card: null, horizon: "", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director", ...more });
+const board = (id: string, name: string, types: string[], more: Record<string, unknown> = {}) => ({ id, name, problem: "", post: false, types: types.map((t) => ({ id: t, label: t })), ...more });
+
+/** A plan whose raw intakes are `raw`, and a gateway that keeps the decisions it is sent, answering each with the change that undoes it. */
+function serve(raw: ReturnType<typeof idea>[]) {
+  const live = [...raw];
+  const view = () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, columns: [], triage: live });
+  gateway.on("GET /api/plan", view);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "" });
+  gateway.on("GET /api/boards", { boards: [board("b1", "Debussy", ["feature", "bug"]), board("b2", "Site", ["page"]), board("b3", "Cassé", ["x"], { problem: "illisible" })], total: 3, pending: [], unloaded: [] });
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
+    const { key, change } = call.body as { key: string; change: { kind: string } };
+    const at = live.findIndex((i) => i.key === key);
+    live.splice(at, 1);
+    return { key, before: { kind: "triaged", triage: "raw" }, after: change };
+  });
+  return live;
+}
+
+test("it reads the intakes still raw, the first being the one in front, and the boards that can take a card", async () => {
+  serve([idea(1, "Premier"), idea(2, "Second")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.deepEqual(result.intakes.value.map((i) => i.title), ["Premier", "Second"]);
+  assert.equal(result.current.value?.title, "Premier");
+  assert.deepEqual(result.boards.value.map((b) => b.name), ["Debussy", "Site"]);
+  await unmount();
+});
+
+test("j and k move the choice and stop at the ends", async () => {
+  serve([idea(1, "A"), idea(2, "B")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  result.move(1); result.move(1);
+  assert.equal(result.current.value?.title, "B");
+  result.move(-1); result.move(-1);
+  assert.equal(result.current.value?.title, "A");
+  await unmount();
+});
+
+test("the form starts on the first board and its first type, with the brief of the idea", async () => {
+  serve([idea(1, "A", { brief: "Pour le tri" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.deepEqual({ ...result.form.value }, { board: "b1", type: "feature", brief: "Pour le tri" });
+  result.form.value = { ...result.form.value, board: "b2" };
+  await settle();
+  assert.equal(result.form.value.type, "page");   // the types are the board's
+  await unmount();
+});
+
+test("ranking sends the board, the type and the brief as a ready triage, reads again, and makes no card", async () => {
+  const live = serve([idea(1, "A", { brief: "b" }), idea(2, "B")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "intake:1", change: { kind: "triaged", triage: "ready", board: "b1", type: "feature", brief: "b" } });
+  assert.equal(live.length, 1);
+  assert.equal(result.current.value?.title, "B");
+  assert.equal(gateway.calls.some((c) => c.path.startsWith("/api/cards")), false);
+  await unmount();
+});
+
+test("making it precise sends triaged unclear; dropping needs a motive; merging names the intake it joins", async () => {
+  serve([idea(1, "A"), idea(2, "B"), idea(3, "C"), idea(4, "D")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.clarify();
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[0]!.body as { change: unknown }).change, { kind: "triaged", triage: "unclear" });
+  result.dropping.value = true;
+  await result.drop();   // no motive: nothing is sent
+  assert.equal(gateway.to("POST /api/plan/changes").length, 1);
+  result.motive.value = { id: "scope", note: "pas de calendrier" };
+  await result.drop();
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[1]!.body as { change: unknown }).change, { kind: "dropped", reason: "Hors périmètre : pas de calendrier" });
+  assert.equal(result.dropping.value, false);
+  await result.merge("intake:4");
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[2]!.body, { key: "intake:3", change: { kind: "merged", into: "intake:4" } });
+  await unmount();
+});
+
+test("undo sends the change that undoes the last decision, and each decision tells it in a toast", async () => {
+  serve([idea(1, "A")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.clarify();
+  assert.match(nuxt.toasts.at(-1)!.title, /à préciser/);
+  await result.undo();
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[1]!.body, { key: "intake:1", change: { kind: "triaged", triage: "raw" } });
+  await result.undo();   // nothing left to undo: nothing is sent
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { key: string }).key), ["intake:1", "intake:1"]);
+  await unmount();
+});
+
+test("an idea noted is sent as such, and becomes the one in front", async () => {
+  const live = serve([idea(1, "A")]);
+  gateway.on("POST /api/plan/ideas", (call: { body?: unknown }) => { const made = idea(9, (call.body as { title: string }).title); live.unshift(made); return made; });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  result.move(0);
+  assert.equal(await result.capture({ title: "Neuve", brief: "" }), true);
+  assert.deepEqual(gateway.to("POST /api/plan/ideas")[0]!.body, { title: "Neuve", brief: "" });
+  assert.equal(result.current.value?.title, "Neuve");
+  await unmount();
+});
+
+test("a refusal of the gateway is told, and nothing is undone", async () => {
+  serve([idea(1, "A")]);
+  gateway.on("POST /api/plan/changes", () => { throw gateway.failure(422, "une entrée prête a un board, un type et un brief", "NOT_READY"); });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.rank();
+  assert.equal(result.failure.value, "une entrée prête a un board, un type et un brief");
+  await result.undo();
+  assert.equal(gateway.to("POST /api/plan/changes").length, 1);
+  await unmount();
+});
+
+test("a plan whose intakes are all sorted, here, is not a first use", async () => {
+  serve([idea(1, "A")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.equal(result.first.value, false);
+  await result.clarify();
+  assert.equal(result.intakes.value.length, 0);
+  assert.equal(result.first.value, false);   // decided here: it is « all sorted »
+  await unmount();
+});
+
+test("an empty plan where nothing was decided is a first use", async () => {
+  serve([]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.equal(result.first.value, true);
+  await unmount();
+});
+
+const issue = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "", url: "", board: "b1", group: "backlog", card: null });
+
+test("the issues are read once on opening, never on a tick of the ledger, and again only when asked, then GitHub is asked anew", async () => {
+  serve([idea(1, "A")]);
+  gateway.on("GET /api/plan/issues", () => ({ issues: [issue(12, "Le tableau")], failure: "" }));
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await settle();
+  assert.equal(gateway.to("GET /api/plan/issues").length, 1);
+  assert.deepEqual(gateway.to("GET /api/plan/issues")[0]!.query ?? {}, { fresh: false });
+  assert.deepEqual(result.issues.value.map((i) => i.title), ["Le tableau"]);
+  await tick(60_000);
+  assert.equal(gateway.to("GET /api/plan/issues").length, 1);
+  await result.reread();
+  assert.equal(gateway.to("GET /api/plan/issues").length, 2);
+  assert.deepEqual(gateway.to("GET /api/plan/issues")[1]!.query, { fresh: true });
+  await unmount();
+});
+
+test("taking an issue makes it a raw intake in front, and the issues are read again without asking GitHub anew", async () => {
+  const live = serve([idea(1, "A")]);
+  let offered = [issue(12, "Le tableau")];
+  gateway.on("GET /api/plan/issues", () => ({ issues: offered, failure: "" }));
+  gateway.on("POST /api/plan/issues", () => { offered = []; live.push(idea(2, "Le tableau", { source: "issue:acme/produit#12" })); return live[1]; });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await settle();
+  await result.take(result.issues.value[0]!);
+  assert.deepEqual(gateway.to("POST /api/plan/issues")[0]!.body, { board: "b1", group: "backlog", number: 12 });
+  assert.equal(result.current.value?.title, "Le tableau");
+  assert.deepEqual(result.issues.value, []);
+  assert.equal(gateway.to("GET /api/plan/issues").every((c) => (c.query as { fresh: boolean }).fresh === false), true);
+  await unmount();
+});
+
+test("when GitHub fails, the failure is kept and the ideas are still there", async () => {
+  serve([idea(1, "A")]);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "gh auth login" });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await settle();
+  assert.equal(result.issuesFailure.value, "gh auth login");
+  assert.deepEqual(result.intakes.value.map((i) => i.title), ["A"]);
+  await unmount();
+});
+
+test("z does not undo an arming, and an armed intake is not a target of a merge", async () => {
+  const live = serve([idea(1, "A")]);
+  const armed = idea(5, "Armée", { triage: "ready", card: 12, progress: { card: 12, phase: "working", state: "framing", column: "", word: "", sub_done: 0, sub_failed: 0, sub_total: 0 } });
+  const free = idea(6, "Libre", { triage: "ready" });
+  gateway.on("GET /api/plan", () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, triage: live, columns: [{ key: "live", live: true, tiles: [{ kind: "intake", intake: armed }] }, { key: "", tiles: [{ kind: "intake", intake: free }] }] }));
+  gateway.on("GET /api/plan/intakes/6/arming", { key: "intake:6", board: "b1", board_name: "Debussy", capacity: 0, running: 0, queued: 0, full: false, paused: false });
+  gateway.on("POST /api/plan/intakes/6/arm", { id: 13, title: "Libre", board: "b1" });
+  const { result, unmount } = await mountComposable(() => ({ triage: usePlanTriage(), intake: usePlanIntake() }));
+  await result.triage.ready;
+  assert.deepEqual(result.triage.targets.value.map((i) => i.title), ["Libre"]);
+  await result.intake.open("intake:6");
+  await result.intake.confirm();
+  await result.triage.undo();
+  assert.equal(gateway.to("POST /api/plan/changes").length, 0);   // the undo found nothing to undo: an arming is no decision of the plan
+  await unmount();
+});
+
+const FEATURES = [{ key: "feature:1", title: "Planifier", destination: "x", horizon: "now", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } }];
+
+test("ranking into a feature sends the triage, then the attachment, and one undo gives back both, the attachment first", async () => {
+  const live = serve([idea(1, "A", { brief: "b" })]);
+  gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "now", tiles: FEATURES.map((feature) => ({ kind: "feature", feature })) }], triage: live }));
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
+    const { key, change } = call.body as { key: string; change: { kind: string } };
+    if (change.kind === "triaged") live.splice(0, 1);
+    return { key, before: change.kind === "attached" ? { kind: "attached", feature: "" } : { kind: "triaged", triage: "raw" }, after: change };
+  });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  assert.deepEqual(result.features.value.map((f) => f.title), ["Planifier"]);
+  result.feature.value = { feature: "feature:1", title: "", destination: "" };
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string } }).change.kind), ["triaged", "attached"]);
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[1]!.body as { change: unknown }).change, { kind: "attached", feature: "feature:1" });
+  await result.undo();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").slice(2).map((c) => (c.body as { change: unknown }).change), [{ kind: "attached", feature: "" }, { kind: "triaged", triage: "raw" }]);
+  await unmount();
+});
+
+test("ranking into a new feature makes it first, with its destination, and attaches the intake to it", async () => {
+  serve([idea(1, "A", { brief: "b" })]);
+  gateway.on("POST /api/plan/features", () => ({ ...FEATURES[0]!, key: "feature:7", title: "Neuve" }));
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  result.feature.value = { feature: PLAN_NEW_FEATURE, title: "Neuve", destination: "Là où ça mène" };
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/features")[0]!.body, { title: "Neuve", destination: "Là où ça mène" });
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[1]!.body as { change: unknown }).change, { kind: "attached", feature: "feature:7" });
+  await unmount();
+});
+
+test("ranking with no feature sends the triage alone", async () => {
+  serve([idea(1, "A", { brief: "b" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.rank();
+  assert.equal(gateway.to("POST /api/plan/changes").length, 1);
+  assert.equal(gateway.to("POST /api/plan/features").length, 0);
+  await unmount();
+});

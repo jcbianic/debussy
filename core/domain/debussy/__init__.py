@@ -15,6 +15,7 @@
     runners/   the module Runners, above the kernel (ADR 0106; a module, not a brick: it names none): the register of the places where runs happen; `Runners`
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
+    plan/      the Plan brick, above Board and Card, beside the instance's module (ADR 0110): what the Director means to do before a card is born; `Plan`
     instance/  what Debussy does for the instance (ADR 0015; a module, not a brick: no table): its files, sessions; `Keeper`
     runtime/   the Debussy that runs for the instance on this host (ADR 0064; a module: it names none): its versions, its cycle; `Runtime`
     account/   the Account brick, beside Board: the Claude Code account the sessions run under, its quota (ADR 0020); `Accounts`

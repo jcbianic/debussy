@@ -1,0 +1,197 @@
+{
+  "plan": {
+    "title": "Planification",
+    "meta": "Ce qui n'est pas encore une carte : on le trie ici, rien n'est créé sur un board tant que vous n'armez pas.",
+    "gatewayDown": "La passerelle ne répond pas : le plan se relira dès qu'elle reviendra.",
+    "tabs": {
+      "label": "Vues de la planification",
+      "triage": "À trier",
+      "road": "Feuille de route"
+    },
+    "commands": {
+      "rank": "Ranger l'entrée (prête)",
+      "clarify": "Mettre l'entrée à préciser",
+      "merge": "Fusionner l'entrée dans une autre",
+      "drop": "Écarter l'entrée",
+      "undo": "Annuler la dernière décision",
+      "next": "Entrée suivante",
+      "previous": "Entrée précédente",
+      "capture": "Noter une idée"
+    },
+    "capture": {
+      "action": "Noter une idée",
+      "title": "Une idée",
+      "titleLabel": "Titre",
+      "titlePlaceholder": "Ce que c'est, en une ligne",
+      "briefLabel": "Brief",
+      "briefPlaceholder": "À quoi ça sert, en quelques mots (facultatif)",
+      "submit": "Noter"
+    },
+    "empty": {
+      "firstTitle": "Rien n'arrive encore ici",
+      "firstText": "On trie ici ce qui n'est pas encore une carte : vos idées d'abord. Rien n'est créé sur un board tant que vous n'armez pas.",
+      "doneTitle": "Tout est trié",
+      "doneText": "Les entrées écartées ne reviendront pas ; celles que vous avez rangées vous attendent sur la feuille de route.",
+      "road": "Voir la feuille de route"
+    },
+    "list": {
+      "label": "Entrées à trier",
+      "ideas": "Idées"
+    },
+    "intake": {
+      "idea": "Idée",
+      "by": "notée par {who}",
+      "raw": "brute",
+      "unclear": "à préciser",
+      "ready": "prête",
+      "blocked": "bloquée"
+    },
+    "decide": {
+      "board": "Board",
+      "type": "Type",
+      "brief": "Brief",
+      "briefPlaceholder": "Ce qu'elle demande",
+      "noBoard": "Aucun board ne peut recevoir une carte pour l'instant.",
+      "hint": "Son board, son type et son brief suffisent pour l'armer.",
+      "rank": "Ranger : prête",
+      "clarify": "À préciser",
+      "merge": "Fusionner",
+      "drop": "Écarter"
+    },
+    "merge": {
+      "title": "Fusionner dans quelle entrée ?",
+      "none": "Il n'y a pas d'autre entrée où la fusionner.",
+      "cancel": "Garder"
+    },
+    "drop": {
+      "title": "Pourquoi l'écarter ?",
+      "done": "Déjà fait",
+      "scope": "Hors périmètre",
+      "duplicate": "Doublon",
+      "other": "Autre",
+      "note": "Précisez (facultatif)",
+      "submit": "Écarter",
+      "cancel": "Garder"
+    },
+    "done": {
+      "ranked": "Rangée prête : elle attend d'être armée.",
+      "clarified": "Mise à préciser.",
+      "merged": "Fusionnée dans « {into} ».",
+      "dropped": "Écartée : {reason}",
+      "undo": "Annuler",
+      "undone": "Décision annulée."
+    },
+    "keys": {
+      "label": "Les touches du tri",
+      "move": "entrée suivante, précédente",
+      "rank": "ranger",
+      "clarify": "à préciser",
+      "merge": "fusionner",
+      "drop": "écarter",
+      "undo": "annuler",
+      "capture": "noter une idée"
+    },
+    "road": {
+      "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur la carte.",
+      "none": "Sans horizon",
+      "move": "Horizon de l'entrée",
+      "horizons": {
+        "now": "Maintenant",
+        "next": "Ensuite",
+        "later": "Plus tard",
+        "live": "En cours"
+      },
+      "empty": "Rien n'est encore rangé : rangez des entrées au tri, elles viennent ici.",
+      "problem": "Le fichier des horizons n'est pas lu : {why}. La dernière définition valide reste en service.",
+      "moved": "Entrée placée dans « {horizon} ».",
+      "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra.",
+      "rows": {
+        "none": "Libre",
+        "feature": "Par feature",
+        "board": "Par board"
+      },
+      "noFeature": "Sans feature",
+      "noBoard": "Sans board",
+      "group": "Regrouper",
+      "columns": {
+        "horizon": "Horizon",
+        "release": "Release"
+      },
+      "noRelease": "Sans release",
+      "filed": "Feature rangée dans « {release} ».",
+      "unfiled": "Feature sortie de sa release.",
+      "columnsLabel": "Colonnes"
+    },
+    "arm": {
+      "action": "Armer",
+      "title": "Armer « {title} »",
+      "loadLimited": "{running}/{capacity} en cours · {queued} dans la file",
+      "loadFree": "{running} en cours, sans limite · {queued} dans la file",
+      "free": "La carte naîtra et son handler partira tout de suite.",
+      "full": "Le board est plein : la carte naîtra et attendra une place.",
+      "paused": "Le board est en pause : la carte naîtra et attendra.",
+      "confirm": "Armer la carte",
+      "done": "Carte #{id} armée sur {board}."
+    },
+    "phase": {
+      "working": "travaille",
+      "finished": "finie",
+      "failed": "échouée",
+      "archived": "archivée"
+    },
+    "subs": "{done}/{total} sous-cartes",
+    "live": "Les cartes armées, lues sur leurs boards : on n'y déplace rien.",
+    "nav": {
+      "label": "Planification"
+    },
+    "issues": {
+      "label": "Issues à prendre",
+      "title": "Issues",
+      "reread": "Relire sur GitHub",
+      "failure": "GitHub ne répond pas : {why}. Les idées restent triables.",
+      "take": "Prendre"
+    },
+    "feature": {
+      "progress": "{done}/{total} finies",
+      "working": "{n} en cours",
+      "failed": "{n} échouées",
+      "empty": "Aucune entrée",
+      "destination": "Destination",
+      "intakes": "Entrées",
+      "none": "Aucune entrée rattachée.",
+      "missing": "Cette feature n'existe pas.",
+      "back": "Feuille de route",
+      "field": "Feature",
+      "noFeature": "Sans feature",
+      "new": "Nouvelle feature…",
+      "newTitle": "Titre",
+      "newDestination": "Destination : ce qui est vrai quand elle est finie"
+    },
+    "blockers": {
+      "by": "bloquée par {title}",
+      "failed": "son bloqueur a échoué",
+      "remove": "Ne plus attendre « {title} »",
+      "add": "Bloquée par…"
+    },
+    "frontier": {
+      "title": "Frontière",
+      "hint": "Les entrées prêtes dont tous les bloqueurs sont finis. Elles seules s’arment.",
+      "none": "Rien à armer pour l’instant."
+    },
+    "release": {
+      "open": "En cours",
+      "ready": "Prête",
+      "delivered": "Livrée",
+      "reopened": "Rouverte",
+      "deliver": "Marquer livrée",
+      "title": "Releases",
+      "hint": "Les features rangées dans une release en prennent l'horizon. Elle est prête quand chaque entrée est finie ; seul le Directeur la livre, et elle se fige.",
+      "none": "Aucune release à livrer.",
+      "name": "Nom",
+      "date": "Date indicative",
+      "add": "Ajouter",
+      "reopenedHint": "Livrée, puis une carte a été rouverte : rien n'est réécrit.",
+      "namePlaceholder": "Ex. 1.0"
+    }
+  }
+}

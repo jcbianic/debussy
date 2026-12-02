@@ -193,3 +193,33 @@ const trace = usePolledRead("trace", () => api.trace(id), { outside: true });
     (first, one), (second, two) = polled_reads(text)
     assert one == {("useThingsApi", "list")} and "outside" not in first
     assert two == {("useThingsApi", "trace")} and "outside: true" in second
+
+
+def test_the_load_asked_when_arming_opens_touches_nothing_outside_the_ledger(world, demo):
+    """`GET /plan/intakes/{id}/arming` is read once when the arming opens (never polled), and, like a polled read, from the ledger alone."""
+    from debussy.plan import NewIdea, PlanChange
+
+    world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nhandler = "card-handler"\n')
+    key = world.plans.create(NewIdea(title="Un tri", brief="x"), DIRECTOR).key
+    world.plans.set(key, PlanChange.triaged("ready", board="b", type="card", brief="x"), DIRECTOR)
+    url = f"/plan/intakes/{key.split(':')[1]}/arming"
+    assert demo.get(url).status_code == 200  # warm
+    with touching() as t:
+        assert demo.get(url).status_code == 200
+    assert sorted(set(t)) == []
+    assert "/plan/intakes/{}/arming" not in polled_routes()  # and the console does not poll it
+
+
+def test_every_cut_of_the_plan_touches_nothing_outside_the_ledger(world, demo):
+    """The grouped roadmap (by feature, by board) and a feature's view are read again when the ledger moves, like the plan's default cut."""
+    from debussy.plan import NewFeature, NewIdea, PlanChange
+
+    world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nhandler = "card-handler"\n')
+    feature = world.plans.create(NewFeature(title="Un tri", destination="x"), DIRECTOR).key
+    key = world.plans.create(NewIdea(title="Une idée", brief="x"), DIRECTOR).key
+    world.plans.set(key, PlanChange.attached(feature), DIRECTOR)
+    for params in ({"rows": "feature"}, {"rows": "board"}, {"scope": feature}):
+        assert demo.get("/plan", params=params).status_code == 200  # warm
+        with touching() as t:
+            assert demo.get("/plan", params=params).status_code == 200
+        assert sorted(set(t)) == [], params

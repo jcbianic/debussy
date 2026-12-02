@@ -45,6 +45,17 @@ test("a presenter with props and emits passes; a page may orchestrate", async ()
   assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
 });
 
+test("a region may call its layer's effects; a presenter may not, and a region never reaches the gateway or binds a key", async () => {
+  const region = "layers/session/app/components/session/ThingRegion.vue";
+  assert.deepEqual(await eslintRules(region, vue("const props = defineProps<{ id: string }>();\nconst thing = useSessionThing(props.id);", "<p>{{ thing }}</p>")), []);
+  assert.ok((await eslintRules("layers/session/app/components/session/Thing.vue", vue("const thing = useSessionThing('a');", "<p>{{ thing }}</p>"))).includes("no-restricted-syntax"), "the same call in a presenter");
+  for (const script of ['await $fetch("/x");', 'await useGateway()("/x");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));"]) {
+    assert.ok((await eslintRules(region, vue(script))).includes("no-restricted-syntax"), script);
+  }
+  assert.ok((await eslintRules(region, vue("defineShortcuts({ c: () => undefined });"))).includes("no-restricted-syntax"));
+  assert.ok((await eslintRules(region, vue("const b = useBoardThing();"))).includes("debussy/layer-calls"), "another layer's composable");
+});
+
 test("a brick's page draws itself in <AppPage>, never in its own frame", async () => {
   for (const template of ['<div class="page"><p>x</p></div>', "<AppPage><BasePageHeader><template #title>x</template></BasePageHeader></AppPage>"]) {
     assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
@@ -312,4 +323,16 @@ test("a Director is recognised by isDirectorKey: an actor, a sender or a request
   assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const line = { actor: 'x' };", "<p :data-director=\"line.actor === 'director'\" />"))).includes("debussy/director-predicate"));
   assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", 'export const f = (l: { actor: string }) => l.actor === "engine";\n'), []);
   assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", 'import { isDirectorKey } from "../../../../app/utils/role.ts";\nexport const f = (l: { actor: string }) => isDirectorKey(l.actor);\n'), []);
+});
+
+test("the board's layer names nothing of the plan's: not its composables, not its components, not its messages", async () => {
+  for (const [path, script, template] of [
+    ["layers/board/app/pages/boards/bad.vue", "const triage = usePlanTriage();", "<AppPage />"],
+    ["layers/board/app/components/board/Bad.vue", "", "<PlanIntake />"],
+    ["layers/board/app/components/board/Bad.vue", "", "<LazyPlanTriageRegion />"],
+    ["layers/board/app/components/board/Bad.vue", "", '<p>{{ $t("plan.title") }}</p>'],
+  ]) {
+    assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/layer-calls"), `${script} ${template}`);
+  }
+  assert.deepEqual(await eslintRules("layers/plan/app/pages/plan/good.vue", vue("const triage = usePlanTriage();", "<AppPage><PlanIntake /><p>{{ triage }}</p></AppPage>")), []);
 });

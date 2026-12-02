@@ -1,0 +1,197 @@
+{
+  "plan": {
+    "title": "Planning",
+    "meta": "What is not yet a card: sort it here, nothing is created on a board until you arm it.",
+    "gatewayDown": "The gateway does not answer: the plan will be read again as soon as it is back.",
+    "tabs": {
+      "label": "Planning views",
+      "triage": "To sort",
+      "road": "Roadmap"
+    },
+    "commands": {
+      "rank": "Rank the intake (ready)",
+      "clarify": "Set the intake to be made precise",
+      "merge": "Merge the intake into another",
+      "drop": "Drop the intake",
+      "undo": "Undo the last decision",
+      "next": "Next intake",
+      "previous": "Previous intake",
+      "capture": "Note an idea"
+    },
+    "capture": {
+      "action": "Note an idea",
+      "title": "An idea",
+      "titleLabel": "Title",
+      "titlePlaceholder": "What it is, in a line",
+      "briefLabel": "Brief",
+      "briefPlaceholder": "What it is for, in a few words (optional)",
+      "submit": "Note it"
+    },
+    "empty": {
+      "firstTitle": "Nothing arrives here yet",
+      "firstText": "Sort here what is not yet a card: your ideas first. Nothing is created on a board until you arm it.",
+      "doneTitle": "Everything is sorted",
+      "doneText": "Dropped intakes will not come back; those you ranked wait for you on the roadmap.",
+      "road": "See the roadmap"
+    },
+    "list": {
+      "label": "Intakes to sort",
+      "ideas": "Ideas"
+    },
+    "intake": {
+      "idea": "Idea",
+      "by": "noted by {who}",
+      "raw": "raw",
+      "unclear": "to be made precise",
+      "ready": "ready",
+      "blocked": "blocked"
+    },
+    "decide": {
+      "board": "Board",
+      "type": "Type",
+      "brief": "Brief",
+      "briefPlaceholder": "What it asks",
+      "noBoard": "No board can take a card for now.",
+      "hint": "Its board, its type and its brief are enough to arm it.",
+      "rank": "Rank: ready",
+      "clarify": "To be made precise",
+      "merge": "Merge",
+      "drop": "Drop"
+    },
+    "merge": {
+      "title": "Merge into which intake?",
+      "none": "There is no other intake to merge it into.",
+      "cancel": "Keep"
+    },
+    "drop": {
+      "title": "Why drop it?",
+      "done": "Already done",
+      "scope": "Out of scope",
+      "duplicate": "Duplicate",
+      "other": "Other",
+      "note": "Say more (optional)",
+      "submit": "Drop",
+      "cancel": "Keep"
+    },
+    "done": {
+      "ranked": "Ranked ready: it waits to be armed.",
+      "clarified": "Set to be made precise.",
+      "merged": "Merged into “{into}”.",
+      "dropped": "Dropped: {reason}",
+      "undo": "Undo",
+      "undone": "Decision undone."
+    },
+    "keys": {
+      "label": "The sorting keys",
+      "move": "next, previous intake",
+      "rank": "rank",
+      "clarify": "make precise",
+      "merge": "merge",
+      "drop": "drop",
+      "undo": "undo",
+      "capture": "note an idea"
+    },
+    "road": {
+      "hint": "Drag an intake from one horizon to another, or pick its horizon on the card.",
+      "none": "No horizon",
+      "move": "The intake's horizon",
+      "horizons": {
+        "now": "Now",
+        "next": "Next",
+        "later": "Later",
+        "live": "In progress"
+      },
+      "empty": "Nothing is placed yet: rank intakes in the triage and they come here.",
+      "problem": "The horizons file is not read: {why}. The last valid definition stays in use.",
+      "moved": "Intake placed in “{horizon}”.",
+      "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back.",
+      "rows": {
+        "none": "Free",
+        "feature": "By feature",
+        "board": "By board"
+      },
+      "noFeature": "No feature",
+      "noBoard": "No board",
+      "group": "Group",
+      "columns": {
+        "horizon": "Horizon",
+        "release": "Release"
+      },
+      "noRelease": "No release",
+      "filed": "Feature filed in “{release}”.",
+      "unfiled": "Feature taken out of its release.",
+      "columnsLabel": "Columns"
+    },
+    "arm": {
+      "action": "Arm",
+      "title": "Arm « {title} »",
+      "loadLimited": "{running}/{capacity} at work · {queued} in line",
+      "loadFree": "{running} at work, no limit · {queued} in line",
+      "free": "The card will be born and its handler will start right away.",
+      "full": "The board is full: the card will be born and wait for a place.",
+      "paused": "The board is paused: the card will be born and wait.",
+      "confirm": "Arm the card",
+      "done": "Card #{id} armed on {board}."
+    },
+    "phase": {
+      "working": "at work",
+      "finished": "finished",
+      "failed": "failed",
+      "archived": "archived"
+    },
+    "subs": "{done}/{total} sub-cards",
+    "live": "The armed cards, read on their boards: nothing is moved here.",
+    "nav": {
+      "label": "Planning"
+    },
+    "issues": {
+      "label": "Issues to take in",
+      "title": "Issues",
+      "reread": "Read GitHub again",
+      "failure": "GitHub does not answer: {why}. The ideas can still be sorted.",
+      "take": "Take in"
+    },
+    "feature": {
+      "progress": "{done}/{total} finished",
+      "working": "{n} in progress",
+      "failed": "{n} failed",
+      "empty": "No intake",
+      "destination": "Destination",
+      "intakes": "Intakes",
+      "none": "No intake attached.",
+      "missing": "This feature does not exist.",
+      "back": "Road",
+      "field": "Feature",
+      "noFeature": "No feature",
+      "new": "New feature…",
+      "newTitle": "Title",
+      "newDestination": "Destination: what is true once it is finished"
+    },
+    "blockers": {
+      "by": "blocked by {title}",
+      "failed": "its blocker failed",
+      "remove": "Stop waiting for “{title}”",
+      "add": "Blocked by…"
+    },
+    "frontier": {
+      "title": "Frontier",
+      "hint": "The ready intakes whose blockers are all finished. Only they can be armed.",
+      "none": "Nothing to arm for now."
+    },
+    "release": {
+      "open": "In progress",
+      "ready": "Ready",
+      "delivered": "Delivered",
+      "reopened": "Reopened",
+      "deliver": "Mark delivered",
+      "title": "Releases",
+      "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only the Director delivers it, and it is then frozen.",
+      "none": "No release to deliver.",
+      "name": "Name",
+      "date": "Indicative date",
+      "add": "Add",
+      "reopenedHint": "Delivered, then a card was reopened: nothing is rewritten.",
+      "namePlaceholder": "E.g. 1.0"
+    }
+  }
+}
