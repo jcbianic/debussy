@@ -530,6 +530,10 @@
           "done": "Mark done",
           "dropped": "Drop",
           "refused": "Close refused",
+          "label": "Close:",
+          "group": "Close the conversation",
+          "doneTitle": "Close the conversation as done",
+          "droppedTitle": "Close the conversation as dropped",
           "said": "Conversation closed: {outcome}"
         }
       }

@@ -202,3 +202,10 @@
 @keyframes thread-fresh { from { background: color-mix(in oklab, var(--sk-accent) 22%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .thread[data-fresh] { animation: none; background: color-mix(in oklab, var(--sk-accent) 12%, transparent); } }
 .home-demand__none { margin: 0; color: var(--sk-warn); font-size: 13px; }
+.closer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.closer__label { color: var(--sk-ink2); font-size: 12px; }
+.closer__pair { display: inline-flex; gap: 6px; }
+.closer__pair button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: 13px var(--sk-font-ui); cursor: pointer; }
+.closer__pair button:hover:not(:disabled) { background: var(--sk-raised); color: var(--sk-ink); }
+.closer__pair .closer__done { border-color: color-mix(in oklab, var(--sk-ok) 45%, transparent); color: var(--sk-ok); }
+.closer__pair button:disabled { opacity: 0.5; cursor: default; }

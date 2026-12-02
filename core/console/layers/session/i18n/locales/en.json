@@ -339,7 +339,7 @@
     },
     "thread": {
       "page": "Session",
-      "close": "Close",
+      "hide": "Hide the panel",
       "failed": "The conversation could not be read.",
       "reading": "Reading the conversation…"
     }

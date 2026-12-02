@@ -530,6 +530,10 @@
           "done": "Terminer",
           "dropped": "Abandonner",
           "refused": "Clôture refusée",
+          "label": "Clore :",
+          "group": "Clore la conversation",
+          "doneTitle": "Clore la conversation : faite",
+          "droppedTitle": "Clore la conversation : abandonnée",
           "said": "Conversation close : {outcome}"
         }
       }

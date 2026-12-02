@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The content of the panel that reads a thread, with no drawer (`SessionThread` puts it in a slideover): the thread's title, who speaks in it, the way to its session's page,
-// the cross, and what was said and done in it, run by run, drawn by this layer's chat. In reading, unless the layout gives it a `footer` (the composer a conversation is replied by, T6: the layout holds the doors, this layer names none). A read that failed says so. Presenter: the layout reads it.
+// the cross (it hides the panel), the row of gestures the layout gives (`actions`), and what was said and done in it, run by run, drawn by this layer's chat. In reading, unless the layout gives it a `footer` (the composer a conversation is replied by, T6: the layout holds the doors, this layer names none). A read that failed says so. Presenter: the layout reads it.
 import type { Persona } from "~/utils/persona";
 
 defineProps<{ title: string; session: string; chat: Chat | null; error: boolean; now: number; persona: Persona | null }>();
-defineEmits<{ close: [] }>();
+defineEmits<{ hide: [] }>();
 const slots = useSlots();
 const { t } = useI18n();
 </script>
@@ -14,8 +14,9 @@ const { t } = useI18n();
     <span v-if="persona" class="talk-head__who"><span class="talk-head__face"><BasePersonaFace :persona="persona" /></span><span class="talk-head__name">{{ persona.name }}</span></span>
     <h2 class="talk-head__title" data-test="thread-title">{{ title }}</h2>
     <UButton :to="sessionPath({ id: session })" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="t('session.thread.page')" data-test="thread-page" />
-    <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('session.thread.close')" data-test="thread-close" @click="$emit('close')" />
+    <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('session.thread.hide')" data-test="thread-hide" @click="$emit('hide')" />
   </header>
+  <div v-if="slots.actions" class="thread-acts" data-test="thread-actions"><slot name="actions" /></div>
   <div class="talk__body">
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="thread-failed">{{ t('session.thread.failed') }}</BaseNotice>
     <SessionChat v-else-if="chat" :chat="chat" :session="session" :now="now">
