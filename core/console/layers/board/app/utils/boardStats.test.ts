@@ -103,3 +103,9 @@ test("a cell says itself in one sentence, and says nothing to draw when no card 
   const empty = cost(type());
   assert.deepEqual([empty.empty, empty.median, empty.points, empty.band], [true, null, [], null]);
 });
+
+test("a usual range missing a bound is never worded with the other bound's amount", () => {
+  const words = (f: Partial<Figure>) => boardTypeCells([type({ cost: figure({ kind: "usual", n: 9, median: 2, points: [{ card: 1, value: 2, side: "", out: false }], ...f }) })], EN_TONGUE)[0]!.cells[0]!.range;
+  assert.equal(words({ low: 1, high: null }), "not followed");
+  assert.equal(words({ low: null, high: 3 }), "not followed");
+});

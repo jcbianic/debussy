@@ -33,8 +33,7 @@ export function boardTypeCells(types: readonly BoardStats["by_type"][number][], 
     const say = (n: number) => (measure === "cost" ? usd(n) : lasting(n, tongue));
     const named = measure === "cost" ? t("board.stats.typeCost") : t("board.stats.typeLead");
     // the brick says the kind of the range and whether the history is `short`; a bound it does not give is never worded as an amount
-    const low = f.low ?? f.high;
-    const high = f.high ?? f.low;
+    const { low, high } = f;
     const range = f.kind === "target" && f.high !== null ? t("board.stats.rangeTarget", { high: say(f.high) })
       : f.kind === "usual" && f.short ? t("board.stats.rangeShort", { n: f.n, need: f.need })
       : f.kind === "usual" && low !== null && high !== null ? t("board.stats.rangeUsual", { low: say(low), high: say(high) })
