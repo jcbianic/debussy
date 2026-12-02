@@ -163,6 +163,15 @@
 .md code { padding: .1em .35em; border-radius: 5px; background: var(--sk-sunk); font-family: var(--sk-font-mono); font-size: .86em; }
 .md pre { margin: 0 0 .85em; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); white-space: pre; }
 .md pre code { padding: 0; background: none; font-size: 12.5px; line-height: 1.55; }
+/* Code in colour (utils/highlight.ts): each kind is a tint of the palette softened toward the ink, so it follows the mode and the ground; none is
+   green or red, which a diff keeps for its grounds (appearance.test.ts holds the contrast on every ground code is drawn on). */
+[data-tok="keyword"] { color: color-mix(in oklab, var(--sk-tint-violet) 70%, var(--sk-ink)); }
+[data-tok="string"] { color: color-mix(in oklab, var(--sk-tint-teal) 70%, var(--sk-ink)); }
+[data-tok="number"] { color: color-mix(in oklab, var(--sk-tint-orange) 70%, var(--sk-ink)); }
+[data-tok="name"] { color: color-mix(in oklab, var(--sk-tint-blue) 70%, var(--sk-ink)); }
+[data-tok="tag"] { color: color-mix(in oklab, var(--sk-tint-pink) 70%, var(--sk-ink)); }
+[data-tok="attr"] { color: color-mix(in oklab, var(--sk-tint-yellow) 70%, var(--sk-ink)); }
+[data-tok="comment"] { color: color-mix(in oklab, var(--sk-ink3) 65%, var(--sk-ink)); font-style: italic; }
 .md blockquote { margin: 0 0 .75em; padding: 2px 0 2px 12px; border-left: 3px solid var(--sk-line2); color: var(--sk-ink2); }
 .md__table { margin: 0 0 .85em; overflow-x: auto; }
 .md table { border-collapse: collapse; font-size: .93em; }
