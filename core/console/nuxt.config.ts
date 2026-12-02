@@ -29,6 +29,8 @@ export default defineNuxtConfig({
   // them over by the environment, never named here (ADR 0057, D10). None: the console is the one of Debussy alone.
   extends: (process.env.DEBUSSY_CONSOLE_LAYERS ?? "").split(delimiter).filter(Boolean),
   compatibilityDate: "2026-10-01",
+  // No telemetry, so no consent prompt: a build (`debussy update`, `debussy start`) has no terminal, and Nuxt's prompt crashes it.
+  telemetry: false,
   modules: ["@nuxt/ui", "@nuxt/fonts", "@nuxt/eslint", "@nuxtjs/i18n"],
   // ESLint (eslint.config.mjs) thus knows the auto-imports and the layers; no formatting rule.
   eslint: { config: { stylistic: false } },
