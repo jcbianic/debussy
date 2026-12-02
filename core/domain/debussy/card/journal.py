@@ -1064,6 +1064,7 @@ def declared_type(a: ArtifactTypeView) -> ArtifactType:
         run=tuple(a.run),
         cwd=a.cwd,
         repository=a.repository,
+        contract=a.contract,
     )
 
 
