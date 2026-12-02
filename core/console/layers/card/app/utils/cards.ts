@@ -254,7 +254,7 @@ export const cardFileUrl = (card: number, name: string) => `/api/cards/${card}/f
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
-export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv|mmd|pyi?)$/i.test(a.name);
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv|mmd|pyi?|m?ts|html?)$/i.test(a.name);
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);

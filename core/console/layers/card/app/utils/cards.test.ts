@@ -98,6 +98,11 @@ test("a Python file is text, so that its source is read and drawn in colour", ()
   assert.deepEqual(["x.py", "x.PYI", "x.pyc", "py"].map((name) => cardArtifactIsText({ name })), [true, true, false, false]);
 });
 
+test("a TypeScript or an HTML file is text too, the other spellings and the Vue files are not", () => {
+  assert.deepEqual(["x.ts", "x.MTS", "page.html", "a.HTM"].map((name) => cardArtifactIsText({ name })), [true, true, true, true]);
+  assert.deepEqual(["x.tsx", "x.vue", "html", "x.htmlx"].map((name) => cardArtifactIsText({ name })), [false, false, false, false]);
+});
+
 test("a Mermaid source is text and no image; an SVG is an image and no text", () => {
   assert.equal(cardArtifactIsText({ name: "archi.mmd" }), true);
   assert.equal(cardArtifactIsImage({ name: "archi.mmd" }), false);
