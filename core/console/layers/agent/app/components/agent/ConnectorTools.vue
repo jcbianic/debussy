@@ -25,7 +25,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
       <template #cell-calls="{ row }"><span class="num">{{ row.calls }}</span></template>
       <template #cell-ko="{ row }"><span class="num">{{ row.ko }}</span></template>
       <template #cell-share="{ row }"><span class="agent-tools__share" :style="{ '--sk-share': row.share }" :title="`${Math.round(row.share * 100)} %`"><i /></span></template>
-      <template #cell-agents="{ row }"><AgentConnectorHolders :ids="row.agents.map((a) => a.id)" :listing="listing" /></template>
+      <template #cell-agents="{ row }"><AgentSkillHolders tab="connectors" :ids="row.agents.map((a) => a.id)" :listing="listing" /></template>
       <template #cell-last="{ row }"><span class="mcp-run">{{ row.last ? ago(row.last, now, tongue) : "—" }}</span></template>
     </BaseTable>
     <p v-if="beforeOk || beforeKo" class="agent-tools__before" data-test="tools-before">{{ t("agent.connector.page.toolsBefore", { when, ok: beforeOk, ko: beforeKo }) }}</p>

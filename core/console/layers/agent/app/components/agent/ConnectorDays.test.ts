@@ -33,3 +33,8 @@ test("the plot is named for a screen reader and the legend has icons, not colour
   assert.match(find("[role=img]")!.getAttribute("aria-label")!, /30 jours.*6 ✓.*2 ✕/);
   assert.match(find("[data-test=days-legend]")!.textContent!, /réussis.*échecs/);
 });
+
+test("the line and the days are read in the zone the brick cut them in (UTC), not the reader's: just before midnight it stays on its day", async () => {
+  const { findAll } = await mount(Days, { days, since: "2026-11-17T23:30:00Z", now });   // the tests run in Paris, where it is already the 18th
+  assert.deepEqual(findAll("[data-test=day]").flatMap((b, i) => (b.hasAttribute("data-since") ? [i] : [])), [16]);
+});

@@ -1254,12 +1254,16 @@ class Assignments:
                 raise not_found("NO_SERVER", f"Aucun serveur « {name} » : ni défini, ni nommé par un agent, ni vu dans les runs.")
             entry = ConnectorEntry(server=name, state="unknown", defined=False)
         server = defined.get(name)
+        usage = self._connector_usage(name)
+        # one count for the page: the head says what the bars add up to (every run that called the server, by its day), while the rows
+        # by agent keep each agent's own, by the mode of its key
+        entry = entry.model_copy(update={"ok": sum(x.ok for x in usage.days), "ko": sum(x.ko for x in usage.days)})
         return ConnectorPage(
             entry=entry,
             command=server.command if server else "",
             args=list(server.args) if server else [],
             unreadable=unreadable,
-            usage=self._connector_usage(name),
+            usage=usage,
         )
 
     def _connector_usage(self, name: str) -> ConnectorUsage:
