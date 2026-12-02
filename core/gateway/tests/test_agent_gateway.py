@@ -777,3 +777,20 @@ def test_an_assignment_says_whose_turn_it_is_and_what_its_session_heard_said_and
     got = client.get("/assignments", params={"owner": "ticket:7"}).json()["assignments"][0]
     assert got["hand"]["who"] == "agent" and got["hand"]["since"]
     assert (got["current"]["heard"], got["current"]["said"], got["current"]["archived_at"]) == ("director", "", None)
+
+
+def test_the_connectors_are_served_as_a_catalogue_and_a_page_without_any_value_of_a_variable(world, client):
+    secret = "s3cr3t-307-VALUE"
+    root = world.folder.parent
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\nargs = ["-y", "srv"]\nenv = ["GITHUB_TOKEN", "NOTES_KEY"]\n')
+    (root / ".env.local").write_text(f"GITHUB_TOKEN={secret}\n")
+    catalogue = client.get("/connectors")
+    page = client.get("/connectors/github")
+    assert catalogue.status_code == 200 and page.status_code == 200
+    entry = catalogue.json()["entries"][0]
+    assert (entry["server"], entry["defined"], catalogue.json()["to_fix"]) == ("github", True, 1)
+    assert [(v["name"], v["present"]) for v in entry["variables"]] == [("GITHUB_TOKEN", True), ("NOTES_KEY", False)]
+    assert (page.json()["command"], page.json()["args"]) == ("npx", ["-y", "srv"])
+    assert secret not in catalogue.text and secret not in page.text
+    assert client.get("/connectors/ghost").status_code == 404
+    assert client.get("/connectors/a b").status_code == 422
