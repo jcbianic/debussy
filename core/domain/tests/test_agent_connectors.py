@@ -196,3 +196,49 @@ def test_vibe_has_no_trouble(world):
     _, a = team(world, {"poet": 'harness = "vibe"\nmcp = ["ghost"]\n'}, "")
     t = a.connector_troubles()
     assert (t.failed, t.undeclared, t.undefined, t.unrestricted) == ([], [], [], [])
+
+
+def test_a_mixed_instance_is_told_whole(world):
+    """Characterisation: the whole `connector_troubles()` of a ledger that mixes every kind, frozen before the attention became a
+    projection of the catalogue."""
+    _, a = team(
+        world,
+        {
+            "lead": 'mcp = ["github", "ghost"]\n',
+            "scout": 'mcp = ["github", "linear"]\n',
+            "open": "",
+            "poet": 'harness = "vibe"\nmcp = ["ghost"]\n',
+            "tight": "mcp = []\n",
+        },
+        '[github]\ncommand = "npx"\n[linear]\ncommand = "uvx"\n',
+    )
+    run_of(world, a, "lead", (("github", "needs-auth"), ("claude.ai Gmail", "connected")))
+    run_of(world, a, "scout", (("github", "failed"), ("linear", "failed")))
+    run_of(world, a, "open", (("github", "failed"),))
+    assert a.connector_troubles().model_dump() == {
+        "failed": [
+            {
+                "server": "github",
+                "status": "needs-auth",
+                "remote": False,
+                "agents": [{"id": "lead", "name": "lead"}, {"id": "open", "name": "open"}, {"id": "scout", "name": "scout"}],
+            },
+            {"server": "linear", "status": "failed", "remote": False, "agents": [{"id": "scout", "name": "scout"}]},
+        ],
+        "undeclared": [{"server": "claude_ai_Gmail", "status": "undeclared", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "undefined": [{"server": "ghost", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "unrestricted": [{"id": "open", "name": "open"}],
+        "unreadable": "",
+    }
+
+
+def test_an_unreadable_file_is_told_whole(world):
+    """Characterisation: the same, with `mcp.toml` unreadable."""
+    _, a = team(world, {"lead": 'mcp = ["github"]\n', "open": "", "poet": 'harness = "vibe"\n'}, "[github\n")
+    assert a.connector_troubles().model_dump() == {
+        "failed": [],
+        "undeclared": [],
+        "undefined": [{"server": "github", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "unrestricted": [{"id": "open", "name": "open"}],
+        "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
+    }
