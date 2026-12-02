@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import Region from "./ConnectorRegion.vue";
 
 startEach(import.meta.url);
@@ -19,7 +19,7 @@ const PAGE = {
   command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], unreadable: "",
 };
 const props = { name: "github", now: Date.parse("2026-11-26T10:14:00Z") };
-const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", department: "", face: "" }], organisation: [] })); };
+const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], department: "", face: "" }, { id: "k", name: "Kodaly", shown: "Kodaly", declared_by: ["instance"], mcp: ["linear"], department: "", face: "" }], organisation: [] })); };
 
 test("it asks for the server and draws its head: state, agents, calls, last run", async () => {
   serve(PAGE);
@@ -82,4 +82,23 @@ test("a server without a call in 30 days says so", async () => {
   const { find } = await mount(Region, props);
   await settle();
   assert.match(find("[data-test=connector-head]")!.textContent!, /aucun appel|—/);
+});
+
+const KEY = { declared: ["linear"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null };
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
+
+test("« Détacher » of a row and the head's popover send the PATCH the agent's tab sends, and refresh the page's reads", async () => {
+  serve(PAGE);
+  gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));
+  gateway.on("PATCH /api/agents/k", () => ({ agent: "k" }));
+  gateway.on("GET /api/agents/k", () => ({ agent: { id: "k", name: "Kodaly" }, connectors: KEY }));
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  await click(find("[data-test=connector-agent-detach]"));
+  assert.deepEqual(gateway.to("PATCH /api/agents/r").map((c) => c.body), [{ disconnect: ["github"] }]);
+  assert.match(nuxt.toasts.at(-1)!.title, /github détaché de Ravel/);
+  assert.ok(nuxt.refreshed.some((k) => k.includes("library-connector-github")));
+  await click(find("[data-test=add-trigger]"));
+  await click(findAll("[data-test=add-agent] input")[1]!);
+  assert.deepEqual(gateway.to("PATCH /api/agents/k").map((c) => c.body), [{ connect: ["github"] }]);
 });

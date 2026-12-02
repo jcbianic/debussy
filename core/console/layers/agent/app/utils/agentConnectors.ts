@@ -103,3 +103,15 @@ export const strictCounts = (plan: Pick<StrictPlan, "account" | "loses" | "never
 /** The servers `mcp.toml` defines that the key does not yet name, in the catalogue's order: what « Attacher » offers. */
 export const attachable = (c: Pick<ConnectorCatalogue, "entries">, declared: readonly string[] | null): ConnectorEntry[] =>
   c.entries.filter((e) => e.defined && !(declared ?? []).includes(e.server));
+
+/** An agent « Ajouter à un agent » offers: its id and name, whether its key names the server, its mode, and whether the act is out of reach (its harness ignores `mcp`). */
+export interface ConnectorTarget { id: string; name: string; named: boolean; mode: "strict" | "none" | "account" | "unread"; unread: boolean }
+
+/** The agents a server may be added to: those the instance's files declare, each ticked where its key names the server. An agent whose use of the server says
+ *  `unread` is one whose harness ignores `mcp`: it is offered, disabled. */
+export const connectorTargets = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[]; mcp?: readonly string[] | null }[] } | null | undefined, entry: Pick<ConnectorEntry, "server" | "uses">): ConnectorTarget[] =>
+  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => {
+    const unread = entry.uses.some((u) => u.agent === a.id && u.mode === "unread");
+    const mode = unread ? "unread" : a.mcp == null ? "account" : a.mcp.length ? "strict" : "none";
+    return { id: a.id, name: a.shown, named: !!a.mcp?.includes(entry.server), mode, unread };
+  });
