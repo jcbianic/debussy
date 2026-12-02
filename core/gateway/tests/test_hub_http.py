@@ -118,3 +118,26 @@ def test_hub_http_plays_the_scenario_of_the_in_memory_hub(world, tmp_path):
         assert outside.value.code == "FILE"
     with pytest.raises(DomainError):  # a token that is not the runner's: the door answers 401
         HubHttp(url, fingerprint, joined.id, "faux").pending(0, 0)
+
+
+def test_a_machine_sees_the_door_s_fingerprint_and_joins_pinned_to_it(world, tmp_path, monkeypatch):
+    from debussy_gateway import director
+
+    monkeypatch.setattr(director, "PAUSE", 0)
+    cert, key, fingerprint = certificate(tmp_path)
+    (tmp_path / "director").mkdir()
+    (tmp_path / "director" / "director.key").write_text("la-cle\n")
+    logins = Directors(tmp_path / "director")
+    logins.welcome(logins.invite("jc", "JC"), "un-mot-de-passe")
+    with listening(create_door(world.debussy, directors=logins, watch_every=0), cert, key) as url:
+        assert HubHttp.fingerprint_of(url) == fingerprint
+        first = HubHttp.join(url, fingerprint, login="jc", password="un-mot-de-passe", name="laptop")
+        again = HubHttp.join(url, fingerprint, login="jc", password="un-mot-de-passe", name="laptop", id=first.id, token=first.token)
+        assert again.id == first.id and again.token != first.token  # renewed from its own folder: the same runner, a new token
+        assert HubHttp(url, fingerprint, again.id, again.token).pending(0, 0) == []
+        with pytest.raises(DomainError) as wrong:
+            HubHttp.join(url, fingerprint, login="jc", password="faux faux faux", name="laptop")
+        assert wrong.value.code == "WRONG_LOGIN"
+        with pytest.raises(DomainError) as unpinned:  # the password does not leave for another certificate
+            HubHttp.join(url, "0" * 64, login="jc", password="un-mot-de-passe", name="laptop")
+        assert unpinned.value.code == "FINGERPRINT"
