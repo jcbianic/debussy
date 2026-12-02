@@ -8,6 +8,6 @@ const quality = useBoardQuality(computed(() => props.board), open);
 
 <template>
   <BaseFold v-model:open="open" name="board-page-quality" :title="t('board.page.quality')" icon="i-lucide-trending-up">
-    <BoardQuality :trend="quality.trend.value" @pick="(card) => navigateTo(cardPath({ id: Number(card) }))" />
+    <BoardQuality :trend="quality.trend.value" @pick="quality.pick" />
   </BaseFold>
 </template>

@@ -5,7 +5,7 @@ export function usePlanRelease() {
   const api = usePlanApi();
   const { busy, failure, run } = useAct();
   const { ready, data, error, refresh } = usePolledRead(() => "plan:release:none:all", () => api.read({ ...PLAN_RELEASE_CUT }));
-  const { data: who } = useAsyncData("plan-viewer", () => api.director().catch(() => null));
+  const { data: who } = useRead("plan-viewer", () => api.director().catch(() => null));
 
   const releases = computed(() => data.value?.releases ?? []);
   /** Who is looking, as a party's key (`director`, `director:alice`), empty when the door does not say it is the Director. */

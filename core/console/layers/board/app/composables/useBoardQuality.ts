@@ -1,5 +1,5 @@
 // A board's quality trend for its rail (ADR 0072): read when the section opens (and again each time it opens, or the board changes while
-// it is open), never polled, and never for a hidden tab: a read asked then waits for the page to be shown.
+// it is open), never polled, and never for a hidden tab: a read asked then waits for the page to be shown. `pick` opens the card of a point.
 import type { Ref } from "vue";
 
 export function useBoardQuality(id: Ref<string>, open: Ref<boolean>) {
@@ -22,5 +22,6 @@ export function useBoardQuality(id: Ref<string>, open: Ref<boolean>) {
     document.addEventListener("visibilitychange", waiting);
   }, { immediate: true });
   onScopeDispose(stopWaiting);
-  return { trend, reading };
+  const pick = (card: string | number) => navigateTo(cardPath({ id: Number(card) }));
+  return { trend, reading, pick };
 }

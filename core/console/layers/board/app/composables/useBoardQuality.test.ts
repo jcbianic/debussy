@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
 import { useBoardQuality } from "./useBoardQuality.ts";
 
 startEach(import.meta.url);
@@ -55,5 +55,13 @@ test("another board's trend is read for it, and a failed read leaves nothing dra
   await settle();
   assert.equal(result.trend.value, null);
   assert.ok(result.reading.failure.value);
+  await unmount();
+});
+
+test("a point picked opens its card", async () => {
+  const { result, unmount } = await mountComposable(() => useBoardQuality(shallowRef("flux"), shallowRef(false)));
+  await result.pick("12");
+  assert.equal(nuxt.navigations.length, 1);
+  assert.match(String(nuxt.navigations[0]), /\/12$/);
   await unmount();
 });
