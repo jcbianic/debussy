@@ -251,3 +251,32 @@ def test_an_absent_variable_is_no_trouble_of_the_attention(world):
     assert (before["failed"], before["undefined"]) == ([], [])
     (root / ".env.local").write_text("GITHUB_TOKEN=x\n")
     assert a.connector_troubles().model_dump() == before
+
+
+# what an agent without a key loses when a key is written: the plan of the passage to strict
+
+
+def test_the_strict_plan_keeps_the_servers_defined_and_loses_the_account_s_that_were_called():
+    rows = [
+        seen("github", given=None, verdict="connected", ok=4, ko=1),
+        seen("claude_ai_Gmail", given=None, verdict="connected", ok=5),
+        seen("claude_ai_Stripe", given=None, verdict="failed", status="failed", ko=2),
+        seen("claude_ai_Docs", given=None, verdict="connected", status="connected"),  # never called
+    ]
+    c = d.connectors(None, {"github", "linear"}, "", "claude", rows)
+    plan = d.strict_plan(c, {"github": ("GITHUB_TOKEN",), "linear": ()}, {"LINEAR_KEY"})
+    assert plan.account == 4 and plan.never_called == 1
+    assert [(k.server, k.ok, k.ko, k.called, k.absent) for k in plan.keeps] == [
+        ("github", 4, 1, True, ("GITHUB_TOKEN",)),
+        ("linear", 0, 0, False, ()),
+    ]
+    assert [(x.server, x.ok, x.ko, x.to_define) for x in plan.loses] == [
+        ("claude_ai_Stripe", 0, 2, True),
+        ("claude_ai_Gmail", 5, 0, True),
+        ("github", 4, 1, False),
+    ]
+
+
+def test_a_strict_agent_or_one_that_reads_nothing_has_no_plan():
+    assert d.strict_plan(strict(["github"]), {"github": ()}, set()) is None
+    assert d.strict_plan(d.connectors(None, set(), "", "vibe", [], True), {}, set()) is None

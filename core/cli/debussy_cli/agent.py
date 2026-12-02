@@ -73,7 +73,7 @@ from debussy.agent import (
     DocumentList,
     NewAgent,
 )
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import DomainError, invalid
 from debussy_cli import learning, skill, wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output
 
@@ -225,32 +225,65 @@ def edit_agent(
     no_persona: Annotated[bool, typer.Option("--no-persona", help="No persona: the agent is shown by its title.")] = False,
     add: Annotated[list[str], typer.Option("--add-skill", help="A skill to install on it; repeat it for several.")] = [],  # noqa: B006
     remove: Annotated[list[str], typer.Option("--remove-skill", help="A skill to uninstall; repeat it for several.")] = [],  # noqa: B006
+    connect: Annotated[list[str], typer.Option("--connect", help="An MCP server to attach (`agent connectors`); repeat it for several.")] = [],  # noqa: B006
+    disconnect: Annotated[list[str], typer.Option("--disconnect", help="An MCP server to detach.")] = [],  # noqa: B006
+    strict: Annotated[bool, typer.Option("--strict", help="Confirm that an agent with no key mcp goes strict: it loses the account's connectors.")] = False,
+    account: Annotated[bool, typer.Option("--account", help="Remove its key mcp: its sessions get the account's connectors again.")] = False,
     as_json: Json = False,
 ) -> None:
     """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
-    `skills`; one a library offers is pulled first). The next launch and every display take it. Refused (3) when another agent plays that
-    persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
+    `skills`), its MCP servers (`mcp`: attach, detach, `--account` for the account's again). An agent with no key goes strict on its first
+    `--connect`, which is refused (3) with what it keeps and loses until `--strict` confirms. A server `mcp.toml` does not define, or one
+    the key does not hold, is 1; a combination that makes no sense is 2. The next mission takes it, one under way keeps its own.
+    Refused (3) when another agent plays that persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
     debussy = wiring.debussy()
     if persona and no_persona:
         raise invalid("PERSONA", "une persona (--persona <mot>) ou aucune (--no-persona), pas les deux")
-    if not id.strip() or not (persona or no_persona or add or remove):
-        raise invalid("EDIT", "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill")
-    req = AgentEdit(install=add, uninstall=remove)
+    if not id.strip() or not (persona or no_persona or add or remove or connect or disconnect or strict or account):
+        raise invalid(
+            "EDIT",
+            "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill, --connect, --disconnect, --account",
+        )
+    req = AgentEdit(install=add, uninstall=remove, connect=connect, disconnect=disconnect, strict=strict, account=account)
     if persona or no_persona:
         req.persona = persona
-    done = debussy.assignments.edit(id, req, caller_of(debussy))
-    output(done, as_json, lambda e: edit_text(e, req.persona is not None))
+    try:
+        done = debussy.assignments.edit(id, req, caller_of(debussy))
+    except DomainError as e:
+        if e.code == "STRICT":
+            typer.echo(strict_text(id, debussy.assignments.agent(id).connectors.strict), err=True)
+        raise
+    output(done, as_json, lambda e: edit_text(e, req.persona is not None, req.connect or req.disconnect or req.account))
     for name, why in done.uncallable.items():
         typer.echo(f"{id}: {name} not callable: {skill.REASONS[why].format(name=name)}", err=True)
 
 
-def edit_text(e: AgentEdited, cast: bool) -> str:
-    """What an edit says: who plays the agent when it was cast, its skills when they changed."""
+def edit_text(e: AgentEdited, cast: bool, servers: bool = False) -> str:
+    """What an edit says: who plays the agent when it was cast, its skills when they changed, its MCP key when it was touched."""
     v = e.agent
     lines = [f"{v.id} « {v.shown} »" + (f" plays {v.persona}" if v.persona else " has no persona")] if cast else []
     if e.skills is not None:
         lines.append(f"{v.id}: " + (", ".join(e.skills) or "no skill"))
+    if servers:
+        key = "no key, the account's connectors" if v.mcp is None else f"mcp {', '.join(v.mcp) or 'none'}"
+        lines += [f"{v.id}: {key}", "takes effect at the next mission"]
     return "\n".join(lines)
+
+
+def strict_text(id: str, plan: Any) -> str:
+    """What the passage to strict of `id` keeps and loses, and how to confirm it."""
+    if plan is None:
+        return f"{id} goes strict: confirm with --strict"
+    kept = [f"{k.server} ({k.ok + k.ko} calls{', called' if k.called else ''})" for k in plan.keeps]
+    lost = [f"{x.server} ({x.ok + x.ko} calls{', to define in mcp.toml' if x.to_define else ''})" for x in plan.loses]
+    return "\n".join(
+        [
+            f"{id} has no key mcp: its sessions get the account's {plan.account} connectors. Attaching one makes it strict.",
+            "keeps: " + (", ".join(kept) or "none"),
+            f"loses: {', '.join(lost) or 'none called'}" + (f"; {plan.never_called} never called" if plan.never_called else ""),
+            "confirm with --strict",
+        ]
+    )
 
 
 @agents.command("personas")

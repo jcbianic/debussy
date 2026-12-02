@@ -794,3 +794,19 @@ def test_the_connectors_are_served_as_a_catalogue_and_a_page_without_any_value_o
     assert secret not in catalogue.text and secret not in page.text
     assert client.get("/connectors/ghost").status_code == 404
     assert client.get("/connectors/a b").status_code == 422
+
+
+def test_an_attach_over_http_writes_the_same_file_as_the_domain_and_strict_is_a_409(world, client):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n')
+    path = root / "agents" / "lead.toml"
+    path.write_text('instructions = "Tu mènes."\n')
+    raw = path.read_bytes()
+    assert client.patch("/agents/lead", json={"connect": ["github"]}).status_code == 409
+    assert path.read_bytes() == raw
+    assert client.patch("/agents/lead", json={"connect": ["github"], "strict": True}).status_code == 200
+    over_http = path.read_bytes()
+    path.write_bytes(raw)
+    world.assignments.edit("lead", AgentEdit(connect=["github"], strict=True), DIRECTOR)
+    assert path.read_bytes() == over_http

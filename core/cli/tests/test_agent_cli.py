@@ -525,3 +525,37 @@ def test_connectors_name_exits_1_for_an_unknown_server_and_2_for_a_bad_name(worl
     catalogue_instance(world)
     assert agent(world, monkeypatch, "connectors", "--name", "inconnu", noun="agent").exit_code == 1
     assert agent(world, monkeypatch, "connectors", "--name", "a b", noun="agent").exit_code == 2
+
+
+def attach_instance(world, key=""):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text(f'instructions = "Tu mènes."\n{key}')
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n\n[linear]\ncommand = "linear"\n')
+    return root / "agents" / "lead.toml"
+
+
+def test_edit_connect_prints_the_key_and_says_it_takes_effect_at_the_next_mission(world, monkeypatch):
+    path = attach_instance(world, 'mcp = ["github"]\n')
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--connect", "linear", noun="agent")
+    assert r.exit_code == 0, r.output
+    assert "lead: mcp github, linear" in r.output and "takes effect at the next mission" in r.output
+    assert 'mcp = ["github", "linear"]' in path.read_text()
+
+
+def test_edit_connect_on_an_agent_without_a_key_exits_3_with_the_plan_and_strict_writes(world, monkeypatch):
+    path = attach_instance(world)
+    raw = path.read_bytes()
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--connect", "github", noun="agent")
+    assert r.exit_code == 3
+    assert "keeps" in r.output and "github" in r.output and "--strict" in r.output
+    assert path.read_bytes() == raw
+    assert agent(world, monkeypatch, "edit", "--id", "lead", "--connect", "github", "--strict", noun="agent").exit_code == 0
+    assert 'mcp = ["github"]' in path.read_text()
+
+
+def test_edit_account_removes_the_key(world, monkeypatch):
+    path = attach_instance(world, 'mcp = ["github"]\n')
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--account", noun="agent")
+    assert r.exit_code == 0 and "mcp" not in path.read_text() and "account's connectors" in r.output
+    assert agent(world, monkeypatch, "edit", "--id", "lead", "--account", "--connect", "github", noun="agent").exit_code == 2
