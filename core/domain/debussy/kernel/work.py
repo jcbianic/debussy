@@ -5,7 +5,8 @@ The work knows a URL and a run token, and nothing else of Debussy: no variable `
 gateway) and `DEBUSSY_JOB_ID` (the job it runs under), and none of `CONTEXT` (where the instance is, its Data, the checkout Debussy runs
 from, this machine's settings for it). The code an agent builds, Debussy's own on a branch among it, finds no instance. The instance is
 reached through the launcher, `<tmp>/debussy-<uid>-<port>/debussy`, first on the work's PATH: a script of Python's standard library
-whose one constant is the gateway's URL. It sends each command to `POST /cli`, and the gateway runs the real Debussy for it.
+whose constants are the gateway's URL and, for a runner's, the fingerprint of the door's certificate (`Work.pinned`): the work of a runner
+reaches the Hub over TLS, pinned, and sends the files its command names. It sends each command to `POST /cli`, and the gateway runs the real Debussy for it.
 
     work = Work.of(settings)     # the instance's context and the gateway's URL, read once from the settings
     work.env(os.environ)         # an environment for the work: only its token and job, the launcher first on its PATH (written if it must be)
@@ -13,6 +14,7 @@ whose one constant is the gateway's URL. It sends each command to `POST /cli`, a
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -47,6 +49,7 @@ class Work:
     bin: Path
     context: Mapping[str, str]
     debussy: Path
+    fingerprint: str = ""  # the sha256 of the certificate of a Hub's door: set for the work of a runner (`pinned`), `''` for the Hub's own
 
     @classmethod
     def of(cls, settings: Settings, python: Path | None = None, tmp: Path | None = None) -> Work:
@@ -64,6 +67,15 @@ class Work:
         }
         folder = (tmp or Path(tempfile.gettempdir())) / f"debussy-{os.getuid()}-{number}"
         return cls(f"http://127.0.0.1:{number}", folder, context, (python or Path(sys.executable)).parent / LAUNCHER)
+
+    @classmethod
+    def pinned(cls, url: str, fingerprint: str, tmp: Path | None = None) -> Work:
+        """The work of a runner (ADR 0106 D12): its launcher speaks to the Hub's door at `url`, in TLS, and compares the sha256 of the
+        certificate the door shows with `fingerprint` before a byte leaves, the run's token and the files of a command included. It has
+        no context to hand on (the Hub's `/cli` has it) and no Debussy of its own to run. Its folder is the launcher's alone, named by the
+        door, so that two Hubs never share one."""
+        folder = (tmp or Path(tempfile.gettempdir())) / f"debussy-{os.getuid()}-{hashlib.sha256(url.encode()).hexdigest()[:12]}"
+        return cls(url, folder, {}, Path(LAUNCHER), fingerprint.lower())
 
     def env(self, base: Mapping[str, str]) -> dict[str, str]:
         """`base` carried by the work (`carried`), the launcher's folder first on its PATH (once), and without the `bin` of the
@@ -100,7 +112,7 @@ class Work:
         constant is the gateway's URL. It sends the command, its cwd and its environment to `POST /cli` with the run token, and gives
         back what comes: stdout and stderr apart, then the command's own code. 3: no token, or the gateway refuses it; 1: the gateway
         is not reached or the stream ends before the code, the reason on stderr."""
-        return LAUNCHER_SOURCE.replace("@URL@", json.dumps(self.url))
+        return LAUNCHER_SOURCE.replace("@URL@", json.dumps(self.url)).replace("@FINGERPRINT@", json.dumps(self.fingerprint))
 
     def _ready(self) -> None:
         """The launcher in place: written only when it is missing or says something else (every launch asks), replaced whole, so that a
@@ -125,14 +137,19 @@ LAUNCHER_SOURCE = r'''#!/usr/bin/env python3
 # The instance's `debussy` for the work Debussy launches (ADR 0075): it knows the gateway's URL and reads the run token, and sends each
 # command to the gateway, which runs it. Standard library only. Written by Debussy.
 import base64
+import hashlib
+import http.client
 import json
 import os
+import ssl
 import stat
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 URL = @URL@
+FINGERPRINT = @FINGERPRINT@  # set: the door of a Hub, in TLS, whose certificate must be this one's sha256 (a runner's work)
 
 
 def say(text):
@@ -150,17 +167,62 @@ def stdin_of():
     return None
 
 
+def files_of(argv):
+    """The words of the argv that name a regular file under the cwd, relative and climbing nowhere: path -> base64 of its content."""
+    here, found = os.path.realpath(os.getcwd()), {}
+    for word in argv:
+        if not word or os.path.isabs(word):
+            continue
+        path = os.path.realpath(os.path.join(here, word))
+        if os.path.commonpath([here, path]) == here and os.path.isfile(path):
+            with open(path, "rb") as f:
+                found[word] = base64.b64encode(f.read()).decode()
+    return found
+
+
+class Refused(Exception):
+    pass
+
+
+def pinned(request_url, body, headers):
+    """The response of a POST to a door in TLS whose certificate is the pinned one: compared before the first byte of the request."""
+    parts = urllib.parse.urlsplit(request_url)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # the pin below is the check, as a self-signed door has no other
+    conn = http.client.HTTPSConnection(parts.hostname, parts.port, context=context, timeout=30)
+    conn.connect()  # the handshake only: no request has left
+    shown = conn.sock.getpeercert(binary_form=True)
+    if not shown or hashlib.sha256(shown).hexdigest() != FINGERPRINT:
+        conn.close()
+        raise Refused("the fingerprint of the Hub's door is not the one pinned at join: the Hub changed or is not the one joined; nothing was sent")
+    conn.timeout = None  # a command may run long
+    conn.sock.settimeout(None)
+    conn.request("POST", parts.path, body=body, headers=headers)
+    return conn.getresponse()
+
+
 def main():
     token = os.environ.get("DEBUSSY_TOKEN", "")
     if not token:
         say("no run token (DEBUSSY_TOKEN): this command works inside a run only")
         return 3
-    body = json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ), "stdin": stdin_of()}).encode()
-    request = urllib.request.Request(
-        URL + "/cli", data=body, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"}
-    )
+    sent = {"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ), "stdin": stdin_of()}
+    if FINGERPRINT:
+        sent["files"] = files_of(sys.argv[1:])
+    body = json.dumps(sent).encode()
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     try:
-        response = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request)  # never a proxy: the token stays on 127.0.0.1
+        if FINGERPRINT:
+            response = pinned(URL + "/cli", body, headers)
+            if response.status != 200:
+                e = urllib.error.HTTPError(URL, response.status, "", response.headers, response)
+                raise e
+        else:
+            request = urllib.request.Request(URL + "/cli", data=body, headers=headers)
+            response = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request)  # never a proxy: the token stays on 127.0.0.1
+    except Refused as e:
+        say(str(e))
+        return 1
     except urllib.error.HTTPError as e:
         if e.code == 401:
             say("the gateway refuses this token: the run it belongs to is over")
