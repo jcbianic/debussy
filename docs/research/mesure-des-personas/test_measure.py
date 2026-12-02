@@ -785,3 +785,53 @@ def test_the_retries_of_the_report_count_the_lost_attempts_replayed_by_hand(tmp_
     (tmp_path / "lost" / "rev-1-A-1.attempts-1-2").mkdir(parents=True)  # a cell lost twice, then replayed once by hand
     text = measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
     assert "Relances : 2" in text and "1 dossier" in text
+
+
+# ---------------------------------------------------------------- the cleanup of what the measure wrote into the instance
+
+
+def _instance_with_traces(tmp_path):
+    claude, vibe = tmp_path / "claude", tmp_path / "vibe"
+    work = tmp_path / "work"
+    project = claude / "projects" / "-Users-x--local-state-debussy-measure-299-runs-dev-1-A-1-toy-repo"
+    project.mkdir(parents=True)
+    mine = project / "s1.jsonl"
+    mine.write_text("transcript de la mesure")
+    other = claude / "projects" / "-Users-x-vrai-projet"
+    other.mkdir(parents=True)
+    (other / "s2.jsonl").write_text("une vraie session")
+    (vibe / "agents").mkdir(parents=True)
+    ours = vibe / "agents" / "debussy-f411hp-aaaaaaaa.toml"
+    ours.write_text("instructions = 'jouet'\n")
+    production = vibe / "agents" / "debussy-f411hp-bbbbbbbb.toml"
+    production.write_text("instructions = 'production'\n")
+    work.mkdir()
+    (work / "manifest.json").write_text(json.dumps({"dev-1-A-1": [str(mine)], "x": [str(other / "s2.jsonl")]}))
+    record = measure.Record(
+        cell="rev-1-A-1", persona="p", harness="vibe", argv=["--agent", "debussy-f411hp-aaaaaaaa"], profile=ours.read_text()
+    )
+    measure.write_record(work / "runs" / "rev-1-A-1", record)
+    return work, claude, vibe, mine, other / "s2.jsonl", ours, production
+
+
+def test_the_cleanup_removes_what_the_measure_wrote_and_nothing_else(tmp_path):
+    work, claude, vibe, mine, real_session, ours, production = _instance_with_traces(tmp_path)
+    removed = measure.cleanup(work, claude, vibe)
+    assert sorted(removed) == sorted([mine, ours])
+    assert not mine.exists() and not ours.exists() and not mine.parent.exists()  # the emptied project folder goes too
+    assert (
+        production.exists() and real_session.exists()
+    )  # a profile that is not the measure's, and a path outside the measure's folders, stay
+    assert measure.cleanup(work, claude, vibe) == []  # idempotent
+
+
+def test_the_cleanup_keeps_a_profile_whose_content_is_not_the_one_the_measure_used(tmp_path):
+    work, claude, vibe, _, _, ours, _ = _instance_with_traces(tmp_path)
+    ours.write_text("instructions = 'quelqu un l a réécrit'\n")
+    assert ours not in measure.cleanup(work, claude, vibe) and ours.exists()
+
+
+def test_a_dry_cleanup_lists_and_deletes_nothing(tmp_path):
+    work, claude, vibe, mine, _, ours, _ = _instance_with_traces(tmp_path)
+    assert sorted(measure.cleanup(work, claude, vibe, dry_run=True)) == sorted([mine, ours])
+    assert mine.exists() and ours.exists()

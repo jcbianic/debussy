@@ -825,6 +825,31 @@ def render(roles: dict, meta: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def cleanup(workdir: Path, claude_dir: Path, vibe_dir: Path, *, dry_run: bool = False) -> list[Path]:
+    """Removes what the measure wrote into the instance, and nothing else (D3): the transcripts the manifest lists, when they are `.jsonl` files
+    under `<claude_dir>/projects/` in a folder of the measure's work (its name holds `measure-299`), and the Vibe profiles the runs used, when
+    the file on disk is exactly the profile a record kept (a name is the digest of its content: a profile of the production cannot match).
+    A folder it empties is removed. Returns what it removed (or would, with `dry_run`)."""
+    workdir = Path(workdir)
+    found: list[Path] = []
+    manifest = workdir / "manifest.json"
+    projects = (Path(claude_dir) / "projects").resolve()
+    for path in sorted({Path(x) for v in (json.loads(manifest.read_text()) if manifest.is_file() else {}).values() for x in v}):
+        if path.suffix == ".jsonl" and "measure-299" in path.parent.name and path.parent.parent.resolve() == projects and path.is_file():
+            found.append(path)
+    for record in load_records(workdir).values():
+        if record.harness == "vibe" and "--agent" in record.argv and record.profile:
+            profile = Path(vibe_dir) / "agents" / f"{record.argv[record.argv.index('--agent') + 1]}.toml"
+            if profile.is_file() and profile.read_text() == record.profile and profile not in found:
+                found.append(profile)
+    if not dry_run:
+        for path in found:
+            path.unlink()
+            if path.suffix == ".jsonl" and not any(path.parent.iterdir()):
+                path.parent.rmdir()
+    return found
+
+
 def load_records(workdir: Path) -> dict[str, Record]:
     """Every finished cell of the work folder, by id."""
     return {f.parent.name: Record(**json.loads(f.read_text())) for f in sorted((Path(workdir) / "runs").glob("*/record.json"))}
@@ -1095,15 +1120,20 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
-    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all"])
+    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all", "cleanup"])
     ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
     ap.add_argument("--instance", type=Path, default=Where.instance)
     ap.add_argument("--runtime", type=Path, default=Where.runtime)
+    ap.add_argument("--dry-run", action="store_true", help="cleanup: say what would be removed")
     ap.add_argument("--only", help="one cell, e.g. dev-1-A-1; `smoke` for the three of the smoke")
     a = ap.parse_args(argv)
     where = Where(a.workdir, a.instance, a.runtime)
     if a.command == "freeze":
         freeze(where.ledger, where.instance, where.workdir / "kits")
+        return 0
+    if a.command == "cleanup":
+        for path in cleanup(where.workdir, where.claude_dir, where.vibe_dir, dry_run=a.dry_run):
+            print(("would remove " if a.dry_run else "removed ") + str(path))
         return 0
     if a.command == "all":
         frozen = {r: json.loads((where.workdir / "kits" / f"{spec['agent']}.json").read_text())["persona"] for r, spec in ROLES.items()}
