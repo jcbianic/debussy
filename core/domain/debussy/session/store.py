@@ -327,6 +327,21 @@ SCHEMA_V25 = """
     ALTER TABLE session_ceilings_v2 RENAME TO session_ceilings;
 """
 
+# 119. what each run called of each MCP server's tools, kept with its end (ADR 0098, D11): a row per tool, and `runs.tools`, 1 when the run kept
+# this detail (NULL: it ended before, and is counted at the server's level alone). The first run at 1 says where the detail starts. No catch-up.
+SCHEMA_V26 = """
+    CREATE TABLE run_tools (
+        run_id TEXT NOT NULL REFERENCES runs(id),
+        server TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        ok INTEGER NOT NULL,
+        ko INTEGER NOT NULL,
+        PRIMARY KEY (run_id, server, tool)
+    );
+    CREATE INDEX run_tools_server ON run_tools(server);
+    ALTER TABLE runs ADD COLUMN tools INTEGER;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -801,12 +816,53 @@ class SessionStore:
         )
         return [(r["name"], r["calls"], r["last"]) for r in rows]
 
-    def keep_run_servers(self, run: str, seen: Iterable[tuple[str, str, int, int, bool | None]]) -> None:
-        """What a run that has ended said of each server: `(server, status, ok, ko, given)`; written once, with its end."""
+    def keep_run_servers(
+        self, run: str, seen: Iterable[tuple[str, str, int, int, bool | None]], tools: Iterable[tuple[str, str, int, int]] = ()
+    ) -> None:
+        """What a run that has ended said of each server, `(server, status, ok, ko, given)`, and of each tool, `(server, tool, ok, ko)`;
+        written once, with its end, and the run says it kept the detail (`runs.tools`, V26)."""
         self._db.executemany(
             "INSERT OR REPLACE INTO run_servers(run_id, server, status, ok, ko, given) VALUES (?, ?, ?, ?, ?, ?)",
             [(run, sv, st, ok, ko, None if g is None else int(g)) for sv, st, ok, ko, g in seen],
         )
+        self._db.executemany(
+            "INSERT OR REPLACE INTO run_tools(run_id, server, tool, ok, ko) VALUES (?, ?, ?, ?, ?)", [(run, *t) for t in tools]
+        )
+        self._db.execute("UPDATE runs SET tools = 1 WHERE id = ?", (run,))
+
+    def server_days(self, server: str, first: str) -> list[tuple[str, int, int]]:
+        """The calls of `server`, `(day, ok, ko)`, of the ended runs that started on or after the day `first`: the days that had one."""
+        rows = self._db.execute(
+            "SELECT substr(r.started_at, 1, 10) AS day, SUM(x.ok) AS ok, SUM(x.ko) AS ko FROM run_servers x JOIN runs r ON r.id = x.run_id"
+            " WHERE x.server = ? AND substr(r.started_at, 1, 10) >= ? GROUP BY day ORDER BY day",
+            (server, first),
+        )
+        return [(r["day"], r["ok"], r["ko"]) for r in rows]
+
+    def server_tools(self, server: str, first: str) -> list[tuple[str, str, int, int, str]]:
+        """What the runs that kept the detail called of `server`, `(tool, role, ok, ko, last)` by tool and role, `last` the start of the
+        last run, among the runs that started on or after the day `first`."""
+        rows = self._db.execute(
+            "SELECT t.tool, s.role, SUM(t.ok) AS ok, SUM(t.ko) AS ko, MAX(r.started_at) AS last FROM run_tools t"
+            " JOIN runs r ON r.id = t.run_id JOIN sessions s ON s.id = r.session_id"
+            " WHERE t.server = ? AND substr(r.started_at, 1, 10) >= ? GROUP BY t.tool, s.role ORDER BY t.tool, s.role",
+            (server, first),
+        )
+        return [(r["tool"], r["role"], r["ok"], r["ko"], r["last"]) for r in rows]
+
+    def server_before(self, server: str, first: str) -> tuple[int, int]:
+        """The calls of `server` in the runs that kept no detail (`runs.tools` NULL), `(ok, ko)`, from the day `first`."""
+        row = self._db.execute(
+            "SELECT COALESCE(SUM(x.ok), 0), COALESCE(SUM(x.ko), 0) FROM run_servers x JOIN runs r ON r.id = x.run_id"
+            " WHERE x.server = ? AND r.tools IS NULL AND substr(r.started_at, 1, 10) >= ?",
+            (server, first),
+        ).fetchone()
+        return (row[0], row[1])
+
+    def tools_since(self) -> str:
+        """The end of the first run that kept the detail of its tools: where it starts ("" when none did)."""
+        row = self._db.execute("SELECT MIN(ended_at) FROM runs WHERE tools = 1").fetchone()
+        return row[0] or ""
 
     def servers_seen(self, role: str, since: str) -> list[sqlite3.Row]:
         """What the runs of `role` (all when empty) that ended after `since` said of each server, by server and `given`: the calls added
