@@ -337,6 +337,7 @@ def test_a_promise_on_the_console_reads_unmeasured_console(framed, tmp_path):  #
 
 
 def test_a_promise_written_in_the_measure_s_words_is_kept(framed, tmp_path):  # 311:C12
+    assert WORDS.edges and WORDS.names and WORDS.bricks
     (a, b), (c, d), (e, name) = WORDS.edges.added[0], WORDS.edges.removed[0], WORDS.names.added[0]
     promising(framed, tmp_path, bricks=list(WORDS.bricks), edges=[f"+{a}→{b}", f"-{c}→{d}"], interfaces=[f"+{e}:{name}"])
     measured(framed, ms.read_structure(ms.structure_data(WORDS)))
@@ -354,6 +355,7 @@ def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(tmp_path):  # 311
     promising(first, tmp_path, bricks=["card"])
     measured(first, WORDS)
     kept = first.cards.get("1").contract
+    assert kept is not None
     first.close()
     second = World(folder=folder, ledger_at=at)
     try:
