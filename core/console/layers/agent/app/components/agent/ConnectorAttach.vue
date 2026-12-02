@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// « Attacher » (ADR 0098, card 307): a button that opens the servers `mcp.toml` defines and the agent's key does not name, each with the variables it lacks
+// « Attacher » (ADR 0098): a button that opens the servers `mcp.toml` defines and the agent's key does not name, each with the variables it lacks
 // (by name), to tick; the button of the sheet attaches the ticked ones. A server no file defines is not offered. Presenter: it emits `attach`.
 import type { ConnectorEntry } from "../../utils/agentConnectors.ts";
 
