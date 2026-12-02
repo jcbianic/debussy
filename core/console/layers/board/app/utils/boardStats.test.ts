@@ -8,7 +8,7 @@ const EN_TONGUE = tongueOf("en");
 
 type Type = BoardStats["by_type"][number];
 type Figure = Type["cost"];
-const figure = (f: Partial<Figure> = {}): Figure => ({ median: null, low: null, high: null, n: 0, kind: "", points: [], ...f });
+const figure = (f: Partial<Figure> = {}): Figure => ({ median: null, low: null, high: null, n: 0, kind: "", short: false, need: 8, count: f.points?.length ?? 0, points: [], ...f });
 const type = (t: Partial<Type> = {}): Type => ({ type: "m", label: "Moyenne", cards: 0, cost: figure(), lead: figure(), ...t });
 const cost = (t: Type) => boardTypeCells([t], FR_TONGUE)[0]!.cells[0]!;
 
@@ -23,7 +23,7 @@ test("a type has a cost cell then a lead cell, the median worded, the types in t
 test("the range is worded four ways, in French and in English", () => {
   const usual = figure({ kind: "usual", low: 1, high: 3, n: 9, median: 2, points: [{ card: 1, value: 2, side: "", out: false }] });
   const target = figure({ kind: "target", high: 2, median: 1.8, points: [{ card: 1, value: 1.8, side: "below", out: false }] });
-  const short = figure({ kind: "usual", n: 5, median: 2, points: [{ card: 1, value: 2, side: "", out: false }] });
+  const short = figure({ kind: "usual", short: true, n: 5, median: 2, points: [{ card: 1, value: 2, side: "", out: false }] });
   const none = figure({ median: 2, points: [{ card: 1, value: 2, side: "", out: false }] });
   const words = (tongue: typeof FR_TONGUE) => [usual, target, short, none].map((f) => boardTypeCells([type({ cost: f })], tongue)[0]!.cells[0]!.range);
   assert.deepEqual(words(FR_TONGUE), ["plage habituelle $1.00 – $3.00", "cible ≤ $2.00", "histoire insuffisante (5/8)", "non suivie"]);
@@ -63,12 +63,27 @@ test("a range gives a band, a target a band from the start of the scale", () => 
 });
 
 test("a short history has no band", () => {
-  assert.equal(cost(type({ cost: figure({ kind: "usual", n: 3, median: 1, points: [{ card: 1, value: 1, side: "", out: false }] }) })).band, null);
+  assert.equal(cost(type({ cost: figure({ kind: "usual", short: true, n: 3, median: 1, points: [{ card: 1, value: 1, side: "", out: false }] }) })).band, null);
 });
 
-test("the latest card of the type, the last point, is the current one; a far value is pinned", () => {
-  const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below", out: false }, { card: 9, value: 900, side: "above", out: true }] }) }));
-  assert.deepEqual(c.points.map((p) => [p.card, p.recent, p.pinned]), [[3, false, false], [9, true, true]]);
+test("the current card is the one the brick says is the latest, not the last of the list; a far value is held at the scale's edge", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below", out: false, latest: true }, { card: 9, value: 900, side: "above", out: true, latest: false }] }) }));
+  assert.deepEqual(c.points.map((p) => [p.card, p.recent, p.pct]), [[3, true, c.points[0]!.pct], [9, false, 100]]);
+});
+
+test("the values a range asks come from the brick, not from the board's words, and a short history with no count is not told 0", () => {
+  const f = figure({ kind: "usual", short: true, need: 10, n: 4, median: 1, points: [{ card: 1, value: 1, side: "", out: false, latest: true }] });
+  assert.equal(cost(type({ cost: f })).range, "histoire insuffisante (4/10)");
+});
+
+test("a target with no bound the brick gave is not worded with an amount it does not have", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: null, median: 1, points: [{ card: 1, value: 1, side: "below", out: false, latest: true }] }) }));
+  assert.equal(c.range, "non suivie");
+});
+
+test("the cell counts and sentence read the brick's count of points", () => {
+  const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, count: 7, points: [{ card: 3, value: 1, side: "below", out: false, latest: true }] }) }));
+  assert.match(c.sentence, /7 cartes/);
 });
 
 test("a point under the usual range that the brick says is out is a diamond, read « below »", () => {

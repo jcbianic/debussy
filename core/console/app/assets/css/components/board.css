@@ -86,7 +86,7 @@
 .board-agents li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 /* « Par type » of a board's stats (ADR 0078): a block per type, a cost cell and a lead cell stacked (it fits the rail at 320 px). A cell: the median, the range in words,
    then a track: the band (`--sk-band`), the median's tick and a point per card; a point the brick marks is a diamond in `--sk-warn` (never colour alone: its shape, and
-   its words to a screen reader), the latest card is ringed, a pinned one sits at the edge. */
+   its words to a screen reader), the latest card is ringed; a value past the scale is held at its edge. */
 .board-types { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .board-types > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .type-spread { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -103,7 +103,6 @@
 .type-spread__track a:is(:hover, :focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 .type-spread__track a[data-flag] { border-radius: 0; background: var(--sk-warn); transform: rotate(45deg) scale(.85); }
 .type-spread__track a[data-recent] { box-shadow: 0 0 0 2px var(--sk-ground), 0 0 0 3px var(--sk-ink); }
-.type-spread__track a[data-pinned] { opacity: .6; }
 .board-recipes { display: flex; flex-direction: column; gap: 12px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 13px; }
 .board-recipes li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .board-recipes__run { display: block; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }

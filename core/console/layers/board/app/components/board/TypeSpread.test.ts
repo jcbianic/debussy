@@ -5,8 +5,8 @@ import { boardTypeCells } from "../../utils/boardStats.ts";
 import { tongueOf } from "../../../../../test/i18n.ts";
 import TypeSpread from "./TypeSpread.vue";
 
-const figure = { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, points: [{ card: 3, value: 1.2, side: "below" as const, out: false }, { card: 9, value: 2.6, side: "above" as const, out: true }] };
-const cells = (cost = figure) => boardTypeCells([{ type: "m", label: "Moyenne", cards: 2, cost, lead: { median: null, low: null, high: null, n: 0, kind: "", points: [] } }], tongueOf("fr"))[0]!.cells;
+const figure = { median: 1.8, low: null, high: 2, n: 0, kind: "target" as const, short: false, need: 8, count: 2, points: [{ card: 3, value: 1.2, side: "below" as const, out: false, latest: false }, { card: 9, value: 2.6, side: "above" as const, out: true, latest: true }] };
+const cells = (cost = figure) => boardTypeCells([{ type: "m", label: "Moyenne", cards: 2, cost, lead: { median: null, low: null, high: null, n: 0, kind: "", short: false, need: 8, count: 0, points: [] } }], tongueOf("fr"))[0]!.cells;
 
 test("a cell says its median and its range, and itself in a sentence for a screen reader", async () => {
   const { find } = await mount(TypeSpread, { cell: cells()[0] });
@@ -43,7 +43,7 @@ test("a type with no finished card keeps a message, never an empty chart", async
   assert.equal(find("[data-test=type-median]")!.textContent, "—");
 });
 
-const usual = { median: 1.5, low: 1, high: 2, n: 9, kind: "usual" as const, points: [{ card: 3, value: 1.2, side: "" as const }, { card: 9, value: 9, side: "above" as const, out: true }] };
+const usual = { median: 1.5, low: 1, high: 2, n: 9, kind: "usual" as const, short: false, need: 8, count: 2, points: [{ card: 3, value: 1.2, side: "" as const, out: false, latest: false }, { card: 9, value: 9, side: "above" as const, out: true, latest: true }] };
 
 test("a learned range is told as the usual range, with its band, and the point beyond it keeps its side", async () => {
   const { find, findAll } = await mount(TypeSpread, { cell: cells(usual)[0] });
@@ -53,7 +53,7 @@ test("a learned range is told as the usual range, with its band, and the point b
 });
 
 test("a range not learned yet says how much history it has, and draws no band", async () => {
-  const short = { ...usual, low: null, high: null, n: 5, points: [{ card: 3, value: 1.2, side: "" as const }] };
+  const short = { ...usual, low: null, high: null, n: 5, short: true, count: 1, points: [{ card: 3, value: 1.2, side: "" as const, out: false, latest: true }] };
   const { find } = await mount(TypeSpread, { cell: cells(short)[0] });
   assert.equal(find("[data-test=type-range]")!.textContent, "histoire insuffisante (5/8)");
   assert.equal(find("[data-test=type-band]"), null);

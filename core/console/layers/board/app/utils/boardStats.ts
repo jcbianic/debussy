@@ -23,8 +23,8 @@ export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
 
 /** A board's types as its stats draw them (ADR 0078): per type, a cell for the cost and one for the lead. The brick says everything (the median, the range
  * and its kind, each point's side, the cards): nothing is compared or computed here but a position in % (`rangeScale`), and words. A point is flagged (a
- * diamond) when the brick says it is `out`, on either side of the range; the median shown is the brick's. The latest card of the type, its last point, is
- * the current one. A cell with no card has `empty`: the page says so, it draws no chart. `range` is « plage habituelle a – b », « cible ≤ x », « histoire
+ * diamond) when the brick says it is `out`, on either side of the range; the median shown is the brick's. The current card is the point the brick
+ * says is the `latest` of the type; the points are counted by the brick (`count`). A cell with no card has `empty`: the page says so, it draws no chart. `range` is « plage habituelle a – b », « cible ≤ x », « histoire
  * insuffisante (n/8) » or « non suivie » (a figure the board does not follow: its median and its points, no band). */
 export function boardTypeCells(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
   const { t } = tongue;
@@ -32,30 +32,31 @@ export function boardTypeCells(types: readonly BoardStats["by_type"][number][], 
     const f = r[measure];
     const say = (n: number) => (measure === "cost" ? usd(n) : lasting(n, tongue));
     const named = measure === "cost" ? t("board.stats.typeCost") : t("board.stats.typeLead");
-    const bounded = f.low !== null || f.high !== null;
-    const range = f.kind === "target" ? t("board.stats.rangeTarget", { high: say(f.high!) })
-      : f.kind === "usual" && bounded ? t("board.stats.rangeUsual", { low: say(f.low ?? f.high!), high: say(f.high ?? f.low!) })
-      : f.kind === "usual" ? t("board.stats.rangeShort", { n: f.n })
+    // the brick says the kind of the range and whether the history is `short`; a bound it does not give is never worded as an amount
+    const low = f.low ?? f.high;
+    const high = f.high ?? f.low;
+    const range = f.kind === "target" && f.high !== null ? t("board.stats.rangeTarget", { high: say(f.high) })
+      : f.kind === "usual" && f.short ? t("board.stats.rangeShort", { n: f.n, need: f.need })
+      : f.kind === "usual" && low !== null && high !== null ? t("board.stats.rangeUsual", { low: say(low), high: say(high) })
       : t("board.stats.rangeNone");
     const scale = rangeScale(f.kind === "" ? { low: null, high: null } : { low: f.low, high: f.high }, f.points.map((p) => p.value));
-    const band = f.kind === "" || !bounded ? null : scale.band;
+    const band = f.kind === "" || f.short ? null : scale.band;
     const at = f.median === null ? null : scale.place(f.median);
-    const last = f.points.length - 1;
-    const points = f.points.map((p, i) => {
+    const points = f.points.map((p) => {
       const value = say(p.value);
       const where = scale.place(p.value);
       const flag = p.out;
       return {
-        card: p.card, pct: where.pct, pinned: where.pinned, flag, recent: i === last,
+        card: p.card, pct: where.pct, flag, recent: p.latest,
         title: t("board.stats.pointTitle", { card: p.card, value }),
         reading: !flag ? t("board.stats.pointReading", { card: p.card, value }) : p.side === "below" ? t("board.stats.pointBelow", { card: p.card, value }) : t("board.stats.pointAbove", { card: p.card, value }),
       };
     });
     const median = f.median === null ? null : say(f.median);
     return {
-      measure, name: named, median, range, band, empty: f.points.length === 0, points,
+      measure, name: named, median, range, band, empty: f.count === 0, points,
       median_pct: at ? at.pct : null,
-      sentence: t("board.stats.sentence", { measure: named, type: r.label, median: median ?? "—", range, n: f.points.length }),
+      sentence: t("board.stats.sentence", { measure: named, type: r.label, median: median ?? "—", range, n: f.count }),
     };
   };
   return types.map((r) => ({ type: r.type, label: r.label, cells: [cell(r, "cost"), cell(r, "lead")] }));

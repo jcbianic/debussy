@@ -288,7 +288,7 @@
       "noTarget": "no target",
       "rangeUsual": "usual range {low} – {high}",
       "rangeTarget": "target ≤ {high}",
-      "rangeShort": "not enough history ({n}/8)",
+      "rangeShort": "not enough history ({n}/{need})",
       "rangeNone": "not followed",
       "pointTitle": "Card {card} · {value}",
       "pointReading": "card {card}, {value}",

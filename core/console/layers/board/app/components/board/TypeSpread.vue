@@ -19,7 +19,7 @@ const { t } = useI18n();
       <span v-if="cell.median_pct !== null" class="type-spread__median" :style="{ left: `${cell.median_pct}%` }" aria-hidden="true" data-test="type-tick" />
       <ul class="type-spread__points" :aria-label="t('board.stats.pointsList')" data-test="type-points">
         <li v-for="p in cell.points" :key="p.card" :style="{ left: `${p.pct}%` }">
-          <NuxtLink :to="cardPath({ id: p.card })" :title="p.title" :data-flag="p.flag ? '' : undefined" :data-recent="p.recent ? '' : undefined" :data-pinned="p.pinned ? '' : undefined"><span class="sr-only">{{ p.reading }}</span></NuxtLink>
+          <NuxtLink :to="cardPath({ id: p.card })" :title="p.title" :data-flag="p.flag ? '' : undefined" :data-recent="p.recent ? '' : undefined"><span class="sr-only">{{ p.reading }}</span></NuxtLink>
         </li>
       </ul>
     </div>
