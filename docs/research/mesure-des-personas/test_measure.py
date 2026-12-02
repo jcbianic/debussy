@@ -806,7 +806,7 @@ def _instance_with_traces(tmp_path):
     production = vibe / "agents" / "debussy-f411hp-bbbbbbbb.toml"
     production.write_text("instructions = 'production'\n")
     work.mkdir()
-    (work / "manifest.json").write_text(json.dumps({"dev-1-A-1": [str(mine)], "x": [str(other / "s2.jsonl")]}))
+    (work / "manifest.json").write_text(json.dumps({"x": [str(other / "s2.jsonl")]}))  # lists none of ours, and one that is not
     record = measure.Record(
         cell="rev-1-A-1", persona="p", harness="vibe", argv=["--agent", "debussy-f411hp-aaaaaaaa"], profile=ours.read_text()
     )
@@ -835,3 +835,23 @@ def test_a_dry_cleanup_lists_and_deletes_nothing(tmp_path):
     work, claude, vibe, mine, _, ours, _ = _instance_with_traces(tmp_path)
     assert sorted(measure.cleanup(work, claude, vibe, dry_run=True)) == sorted([mine, ours])
     assert mine.exists() and ours.exists()
+
+
+def test_the_archive_holds_the_kits_the_raw_outputs_with_their_persona_and_the_transcripts_but_not_the_toys(tmp_path):
+    import tarfile
+
+    work, claude, _vibe, mine, *_ = _instance_with_traces(tmp_path)
+    (work / "kits").mkdir()
+    (work / "kits" / "xm7fc1.json").write_text("{}")
+    (work / "runs" / "rev-1-A-1" / "toy" / "repo").mkdir(parents=True)
+    (work / "runs" / "rev-1-A-1" / "toy" / "repo" / "pagination.py").write_text("jouet")
+    (work / "runs" / "rev-1-A-1" / "logs").mkdir()
+    (work / "runs" / "rev-1-A-1" / "logs" / "rev-1-A-1.jsonl").write_text("flux brut")
+    out = measure.archive(work, claude, tmp_path / "mesure.tar.gz")
+    with tarfile.open(out) as tar:
+        names = tar.getnames()
+    assert {"kits/xm7fc1.json", "runs/rev-1-A-1/record.json", "runs/rev-1-A-1/persona.txt", "runs/rev-1-A-1/logs/rev-1-A-1.jsonl"} <= set(
+        names
+    )
+    assert f"transcripts/{mine.parent.name}/s1.jsonl" in names
+    assert not [n for n in names if "/toy/" in n or n.endswith("s2.jsonl")]

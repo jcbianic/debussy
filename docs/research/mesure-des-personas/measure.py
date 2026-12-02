@@ -826,17 +826,17 @@ def render(roles: dict, meta: dict) -> str:
 
 
 def cleanup(workdir: Path, claude_dir: Path, vibe_dir: Path, *, dry_run: bool = False) -> list[Path]:
-    """Removes what the measure wrote into the instance, and nothing else (D3): the transcripts the manifest lists, when they are `.jsonl` files
-    under `<claude_dir>/projects/` in a folder of the measure's work (its name holds `measure-299`), and the Vibe profiles the runs used, when
+    """Removes what the measure wrote into the instance, and nothing else (D3): the transcripts of its runs, the `.jsonl` files of the folders of
+    `<claude_dir>/projects/` that Claude Code named after the measure's work folder (the name holds `measure-299`; `manifest.json` lists them
+    too, for the audit, but a cell that overwrote another's line must not leave one behind), and the Vibe profiles the runs used, when
     the file on disk is exactly the profile a record kept (a name is the digest of its content: a profile of the production cannot match).
     A folder it empties is removed. Returns what it removed (or would, with `dry_run`)."""
     workdir = Path(workdir)
     found: list[Path] = []
-    manifest = workdir / "manifest.json"
-    projects = (Path(claude_dir) / "projects").resolve()
-    for path in sorted({Path(x) for v in (json.loads(manifest.read_text()) if manifest.is_file() else {}).values() for x in v}):
-        if path.suffix == ".jsonl" and "measure-299" in path.parent.name and path.parent.parent.resolve() == projects and path.is_file():
-            found.append(path)
+    projects = Path(claude_dir) / "projects"
+    found += sorted(
+        projects.glob("*measure-299*/*.jsonl")
+    )  # Claude Code names a project folder after the cwd: the measure's alone hold this
     for record in load_records(workdir).values():
         if record.harness == "vibe" and "--agent" in record.argv and record.profile:
             profile = Path(vibe_dir) / "agents" / f"{record.argv[record.argv.index('--agent') + 1]}.toml"
@@ -848,6 +848,26 @@ def cleanup(workdir: Path, claude_dir: Path, vibe_dir: Path, *, dry_run: bool = 
             if path.suffix == ".jsonl" and not any(path.parent.iterdir()):
                 path.parent.rmdir()
     return found
+
+
+def archive(workdir: Path, claude_dir: Path, out: Path) -> Path:
+    """The proof, in one `.tar.gz`: the kits, every cell's folder (record, persona, markers, raw stream) without its toy repository, the
+    judgments and the report, what was lost, and the Claude transcripts of the measure (which `cleanup` then removes from the instance)."""
+    import tarfile
+
+    workdir = Path(workdir)
+    skip = ("toy", "plugins", "mcp")
+    with tarfile.open(out, "w:gz") as tar:
+        for entry in sorted(workdir.iterdir()):
+            if entry.name in ("judge", "runs", "lost", "smoke-t1"):
+                for f in sorted(x for x in entry.rglob("*") if x.is_file() and not set(x.relative_to(workdir).parts) & set(skip)):
+                    if entry.name != "judge" or f.suffix in (".json", ".jsonl"):
+                        tar.add(f, arcname=f.relative_to(workdir).as_posix())
+            else:
+                tar.add(entry, arcname=entry.name)
+        for f in sorted((Path(claude_dir) / "projects").glob("*measure-299*/*.jsonl")):
+            tar.add(f, arcname=f"transcripts/{f.parent.name}/{f.name}")
+    return Path(out)
 
 
 def load_records(workdir: Path) -> dict[str, Record]:
@@ -1120,16 +1140,20 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
-    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all", "cleanup"])
+    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all", "archive", "cleanup"])
     ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
     ap.add_argument("--instance", type=Path, default=Where.instance)
     ap.add_argument("--runtime", type=Path, default=Where.runtime)
+    ap.add_argument("--out", type=Path, default=Path("mesure-299.tar.gz"), help="archive: the file to write")
     ap.add_argument("--dry-run", action="store_true", help="cleanup: say what would be removed")
     ap.add_argument("--only", help="one cell, e.g. dev-1-A-1; `smoke` for the three of the smoke")
     a = ap.parse_args(argv)
     where = Where(a.workdir, a.instance, a.runtime)
     if a.command == "freeze":
         freeze(where.ledger, where.instance, where.workdir / "kits")
+        return 0
+    if a.command == "archive":
+        print(archive(where.workdir, where.claude_dir, a.out))
         return 0
     if a.command == "cleanup":
         for path in cleanup(where.workdir, where.claude_dir, where.vibe_dir, dry_run=a.dry_run):
