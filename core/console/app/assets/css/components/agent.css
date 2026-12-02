@@ -488,6 +488,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .days__ok { height: calc(var(--sk-ok) * 100%); background: var(--sk-accent); border-radius: 0 0 3px 3px; }
 .days__ko { height: calc(var(--sk-ko) * 100%); background: var(--sk-bad); border-radius: 3px 3px 0 0; }
 .days__bar[data-since]::before { content: ""; position: absolute; inset: -4px auto -4px -1px; border-left: 1px dashed var(--sk-ink3); }
+.days__axis { display: flex; justify-content: space-between; gap: 8px; color: var(--sk-ink3); font-size: 11px; }
 .days__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--sk-ink2); font-size: 11.5px; }
 .days__key { display: inline-flex; align-items: center; gap: 4px; }
 .days__key[data-kind="ok"] { color: var(--sk-accent); }

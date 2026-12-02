@@ -38,3 +38,8 @@ test("the line and the days are read in the zone the brick cut them in (UTC), no
   const { findAll } = await mount(Days, { days, since: "2026-11-17T23:30:00Z", now });   // the tests run in Paris, where it is already the 18th
   assert.deepEqual(findAll("[data-test=day]").flatMap((b, i) => (b.hasAttribute("data-since") ? [i] : [])), [16]);
 });
+
+test("the axis names the first, the middle and the last day", async () => {
+  const { findAll } = await mount(Days, { days, since: "", now });
+  assert.deepEqual(findAll("[data-test=days-axis] span").map((s) => s.textContent), ["dimanche 1 novembre", "dimanche 15 novembre", "Aujourd'hui"]);
+});

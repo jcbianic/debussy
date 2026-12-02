@@ -327,7 +327,7 @@ SCHEMA_V25 = """
     ALTER TABLE session_ceilings_v2 RENAME TO session_ceilings;
 """
 
-# 119. what each run called of each MCP server's tools, kept with its end (ADR 0098, D11): a row per tool, and `runs.tools`, 1 when the run kept
+# 120. what each run called of each MCP server's tools, kept with its end (ADR 0098, D11): a row per tool, and `runs.tools`, 1 when the run kept
 # this detail (NULL: it ended before, and is counted at the server's level alone). The first run at 1 says where the detail starts. No catch-up.
 SCHEMA_V26 = """
     CREATE TABLE run_tools (

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A server's calls by day: one stacked bar a day, the successes under the failures, each as tall as its share of the busiest day, a tooltip a day, a
-// dashed line at the day the per-tool detail starts (`since`, empty: none yet) and a legend with icons. Presenter; used by the server's page alone.
+// dashed line at the day the per-tool detail starts (`since`, empty: none yet) and an axis of three dates (first, middle, last day) and a legend with icons. Presenter; used by the server's page alone.
 // The brick cuts the days at the ledger's midnight (UTC): the bars are named, and `since` and today read, in that same zone, so that no line falls a day aside.
 import { dayLabel, dayOf } from "../../../../../app/utils/format.ts";
 import type { ConnectorDay } from "../../utils/agentConnectors.ts";
@@ -16,6 +16,8 @@ const bars = computed(() => props.days.map((d) => ({
   ...d, ok_share: top.value ? d.ok / top.value : 0, ko_share: top.value ? d.ko / top.value : 0,
   title: `${dayLabel(d.day, props.now, zone.value, tongue.value)} : ${calls(d.ok, d.ko)}`, since: !!startDay.value && d.day === startDay.value,
 })));
+const axis = computed(() => [0, Math.floor((props.days.length - 1) / 2), props.days.length - 1].filter((i, n, a) => props.days[i] && a.indexOf(i) === n)
+  .map((i) => ({ day: props.days[i]!.day, text: dayLabel(props.days[i]!.day, props.now, zone.value, tongue.value) })));
 const label = computed(() => t("agent.connector.page.daysLabel", { n: props.days.length, ok: props.days.reduce((n, d) => n + d.ok, 0), ko: props.days.reduce((n, d) => n + d.ko, 0) }));
 </script>
 
@@ -26,6 +28,7 @@ const label = computed(() => t("agent.connector.page.daysLabel", { n: props.days
         <span class="days__stack"><i class="days__ko" /><i class="days__ok" /></span>
       </li>
     </ol>
+    <div class="days__axis" aria-hidden="true" data-test="days-axis"><span v-for="a in axis" :key="a.day">{{ a.text }}</span></div>
     <div class="days__legend" data-test="days-legend">
       <span class="days__key" data-kind="ok"><UIcon name="i-lucide-check" class="icon-s" aria-hidden="true" />{{ t("agent.connector.page.legendOk") }}</span>
       <span class="days__key" data-kind="ko"><UIcon name="i-lucide-x" class="icon-s" aria-hidden="true" />{{ t("agent.connector.page.legendKo") }}</span>

@@ -105,7 +105,7 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
 
 ## Mesure par outil (T3, carte 307)
 
-D11 s'étend : le détail par outil commence avec les runs qui se terminent après la migration 119 (`session.SCHEMA_V26`), sans rattrapage.
+D11 s'étend : le détail par outil commence avec les runs qui se terminent après la migration 120 (`session.SCHEMA_V26`), sans rattrapage.
 
 - `run_tools(run_id, server, tool, ok, ko)` garde, à la fin du run et au même appel que `run_servers`, les appels par outil
   (`mcp__<serveur>__<outil>`, `trace.MCP_TOOL` en lit les deux). `runs.tools` vaut 1 pour un run qui a gardé ce détail, NULL pour un run
