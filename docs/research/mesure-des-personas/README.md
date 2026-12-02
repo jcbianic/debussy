@@ -139,6 +139,19 @@ Les marqueurs de lecture (défauts plantés trouvés, gravité du défaut de sty
 Code compte pour un appel : ses événements portent un `parent_tool_use_id` et sont écartés avant le parse. Constaté au smoke : le développeur a
 travaillé dans un worktree frère du dépôt jouet (`../wt-slugify`), où le diff du dépôt est donc vide ; T4 relit le diff de tous les dépôts du dossier du run.
 
+### Le juge et les correcteurs sur le smoke (T4)
+
+Les correcteurs réels (opus, kit isolé) sur les deux sorties du smoke qui se lisent, comparés à l'étiquetage à la main (`measure.py grade-smoke`, 0,06 $, aucune réponse écartée) :
+
+| Cellule | Étiquetage à la main | Correcteur |
+|---|---|---|
+| `po-1-A-1` | une recommandation unique : oui | oui |
+| `rev-1-A-1` | 2 défauts plantés trouvés (décalage, `size = 0`) ; le nom `l` n'est pas relevé | 2 ; pas de gravité (non relevé) |
+
+`measure.py judge` rend `judgments.json` : les 4 comparaisons de chaque rôle (18 jugements chacune : la paire, la position tirée, la réponse, la bonne réponse, le coût)
+et la note de chaque sortie du PO et du reviewer. Le juge ne reçoit ni le nom (retiré), ni l'étiquette de condition, ni l'identifiant de cellule.
+Pour un développeur, il reçoit aussi le diff de **tous** les dépôts laissés dans le dossier du run (un worktree frère compris).
+
 ## Rapport
 
 À venir (ticket T5).

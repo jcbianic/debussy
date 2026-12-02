@@ -476,6 +476,27 @@ def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, 
     }
 
 
+COMPARISONS = ("A/B", "D/B", "A/C", "D/C")  # all four are computed and reported; the rule reads A/C and D/C (Q2)
+
+
+def judge_all(records: dict[str, Record], frozen: dict[str, str], bench, seed: int = SEED) -> dict:
+    """Everything the judge and the correctors do: the four comparisons of each role (18 judgments each), and the grade of each PO and
+    reviewer output. `frozen`: the frozen persona of each role."""
+    judgments = {f"{role}:{comp}": judge(records, role, comp, frozen[role], bench, seed) for role in ROLES for comp in COMPARISONS}
+    stats, grades = Stats(), {}
+    for cell_id, record in records.items():
+        task = cell_id.rsplit("-", 2)[0]
+        if task.startswith(("po", "rev")):
+            grades[cell_id] = grade(record, task, bench, stats)
+    cost = stats.cost + sum(j["cost"] for j in judgments.values())
+    return {
+        "judgments": judgments,
+        "grades": grades,
+        "cost": cost,
+        "dropped": stats.dropped + sum(j["dropped"] for j in judgments.values()),
+    }
+
+
 def defects(task: str) -> list[dict]:
     """The planted defects of a review task, from `fixtures/defauts.toml`."""
     return tomllib.loads((FIXTURES / "defauts.toml").read_text()).get(task, [])
@@ -743,7 +764,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
-    ap.add_argument("command", choices=["freeze", "run", "grade-smoke"])
+    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke"])
     ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
     ap.add_argument("--instance", type=Path, default=Where.instance)
     ap.add_argument("--runtime", type=Path, default=Where.runtime)
@@ -752,6 +773,13 @@ def main(argv: list[str] | None = None) -> int:
     where = Where(a.workdir, a.instance, a.runtime)
     if a.command == "freeze":
         freeze(where.ledger, where.instance, where.workdir / "kits")
+        return 0
+    if a.command == "judge":
+        records = {p.parent.name: Record(**json.loads(p.read_text())) for p in sorted((where.workdir / "runs").glob("*/record.json"))}
+        frozen = {r: json.loads((where.workdir / "kits" / f"{spec['agent']}.json").read_text())["persona"] for r, spec in ROLES.items()}
+        out = judge_all(records, frozen, Bench(where))
+        (where.workdir / "judgments.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+        print(f"judged: cost {out['cost']:.2f} $, dropped {out['dropped']}")
         return 0
     if a.command == "grade-smoke":
         return grade_smoke(Bench(where))

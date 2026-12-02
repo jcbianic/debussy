@@ -565,3 +565,29 @@ def test_the_diff_of_a_run_covers_every_repository_it_left_in_the_toy_folder(tmp
     (repo / "NOTES.md").write_text("une note")
     out = measure.run_diff(tmp_path, base)
     assert "+def slugify" in out and "+une note" in out and "origin.git" not in out
+
+
+class Oracle:
+    """Answers each kind of prompt with a valid JSON, and counts the questions."""
+
+    def __init__(self):
+        self.asked = 0
+
+    def ask(self, prompt):
+        self.asked += 1
+        if "Lequel des deux" in prompt:
+            return '{"answer": 1}', 0.01
+        if "recommande-t-elle" in prompt:
+            return '{"single_recommendation": true}', 0.01
+        return "{}", 0.01
+
+
+def test_judging_everything_asks_the_four_comparisons_of_the_three_roles_and_grades_po_and_reviewer():
+    records = _records()
+    frozen = {role: f"Tu t'appelles {NAMES[role]}.\n{NAMES[role]} : une phrase." for role in NAMES}
+    bench = Oracle()
+    out = measure.judge_all(records, frozen, bench)
+    assert sorted(out["judgments"]) == sorted(f"{r}:{c}" for r in NAMES for c in ("A/B", "D/B", "A/C", "D/C"))
+    assert all(len(j["judgments"]) == 18 for j in out["judgments"].values())
+    assert len(out["grades"]) == 48 and set(out["grades"]["rev-1-A-1"]) == {"bugs_found", "style_severity"}
+    assert bench.asked == 12 * 18 + 48 and out["cost"] == pytest.approx(bench.asked * 0.01)
