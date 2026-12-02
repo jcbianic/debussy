@@ -42,7 +42,10 @@ let opens = false;   // the drag began on a « + »: a range it marks opens the 
 let travelled = false;   // the drag left its first unit: it marks a range
 let suppress = false;   // the click that follows a drag over several units is the drag's, not a new mark
 const mine = computed(() => (props.queued ?? []).map((c, index) => ({ ...c, index })).filter((c) => c.artifact === props.deposit.id));
-const kind = (text: string) => (!props.diff ? undefined : text.startsWith("@@") ? "hunk" : text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : undefined);
+/** What a line of a diff deposited is, by what it begins with (tinted); no line of another text is one. */
+const diffKind = (text: string) => (!props.diff ? undefined : text.startsWith("@@") ? "hunk" : text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : "ctx");
+/** Each line cut into tokens by the language of the deposit's name, read once per text. */
+const tokens = computed(() => highlight(props.lines, props.deposit.name));
 const endOf = (c: { line: number; end_line?: number | null }) => c.end_line || c.line;
 const whole = (c: { line: number; end_line?: number | null }) => c.line >= 1 && endOf(c) >= c.line && endOf(c) <= props.lines.length;
 /** The sent comments whose first line is still as it was; the others (another text under that number, or none) close the file. */
@@ -202,8 +205,8 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       </template>
     </BaseMarkdown>
     <div v-else class="source__table source__table--lines" role="table">
-      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="kind(x.text)" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
-        <code>{{ x.text || " " }}</code>
+      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="diffKind(x.text)" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
+        <code><BaseTokens v-if="x.text" :tokens="tokens[x.u.from - 1]!" /><template v-else>{{ " " }}</template></code>
         <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
         <template v-if="shown(x.u.from)" #notes>
           <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
