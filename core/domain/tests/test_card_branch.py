@@ -104,9 +104,9 @@ def test_two_repositories_each_compare_their_own_pair_their_files_prefixed(world
     world.cards.write(c, Branch(head="feat/b", base="release/1", repository="api"))
     d = world.cards.diff(c)
     assert [(f.path, f.repository) for f in d.files] == [("a.py", "app"), ("api/src/b.py", "api")]
-    assert [(s.repository, s.head, s.base, s.source) for s in d.sources] == [
-        ("app", "fix/a", "origin/HEAD", "declared"),
-        ("api", "feat/b", "origin/release/1", "declared"),
+    assert [(s.repository, s.repository_name, s.head, s.base, s.source) for s in d.sources] == [
+        ("app", "acme/app", "fix/a", "origin/HEAD", "declared"),
+        ("api", "acme/api", "feat/b", "origin/release/1", "declared"),
     ]
 
 
@@ -179,7 +179,22 @@ def test_a_declaration_answers_how_its_repository_reads_now(act):
     stacked(act.folder.parent)
     b = act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert (b.line.kind, b.source.files, b.source.source) == ("branch", 1, "declared")
+    assert (b.source.repository, b.source.repository_name) == ("product", "acme/produit")
     assert "epic" in b.line.text and "fix/x" in b.line.text
+
+
+def test_a_board_with_no_repositories_reads_the_product_by_its_id_and_its_name(act):
+    c = new(act)
+    stacked(act.folder.parent)
+    [s] = act.cards.diff(c).sources
+    assert (s.repository, s.repository_name) == ("product", "acme/produit")
+
+
+def test_an_instance_with_no_product_names_no_repository(act):
+    act.boards._product = ""  # the world's Product taken away: the board then has no repository at all
+    c = new(act)
+    [s] = act.cards.diff(c).sources
+    assert (s.repository, s.repository_name) == ("", "")
 
 
 def test_a_review_comment_is_checked_against_the_declared_diff(act):

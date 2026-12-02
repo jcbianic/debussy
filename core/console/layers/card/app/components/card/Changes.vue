@@ -25,7 +25,7 @@ const BY_LABEL = { module: tk("card.changes.byModule"), nature: tk("card.changes
 const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_LABEL[id]) })));
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
 const nothing = computed(() => !!filter.value.trim() && !contents.value.sections.some((x) => x.groups.length));
-const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
+const lacking = computed(() => contents.value.sections.some((x) => x.source.missing));
 </script>
 
 <template>

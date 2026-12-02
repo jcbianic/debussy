@@ -197,6 +197,27 @@ test("a group per repository, each under its own head, its files below it", asyn
   assert.equal(findAll("[data-test=card-files]")[1]!.querySelectorAll("[data-test=card-change]").length, 1);
 });
 
+test("a default repository the card did not touch is not drawn: only the one with files, under its own head", async () => {
+  const none = { ...SOURCE, missing: "head" as const, missing_from: "default" as const, files: 0 };
+  const templates = { ...SOURCE, repository: "templates", repository_name: "acme/templates" };
+  const { findAll } = await mount(Changes, { files: [{ ...CHANGES[0]!, repository: "templates" }], sources: [none, templates] });
+  assert.deepEqual(findAll("[data-test=card-repo]").map((e) => e.getAttribute("data-repo")), ["templates"]);
+});
+
+test("no repository touched: the default's block alone, with its notice", async () => {
+  const none = (repository: string) => ({ ...SOURCE, repository, missing: "head" as const, missing_from: "default" as const, looked: ["card-42*"], files: 0 });
+  const { find, findAll } = await mount(Changes, { files: [], sources: [none("app"), none("templates")] });
+  assert.deepEqual(findAll("[data-test=card-repo]").map((e) => e.getAttribute("data-repo")), ["app"]);
+  assert.ok(find("[data-test=card-repo-notice]"));
+});
+
+test("what is not drawn does not say there is nothing to compare: only a block shown can lack", async () => {
+  const merged = { ...SOURCE, pull: 7, pull_url: "https://github.com/a/b/pull/7", pull_state: "merged", files: 0 };
+  const hidden = { ...SOURCE, repository: "templates", missing: "head" as const, missing_from: "default" as const, files: 0 };
+  const { find } = await mount(Changes, { files: [], sources: [merged, hidden] });
+  assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+});
+
 test("a repository whose base is missing shows no file list, and the right pane says there is nothing to compare when no file is shown", async () => {
   const lost = { ...SOURCE, missing: "base" as const, missing_from: "default" as const, looked: ["refs/remotes/origin/HEAD"], files: 0 };
   const { find, findAll, emitted } = await mount(Changes, { files: [], sources: [lost] });

@@ -80,12 +80,59 @@ test("order walks what is shown, group after group, folded ones skipped; every k
   assert.equal(c.every.at(-1)!.change.path, "core/console/pnpm-lock.yaml");
 });
 
-test("two sources: each keeps its group list, even empty, and the counts cover both", () => {
-  const api = { repository: "api" } as CardDiffSource, none = { repository: "web" } as CardDiffSource;
-  const c = cardDiffContents([file("a.py", "source"), file("api/x.py", "source", { repository: "api", added: 5, removed: 0 })], [SOURCE, api, none], view());
-  assert.deepEqual(c.sections.map((s) => [s.source.repository, s.groups.length]), [["app", 1], ["api", 1], ["web", 0]]);
+const repo = (repository: string, more: Partial<CardDiffSource> = {}) => ({ repository, pull: 0, missing: "", missing_from: "", ...more }) as CardDiffSource;
+const ids = (c: ReturnType<typeof cardDiffContents>) => c.sections.map((s) => s.source.repository);
+const inApi = file("api/x.py", "source", { repository: "api", added: 5, removed: 0 });
+
+test("two sources: a repository with files is kept, one with no file, no pull request and no fault is hidden, and the counts are the same", () => {
+  const c = cardDiffContents([file("a.py", "source"), inApi], [repo("app"), repo("api"), repo("web", { missing: "head", missing_from: "default" })], view());
+  assert.deepEqual(ids(c), ["app", "api"]);
   assert.deepEqual([c.files, c.added, c.removed], [2, 6, 1]);
   assert.deepEqual(c.order.map((e) => e.change.path), ["a.py", "api/x.py"]);
+});
+
+test("two touched repositories: two sections, in the board's order", () => {
+  assert.deepEqual(ids(cardDiffContents([inApi, file("a.py", "source")], [repo("app"), repo("api")], view())), ["app", "api"]);
+});
+
+test("only the secondary repository touched: its section alone, the default's gone, its files still found by index", () => {
+  const c = cardDiffContents([inApi], [repo("app"), repo("api")], view());
+  assert.deepEqual(ids(c), ["api"]);
+  assert.deepEqual(c.every.map((e) => e.change.path), ["api/x.py"]);
+});
+
+test("a pull request with no file keeps its section", () => {
+  assert.deepEqual(ids(cardDiffContents([file("a.py", "source")], [repo("app"), repo("api", { pull: 7 })], view())), ["app", "api"]);
+});
+
+test("a clone or a base that cannot be read keeps its section, with no file", () => {
+  for (const missing of ["clone", "base"] as const) {
+    assert.deepEqual(ids(cardDiffContents([file("a.py", "source")], [repo("app"), repo("api", { missing })], view())), ["app", "api"], missing);
+  }
+});
+
+test("a repository with no head of the card is hidden: it is no fault", () => {
+  assert.deepEqual(ids(cardDiffContents([file("a.py", "source")], [repo("app"), repo("api", { missing: "head", missing_from: "default" })], view())), ["app"]);
+});
+
+test("a declared head that cannot be found keeps its section: the fault is the card's own", () => {
+  const c = cardDiffContents([file("a.py", "source")], [repo("app"), repo("api", { missing: "head", missing_from: "declared" })], view());
+  assert.deepEqual(ids(c), ["app", "api"]);
+});
+
+test("no repository kept: the first source alone, with what it says", () => {
+  const c = cardDiffContents([], [repo("app", { missing: "head", missing_from: "default" }), repo("api", { missing: "head", missing_from: "default" })], view());
+  assert.deepEqual(ids(c), ["app"]);
+  assert.equal(c.sections[0]!.source.missing, "head");
+});
+
+test("a filter that finds only another repository's files leaves this one under its head, with no group", () => {
+  const c = cardDiffContents([file("a.py", "source"), inApi], [repo("app"), repo("api")], view({ filter: "api/" }));
+  assert.deepEqual(c.sections.map((s) => [s.source.repository, s.groups.length]), [["app", 0], ["api", 1]]);
+});
+
+test("a single source with nothing is kept, as a board of one repository", () => {
+  assert.deepEqual(ids(cardDiffContents([], [repo("app")], view())), ["app"]);
 });
 
 test("an entry counts its sent comments, outdated ones left out, and the queued ones of its path", () => {
