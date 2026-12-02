@@ -231,6 +231,14 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
 WHY = {"fast": "fast suite", "unreadable": "unreadable report", "baseless": "no reference", "no_patch": "no patch line"}
 
 
+def contract_line(d: CardDetail) -> list[str]:
+    """What a card's contract promises, in one line (card 308): the criteria and the proofs promised. None, no line: no framing carries one."""
+    c = d.contract
+    if c is None:
+        return []
+    return [f"contract: {c.criteria} {'criterion' if c.criteria == 1 else 'criteria'} · {c.promised} {'proof' if c.promised == 1 else 'proofs'} promised"]
+
+
 def measure_lines(d: CardDetail) -> list[str]:
     """A card's measure as `card show` tells it (ADR 0072): `not measured yet` when it has none, else where it comes from (when, which
     commit, the suite, the reference: `reference and suite not recorded` for a line written before) and a line per metric, in the fixed order, `card` (its delta) then `repo`, each
@@ -515,7 +523,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             for e in d.journal
         ]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
-        lines += measure_lines(d)
+        lines += contract_line(d) + measure_lines(d)
         return "\n".join(lines)
 
     output(wiring.debussy().cards.get(_needed(id)), as_json, text)

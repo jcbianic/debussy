@@ -1250,3 +1250,19 @@ def test_the_trend_serves_the_suite_the_band_and_the_points_of_a_tracked_figure(
         coverage["suite"] == "" and coverage["points"] == [] and coverage["range"] == {"low": 80, "high": 95, "n": 0, "need": 8}
     )  # a fixed target is the band
     assert cost["range"] is None and cost["points"] == []
+
+
+def test_the_card_s_detail_carries_the_contract_get_computes(client, world, tmp_path):
+    world.define(
+        "auto",
+        '[board]\nname = "Auto"\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\n'
+        'contract = "Critères d\'acceptation"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/1").json()["contract"] is None
+    f = tmp_path / "cadrage.md"
+    f.write_text("## Critères d'acceptation\n\n- [C1: test, capture] un\n")
+    world.cards.deposit("1", "framing", [f], Caller("director", "x"))
+    got = client.get("/cards/1").json()["contract"]
+    assert got == world.cards.get("1").contract.model_dump(mode="json")
+    assert (got["criteria"], got["promised"]) == (1, 2)
