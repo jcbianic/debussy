@@ -260,14 +260,12 @@
 .diff--rows { padding: 0; }
 .diff--rows [data-kind] { display: grid; grid-template-columns: 2ch 4ch 4ch minmax(0, 1fr); gap: 8px; padding: 0 10px 0 6px; white-space: pre; }
 .diff__n { color: var(--sk-ink3); font-style: normal; text-align: right; user-select: none; }
-.diff--rows [data-kind="add"] code::before { content: "+"; margin-right: 1ch; }
-.diff--rows [data-kind="del"] code::before { content: "−"; margin-right: 1ch; }
+.diff--rows [data-kind="add"] code::before { content: "+"; margin-right: 1ch; color: var(--sk-ok); }
+.diff--rows [data-kind="del"] code::before { content: "−"; margin-right: 1ch; color: var(--sk-bad); }
 .diff--rows [data-kind="ctx"] code::before { content: " "; margin-right: 1ch; }
 .diff--rows code { font: inherit; }
 /* A row's text is in the ink, for its tokens to be read on the tint: the marker alone says added or removed in colour. */
 .diff--rows [data-kind="add"] code, .diff--rows [data-kind="del"] code { color: var(--sk-ink); }
-.diff--rows [data-kind="add"] code::before { color: var(--sk-ok); }
-.diff--rows [data-kind="del"] code::before { color: var(--sk-bad); }
 
 /* BaseTags: labels with a count. */
 .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
