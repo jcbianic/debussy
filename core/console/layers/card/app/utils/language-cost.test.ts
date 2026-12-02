@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { cardCostFamilyLabel, cardCostPartLabel, cardRailCost, cardRailTargets } from "./cardRail.ts";
+import { cardCostFamilyLabel, cardCostPartLabel, cardRailCost } from "./cardRail.ts";
 
 const en = tongueOf("en");
 
@@ -12,10 +12,4 @@ test("the cost's parts, its models and its rail say themselves in English", () =
   assert.equal(cardCostPartLabel(cost.parts[1]!, en), "Sub-cards · ×2");
   assert.equal(cardCostFamilyLabel(cost.families[1]!, en), "Other (estimated)");
   assert.deepEqual(cardRailCost(cost, en).parts.map((p) => p.label), ["Handler", "Sub-cards"]);
-});
-
-test("the targets of a card say their measure and their gap in English", () => {
-  const gaps = [{ measure: "cost", state: "", state_label: "", value: 3, target: 2, delta: 1, over: true }, { measure: "stay", state: "build", state_label: "Build", value: 60, target: 120, delta: -60, over: false }] as unknown as Parameters<typeof cardRailTargets>[0];
-  const rows = cardRailTargets(gaps, en).rows;
-  assert.deepEqual(rows.map((r) => [r.label, r.gap]), [["Cost", "+$1.00"], ["Stay · Build", "within target"]]);
 });

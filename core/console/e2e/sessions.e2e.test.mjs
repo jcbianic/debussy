@@ -1869,6 +1869,13 @@ test("the stats fold of a board leads to its stays by state: the table, one row 
   assert.deepEqual(await page.locator("[data-test=stays-table] tbody tr td:first-child").allInnerTexts(), states);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Le flux[\s\S]*Séjours par état/);
   assert.equal(await page.locator("[data-test=stays-table] tbody tr").first().locator("td.stays__none").innerText(), "sans cible");
+  // « Par type »: a block per type of the board, its cost cell and its lead cell, each with the median the brick gave
+  const types = (await (await gateway(`/cards/board/${fluxId}/stats`)).json()).by_type;
+  const blocks = page.locator("[data-test=board-stats-types] > li");
+  assert.equal(await blocks.count(), types.length);
+  assert.equal(await page.locator("[data-test=board-stats-types] [data-test=type-spread]").count(), types.length * 2);
+  assert.equal(await page.locator("[data-test=board-stats-types] [data-test=type-median]").count(), types.length * 2);   // each cell says its median, « — » for none
+  assert.equal(await page.locator("[data-test=board-stats-types] [data-miss]").count(), 0);
 });
 
 test("the board's steward, born with the board, is told in its panel opened from the rail of its configuration", EACH, async () => {
@@ -4597,8 +4604,10 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     await openFold("Réglages");
     assert.match(await page.locator("[data-test=card-facts]").innerText(), /Créée par/);
     await openFold("Métriques");
+    assert.equal(await page.locator("[data-test=card-rail-metrics] [data-test=rail-metrics]").count(), 0, "the rail keeps what is out or sums up, not the counts");
+    await page.click("[data-test=card-rail-metrics] [data-test=figures-open]");   // the counts are the Metrics tab's
     const metrics = await page.locator("[data-test=rail-metrics]").innerText();
-    for (const label of ["Temps de travail", "Attente du Directeur", "Sessions"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
+    for (const label of ["Runs", "Sessions", "Interventions du Directeur"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
     assert.equal(await page.locator("[data-test=card-totals]").count(), 0);
     // the header, on every tab, at rest and scrolled
     for (const tab of ["talk", "notes", "diff", "journal", "timeline"]) {

@@ -26,6 +26,7 @@ class Seen:
     ended: str
     cost: float
     type: str = ""
+    card: int = 0
 
 
 @dataclass(frozen=True)
@@ -63,26 +64,44 @@ def tally(cards: Sequence[Seen], runs: Sequence[tuple[str, float]], now: str) ->
     )
 
 
+HISTORY = 30  # the cards a type's history keeps
+
+
 @dataclass(frozen=True)
-class Figures:
-    """What the cards of one type ended within 30 days: how many, the median cost (successes and failures) and the median seconds
-    from birth to success (None: no success)."""
+class Point:
+    """One card of a type's history: its id and its figure (dollars for a cost, seconds for a lead)."""
 
-    cards: int
-    cost_median: float | None
-    lead_median: int | None
+    card: int
+    value: float
 
 
-def by_type(cards: Sequence[Seen], now: str) -> dict[str, Figures]:
-    """The figures of each type of `cards` that has a card ended within 30 days of `now`; the lead is read as `tally`'s delivery."""
-    recent = [c for c in cards if c.outcome and seconds(c.ended, now) <= MONTH]
-    out: dict[str, Figures] = {}
-    for t in dict.fromkeys(c.type for c in recent):
-        mine = [c for c in recent if c.type == t]
-        cost = _median([c.cost for c in mine])
-        lead = _median([round(seconds(c.born, c.ended)) for c in mine if c.outcome == "success"])
-        out[t] = Figures(len(mine), None if cost is None else round(cost, 6), None if lead is None else round(lead))
-    return out
+@dataclass(frozen=True)
+class History:
+    """What the last 30 cards of one type that ended read, oldest first: `cost` of each (successes and failures), `lead` of those that
+    succeeded (seconds from birth to success)."""
+
+    cost: tuple[Point, ...] = ()
+    lead: tuple[Point, ...] = ()
+
+    @property
+    def cards(self) -> int:
+        return len(self.cost)
+
+
+def history(cards: Sequence[Seen], type: str) -> History:
+    """The history of `type` in `cards`, the one definition of it: the 30 last cards that ended for the cost, the 30 last that
+    succeeded for the lead, however long ago (a card under way, or of another type, is in none), oldest first."""
+    done = sorted((c for c in cards if c.type == type and c.outcome), key=lambda c: (c.ended, c.card))
+    wins = [c for c in done if c.outcome == "success"]
+    return History(
+        cost=tuple(Point(c.card, c.cost) for c in done[-HISTORY:]),
+        lead=tuple(Point(c.card, round(seconds(c.born, c.ended))) for c in wins[-HISTORY:]),
+    )
+
+
+def median(points: Sequence[Point]) -> float | None:
+    """The median value of `points`, None without any."""
+    return _median([p.value for p in points])
 
 
 def _costs(runs: Sequence[tuple[str, float]], now: str) -> tuple[float, float]:
@@ -118,11 +137,16 @@ class Span:
     active: int = 0  # `Split.active`: read from the runs, so only for the cards the drain asks
 
 
+SAME_S = 30  # a change of the median under this many seconds is no change
+
+
 @dataclass(frozen=True)
 class Stay:
     """What the entries into one state ended within 30 days: how many (`entries`, `returns` of them into a state the card had been in),
     the median and the p90 of their net time, the median of the 30 days before, the median raw time, the share of the raw time the
-    Director was awaited or the card put aside, the state's target and the entries above it. None where nothing draws it."""
+    Director was awaited or the card put aside, the state's target and the entries above it, the `net_change_s` of the median to the one
+    before and its `change` (`same` under `SAME_S`, else `up` or `down`), and `p90_over`: the p90 is above the target, which the caller reads on the `Gap` (None here).
+    None where nothing draws it."""
 
     state: str
     entries: int = 0
@@ -134,6 +158,9 @@ class Stay:
     wait_share: float | None = None
     target: int | None = None
     over: int | None = None
+    net_change_s: int | None = None
+    change: str | None = None
+    p90_over: bool | None = None
 
 
 def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mapping[str, int], now: str) -> list[Stay]:
@@ -156,18 +183,22 @@ def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mappi
         net, raw = _median(nets), _median(raws)
         earlier = _median([p.net for p, now_, _ in found[state] if not now_])
         limit = targets.get(state)
+        p90 = sorted(nets)[math.ceil(0.9 * len(nets)) - 1] if nets else None
+        shift = None if net is None or earlier is None else round(net) - round(earlier)
         out.append(
             Stay(
                 state=state,
                 entries=len(mine),
                 returns=sum(r for _, r in mine),
                 net_median=None if net is None else round(net),
-                net_p90=sorted(nets)[math.ceil(0.9 * len(nets)) - 1] if nets else None,
+                net_p90=p90,
                 net_median_before=None if earlier is None else round(earlier),
                 raw_median=None if raw is None else round(raw),
                 wait_share=sum(p.wait for p, _ in mine) / sum(raws) if sum(raws) else None,
                 target=limit,
                 over=None if limit is None or not nets else sum(n > limit for n in nets),
+                net_change_s=shift,
+                change=None if shift is None else "same" if abs(shift) < SAME_S else "up" if shift > 0 else "down",
             )
         )
     return out

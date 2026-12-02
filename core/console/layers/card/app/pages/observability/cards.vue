@@ -36,7 +36,7 @@ const archived = computed(() => shown.value === "archived");
     <template v-else-if="data">
       <CardFilters :shown="shown" @update:shown="show" />
       <BaseEmpty v-if="!cards.length">{{ archived ? t("card.list.noneArchived") : frozen ? t("card.list.noneFrozen") : mine ? t("card.list.noneMine") : t("card.list.none") }}</BaseEmpty>
-      <CardTable v-else :cards="cards" :activity="activity" />
+      <CardTable v-else :cards="cards" :activity="activity" :outs="mine ? undefined : data.outs" />
     </template>
   </AppPage>
 </template>

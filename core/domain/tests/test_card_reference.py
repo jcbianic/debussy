@@ -532,6 +532,30 @@ def test_a_fixed_target_wins_and_the_row_carries_its_bound(board, repo):
     assert (u := usual_of(board, current)) is not None and (u.high, u.n) == (3, 0)
 
 
+def state_of(w, n, metric="lines"):
+    return rows_of(w, n)[metric].state
+
+
+def test_each_reading_says_its_state_so_that_no_reader_deduces_it_from_the_bounds(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert state_of(board, current) == "out"
+    assert state_of(board, current, "coverage") == "absent"  # untracked and no value: absent, never 0
+    take_fast(board, repo, current, "a", "b")
+    assert state_of(board, current) == "in"
+
+
+def test_a_tracked_reading_with_no_range_yet_is_short_and_an_absent_one_is_absent(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert state_of(board, current) == "short"
+    assert rows_of(board, current)["structure"].reads == "absent" and state_of(board, current, "structure") == "absent"
+
+
 def test_being_out_refuses_nothing_and_writes_nothing(board, repo):
     board.define("reference", TRACKED)
     history(board, repo, fast=9)
@@ -554,8 +578,31 @@ def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo)
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
     assert sig(board, current) == (1, 1, 0, 0, USUAL_MIN)  # one tracked figure read, and it is out
+    s = board.cards.get(current).signal
+    assert (s.outside, s.others) == (True, 0)  # the brick says the card is out and how many others are not: the console counts nothing
     take_fast(board, repo, current, "a", "b")  # a newer line: the signal follows the last measure
     assert sig(board, current) == (0, 1, 0, 0, USUAL_MIN)
+    s = board.cards.get(current).signal
+    assert (s.outside, s.others) == (False, 1)
+
+
+def test_the_signal_says_when_every_figure_read_is_within_its_range_and_only_then(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    assert board.cards.get(current).signal.within is False  # nothing read: not « all in range »
+    take_fast(board, repo, current, "a", "b")
+    assert board.cards.get(current).signal.within is True
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert board.cards.get(current).signal.within is False  # one is out
+
+
+def test_a_figure_with_no_range_yet_is_not_within_a_range_either(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert board.cards.get(current).signal.within is False
 
 
 def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_behind_it(board, repo):
@@ -632,3 +679,58 @@ def test_the_tile_marks_nothing_in_the_journal_and_tells_no_one(board, repo):
     before = len(Journal(board.ledger).of(f"card:{current}"))
     assert tiles(board)[int(current)] == 1
     assert len(Journal(board.ledger).of(f"card:{current}")) == before
+
+
+def listed(w, **asked):
+    return w.cards.list(board="reference", activity=True, **asked)
+
+
+def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_tile_is(board, repo):
+    board.define("reference", BOARD + '[targets]\nlead = { work = "1m" }\n[targets.usual]\nlines = { side = "high" }\n')
+    history(board, repo, fast=9)
+    inside, above, never = card(board), card(board), card(board)
+    take_fast(board, repo, inside, "a", "b")
+    take_fast(board, repo, above, "a", "b", "c", "d")
+    for when in ("2026-12-01T00:00:00Z", "2030-01-01T00:00:00Z"):
+        board.at = when
+        whole = listed(board)
+        figures = tiles(board)  # the tile's count, `PlacedCard.out`: one rule for the tile and the list
+        assert {c.id: whole.outs.get(c.id, 0) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
+        assert whole.out == sum(1 for n in whole.outs.values() if n)
+        assert (
+            all(whole.outs.values()) and whole.has_out
+        )  # only the cards that are out are named, whatever their activity; the brick says if any is
+        for offset in range(0, whole.total):  # one card a page: the count is the same on each
+            page = listed(board, limit=1, offset=offset)
+            assert page.out == whole.out and len(page.cards) == 1
+    assert [whole.outs[int(n)] for n in (inside, above, never)] == [1, 2, 1]  # the tiles' counts, on every page
+
+
+def test_a_list_with_nothing_out_counts_zero_and_marks_none(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b")
+    shown = listed(board)
+    assert shown.out == 0 and not any(shown.outs.values())
+    bare = board.cards.list(board="reference")  # no activity asked: nothing read, nothing marked
+    assert bare.out == 0 and not bare.outs
+
+
+def test_the_list_reads_the_measured_lines_once_whatever_the_number_of_cards(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    for _ in range(12):
+        take_fast(board, repo, card(board), "a", "b", "c", "d")
+
+    def reads() -> int:
+        sent: list[str] = []
+        board.ledger.db.set_trace_callback(sent.append)
+        try:
+            listed(board, limit=5)
+        finally:
+            board.ledger.db.set_trace_callback(None)
+        return sum(1 for s in sent if "FROM journal" in s and "MAX(id)" in s and '["measured"]' in s)
+
+    assert reads() == 1
+    assert listed(board, limit=5).out == 12  # and the twelve cards past the measures of the history are out

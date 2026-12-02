@@ -1,9 +1,8 @@
-// A card's rail, without Vue or Nuxt: its cost, what it holds, its next act, its course at a glance, its targets and its figures. Tested
+// A card's rail, without Vue or Nuxt: its cost, what it holds, its next act and its course at a glance. Tested
 // by `pnpm test`.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import { lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { usd, type Tongue } from "../../../../app/utils/format.ts";
 import { type CardDetail, type CardCost, type CardLinkState, type CardStage, type CardGroup, type CardShelf, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
-import type { CardTimelineView } from "./cardTimeline.ts";
 
 const COST_PARTS: Record<CardCost["parts"][number]["part"], MessageKey> = { handler: tk("card.cost.part.handler"), delegation: tk("card.cost.part.delegation"), direct: tk("card.cost.part.direct"), "sub-cards": tk("card.cost.part.subCards") };
 const COST_FAMILIES: Record<string, string | MessageKey> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: tk("card.cost.family.other") };
@@ -62,32 +61,4 @@ export function cardRailCost(c: CardCost, tongue: Tongue): { parts: { part: Card
   const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: tongue.label(labels[p]), cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f, tongue)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
-}
-
-/** The rail's targets (ADR 0078): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
- * read); `gap` is signed (« +$1.20 ») or « dans la cible »; `over`: how many rows are over their target. */
-export function cardRailTargets(targets: readonly CardDetail["targets"][number][], tongue: Tongue): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
-  const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n, tongue));
-  const { t } = tongue;
-  const label = (g: CardDetail["targets"][number]) => (g.measure === "cost" ? t("card.targets.cost") : g.measure === "lead" ? t("card.targets.lead") : t("card.targets.stay", { state: g.state_label || g.state }));
-  const rows = targets.map((g) => ({
-    key: `${g.measure}:${g.state}`, label: label(g), value: say(g, g.value), target: say(g, g.target),
-    gap: g.over ? `+${say(g, g.delta)}` : t("card.targets.within"), over: g.over,
-  }));
-  return { rows, over: rows.filter((r) => r.over).length };
-}
-
-/** The card's figures that its timeline gives: its five times, its runs, its sessions and the Director's interventions. */
-export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue): { label: string; value: string }[] {
-  const { t } = tongue;
-  return [
-    { label: t("card.metrics.work"), value: lasting(tl.split.work_s, tongue) },
-    { label: t("card.metrics.jobRun"), value: lasting(tl.split.job_run_s, tongue) },
-    { label: t("card.metrics.jobQueued"), value: lasting(tl.split.job_queued_s, tongue) },
-    { label: t("card.metrics.wait"), value: lasting(tl.split.wait_s, tongue) },
-    { label: t("card.metrics.system"), value: lasting(tl.split.system_s, tongue) },
-    { label: t("card.metrics.runs"), value: String(tl.runs) },
-    { label: t("card.metrics.sessions"), value: String(tl.sessions) },
-    { label: t("card.metrics.interventions"), value: String(tl.interventions) },
-  ];
 }

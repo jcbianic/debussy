@@ -1,6 +1,7 @@
-// A board's figures, without Vue or Nuxt: its facts, its targets by type and the stays of its cards in its states. Tested by `pnpm test`.
+// A board's figures, without Vue or Nuxt: its facts, its types and the stays of its cards in its states. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { rangeScale } from "../../../../app/utils/rangeScale.ts";
 
 export type BoardStats = Schemas["BoardStats"];
 
@@ -20,27 +21,57 @@ export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
   ];
 }
 
-/** A board's types that have a target as the rail's « Par type » rows (ADR 0078): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
- * no card ended, the target « — » (titled « sans cible ») when the board sets none; `miss`: the median is above its target, the one comparison here: the aggregate
- * warns no one. */
-export function boardTargetRows(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
+/** A board's types as its stats draw them (ADR 0078): per type, a cell for the cost and one for the lead. The brick says everything (the median, the range
+ * and its kind, each point's side, the cards): nothing is compared or computed here but a position in % (`rangeScale`), and words. A point is flagged (a
+ * diamond) when the brick says it is `out`, on either side of the range; the median shown is the brick's. The current card is the point the brick
+ * says is the `latest` of the type; the points are counted by the brick (`count`). A cell with no card has `empty`: the page says so, it draws no chart. `range` is « plage habituelle a – b », « cible ≤ x », « histoire
+ * insuffisante (n/8) » or « non suivie » (a figure the board does not follow: its median and its points, no band). */
+export function boardTypeCells(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
   const { t } = tongue;
-  const cell = (median: number | null, target: number | null, say: (n: number) => string) => ({
-    text: median === null ? "—" : `${say(median)} / ${target === null ? "—" : say(target)}`,
-    miss: median !== null && target !== null && median > target,
-    title: median !== null && target === null ? t("board.stats.noTarget") : "",
-  });
-  return types.map((r) => ({ type: r.type, label: r.label, cost: cell(r.cost_median_usd, r.cost_target_usd, usd), lead: cell(r.lead_median_s, r.lead_target_s, (n) => lasting(n, tongue)) }));
+  const cell = (r: BoardStats["by_type"][number], measure: "cost" | "lead") => {
+    const f = r[measure];
+    const say = (n: number) => (measure === "cost" ? usd(n) : lasting(n, tongue));
+    const named = measure === "cost" ? t("board.stats.typeCost") : t("board.stats.typeLead");
+    // the brick says the kind of the range and whether the history is `short`; a bound it does not give is never worded as an amount
+    const { low, high } = f;
+    const range = f.kind === "target" && f.high !== null ? t("board.stats.rangeTarget", { high: say(f.high) })
+      : f.kind === "usual" && f.short ? t("board.stats.rangeShort", { n: f.n, need: f.need })
+      : f.kind === "usual" && low !== null && high !== null ? t("board.stats.rangeUsual", { low: say(low), high: say(high) })
+      : t("board.stats.rangeNone");
+    const scale = rangeScale(f.kind === "" ? { low: null, high: null } : { low: f.low, high: f.high }, f.points.map((p) => p.value));
+    const band = f.kind === "" || f.short ? null : scale.band;
+    const at = f.median === null ? null : scale.place(f.median);
+    const points = f.points.map((p) => {
+      const value = say(p.value);
+      const where = scale.place(p.value);
+      const flag = p.out;
+      return {
+        card: p.card, pct: where.pct, flag, recent: p.latest,
+        title: t("board.stats.pointTitle", { card: p.card, value }),
+        reading: !flag ? t("board.stats.pointReading", { card: p.card, value }) : p.side === "below" ? t("board.stats.pointBelow", { card: p.card, value }) : t("board.stats.pointAbove", { card: p.card, value }),
+      };
+    });
+    const median = f.median === null ? null : say(f.median);
+    return {
+      measure, name: named, median, range, band, empty: f.count === 0, points,
+      median_pct: at ? at.pct : null,
+      sentence: t("board.stats.sentence", { measure: named, type: r.label, median: median ?? "—", range, n: f.count }),
+    };
+  };
+  return types.map((r) => ({ type: r.type, label: r.label, cells: [cell(r, "cost"), cell(r, "lead")] }));
 }
+
+/** One cell of a type: its cost or its lead. */
+export type BoardTypeCell = ReturnType<typeof boardTypeCells>[number]["cells"][number];
 
 export type BoardStays = Schemas["BoardStays"];
 
 const MINUS = "\u2212";
 
-/** A board's stays as its stats page draws them (ADR 0078, D11), a row per state in the brick's order. Nothing is counted here but the two rules of
- * presentation: the gap to the 30 days before is `down` from a drop of 10 % and `flat` otherwise (a rise is read, never alarmed), and the p90 is
- * `over` when a target exists and it is above it. `target` is null when the state has none (the page says it once, over two columns); a state with
- * no entry is `empty`, « — » in each figure, its row and its place kept. */
+/** A board's stays as its stats page draws them (ADR 0078, D11), a row per state in the brick's order. Nothing is computed here: the brick says the change
+ * to the 30 days before (`same`, `up`, `down`) and whether the p90 is over the target; this words them, with no tone (a gap at 30 days is read, never
+ * alarmed). `target` is null when the state has none (the page says it once, over two columns); a state with no entry is `empty`, « — » in each figure,
+ * its row and its place kept. */
 export function boardStayRows(stays: BoardStays, tongue: Tongue) {
   const { t } = tongue;
   const dash = "—";
@@ -49,19 +80,17 @@ export function boardStayRows(stays: BoardStays, tongue: Tongue) {
     const empty = s.entries === 0;
     const target = s.target_s;
     const was = s.net_median_before_s;
-    const gap = s.net_median_s !== null && was !== null ? s.net_median_s - was : null;
     const delta = (() => {
-      if (gap === null || was === null) return { text: dash, label: "", tone: "flat" as const };
-      const span = lasting(Math.abs(gap), tongue);
+      if (s.change === null || s.net_change_s === null || was === null) return { text: dash, label: "" };
+      const span = lasting(Math.abs(s.net_change_s), tongue);
       const before = lasting(was, tongue);
-      const sign = Math.abs(gap) < 30 ? "±" : gap < 0 ? MINUS : "+";
+      const sign = s.change === "same" ? "±" : s.change === "down" ? MINUS : "+";
       return {
-        text: `${sign}${Math.abs(gap) < 30 ? "0" : span} (${t("board.stays.was", { was: before })})`,
-        label: Math.abs(gap) < 30 ? t("board.stays.same", { was: before }) : gap < 0 ? t("board.stays.down", { span, was: before }) : t("board.stays.up", { span, was: before }),
-        tone: gap < 0 && was > 0 && -gap / was >= 0.1 ? ("down" as const) : ("flat" as const),
+        text: `${sign}${s.change === "same" ? "0" : span} (${t("board.stays.was", { was: before })})`,
+        label: s.change === "same" ? t("board.stays.same", { was: before }) : s.change === "down" ? t("board.stays.down", { span, was: before }) : t("board.stays.up", { span, was: before }),
       };
     })();
-    const p90Over = !empty && target !== null && s.net_p90_s !== null && s.net_p90_s > target;
+    const p90Over = !empty && s.p90_over === true;
     const share = s.wait_share === null ? null : `${Math.round(s.wait_share * 100)} %`;
     return {
       state: s.state,

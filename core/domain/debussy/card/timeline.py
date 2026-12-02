@@ -4,7 +4,8 @@
 after line, the decisions only the Director takes that it then awaited) and says it as **phases**, one per state the card went
 through: from the line that moved it there to the next, the last one running to the card's end (now, or when it was archived). Lines
 written before its first state open a phase of no state, folded into the next when it lasted no time. Each phase, and the whole,
-splits its time five ways, which add up to it. At each instant the card is in one of them, the first that applies:
+splits its time five ways, which add up to it. The whole runs to the card's end, but the delay (`lead`, the one the targets read) stops at its
+success: the same split, cut there. At each instant the card is in one of them, the first that applies:
 
     wait        the Director's wait: while the card awaits a decision (always the Director's) (what its board says after each line), and while
                 he has put it aside (from its `paused` line to its `resumed` one, ADR 0059)
@@ -138,14 +139,24 @@ class Timeline:
     runs: int = 0  # the runs of its sessions, and how many sessions they were of
     sessions: int = 0
     interventions: int = 0  # the Director's lines of its journal on its work (`model.interventions`)
+    lead: Split | None = None  # the delay's time: from birth to `lead_end`; none when the card has no delay (it failed)
 
 
 def timeline(
-    entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tuple[str, ...]], *, jobs: Sequence[Job] = (), end: str, live: bool
+    entries: Sequence[Entry],
+    runs: Sequence[Run],
+    awaited: Sequence[tuple[str, ...]],
+    *,
+    jobs: Sequence[Job] = (),
+    end: str,
+    live: bool,
+    lead_end: str | None = "",
 ) -> Timeline:
     """The card's timeline: `entries` its journal, in order (its first line opens it); `runs` those of its sessions; `awaited` the
     decisions only the Director takes that the card awaits after each line (as many as `entries`); `jobs` those its sessions asked of the
-    queue, live or ended (each a row, in the phase it was asked in; the split does not read them); `end` now, or when it was archived."""
+    queue, live or ended (each a row, in the phase it was asked in; the split does not read them); `end` now, or when it was archived.
+    `lead_end`: where the delay stops (`lead`, the same five parts from the birth to there): the success of a card that succeeded, `end`
+    (the default, empty) for one under way, none for one that failed, which has no delay."""
     start = entries[0].at if entries else end
     t0, t1 = _s(start), max(_s(start), _s(end))
     spent = waits(entries, awaited, end, live)
@@ -213,6 +224,7 @@ def timeline(
         end=_iso(t1),
         live=live,
         split=split(t0, t1),
+        lead=None if lead_end is None else split(t0, min(t1, max(t0, _s(lead_end))) if lead_end else t1),
         cost=round(sum(r.cost or 0.0 for r in runs), 6),
         phases=phases,
         waiting=next((w.seconds for w in spent if w.open), 0),

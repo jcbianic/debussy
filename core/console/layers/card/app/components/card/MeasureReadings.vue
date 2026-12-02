@@ -7,10 +7,10 @@ import type { CardMeasure } from "../../utils/cardMeasure";
 const { t } = useI18n();
 const tongue = useTongue();
 const { dayTime } = useFormat();
-const props = defineProps<{ measure: CardMeasure | null }>();
+const props = defineProps<{ measure: CardMeasure | null; need: number }>();
 const head = computed(() => (props.measure ? cardMeasureHead(props.measure, dayTime(props.measure.at), tongue.value) : ""));
 const notes = computed(() => (props.measure ? cardMeasureNotes(props.measure, tongue.value) : []));
-const modules = computed(() => (props.measure ? cardMeasureModules(props.measure, tongue.value) : []));
+const modules = computed(() => (props.measure ? cardMeasureModules(props.measure, tongue.value, props.need) : []));
 </script>
 
 <template>
@@ -18,13 +18,7 @@ const modules = computed(() => (props.measure ? cardMeasureModules(props.measure
     <p class="card-measure__head" data-test="measure-head">{{ head }}</p>
     <p v-for="note in notes" :key="note" class="rail-note" data-test="measure-note">{{ note }}</p>
     <ul class="card-measure__modules">
-      <li v-for="m in modules" :key="m.metric" class="card-measure__module" role="group" :aria-label="m.aria" :data-metric="m.metric" :data-reads="m.reads" :data-out="m.out ? '' : undefined" data-test="measure-module">
-        <span class="card-measure__name"><UIcon :name="m.icon" aria-hidden="true" />{{ m.label }}</span>
-        <b class="card-measure__figure num" aria-hidden="true" data-test="measure-figure">{{ m.figure }}</b>
-        <p v-if="m.out" class="card-measure__out" aria-hidden="true">
-          <span class="card-measure__out-word" data-test="measure-out"><UIcon name="i-lucide-triangle-alert" />{{ m.outWord }}</span>
-          <span v-if="m.bounds" class="card-measure__bounds" data-test="measure-bounds">{{ m.bounds }}</span>
-        </p>
+      <CardReading v-for="m in modules" :key="m.metric" :reading="{ ...m, key: m.metric }">
         <details v-if="m.detail.length" class="card-measure__fold" data-test="measure-detail">
           <summary>{{ t("card.measure.detail") }}</summary>
           <p v-for="line in m.detail" :key="line">{{ line }}</p>
@@ -33,7 +27,7 @@ const modules = computed(() => (props.measure ? cardMeasureModules(props.measure
           <summary>{{ t("card.measure.which", { n: m.files.length }) }}</summary>
           <ul><li v-for="f in m.files" :key="f">{{ f }}</li></ul>
         </details>
-      </li>
+      </CardReading>
     </ul>
   </div>
   <p v-else class="rail-note" data-test="measure-none">{{ t("card.measure.none") }}</p>

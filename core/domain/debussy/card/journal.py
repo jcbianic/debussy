@@ -531,9 +531,12 @@ def measure_rows(m: ms.Measure, targets: Targets | None = None) -> list[MeasureR
     for name, r in m.usual.items():
         if name in rows:
             rows[name].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
+    for row in rows.values():
+        row.state = "absent" if row.reads == "absent" else "plain"
     for name, row in rows.items():  # the figure against its range: Cycle says where it stands, the view copies
         if targets is not None and (read := targets.read(name, row.head, m.usual.get(name))):
             row.out, row.delta, row.side, row.source = read.out, read.delta, read.side, read.source
+            row.state = "out" if read.status == "out" else "in" if read.status == "within" else "short"
             if read.source == "target":
                 row.usual = UsualRangeView(low=read.low, high=read.high, n=0)
     return list(rows.values())
@@ -561,10 +564,13 @@ def signal(measure: CardMeasure | None, gaps: Sequence[Gap]) -> RangeSignal:
     of its last measure that Cycle says are `out` and the targets (cost, lead, stay) it is over, among those read. A tracked figure with
     no range yet is `unranged`, `n` the fewest values behind one. Nothing is compared here: Cycle decided each one."""
     rows = [r for r in (measure.rows if measure else []) if r.side is not None]
-    bare = [r for r in rows if r.source == "usual" and (r.usual is None or (r.usual.low is None and r.usual.high is None))]
+    bare = [r for r in rows if r.state == "short"]
     return RangeSignal(
-        out=sum(r.out for r in rows) + sum(g.over for g in gaps),
-        of=len(rows) + len(gaps),
+        out=(out := sum(r.out for r in rows) + sum(g.over for g in gaps)),
+        of=(of := len(rows) + len(gaps)),
+        others=of - out,
+        outside=out > 0,
+        within=of > 0 and out == 0 and not bare,
         unranged=len(bare),
         n=min((r.usual.n if r.usual else 0 for r in bare), default=0),
     )

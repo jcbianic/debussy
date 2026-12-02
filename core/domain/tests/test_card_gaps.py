@@ -3,6 +3,7 @@ the target each has, the gap of those that have one; and, by type, a board's med
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 
 from debussy.card import Change, NewCard, Split, SubCard
+from debussy.cycle import USUAL_MIN, Targets, Usual
 from debussy.kernel.caller import Caller
 from debussy.queue import SetQueueCeilings
 
@@ -182,11 +183,10 @@ def test_the_board_s_stats_give_each_type_its_medians_beside_its_targets(world):
     born(world, at(13), cost=40.0)  # under way: in no median
     world.at = at(14)
     by = world.cards.stats("gaps").by_type
-    assert len(by) == 1  # `plain` has no target
     row = by[0]
     assert (row.type, row.label, row.cards) == ("work", "Travail", 3)
-    assert (row.cost_median_usd, row.cost_target_usd) == (5.0, 2.0)  # successes and failures
-    assert (row.lead_median_s, row.lead_target_s) == (1230, 3600)  # successes alone: 20 and 21 min, the mean of the two
+    assert (row.cost.median, row.cost.high) == (5.0, 2.0)  # successes and failures
+    assert (row.lead.median, row.lead.high) == (1230, 3600)  # successes alone: 20 and 21 min, the mean of the two
 
 
 def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(world):
@@ -195,23 +195,106 @@ def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(worl
     world.at = at(10, 30)
     world.cards.set(str(n), Change.to_state("dropped"))
     row = world.cards.stats("gaps").by_type[0]
-    assert (row.cost_median_usd, row.lead_median_s, row.lead_target_s) == (3.0, None, 3600)
+    assert (row.cost.median, row.lead.median, row.lead.high) == (3.0, None, 3600)
 
 
-def test_the_medians_look_at_the_last_30_days_only(world):
+def finish(w, n, when, to="done"):
+    w.at = when
+    w.cards.set(str(n), Change.to_state(to))
+
+
+def figures(w, type="work"):
+    return next(r for r in w.cards.stats("gaps").by_type if r.type == type)
+
+
+def test_every_type_is_listed_in_the_board_s_order_a_type_without_a_finished_card_draws_nothing(world):
+    world.define("gaps", BOARD + TARGETS)
+    born(world, at(10), type="plain")  # under way
+    world.at = at(12)
+    by = world.cards.stats("gaps").by_type
+    assert [r.type for r in by] == ["work", "plain"]  # `plain` has no target
+    for r in by:
+        assert r.cards == 0
+        assert (r.cost.median, r.cost.points, r.lead.median, r.lead.points) == (None, [], None, [])
+
+
+def test_the_cost_history_counts_successes_and_failures_the_lead_history_successes_alone(world):
+    world.define("gaps", BOARD + TARGETS)
+    ids = [born(world, at(10 + i), cost=c) for i, c in enumerate((1.0, 5.0, 9.0))]
+    for i, (n, to) in enumerate(zip(ids, ("done", "dropped", "done"), strict=True)):
+        finish(world, n, at(10 + i, 30), to)
+    born(world, at(13), cost=40.0)  # under way: in neither history
+    world.at = at(14)
+    row = figures(world)
+    assert [(p.card, p.value) for p in row.cost.points] == [(ids[0], 1.0), (ids[1], 5.0), (ids[2], 9.0)]
+    assert [(p.card, p.value) for p in row.lead.points] == [(ids[0], 1800), (ids[2], 1800)]
+
+
+def test_the_history_keeps_the_last_30_finished_cards_oldest_first(world):
+    world.define("gaps", BOARD + TARGETS)
+    ids = []
+    for i in range(31):
+        ids.append(born(world, at(10), cost=float(i + 1)))
+        finish(world, ids[-1], at(11, i))
+    world.at = at(13)
+    row = figures(world)
+    assert [p.card for p in row.cost.points] == ids[1:]  # the oldest, ended first, is out
+    assert [p.value for p in row.cost.points] == [float(i) for i in range(2, 32)]
+    assert len(row.lead.points) == 30
+
+
+def test_a_card_finished_40_days_ago_counts_if_it_is_among_the_last_30(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=3.0)
-    world.at = at(11)
-    world.cards.set(str(n), Change.to_state("done"))
+    finish(world, n, at(11))
     world.at = "2026-12-30T12:00:00Z"
-    row = world.cards.stats("gaps").by_type[0]
-    assert (row.cards, row.cost_median_usd, row.lead_median_s) == (0, None, None)
+    row = figures(world)
+    assert (row.cards, row.cost.median, row.lead.median) == (1, 3.0, 3600)
+    assert [p.card for p in row.cost.points] == [n]
 
 
-def test_a_board_without_targets_has_no_type_in_its_stats(world):
+def test_the_median_is_the_mean_of_the_middle_two_of_an_even_count_and_the_middle_of_an_odd_one(world):
+    world.define("gaps", BOARD + TARGETS)
+    for hour, cost in ((10, 1.0), (11, 5.0)):
+        finish(world, born(world, at(hour), cost=cost), at(hour, 30))
+    world.at = at(13)
+    assert figures(world).cost.median == 3.0
+    finish(world, born(world, at(12), cost=9.0), at(12, 30))
+    world.at = at(14)
+    assert figures(world).cost.median == 5.0
+
+
+def test_a_fixed_target_is_the_range_and_each_point_has_its_side(world):
+    world.define("gaps", BOARD + TARGETS)
+    for hour, cost, minutes in ((10, 1.0, 20), (11, 2.0, 60), (12, 5.0, 120)):  # below, exactly met, above
+        finish(world, born(world, at(hour), cost=cost), at(hour + minutes // 60, minutes % 60))
+    world.at = at(20)
+    row = figures(world)
+    assert (row.cost.kind, row.cost.low, row.cost.high, row.cost.n) == ("target", None, 2.0, 0)
+    assert [p.side for p in row.cost.points] == ["below", "below", "above"]  # met exactly is met
+    assert [p.out for p in row.cost.points] == [
+        False,
+        False,
+        True,
+    ]  # the brick says « out » itself: `below` is also a point within the target
+    assert (row.lead.kind, row.lead.low, row.lead.high, row.lead.n) == ("target", None, 3600, 0)
+    assert [p.side for p in row.lead.points] == ["below", "below", "above"]
+
+
+def test_a_figure_without_a_target_has_no_range_and_no_side(world):
     world.define("gaps", BOARD)
-    born(world, at(10))
-    assert world.cards.stats("gaps").by_type == []
+    finish(world, born(world, at(10), cost=3.0), at(11))
+    world.at = at(12)
+    row = figures(world)
+    for fig in (row.cost, row.lead):
+        assert (fig.kind, fig.low, fig.high, fig.n) == ("", None, None, 0)
+        assert [p.side for p in fig.points] == [""]
+    assert row.cost.median == 3.0
+
+
+def test_a_board_without_targets_lists_its_types_all_the_same(world):
+    world.define("gaps", BOARD)
+    assert [r.type for r in world.cards.stats("gaps").by_type] == ["work", "plain"]
 
 
 def test_a_usual_range_changes_no_gap_and_leaves_the_pass_silent(world):
@@ -238,3 +321,110 @@ def test_a_gap_of_a_card_carries_the_whole_contract_of_a_figure_read_against_its
         assert (g.high, g.delta) == (g.target, g.value - g.target)
     calm = gaps(world, born(world, at(12), cost=1.0), at(12, 5))
     assert [(g.status, g.out, g.delta) for g in calm.values()][:2] == [("within", False, 0), ("within", False, 0)]
+
+
+USUAL_COST = '\n[targets.usual]\ncost = { side = "high" }\nlead = { side = "low" }\n'
+COSTS = [1.0, 1.1, 0.9, 1.0, 1.2, 0.8, 1.0, 1.1, 50.0]  # oldest first; the last is the one that is far out
+
+
+def finish_all(w, costs, to="done"):
+    """One card of `work` ended per cost, an hour apart, the first the oldest; the clock stays after the last."""
+    for i, cost in enumerate(costs):
+        finish(w, born(w, at(1 + i), cost=cost), at(1 + i, 30), to)
+    w.at = at(20)
+
+
+def learned(costs, name="cost"):
+    """What Cycle itself learns from `costs` (oldest first), asked directly: the reference the stats page must equal."""
+    return Targets(usual=(Usual(name, "high"),)).learn({name: list(reversed(costs))})[name]
+
+
+def test_a_tracked_cost_is_read_against_the_range_cycle_learns_from_the_same_history(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS)
+    fig = figures(world).cost
+    want = learned(COSTS)
+    assert (fig.kind, fig.low, fig.high, fig.n) == ("usual", want.low, want.high, want.n)
+    assert fig.n == 9 and fig.high is not None
+    assert [p.value for p in fig.points] == COSTS  # the history is st.history's: oldest first
+
+
+def test_a_tracked_cost_under_eight_values_has_no_bounds_and_says_how_many_it_has(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS[:5])
+    fig = figures(world).cost
+    assert (fig.kind, fig.low, fig.high, fig.n) == ("usual", None, None, 5)
+    assert [p.side for p in fig.points] == [""] * 5
+
+
+def test_a_tracked_lead_is_learned_from_the_successes_alone(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS[:8])
+    finish(world, born(world, at(12), cost=1.0), at(12, 40), "dropped")  # a failure: in the cost's history, not the lead's
+    fig = figures(world)
+    assert (fig.cost.n, fig.lead.n) == (9, 8)
+
+
+def test_a_fixed_target_wins_over_the_range_a_tracked_figure_would_learn(world):
+    world.define("gaps", BOARD + TARGETS + USUAL_COST)
+    finish_all(world, COSTS)
+    fig = figures(world).cost
+    assert (fig.kind, fig.low, fig.high, fig.n) == ("target", None, 2.0, 0)
+
+
+def test_the_range_the_stats_give_a_type_is_the_one_a_card_under_way_of_that_type_is_read_against(world):
+    world.define("gaps", BOARD + TARGETS + USUAL_COST)
+    finish_all(world, COSTS)
+    n = born(world, at(21), cost=3.0)
+    world.at = at(21, 30)
+    fig = figures(world).cost
+    cost = gaps(world, n, at(21, 30))[("cost", "")]
+    assert (cost.kind, cost.low, cost.high, cost.n) == (fig.kind, fig.low, fig.high, fig.n) == ("target", None, 2.0, 0)
+    assert cost.status == "out" and cost.value > fig.high  # the page of the card and the stats say the same bound, the card out of it
+
+
+def test_a_range_only_learned_is_on_the_stats_but_a_card_has_no_cost_gap_for_it(world):
+    """What the GapView lacks (ADR 0072, D9): a learned range gives a card no Gap, so the type's range can be compared only to `Targets.learn`."""
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS)
+    n = born(world, at(21), cost=3.0)
+    fig = figures(world).cost
+    want = learned(COSTS)
+    assert (fig.low, fig.high, fig.n) == (want.low, want.high, want.n) and fig.high is not None
+    assert ("cost", "") not in gaps(world, n, at(21, 30))
+
+
+def test_a_point_has_a_side_only_beyond_a_bound_on_the_side_the_board_watches(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, [*COSTS[:8], 0.001])  # far below the range
+    assert [p.side for p in figures(world).cost.points] == [""] * 9  # the board watches the cost's high side: a low one is nothing
+    world.define("gaps", BOARD + '\n[targets.usual]\ncost = { side = "both" }\n')
+    assert figures(world).cost.points[-1].side == "below"
+    assert [p.out for p in figures(world).cost.points] == [False] * 8 + [True]  # a point under the usual range is out, and says so
+
+
+def test_a_point_far_above_the_range_is_above_and_the_ones_inside_have_no_side(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS)
+    assert [p.side for p in figures(world).cost.points] == [""] * 8 + ["above"]
+    assert [p.out for p in figures(world).cost.points] == [False] * 8 + [True]
+
+
+def test_a_cost_or_a_lead_the_board_does_not_track_stays_without_a_range(world):
+    world.define("gaps", BOARD)
+    finish_all(world, COSTS)
+    fig = figures(world).cost
+    assert (fig.kind, fig.low, fig.high, fig.n, fig.median) == ("", None, None, 0, 1.0)
+    assert [p.side for p in fig.points] == [""] * 9
+
+
+def test_a_type_figure_says_it_is_short_how_many_values_a_range_asks_and_which_point_is_the_latest(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS[:5])
+    fig = figures(world).cost
+    assert (fig.short, fig.need, fig.count) == (True, USUAL_MIN, 5)
+    assert [p.latest for p in fig.points] == [False, False, False, False, True]
+    world.define("gaps", BOARD + TARGETS)
+    assert figures(world).cost.short is False  # a target is a bound: never short
+    world.define("gaps", BOARD)
+    assert figures(world).cost.short is False  # not followed: not short, no range

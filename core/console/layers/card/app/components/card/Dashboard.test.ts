@@ -106,6 +106,11 @@ test("the metrics' tab draws the card's measure, as the rail's fold does; with n
   assert.ok(!/absente/.test(find("[data-test=card-panel]")!.textContent!));
 });
 
+test("the metrics' tab draws the card's figures in three sections, Coût, Temps and Mesure, with no prop more than before", async () => {
+  const { findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure: null }) }));
+  assert.deepEqual(findAll("[data-test=card-panel] [data-test=figures-section]").map((s) => s.querySelector("h3")!.textContent), ["Coût", "Temps", "Mesure"]);
+});
+
 test("an archived card awaits nothing, and a card with no board has no stage to draw: its column holds what was deposited, the Journal and the Timeline", async () => {
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
@@ -706,7 +711,7 @@ test("an option chosen in the conversation is the one the questionnaire's tab sh
 test("the metrics' tab opens on the same signal as the rail, and shows every reading", async () => {
   const row = (metric: string, out: boolean) => ({ metric, card: null, repo: null, files: [], head: 5, reads: "value", why: "", usual: null, out, delta: out ? 2 : 0, side: "high", source: "usual" });
   const measure = { at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 1, based: true, report: "none", rows: [row("lines", true), row("coverage", false)] };
-  const { find, findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, signal: { out: 1, of: 2, unranged: 0, n: 0, need: 8 } }) }));
-  assert.equal(find("[data-test=card-panel] [data-test=range-head]")!.textContent!.trim(), "1 hors plage");
+  const { find, findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, signal: { out: 1, of: 2, others: 1, outside: true, unranged: 0, n: 0, need: 8 } }) }));
+  assert.match(find("[data-test=card-panel] [data-test=figures-signal]")!.textContent!.replace(/\s+/g, " "), /1 hors plage, sur 2 chiffres de la carte/);
   assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
 });

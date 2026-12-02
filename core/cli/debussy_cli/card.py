@@ -288,10 +288,12 @@ def type_lines(s: BoardStats) -> list[str]:
     """Each type of a board with a target: its medians beside its targets, `-` where there is none."""
     rows = []
     for t in s.by_type:
-        cost = "-" if t.cost_median_usd is None else f"${t.cost_median_usd:.2f}"
-        cost_target = "-" if t.cost_target_usd is None else f"${t.cost_target_usd:.2f}"
-        lead = "-" if t.lead_median_s is None else duration(t.lead_median_s)
-        lead_target = "-" if t.lead_target_s is None else duration(t.lead_target_s)
+        if t.cost.kind != "target" and t.lead.kind != "target":
+            continue
+        cost = "-" if t.cost.median is None else f"${t.cost.median:.2f}"
+        cost_target = "-" if t.cost.high is None else f"${t.cost.high:.2f}"
+        lead = "-" if t.lead.median is None else duration(round(t.lead.median))
+        lead_target = "-" if t.lead.high is None else duration(round(t.lead.high))
         rows.append(f"type {t.type}  {t.cards} card(s)  cost {cost} (target {cost_target})  lead {lead} (target {lead_target})")
     return rows
 

@@ -846,6 +846,9 @@ class MeasureRow(View):
     delta: float = 0
     side: Literal["high", "low", "both"] | None = None
     source: Literal["", "usual", "target"] = ""
+    # The state of the reading in one word, decided once (card 263), so that no screen deduces it from a value and a bound: `out`, `in` its
+    # range or its target, `short` (tracked, no range yet: too little history), `absent` (no value, `why` says why when it knows), `plain` (not tracked).
+    state: Literal["in", "out", "short", "absent", "plain"] = "plain"
 
 
 class CardMeasure(View):
@@ -972,11 +975,16 @@ class GapView(View):
 class RangeSignal(View):
     """How many of a card's figures are out of their range (card 262), counted once, here, so the rail and the tab say the same: `out` the
     figures that cross a bound on a side the board watches (a figure of the last measure, or a cost, a lead or a stay above its target),
-    `of` the figures read, `unranged` those with no range yet and `n` the fewest values behind one of them, `need` the values a range asks.
+    `of` the figures read, `others` those read that are not out (in their range, or with none yet), `outside` whether any is out (the card is
+    out of range: the one word a screen reads its attention from), `unranged` those with no range yet and `n` the fewest values behind one of them,
+    `need` the values a range asks.
     Told, never a verdict: nothing is refused for it."""
 
     out: int = 0
     of: int = 0
+    others: int = 0
+    outside: bool = False
+    within: bool = False  # every figure read is within its range (`of` above 0, none out, none without a range yet): the one word « all in range » is said from
     unranged: int = 0
     n: int = 0
     need: int = USUAL_MIN
@@ -1133,6 +1141,11 @@ class CardListing(View):
     board_name: str = ""  # the board's name when the list is of one board (its id if it does not read), else empty
     state_label: str = ""  # the state as its board words it when the list is of one state of a board, else empty
     activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
+    outs: dict[
+        int, int
+    ] = {}  # with `activity`: of each card of the page that has figures out of their range, how many (`PlacedCard.out`, one rule); the others are not named
+    has_out: bool = False  # with `activity`: whether any card of the whole list has a figure out of range (the head of the list says it, nothing is compared)
+    out: int = 0  # with `activity`: how many cards of the whole list, every page, have one or more figures out of range; a count of cards, not a score
 
 
 class WorkCard(View):
@@ -1294,18 +1307,46 @@ class WaitingCards(View):
     paused: bool = False
 
 
+class TypePoint(View):
+    """One card of a type's history: the `card`, its `value` (dollars for a cost, seconds for a lead) and its `side` against the figure's
+    range, `above` or `below` it ("": the figure has no range). A value that meets a target exactly is `below`."""
+
+    card: int
+    value: float
+    side: Literal["above", "below", ""] = ""
+    out: bool = (
+        False  # the brick's word: the point is out of the range (a target, or the usual range on the side the board watches), either side
+    )
+    latest: bool = False  # the brick's word: the card is the type's latest of its history (the one a screen sets forward)
+
+
+class TypeFigure(View):
+    """A type's cost or lead over its history, the last 30 cards that ended (the lead: those that succeeded): the `median` of their
+    `points`, oldest first, None without any, and the range Cycle reads them against. `kind` `target` is a fixed target (`high`, no
+    `low`, `n` 0); `usual` is the range Cycle learns from these points (`low` and `high` None under `USUAL_MIN` values, `n` the values it has);
+    "" is a figure the board does not follow (no bounds, no side). A target wins over a usual range."""
+
+    median: float | None = None
+    low: float | None = None
+    high: float | None = None
+    n: int = 0
+    kind: Literal["usual", "target", ""] = ""
+    short: bool = False  # a tracked figure with too little history for a range (`kind` usual, no bound): a screen says « histoire insuffisante (n/need) »
+    need: int = USUAL_MIN  # the values a usual range asks
+    count: int = 0  # the points of the history
+    points: list[TypePoint] = []
+
+
 class TypeStats(View):
-    """A card type that has a cost or a lead target (ADR 0078), its medians beside them: `cards` that ended within 30 days, the median
-    cost of those (`cost_median_usd`) and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the
-    `cost_target_usd` and `lead_target_s` its board sets (None: none)."""
+    """A card type of a board, its figures: `cards` that ended among its last 30, and `cost` and `lead`, each the history of its last 30 cards
+    that ended with the range it is read against (the `median`, the `target` or usual range, a `side` per point): the board's stats page
+    draws them and compares nothing."""
 
     type: str
     label: str
     cards: int
-    cost_median_usd: float | None = None
-    cost_target_usd: float | None = None
-    lead_median_s: int | None = None
-    lead_target_s: int | None = None
+    cost: TypeFigure = TypeFigure()
+    lead: TypeFigure = TypeFigure()
 
 
 class StateStays(View):
@@ -1313,7 +1354,8 @@ class StateStays(View):
     a state the card had been in; the median and the p90 of their net time (`net_median_s`, `net_p90_s`: work and system, the Director's
     wait and the pause left out), the median net time of the 30 days before (`net_median_before_s`), the median raw time
     (`raw_median_s`) and `wait_share`, the share of the raw time the Director was awaited or the card put aside; the state's `target_s`
-    and the entries above it (`over`). None where nothing draws it, `over` too when the state has no target."""
+    and the entries above it (`over`); `net_change_s`, the median net time less the one before, and `change` (`same` under 30 s, else `up` or
+    `down`); `p90_over`, the p90 above the target (its gap). None where nothing draws it, `over` and `p90_over` too when the state has no target."""
 
     state: str
     label: str
@@ -1326,6 +1368,9 @@ class StateStays(View):
     wait_share: float | None = None
     target_s: int | None = None
     over: int | None = None
+    net_change_s: int | None = None
+    change: Literal["same", "up", "down"] | None = None
+    p90_over: bool | None = None
 
     @classmethod
     def of(cls, x: st.Stay, label: str) -> StateStays:
@@ -1341,6 +1386,9 @@ class StateStays(View):
             wait_share=x.wait_share,
             target_s=x.target,
             over=x.over,
+            net_change_s=x.net_change_s,
+            change=x.change,  # type: ignore[arg-type]
+            p90_over=x.p90_over,
         )
 
 
@@ -1379,7 +1427,7 @@ class BoardStats(View):
     `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
     `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
     share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
-    nothing to draw it from. `by_type`: its types that have a target, each with its medians (empty: the board sets none)."""
+    nothing to draw it from. `by_type`: every type, in the board's order, each with its figures."""
 
     board: str
     cost_24h_usd: float
@@ -1745,6 +1793,26 @@ class TimeSplit(View):
         return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system)
 
 
+class TimeLead(TimeSplit):
+    """The time of a card's delay, from its birth to its success (to now while it goes on): the five parts, `jobs_s` the jobs' two parts
+    together (run and queue), and the delay they add up to (`total_s`: work, jobs, wait and system), the one total a screen shows."""
+
+    jobs_s: int = 0
+    total_s: int = 0
+
+    @classmethod
+    def lead(cls, x: tl.Split) -> TimeLead:
+        return cls(
+            work_s=x.work,
+            job_run_s=x.job_run,
+            job_queued_s=x.job_queued,
+            wait_s=x.wait,
+            system_s=x.system,
+            jobs_s=x.job_run + x.job_queued,
+            total_s=x.total,
+        )
+
+
 class TimelineRow(View):
     """What happened in a phase of a card's timeline: a line of its journal (`kind`, `text` and the label of a kind its type declares,
     who signed it), a run of one of its sessions (`kind` "run": the session, the run's number, its status), or a Director's wait (`kind`
@@ -1827,7 +1895,7 @@ class TimelineFriction(View):
 
 class Timeline(View):
     """A card's journal told as time (`timeline`): from its first line to its end (now while it goes on, `live`; else when it was
-    archived), its time in five parts, what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
+    archived), its time in five parts, its delay in the same parts (`lead`: to its success, not to its end), what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
     not), its friction, and its phases, one per state it went through, in order."""
 
     card: int
@@ -1836,6 +1904,8 @@ class Timeline(View):
     live: bool
     total_s: int
     split: TimeSplit
+    lead: TimeLead | None = None  # the delay, from its birth to its success (to now under way); none when it failed
+    lead_why: Literal["", "failed"] = ""  # why there is no `lead`, when the timeline knows: the card failed, it has no delay
     cost_usd: float = 0.0
     waiting_s: int = 0
     friction: list[TimelineFriction] = []
@@ -1854,6 +1924,8 @@ class Timeline(View):
             live=t.live,
             total_s=t.split.total,
             split=TimeSplit.of(t.split),
+            lead=TimeLead.lead(t.lead) if t.lead else None,
+            lead_why="" if t.lead else "failed",
             cost_usd=t.cost,
             waiting_s=t.waiting,
             friction=[TimelineFriction(kind=k, count=n) for k, n in t.friction.items()],

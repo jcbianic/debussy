@@ -1422,7 +1422,7 @@ def test_stats_tells_each_type_with_a_target_its_medians_beside_them(world, cli)
     out = cli("card", "stats", "--board", "cibles").output
     assert "type work  1 card(s)  cost $3.00 (target $2.00)  lead 30m (target 1h00)" in out
     stats = json.loads(cli("card", "stats", "--board", "cibles", "--json").output)
-    assert [(t["type"], t["cost_median_usd"], t["lead_median_s"]) for t in stats["by_type"]] == [("work", 3.0, 1800)]
+    assert [(t["type"], t["cost"]["median"], t["lead"]["median"]) for t in stats["by_type"]] == [("work", 3.0, 1800)]
 
 
 def test_stats_of_a_board_without_targets_has_no_type_line(world, cli):

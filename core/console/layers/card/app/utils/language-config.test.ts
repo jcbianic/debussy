@@ -7,7 +7,8 @@ import type { CardDemand } from "./cards.ts";
 import type { CardPhase, CardRow, CardTimelineView } from "./cardTimeline.ts";
 import { cardCrumbs, cardDemandMark, cardDemandText, cardLinkState, cardOutcomeText, cardTabLabel } from "./cards.ts";
 import { cardFrictionChips, cardPhaseLabel, cardPhaseWindow, cardRowText, cardTimelineSummary, cardWaitHint } from "./cardTimeline.ts";
-import { cardRailAction, cardRailMetrics } from "./cardRail.ts";
+import { cardRailAction } from "./cardRail.ts";
+import { cardTimeSplit } from "./cardTime.ts";
 import { cardMeasureModules, type CardMeasure } from "./cardMeasure.ts";
 
 const fr = tongueOf("fr");
@@ -22,7 +23,7 @@ const phase = (o: Partial<CardPhase>): CardPhase => ({
   total_s: 2460, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
-  card: 1, start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  card: 1, lead: null, lead_why: "", start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
   friction: [], phases: [], ...o,
 });
 const said = (parts: { text: string; bold?: boolean }[]) => parts.map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
@@ -52,8 +53,9 @@ test("the timeline's sentence, its phases and its rows are said in English", () 
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "failed" }), en), "card-1 · run 2 failed");
   assert.equal(cardRowText(row({ kind: "wait", text: "Verdict", open: true }), en), "Director's wait: Verdict (ongoing)");
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "odd" }), en), "card-1 · run 2 odd", "a status the console does not know is shown as it is");
-  assert.deepEqual(cardRailMetrics(timeline({}), en).map((m) => m.label), ["Work time", "Job execution", "Job queue", "Director's wait", "System", "Runs", "Sessions", "Director's interventions"]);
-  assert.equal(cardRailMetrics(timeline({}), fr)[0]!.label, "Temps de travail");
+  const lead = { work_s: 60, job_run_s: 60, job_queued_s: 0, jobs_s: 60, wait_s: 60, system_s: 60, total_s: 240 };
+  assert.deepEqual(cardTimeSplit(lead, en)!.parts.map((p) => p.label), ["Work", "Jobs", "Director's wait", "System"]);
+  assert.deepEqual(cardTimeSplit(lead, fr)!.parts.map((p) => p.label), ["Travail", "Jobs", "Attente du Directeur", "Système"]);
 });
 
 test("a demand, an outcome, a pull request's state, a tab and a trail are said in English", () => {
@@ -80,12 +82,12 @@ test("the rail's first gesture and the quality rows are said in English, and an 
     r("tests", [{ name: "time.total_delta", value: 20 }], [{ name: "slow", value: 3 }]),
     r("complexity", null, [{ name: "python", value: 22 }]),
     r("lines", [{ name: "source_grown", value: 4 }, { name: "test_p95", value: 9 }], null),
-  ]), en);
+  ]), en, 8);
   assert.deepEqual(rows.map((x) => x.label), ["Patch coverage", "Hotspots touched", "Tests added", "Complex functions", "Net lines"]);
   assert.deepEqual(rows[0]!.detail, ["Δ overall +0,2 pt", "overall 98,4 % · patch lines covered 12"]);
   assert.deepEqual(rows[1]!.detail, ["hotspots touched 2", "share of the top 5 93 %"]);
   assert.deepEqual(rows[2]!.detail, ["Δ total duration +20 s", "over 1 s 3"]);
   assert.deepEqual(rows[3]!.detail, ["Python 22"]);
   assert.deepEqual(rows[4]!.detail, ["source grows above the p95 4 · test p95 9"]);
-  assert.equal(cardMeasureModules(m([r("lines", null, null)]), fr)[0]!.figure, "absente");
+  assert.equal(cardMeasureModules(m([r("lines", null, null)]), fr, 8)[0]!.figure, "absente");
 });

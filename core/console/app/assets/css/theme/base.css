@@ -6,8 +6,10 @@
 }
 
 /* The grain a style may lay on the ground (estampe's, and a pulled style's `texture = "grain"`): neutral, it darkens a light ground and
-   lightens a dark one, whatever the palette. */
+   lightens a dark one, whatever the palette. The band of a range (a track's usual range or target) and its edge, from the palette's accent so
+   every palette and both modes have one: `rangeScale.ts` places it, whoever draws a range paints it with these. */
 :root {
+  --sk-band: color-mix(in oklab, var(--sk-accent) 20%, transparent); --sk-band-edge: color-mix(in oklab, var(--sk-accent) 60%, transparent);
   --sk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.3'/%3E%3C/svg%3E");
 }
 

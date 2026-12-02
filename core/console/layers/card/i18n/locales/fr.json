@@ -91,7 +91,6 @@
       "newMessage": "nouveau",
       "cost": "Coût",
       "metrics": "Métriques",
-      "quality": "Qualité",
       "demands": "Demandes",
       "settings": "Réglages",
       "askTitle": "Demander des artefacts",
@@ -119,8 +118,6 @@
       "openPull": "Ouvrir la PR",
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
-      "targets": "Cibles",
-      "targetsOver": "{n} dépassée | {n} dépassées",
       "sessionsOf": "Sessions de {name}",
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes"
@@ -138,7 +135,6 @@
       "open": "Ouvrir la conversation →"
     },
     "cost": {
-      "detail": "Détail dans l'onglet Chronologie →",
       "none": "Aucun run n'a encore coûté.",
       "byWho": "Par intervenant",
       "byModel": "Par modèle",
@@ -162,13 +158,16 @@
         "subCards": "Sous-cartes"
       }
     },
-    "metrics": {
-      "reading": "Lecture de la chronologie…",
-      "work": "Temps de travail",
-      "jobRun": "Exécution des jobs",
-      "jobQueued": "File des jobs",
+    "time": {
+      "work": "Travail",
+      "jobs": "Jobs",
       "wait": "Attente du Directeur",
       "system": "Système",
+      "failed": "absent · la carte a échoué"
+    },
+    "figures": { "allIn": "Toutes dans la plage", "nothingHere": "Rien ne sort ici", "untracked": "Aucun chiffre suivi sur cette carte", "others": "{n} autre dans la plage ou sans plage | {n} autres dans la plage ou sans plage", "cost": "Coût", "time": "Temps", "measure": "Mesure", "signal": "Aucun hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte | {n} hors plage, sur {of} chiffres de la carte", "unranged": "{unranged} sans plage, histoire insuffisante ({n}/{need})" },
+    "metrics": {
+      "reading": "Lecture de la chronologie…",
       "runs": "Runs",
       "sessions": "Sessions",
       "interventions": "Interventions du Directeur"
@@ -219,6 +218,7 @@
     },
     "state": {
       "meta": "{n} cartes, dans l'ordre de l'état.",
+      "out": "{n} carte hors plage | {n} cartes hors plage",
       "none": "Aucune carte dans cet état.",
       "noGateway": "La passerelle ne répond pas."
     },
@@ -310,14 +310,6 @@
       "unreadable": "Le rapport de mesure du dépôt ne se lit pas : ses chiffres manquent.",
       "noReport": "Le board n'écrit pas de rapport de mesure : une étape de test qui nomme son fichier (`report`) donne la couverture, les tests, la complexité et les dettes."
     },
-    "range": {
-      "within": "Dans la plage",
-      "out": "{n} hors plage",
-      "of": "sur {n} chiffre de la carte | sur {n} chiffres de la carte",
-      "unranged": "{k} sans plage : histoire insuffisante ({n}/{need})",
-      "aria": "{head}, {sub}",
-      "keep": "Les chiffres hors plage"
-    },
     "measure": {
       "at": "mesurée le {when}",
       "uncommitted": ", non commité",
@@ -329,8 +321,10 @@
       "none": "pas encore mesurée",
       "unreadable": "rapport illisible",
       "noPatch": "aucune ligne de patch",
-      "summary": "{total} métriques, aucune absente | {total} métriques, dont {n} absente | {total} métriques, dont {n} absentes",
       "open": "Ouvrir les métriques",
+      "short": "histoire insuffisante ({n}/{need})",
+      "shortNoCount": "histoire insuffisante",
+      "in": "dans la plage",
       "out": "hors plage",
       "usual": "plage habituelle",
       "target": "cible",

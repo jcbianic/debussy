@@ -30,7 +30,7 @@ const rows = computed(() => boardStayRows(props.stays, tongue.value));
         <td class="stays__state">{{ r.label }}</td>
         <td :title="r.empty ? t('board.stays.noEntry') : undefined">{{ r.entries }}</td>
         <td class="stays__median">{{ r.median }}</td>
-        <td><span v-if="r.delta" class="stays__delta" :data-tone="r.delta.tone" :aria-label="r.delta.label || undefined">{{ r.delta.text }}</span><template v-else>—</template></td>
+        <td><span v-if="r.delta" class="stays__delta" :aria-label="r.delta.label || undefined">{{ r.delta.text }}</span><template v-else>—</template></td>
         <td><span class="stays__p90" :data-over="r.p90.over ? '' : undefined" :title="r.p90.title || undefined">{{ r.p90.text }}</span></td>
         <td :title="r.wait.title || undefined">{{ r.wait.text }}</td>
         <template v-if="r.target">
@@ -46,7 +46,7 @@ const rows = computed(() => boardStayRows(props.stays, tongue.value));
       <div class="stay-card__head">
         <span class="stay-card__state">{{ r.label }}</span>
         <span class="stay-card__median">{{ r.median }}</span>
-        <span v-if="r.delta" class="stays__delta" :data-tone="r.delta.tone" :aria-label="r.delta.label || undefined">{{ r.delta.text }}</span>
+        <span v-if="r.delta" class="stays__delta" :aria-label="r.delta.label || undefined">{{ r.delta.text }}</span>
       </div>
       <dl class="stay-card__facts">
         <dt>{{ t('board.stays.p90') }}</dt><dd><span class="stays__p90" :data-over="r.p90.over ? '' : undefined" :title="r.p90.title || undefined">{{ r.p90.text }}</span></dd>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics } from "./cardRail.ts";
-import type { CardDetail, CardGroup } from "./cards.ts";
+import { cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel } from "./cardRail.ts";
+import type { CardGroup } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -60,32 +60,4 @@ test("a parent card's sub-cards are a part of its cost, in the bar and in the sp
   const cost = { total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "sub-cards", agent: "", count: 2, cost_usd: 4 }], families: [] } as unknown as Parameters<typeof cardRailCost>[0];
   assert.deepEqual(cardRailCost(cost, FR_TONGUE).parts.map((p) => [p.part, p.label, p.pct]), [["handler", "Handler", 60], ["sub-cards", "Sous-cartes", 40]]);
   assert.equal(cardCostPartLabel(cost.parts[1]!, FR_TONGUE), "Sous-cartes · ×2");
-});
-
-test("the metrics are the timeline's figures", () => {
-  const m = cardRailMetrics({ split: { work_s: 3600, job_run_s: 300, job_queued_s: 120, wait_s: 600, system_s: 60 }, runs: 9, sessions: 3, interventions: 4 } as never, FR_TONGUE);
-  assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Exécution des jobs", "File des jobs", "Attente du Directeur", "Système", "Runs", "Sessions", "Interventions du Directeur"]);
-  assert.deepEqual(m.slice(0, 5).map((x) => x.value), ["1 h 00", "5 min", "2 min", "10 min", "1 min"]);
-  assert.deepEqual(m.slice(5).map((x) => x.value), ["9", "3", "4"]);
-});
-
-test("the rail's targets are worded one row each: its value, its target, its signed gap or « dans la cible »", () => {
-  const gap = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: 0, kind: "target" as const, status: "within" as const, low: null, high: 2, n: 0, side: "high" as const, out: false, source: "target" as const, ...g });
-  assert.deepEqual(cardRailTargets([], FR_TONGUE), { rows: [], over: 0 });
-  const t = cardRailTargets([
-    gap({ measure: "cost", value: 3.2, target: 2, over: true, delta: 1.2 }),
-    gap({ measure: "lead", value: 3600, target: 3000, over: true, delta: 600 }),
-    gap({ measure: "stay", state: "landing", state_label: "Atterrissage", value: 600, target: 900, over: false, delta: -300 }),
-  ], FR_TONGUE);
-  assert.equal(t.over, 2);
-  assert.deepEqual(t.rows.map((r) => [r.label, r.value, r.target, r.gap, r.over]), [
-    ["Coût", "$3.20", "$2.00", "+$1.20", true],
-    ["Délai", "1 h 00", "50 min", "+10 min", true],
-    ["Séjour · Atterrissage", "10 min", "15 min", "dans la cible", false],
-  ]);
-});
-
-test("a gap of exactly nothing over is in its target, and a measure read at zero is worded, never hidden", () => {
-  const t = cardRailTargets([{ measure: "cost", state: "", state_label: "", value: 0, target: 2, over: false, delta: 0, kind: "target" as const, status: "within" as const, low: null, high: 2, n: 0, side: "high" as const, out: false, source: "target" as const }], FR_TONGUE);
-  assert.deepEqual([t.rows[0]!.value, t.rows[0]!.gap, t.over], ["$0.00", "dans la cible", 0]);
 });

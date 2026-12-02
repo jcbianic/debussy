@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
-// (RailSummary), its split when it is in one (RailSplit, ADR 0069), its description (a fold of four lines, files included), the Director's feedback waiting to be sent (CardFeedback, opened again whenever one joins it), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality) under « N hors plage » (RangeSignal, card 262), open when one figure is out, what the Director asked for
+// (RailSummary), its split when it is in one (RailSplit, ADR 0069), its description (a fold of four lines, files included), the Director's feedback waiting to be sent (CardFeedback, opened again whenever one joins it), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), its figures (CardFigures in rail mode, read when opened): the signal in the fold's head, open by itself when one is out of range, and in it only what is out or the value that sums a section up (cost, targets, time, measure: one fold, as the Metrics tab reads them), what the Director asked for
 // (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardWrite } from "../../utils/cards";
@@ -39,8 +39,8 @@ const feedbackOpen = ref(true);   // the buffer's section, right under « where 
 watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
 const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
 const summaryFlag = computed(() => (cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));   // a decision awaits
-const targets = computed(() => cardRailTargets(props.detail.targets, tongue.value));
-const rangeHead = computed(() => cardRangeSignal(props.detail.signal, tongue.value).head);   // « N hors plage », said by the head of the fold even shut
+const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
+watch(() => props.detail.signal.outside, (out) => { if (out) metricsOpen.value = true; }, { immediate: true });   // a figure out of range opens the fold; folded again by hand, it stays so until another comes
 const facts = computed(() => [
   ...(card.value.board ? [{ label: t("card.rail.factType"), value: props.detail.type?.label || card.value.type || t("card.rail.noType") }] : []),
   ...(card.value.board ? [{ label: t("card.rail.factIssue"), value: cardOutcomeText(props.detail.outcome, tongue.value) }] : []),
@@ -72,12 +72,8 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
   <BaseFold v-if="detail.gates.length" name="card-rail-gates" :open="detail.gates.some((g) => g.holds.some((h) => h.who === 'director'))" :title="t('card.rail.gates')" icon="i-lucide-door-open" :count="detail.gates.filter((g) => !g.open).length"><CardRailGates :gates="detail.gates" /></BaseFold>
-  <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
-  <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over" :tone="targets.over > 0 ? 'warn' : undefined" :count-label="targets.over > 0 ? t('card.rail.targetsOver', { n: targets.over }) : undefined"><CardRailTargets :targets="detail.targets" /></BaseFold>
-  <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
-  <BaseFold name="card-rail-quality" :open="detail.signal.out > 0" :title="t('card.rail.quality')" icon="i-lucide-ruler" :count="detail.signal.out || undefined" :tone="detail.signal.out > 0 ? 'warn' : undefined" :count-label="detail.signal.out > 0 ? rangeHead : undefined">
-    <CardRangeSignal v-if="detail.measure || detail.signal.of" :signal="detail.signal" />
-    <CardRailQuality :measure="detail.measure" @open="emit('open', CARD_METRICS_TAB)" />
+  <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column" :count="signal ? props.detail.signal.out : undefined" :tone="signal?.attention ? 'warn' : undefined" :count-label="signal?.text" :count-title="signal?.text">
+    <CardFigures rail :detail="detail" :cost="cost" :timeline="timeline" @open="emit('open', CARD_METRICS_TAB)" />
   </BaseFold>
   <BaseFold v-if="askable || detail.demands.length" name="card-rail-demands" :open="false" :title="t('card.rail.demands')" icon="i-lucide-hand-helping" :count="detail.demands.length">
     <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">

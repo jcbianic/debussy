@@ -359,3 +359,79 @@ def test_a_detached_job_while_nothing_runs_is_job_time():
 def test_a_card_waiting_for_a_place_on_its_board_stays_system():
     t = timeline(BUILD, [run("id-1", "10:00", "10:10")], [(), ()], end=at("11:00"), live=True)
     assert five(t) == (10, 0, 0, 0, 50)  # nothing runs, no job waits: the board's capacity is `system`, never `job_queued`
+
+
+# ---- the lead: the time of the delay, from birth to success (T4 of card 263)
+
+ENDS = """
+[board]
+name = "Fins"
+
+[[types]]
+id = "work"
+
+[[states]]
+id = "build"
+label = "Construction"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "dropped"
+end = "failure"
+"""
+
+
+def _started(world, when="2026-11-20T10:00:00Z"):
+    world.define("ends", ENDS)
+    world.at = when
+    return str(world.cards.create(NewCard(title="Une carte", board="ends")).id)
+
+
+def test_the_lead_of_a_succeeded_card_stops_at_its_success_when_it_is_left_in_place(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:40:00Z"
+    world.cards.set(c, Change.to_state("done"))
+    world.at = "2026-11-20T15:00:00Z"  # left in place, not archived: the timeline runs on to now
+    t = world.cards.timeline(c)
+    state_at = world.cards.get(c).card.state_at
+    assert t.lead is not None and t.lead.total_s == 2400 == (instant(state_at) - instant("2026-11-20T10:00:00Z")).seconds
+    assert t.total_s > t.lead.total_s
+
+
+def test_the_lead_of_a_card_under_way_is_its_whole_time_at_that_instant(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:25:00Z"
+    t = world.cards.timeline(c)
+    assert t.lead is not None and t.lead.total_s == t.total_s == 1500
+    assert (t.lead.work_s, t.lead.wait_s, t.lead.system_s) == (t.split.work_s, t.split.wait_s, t.split.system_s)
+    assert t.lead.jobs_s == t.split.job_run_s + t.split.job_queued_s  # the jobs' part is the brick's: no screen adds it up
+    assert t.lead.total_s == t.lead.work_s + t.lead.jobs_s + t.lead.wait_s + t.lead.system_s
+
+
+def test_a_card_that_failed_has_no_lead(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:20:00Z"
+    world.cards.set(c, Change.to_state("dropped"))
+    world.at = "2026-11-20T12:00:00Z"
+    t = world.cards.timeline(c)
+    assert t.lead is None and t.lead_why == "failed"  # the brick says why the delay is absent
+
+
+def test_a_cards_lead_parts_add_up_to_its_lead(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:40:00Z"
+    world.cards.set(c, Change.to_state("done"))
+    world.at = "2026-11-20T11:00:00Z"
+    t = world.cards.timeline(c)
+    assert t.lead is not None
+    assert sum(getattr(t.lead, k) for k in ("work_s", "job_run_s", "job_queued_s", "wait_s", "system_s")) == t.lead.total_s
+
+
+def test_the_rule_cuts_the_lead_at_the_instant_it_is_given():
+    t = timeline(FRAMED, RUNS, AWAITED, end=at("11:00"), live=True, lead_end=at("10:42"))
+    assert t.lead is not None and t.lead.total == 2520 and t.lead.wait == 1800  # 10:10 to 10:40 awaited
+    assert t.split.total == 3600
+    assert timeline(FRAMED, RUNS, AWAITED, end=at("11:00"), live=True, lead_end=None).lead is None

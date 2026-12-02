@@ -26,7 +26,7 @@ const BUILD = phase({
 });
 const BEFORE = phase({ state: "draft", label: "Brouillon", rows: [row({ kind: "note", text: "x" })], split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 2460 } });
 const timeline = (o: Partial<CardTimelineView> = {}): CardTimelineView => ({
-  card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 },
+  card: 1, lead: null, lead_why: "", start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 },
   cost_usd: 1.7, waiting_s: 0, friction: [{ kind: "long_wait", count: 1 }], phases: [FRAMING, { ...BUILD, open: true }], ...o,
 });
 

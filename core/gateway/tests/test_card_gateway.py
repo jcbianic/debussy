@@ -175,10 +175,13 @@ def test_the_release_of_the_delivered_cards_is_served_and_says_when_nothing_coul
 
 def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     world.define("auto", AUTO)
-    assert client.get("/cards/board/auto/stats").json() == {
+    got = client.get("/cards/board/auto/stats").json()
+    by_type = got.pop("by_type")
+    assert got == {
         "board": "auto", "cost_24h_usd": 0, "cost_7d_usd": 0, "cost_usd": 0, "budget_per_card_usd": None,
-        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0, "by_type": [],
+        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0,
     }  # fmt: skip
+    assert [t["type"] for t in by_type] == ["work"]  # every type, with or without a target
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.get("/cards/board/auto/stats").json()["running"] == 1
     assert client.get("/cards/board/ghost/stats").status_code == 404
@@ -209,17 +212,31 @@ def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, worl
     world.define("auto", AUTO + "[targets]\ncost = { work = 2.0 }\n")
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert [(g["measure"], g["target"], g["over"]) for g in client.get("/cards/1").json()["targets"]] == [("cost", 2.0, False)]
-    assert client.get("/cards/board/auto/stats").json()["by_type"] == [
-        {
-            "type": "work",
-            "label": "work",
-            "cards": 0,
-            "cost_median_usd": None,
-            "cost_target_usd": 2.0,
-            "lead_median_s": None,
-            "lead_target_s": None,
-        }
-    ]
+    work = client.get("/cards/board/auto/stats").json()["by_type"][0]
+    assert {k: work[k] for k in ("type", "label", "cards")} == {"type": "work", "label": "work", "cards": 0}
+    assert not {"cost_median_usd", "cost_target_usd", "lead_median_s", "lead_target_s"} & work.keys()  # the figures carry them now
+    assert work["cost"] == {
+        "median": None,
+        "low": None,
+        "high": 2.0,
+        "n": 0,
+        "kind": "target",
+        "short": False,
+        "need": 8,
+        "count": 0,
+        "points": [],
+    }
+    assert work["lead"] == {
+        "median": None,
+        "low": None,
+        "high": None,
+        "n": 0,
+        "kind": "",
+        "short": False,
+        "need": 8,
+        "count": 0,
+        "points": [],
+    }
 
 
 def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
