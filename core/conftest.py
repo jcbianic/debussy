@@ -214,8 +214,12 @@ def _audit(event: str, args: tuple[Any, ...]) -> None:
 sys.addaudithook(_audit)
 
 
-def git(repo, *args):
-    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+def git(repo, *args) -> str:
+    """`git -C repo args`, as a test's committer; its stdout."""
+    done = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
+    )
+    return done.stdout
 
 
 def seen_of(cards, card) -> int:
@@ -644,6 +648,13 @@ class World:
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
         self.cards._worksite = self.cards.servers._worksite = sites
         self._sites = (sites, root)
+        return sites
+
+    def with_benches(self, root: Path | None, benches: Path) -> Worksites:
+        """The cards given a worksite at `root` (None: none) whose benches are at `benches`, on Card's three holders of it (the cards, their
+        servers, the handler's start): to be called before a card is made, since its handler is born with it (card 296)."""
+        sites = Worksites(root, benches=benches, merges=self._merges)
+        self.cards._worksite = self.cards.servers._worksite = self.cards._pass._worksite = sites
         return sites
 
     def close(self) -> None:

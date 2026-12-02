@@ -419,6 +419,13 @@ def test_without_env_local_the_instance_has_its_own_hidden_claude_folder(tmp_pat
     )  # bare: never ~/.claude
 
 
+def test_the_benches_are_at_the_instance_s_root_and_bare_in_the_runtime(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.benches == folder / ".cards"
+    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).benches == Path("/h/runtime/.cards")
+
+
 def test_env_local_places_the_claude_folder_elsewhere(tmp_path):
     folder = _acme(tmp_path, "DEBUSSY_CLAUDE_DIR=.other\n")
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})

@@ -101,6 +101,13 @@ class Settings:
         return base / _instance.VIBE_FOLDER
 
     @property
+    def benches(self) -> Path:
+        """Where each card has its bench, `.cards/` at the instance's root, else, bare, `<runtime>/.cards` (card 296); the same rule as
+        `claude_dir` and `vibe_dir`. Not made here: the module Chantier makes a bench, and the `.gitignore` that hides it."""
+        base = self.instance.folder if self.instance else self.runtime
+        return base / _instance.CARDS_FOLDER
+
+    @property
     def logs(self) -> Path:
         return self.runtime / "logs"
 

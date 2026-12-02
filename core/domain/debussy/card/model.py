@@ -715,6 +715,14 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
+def bench_brief(path: str) -> str:
+    """What a card's handler is told of its bench (card 296): where it is, absolute, and what it is. Data only, never a command and never
+    the folder it works in. Empty when the card has none."""
+    if not path:
+        return ""
+    return f"## Son établi\n`{path}` : un dossier à la carte seule, dans l'instance, ignoré par git, qui part avec elle."
+
+
 def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
     """What a card's handler is told of the card's work folders (ADR 0075, D4): one per repository of its board, its own, out of the
     board's clone, empty at its birth, with the clone it is made from. Data only: what to do with them is the handler's file."""

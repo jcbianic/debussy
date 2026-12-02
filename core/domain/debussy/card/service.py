@@ -395,6 +395,7 @@ class Cards:
         where: Callable[[str], str] = lambda key: "",
         copy_url: Callable[[str], str] | None = None,
         merges: Callable[[str, bool], Mapping[int, str]] | None = None,
+        benches: Path | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -404,7 +405,7 @@ class Cards:
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (the composition root's), `copy_url`: where a copy comes from
-        (default: GitHub's); `merges`: the merge commit of each merged pull request of a repository, by number (default: `Gh().merges`, the `gh` of this machine; its second argument is `fresh`)."""
+        (default: GitHub's); `merges`: the merge commit of each merged pull request of a repository, by number (default: `Gh().merges`, the `gh` of this machine; its second argument is `fresh`); `benches`: where each card has its bench (`<instance>/.cards`, card 296; None: none)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
@@ -416,6 +417,7 @@ class Cards:
             where=where,
             copy_url=copy_url,
             merges=merges or (lambda repository, fresh: gh.merges(repository, fresh)),
+            benches=benches,
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's

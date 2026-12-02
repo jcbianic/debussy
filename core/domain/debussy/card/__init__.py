@@ -240,6 +240,7 @@ def wire(
         github=issues_by(gh),
         pulls=gh.pull,
         folders=settings.runtime / "cards",
+        benches=settings.benches,
         env=lambda: Work.of(settings).apart(os.environ),
         copies=settings.runtime / "copies",
         where=lambda key: "",  # every card works at the seat until the atelier of a handler is known (card 226, T4)

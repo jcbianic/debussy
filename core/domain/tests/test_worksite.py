@@ -2,6 +2,7 @@
 clones it is told, what git says of a tree, a pull request's state, and the folder gone with its owner."""
 
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -442,3 +443,60 @@ def test_a_clone_is_read_with_the_worktrees_of_the_branches_asked(tmp_path):
     t = Worksites(None).clone(root, lambda shape: [b.name for b in shape.branches])
     assert t.answered and t.root is not None and t.root.path == str(root)
     assert Worksites(None).clone(root).root is not None and not Worksites(None).clone(tmp_path / "nowhere").answered
+
+
+def test_an_owner_has_its_bench_apart_from_its_work_folders(tmp_path):
+    sites = Worksites(tmp_path / "sites", benches=tmp_path / ".benches")
+    path = sites.bench("12")
+    assert path == str(tmp_path / ".benches" / "12") and Path(path).is_dir() and not any(Path(path).iterdir())
+    (Path(path) / "kept.md").write_text("x")
+    assert sites.bench("12") == path and (Path(path) / "kept.md").read_text() == "x"
+    assert (tmp_path / ".benches" / ".gitignore").read_text() == "*\n"
+
+
+def test_a_bench_is_ignored_by_the_repository_it_stands_in(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    bench = Path(Worksites(None, benches=repo / ".benches").bench("12"))
+    (bench / "draft.md").write_text("x")
+    (repo / "seen.md").write_text("y")
+    status = subprocess.run(
+        ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"], check=True, capture_output=True, text=True
+    ).stdout
+    assert status == "?? seen.md\n"
+
+
+def test_a_bench_needs_no_repository_and_no_root(tmp_path):
+    sites = Worksites(None, benches=tmp_path / ".benches")
+    assert sites.open("12", []) is None and Path(sites.bench("12")).is_dir()
+
+
+def test_a_bench_keeps_the_ignore_file_a_human_wrote(tmp_path):
+    (tmp_path / ".benches").mkdir()
+    (tmp_path / ".benches" / ".gitignore").write_text("mine\n")
+    Worksites(None, benches=tmp_path / ".benches").bench("12")
+    assert (tmp_path / ".benches" / ".gitignore").read_text() == "mine\n"
+
+
+def test_no_bench_is_made_with_no_benches_or_a_folder_that_cannot_hold_one(tmp_path):
+    assert Worksites(tmp_path).bench("12") == ""
+    (tmp_path / "file").write_text("x")
+    assert Worksites(None, benches=tmp_path / "file").bench("12") == ""
+
+
+def test_an_owner_s_bench_goes_with_it_even_when_a_work_folder_is_kept(tmp_path):
+    sites = Worksites(tmp_path / "sites", benches=tmp_path / ".benches")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (work / "a.py").write_text("changed\n")  # work not pushed: the work folder is kept
+    (Path(sites.bench("12")) / "draft.md").write_text("x")
+    (Path(sites.bench("13")) / "other.md").write_text("y")
+    assert sites.clear("12") == [str(work)]
+    assert not (tmp_path / ".benches" / "12").exists()
+    assert (tmp_path / ".benches" / "13" / "other.md").read_text() == "y" and (tmp_path / ".benches" / ".gitignore").read_text() == "*\n"
+
+
+def test_a_bench_goes_with_its_owner_with_no_root_too(tmp_path):
+    sites = Worksites(None, benches=tmp_path / ".benches")
+    sites.bench("12")
+    assert sites.clear("12") == [] and not (tmp_path / ".benches" / "12").exists()
