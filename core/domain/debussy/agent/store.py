@@ -146,6 +146,9 @@ SCHEMA_V13 = "DROP TABLE agent_proposals;"
 # 14. An agent's assignments found by its role: the delegations it gave and received are counted by partner, which scanned the table.
 SCHEMA_V14 = "CREATE INDEX assignments_role ON assignments(role);"
 
+# 15. The runner an agent is born at, kept for its sessions and for its delegations: `''` the Hub's (ADR 0106).
+SCHEMA_V15 = "ALTER TABLE assignments ADD COLUMN runner TEXT NOT NULL DEFAULT '';"
+
 # An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
 # reads a numeric prefix, so the text equality keeps only the canonical references).
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
@@ -219,6 +222,7 @@ def _entry(r: sqlite3.Row) -> AssignmentEntry:
         relief=bool(r["relief"]),
         thread=r["thread"],
         read_only=bool(r["read_only"]),
+        runner=r["runner"],
         outcome=r["outcome"],
         id=r["id"],
     )
@@ -247,7 +251,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args, kit, agent, threshold, relief, thread, read_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, kit, agent, threshold, relief, thread, read_only, runner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -268,6 +272,7 @@ class AssignmentStore:
                 int(a.relief),
                 a.thread,
                 int(a.read_only),
+                a.runner,
             ),
         )
         return replace(a, id=cur.lastrowid)

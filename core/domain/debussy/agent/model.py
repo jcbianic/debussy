@@ -109,6 +109,7 @@ class AssignmentEntry:
         ""  # what its owner gave it to hold (ADR 0076, H6): `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`; '' for none
     )
     read_only: bool = False  # born read-only (`Birth.read_only`, ADR 0079): every launch of its sessions loses the tools that write
+    runner: str = ""  # the runner it was born at, for good (ADR 0106): its sessions work there; empty: the Hub's
     outcome: str = ""  # how it was closed (ADR 0092): '', `done` or `dropped`; read only while it is archived (`AssignmentView`)
     id: int | None = None  # the ledger's, None before it is added
 

@@ -318,6 +318,7 @@ class Assignments:
         launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
             old = self._need(key)
+            birth = birth.model_copy(update={"runner": birth.runner or old.entry.runner})  # a relief stays where the relieved was
             new = self._born(req.name.strip() or old.entry.name, birth, role, caller, launch, kept)
         current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
@@ -367,6 +368,7 @@ class Assignments:
             title=req.title,
             cwd=req.cwd or mine[0].entry.cwd,
             brief=req.brief,
+            runner=session.runner,
         )
         return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
 
@@ -1858,6 +1860,7 @@ class Assignments:
             relief=birth.relief,
             thread=birth.thread,
             read_only=birth.read_only,
+            runner=birth.runner,
         )
         return Listed(self._store.add(entry))
 
@@ -1877,6 +1880,7 @@ class Assignments:
             effort=cast(Effort, e.effort),
             harness=(Agent.from_kept(e.agent).harness or "") if e.agent else "",
             cwd=e.cwd,
+            runner=e.runner,
             instructions=e.brief,
             kit=Kit.model_validate_json(e.kit) if e.kit else None,
             args=[] if e.kit else json.loads(e.args) if e.args else [],

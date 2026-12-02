@@ -32,6 +32,7 @@ class Birth(BaseModel):
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
     thread: str = ""  # what its owner gives it to hold (ADR 0076, H6), kept at its birth: `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
+    runner: str = ""  # the runner its sessions work at (ADR 0106), for good; empty: the Hub's. A delegation and a relief keep their giver's
     read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0079)
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
