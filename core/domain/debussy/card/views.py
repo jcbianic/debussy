@@ -864,7 +864,9 @@ class ContractRow(View):
     id: str
     text: str
     cells: list[ContractCell]
-    tickets: list[str] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
+    tickets: list[
+        str
+    ] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
 
 
 class ContractPromise(View):
