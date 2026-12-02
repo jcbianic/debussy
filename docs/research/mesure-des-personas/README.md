@@ -239,7 +239,7 @@ Marqueurs qui s'écartent (A contre C) : aucun.
 
 ### Relancer
 
-Commit `3b739c8db`, empreinte des fixtures `e7233577395591829370b88a65132e707a97f285ede9a539ac5fe08fbc2e218d`. Une seule commande, reprenable (une cellule qui a son `record.json` est sautée) :
+Commit `9b857efa8`, empreinte des fixtures `e7233577395591829370b88a65132e707a97f285ede9a539ac5fe08fbc2e218d`. Une seule commande, reprenable (une cellule qui a son `record.json` est sautée) :
 
     uv run --project core python docs/research/mesure-des-personas/measure.py all
 
@@ -277,6 +277,15 @@ La mesure ne dit rien de la valeur du reviewer sous Vibe sans `bash` : c'est un 
 
 **Hors de cette carte.** `debussy test --fast` échoue sur 3 erreurs `F821` (`caller` non défini, `core/domain/debussy/board/service.py:1287`). Elles préexistent : je les ai rejouées sur
 `origin/next` (`13937cf24`, la base de la branche) dans un worktree jetable, et la branche n'a aucun diff sous `core/`.
+
+**Quel code a produit quoi.** La matrice a été lancée au commit `d43ddd0ab` ; les 2 cellules perdues ont été rejouées et le juge a tourné au commit `4fceec532` ; les commits
+suivants (nettoyage, archive, rapport, corrections de la revue) n'ont touché ni les fixtures, ni la règle, ni les prompts : l'expurgation du nom, rendue stricte sur les mots entiers, n'a
+trouvé aucune occurrence du nom dans les 72 sorties, donc les prompts du juge sont les mêmes avec l'une ou l'autre version. Le rapport ci-dessus est régénéré à `9b857efa8` (le juge est
+en cache : rien n'est rejoué, les chiffres sont ceux du jugement).
+
+**Limites du banc que la revue de code a relevées et que je n'ai pas changées.** `--instance` et `--runtime` ont par défaut les chemins de cette machine ; le manifeste
+(`manifest.json`) n'est qu'un audit, puisque des cellules concurrentes se sont écrasé des lignes (le nettoyage ne s'y fie pas) ; les docstrings des stubs sont en français,
+parce que ce sont les octets exacts qui ont tourné (leur empreinte est celle du rapport).
 
 **Nettoyage.** Les 317 transcripts Claude Code de la mesure et les 4 profils Vibe qu'elle a créés ont été retirés de l'instance (`measure.py cleanup`) après leur mise en archive ; rien d'autre n'a été supprimé.
 Le dossier de travail est gardé tant que le Directeur n'a pas validé : la relance idempotente en a besoin, et il se supprime d'une commande (`rm -r ~/.local/state/debussy/measure-299`).
