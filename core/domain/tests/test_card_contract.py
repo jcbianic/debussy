@@ -3,7 +3,7 @@ the declaration its board gives, whether the framing is checked. A refusal write
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -74,3 +74,45 @@ def test_a_framing_whose_type_declares_a_contract_is_deposited_when_well_formed(
 
 def test_a_framing_whose_type_declares_none_is_not_checked(card, tmp_path):
     assert card.cards.deposit("2", "framing", [file(tmp_path, BAD)], DIRECTOR)
+
+
+# ------------------------------------------------------------------------------------------------------------ the grid, read back
+
+THREE = "## Critères d'acceptation\n\n- [C1: test] un\n- [C2: capture, structure] deux\n- [C5: structure, test, capture] cinq\n"
+ONE = "## Critères d'acceptation\n\n- [C9: test] neuf\n"
+
+
+def test_there_is_no_contract_before_the_framing(card):
+    assert card.cards.get("1").contract is None
+
+
+def test_the_grid_has_a_row_per_criterion_in_file_order_with_its_promised_cells_only(card, tmp_path):
+    card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
+    view = card.cards.get("1").contract
+    assert view.type == "framing"
+    assert [(r.id, r.text) for r in view.rows] == [("C1", "un"), ("C2", "deux"), ("C5", "cinq")]
+    assert [[c.proof for c in r.cells] for r in view.rows] == [["test"], ["capture", "structure"], ["test", "capture", "structure"]]
+    assert {c.state for r in view.rows for c in r.cells} == {"promised"}
+
+
+def test_the_last_framing_makes_the_grid(card, tmp_path):
+    card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
+    card.cards.deposit("1", "framing", [file(tmp_path, ONE)], HANDLER)
+    assert [r.id for r in card.cards.get("1").contract.rows] == ["C9"]
+
+
+def test_a_card_whose_type_declares_no_contract_has_no_grid_even_with_markers(card, tmp_path):
+    card.cards.deposit("2", "framing", [file(tmp_path, THREE)], DIRECTOR)
+    assert card.cards.get("2").contract is None
+
+
+def test_a_framing_deposited_before_the_contract_has_no_grid(card, tmp_path):
+    card.cards.deposit("2", "framing", [file(tmp_path, THREE)], DIRECTOR)  # a type that declares none: nothing read
+    card.cards.set("2", Change.to_type("work"))
+    assert card.cards.get("2").contract is None
+
+
+def test_the_count_is_the_criteria_and_the_promised_proofs(card, tmp_path):
+    card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
+    view = card.cards.get("1").contract
+    assert (view.criteria, view.promised) == (3, 6)
