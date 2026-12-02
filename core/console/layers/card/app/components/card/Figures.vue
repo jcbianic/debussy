@@ -57,6 +57,7 @@ const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] 
         <p v-else-if="detail.signal.within" class="rail-note" data-test="figures-all-in">{{ t("card.figures.allIn") }}</p>
         <p v-else-if="!detail.signal.of" class="rail-note" data-test="figures-untracked">{{ t("card.figures.untracked") }}</p>
         <p v-else-if="signal?.unranged" class="rail-note" data-test="figures-unranged">{{ signal.unranged }}</p>
+        <p v-else class="rail-note" data-test="figures-nothing-here">{{ t("card.figures.nothingHere") }}</p>
       </template>
       <CardMeasureReadings v-else :measure="detail.measure" :need="detail.signal.need" />
     </section>

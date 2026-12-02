@@ -153,3 +153,10 @@ test("a reading in its range says so in words and draws its track with a band an
   assert.match(m.textContent!, /dans la plage/);
   assert.ok(m.querySelector("[data-test=reading-band]") && m.querySelector("[data-test=reading-mark]"));
 });
+
+test("rail: when the figures out of range are the cost's or the delay's, the measure section says nothing comes out of it, never only its title", async () => {
+  const out = detail({ signal: { out: 2, of: 11, others: 9, outside: true, within: false, unranged: 0, n: 5, need: 8 } } as never);
+  const { find } = await mount(Figures, { detail: out, cost, timeline, rail: true });
+  assert.equal(find("[data-test=figures-all-in]"), null);
+  assert.equal(find("[data-section=measure] [data-test=figures-nothing-here]")!.textContent!.trim(), "Rien ne sort ici");
+});
