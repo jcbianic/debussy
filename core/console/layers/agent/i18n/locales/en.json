@@ -603,7 +603,7 @@
       "tally": "Connectors by state",
       "none": "mcp = [] · none of its sessions receives a connector. Detaching its last server does not give it back the account's: `debussy agent edit --account` removes the key.",
       "noneSeen": "No connector, and none seen in its runs.",
-      "strict": "Its sessions have only these connectors, defined in mcp.toml; the console does not write it.",
+      "strict": "Its sessions have only these connectors, defined in mcp.toml.",
       "vibe": "Mistral Vibe: the mcp key is ignored, the state is not read.",
       "noKey": "No mcp key: receives the account's {seen} connectors. In 30 days it called {called}.",
       "unreadable": "mcp.toml defines nothing: {why}",
