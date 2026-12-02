@@ -42,9 +42,23 @@ from pathlib import Path
 from debussy import git
 from debussy.git import Pull, Ref, Topology, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
+from debussy.runners import Runners
 from debussy.worksite import model as m
 from debussy.worksite.copies import Copies, github
-from debussy.worksite.model import Changes, Drifted, Place, Record, Released, Server, gap, merged
+from debussy.worksite.model import (
+    SITE_CLEAR,
+    SITE_DIR,
+    SITE_OPEN,
+    SITE_ROOT,
+    Changes,
+    Drifted,
+    Place,
+    Record,
+    Released,
+    Server,
+    gap,
+    merged,
+)
 
 _WORD = re.compile(r"[A-Za-z0-9_.-]+")
 _LEADER = [
@@ -69,10 +83,13 @@ class Worksites:
         copy_url: Callable[[str], str] | None = None,
         merges: Callable[[str, bool], Mapping[int, str]] = lambda repository, fresh: {},
         benches: Path | None = None,
+        runners: Runners | None = None,
     ):
         """`env`: the environment a server is launched with (asked at each launch); `grace`, `within`: the seconds a group gets to end
         before it is killed, and a server to answer before it has failed. `copies`: where the seat keeps its copies of the repositories
-        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from (None: GitHub's). `merges(repository, fresh)`: the merge commit of each merged pull request of a repository, by number."""
+        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from (None: GitHub's). `merges(repository, fresh)`: the merge commit of each merged pull request of a repository, by number.
+        `runners`: where the orders of a key at an atelier are written (`site.open`, `site.clear`)."""
+        self._runners = runners
         self._merges = merges
         self._benches = benches
         self._root, self._pulls, self._env, self._grace, self._within = root, pulls, env, grace, within
@@ -82,7 +99,10 @@ class Worksites:
     def open(self, key: str, repositories: Sequence[str]) -> Place | None:
         """The owner's folder, `<root>/<key>`, and in it a work folder per repository (its id, `work` for one that has none), made if
         they are not there, never emptied. None, and nothing said, when there is no root, no repository, or a folder cannot be made:
-        its caller works where it worked before."""
+        its caller works where it worked before. A key at an atelier is opened there by the order `site.open`, and its place said in keys
+        of the atelier's runtime (`runtime:sites/<key>[/<repository>]`): nothing is made here."""
+        if runner := self._where(key):
+            return self._ordered(runner, key, repositories)
         if self._root is None or not repositories:
             return None
         home = self._root / key
@@ -109,6 +129,15 @@ class Worksites:
         except OSError:
             return ""
         return str(home)
+
+    def _ordered(self, runner: str, key: str, repositories: Sequence[str]) -> Place | None:
+        """The order `site.open` written for the atelier of `key`, and the place it will make there; None when no order can be written."""
+        if self._runners is None or not repositories:
+            return None
+        body = json.dumps({"key": key, "repositories": list(repositories)})
+        self._runners.order(runner, SITE_OPEN, body, key)
+        home = f"{SITE_ROOT}:{SITE_DIR}/{key}"
+        return Place(home=home, works=tuple(f"{home}/{r or 'work'}" for r in repositories))
 
     def changes(self, key: str, asked: Sequence[tuple[str, str, Path, Ref, Ref]]) -> Changes:
         """What each head changed against its base, repository by repository `(prefix, name, clone, head, base)`, the prefix being the one
@@ -180,6 +209,10 @@ class Worksites:
         with no repository (no `.git`) goes. The work folders kept, by path (empty: all is gone, and nothing when it has none)."""
         if self._benches is not None:  # a bench holds no work to protect: it goes whatever is kept, and with no root too
             shutil.rmtree(self._benches / key, ignore_errors=True)
+        if runner := self._where(key):
+            if self._runners is not None:
+                self._runners.order(runner, SITE_CLEAR, json.dumps({"key": key}), key)
+            return []  # what the atelier keeps is said by its report
         if self._root is None:
             return []
         self.stop(key, why="stop")  # what runs ends before its folder goes

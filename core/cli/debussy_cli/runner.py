@@ -101,11 +101,18 @@ def serve_(
     """Take the Hub's orders and run them here, until Ctrl-C."""
     import debussy.runners  # the function `serve` and the file `serve.py` share a name: reached by attribute, never imported as a file
     import debussy.session
+    import debussy.worksite
+    from debussy.runners import Performer
 
     kept = _read(folder)
     hub = HubHttp(str(kept["url"]), str(kept["fingerprint"]), str(kept["id"]), str(kept["token"]))
     work = Work.pinned(str(kept["url"]), str(kept["fingerprint"]))  # its runs reach the Hub's door by a launcher that pins it
-    turn = debussy.runners.serve(hub, {"run": debussy.session.performer(folder / "runs", os.environ, work)}, folder)
+    runtime = folder / "runs"  # the root `runtime:` of the keys, for the runs and the chantier alike
+    performers: dict[str, Performer] = {
+        "run": debussy.session.performer(runtime, os.environ, work),
+        "site": debussy.worksite.SitePerformer(runtime),
+    }
+    turn = debussy.runners.serve(hub, performers, folder)
     try:
         while True:
             turn.turn()

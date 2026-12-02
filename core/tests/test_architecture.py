@@ -117,7 +117,11 @@ ADAPTERS = {
     "ids": {"service", "store"},
     "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
-    "worksite": {"service", "copies"},  # copies: the seat's copies of the repositories it reads, a folder, a lock, a thread (card 226)
+    "worksite": {
+        "service",
+        "copies",
+        "performer",
+    },  # performer: the atelier's half, a folder (card 300); copies: the seat's copies of the repositories it reads, a folder, a lock, a thread (card 226)
     "library": {"service"},  # model is pure
     "runners": {"service", "store", "hub", "http", "serve"},
 }
@@ -438,7 +442,6 @@ FOR_TESTS["plan"] = set()
 FOR_TESTS["runners"] = {
     "PROTOCOL",
     "HubInMemory",
-    "Performer",
     "Serve",
 }  # the runner's half before its CLI (card 300): HubHttp (300-3.1, which `runner serve` uses from 300-3.2), HubInMemory, Performer, Serve and serve, which PR 3 retires; the Hub's id and the protocol number, which T4.2a's tests read; Joined, RunnerView and Taken left it with the door, which answers with them (300-2.1)
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
@@ -694,9 +697,9 @@ INTERFACE = {
         23,
     ),  # card 300 (300-3.2): HubHttp is now reached by `runner join|serve` (the CLI), so its seven verbs count: the port's five (pending, take, report, push, file), already in the Hub, and two that grow the interface, fingerprint_of (what `join` offers a person to pin, nothing sent) and join (the door's login, pinned), which only a machine with no token yet can use, so no Hub method does; card 300 (300-3.1): + HubHttp, the Hub across the network (its verbs are the port's, which Hub already counts); card 300 (300-2.2): + sweep, the pass that notices a runner fallen silent (the beat is kept in a file, so only a change of presence moves the ledger's mark: the console is not woken every 25 s); the engine's pass calls it; card 300 (300-2.1): + proves, the one check of a runner's token, which the gateway's door makes at every `/runners/{id}/…` (the names stay: Joined, RunnerView and Taken now have the door as their user); card 300 (300-1.5): + Hub, HubInMemory, Performer, Serve, serve, the runner's half of the orders, which Session's `performer` is given; push is now called by it, so it leaves VERBS_FOR_TESTS; # card 300 (300-1.2, ADR 0106 D2): + SCHEMA_V2, Order, Report, Taken and the verbs absent, order, cancel, pending, take, taken_with, report, stream, push, orders_of: the orders a runner is given, takes once, reports and streams, which Session writes and reads from 300-1.3; card 248 (T4.2a, ADR 0106): the register: HUB, PROTOCOL, SCHEMA_V1, Joined, RunnerView, Runners, wire; its verbs list, of, join, and usable (T4.2a, 1.2: whether a session may be born at a runner, which Session asks at each start)
     "worksite": (
-        3,
-        14,
-    ),  # card 296: + bench: a card's own folder in the instance, ignored by git, a pointer in its brief and never its cwd (ADR 0083); card 280 (T4): + releases: the release of each merged pull request of a repository (the module Git's two reads joined), which Card asks and no agent can; card 254 (T1a): + clone: Card reads Git by the Chantier, never itself (ADR 0083 D6); card 182 (T3): + servers, sweep: the servers that live under the root, and every record judged by the pass (end of life, pid reused, orphan taken again, address listened on; ADR 0097); card 182 (T2): + drift: a work folder against the commit deposited, through the module Git (ADR 0097); Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083); card 182 (T1): + Server, serve, server, stop: a process launched on a work folder, in a group of its own, its port the OS's, read and judged on demand, ended by its group (ADR 0097)
+        4,
+        16,
+    ),  # card 296: + bench (a card's own folder, ADR 0083); card 300 (300-4.2): + SitePerformer and its two verbs, perform and pump: the atelier's half of the orders `site.*`, which `runner serve` is given beside the runs'; card 280 (T4): + releases: the release of each merged pull request of a repository (the module Git's two reads joined), which Card asks and no agent can; card 254 (T1a): + clone: Card reads Git by the Chantier, never itself (ADR 0083 D6); card 182 (T3): + servers, sweep: the servers that live under the root, and every record judged by the pass (end of life, pid reused, orphan taken again, address listened on; ADR 0097); card 182 (T2): + drift: a work folder against the commit deposited, through the module Git (ADR 0097); Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083); card 182 (T1): + Server, serve, server, stop: a process launched on a work folder, in a group of its own, its port the OS's, read and judged on demand, ended by its group (ADR 0097)
 }
 
 

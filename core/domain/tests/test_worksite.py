@@ -1,6 +1,7 @@
 """The module Chantier (ADR 0083): where an owner works, apart from every other. Its folders on the disk, what a branch changed across the
 clones it is told, what git says of a tree, a pull request's state, and the folder gone with its owner."""
 
+import json
 import os
 import subprocess
 import time
@@ -500,3 +501,74 @@ def test_a_bench_goes_with_its_owner_with_no_root_too(tmp_path):
     sites = Worksites(None, benches=tmp_path / ".benches")
     sites.bench("12")
     assert sites.clear("12") == [] and not (tmp_path / ".benches" / "12").exists()
+
+
+def a_runner(tmp_path):
+    """A Hub's register with one runner joined for a Director, and its id."""
+    from debussy.runners import Runners
+    from debussy.schema import open_ledger
+
+    runners = Runners(open_ledger(":memory:"), tmp_path / "runners")
+    return runners, runners.join("jc", "laptop").id
+
+
+def test_a_key_at_a_runner_is_opened_by_an_order_and_its_place_said_in_keys(tmp_path):
+    runners, runner = a_runner(tmp_path)
+    sites = Worksites(tmp_path / "sites", where=lambda key: runner, runners=runners)
+    place = sites.open("12", ["", "api"])
+    assert place is not None
+    assert place.home == "runtime:sites/12" and place.works == ("runtime:sites/12/work", "runtime:sites/12/api")
+    assert not (tmp_path / "sites").exists()  # nothing is made at the Hub
+    (order,) = runners.orders_of("12")
+    assert (order.kind, order.runner) == ("site.open", runner)
+    assert json.loads(order.body) == {"key": "12", "repositories": ["", "api"]}
+
+
+def serving(tmp_path, runners, runner):
+    """The atelier's half over the Hub's register, its folder `tmp_path/there`, and that folder."""
+    from debussy.runners import HubInMemory, serve
+    from debussy.worksite import SitePerformer
+
+    there = tmp_path / "there"
+    return serve(HubInMemory(runners, runner, {}), {"site": SitePerformer(there)}, tmp_path / "state"), there
+
+
+def test_a_runner_opens_and_clears_with_the_hub_s_rules(tmp_path):
+    runners, runner = a_runner(tmp_path)
+    sites = Worksites(tmp_path / "sites", where=lambda key: runner, runners=runners)
+    turn, there = serving(tmp_path, runners, runner)
+    sites.open("12", ["", "api"])
+    turn.turn()
+    assert all((there / "sites/12" / w).is_dir() for w in ("work", "api"))
+    sites.clear("12")
+    turn.turn()
+    assert not (there / "sites/12").exists()
+    assert [(o.kind, o.report.code) for o in runners.orders_of("12")] == [("site.open", 0), ("site.clear", 0)]
+
+
+def test_a_runner_keeps_a_work_folder_whose_work_is_not_pushed(tmp_path):
+    runners, runner = a_runner(tmp_path)
+    sites = Worksites(tmp_path / "sites", where=lambda key: runner, runners=runners)
+    turn, there = serving(tmp_path, runners, runner)
+    sites.open("12", ["api"])
+    turn.turn()
+    (there / "sites/12/api").rmdir()
+    a_clone(there / "sites/12/api", branch="work")
+    (there / "sites/12/api/a.py").write_text("modified")
+    sites.clear("12")
+    turn.turn()
+    assert (there / "sites/12/api/a.py").read_text() == "modified"
+    assert "gardés : api" in runners.orders_of("12")[-1].report.why
+
+
+def test_the_default_clone_at_a_runner_is_said_there_or_not(tmp_path):
+    runners, runner = a_runner(tmp_path)
+    turn, there = serving(tmp_path, runners, runner)
+    runners.order(runner, "site.clone", json.dumps({"name": "api"}), "r")
+    turn.turn()
+    a_clone(there / "clones/api")
+    runners.order(runner, "site.clone", json.dumps({"name": "api"}), "r")
+    turn.turn()
+    first, second = runners.orders_of("r")
+    assert first.report.code == 1 and "api" in first.report.why and second.report.code == 0
+    assert sorted(p.name for p in (there / "clones").iterdir()) == ["api"]  # the performer cloned nothing
