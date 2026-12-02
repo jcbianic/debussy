@@ -50,7 +50,8 @@ const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
-const ask = async (text: string, path: string, files: File[]) => { talk.open.value = true; await talk.tell(id.value, text, files, path); };
+const asking = useAct();   // a question about a document goes to the agent's route here, the panel opens on it
+const ask = (text: string, path: string, files: File[]) => asking.run(async () => { talk.open.value = true; await talk.tell(id.value, text, files, path); });
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
 const now = useNow();
@@ -114,7 +115,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     </template>
     <template v-else-if="tab === 'documents'">
       <AgentDocuments v-if="documents.list.value" v-model:draft="documents.draft.value" :list="documents.list.value" :doc="documents.doc.value" :editing="documents.editing.value" :busy="documents.busy.value || talk.telling.busy.value"
-                      :error="documents.failure.value || talk.telling.failure.value" :can-ask="true" @open="documents.open" @edit="documents.edit" @save="documents.save" @ask="ask" />
+                      :error="documents.failure.value || asking.failure.value" :can-ask="true" @open="documents.open" @edit="documents.edit" @save="documents.save" @ask="ask" />
     </template>
     <template v-else-if="tab === 'costs'">
       <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="windows" :label="$t('agent.costs.window')" data-test="agent-cost-window" @update:model-value="showWindow" /></div>
