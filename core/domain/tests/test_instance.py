@@ -535,6 +535,24 @@ def test_a_bad_listen_table_is_invalid_and_names_the_key(tmp_path, table):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "listen" in e.value.why
 
 
+def test_the_door_of_the_runners_is_closed_unless_the_file_says_where_it_listens(tmp_path):
+    none = read(define(tmp_path))
+    assert (none.runners_listen, none.runners_port) == ("", 3152)
+    i = read(define(tmp_path, TOML + '[runners]\nlisten = "192.168.1.20"\nport = 4152\n'))
+    assert (i.runners_listen, i.runners_port) == ("192.168.1.20", 4152)
+    assert read(define(tmp_path, TOML + '[runners]\nlisten = "10.0.0.5"\n')).runners_port == 3152
+    assert "runners_listen" not in i.model_dump()  # the console is not told
+
+
+@pytest.mark.parametrize(
+    "table", ["[runners]\nlisten = 3", '[runners]\nlisten = ""', "[runners]\nport = 4152", '[runners]\nlisten = "10.0.0.5"\nport = 0', "[runners]\nlistn = 1"]
+)
+def test_a_bad_runners_table_is_invalid_and_names_the_key(tmp_path, table):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n"))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "runners" in e.value.why
+
+
 def test_the_listen_address_is_read_in_the_instance_s_local_settings(tmp_path):
     folder = define(tmp_path)
     (folder / ".env.local").write_text("DEBUSSY_LISTEN_ADDRESS=10.0.0.5\n")

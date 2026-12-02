@@ -30,6 +30,7 @@ import json
 import os
 import shutil
 import signal
+import ssl
 import subprocess
 import sys
 import time
@@ -46,6 +47,7 @@ from debussy.kernel.instance import (
     CONSOLE_PORT,
     GATEWAY_PORT,
     LOOPBACK,
+    RUNNERS_PORT,
     Instance,
     Origin,
     debussy_version,
@@ -129,6 +131,9 @@ class Site:
     layers: tuple[Path, ...] = ()  # the console layers of the extensions the instance turns on (`kernel.extension.console_layers`)
     listen: str = LOOPBACK  # the address the console listens on, as written; the gateway's is loopback
     listen_from: Origin = "default"
+    runners_listen: str = ""  # the address the door of the runners listens on, as written; "" when `[runners]` is left out: no door
+    runners_port: int = RUNNERS_PORT
+    runners_from: Origin = "default"
 
     @classmethod
     def of(cls, s: Settings) -> Site:
@@ -140,7 +145,10 @@ class Site:
         )
         folder = s.instance.folder if s.instance else None
         listen, listen_from = _listen(s.env, s.instance)
-        return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance), listen, listen_from)
+        door = (s.instance.runners_listen, s.instance.runners_port, "debussy.toml") if s.instance and s.instance.runners_listen else ("",)
+        return cls(
+            s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance), listen, listen_from, *door
+        )
 
     @property
     def console_dir(self) -> Path:
@@ -181,6 +189,10 @@ class Site:
         return tuple(f"{n}:{self.console_port}" for n in names)
 
     @property
+    def runners_host(self) -> str:
+        return f"[{self.runners_listen}]" if ":" in self.runners_listen else self.runners_listen
+
+    @property
     def _host(self) -> str:
         return f"[{self.listen}]" if ":" in self.listen else self.listen
 
@@ -197,8 +209,21 @@ def listen_refusal(s: Site, *, dev: bool, logins: int | None = None) -> str | No
     always fine. Off it, the console is on the local network (ADR 0107), so it refuses: an address that is no IP (a name), every
     interface (0.0.0.0, ::), an address that is not private, `--dev` (the dev server holds no door), and no active login (`logins`
     counts them; None: not counted yet, the address alone is judged)."""
-    ip, here = _ip(s.listen), f"the address {s.listen} (from {s.listen_from})"
     fix = "set `[listen] address` in debussy.toml, DEBUSSY_LISTEN_ADDRESS or --listen to a private IP address of this machine"
+    return _refusal(s.listen, s.listen_from, fix, "the console", dev=dev, logins=logins)
+
+
+def runners_refusal(s: Site, *, logins: int | None = None) -> str | None:
+    """Why `debussy start` must not open the door of the runners on this `Site`'s address (ADR 0106 D6): the refusals of `listen_refusal`,
+    but `--dev`, which is the console's. None when no door is asked for (`runners_listen` is empty) or when it may."""
+    if not s.runners_listen:
+        return None
+    fix = "set `[runners] listen` in debussy.toml to a private IP address of this machine, or leave `[runners]` out"
+    return _refusal(s.runners_listen, s.runners_from, fix, "the door of the runners", dev=False, logins=logins)
+
+
+def _refusal(address: str, origin: Origin, fix: str, what: str, *, dev: bool, logins: int | None) -> str | None:
+    ip, here = _ip(address), f"the address {address} (from {origin})"
     if ip is None:
         return f"{here} is not an IP address: a name may point anywhere. {fix}"
     if ip.is_unspecified:
@@ -206,7 +231,7 @@ def listen_refusal(s: Site, *, dev: bool, logins: int | None = None) -> str | No
     if ip.is_loopback:
         return None
     if not ip.is_private:
-        return f"{here} is not a private address: the console is never put on a public network. {fix}"
+        return f"{here} is not a private address: {what} is never put on a public network. {fix}"
     if dev:
         return f"--dev is refused off loopback ({here}): its dev server holds no door. Start without --dev, or listen on 127.0.0.1"
     if logins == 0:
@@ -360,7 +385,7 @@ def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Co
 
 
 def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Command]:
-    """The services, in the order they start: the gateway, then the console."""
+    """The services, in the order they start: the gateway, the door of the runners when `[runners]` asks for one, then the console."""
     out = [
         Command(
             "gateway",
@@ -374,6 +399,18 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
             origin=s.gateway_from,
         )
     ]
+    if s.runners_listen:  # the door: a service of its own, in TLS, that the gateway's loopback never serves (ADR 0106 D6)
+        out.append(
+            Command(
+                "runners",
+                (sys.executable, "-m", "debussy_gateway.door"),
+                out[0].cwd,
+                {k: v for k, v in out[0].env.items() if k in ("DEBUSSY_RUNTIME", "DEBUSSY_GATEWAY_PORT", "DEBUSSY_HOME", "DEBUSSY_INSTANCE")}
+                | {"DEBUSSY_RUNNERS_ADDRESS": s.runners_listen, "DEBUSSY_RUNNERS_PORT": str(s.runners_port)},
+                url=f"https://{s.runners_host}:{s.runners_port}/health",
+                origin=s.runners_from,
+            )
+        )
     if console:
         # NITRO_SHUTDOWN_TIMEOUT: the stream each browser holds (`/api/changes`, ADR 0087) never ends, and Nitro waits 30 s for it by
         # default; a second, as the gateway does, and the stop is not left to `down`'s SIGKILL
@@ -387,9 +424,41 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
     return out
 
 
+TLS = "runners/tls"  # under the runtime: the door's certificate and key
+VALID_DAYS = 3650  # a certificate is pinned by its fingerprint, never judged by its date; it is made once and never renewed by itself
+
+
+_UNVERIFIED = ssl._create_unverified_context()  # the probe asks the door if it answers, not who it is (a runner pins the fingerprint)
+
+
+def certificate(runtime: Path, *, run: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run) -> str:
+    """The door's certificate, made once with `openssl` (self-signed, `<runtime>/runners/tls/cert.pem`, its key `key.pem` in 0600) and
+    never made again by itself: a runner pins its fingerprint at `join`, so a new one sends every runner to join again (ADR 0064).
+    Returns the fingerprint, the sha256 of the certificate (hex); no `openssl`, or one that fails, is a `StartError` that says why."""
+    tls = runtime / TLS
+    cert, key = tls / "cert.pem", tls / "key.pem"
+    if not (cert.is_file() and key.is_file()):
+        if shutil.which("openssl") is None:
+            raise StartError("the door of the runners needs `openssl` to make its certificate, and it is not installed")
+        tls.mkdir(parents=True, exist_ok=True)
+        made = run(
+            ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", str(VALID_DAYS)]
+            + ["-subj", "/CN=debussy-hub", "-keyout", str(key), "-out", str(cert)],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+        )
+        if made.returncode != 0:
+            cert.unlink(missing_ok=True)
+            key.unlink(missing_ok=True)
+            raise StartError(f"openssl could not make the door's certificate (exit {made.returncode}): {made.stderr.strip()[-300:]}")
+        key.chmod(0o600)
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
+
+
 def http_ok(url: str) -> bool:
     try:
-        with urllib.request.urlopen(url, timeout=1):
+        with urllib.request.urlopen(url, timeout=1, context=_UNVERIFIED if url.startswith("https:") else None):
             return True
     except urllib.error.HTTPError:
         return True  # it answers

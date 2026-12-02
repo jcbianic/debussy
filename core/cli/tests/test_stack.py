@@ -858,3 +858,67 @@ def test_the_console_sources_are_the_wheels_force_include_and_exist_in_the_check
     shipped = {dest.removeprefix("debussy_cli/console/") for dest in forced.values()}
     assert shipped == set(stack.SOURCES)
     assert all((cli.parent / "console" / name).exists() for name in stack.SOURCES)
+
+
+# ---- the door of the runners: its certificate (card 300, ADR 0106 D6)
+
+
+def test_the_certificate_is_made_once_and_its_fingerprint_survives_a_restart(tmp_path):
+    import hashlib
+    import ssl
+    import stat
+
+    first = stack.certificate(tmp_path)
+    tls = tmp_path / "runners" / "tls"
+    cert, key = tls / "cert.pem", tls / "key.pem"
+    assert first == hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
+    assert stat.S_IMODE(key.stat().st_mode) == 0o600
+    made = (cert.read_bytes(), key.read_bytes())
+    assert stack.certificate(tmp_path) == first  # a restart: read, never made again
+    assert (cert.read_bytes(), key.read_bytes()) == made
+
+
+def test_without_runners_listen_no_door_is_started(tmp_path):
+    s = settings(tmp_path)
+    assert (s.runners_listen, s.runners_port) == ("", 3152) and [c.name for c in stack.commands(s)] == ["gateway", "console"]
+    asked = settings(tmp_path, **an_instance(tmp_path, '[runners]\nlisten = "127.0.0.1"\nport = 4152\n'))
+    assert (asked.runners_listen, asked.runners_port, asked.runners_from) == ("127.0.0.1", 4152, "debussy.toml")
+    gw, door, co = stack.commands(asked)
+    assert [c.name for c in (gw, door, co)] == ["gateway", "runners", "console"]
+    assert door.url == "https://127.0.0.1:4152/health"
+    assert door.env["DEBUSSY_RUNNERS_ADDRESS"] == "127.0.0.1" and door.env["DEBUSSY_RUNNERS_PORT"] == "4152"
+    assert door.env["DEBUSSY_RUNTIME"] == str(asked.runtime) and door.argv[-1] == "debussy_gateway.door"
+    assert door.cwd == gw.cwd and door.origin == "debussy.toml"
+    assert door.env["DEBUSSY_GATEWAY_PORT"] == "3151"  # what a command run at the door's `/cli` hands on, so its runs reach the gateway again
+    assert not any("DEBUSSY_RUNNERS" in k for k in gw.env)  # the gateway on loopback does not hold the door
+
+
+def runners_refused(tmp_path, listen, *, logins=None):
+    return stack.runners_refusal(replace(settings(tmp_path), runners_listen=listen, runners_from="debussy.toml"), logins=logins)
+
+
+def test_runners_listen_takes_the_refusals_of_listen(tmp_path):
+    assert runners_refused(tmp_path, "", logins=0) is None  # no door asked for: nothing to refuse
+    for ok in ("127.0.0.1", "::1", PRIVATE, "fd00::5"):
+        assert runners_refused(tmp_path, ok, logins=1) is None
+    for bad, said in (("door.example", "not an IP"), ("0.0.0.0", "every interface"), ("::", "every interface"), ("8.8.8.8", "not a private")):
+        why = runners_refused(tmp_path, bad, logins=1)
+        assert why and bad in why and said in why and "[runners] listen" in why and "from debussy.toml" in why
+    why = runners_refused(tmp_path, PRIVATE, logins=0)
+    assert why and "no Director has an active login" in why  # `join` opens with a login: none, no one can join
+    assert runners_refused(tmp_path, "127.0.0.1", logins=0) is None  # on loopback the key opens the door as it does elsewhere
+
+
+def test_start_refuses_without_openssl_and_says_why(tmp_path, monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(StartError) as e:
+        stack.certificate(tmp_path)
+    assert "openssl" in str(e.value) and "not installed" in str(e.value) and not (tmp_path / "runners" / "tls").exists()
+
+    def broken(argv, **kw):
+        return subprocess.CompletedProcess(argv, 1, "", "unknown option")
+
+    monkeypatch.undo()
+    with pytest.raises(StartError) as e:
+        stack.certificate(tmp_path, run=broken)
+    assert "exit 1" in str(e.value) and "unknown option" in str(e.value) and not (tmp_path / "runners" / "tls" / "key.pem").exists()

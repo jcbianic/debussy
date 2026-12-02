@@ -83,6 +83,20 @@ ROUTERS = (
 )  # one per brick, the instance's and the account's: a function of `() -> Debussy` that returns an APIRouter
 
 
+def translate(app: FastAPI) -> None:
+    """What every app of the gateway answers to a refusal: a `DomainError` by its kind's status, a request a brick built itself and
+    pydantic refused as INVALID (422)."""
+
+    @app.exception_handler(DomainError)
+    async def refusal(_: Request, e: DomainError) -> JSONResponse:
+        return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
+
+    @app.exception_handler(pydantic.ValidationError)
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
+        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
+
+
 def create_app(
     debussy: Debussy | None = None,
     *,
@@ -177,14 +191,7 @@ def create_app(
         )
         return response
 
-    @app.exception_handler(DomainError)
-    async def refusal(_: Request, e: DomainError) -> JSONResponse:
-        return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
-
-    @app.exception_handler(pydantic.ValidationError)
-    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
-        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
-        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
+    translate(app)
 
     @app.get("/health")
     def health() -> dict[str, bool]:

@@ -93,7 +93,8 @@ def content(path: Path) -> tuple[bytes, str]:
     return out.getvalue(), seen.hexdigest()
 
 
-def router(bricks: Callable[[], Debussy], directors: Directors | None, watch: Watch) -> APIRouter:
+def router(bricks: Callable[[], Debussy], directors: Directors | None, watch: Watch, *, listing: bool = True) -> APIRouter:
+    """The routes of the door. `listing`: also `GET /runners`, the Director's, which the gateway serves and the door of the runners does not."""
     r = APIRouter(tags=["runners"])
     tries = director.Tries(directors) if directors else None
 
@@ -103,9 +104,11 @@ def router(bricks: Callable[[], Debussy], directors: Directors | None, watch: Wa
             return None
         return director.refused("NO_RUNNER", NO_RUNNER)
 
-    @r.get("/runners", response_model=list[RunnerView])
-    def listed() -> list[RunnerView]:
-        return bricks().runners.list()
+    if listing:
+
+        @r.get("/runners", response_model=list[RunnerView])
+        def listed() -> list[RunnerView]:
+            return bricks().runners.list()
 
     @r.post("/runners/join", response_model=Joined, responses={401: {}})
     async def join(body: Joining) -> Joined | Response:
