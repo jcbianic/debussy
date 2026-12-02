@@ -572,6 +572,19 @@ def test_the_figure_of_a_card_is_its_headline_where_the_measure_gives_one():
     assert "coverage" not in bare and bare["lines"] == 0  # absent is no figure, never 0
 
 
+@pytest.mark.proves("309:C1")
+def test_a_measure_keeps_the_proofs_of_its_own_card_alone(two, repo):
+    report = '{"proof:1:C1:pytest:t.test_a": 1, "proof:2:C1:pytest:t.test_b": 1, "proof:1:C2:e2e:x.mjs": 0, "coverage.total": 90}'
+    two.cards.write("1", Measure(tree_of(repo), report=report))
+    kept = j.measurement(lines_of(two, 1)[0]).report
+    assert kept == {"proof:1:C1:pytest:t.test_a": 1, "proof:1:C2:e2e:x.mjs": 0, "coverage.total": 90}  # the other card's name is gone
+    rows = rows_of(two)
+    assert named(rows["coverage"].repo) == {"total": 90} and not any(
+        "proof" in f.name for r in rows.values() for f in [*(r.card or []), *(r.repo or [])]
+    )
+
+
+
 # ---- the structure of the branch, by brick (card 310, ADR 0072 D4 amended): a closed key of the report, kept whole or dropped whole
 
 STRUCTURE = {

@@ -1378,6 +1378,7 @@ class Cards:
             line.timings,
             [j.measurement(e) for _, e in ended],
             suite=line.suite,
+            card=c.id,
             reference=ended[0][0].id if ended else None,
             usual=self._cycle_for(c.board).cards.targets.learn(figures) if c.board else None,
         )

@@ -181,6 +181,9 @@ def grown(m: Measure) -> tuple[str, ...]:
     return tuple(t.path for t in m.files if t.kind in m.p95 and t.lines > m.p95[t.kind] and t.added > t.removed)
 
 
+PROOF = "proof:"  # a test that declares a criterion: `proof:<card>:Cn:<suite>:<test>`, 1 when the suite ran it, 0 when it did not
+
+
 def _strings(x: object) -> tuple[str, ...] | None:
     return tuple(sorted(x)) if isinstance(x, list) and all(isinstance(i, str) for i in x) else None
 
@@ -271,9 +274,11 @@ def measure(
     suite: Suite = "full",
     reference: int | None = None,
     usual: Mapping[str, UsualRange] | None = None,
+    card: int | None = None,
 ) -> Measure:
     """`window`: the final measures of the cards of the board that ended in success, the last one first (the reference is the first,
-    `reference` the number of its card). `suite` is the one the measure is taken by."""
+    `reference` the number of its card). `suite` is the one the measure is taken by. `card`: the card measured; of the proofs the report
+    names (`proof:<card>:Cn:…`, ADR 0072 amended by card 309) only its own are kept, those of past cards staying in the code."""
     sizes: dict[str, list[int]] = {k: [] for k in KINDS}
     for path, n in tree.lines.items():
         if kind := kind_of(path):
@@ -285,6 +290,7 @@ def measure(
         key=lambda t: t.path,
     )
     numbers, unreadable, structure = read_report(report) if report is not None else ({}, False, None)
+    numbers = {n: v for n, v in numbers.items() if not n.startswith(PROOF) or n.startswith(f"{PROOF}{card}:")}
     numbers |= {f"{TIME}{n}": round(v, 1) for n, v in (timings or {}).items() if math.isfinite(v) and v >= 0}  # kept whatever the report
     spots, share = hot(tree.lines, window[:WINDOW])
     return Measure(
