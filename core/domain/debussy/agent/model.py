@@ -662,6 +662,55 @@ def connectors(
     )
 
 
+@dataclass(frozen=True)
+class Keep:
+    """A server `mcp.toml` defines, which a key would let the agent keep: its calls, whether it `called` it (the prefilled ones), the
+    variables of its definition that `.env.local` does not give (`absent`, names)."""
+
+    server: str
+    ok: int
+    ko: int
+    called: bool
+    absent: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Loss:
+    """A connector of the account that the agent called or saw fail, which a key would take away: its calls, and whether it would
+    have to be defined (`to_define`: called, `mcp.toml` does not define it)."""
+
+    server: str
+    ok: int
+    ko: int
+    to_define: bool
+
+
+@dataclass(frozen=True)
+class StrictPlan:
+    """What the passage to strict does to an agent without a key: the `account`'s connectors its runs saw, what it `keeps`, what it
+    `loses`, and how many of the account's it `never_called`."""
+
+    account: int
+    keeps: tuple[Keep, ...]
+    loses: tuple[Loss, ...]
+    never_called: int
+
+
+def strict_plan(found: Connectors, defined: Mapping[str, Sequence[str]], present: set[str]) -> StrictPlan | None:
+    """The plan of the passage to strict of an agent `found` judges: None for one that has a key or whose harness reads nothing of the
+    connectors. `defined`: each server `mcp.toml` defines with the names of its variables; `present`: those `.env.local` gives."""
+    if found.declared is not None or found.unread:
+        return None
+    calls = {c.server: c for c in found.lines}
+    called = set(found.suggested)
+    keeps = tuple(
+        Keep(n, calls[n].ok if n in calls else 0, calls[n].ko if n in calls else 0, n in called, tuple(v for v in env if v not in present))
+        for n, env in sorted(defined.items())
+    )
+    loses = tuple(Loss(c.server, c.ok, c.ko, c.server not in defined) for c in found.lines)
+    return StrictPlan(found.seen, keeps, loses, found.idle)
+
+
 def _worst(lines: Sequence[Connector]) -> list[Connector]:
     return sorted(lines, key=lambda c: (WORST_FIRST.index(c.state), c.server))
 
