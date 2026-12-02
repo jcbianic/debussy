@@ -17,7 +17,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
   <section class="card-repo" :data-repo="source.repository" :data-missing="source.missing || undefined" data-test="card-repo">
     <header class="card-repo__head">
       <UIcon :name="mark.icon" class="icon-m" :data-muted="mark.muted || undefined" :data-source="source.source" data-test="card-repo-source" />
-      <b>{{ source.repository || t("card.changes.instance") }}</b>
+      <b :title="source.repository || undefined">{{ source.repository_name || t("card.changes.instance") }}</b>
       <a v-if="source.pull && source.pull_state" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-test="card-repo-pull"><UIcon name="i-lucide-git-pull-request" class="icon-s" />{{ t("card.changes.pull", { n: source.pull }) }}</a>
       <a v-else-if="source.pull" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-unread="true" data-test="card-repo-pull">{{ t("card.changes.pullUnread", { n: source.pull }) }}</a>
       <code class="mono card-repo__refs">

@@ -137,7 +137,7 @@ export const CHANGES: CardChange[] = [
 ];
 
 /** What the diff of `CHANGES` was read on: one repository, nothing missing. */
-export const SOURCE: CardDiffSource = { repository: "app", clone: "/c/app", head: "card-42", base: "origin/HEAD", source: "default", missing: "", missing_from: "", looked: [], files: 2, added: 3, removed: 1, pull: 0, pull_url: "", pull_state: "", stale: false, fetched_at: "", copied: false };
+export const SOURCE: CardDiffSource = { repository: "app", repository_name: "acme/app", clone: "/c/app", head: "card-42", base: "origin/HEAD", source: "default", missing: "", missing_from: "", looked: [], files: 2, added: 3, removed: 1, pull: 0, pull_url: "", pull_state: "", stale: false, fetched_at: "", copied: false };
 
 /** A box's question, answered (« x ») at 09:12 or not. */
 const boxQuestion = (id: string, answered = false) => ({

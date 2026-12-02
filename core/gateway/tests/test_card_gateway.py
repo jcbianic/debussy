@@ -634,7 +634,8 @@ def test_the_diff_answers_a_source_per_repository_with_what_is_missing(client, w
     [source] = client.get("/cards/1/diff").json()["sources"]
     assert source["head"] == "card-1" and source["base"] == "origin/HEAD" and source["source"] == "default"
     assert source["missing"] in ("clone", "head", "base") and source["missing_from"] in ("", "default")
-    assert set(source) >= {"repository", "clone", "looked", "files", "added", "removed"}
+    assert set(source) >= {"repository", "repository_name", "clone", "looked", "files", "added", "removed"}
+    assert (source["repository"], source["repository_name"]) == ("product", "acme/produit")
 
 
 def test_a_sessions_home_is_its_card_and_board(client, world):

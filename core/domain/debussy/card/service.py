@@ -1173,17 +1173,16 @@ class Cards:
         repositories = self._boards.repositories(c.board)
         default_id = next((r.id for r in repositories if r.default), "")
         clones = [
-            (default_id, True, self._boards.workdir(c.board)),
-            *((r.id, False, r.path) for r in repositories if not r.default and r.present),
+            (default_id, True, self._boards.workdir(c.board), next((r.repository for r in repositories if r.default), "")),
+            *((r.id, False, r.path, r.repository) for r in repositories if not r.default and r.present),
         ]
         clones = [x for x in clones if only is None or x[0] == only]
-        names = {r.id: r.repository for r in repositories}  # a copy is the repository's `owner/name`, empty when the board declares none
         declared = j.declared(journal)
         urls = [a.deposit.url for _, a in sorted(held.items()) if is_pull(a.deposit.url)]
         tied = bs.pulls_of(urls, {r.id: r.repository for r in repositories})
         pulls = {
             repo: (url, self._worksite.pull(url) if not all(declared.get(repo, ("", ""))) else None)
-            for repo, _, _ in clones
+            for repo, *_ in clones
             if (url := tied.get(repo))
         }
         lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0109)
@@ -1191,7 +1190,7 @@ class Cards:
             with self._lock:  # `_branch` runs with the lock released
                 lent = j.declared(self._journals.of(d.owner(c.parent)))
         wants = bs.wanted(c.id, clones, declared, pulls, lent)
-        found = self._worksite.changes(str(c.id), [(w.prefix, names.get(w.repository, ""), Path(w.clone), w.head, w.base) for w in wants])
+        found = self._worksite.changes(str(c.id), [(w.prefix, w.name, Path(w.clone), w.head, w.base) for w in wants])
         return wants, found
 
     @staticmethod

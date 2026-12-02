@@ -21,9 +21,14 @@ test("each source has its icon, and the default alone is muted", async () => {
   }
 });
 
-test("a repository of the instance says so, and a repository says its id", async () => {
-  assert.match((await mount(ChangeRepo, { source: { ...SOURCE, repository: "" } })).find("[data-test=card-repo] b")!.textContent!, /Dépôt de l'instance/);
-  assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo] b")!.textContent, "app");
+test("a repository says its owner/name and its id on hover; one of no repository says the instance and has no hover", async () => {
+  const none = (await mount(ChangeRepo, { source: { ...SOURCE, repository: "", repository_name: "" } })).find("[data-test=card-repo] b")!;
+  assert.match(none.textContent!, /Dépôt de l'instance/);
+  assert.equal(none.getAttribute("title"), null);
+  const { find } = await mount(ChangeRepo, { source: SOURCE });
+  assert.equal(find("[data-test=card-repo] b")!.textContent, "acme/app");
+  assert.equal(find("[data-test=card-repo] b")!.getAttribute("title"), "app");
+  assert.equal(find("[data-test=card-repo]")!.getAttribute("data-repo"), "app");
 });
 
 test("a missing base is struck, a warning says what, where it was looked for and what to fix, and « Relire » asks to read again", async () => {

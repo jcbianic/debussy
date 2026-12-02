@@ -1080,6 +1080,7 @@ class DiffSource(View):
     `removed` are the header's counts."""
 
     repository: str
+    repository_name: str  # the repository's GitHub name, owner/name, what a person reads; empty when the instance has none
     clone: str
     head: str
     base: str

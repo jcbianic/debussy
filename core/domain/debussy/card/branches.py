@@ -3,10 +3,10 @@ base a clone is asked for, and what a read that found less than that says.
 
     pulls_of(urls, repositories)  the pull request each repository is tied to, from the addresses deposited (the last wins)
     numbers_in(urls, repository)  the numbers of the pull requests of one repository the addresses hold, in order
-    wanted(card, clones, declared, pulls, parent)   the `Want` of each clone `(repository, default, path)`: the head and base the card
+    wanted(card, clones, declared, pulls, parent)   the `Want` of each clone `(repository, default, path, name)`: the head and base the card
                            declares for it, else those of its pull request, by exact name; else, for the base, its parent card's declared
                            head (ADR 0109); else the head `card-<n>` by prefix against the default branch
-    said(want, read, copied)  the `DiffSource` of a clone read: what was compared, what is missing and where it was looked for; read on the
+    said(want, read, copied)  the `DiffSource` of a clone read (its id and its GitHub name): what was compared, what is missing and where it was looked for; read on the
                            seat's copy of `copied` (`owner/name`) when it is not empty: that name is what is shown, never `stale`"""
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ _STRENGTH: tuple[Source, ...] = ("declared", "pull", "parent", "default")  # the
 @dataclass(frozen=True)
 class Want:
     repository: str  # the repository's id, empty when the board declares none
+    name: str  # its GitHub name, `owner/name`, empty when the instance has no repository
     prefix: str  # what leads its files' paths: empty for the default repository's
     clone: str
     head: Ref
@@ -54,17 +55,17 @@ def numbers_in(urls: Sequence[str], repository: str) -> list[int]:
 
 def wanted(
     card: int,
-    clones: Sequence[tuple[str, bool, str]],
+    clones: Sequence[tuple[str, bool, str, str]],
     declared: Mapping[str, tuple[str, str]] | None = None,
     pulls: Mapping[str, tuple[str, Pull | None]] | None = None,
     parent: Mapping[str, tuple[str, str]] | None = None,
 ) -> list[Want]:
-    """What to ask of each clone `(repository id, whether it is the default one, its path)`, in the order given. For each field the
+    """What to ask of each clone `(repository id, whether it is the default one, its path, its GitHub name)`, in the order given. For each field the
     strongest source wins: the card's declaration of the repository (`declared`: its id to `(head, base)`, an empty base undeclared),
     else the pull request deposited for it (`pulls`: its id to the address and what GitHub said, None when it could not), each looked
     for by its exact name; else the default."""
     out = []
-    for repo, default, path in clones:
+    for repo, default, path, name in clones:
         head, base = (declared or {}).get(repo, ("", ""))
         url, p = (pulls or {}).get(repo, ("", None))
         lent = (parent or {}).get(repo, ("", ""))[0]
@@ -74,6 +75,7 @@ def wanted(
         out.append(
             Want(
                 repo,
+                name,
                 "" if default else repo,
                 path,
                 Ref(head) if head else Ref(d.branch(card), prefix=True),
@@ -102,6 +104,7 @@ def said(w: Want, read: BranchChanges, copied: str = "", fresh: bool = False) ->
         missing, from_, looked = "head", w.head_from, list(read.head.looked)
     return DiffSource(
         repository=w.repository,
+        repository_name=w.name,
         clone=copied or w.clone,
         head=read.head.name or w.head.name,
         base=read.base.name or w.base.name or "origin/HEAD",
