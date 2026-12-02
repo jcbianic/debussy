@@ -94,7 +94,7 @@ def test_the_refusals_write_nothing(world):
 
 
 def test_a_server_not_defined_names_those_that_are_or_says_why_the_file_is_unreadable(world):
-    a, _ = world_of(world, 'mcp = []\n' + FILE)
+    a, _ = world_of(world, "mcp = []\n" + FILE)
     with pytest.raises(DomainError) as e:
         edit(a, connect=["ghost"])
     assert "github" in e.value.why and "linear" in e.value.why

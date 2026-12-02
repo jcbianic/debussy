@@ -85,6 +85,17 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
   vue ne peut la porter. **Amende D14** : la lecture touche le ledger, le `stat` de `mcp.toml` et les noms de `.env.local`.
 - `to_fix` compte une fois chaque serveur de l'instance en échec, non défini ou dont une variable est absente.
 
+## Attache (T2, carte 307)
+
+- **`edit` est la seule écriture** de la clé `mcp` : `connect`, `disconnect`, `strict`, `account`, une écriture (`Folder.write`) calculée
+  sur le texte relu sous le verrou des agents, donc deux attaches n'en perdent aucune. La même clé n'écrit rien.
+- **Le passage en strict est gardé par le domaine.** Un `connect` sur un agent sans clé est refusé (REFUSED `STRICT`) sans `strict`, et
+  le refus dit ce que l'agent perdrait : ni la CLI, ni l'API, ni un agent ne le font sans le vouloir. `model.strict_plan` (pure) en
+  dit le détail (`AgentConnectors.strict`) : ce qu'il garde (les serveurs définis, préremplis s'ils sont appelés), ce qu'il perd.
+- **`account` retire la clé** : le retour aux connecteurs du compte, le fichier rendu octet pour octet. Refusé (INVALID `MCP`) avec
+  `connect` ou `disconnect`, comme `strict` sans `connect`.
+- L'effet vient à la prochaine mission (D6) : `mcp` est dans `VERSIONED`, une mission née avant garde sa version.
+
 ## Risques
 
 - Un connecteur qui fuit malgré le mode strict (plugin, `.mcp.json`) : mesuré absent avec cette ligne de lancement ; l'état

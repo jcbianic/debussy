@@ -265,6 +265,7 @@ def test_the_strict_plan_keeps_the_servers_defined_and_loses_the_account_s_that_
     ]
     c = d.connectors(None, {"github", "linear"}, "", "claude", rows)
     plan = d.strict_plan(c, {"github": ("GITHUB_TOKEN",), "linear": ()}, {"LINEAR_KEY"})
+    assert plan is not None
     assert plan.account == 4 and plan.never_called == 1
     assert [(k.server, k.ok, k.ko, k.called, k.absent) for k in plan.keeps] == [
         ("github", 4, 1, True, ("GITHUB_TOKEN",)),
