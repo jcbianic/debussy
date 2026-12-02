@@ -11,19 +11,10 @@
 @import "@nuxt/ui";
 
 @import "./theme/scales.css";
-@import "./theme/palettes/strip.css";
-@import "./theme/palettes/partition.css";
 @import "./theme/palettes/orbite.css";
-@import "./theme/palettes/estampe.css";
 @import "./theme/palettes/contraste.css";
-@import "./theme/palettes/clavier.css";
 @import "./theme/palettes/library.css";
-@import "./theme/styles/strip.css";
-@import "./theme/styles/partition.css";
 @import "./theme/styles/orbite.css";
-@import "./theme/styles/estampe.css";
-@import "./theme/styles/contraste.css";
-@import "./theme/styles/clavier.css";
 @import "./theme/bridge.css";
 @import "./theme/base.css";
 @import "./theme/curtain.css";

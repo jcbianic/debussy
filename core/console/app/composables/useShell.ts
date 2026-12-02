@@ -110,14 +110,12 @@ export function useAsideClaim() {
 const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
 
 /** The palette and the style (cookies), set on <html data-palette data-style>, the server's render too. A remembered value that became
- *  unknown falls back to the default of its setting. The skin remembered before the split (`debussy-skin`) is read, while neither new cookie
- *  exists, as the palette and the style of its name, and written as the two (appearanceFrom); it then expires on its own.
+ *  unknown falls back to the default of its setting.
  *  A palette or a style the instance pulled from a library is `library:<word>`: it is read from the gateway (`/palettes`, `/styles`), at the
  *  server's render too and only when it is the one chosen (reading the libraries touches git: the list of the others waits for `loadPulled`,
  *  when the Director opens the appearance), and written on <html> as variables of the head, the palette's then the style's (paletteHead,
  *  styleHead: a style's base is its `data-style`), so the first byte already has them. One that vanished is Orbite's, and the cookie keeps the choice. */
 export function useAppearance() {
-  const old = useCookie<string | null>("debussy-skin", { default: () => null });
   const paletteCookie = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
   const styleCookie = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
   const gateway = useGateway();
@@ -126,11 +124,6 @@ export function useAppearance() {
   });
   const pulledPalettes = read<PulledPalette>("palettes", paletteCookie.value), pulledStyles = read<PulledStyle>("styles", styleCookie.value);
   const known = computed(() => pulledPalettes.data.value ?? []), knownStyles = computed(() => pulledStyles.data.value ?? []);
-  const first = appearanceFrom({ skin: old.value, palette: paletteCookie.value, style: styleCookie.value }, known.value, knownStyles.value);
-  if (first.migrated) {
-    paletteCookie.value = first.palette;
-    styleCookie.value = first.style;
-  }
   const palette = computed<PaletteId>({ get: () => paletteOr(paletteCookie.value, known.value), set: (v) => (paletteCookie.value = paletteOr(v, known.value)) });
   const style = computed<StyleId>({ get: () => styleOr(styleCookie.value, knownStyles.value), set: (v) => (styleCookie.value = styleOr(v, knownStyles.value)) });
   const head = computed(() => paletteHead(palette.value, known.value));

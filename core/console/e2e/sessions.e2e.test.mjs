@@ -998,18 +998,19 @@ test("the palette, the style and the mode are chosen at the foot of the sidebar,
     if (!(await page.locator(`[data-test=appearance-${group}]`).isVisible())) await page.locator("#rail [data-test=appearance]").click();
     await page.locator(`[data-test=appearance-${group}]`).getByRole("button", { name }).click();
   };
-  await choose("palette", "Partition");   // the two are chosen apart: the style stays
-  await page.waitForFunction(() => document.documentElement.dataset.palette === "partition");
+  const offered = (group) => page.locator(`[data-test=appearance-${group}]`).getByRole("button").allInnerTexts();
+  if (!(await page.locator("[data-test=appearance-palette]").isVisible())) await page.locator("#rail [data-test=appearance]").click();
+  assert.deepEqual((await offered("palette")).sort(), ["Contraste", "Orbite"]);   // the core ships Orbite, and Contraste for the accessibility
+  assert.deepEqual(await offered("style"), ["Orbite"]);
+  await choose("palette", "Contraste");   // the two are chosen apart: the style stays
+  await page.waitForFunction(() => document.documentElement.dataset.palette === "contraste");
   assert.equal(await dataset("style"), "orbite");
-  await choose("style", "Contraste");
-  await page.waitForFunction(() => document.documentElement.dataset.style === "contraste");
-  assert.equal(await dataset("palette"), "partition");
   await choose("mode", "Clair");
   await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
   await page.reload();
   await page.locator("#rail").waitFor();
-  assert.equal(await dataset("palette"), "partition");
-  assert.equal(await dataset("style"), "contraste");
+  assert.equal(await dataset("palette"), "contraste");
+  assert.equal(await dataset("style"), "orbite");
   assert.equal(await dark(), false);
   const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.notEqual(ground, "rgba(0, 0, 0, 0)");
@@ -1020,18 +1021,19 @@ test("the palette, the style and the mode are chosen at the foot of the sidebar,
   await page.keyboard.press("Escape");
 });
 
-test("the skin remembered before the split is read as the palette and the style of its name, and written as the new cookies", EACH, async () => {
+test("a remembered choice the core no longer ships opens on Orbite, with no error", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   try {
-    await context.addCookies([{ name: "debussy-skin", value: "partition", url: BASE }, { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
+    await context.addCookies([{ name: "debussy-palette", value: "strip", url: BASE }, { name: "debussy-style", value: "estampe", url: BASE }, { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
     const old = await context.newPage();
+    const errors = [];
+    old.on("pageerror", (e) => errors.push(e.message));
+    old.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await old.goto(`${BASE}/observability/sessions`);
     await old.locator("#rail").waitFor();
-    assert.equal(await old.evaluate(() => document.documentElement.dataset.palette), "partition");
-    assert.equal(await old.evaluate(() => document.documentElement.dataset.style), "partition");
-    const kept = Object.fromEntries((await context.cookies()).map((c) => [c.name, c.value]));
-    assert.equal(kept["debussy-palette"], "partition");
-    assert.equal(kept["debussy-style"], "partition");
+    assert.equal(await old.evaluate(() => document.documentElement.dataset.palette), "orbite");
+    assert.equal(await old.evaluate(() => document.documentElement.dataset.style), "orbite");
+    assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }
@@ -2386,8 +2388,10 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-course] [data-test=card-tab-demo] .card-line__mark[data-seen=read]").waitFor();   // read in the browser, once the page is hydrated
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // The verdict banner is in the flow and opaque, whatever the style: it does not cover the panel (no overlap), and its ground is opaque.
-  for (const style of ["orbite", "clavier", "estampe", "partition", "contraste", "strip"]) {
-    await page.evaluate((id) => { document.documentElement.dataset.style = id; }, style);
+  // Orbite, then Orbite with the extremes of the grammar written as variables on <html>, as the console does for a pulled style.
+  const EXTREMES = "--sk-elevation:0 6px 0 0 var(--sk-cast);--sk-key-depth:4px;--sk-stroke:3px;--sk-panel-radius:32px;--sk-density:1.4;--sk-title-size:40px;";
+  for (const [style, extremes] of [["orbite", ""], ["extremes", EXTREMES]]) {
+    await page.evaluate(([css]) => { document.documentElement.dataset.style = "orbite"; document.documentElement.style.cssText = css; }, [extremes]);
     const ask = page.locator("[data-test=card-decisions]");
     await ask.scrollIntoViewIfNeeded();
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-verdict-banner-${style}.png`) });   // for a demo, not a check
@@ -2395,7 +2399,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
     assert.ok(panel.bottom <= band.top + 0.5, `${style}: the banner does not cover the piece (piece ends ${panel.bottom}, banner starts ${band.top})`);
     assert.equal(await ask.evaluate((el) => /^rgb\(/.test(getComputedStyle(el).backgroundColor) || /, 1\)$/.test(getComputedStyle(el).backgroundColor)), true, `${style}: its ground is opaque`);
   }
-  await page.evaluate(() => { delete document.documentElement.dataset.style; });
+  await page.evaluate(() => { delete document.documentElement.dataset.style; document.documentElement.style.cssText = ""; });
   // Its Diff tab: the diff is its branch's alone, and this card has none (its handler's edits are no diff): nothing to review.
   await openDiff();
   await page.locator("[data-test=card-changes] [data-test=card-repo-notice]").waitFor();   // its repository says why there is nothing (card 226)
@@ -2472,15 +2476,18 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await page.click("[data-test=card-tab-demo]");
   // Its decisions are docked at the foot of the screen, whatever the height of the page, on a ground that is opaque under every palette, with every style.
-  for (const [palette, style] of [["strip", "orbite"], ["orbite", "contraste"], ["contraste", "strip"]]) {
+  for (const [palette, style] of [["orbite", "orbite"], ["contraste", "orbite"], ["contraste", "extremes"]]) {
     const pair = `${palette}+${style}`;
-    await page.evaluate(([p, s]) => { document.documentElement.dataset.palette = p; document.documentElement.dataset.style = s; }, [palette, style]);
+    await page.evaluate(([p, s]) => {
+      document.documentElement.dataset.palette = p; document.documentElement.dataset.style = "orbite";
+      document.documentElement.style.cssText = s === "extremes" ? "--sk-stroke:3px;--sk-panel-radius:32px;--sk-density:1.4;--sk-title-size:40px;" : "";
+    }, [palette, style]);
     const gap = await page.evaluate(() => innerHeight - document.querySelector(".card-foot").getBoundingClientRect().bottom);
     assert.ok(gap >= 0 && gap <= 24, `${pair}: the foot is docked at the bottom of the screen (${gap}px)`);   // held
     assert.match(await page.evaluate(() => getComputedStyle(document.querySelector("[data-test=card-decisions]")).backgroundColor), /^rgb\(/, `${pair}: opaque`);   // held
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `bandeau-${palette}-${style}.png`) });   // for a demo, not a check
   }
-  await page.evaluate(() => { document.documentElement.dataset.palette = "orbite"; document.documentElement.dataset.style = "orbite"; });
+  await page.evaluate(() => { document.documentElement.dataset.palette = "orbite"; document.documentElement.dataset.style = "orbite"; document.documentElement.style.cssText = ""; });
   const bandOpen = () => page.locator("[data-test=card-decisions]").getAttribute("data-open");
   const field = page.locator("[data-test=card-note-validation]");
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isEnabled());   // « Corriger » asks for a note, but it is not disabled
@@ -3611,8 +3618,8 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   };
   const none = await ground("/");   // nothing chosen: the defaults, dark
   assert.deepEqual([none.palette, none.style, none.dark], ["orbite", "orbite", true]);
-  const chosen = await ground("/", { cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
-  assert.deepEqual([chosen.palette, chosen.style], ["estampe", "contraste"]);
+  const chosen = await ground("/", { cookies: [{ name: "debussy-palette", value: "contraste" }, { name: "debussy-style", value: "orbite" }] });
+  assert.deepEqual([chosen.palette, chosen.style], ["contraste", "orbite"]);
   assert.notEqual(chosen.ground, none.ground, "the palette's ground");
   assert.equal(chosen.ink, none.ink, "the curtain's palette is its own: the word is the same over every palette");
   const unknown = await ground("/", { cookies: [{ name: "debussy-palette", value: "nope" }, { name: "debussy-style", value: "nope" }] });
@@ -3630,7 +3637,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
     await context.close();
   }
   // And the console itself, with the same cookies, has the template's ground: no jump when it takes over.
-  const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
+  const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "contraste" }, { name: "debussy-style", value: "orbite" }] });
   try {
     await full.goto(BASE);
     await full.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
@@ -7052,15 +7059,15 @@ test("on Sources, the ↻ of a row reads that source alone: one request for it, 
 
 test("the Library's skins: a palette and a style pulled from /library/skins are chosen in Appearance and dress <html>; a style that no longer reads is offered no more", EACH, async () => {
   // A source acme/templates, a repository git finds in place of github.com/acme/ (as acme/demo), offering a palette and a style, plugged as the
-  // Director does it. The palette gives the colours of Estampe (every token, both modes); the style is Partition's, its corners and its depth changed.
+  // Director does it. The palette gives the colours of Contraste (every token, both modes); the style is Orbite's, its corners and its depth changed.
   const templates = join(aside, "github", "acme", "templates");
   const TOKENS = JSON.parse(execFileSync("uv", ["run", "python", "-c", "import json; from debussy.instance.palette import TOKENS; print(json.dumps(TOKENS))"], { cwd: core, encoding: "utf8" }));
-  const estampe = readFileSync(join(consoleDir, "app/assets/css/theme/palettes/estampe.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const tokens = (dark) => Object.fromEntries([...(new RegExp(`^html${dark ? "\\.dark" : ""}\\[data-palette="estampe"\\]\\s*\\{([^}]*)\\}`, "m").exec(estampe)?.[1] ?? "").matchAll(/--sk-([a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
+  const contraste = readFileSync(join(consoleDir, "app/assets/css/theme/palettes/contraste.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const tokens = (dark) => Object.fromEntries([...(new RegExp(`^html${dark ? "\\.dark" : ""}\\[data-palette="contraste"\\]\\s*\\{([^}]*)\\}`, "m").exec(contraste)?.[1] ?? "").matchAll(/--sk-([a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
   const light = tokens(false), dark = { ...light, ...tokens(true) };
   const rows = (mode) => TOKENS.map((k) => `${k} = "${mode[k]}"\n`).join("");
   const palette = `name = "Aube"\n[light]\n${rows(light)}[dark]\n${rows(dark)}`;
-  const style = 'name = "Sobre"\nbase = "partition"\nradius = 4\npanel-radius = 4\nelevation = "flat"\ntexture = "dots"\ntexture-size = 20\nstroke = 2\n';
+  const style = 'name = "Sobre"\nbase = "orbite"\nradius = 4\npanel-radius = 4\nelevation = "flat"\ntexture = "dots"\ntexture-size = 20\nstroke = 2\n';
   for (const [path, text] of [["palettes/aube.toml", palette], ["styles/sobre.toml", style]]) {
     mkdirSync(dirname(join(templates, path)), { recursive: true });
     writeFileSync(join(templates, path), text);
@@ -7097,7 +7104,7 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
     await (await appearance("palette")).getByRole("button", { name: "Aube" }).click();
     await page.waitForFunction(() => document.documentElement.dataset.palette === "library:aube");
     await (await appearance("style")).getByRole("button", { name: "Sobre" }).click();
-    await page.waitForFunction(() => document.documentElement.dataset.style === "partition");   // its base dresses it, its values over it
+    await page.waitForFunction(() => document.documentElement.dataset.style === "orbite" && getComputedStyle(document.documentElement).getPropertyValue("--sk-radius").trim() === "4px");   // its base dresses it, its values over it
     const radius = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sk-radius").trim());
     assert.equal(await radius(), "4px");
     const stroke = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sk-stroke").trim());
@@ -7106,15 +7113,14 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
     await page.reload();   // the server's render has both from the first byte
     await page.locator("#rail").waitFor();
     assert.equal(await dataset("palette"), "library:aube");
-    assert.equal(await dataset("style"), "partition");
+    assert.equal(await dataset("style"), "orbite");
     assert.equal(await radius(), "4px");
     assert.equal(await stroke(), "2px");   // the server's render writes it too
     // The style's file no longer reads: it is offered no more, and the cookie that names it falls back to the default style.
     writeFileSync(join(instance, "styles", "sobre.toml"), style.replace("radius = 4\n", "radius = 99\n"));
     await page.reload();
     await page.locator("#rail").waitFor();
-    assert.equal(await dataset("style"), "orbite");
-    assert.notEqual(await radius(), "4px");
+    assert.notEqual(await radius(), "4px");   // data-style is Orbite's either way: the radius tells the style has fallen back
     const styles = await appearance("style");
     assert.equal(await styles.getByRole("button", { name: "Sobre" }).count(), 0);
     await page.keyboard.press("Escape");

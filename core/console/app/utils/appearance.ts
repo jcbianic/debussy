@@ -7,21 +7,12 @@ import type { Schemas } from "~/utils/gateway.gen";
 import { tk } from "./i18n.ts";
 
 export const PALETTES = [
-  { id: "strip", label: "Strip", hint: tk("shell.appearance.palettes.strip.hint") },
-  { id: "partition", label: "Partition", hint: tk("shell.appearance.palettes.partition.hint") },
   { id: "orbite", label: "Orbite", hint: tk("shell.appearance.palettes.orbite.hint") },
-  { id: "estampe", label: "Estampe", hint: tk("shell.appearance.palettes.estampe.hint") },
   { id: "contraste", label: "Contraste", hint: tk("shell.appearance.palettes.contraste.hint") },
-  { id: "clavier", label: "Clavier", hint: tk("shell.appearance.palettes.clavier.hint") },
 ] as const;
 
 export const STYLES = [
-  { id: "strip", label: "Strip", hint: tk("shell.appearance.styles.strip.hint") },
-  { id: "partition", label: "Partition", hint: tk("shell.appearance.styles.partition.hint") },
   { id: "orbite", label: "Orbite", hint: tk("shell.appearance.styles.orbite.hint") },
-  { id: "estampe", label: "Estampe", hint: tk("shell.appearance.styles.estampe.hint") },
-  { id: "contraste", label: "Contraste", hint: tk("shell.appearance.styles.contraste.hint") },
-  { id: "clavier", label: "Clavier", hint: tk("shell.appearance.styles.clavier.hint") },
 ] as const;
 
 /** The palettes a library offers, pulled by the instance, are chosen as `library:<word>` (ADR 0093, D3): data only, dressed by theme/palettes/library.css. */
@@ -57,19 +48,6 @@ export const isStyle = (v: unknown, pulled: readonly PulledStyle[] = []): v is S
 export const paletteOr = (v: unknown, pulled: readonly PulledPalette[] = []): PaletteId => (isPalette(v, pulled) ? v : DEFAULT_PALETTE);
 /** The style asked for, or the default one when the remembered value is no style any more (a pulled style that vanished or no longer reads included). */
 export const styleOr = (v: unknown, pulled: readonly PulledStyle[] = []): StyleId => (isStyle(v, pulled) ? v : DEFAULT_STYLE);
-
-/** What a skin, which the console remembered as one choice before the split, is: the palette and the style of its name (none if unknown). */
-export const legacySkin = (v: unknown): { palette: PaletteId; style: StyleId } | null => (isPalette(v) && isStyle(v) ? { palette: v, style: v } : null);
-
-/** The appearance the cookies stand for: the palette and the style remembered, else the old skin's pair (`migrated`: to be written as
- *  the new cookies), else the defaults. The old skin is read only while neither new cookie exists, so that it never overrides a choice. */
-export function appearanceFrom(cookies: { skin?: unknown; palette?: unknown; style?: unknown }, pulled: readonly PulledPalette[] = [], styles: readonly PulledStyle[] = []) {
-  const chosen = cookies.palette != null || cookies.style != null;
-  const legacy = chosen ? null : legacySkin(cookies.skin);
-  return legacy
-    ? { ...legacy, migrated: true }
-    : { palette: paletteOr(cookies.palette, pulled), style: styleOr(cookies.style, styles), migrated: false };
-}
 
 /** A colour a pulled palette may carry into the head: the gateway checked it (hex, rgb(), hsl()); it is checked again here, so that no
  *  other text can reach a style attribute. */

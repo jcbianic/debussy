@@ -20,7 +20,7 @@ from pydantic import Field
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import View
 
-BASES = ("strip", "partition", "orbite", "estampe", "contraste", "clavier")  # the console's styles (`STYLES` of appearance.ts)
+BASES = ("orbite",)  # the console's styles (`STYLES` of appearance.ts)
 FONTS = (
     "Schibsted Grotesk", "JetBrains Mono", "Newsreader", "Space Grotesk", "Unbounded", "Big Shoulders", "Archivo", "Rubik",
 )  # fmt: skip  # the families the console declares (nuxt.config.ts)

@@ -5,7 +5,7 @@ import type { StyleOffer } from "../../utils/styles.ts";
 import StyleScreen from "./StyleScreen.vue";
 
 const screen = {
-  word: "sobre", name: "Sobre", source: "acme/looks", version: "abc1234", state: "to_pull", base: "partition", values: { radius: 4, elevation: "flat" },
+  word: "sobre", name: "Sobre", source: "acme/looks", version: "abc1234", state: "to_pull", base: "orbite", values: { radius: 4, elevation: "flat" },
 } as unknown as StyleOffer;
 
 test("the screen of trust shows the style's base and each value it sets, and says that no CSS is pulled", async () => {
@@ -13,7 +13,7 @@ test("the screen of trust shows the style's base and each value it sets, and say
   const body = find("[data-test=style-screen]")!.textContent!;
   assert.match(body, /sobre[\s\S]*acme\/looks[\s\S]*abc1234[\s\S]*Sobre/);
   assert.deepEqual(findAll("[data-test=style-screen-setting]").map((e) => e.textContent), ["base", "elevation", "radius"]);
-  assert.match(body, /partition[\s\S]*flat[\s\S]*4/);
+  assert.match(body, /orbite[\s\S]*flat[\s\S]*4/);
   assert.ok(find("[data-test=style-screen-data]"));
 });
 

@@ -5,7 +5,7 @@ import type { StyleOffer } from "../../utils/styles.ts";
 import LibraryStyles from "./LibraryStyles.vue";
 
 const offers = [
-  { word: "sobre", state: "pulled", name: "Sobre", source: "acme/looks", update: "def5678", problem: "", base: "partition", values: { radius: 4, "panel-radius": 12 } },
+  { word: "sobre", state: "pulled", name: "Sobre", source: "acme/looks", update: "def5678", problem: "", base: "orbite", values: { radius: 4, "panel-radius": 12 } },
   { word: "brut", state: "to_pull", name: "", source: "acme/looks", update: "", problem: "", base: "contraste", values: {} },
   { word: "casse", state: "pulled", name: "", source: "acme/looks", update: "", problem: "radius : un entier de 0 à 24", base: "", values: {} },
 ] as StyleOffer[];
@@ -15,7 +15,7 @@ test("each style shows its name, its base, its source and its state, those to pu
   const rows = findAll("[data-test=library-style]");
   assert.equal(rows.length, 3);
   assert.match(rows[0]!.textContent!, /brut[\s\S]*À tirer[\s\S]*contraste[\s\S]*acme\/looks/);
-  assert.match(rows[2]!.textContent!, /Sobre[\s\S]*Tiré[\s\S]*sur partition/);
+  assert.match(rows[2]!.textContent!, /Sobre[\s\S]*Tiré[\s\S]*sur orbite/);
 });
 
 test("an offered style is seen then pulled, a moved source is a pill, a file that no longer reads says why", async () => {
