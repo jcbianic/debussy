@@ -30,7 +30,10 @@ class Runners:
         """Every runner of the register, the Hub's included, those retired too."""
         with self._lock:
             at = self._clock()
-            return [RunnerView.model_validate({**dict(r), "seen_at": self._heard(str(r["id"]), r), "absent": self._absent(r, at)}) for r in self._store.all()]
+            return [
+                RunnerView.model_validate({**dict(r), "seen_at": self._heard(str(r["id"]), r), "absent": self._absent(r, at)})
+                for r in self._store.all()
+            ]
 
     def of(self, director: str) -> str:
         """The id of the runner a Director works at: their live one, else the Hub's."""
