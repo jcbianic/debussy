@@ -8,13 +8,13 @@ import Figures from "./Figures.vue";
 const METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
 const measure = (over: Record<string, object> = {}): CardMeasure => ({
   at: "2026-11-30T13:06:12Z", commit: "3f2a1c4", dirty: false, suite: "fast", reference: 238, based: true, report: "none",
-  rows: METRICS.map((metric) => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, out: false, delta: 0, side: null, source: "", ...over[metric] })),
+  rows: METRICS.map((metric) => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, out: false, delta: 0, side: null, source: "", state: "plain", ...over[metric] })),
 } as CardMeasure);
 const cost = { card: 1, total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 10 }], models: [], families: [], phases: [] } as unknown as CardCost;
 const lead = { work_s: 3600, job_run_s: 0, job_queued_s: 0, jobs_s: 0, wait_s: 0, system_s: 0, total_s: 3600 };
 const timeline = { lead, runs: 2, sessions: 1, interventions: 0 } as never;
-const gap = (g: object) => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, ...g });
-const detail = (d: Partial<CardDetail> = {}) => ({ measure: measure(), targets: [], signal: { out: 0, of: 0, others: 0, outside: false, unranged: 0, n: 0, need: 8 }, ...d }) as unknown as CardDetail;
+const gap = (g: object) => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, kind: "target", status: "within", low: null, high: 2, n: 0, side: "high", out: false, source: "target", ...g });
+const detail = (d: Partial<CardDetail> = {}) => ({ measure: measure(), targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 }, ...d }) as unknown as CardDetail;
 
 test("three sections in their order, Coût, Temps and Mesure, each under its title", async () => {
   const { findAll } = await mount(Figures, { detail: detail(), cost, timeline });
@@ -62,10 +62,10 @@ test("the signal heads the figures with the brick's count, and the attention ton
 });
 
 // ── rail mode (T5b): the same readings, only what is out of range, and the value that sums a section up when nothing is
-const out = (metric: string) => ({ [metric]: { reads: "value", head: 40, out: true, delta: 12, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } } });
-const inRange = { reads: "value", head: 3, out: false, delta: 0, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } };
+const out = (metric: string) => ({ [metric]: { state: "out", reads: "value", head: 40, out: true, delta: 12, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } } });
+const inRange = { state: "in", reads: "value", head: 3, out: false, delta: 0, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } };
 const ranged = Object.fromEntries(METRICS.map((m) => [m, inRange]));
-const calm = () => detail({ measure: measure(ranged), signal: { out: 0, of: 8, others: 8, outside: false, unranged: 0, n: 0, need: 8 }, targets: [gap({}), gap({ measure: "lead", value: 600, target: 900, delta: -300 })] } as never);
+const calm = () => detail({ measure: measure(ranged), signal: { out: 0, of: 8, others: 8, outside: false, within: true, unranged: 0, n: 0, need: 8 }, targets: [gap({}), gap({ measure: "lead", value: 600, target: 900, delta: -300 })] } as never);
 const angry = () => detail({
   measure: measure({ ...ranged, ...out("lines"), ...out("debts") }), signal: { out: 3, of: 10, others: 7, outside: true, unranged: 0, n: 0, need: 8 },
   targets: [gap({}), gap({ measure: "lead", value: 7200, target: 3600, over: true, delta: 3600 })],
@@ -117,4 +117,39 @@ test("the cost is a bar as wide as each part's cost, the models in a line, and t
   assert.match(find("[data-section=cost]")!.textContent!, /Sonnet 80 % · Opus 20 %/);
   assert.deepEqual(findAll("[data-test=rail-cost-part]").map((p) => [p.getAttribute("data-part"), (p as HTMLElement).style.flexGrow]), [["handler", "60"], ["delegation", "40"]]);
   assert.match(find("[data-section=cost] .rail-legend")!.textContent!, /Handler\s*\$6\.00/);
+});
+
+// ── the review's blockers (card 263, review 2)
+
+test("rail: « Toutes dans la plage » is the brick's word: not said for eight absent readings, nor for readings without a range, nor for no figure tracked", async () => {
+  const absent = detail({ signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 } } as never);
+  const a = await mount(Figures, { detail: absent, cost, timeline, rail: true });
+  assert.equal(a.find("[data-test=figures-all-in]"), null);
+  assert.ok(a.find("[data-test=figures-untracked]"), "the section says no figure is tracked");
+  const short = detail({ measure: measure(Object.fromEntries(METRICS.map((m) => [m, { state: "short", reads: "value", head: 1, side: "high", source: "usual" }]))), signal: { out: 0, of: 8, others: 8, outside: false, within: false, unranged: 8, n: 3, need: 8 } } as never);
+  const s = await mount(Figures, { detail: short, cost, timeline, rail: true });
+  assert.equal(s.find("[data-test=figures-all-in]"), null);
+  assert.match(s.find("[data-section=measure]")!.textContent!, /8 sans plage, histoire insuffisante \(3\/8\)/);
+});
+
+test("rail: the Runs, Sessions and Interventions counts are the tab's: the rail keeps what is out or the value that sums up", async () => {
+  const rail = await mount(Figures, { detail: calm(), cost, timeline, rail: true });
+  assert.equal(rail.find("[data-test=rail-metrics]"), null);
+  const tab = await mount(Figures, { detail: calm(), cost, timeline });
+  assert.ok(tab.find("[data-test=rail-metrics]"));
+});
+
+test("a card with no delay says its time is absent and why, in the tab and in the rail, never a hole", async () => {
+  const failed = { lead: null, lead_why: "failed", runs: 2, sessions: 1, interventions: 0 } as never;
+  for (const rail of [false, true]) {
+    const { find } = await mount(Figures, { detail: calm(), cost, timeline: failed, rail });
+    assert.equal(find("[data-section=time] [data-test=time-absent]")!.textContent, "absent · la carte a échoué");
+  }
+});
+
+test("a reading in its range says so in words and draws its track with a band and a mark", async () => {
+  const { find } = await mount(Figures, { detail: calm(), cost, timeline });
+  const m = find("[data-section=measure] [data-test=measure-module]")!;
+  assert.match(m.textContent!, /dans la plage/);
+  assert.ok(m.querySelector("[data-test=reading-band]") && m.querySelector("[data-test=reading-mark]"));
 });

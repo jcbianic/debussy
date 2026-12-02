@@ -570,6 +570,7 @@ def signal(measure: CardMeasure | None, gaps: Sequence[Gap]) -> RangeSignal:
         of=(of := len(rows) + len(gaps)),
         others=of - out,
         outside=out > 0,
+        within=of > 0 and out == 0 and not bare,
         unranged=len(bare),
         n=min((r.usual.n if r.usual else 0 for r in bare), default=0),
     )

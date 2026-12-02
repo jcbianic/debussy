@@ -543,6 +543,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-figures__signal small { flex-basis: 100%; color: var(--sk-ink2); font-size: 12px; font-weight: 400; }
 .card-figures__section h3 { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 700; }
 .card-figures__section > * + * { margin-top: 12px; }
+/* The track of a reading: the height and the round ends of `.rail-bar`; the band is the range, the mark the value (a diamond when out), dashed when there is no range yet. */
+.reading-track { position: relative; height: 8px; border-radius: var(--sk-round); background: var(--sk-line); }
+.reading-track[data-dashed] { background: none; border: 1px dashed var(--sk-line2); }
+.reading-track__band { position: absolute; top: 0; bottom: 0; border-radius: var(--sk-round); background: var(--band, color-mix(in oklab, var(--sk-accent) 28%, transparent)); border: 1px solid color-mix(in oklab, var(--sk-accent) 45%, transparent); box-sizing: border-box; }
+.reading-track__mark { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-ink); border: 1.5px solid var(--sk-float); box-sizing: border-box; transform: translate(-50%, -50%); }
+.reading-track__mark[data-diamond] { border-radius: 2px; background: var(--sk-warn); transform: translate(-50%, -50%) rotate(45deg); }
 .card-measure__state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .card-measure__state-word { display: inline-flex; align-items: center; gap: 4px; }
 .card-measure__module[data-state="short"] { border-style: dashed; }

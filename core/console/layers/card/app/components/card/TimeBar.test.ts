@@ -12,6 +12,7 @@ test("the delay in a bar of the shape of the cost's: a part a width, the delay o
   assert.equal(find(".rail-bar")!.getAttribute("aria-label"), "Travail 1 h 00, Jobs 7 min");
   assert.match(find(".rail-legend")!.textContent!, /Jobs\s*7 min/);
   assert.equal(find("[data-part=wait]"), null);
-  await set({ split: null });
+  await set({ split: null, why: "failed" });
   assert.equal(find("[data-test=time-bar]"), null);
+  assert.equal(find("[data-test=time-absent]")!.textContent, "absent · la carte a échoué");
 });

@@ -586,6 +586,25 @@ def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo)
     assert (s.outside, s.others) == (False, 1)
 
 
+def test_the_signal_says_when_every_figure_read_is_within_its_range_and_only_then(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    assert board.cards.get(current).signal.within is False  # nothing read: not « all in range »
+    take_fast(board, repo, current, "a", "b")
+    assert board.cards.get(current).signal.within is True
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert board.cards.get(current).signal.within is False  # one is out
+
+
+def test_a_figure_with_no_range_yet_is_not_within_a_range_either(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert board.cards.get(current).signal.within is False
+
+
 def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_behind_it(board, repo):
     board.define("reference", TRACKED)
     history(board, repo, fast=3)

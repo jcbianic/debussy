@@ -5,7 +5,7 @@
 import type { CardCost, CardDetail } from "../../utils/cards";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { CardMeasureModule } from "../../utils/cardMeasure";
-import { cardTimeCounts } from "../../utils/cardTime.ts";
+import { cardTimeAbsent, cardTimeCounts } from "../../utils/cardTime.ts";
 
 const { t } = useI18n();
 const tongue = useTongue();
@@ -42,18 +42,21 @@ const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] 
     <section class="card-figures__section" data-section="time" data-test="figures-section">
       <h3>{{ t("card.figures.time") }}</h3>
       <template v-if="timeline">
-        <p v-if="rail && !shown('time').length && delay" class="rail-cost__total"><b class="num" data-test="time-total">{{ delay.total }}</b></p>
-        <CardTimeBar v-else-if="!rail" :split="timeline.lead" />
+        <CardTimeBar v-if="!rail" :split="timeline.lead" :why="timeline.lead_why" />
+        <p v-else-if="!timeline.lead" class="rail-note" data-test="time-absent">{{ cardTimeAbsent(timeline.lead_why, tongue) }}</p>
+        <p v-else-if="!shown('time').length && delay" class="rail-cost__total"><b class="num" data-test="time-total">{{ delay.total }}</b></p>
       </template>
       <p v-else class="rail-note" data-test="rail-metrics-wait">{{ t("card.metrics.reading") }}</p>
       <ul v-if="shown('time').length" class="card-measure__modules"><CardReading v-for="r in shown('time')" :key="r.key" :reading="r" /></ul>
-      <BaseFacts v-if="timeline" :facts="counts" data-test="rail-metrics" />
+      <BaseFacts v-if="timeline && !rail" :facts="counts" data-test="rail-metrics" />
     </section>
     <section class="card-figures__section" data-section="measure" data-test="figures-section">
       <h3>{{ t("card.figures.measure") }}</h3>
       <template v-if="rail && detail.measure">
         <ul v-if="railed.measure.length" class="card-measure__modules"><CardReading v-for="r in railed.measure" :key="r.key" :reading="r" /></ul>
-        <p v-else class="rail-note" data-test="figures-all-in">{{ t("card.figures.allIn") }}</p>
+        <p v-else-if="detail.signal.within" class="rail-note" data-test="figures-all-in">{{ t("card.figures.allIn") }}</p>
+        <p v-else-if="!detail.signal.of" class="rail-note" data-test="figures-untracked">{{ t("card.figures.untracked") }}</p>
+        <p v-else-if="signal?.unranged" class="rail-note" data-test="figures-unranged">{{ signal.unranged }}</p>
       </template>
       <CardMeasureReadings v-else :measure="detail.measure" :need="detail.signal.need" />
     </section>

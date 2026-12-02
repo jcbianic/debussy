@@ -984,6 +984,7 @@ class RangeSignal(View):
     of: int = 0
     others: int = 0
     outside: bool = False
+    within: bool = False  # every figure read is within its range (`of` above 0, none out, none without a range yet): the one word « all in range » is said from
     unranged: int = 0
     n: int = 0
     need: int = USUAL_MIN
