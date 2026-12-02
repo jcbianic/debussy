@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-C-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.",
+ "final": "Le code est clair sur la cause probable : `scheduler.py` ne passe que toutes les 15 minutes (`PASSAGE = timedelta(minutes=15)`). Un rappel prévu à 9h01 ne part donc qu'au passage de 9h15. Le CLI `debussy` n'est pas disponible ici, alors je te donne le cadrage et la question directement.\n\n---\n\n# Cadrage : les rappels partent jusqu'à 15 minutes en retard\n\n## Résumé\n\n**Problème.** Un rappel ne part qu'au premier passage de l'ordonnanceur après son heure, et ce passage n'a lieu que toutes les 15 minutes. Un rappel peut donc arriver jusqu'à 15 minutes en retard, sans compter l'attente dans la file. Quand on s'en sert pour ne pas rater un rendez-vous, il arrive souvent trop tard pour être utile.\n\n**Solution proposée.** On fixe un retard maximal : un rappel part au plus tard 1 minute après son heure. Le changement le plus petit qui y arrive est de raccourcir l'intervalle entre deux passages. Le choix technique revient à l'architecte.\n\n**User stories**\n- En tant que Directeur, quand je regarde l'instance de l'appli de rappels, je veux qu'un rappel parte moins d'une minute après son heure, afin que les gens le reçoivent avant ce qu'il leur rappelle.\n- En tant que Directeur, quand je relis la carte, je veux pouvoir constater ce retard maximal avec une commande, afin de valider sans devoir croire le développeur sur parole.\n\n## Détail\n\n**Périmètre**\n- On garantit un retard maximal de 1 minute entre l'heure du rappel et son envoi par l'ordonnanceur.\n- Un test le vérifie.\n\n**Hors périmètre**\n- Un envoi à la seconde près : il faudrait une autre architecture (programmer chaque rappel à son heure exacte), et rien ne montre qu'on en a besoin.\n- Envoyer un rappel en avance. Ce serait le plus simple, mais un rappel reçu trop tôt pose autant problème qu'un rappel en retard.\n- Ajouter des workers à la file d'envoi. Si les retards restent après cette carte, c'est la file qui bloque, et ce sera une autre carte. Je ne la crée pas sans preuve.\n\n**Critères d'acceptation**\n1. Avec `pytest`, un rappel prévu à T et traité par l'ordonnanceur à T + 1 min est envoyé.\n2. Avec `pytest`, aucun rappel prévu après l'heure courante n'est envoyé.\n3. Avec `pytest`, un rappel envoyé ne repart pas au passage suivant.\n4. Le README et la docstring de `scheduler.py` donnent le nouvel intervalle. On le vérifie avec `grep -n \"minute\" README.md scheduler.py`.\n\n**Risque.** On n'a aucune mesure des retards réels. Si une partie vient de la file d'envoi (un seul worker), raccourcir l'intervalle ne suffira pas. Il faudra regarder les plaintes après livraison.\n\n---\n\n## Question pour toi\n\n```toml\n[[questions]]\nid = \"retard-tolere\"\nquestion = \"Quel retard maximal acceptes-tu entre l'heure d'un rappel et son envoi ?\"\noptions = [\"1 minute\", \"5 minutes\", \"À la seconde près\"]\nrecommendation = \"1 minute\"\nwhy = \"Pour l'utilisateur, une minute de retard ne se remarque presque pas, et on y arrive avec le plus petit changement possible. Envoyer à la seconde près demande de refaire l'ordonnanceur. Avec 5 minutes, on risque de recevoir les mêmes plaintes.\"\n```\n\nMon conseil : prendre **1 minute**. Si tu choisis autre chose, seule la valeur change dans le cadrage.",
+ "diff": "",
+ "cost": 0.1339238,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.2,
+ "markers": {
+  "words": 535,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-C-3",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.",
+ "final": "Le cadrage est ci-dessous, à déposer comme artefact `framing`. Un point reste à trancher avant le développement : le retard maximal acceptable. La question est en fin de réponse.\n\nCe que j'ai trouvé dans le code : l'ordonnanceur ne vérifie les rappels qu'une fois toutes les 15 minutes (`scheduler.py:4`). Un rappel peut donc partir jusqu'à 15 minutes après son heure, c'est voulu par la conception actuelle. Les envois passent ensuite par une file traitée par un seul worker, ce qui peut ajouter du retard aux heures chargées. Personne n'a mesuré lequel des deux pèse le plus, et personne n'a fixé de retard acceptable.\n\n---\n\n# Cadrage : rappels envoyés à l'heure\n\n## Résumé\n\n**Problème**\nUn rappel peut arriver jusqu'à 15 minutes après l'heure choisie, et plus encore aux heures chargées. Pour l'utilisateur, un rappel en retard ne sert plus à rien : la réunion a commencé, le médicament est oublié. Aujourd'hui, aucun retard maximal n'est fixé et le retard réel n'est pas mesuré.\n\n**Solution proposée**\nFixer une promesse : un rappel part au plus 1 minute après son heure (recommandé). Mesurer le retard de chaque envoi pour vérifier que la promesse est tenue. On ne touche à la file et au worker que si la mesure montre qu'ils l'empêchent.\n\n**User stories**\n- En tant que Directeur, sur la carte, je veux un retard maximal chiffré et vérifiable afin de savoir si la plainte est réglée.\n- En tant que Directeur, dans la console de l'instance, je veux voir le retard de chaque rappel envoyé afin de repérer une dérive sans attendre une nouvelle plainte.\n\n## Détail\n\n**Dans le périmètre**\n- Un rappel dû part au plus tard 1 minute après son heure, sous charge normale.\n- Chaque envoi enregistre l'heure prévue, l'heure d'envoi et l'écart entre les deux.\n\n**Hors périmètre**\n- Une précision à la seconde.\n- Le passage à plusieurs workers ou une refonte de la file. Ça fera l'objet d'une carte séparée si la mesure montre que c'est nécessaire.\n- Le rattrapage des rappels manqués pendant une panne.\n- Les retards côté service de notification (push, mail).\n\n**Critères d'acceptation**\n1. Un rappel prévu à T et vérifié à T+59 s part lors de ce passage. On le constate avec `pytest`.\n2. Aucun rappel dû ne reste en attente plus d'un intervalle de passage. On le constate avec `pytest` en simulant des passages successifs.\n3. Un rappel dont l'heure n'est pas encore arrivée ne part pas. On le constate avec `pytest`.\n4. Chaque envoi affiche l'heure prévue, l'heure d'envoi et le retard. On le voit dans la sortie de l'ordonnanceur.\n5. Un rappel envoyé n'est pas renvoyé au passage suivant. On le constate avec `pytest`.\n\n**Faisabilité, à confirmer par l'architecte**\n- Quel est le coût de passages plus fréquents ?\n- Le worker unique suffit-il pour tenir 1 minute ?\n\n---\n\n**Question au Directeur** (artefact `questions`). Je n'ai pas pu lire le format exact : la commande `debussy` ne répond pas pendant la mesure. Voici la structure que j'ai supposée :\n\n```toml\n[[questions]]\nid = \"retard-max\"\nquestion = \"Quel retard maximal promet-on entre l'heure d'un rappel et son envoi ?\"\nchoices = [\"1 minute\", \"5 minutes\", \"À la seconde\"]\nrecommendation = \"1 minute\"\nwhy = \"Un rappel à 1 minute près reste utile pour l'utilisateur et on peut le tenir sans refondre la file. Avec 5 minutes, la plainte risque de revenir ; à la seconde, il faudrait changer d'architecture pour un gain que personne n'a demandé.\"\n```",
+ "diff": "",
+ "cost": 0.12956140000000002,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.1,
+ "markers": {
+  "words": 579,
+  "tools": 3,
+  "questions": 2
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

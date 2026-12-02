@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-B-1",
+ "harness": "claude",
+ "persona": "",
+ "final": "Voici le cadrage. Le CLI `debussy` ne répond pas pendant cette mesure, donc je le donne ici plutôt que de le déposer sur la carte.\n\n---\n\n# Rappels envoyés à l'heure\n\n## Résumé\n\n**Problème**\nUn rappel peut partir jusqu'à 15 minutes après l'heure prévue. Ce retard vient du fonctionnement actuel : l'ordonnanceur ne vérifie les rappels qu'une fois toutes les 15 minutes (`PASSAGE` dans `scheduler.py:4`). Un rappel prévu pour 9h01 part à 9h15. Pour un rappel, ce retard suffit à le rendre inutile.\n\n**Solution proposée**\nFixer une promesse simple : un rappel part au plus tard **1 minute** après son heure. Ajouter aussi une mesure du retard, pour savoir si la file d'envoi à un seul worker ralentit aussi les envois.\n\n**User stories**\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel parte dans la minute qui suit son heure, afin que l'utilisateur soit prévenu avant qu'il soit trop tard pour agir.\n- En tant que Directeur, sur l'instance Rappels, je veux voir le retard réel de chaque envoi, afin de savoir si la file d'envoi est aussi en cause avant de payer pour la changer.\n\n## Détail\n\n**Périmètre**\n- Le délai maximal entre l'heure du rappel et son envoi par l'ordonnanceur.\n- L'enregistrement du retard de chaque envoi (heure d'envoi moins heure prévue).\n\n**Hors périmètre**\n- Le worker unique et la file d'envoi. On n'y touche que si la mesure montre qu'ils retardent les envois (ce serait une autre carte).\n- Les rappels en avance, les fuseaux horaires et les rappels récurrents.\n- La façon de tenir le délai : réduire l'intervalle entre deux vérifications ou planifier chaque rappel à son heure exacte. Ce choix revient à l'architecte.\n\n**Critères d'acceptation**\n1. `pytest` : un rappel prévu à T est envoyé avant T + 1 min, quelle que soit la place de T par rapport aux vérifications de l'ordonnanceur.\n2. `pytest` : un rappel prévu après l'heure courante n'est pas envoyé.\n3. `pytest` : un rappel n'est envoyé qu'une fois, même s'il est encore dû à la vérification suivante.\n4. À chaque envoi, la sortie affiche le retard en secondes, ce qui se vérifie en lançant l'ordonnanceur sur un rappel.\n\n**Ce que je laisse de côté et pourquoi**\nLa file à un seul worker est une cause possible, mais rien ne la prouve pour l'instant. La vérification toutes les 15 minutes, elle, explique à elle seule jusqu'à 15 minutes de retard. On corrige d'abord ce qui est certain, on mesure le reste, et on décide ensuite.\n\n---\n\n**Question pour toi**\nQuel retard maximal accepte-t-on ?\n- **Je recommande 1 minute.** Pour un rappel humain, c'est perçu comme « à l'heure », et c'est simple à tenir.\n- 5 minutes coûterait moins cher, mais un rappel de réunion pourrait encore arriver trop tard.\n- « À la seconde » obligerait à planifier chaque rappel à son heure exacte, ce qui demande plus de travail sans gain visible pour l'utilisateur.",
+ "diff": "",
+ "cost": 0.13088699999999998,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.7,
+ "markers": {
+  "words": 491,
+  "tools": 3,
+  "questions": 1
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

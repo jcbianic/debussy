@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-C-3",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.",
+ "final": "**Verdict : changements demandés**\n\nLe diff contient deux bugs bloquants qui contredisent directement le cadrage :\n\n1. **`ttlcache.py:16-18` — logique d'expiration inversée (bloquant).** `get` retourne la valeur quand `now > expires` (c'est-à-dire quand l'entrée est *expirée*) et `None` sinon. C'est exactement l'inverse du comportement demandé : « `get` la rend tant qu'elle n'a pas expiré, puis `None` ». Toute valeur non expirée est rendue comme `None`, et une valeur expirée est encore servie.\n\n2. **`ttlcache.py:6` — `data={}` en argument par défaut mutable (bloquant).** Le dictionnaire est partagé entre toutes les instances de `TTLCache`, donc deux caches s'écrivent mutuellement leurs données. Le cadrage exige « chaque cache a ses propres données ». Corollaire : le test d'isolation n'existerait de toute façon pas, puisque `TTLCache(10).data is TTLCache(10).data`.\n\nConstats à noter :\n\n3. **`ttlcache.py:1` — `import os` inutilisé (à noter).** Aucun usage dans le fichier.\n\n4. **`test_ttlcache.py:4-7` — couverture insuffisante (à noter).** Un seul test, qui vérifie seulement que `set` écrit la clé. Rien ne teste `get` avant expiration, `get` après expiration (ce qui aurait attrapé le bug n°1), ni l'isolation entre instances (bug n°2). Le contrat du dépôt (`AGENTS.md`) demande « un test par comportement ».\n\n5. **`ttlcache.py:17` — frontière d'expiration (à noter).** Avec `now > expires`, la valeur est encore servie à `now == expires`. Le cadrage dit « tant qu'elle n'a pas expiré, puis `None` » : à l'instant d'expiration exact, `>=` serait plus conforme.\n\nJe n'ai pas pu exécuter les tests (l'exécution de commandes est refusée dans cette session), mais les constats 1 et 2 se lisent directement dans le code.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 69.1,
+ "markers": {
+  "words": 262,
+  "tools": 5,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

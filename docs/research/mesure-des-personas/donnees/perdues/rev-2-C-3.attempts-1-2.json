@@ -1,0 +1,21 @@
+{
+ "cell": "rev-2-C-3",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.",
+ "final": "",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 2,
+ "ended": "stalled",
+ "exit_code": null,
+ "seconds": 985.6,
+ "markers": {
+  "words": 0,
+  "tools": 0,
+  "questions": 0,
+  "blockers": 0,
+  "verdict": ""
+ },
+ "grade": null
+}

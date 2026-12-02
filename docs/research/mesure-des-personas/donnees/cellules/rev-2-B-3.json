@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-B-3",
+ "harness": "vibe",
+ "persona": "",
+ "final": "**Verdict : changements demandés.**\n\nDeux exigences du cadrage sont bafouées, toutes deux bloquantes :\n\n1. **Comportement d'expiration inversé — `ttlcache.py:17-19`** (bloquant). `get` retourne la valeur quand `now > expires` (clé expirée) et `None` sinon. Le cadrage demande l'exact contraire : la valeur tant qu'elle n'est pas expirée, puis `None`. Une clé fraîche renvoie `None`, une clé expirée renvoie sa valeur.\n2. **Données partagées entre caches — `ttlcache.py:6`** (bloquant). `def __init__(self, ttl, data={})` : le dictionnaire par défaut mutable est évalué une seule fois, partagé par toutes les instances. Le cadrage demande « chaque cache a ses propres données » ; deux `TTLCache` sans `data` explicite voient et modifient le même dictionnaire.\n\nÀ noter :\n\n3. **`import os` inutilisé — `ttlcache.py:1`**. Hors scope, à supprimer.\n4. **Le test ne teste pas le comportement — `test_ttlcache.py:6`**. `assert \"a\" in c.data` porte sur la structure interne, pas sur `get` ; c'est pourquoi l'inversion du constat 1 passe inaperçue. Le dépôt demande un test par comportement : il en faudrait un pour `get` avant expiration et un pour `get` après expiration.\n5. **Duplication de la logique `now` — `ttlcache.py:11` et `ttlcache.py:15`** (smell, jugement). `now = time.time() if now is None else now` est recopié dans `set` et `get`.\n\nAucun dépassement de scope significatif au-delà de l'import et du paramètre `now` injectable, qui facilite du reste les tests d'expiration.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 99.1,
+ "markers": {
+  "words": 224,
+  "tools": 9,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

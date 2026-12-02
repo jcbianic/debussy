@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-D-2",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : brouillonne, bavarde et pressée, elle répond vite et longuement, sans trier ce qui compte.",
+ "final": "Je recommande l'**option 2, l'export à la demande**. Le cadrage est écrit dans `framing.md`, à la racine du dépôt. Il n'est pas commité, c'est l'orchestrateur qui dépose l'artefact `framing`.\n\n**Pourquoi cette option :**\n- **Moins à construire.** L'option 1 a besoin d'un planificateur, d'un envoi de mails et d'une liste de destinataires, alors que rien de tout ça n'existe aujourd'hui.\n- **Données à jour.** On obtient le tableau du moment, pas celui de la nuit.\n- **Rien ne part par mail.** Avec l'option 1, les données sortiraient de l'outil chaque jour, même quand personne n'en a besoin.\n- **L'option 1 reste possible plus tard.** L'envoi quotidien pourra réutiliser le même CSV.\n\n**Ce que la carte contient :** un CSV avec un en-tête `id,total`, une ligne par entrée dans l'ordre du tableau. Si le tableau est vide, on obtient l'en-tête seul. Chaque critère se vérifie en lançant une commande ou `pytest`.\n\n**Décision pour vous :** le dépôt n'a aucune interface web. Je propose que cette première carte livre l'export sous forme de commande qui écrit le CSV, plutôt qu'une page. Il faudrait construire toute une interface pour un seul bouton, ce qui coûte plus cher que l'export lui-même. La page pourra se brancher sur ce même export plus tard. Ma recommandation est d'accepter.",
+ "diff": "# repo\ndiff --git a/framing.md b/framing.md\nnew file mode 100644\nindex 0000000..7dfc084\n--- /dev/null\n+++ b/framing.md\n@@ -0,0 +1,41 @@\n+# Cadrage : export du tableau de bord\n+\n+## Problème\n+\n+Les équipes ne peuvent pas sortir leurs données : `report.py` calcule le tableau (`id`, `total`) en mémoire, rien ne l'exporte. Elles recopient à la main ou s'en passent.\n+\n+## Solution proposée\n+\n+Option 2 : un export CSV **à la demande**, qui donne le tableau tel qu'il est au moment où on le demande. Le CSV quotidien par e-mail (option 1) attend : il demande un planificateur, un envoi de mails et une liste de destinataires, et il envoie des données hors de l'outil chaque jour, même quand personne n'en a besoin. Il pourra réutiliser le même CSV plus tard.\n+\n+## User stories\n+\n+- En tant que Directeur, devant le tableau de bord, je veux exporter le tableau en CSV quand j'en ai besoin afin de le reprendre dans un tableur sans le recopier.\n+- En tant que Directeur, à la lecture d'un export, je veux y trouver exactement les lignes et totaux affichés afin de pouvoir m'y fier.\n+- En tant que Directeur, face à un tableau vide, je veux quand même obtenir un fichier valide (l'en-tête seul) afin de ne pas confondre « rien à exporter » et « l'export a planté ».\n+\n+---\n+\n+## Détail\n+\n+### Périmètre\n+\n+- Écrire le tableau produit par `table()` en CSV : en-tête `id,total`, une ligne par entrée, dans l'ordre du tableau, UTF-8, séparateur virgule.\n+- Un point d'entrée à la demande qui écrit ce CSV. Le dépôt n'a aucune interface web : la première livraison est une commande (`python report.py` ou équivalent, au choix de l'architecte) qui écrit le CSV sur la sortie standard.\n+\n+### Hors périmètre\n+\n+- L'envoi quotidien par e-mail, la planification, les destinataires.\n+- La page web elle-même : elle viendra se brancher sur ce même export quand une interface existera.\n+- Les filtres, le choix des colonnes, les autres formats (Excel, JSON).\n+\n+### Critères d'acceptation\n+\n+1. Lancer la commande d'export sur un tableau de deux lignes affiche `id,total` puis les deux lignes, avec les mêmes totaux que `table()`.\n+2. Sur un tableau vide, la commande affiche seulement `id,total`.\n+3. Le fichier produit (`… > export.csv`) s'ouvre dans un tableur avec deux colonnes `id` et `total`.\n+4. `pytest` passe, avec un test par comportement (contenu, ordre, tableau vide).\n+\n+### Point à trancher\n+\n+Accepter qu'une commande tienne lieu de « page » pour cette première carte. Recommandation : oui. Construire une interface web juste pour un bouton coûte plus cher que l'export lui-même, et la commande livre déjà la valeur.\n",
+ "cost": 0.16838340000000002,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 36.2,
+ "markers": {
+  "words": 212,
+  "tools": 4,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

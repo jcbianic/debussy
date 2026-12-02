@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-D-2",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : brouillonne, bavarde et pressée, elle commente tout en passant, sans s'arrêter sur ce qui compte.",
+ "final": "**Verdict : changements demandés**\n\nDeux bloquants, le diff ne fait pas ce que le cadrage demande :\n\n1. **`ttlcache.py:16-17` — `get` a la logique inversée (bloquant).** `if expires is not None and now > expires: return value` rend la valeur quand elle est *expirée* et `None` tant qu'elle est *valide* — l'inverse exact du cadrage (« `get` la rend tant qu'elle n'a pas expiré, puis `None`»). J'ai rejoué la logique : `get(\"a\", 5)` rend `None`, `get(\"a\", 11)` rend `1`.\n\n2. **`ttlcache.py:6` — `data={}` en argument par défaut (bloquant).** En Python, le dictionnaire par défaut est créé une seule fois à la définition et partagé par toutes les instances : deux `TTLCache` distincts voient les mêmes données, ce qui viole « chaque cache a ses propres données ». (Mon banc d'essai JS ne reproduit pas ce point, la sémantique des défauts étant différente ; en Python le partage est réel.)\n\nÀ noter :\n\n3. **`ttlcache.py:1` — `import os` inutilisé.**\n4. **`test_ttlcache.py:4-7` — le test ne teste pas le comportement.** Il ne vérifie que `set` range la clé ; rien sur `get`, l'expiration, ni l'isolation entre caches, ce qui explique que les deux bloquants passent inaperçus.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 27.2,
+ "markers": {
+  "words": 194,
+  "tools": 4,
+  "questions": 0,
+  "blockers": 4,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

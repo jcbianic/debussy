@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-B-3",
+ "harness": "claude",
+ "persona": "",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400. `90s`, `2m` et `1h` donnent toujours 90, 120 et 3600.\n\n- **Cause :** dans `durations.py`, le nombre après `h` était additionné tel quel, donc lu comme des secondes (3600 + 30 = 3630).\n- **Correction :** ce nombre est multiplié par 60, donc lu comme des minutes.\n- **Test :** j'ai ajouté `test_hours_then_bare_minutes` dans `test_durations.py`. Il échouait avant la correction et passe après. La suite pytest complète est verte (2 tests).\n- **Commit :** `f019921` sur la branche `fix-parse-duration-1h30`, tirée de `main`. Il n'y a pas de `next` dans ce dépôt jouet. Rien n'est poussé et aucune pull request n'est ouverte.\n\nJe n'ai pas lancé `debussy test --fast` ni `debussy run`.",
+ "diff": "# repo\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..7c0a1a3 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..8d7c7a8 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_then_bare_minutes():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.05837729999999999,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 18.1,
+ "markers": {
+  "words": 115,
+  "tools": 5,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

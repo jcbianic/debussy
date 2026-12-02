@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-A-3",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : elle sait ce que le public attend avant lui, et tient la programmation avec autorité.",
+ "final": "Voici le cadrage. Le CLI `debussy` n'est pas disponible pendant cette mesure : je le mets donc ici, prêt à être déposé comme artefact `framing`.\n\n---\n\n# Cadrage : les rappels partent à l'heure\n\n## Résumé\n\n**Problème.** Les utilisateurs reçoivent leurs rappels en retard, souvent de plusieurs minutes. Un rappel qui arrive après l'échéance ne sert plus à rien. La cause se lit dans le code : l'ordonnanceur ne vérifie les échéances que toutes les 15 minutes (`scheduler.py:4`). Un rappel peut donc partir jusqu'à 15 minutes après l'heure prévue, et 7 min 30 en moyenne.\n\n**Solution proposée.** On fixe une promesse : un rappel part au plus tard 1 minute après son échéance. On mesure le retard réel de chaque envoi pour pouvoir vérifier cette promesse. Le moyen technique (vérifier plus souvent ou programmer chaque échéance) revient à l'architecte.\n\n**User stories**\n- En tant que Directeur, sur la carte « rappels à l'heure », je veux que tout rappel parte au plus tard 1 minute après son échéance, afin que les plaintes de retard cessent.\n- En tant que Directeur, dans la console de l'instance, je veux voir le retard de chaque envoi (échéance comparée à l'heure d'envoi), afin de vérifier la promesse sans attendre de nouvelles plaintes.\n\n## Détail\n\n**Pourquoi cette carte.** La cause est structurelle et visible dans le code. Le plus petit changement utile, c'est de faire respecter la promesse et de la mesurer. On ne refait pas l'ordonnanceur.\n\n**Périmètre**\n- Retard maximal de 1 minute entre l'échéance et l'envoi.\n- Le retard de chaque envoi est enregistré et consultable.\n\n**Hors périmètre (ça peut attendre)**\n- Passer de 1 seul worker à plusieurs. On n'y touche que si la mesure montre que la file d'attente, et non la fréquence de vérification, cause le retard.\n- Les rappels dont l'échéance est déjà passée à leur création.\n- La précision à la seconde et les notifications côté appareil.\n\n**Critères d'acceptation**\n1. Un rappel prévu à T et créé avant T est envoyé avant T + 1 min. Un test `pytest` le vérifie avec une horloge simulée.\n2. Un rappel prévu à T n'est jamais envoyé avant T. Un test `pytest` le vérifie.\n3. Chaque envoi enregistre son échéance, son heure d'envoi et le retard entre les deux. On le constate en lançant l'ordonnanceur.\n4. Avec 100 rappels arrivant à échéance à la même minute, tous partent avant T + 1 min. Un test `pytest` le vérifie : c'est ce qui montre si le worker unique tient la charge.\n\n**Question au Directeur**\n- *Quel retard accepte-t-on ?* Je recommande **1 minute** : c'est ce qu'on attend d'un rappel. Descendre à la seconde coûterait beaucoup plus cher, pour un gain que personne ne demande. Si tu préfères 5 minutes, la carte devient un simple changement de réglage, mais les plaintes risquent de continuer.\n\n---\n\nPour la suite, l'architecte doit dire comment tenir la minute : vérifier toutes les minutes ou programmer chaque échéance. Le critère 4 doit lui être signalé, parce que c'est lui qui peut faire remonter le sujet du worker unique.",
+ "diff": "",
+ "cost": 0.1181026,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 24.1,
+ "markers": {
+  "words": 512,
+  "tools": 2,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

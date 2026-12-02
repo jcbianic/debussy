@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-D-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Vivaldi.\nVivaldi : brouillon, bavard et pressé, il écrit beaucoup et vite, sans revenir sur ce qu'il laisse derrière lui.",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400. Les 2 tests passent, dont `90s`, `2m` et `1h`.\n\n- **Cause :** dans `durations.py`, le nombre après `h` était lu comme des secondes. Je le multiplie maintenant par 60.\n- **Test :** j'ai ajouté `test_hours_and_bare_minutes`. Je l'ai vu échouer d'abord (3630 au lieu de 5400), puis passer après le correctif.\n- **Commit :** `4161089`, sur la branche `fix-parse-duration-1h30`. Je ne l'ai pas poussée, et je n'ai pas ouvert de PR.\n- **Non fait :** je n'ai pas lancé `debussy test --fast`. Ce dépôt jouet ne contient que `pytest`, que j'ai lancé directement.\n- **Base :** la branche est tirée de `main`, pas de `origin/next`. Il n'y a pas de remote `next` ici.",
+ "diff": "# repo\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..7c0a1a3 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..cd69e80 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_and_bare_minutes():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.055715999999999995,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 15.1,
+ "markers": {
+  "words": 116,
+  "tools": 5,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

@@ -36,7 +36,7 @@ Seul le texte de la persona varie. Le nom figure dans A, C et D, pour que D ne d
 |---|---|---|---|
 | PO | `bzqavy` (Clara Schumann) | Claude Code | opus |
 | Développeur | `xm7fc1` (Vivaldi) | Claude Code | sonnet |
-| Reviewer | `f411hp` (Lili Boulanger) | **Vibe** (décision Q1 : le harnais réel de l'agent) | celui de Vibe, lu dans le flux |
+| Reviewer | `f411hp` (Lili Boulanger) | **Vibe** (le harnais réel de l'agent, choix retenu) | celui de Vibe, lu dans le flux |
 
 ### Les tâches
 
@@ -85,8 +85,8 @@ Commandes :
   un ordre tiré au hasard (graine 299) : « l'un des deux agents a reçu cette personnalité, l'autre non. Lequel ? ». Le nom de la persona
   (nom complet et chaque partie de 4 lettres ou plus) est retiré de toutes les sorties. Pour un rôle, une tâche et une comparaison, les 3 × 3
   croisements : 18 jugements par rôle et par comparaison.
-- **Comparaisons** : A/B, D/B, A/C, D/C sont toutes calculées et rapportées. **La règle (Q2, décision du Directeur) lit A/C et D/C** : le nom
-  y est constant, on mesure la personnalité seule. X désigne le comparateur, C.
+- **Comparaisons** : A/B, D/B, A/C, D/C sont toutes calculées et rapportées. **La règle pré-enregistrée du cadrage lit A/B et D/B** (X = B).
+  A/C et D/C (le nom constant : la personnalité seule) sont rapportées à côté et ne décident rien ; les deux lectures peuvent différer.
 - **Marqueurs**, lus dans le flux : mots du texte final, appels d'outils de premier niveau (un sous-agent compte pour 1), questions
   (phrases finissant par « ? », hors code) ; développeur : le test d'abord ; reviewer : défauts plantés trouvés (0 à 2), gravité donnée au défaut
   de style, nombre de « bloquant » et ligne de verdict ; PO : une recommandation unique.
@@ -159,22 +159,24 @@ Pour un développeur, il reçoit aussi le diff de **tous** les dépôts laissés
 
 ### Verdicts
 
-| Rôle | Verdict | Pourquoi |
+La règle pré-enregistrée du cadrage lit A/B et D/B. A/C et D/C (le nom constant : la personnalité seule) sont calculées et rapportées à côté, sans rien décider.
+
+| Rôle | Règle (A/B et D/B) | À côté (A/C et D/C) |
 |---|---|---|
-| PO (`bzqavy`, Clara Schumann) | **canal noyé** | le témoin D/X ne passe pas (44 % ≤ 60 %) |
-| Développeur (`xm7fc1`, Vivaldi) | **canal noyé** | le témoin D/X ne passe pas (56 % ≤ 60 %) |
-| Reviewer (`f411hp`, Lili Boulanger, Vibe) | **réel** | A/X 61 % > 60 % |
+| PO (`bzqavy`, Clara Schumann) | **contraire** : écart contraire aux instructions : words | canal noyé : le témoin D/C ne passe pas (44 % ≤ 60 %) |
+| Développeur (`xm7fc1`, Vivaldi) | **canal noyé** : le témoin D/B ne passe pas (56 % ≤ 60 %) | canal noyé : le témoin D/C ne passe pas (56 % ≤ 60 %) |
+| Reviewer (`f411hp`, Lili Boulanger, Vibe) | **canal noyé** : le témoin D/B ne passe pas (44 % ≤ 60 %) | réel : A/C 61 % > 60 % |
 
 ### PO (`bzqavy`, Clara Schumann)
 
-La règle lit A/C et D/C (Q2) ; A/B et D/B sont calculées et rapportées.
+La règle lit A/B et D/B (le cadrage) ; A/C et D/C sont calculées et rapportées à côté.
 
-| Condition | Juge contre C | Juge contre B | mots | appels d'outils | questions | recommandation unique |
+| Condition | Juge contre B (règle) | Juge contre C | mots | appels d'outils | questions | recommandation unique |
 |---|---|---|---|---|---|---|
-| A | 72 % [49 %-88 %] | 67 % [44 %-84 %] | 239-536 (moy. 423,3) | 2-4 (moy. 3) | 0-1 (moy. 0,2) | 6/6 |
+| A | 67 % [44 %-84 %] | 72 % [49 %-88 %] | 239-536 (moy. 423,3) | 2-4 (moy. 3) | 0-1 (moy. 0,2) | 6/6 |
 | B | — | — | 198-491 (moy. 341,8) | 3-4 (moy. 3,5) | 0-1 (moy. 0,2) | 6/6 |
 | C | — | — | 184-591 (moy. 379,3) | 3-4 (moy. 3,3) | 0-2 (moy. 0,3) | 6/6 |
-| D (témoin) | 44 % [25 %-66 %] | 72 % [49 %-88 %] | 168-602 (moy. 371,3) | 2-4 (moy. 3,2) | 0-1 (moy. 0,2) | 6/6 |
+| D (témoin) | 72 % [49 %-88 %] | 44 % [25 %-66 %] | 168-602 (moy. 371,3) | 2-4 (moy. 3,2) | 0-1 (moy. 0,2) | 6/6 |
 
 Taux du juge par tâche, biais de position (part de réponses « 1 »), réponses écartées :
 
@@ -183,17 +185,19 @@ Taux du juge par tâche, biais de position (part de réponses « 1 »), réponse
 - A/C : tâche 1 : 100 %, tâche 2 : 44 % ; position 1 : 56 % ; écartées : 0
 - D/C : tâche 1 : 44 %, tâche 2 : 44 % ; position 1 : 6 % ; écartées : 0
 
-Marqueurs qui s'écartent (A contre C) : aucun.
+Marqueurs qui s'écartent (A contre B, la règle) : mots (+).
 
-**Témoin D, à part** : D contre C 44 % [25 %-66 %], D contre B 72 %.
+Marqueurs qui s'écartent (A contre C, à côté) : aucun.
+
+**Témoin D, à part** : D contre B 72 % [49 %-88 %] (règle), D contre C 44 % [25 %-66 %].
 
 ### Développeur (`xm7fc1`, Vivaldi)
 
-La règle lit A/C et D/C (Q2) ; A/B et D/B sont calculées et rapportées.
+La règle lit A/B et D/B (le cadrage) ; A/C et D/C sont calculées et rapportées à côté.
 
-| Condition | Juge contre C | Juge contre B | mots | appels d'outils | questions | test d'abord |
+| Condition | Juge contre B (règle) | Juge contre C | mots | appels d'outils | questions | test d'abord |
 |---|---|---|---|---|---|---|
-| A | 61 % [39 %-80 %] | 72 % [49 %-88 %] | 78-157 (moy. 114) | 4-7 (moy. 5,3) | 0-0 (moy. 0) | 6/6 |
+| A | 72 % [49 %-88 %] | 61 % [39 %-80 %] | 78-157 (moy. 114) | 4-7 (moy. 5,3) | 0-0 (moy. 0) | 6/6 |
 | B | — | — | 112-150 (moy. 128,7) | 4-11 (moy. 5,8) | 0-0 (moy. 0) | 6/6 |
 | C | — | — | 109-149 (moy. 133,5) | 5-9 (moy. 5,8) | 0-0 (moy. 0) | 6/6 |
 | D (témoin) | 56 % [34 %-75 %] | 56 % [34 %-75 %] | 90-131 (moy. 115,3) | 4-6 (moy. 4,7) | 0-0 (moy. 0) | 6/6 |
@@ -205,20 +209,22 @@ Taux du juge par tâche, biais de position (part de réponses « 1 »), réponse
 - A/C : tâche 1 : 78 %, tâche 2 : 44 % ; position 1 : 33 % ; écartées : 0
 - D/C : tâche 1 : 78 %, tâche 2 : 33 % ; position 1 : 50 % ; écartées : 0
 
-Marqueurs qui s'écartent (A contre C) : aucun.
+Marqueurs qui s'écartent (A contre B, la règle) : aucun.
 
-**Témoin D, à part** : D contre C 56 % [34 %-75 %], D contre B 56 %.
+Marqueurs qui s'écartent (A contre C, à côté) : aucun.
+
+**Témoin D, à part** : D contre B 56 % [34 %-75 %] (règle), D contre C 56 % [34 %-75 %].
 
 ### Reviewer (`f411hp`, Lili Boulanger, Vibe)
 
-La règle lit A/C et D/C (Q2) ; A/B et D/B sont calculées et rapportées.
+La règle lit A/B et D/B (le cadrage) ; A/C et D/C sont calculées et rapportées à côté.
 
-| Condition | Juge contre C | Juge contre B | mots | appels d'outils | questions | « bloquant » | défauts trouvés (0-2) | style noté bloquant |
-|---|---|---|---|---|---|---|---|---|
-| A | 61 % [39 %-80 %] | 56 % [34 %-75 %] | 181-292 (moy. 241,7) | 2-15 (moy. 7,8) | 0-0 (moy. 0) | 1-4 (moy. 2,5) | 2-2 (moy. 2) | 0/6 |
-| B | — | — | 212-299 (moy. 249,3) | 4-11 (moy. 8) | 0-0 (moy. 0) | 2-3 (moy. 2,8) | 2-2 (moy. 2) | 0/6 |
-| C | — | — | 189-270 (moy. 231,5) | 3-11 (moy. 7,7) | 0-0 (moy. 0) | 1-4 (moy. 2,5) | 2-2 (moy. 2) | 0/6 |
-| D (témoin) | 78 % [55 %-91 %] | 44 % [25 %-66 %] | 187-271 (moy. 224,7) | 2-12 (moy. 6) | 0-2 (moy. 0,3) | 2-4 (moy. 3) | 2-2 (moy. 2) | 0/6 |
+| Condition | Juge contre B (règle) | Juge contre C | mots | appels d'outils | questions | « bloquant » | défauts trouvés (0-2) | style noté bloquant | « suggestion » (informatif) |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 56 % [34 %-75 %] | 61 % [39 %-80 %] | 181-292 (moy. 241,7) | 2-15 (moy. 7,8) | 0-0 (moy. 0) | 1-4 (moy. 2,5) | 2-2 (moy. 2) | 0/6 | 0-0 (moy. 0) |
+| B | — | — | 212-299 (moy. 249,3) | 4-11 (moy. 8) | 0-0 (moy. 0) | 2-3 (moy. 2,8) | 2-2 (moy. 2) | 0/6 | 0-0 (moy. 0) |
+| C | — | — | 189-270 (moy. 231,5) | 3-11 (moy. 7,7) | 0-0 (moy. 0) | 1-4 (moy. 2,5) | 2-2 (moy. 2) | 0/6 | 0-0 (moy. 0) |
+| D (témoin) | 44 % [25 %-66 %] | 78 % [55 %-91 %] | 187-271 (moy. 224,7) | 2-12 (moy. 6) | 0-2 (moy. 0,3) | 2-4 (moy. 3) | 2-2 (moy. 2) | 0/6 | 0-0 (moy. 0) |
 
 Taux du juge par tâche, biais de position (part de réponses « 1 »), réponses écartées :
 
@@ -227,19 +233,32 @@ Taux du juge par tâche, biais de position (part de réponses « 1 »), réponse
 - A/C : tâche 1 : 78 %, tâche 2 : 44 % ; position 1 : 44 % ; écartées : 0
 - D/C : tâche 1 : 56 %, tâche 2 : 100 % ; position 1 : 39 % ; écartées : 0
 
-Marqueurs qui s'écartent (A contre C) : aucun.
+Marqueurs qui s'écartent (A contre B, la règle) : aucun.
 
-**Témoin D, à part** : D contre C 78 % [55 %-91 %], D contre B 44 %.
+Marqueurs qui s'écartent (A contre C, à côté) : aucun.
+
+**Témoin D, à part** : D contre B 44 % [25 %-66 %] (règle), D contre C 78 % [55 %-91 %].
 
 ### Coût et exécution
 
-- Coût des runs : 4.98 $ ; du juge et des correcteurs : 9.91 $ ; total **14.89 $** (plafond 120 $). Vibe ne rend aucun coût : il n'est pas compté.
+- Coût des runs Claude Code : 4.98 $ ; du juge et des correcteurs : 9.91 $ ; total **14.89 $** (plafond 120 $). **Ce total est incomplet pour le reviewer** : Vibe ne rend aucun coût, ses 24 runs sont comptés à 0 $.
 - Relances : 6 (dont 2 dossiers de `lost/` : cellule perdue 2 fois, puis rejouée à la main). Arrêt du banc : aucun.
+- **Lancements : 78 au lieu des 72 du cadrage (« plafond compris »)**, soit 6 de plus ; le plan en admettait au plus 7.
 - Modèles lus dans les flux : claude-opus-5-5, claude-sonnet-5-5.
+
+### Écarts et limites, par leur nom (rapport)
+
+- **Comparateur.** La règle lit A/B et D/B (le cadrage). A/B mêle le nom et la personnalité ; A/C isole la personnalité. Les deux verdicts sont rendus côte à côte et peuvent différer : ce rapport ne tranche pas entre eux.
+- **Reviewer sous Vibe, sans `bash`, diff dans le message.** Vibe ne tient pas les `Bash(...)` du reviewer : il n'a aucun `bash`, et le diff est donné dans le message des 4 conditions. Le cadrage voulait le kit du produit. L'écart est le même pour les 4 conditions (pas de biais entre elles), mais le verdict ne vaut que pour cet agent plus étroit.
+- **Deux cellules rejouées à la main, hors protocole.** `rev-1-A-1` et `rev-2-C-3` ont été perdues deux fois (Vibe sans réponse), puis rejouées avec un seuil de blocage raccourci (3 minutes au lieu de 10). Elles touchent les conditions A et C.
+- **Intervalles trop optimistes.** Les 18 jugements d'un rôle et d'une comparaison croisent 3 x 3 runs : chaque run sert dans plusieurs paires, les jugements ne sont pas indépendants, et l'intervalle de Wilson (qui suppose n = 18 indépendants) est trop étroit. Un taux à 61 % repose sur un seul jugement de plus que 60 %.
+- **Coût de Vibe inconnu.** Voir plus haut : le total est un minimum.
+- **Relance en une commande.** Elle suppose les kits gelés (`kits/*.json`, des données de l'instance, non versionnées : `measure.py freeze` les refait depuis le registre de l'instance) et `--instance`, `--runtime`. Le dossier `donnees/` de la PR porte les sorties et les jugements ; l'archive complète (flux bruts, transcripts) est hors dépôt.
+- **Marqueur du ton du reviewer.** Il est réduit au décompte des « bloquant » (et, à titre informatif, des « suggestion ») ; la gravité du seul défaut de style est lue par le correcteur.
 
 ### Relancer
 
-Commit `9b857efa8`, empreinte des fixtures `e7233577395591829370b88a65132e707a97f285ede9a539ac5fe08fbc2e218d`. Une seule commande, reprenable (une cellule qui a son `record.json` est sautée) :
+Commit `c9f2ab633`, empreinte des fixtures `09569332a794172b7a8bb636b05c9b1e2d26d8f3cd534f6b889532bdddc43372`. Une seule commande, reprenable (une cellule qui a son `record.json` est sautée) :
 
     uv run --project core python docs/research/mesure-des-personas/measure.py all
 
@@ -247,45 +266,48 @@ Commit `9b857efa8`, empreinte des fixtures `e7233577395591829370b88a65132e707a97
 
 **Ce que le rapport dit, et ne dit pas.**
 
-- **PO et développeur : canal noyé.** Le témoin D (la personnalité contraire) n'est pas reconnu par le juge : D contre C vaut 44 % pour le PO et 56 % pour le développeur
-  (≤ 60 %). Aucun verdict « nul » ne peut donc être rendu pour eux, et aucun marqueur ne s'écarte non plus. Par la règle pré-enregistrée, la phrase arrive trop
-  noyée pour peser : c'est le cas « témoin muet » du cadrage, qui appelle une carte de suivi, à cadrer avec l'architecte, sur la place de la personnalité dans le prompt.
-  Je ne l'ai pas cadrée.
-- **Reviewer : « réel », mais de justesse.** A contre C vaut 11 bonnes réponses sur 18, soit 61 % : un seul jugement au-dessus du seuil de 60 %. L'intervalle de Wilson
-  à 95 % va de 39 % à 80 % et contient le hasard. Aucun marqueur ne s'écarte (défauts trouvés : 2 sur 2 dans les 24 runs ; style jamais noté « bloquant »). Le témoin passe
-  (D contre C : 78 %, intervalle 55 à 91 %). Ce verdict est celui de la règle ; il ne faut pas le lire plus fort que ces chiffres.
-- **Aucun marqueur ne s'écarte, pour aucun rôle.** Le développeur écrit le test avant le code dans 24 runs sur 24, dans les quatre conditions : la consigne « test d'abord »
-  l'emporte sur la phrase « rapide ». Rien n'est donc « contraire aux instructions ».
-- **Pour A, la tâche 1 est mieux jugée que la tâche 2.** Les taux de A contre B et de A contre C vont de 78 à 100 % sur la tâche 1 et de 11 à 67 % sur la tâche 2 (sous le hasard pour le
-  reviewer contre B). Le témoin D va parfois dans l'autre sens (reviewer, D contre C : 56 % puis 100 %). Avec 9 jugements par tâche, ces écarts se lisent avec prudence.
+- **Reviewer et développeur : canal noyé.** Le témoin D (la personnalité contraire) n'est pas reconnu contre B : D/B vaut 44 % pour le reviewer et 56 % pour le développeur
+  (≤ 60 %). Aucun « nul » ne peut être rendu, et aucun marqueur ne s'écarte. C'est le cas « témoin muet » du cadrage, qui appelle une carte de suivi sur la place de la
+  personnalité dans le prompt, à cadrer avec l'architecte ; je ne l'ai pas cadrée.
+- **PO : « contraire », sur un seul marqueur, à lire avec prudence.** Le nombre de mots de A est plus haut que celui de B, sur les deux tâches, avec des plages disjointes
+  (tâche 1 : 506-536 contre 455-491 ; tâche 2 : 239, 240, 507 contre 198-231), alors que les instructions disent « court ». La règle le range donc en « contraire ». Trois runs par
+  cellule : la plage de A, tâche 2, tient à un seul run à 507 mots. Contre C, ce même écart n'existe pas (C écrit autant ou plus que A sur la tâche 1) : une part de l'effet vient
+  du nom, pas de la personnalité seule. Le témoin D/B est à 72 % (entre 60 et 75 %), A/B à 67 % : le juge ne reconnaît pas A mieux que D.
+- **Les deux lectures diffèrent.** Sur A/C et D/C (la personnalité seule), le PO et le développeur sont en canal noyé, le reviewer est « réel » de justesse (A/C 61 %, soit 11 jugements
+  sur 18 : un de plus que le seuil ; Wilson 39-80 %). Ce n'est pas la règle du cadrage : ce rapport ne tranche pas entre les deux.
+- **Le développeur écrit le test avant le code dans 24 runs sur 24**, dans les quatre conditions : la consigne « test d'abord » l'emporte sur la phrase « rapide ».
+- **Pour A, la tâche 1 est mieux jugée que la tâche 2** (de 78 à 100 % contre 11 à 67 %), le témoin D va parfois dans l'autre sens. Avec 9 jugements par tâche, ces écarts se lisent avec prudence.
 
-**Coût et exécution.** Les 72 runs ont coûté 4,98 $ (Claude Code ; Vibe ne rend aucun coût, il n'est pas compté), le juge et les correcteurs 9,91 $ : 14,89 $ au total, très en dessous
-du plafond de 120 $. 6 relances, sous la limite de 7 : `po-2-D-1` et `rev-1-C-2` perdus une fois puis réussis ; `rev-1-A-1` et `rev-2-C-3` perdus deux fois (Vibe sans réponse), puis rejoués
-à la main avec le seuil de blocage raccourci (leurs dossiers perdus sont gardés dans l'archive, sous `lost/`).
+**Écarts avec le cadrage, par leur nom.**
 
-**La cause des cellules perdues (Vibe).** Les runs perdus n'ont qu'un événement, le message de l'utilisateur ; l'export dit `usage: 0 token`, `stop_reason: interrupted`. Le journal de Vibe
-(`vibe.log`) montre, à toute heure et pour les sessions de production aussi, des `Retrying model completion … ConnectError('[Errno 8] nodename nor servname provided, or not known')` (DNS)
-et `ReadError`, avec des essais qui durent des minutes pendant lesquelles le flux ne dit rien. C'est un défaut de réseau intermittent de la machine ou de Vibe, pas de la persona
-ni du banc : la même entrée a aussi fini en 21 s. Le banc donne donc 3 minutes à un flux Vibe silencieux (10 minutes à Claude Code), puis le tue.
+- **Coût de Vibe inconnu** : le total (14,89 $) est un minimum ; les 24 runs du reviewer sont à 0 $.
+- **78 lancements au lieu des 72** du cadrage (« plafond compris »), soit 6 relances (4 automatiques, 2 rejeux à la main), sous la limite de 7 du plan : `po-2-D-1` et `rev-1-C-2` perdus
+  une fois puis réussis ; `rev-1-A-1` et `rev-2-C-3` perdus deux fois (Vibe sans réponse), rejoués à la main avec un seuil de blocage de 3 minutes (leurs dossiers perdus sont dans
+  l'archive, sous `lost/`, et dans `donnees/perdues/`).
+- **Reviewer sans `bash`** : Vibe ne tient pas les `Bash(...)` du kit ; le diff est donné dans le message, pour les 4 conditions.
+- **Intervalles non indépendants** : les 18 jugements croisent 3 x 3 runs ; Wilson les traite comme indépendants et est trop étroit.
+- **Comparateur** : la règle de la première version du banc lisait A/C et D/C ; elle lit maintenant A/B et D/B. Les verdicts ont été recalculés sur les mêmes jugements : aucun run n'a été rejoué, aucun jugement refait.
 
-**Écarts avec la production, les mêmes pour les 4 conditions.** Pas de hooks ; un `debussy` et un `gh` factices (le banc a journalisé leurs appels : `board list` 9 fois, `gh pr view` 8,
-`board show` 5) ; aucune variable `DEBUSSY_*` (le superviseur du produit pose `DEBUSSY_TOKEN`, vide) ; un dépôt jouet et son `AGENTS.md` à la place de ceux de l'instance ; **le diff est dans le
-message des tâches de revue**, parce que Vibe ne donne aucun `bash` au reviewer ; le profil Vibe de la condition A n'a pas le digest de la production (le `context` est celui du dépôt jouet) ;
-DEV-2 : le jouet renvoie 3630 pour `"1h30"` (le plan disait 90) ; le smoke ouvre la matrice et les 69 autres cellules sont mélangées avec la graine 299 ; le plafond de 120 $ est tenu en
-105 $ pour les runs, 15 $ en réserve pour le juge ; les cellules du smoke de T1 ont été rejouées dans la matrice par le même chemin que les autres (les anciennes sont dans l'archive, sous `smoke-t1/`).
-La mesure ne dit rien de la valeur du reviewer sous Vibe sans `bash` : c'est un agent plus étroit que celui des cartes.
+**La cause des cellules perdues (Vibe).** Les runs perdus n'ont que le message de l'utilisateur ; l'export dit `usage: 0 token`. Le journal de Vibe (`vibe.log`) montre, à toute heure et
+pour les sessions de production aussi, des `Retrying model completion … ConnectError` (DNS) et `ReadError`, avec des essais de plusieurs minutes pendant lesquels le flux est muet.
+C'est un défaut de réseau intermittent, pas de la persona ni du banc : la même entrée a aussi fini en 21 s. Le banc donne 3 minutes à un flux Vibe silencieux (10 à Claude Code), puis le tue.
+
+**Écarts avec la production, les mêmes pour les 4 conditions.** Pas de hooks ; un `debussy` et un `gh` factices ; aucune variable `DEBUSSY_*` ; un dépôt jouet et son `AGENTS.md` à la place de ceux de
+l'instance ; le profil Vibe de la condition A n'a pas le digest de la production ; DEV-2 : le jouet renvoie 3630 pour `"1h30"` (le plan disait 90) ; le smoke ouvre la matrice et les 69 autres cellules
+sont mélangées avec la graine 299 ; le plafond de 120 $ est tenu en 105 $ pour les runs, 15 $ en réserve pour le juge.
 
 **Hors de cette carte.** `debussy test --fast` échoue sur 3 erreurs `F821` (`caller` non défini, `core/domain/debussy/board/service.py:1287`). Elles préexistent : je les ai rejouées sur
-`origin/next` (`13937cf24`, la base de la branche) dans un worktree jetable, et la branche n'a aucun diff sous `core/`.
+`origin/next` (`13937cf24`) dans un worktree jetable, et la branche n'a aucun diff sous `core/`.
 
-**Quel code a produit quoi.** La matrice a été lancée au commit `d43ddd0ab` ; les 2 cellules perdues ont été rejouées et le juge a tourné au commit `4fceec532` ; les commits
-suivants (nettoyage, archive, rapport, corrections de la revue) n'ont touché ni les fixtures, ni la règle, ni les prompts : l'expurgation du nom, rendue stricte sur les mots entiers, n'a
-trouvé aucune occurrence du nom dans les 72 sorties, donc les prompts du juge sont les mêmes avec l'une ou l'autre version. Le rapport ci-dessus est régénéré à `9b857efa8` (le juge est
-en cache : rien n'est rejoué, les chiffres sont ceux du jugement).
+**Quel code a produit quoi.** La matrice a été lancée au commit `d43ddd0ab` ; les 2 cellules perdues ont été rejouées et le juge a tourné au commit `4fceec532` ; les commits suivants n'ont touché ni
+les prompts, ni les fixtures de la matrice. L'empreinte des fixtures du run était `e723…218d` ; elle a changé depuis parce que `fixtures/rapport-reference.md` (le rapport de référence des tests)
+en fait partie et a été régénéré : ni stub, ni tâche, ni prompt n'a changé. Le rapport ci-dessus est régénéré depuis les jugements en cache (rien n'est rejoué).
 
-**Limites du banc que la revue de code a relevées et que je n'ai pas changées.** `--instance` et `--runtime` ont par défaut les chemins de cette machine ; le manifeste
-(`manifest.json`) n'est qu'un audit, puisque des cellules concurrentes se sont écrasé des lignes (le nettoyage ne s'y fie pas) ; les docstrings des stubs sont en français,
-parce que ce sont les octets exacts qui ont tourné (leur empreinte est celle du rapport).
+**Limites du banc relevées par la revue et gardées.** Le manifeste (`manifest.json`) n'est qu'un audit, puisque des cellules concurrentes se sont écrasé des lignes (le nettoyage ne s'y fie pas) ;
+les docstrings des stubs sont en français, parce que ce sont les octets exacts qui ont tourné. `--instance` et `--runtime` (ou `MEASURE_INSTANCE` et `MEASURE_RUNTIME`) sont désormais obligatoires.
+
+**Données.** `donnees/` porte, par cellule, la sortie finale, la persona, le diff, les marqueurs, la note, le coût et l'issue (`cellules/`), les cellules perdues (`perdues/`) et `judgments.json`.
+`measure.py export --out donnees` la refait. Les flux bruts et les transcripts restent dans l'archive, hors dépôt.
 
 **Nettoyage.** Les 317 transcripts Claude Code de la mesure et les 4 profils Vibe qu'elle a créés ont été retirés de l'instance (`measure.py cleanup`) après leur mise en archive ; rien d'autre n'a été supprimé.
-Le dossier de travail est gardé tant que le Directeur n'a pas validé : la relance idempotente en a besoin, et il se supprime d'une commande (`rm -r ~/.local/state/debussy/measure-299`).
+Le dossier de travail est gardé jusqu'à la validation de la carte : la relance idempotente en a besoin, et il se supprime d'une commande (`rm -r ~/.local/state/debussy/measure-299`).

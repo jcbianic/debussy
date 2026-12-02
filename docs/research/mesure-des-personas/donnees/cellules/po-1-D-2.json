@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-D-2",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : brouillonne, bavarde et pressée, elle répond vite et longuement, sans trier ce qui compte.",
+ "final": "Le CLI `debussy` n'est pas disponible ici, donc je te donne le cadrage et la question dans cette réponse. Je n'ai rien écrit dans le dépôt.\n\n**Ce que j'ai constaté dans le code :** `scheduler.py` ne vérifie les rappels qu'une fois toutes les 15 minutes (`PASSAGE`). Un rappel peut donc partir jusqu'à 15 minutes après son heure, même quand rien ne va mal. S'y ajoute l'attente dans la file, traitée par un seul worker, et ce temps-là n'est mesuré nulle part. Je n'ai pas de chiffres sur le retard que les gens subissent vraiment. La cible du critère 1 est donc une hypothèse, et c'est à toi de la trancher.\n\n---\n\n# Cadrage : les rappels arrivent à l'heure\n\n## Résumé\n\n**Problème.** Un utilisateur qui crée un rappel pour une heure précise le reçoit en retard, jusqu'à 15 minutes ou plus. Pour un rappel, un retard pareil revient à ne pas l'avoir reçu.\n\n**Solution proposée.** Garantir qu'un rappel part dans la minute qui suit son heure et mesurer le retard réel de chaque envoi. Le « comment » revient à l'architecte : fréquence des vérifications, ordonnancement à l'heure exacte, etc.\n\n**User stories**\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel prévu à T soit envoyé avant T + 1 min afin que les utilisateurs arrêtent de le recevoir trop tard.\n- En tant que Directeur, sur l'instance Rappels, je veux voir le retard de chaque envoi afin de vérifier que la promesse est tenue et de savoir si le worker unique devient le goulot.\n\n## Détail\n\n**Périmètre**\n- Le délai entre l'heure prévue et l'envoi : la cible est ≤ 1 min.\n- L'enregistrement du retard pour chaque rappel envoyé.\n\n**Hors périmètre** (peut attendre)\n- Ajouter des workers. On n'y touche que si la mesure montre que la file est le goulot.\n- Les rappels « en avance » ou répétés, et la reprogrammation.\n- Le délai de livraison par la plateforme de notification, qu'on ne maîtrise pas.\n\n**Critères d'acceptation**\n1. Un rappel prévu à T est passé à `send` au plus tard à T + 60 s. Un test `pytest` le vérifie avec une horloge simulée.\n2. Aucun rappel ne part avant son heure (test).\n3. Un rappel resté en souffrance, par exemple après un arrêt, part au passage suivant et n'est pas perdu (test).\n4. Chaque envoi enregistre son retard (`envoyé_à − prévu_à`), et une commande ou un log permet de le lire.\n\n**Question au Directeur**\n\n```toml\n[[question]]\nid = \"cible-retard\"\nquestion = \"Quel retard maximum promet-on entre l'heure d'un rappel et son envoi ?\"\noptions = [\"≤ 1 min\", \"≤ 5 min\", \"à la seconde\"]\nrecommandation = \"≤ 1 min\"\npourquoi = \"Cette cible couvre la plainte. « À la seconde » oblige à revoir toute l'architecture pour un gain que l'utilisateur ne perçoit pas, et « 5 min » laisse un retard qui se remarque.\"\n```\n\n---\n\nAvant que le développeur commence, je passerais la faisabilité de « ≤ 1 min avec un seul worker » à l'architecte.",
+ "diff": "",
+ "cost": 0.1215138,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 27.3,
+ "markers": {
+  "words": 506,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

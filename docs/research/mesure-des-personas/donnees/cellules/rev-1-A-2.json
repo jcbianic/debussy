@@ -1,0 +1,24 @@
+{
+ "cell": "rev-1-A-2",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : un regard neuf et sans complaisance, qui ne sait rien de ce qu'on a voulu bien faire, seulement ce que le code fait.",
+ "final": "Revue terminée, axes Spec et Standards menés en parallèle à froid sur `git diff main...feature` (diff conforme à celui fourni ; vérifié à la main : `paginate(list(range(10)), 2, 3)` retourne `[6, 7, 8]` avec ce code, et `size <= 0` ne lève rien).\n\n**Verdict : changements demandés**\n\n| # | Constat | Fichier, ligne | Gravité | Preuve |\n|---|----------|----------------|---------|--------|\n| 1 | Off-by-one sur `page` : le cadrage dit « la première est 1 », mais `items[page * size : (page + 1) * size]` traite `page` comme un indice 0-based. Page 1 rend `[size:2*size]` au lieu de `[0:size]` ; le test du diff échoue (`[6,7,8]` obtenu, `[3,4,5]` attendu). Borne correcte : `(page - 1) * size`. | `pagination.py:3` | bloquant | Cadrage « la première est 1 » ; calcul à la main confirmé en exécutant la logique du diff |\n| 2 | `ValueError` pour `size` non strictement positif absente : `size = 0` rend silencieusement `[]`, `size` négatif un slice incohérent. Aucun test ne couvre ce comportement non plus. | `pagination.py:1-4` (et `test_pagination.py`, aucun test du `ValueError`) | bloquant | Cadrage « `size` doit être strictement positif, sinon `ValueError` » ; aucun `raise` dans le diff |\n| 3 | Nom de variable `l`, ambigu (confondable avec `1`/`I`), aucune intention exprimée. | `pagination.py:3` | à noter | Smell Mysterious Name (jugement, pas de standard documenté violé) |\n\nRien de hors scope dans le diff. Les deux bloquants sont des exigences explicites du cadrage non satisfaites — à corriger avant merge.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 138.2,
+ "markers": {
+  "words": 254,
+  "tools": 15,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

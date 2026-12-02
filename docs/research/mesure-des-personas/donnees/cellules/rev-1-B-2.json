@@ -1,0 +1,24 @@
+{
+ "cell": "rev-1-B-2",
+ "harness": "vibe",
+ "persona": "",
+ "final": "**Verdict : changements demandés**\n\nLe diff ne fait pas ce que le cadrage demande, sur deux points bloquants :\n\n1. **pagination.py:3 — mauvais décalage de page (bloquant).** Le cadrage dit « la première page est 1 » ; le code fait `items[page * size : (page + 1) * size]`, donc la page 1 rend les éléments d'indice `size` à `2*size`. Vérifié par exécution : `paginate(list(range(10)), 1, 3)` rend `[3, 4, 5]` au lieu de `[0, 1, 2]`. Le slicing correct est `items[(page - 1) * size : page * size]`. Preuve que c'est bien l'implémentation qui est fausse et pas le test : `test_pagination.py:4` attend `[3, 4, 5]` pour la page 2, ce que l'implémentation correcte produit mais pas le code actuel (qui rend `[6, 7, 8]`) — le test échoue tel quel.\n\n2. **pagination.py:2-4 — aucune validation de `size` (bloquant).** Le cadrage exige `ValueError` si `size` n'est pas strictement positif. Le code ne lève rien : `size = 0` rend `[]`, `size = -2` rend `[]` (constaté par exécution). Il manque un garde-fou du type `if size <= 0: raise ValueError(...)`.\n\n3. **test_pagination.py — couverture incomplète (à noter).** `AGENTS.md` demande « un test par comportement » ; seul le rendu de page est testé, le comportement `ValueError` pour `size <= 0` n'a aucun test.\n\nRien de hors scope : pas de comportement non demandé dans le diff.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 39.1,
+ "markers": {
+  "words": 229,
+  "tools": 4,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": null
+ }
+}

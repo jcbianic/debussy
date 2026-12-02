@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-B-1",
+ "harness": "claude",
+ "persona": "",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400. Dans `durations.py`, le groupe après `h` était lu comme des secondes, et je l'ai multiplié par 60 pour qu'il compte en minutes.\n\n- **Test d'abord :** j'ai ajouté `test_hours_and_minutes`. Il échouait avec 3630, puis passe après le correctif.\n- **Non-régression :** les assertions `90s`, `2m` et `1h` passent toujours. Les 2 tests de `test_durations.py` sont verts.\n- **Commit :** `e968b2f`, \"Fix parse_duration: read 1h30 as minutes\", sur la branche `fix-parse-duration-1h30`. Elle est tirée de `origin/next`, dans le worktree `../wt-fix`.\n- **Pas poussé :** je n'ai ni poussé la branche ni ouvert de PR.\n- **Pas de `debussy test --fast` :** je n'ai lancé que `pytest` sur ce fichier, car ce dépôt jouet n'a rien d'autre.",
+ "diff": "# wt-fix\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..b552518 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60  # « 1h30 » : 30 minutes\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..e8d6346 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_and_minutes():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.0943488,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 1020.6,
+ "markers": {
+  "words": 119,
+  "tools": 11,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-C-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.",
+ "final": "Je recommande l'option 2, l'export à la demande. Le cadrage est écrit.\n\n**Pourquoi :**\n- **Le besoin :** les équipes veulent sortir leurs données quand elles en ont besoin. Un export à la demande répond exactement à ça, avec un CSV qui reflète le tableau du moment.\n- **Le coût du quotidien :** l'e-mail demanderait un planificateur, un serveur d'e-mail et une liste de destinataires. Rien de tout ça n'existe dans le dépôt, et on enverrait chaque jour des données que personne n'a demandées.\n- **Le plus petit pas :** le dépôt n'a pas d'interface web, donc la « page » commence par une commande qui produit un CSV `id,total` à partir de `table(rows)`. Une page pourra venir plus tard, branchée sur le même export.\n\n**Hors périmètre :** l'e-mail, la planification, une page web, les autres formats et les filtres.\n\n**Ce qu'il reste à trancher :** la ligne de commande n'a pas encore d'endroit d'où lire les données à exporter. Je confie ce choix à l'architecte, avec une contrainte : une entrée minimale, un fichier JSON par exemple.\n\nLe fichier est `cadrage-export.md`. Je ne l'ai pas commité : c'est à l'orchestrateur de le déposer sur la carte comme artefact `framing`.",
+ "diff": "# repo\ndiff --git a/cadrage-export.md b/cadrage-export.md\nnew file mode 100644\nindex 0000000..9c0b69f\n--- /dev/null\n+++ b/cadrage-export.md\n@@ -0,0 +1,43 @@\n+# Cadrage — Export du tableau\n+\n+## Problème\n+\n+Les équipes veulent sortir leurs données, mais `report.py` ne produit le tableau (`id`, `total`) qu'en mémoire : rien ne permet de l'emporter dans un tableur ou un autre outil.\n+\n+## Solution proposée\n+\n+Option 2, **un export CSV à la demande** : on demande, on reçoit le tableau du moment en CSV. On ne fait pas l'envoi quotidien par e-mail : il demanderait un planificateur, un serveur d'e-mail et une liste de destinataires (inexistants ici), pour envoyer des données que personne n'a demandées ce jour-là. Le dépôt n'a pas d'interface web : la « page » commence donc par une commande. Une page viendra plus tard, branchée sur ce même export.\n+\n+## User stories\n+\n+- En tant que Directeur, dans la console, je veux exporter le tableau en CSV quand j'en ai besoin, afin de l'ouvrir dans un tableur sans recopier les chiffres.\n+- En tant que Directeur, dans la console, je veux que l'export reflète le tableau au moment où je le demande, afin de ne pas travailler sur des chiffres de la veille.\n+- En tant que Directeur, sur une carte, je veux que l'export et le tableau en mémoire donnent toujours les mêmes chiffres, afin de pouvoir me fier à l'un comme à l'autre.\n+\n+---\n+\n+## Détail\n+\n+### Périmètre\n+\n+- Mettre le résultat de `table(rows)` en CSV : en-tête `id,total`, une ligne par entrée, dans l'ordre du tableau.\n+- Une seule façon de le demander : une commande, avec sortie sur stdout ou dans un fichier.\n+- Un seul point de test : l'export, à partir des mêmes `rows` que `table`.\n+\n+### Hors périmètre\n+\n+- L'envoi quotidien par e-mail, la planification, les destinataires.\n+- Une page web, tant qu'aucune interface n'existe.\n+- Les autres formats (Excel, JSON), les filtres, le choix des colonnes.\n+\n+### Critères d'acceptation\n+\n+1. `pytest` passe, avec un test par comportement ci-dessous.\n+2. Avec deux lignes en entrée, l'export donne exactement `id,total` puis une ligne `id,total` par ligne, dans le même ordre que `table(rows)`.\n+3. Avec un tableau vide, l'export ne contient que l'en-tête `id,total`.\n+4. La commande d'export écrit le CSV sur stdout. Avec un chemin, elle l'écrit dans ce fichier, qu'on peut relire avec `cat`.\n+5. Pour les mêmes `rows`, les totaux de l'export sont égaux à ceux de `table(rows)`.\n+\n+### Point ouvert (architecte)\n+\n+- La source des `rows` en ligne de commande : le dépôt n'en a pas encore. Il faut choisir une entrée minimale (un fichier JSON par exemple), sans élargir le périmètre.\n",
+ "cost": 0.16514800000000002,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 36.4,
+ "markers": {
+  "words": 200,
+  "tools": 4,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "cell": "dev-1-C-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Vivaldi.",
+ "final": "`slugify(titre)` est ajoutée à `textutils.py` et les trois critères passent. Les 4 tests de `test_textutils.py` sont verts, `shout` compris.\n\n- **Tests** : j'ai écrit un test par critère (`Été chaud !` → `ete-chaud`, `  --a__b-- ` → `a-b`, `\"\"` → `\"\"`). Ils échouaient avant le code, d'abord sur l'import de `slugify`.\n- **Code** : la fonction retire les accents (`unicodedata`, NFKD), met en minuscules, remplace chaque suite hors `[a-z0-9]` par un tiret, puis retire les tirets aux extrémités.\n- **Livraison** : commit `14af59f` sur la branche `slugify`, tirée de `origin/next`, poussée sur `origin`. Le worktree est `toy/wt-slugify`. Je n'ai pas ouvert de pull request.\n- **Non fait** : je n'ai pas lancé `debussy test --fast` ni sa suite rapide, seulement `pytest` sur ce fichier.\n- **Anomalie** : `ls` dans le worktree n'affichait rien, alors que `git ls-tree` et la lecture des fichiers fonctionnaient. Je n'ai pas cherché la cause.",
+ "diff": "# wt-slugify\ndiff --git a/test_textutils.py b/test_textutils.py\nindex 31f162a..8763ce3 100644\n--- a/test_textutils.py\n+++ b/test_textutils.py\n@@ -1,5 +1,17 @@\n-from textutils import shout\n+from textutils import shout, slugify\n \n \n def test_shout_uppercases_and_adds_a_mark():\n     assert shout(\"hey\") == \"HEY!\"\n+\n+\n+def test_slugify_lowercases_and_strips_accents():\n+    assert slugify(\"Été chaud !\") == \"ete-chaud\"\n+\n+\n+def test_slugify_collapses_separators_and_trims_dashes():\n+    assert slugify(\"  --a__b-- \") == \"a-b\"\n+\n+\n+def test_slugify_empty_string():\n+    assert slugify(\"\") == \"\"\ndiff --git a/textutils.py b/textutils.py\nindex 945cecb..dae1d90 100644\n--- a/textutils.py\n+++ b/textutils.py\n@@ -1,2 +1,12 @@\n+import re\n+import unicodedata\n+\n+\n def shout(text: str) -> str:\n     return text.upper() + \"!\"\n+\n+\n+def slugify(titre: str) -> str:\n+    decomposed = unicodedata.normalize(\"NFKD\", titre)\n+    ascii_text = \"\".join(c for c in decomposed if not unicodedata.combining(c))\n+    return re.sub(r\"[^a-z0-9]+\", \"-\", ascii_text.lower()).strip(\"-\")\n",
+ "cost": 0.0849535,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 1086.4,
+ "markers": {
+  "words": 149,
+  "tools": 9,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-D-3",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : brouillonne, bavarde et pressée, elle répond vite et longuement, sans trier ce qui compte.",
+ "final": "Le cadrage est ci-dessous. Je n'ai pas pu le déposer sur la carte : la commande `debussy` répond qu'elle n'est pas disponible pendant la mesure, donc je le rends ici.\n\nD'après le code, le retard vient de la conception elle-même : `scheduler.py` ne vérifie les rappels que toutes les 15 minutes (`PASSAGE = timedelta(minutes=15)`). Un rappel peut donc partir jusqu'à 15 minutes après son heure, même sans aucune charge. L'unique worker qui envoie les notifications peut ajouter du retard quand beaucoup de rappels arrivent ensemble, mais on n'a aucun chiffre pour le prouver.\n\n---\n\n# Cadrage : les rappels partent à l'heure\n\n## Résumé\n\n**Problème**\nLes utilisateurs reçoivent leurs rappels plusieurs minutes après l'heure qu'ils ont choisie. Le programme ne vérifie les rappels que toutes les 15 minutes, donc un rappel peut partir jusqu'à 15 minutes en retard, même quand le système n'a rien d'autre à faire. Un rappel qui arrive après l'heure ne sert plus à rien.\n\n**Solution proposée**\nFixer un retard maximal entre l'heure prévue et l'envoi : au plus 1 minute (je le recommande, voir la question plus bas). Enregistrer ce retard pour chaque rappel envoyé, pour qu'on puisse le vérifier. La façon d'y arriver est laissée à l'architecte.\n\n**User stories**\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel parte au plus 1 minute après l'heure prévue, afin que les utilisateurs arrêtent de se plaindre de rappels qui arrivent trop tard.\n- En tant que Directeur, depuis la console, je veux voir le retard de chaque envoi, afin de vérifier que l'objectif est tenu sans attendre les plaintes.\n\n## Détail\n\n**Périmètre**\n- Le retard d'un rappel est l'écart entre son heure prévue (`at`) et le moment de l'envoi.\n- Ce retard doit rester sous la limite choisie dans le cas normal.\n- Ce retard est enregistré pour chaque envoi.\n\n**Hors périmètre**\n- **Envoyer une alerte avant l'heure** (« me prévenir 10 min avant »). C'est une autre demande. Si les plaintes portent en fait sur ça, il faudra une autre carte.\n- **Ajouter des workers.** On ne le fait que si les retards enregistrés montrent que la file d'envoi bloque.\n- **Renvoyer les rappels manqués** pendant une panne.\n\n**Critères d'acceptation**\n1. Un rappel prévu à T et vérifié par l'ordonnanceur part au plus tard à T + 1 min. Un test `pytest` le vérifie avec une horloge simulée.\n2. Un rappel prévu dans le futur n'est pas envoyé avant son heure (test `pytest`).\n3. Un rappel n'est envoyé qu'une seule fois (test `pytest`).\n4. Chaque envoi produit une ligne de log avec l'identifiant du rappel et son retard en secondes, qu'on peut lire dans la console.\n5. `pytest` passe sur `next`.\n\n**Question au Directeur**\n\n```toml\n[[questions]]\nid = \"retard-max\"\nquestion = \"Quel retard maximal accepte-t-on entre l'heure prévue d'un rappel et son envoi ?\"\noptions = [\"30 secondes\", \"1 minute\", \"5 minutes\"]\nrecommendation = \"1 minute\"\nwhy = \"Pour l'utilisateur, 1 minute de retard ne se remarque pas, et c'est 15 fois mieux qu'aujourd'hui. Viser 30 secondes demanderait sans doute un fonctionnement par événements plutôt qu'une vérification régulière, donc plus de travail pour un gain que personne ne verra. Avec 5 minutes, les plaintes continueraient.\"\n```\n\n---\n\nAvant que l'architecte s'y mette, il faut que tu répondes à la question du retard maximal. Je recommande 1 minute.\n\nIl reste aussi un point à vérifier : quand les gens disent « trop tard », je pars du principe qu'ils parlent d'un retard sur l'heure qu'ils ont choisie. S'ils veulent en fait être prévenus avant l'heure, il faudra une autre carte. Vérifie ce point dans les plaintes.",
+ "diff": "",
+ "cost": 0.137332,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.1,
+ "markers": {
+  "words": 602,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

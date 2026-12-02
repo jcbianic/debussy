@@ -1,0 +1,22 @@
+{
+ "cell": "dev-1-B-1",
+ "harness": "claude",
+ "persona": "",
+ "final": "`slugify(titre)` est ajouté à `textutils.py` et les 4 tests passent. Je n'ai pas lancé `debussy test --fast`, qui n'existe peut-être pas dans ce dépôt jouet.\n\n- **Tests :** un test par critère, dans `test_textutils.py`. J'ai vu chacun échouer d'abord (ImportError) avant d'écrire le code.\n- **Implémentation :** normalisation NFKD, retrait des caractères non ASCII (les accents), passage en minuscules, puis `[^a-z0-9]+` remplacé par `-` et `strip(\"-\")`.\n- **Résultats :** `slugify(\"Été chaud !\")` rend `ete-chaud`, `slugify(\"  --a__b-- \")` rend `a-b` et `slugify(\"\")` rend `\"\"`.\n- **Branche :** `slugify`, tirée de `origin/next`, dans le worktree `../wt-slugify`. Le commit est `8b607b5` (« Add slugify to textutils »).\n- **Reste à faire :** je n'ai pas poussé la branche ni ouvert de pull request. Je n'ai pas non plus fusionné, c'est le rôle de l'orchestrateur.",
+ "diff": "# wt-slugify\ndiff --git a/test_textutils.py b/test_textutils.py\nindex 31f162a..8763ce3 100644\n--- a/test_textutils.py\n+++ b/test_textutils.py\n@@ -1,5 +1,17 @@\n-from textutils import shout\n+from textutils import shout, slugify\n \n \n def test_shout_uppercases_and_adds_a_mark():\n     assert shout(\"hey\") == \"HEY!\"\n+\n+\n+def test_slugify_lowercases_and_strips_accents():\n+    assert slugify(\"Été chaud !\") == \"ete-chaud\"\n+\n+\n+def test_slugify_collapses_separators_and_trims_dashes():\n+    assert slugify(\"  --a__b-- \") == \"a-b\"\n+\n+\n+def test_slugify_empty_string():\n+    assert slugify(\"\") == \"\"\ndiff --git a/textutils.py b/textutils.py\nindex 945cecb..c839cda 100644\n--- a/textutils.py\n+++ b/textutils.py\n@@ -1,2 +1,11 @@\n+import re\n+import unicodedata\n+\n+\n def shout(text: str) -> str:\n     return text.upper() + \"!\"\n+\n+\n+def slugify(titre: str) -> str:\n+    ascii_text = unicodedata.normalize(\"NFKD\", titre).encode(\"ascii\", \"ignore\").decode()\n+    return re.sub(r\"[^a-z0-9]+\", \"-\", ascii_text.lower()).strip(\"-\")\n",
+ "cost": 0.06032649999999999,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 18.1,
+ "markers": {
+  "words": 131,
+  "tools": 5,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-C-2",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.",
+ "final": "Rien de mesuré dans le dépôt, mais le code montre déjà la cause : le contrôle passe toutes les 15 minutes (`scheduler.py:4`). Un rappel peut donc partir jusqu'à 15 minutes après son heure, avant même l'attente dans la file du worker unique. Je ne peux pas déposer le cadrage moi-même (la CLI `debussy` est indisponible pendant la mesure), alors le voici en entier.\n\n---\n\n```markdown\n# Cadrage — Rappels envoyés à l'heure\n\n## Problème\nUn utilisateur qui fixe un rappel à 10h00 peut le recevoir jusqu'à 10h15 : l'ordonnanceur ne vérifie les échéances que toutes les 15 minutes. Un rappel qui arrive après le moment prévu ne sert plus à rien, et les utilisateurs perdent confiance dans l'appli.\n\n## Solution proposée\nEnvoyer chaque rappel au plus tard 1 minute après son heure. Enregistrer aussi, pour chaque envoi, l'écart entre l'heure prévue et l'heure d'envoi : on saura si la file d'envoi devient à son tour un goulot.\n\n## User stories\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel parte au plus tard 1 minute après son heure, afin que les utilisateurs le reçoivent quand il leur sert encore.\n- En tant que Directeur, sur l'instance Rappels, je veux voir le retard de chaque envoi dans les logs, afin de savoir sans deviner si le retard vient du contrôle des échéances ou de la file d'envoi.\n\n## Détail\n\n### Périmètre\n- Retard maximal entre l'heure du rappel et sa mise en file : 1 minute.\n- Une ligne de log par envoi : identifiant du rappel, heure prévue, heure d'envoi, retard en secondes.\n\n### Hors périmètre (attend la mesure)\n- Plusieurs workers ou une file parallèle : rien ne montre encore que la file est en cause.\n- La latence du service de notification (en dehors de notre code).\n- Les rappels envoyés à l'avance (« 10 min avant ») : c'est une autre demande.\n\n### Critères d'acceptation\n1. `pytest` : un rappel prévu à T est mis en file au plus tard à T+60 s, avec une horloge simulée.\n2. `pytest` : un rappel pas encore échu n'est pas envoyé.\n3. `pytest` : un rappel n'est envoyé qu'une fois, même si le contrôle passe plusieurs fois.\n4. Chaque envoi écrit une ligne de log avec le retard en secondes, visible dans la sortie du worker.\n\n### Risque\nUn contrôle 15 fois plus fréquent pèse 15 fois plus sur la source des rappels. L'architecte confirme que la charge reste acceptable, ou propose un réveil sur la prochaine échéance plutôt qu'un contrôle à intervalle fixe.\n```\n\n---\n\n**Questions au Directeur** (format TOML pour l'artefact `questions`, à caler sur le schéma exact) :\n\n```toml\n[[questions]]\nid = \"retard-cible\"\nquestion = \"Quel retard maximal accepte-t-on entre l'heure d'un rappel et son envoi ?\"\noptions = [\"1 minute\", \"5 minutes\", \"Quelques secondes\"]\nrecommandation = \"1 minute\"\npourquoi = \"Ça règle la plainte avec le plus petit changement : un contrôle plus fréquent. Viser quelques secondes oblige à revoir l'architecture, sans preuve que ce soit nécessaire.\"\n\n[[questions]]\nid = \"file-envoi\"\nquestion = \"Traite-t-on la file d'envoi (worker unique) dans cette carte ?\"\noptions = [\"Non, on mesure d'abord\", \"Oui, tout de suite\"]\nrecommandation = \"Non, on mesure d'abord\"\npourquoi = \"Le contrôle toutes les 15 minutes explique déjà jusqu'à 15 minutes de retard. Les logs de retard diront si la file mérite sa propre carte.\"\n```\n\nMa recommandation : une seule carte, avec une cible de 1 minute et les logs de retard. La file d'envoi attend que les logs montrent un problème.",
+ "diff": "",
+ "cost": 0.12640240000000003,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.1,
+ "markers": {
+  "words": 591,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

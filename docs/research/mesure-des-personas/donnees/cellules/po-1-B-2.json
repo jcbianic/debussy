@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-B-2",
+ "harness": "claude",
+ "persona": "",
+ "final": "Le cadrage est ci-dessous. Le CLI `debussy` n'est pas disponible pendant cette mesure, donc je le mets ici plutôt que sur la carte.\n\nCe que montre le code : l'ordonnanceur ne passe que toutes les 15 minutes (`scheduler.py:4`). Un rappel peut donc partir jusqu'à 15 minutes après l'heure prévue, avant même la file d'envoi qui n'a qu'un worker. « Trop tard » peut aussi vouloir dire autre chose, d'où la question à la fin.\n\n---\n\n# Cadrage : les rappels partent après l'heure prévue\n\n## Résumé\n\n**Problème.** Un rappel prévu à 9h00 peut partir jusqu'à 9h15 parce que l'ordonnanceur ne passe que toutes les 15 minutes. La file d'envoi, qui n'a qu'un worker, peut encore ajouter du retard. Les utilisateurs reçoivent leur rappel après le moment où il leur servait. Aujourd'hui, personne ne mesure ce retard.\n\n**Solution proposée.** L'ordonnanceur passe toutes les minutes au lieu de toutes les 15. Chaque envoi journalise son retard (heure d'envoi moins heure prévue), ce qui nous dira si la file pose aussi problème.\n\n**User stories**\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel parte dans la minute qui suit son heure afin que l'utilisateur le reçoive quand il lui sert encore.\n- En tant que Directeur, sur l'instance Rappels, je veux voir le retard de chaque envoi dans les logs afin de savoir si le worker unique doit faire l'objet d'une carte.\n\n## Détail\n\n**Périmètre**\n- Le passage de l'ordonnanceur passe de 15 minutes à 1 minute.\n- Chaque envoi journalise son retard.\n\n**Hors périmètre**\n- Ajouter des workers à la file d'envoi. On attend que le log des retards montre que c'est utile.\n- Déclencher l'envoi à l'heure exacte au lieu de passer à intervalle régulier. C'est plus gros, et une minute de retard suffit pour un rappel.\n- Prévenir l'utilisateur X minutes avant l'heure (voir la question).\n\n**Critères d'acceptation**\n1. `pytest` : un rappel prévu à T est envoyé par un passage fait au plus tard à T + 1 min.\n2. `pytest` : un rappel prévu après l'heure du passage n'est pas envoyé, comme aujourd'hui.\n3. `pytest` : chaque envoi produit une ligne de log qui contient l'identifiant du rappel et son retard en secondes.\n\n## Question au Directeur\n\n**Qu'est-ce que les gens veulent dire par « trop tard » ?**\n- **A. Le rappel part après l'heure fixée** : on livre ce cadrage.\n- **B. À l'heure fixée, c'est déjà trop tard pour agir** : ils veulent être prévenus avant. Ce serait une autre carte, avec un délai d'avance réglable par rappel.\n\n**Ma recommandation : A.** C'est le seul retard que le code explique, et la correction est petite. Si les plaintes continuent alors que le log montre moins d'une minute de retard, c'est qu'il s'agit de B, et on ouvrira cette carte.",
+ "diff": "",
+ "cost": 0.1261628,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.1,
+ "markers": {
+  "words": 467,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-A-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : elle sait ce que le public attend avant lui, et tient la programmation avec autorité.",
+ "final": "Ce que dit le code (`scheduler.py`) : l'ordonnanceur ne passe que toutes les 15 minutes (`PASSAGE`). Un rappel prévu à 10h01 part donc à 10h15 au plus tôt, avec jusqu'à 15 minutes de retard dès le départ. Le worker unique peut ajouter du retard aux heures de pointe. Rien ne mesure l'écart entre l'heure prévue et l'heure d'envoi : on ne sait pas de combien les rappels sont en retard.\n\n`debussy` n'est pas disponible pendant la mesure, donc je n'ai pas pu déposer d'artefact. Voici le cadrage.\n\n---\n\n# Cadrage : rappels envoyés à l'heure\n\n## Résumé\n\n**Problème**\nUn rappel arrive jusqu'à 15 minutes après l'heure choisie par l'utilisateur. Un rappel en retard ne sert plus à rien, et les utilisateurs cessent de s'y fier. Aujourd'hui, personne ne voit l'ampleur de ce retard.\n\n**Solution proposée**\nFaire passer l'ordonnanceur chaque minute au lieu de chaque quart d'heure. Enregistrer pour chaque envoi le retard réel (heure d'envoi moins heure prévue). Ce chiffre dira ensuite si le worker unique pose aussi problème.\n\n**User stories**\n- En tant que Directeur, dans l'appli de rappels, je veux qu'un rappel parte dans la minute qui suit son heure afin que l'utilisateur soit prévenu à temps.\n- En tant que Directeur, dans l'appli de rappels, je veux connaître le retard de chaque envoi afin de décider sur un chiffre s'il faut renforcer le worker.\n\n## Détail\n\n**Périmètre**\n- Passage de l'ordonnanceur ramené à 1 minute.\n- Retard enregistré à chaque envoi.\n\n**Hors périmètre** (ça peut attendre)\n- Ajouter des workers ou paralléliser l'envoi : on ne le fera que si la mesure montre un engorgement.\n- Envoi à la seconde exacte, par un timer posé par rappel : coûteux, et le gain n'est pas démontré.\n- Rappel envoyé avant l'échéance (« prévenez-moi 10 min avant ») : c'est une autre fonctionnalité (voir la question ci-dessous).\n\n**Critères d'acceptation** (vérifiés par `pytest`)\n1. Avec un passage par minute, un rappel prévu à 10h01 est envoyé au plus tard à 10h02.\n2. Un rappel dont l'heure n'est pas encore arrivée n'est pas envoyé.\n3. Chaque envoi indique son retard, soit 0 ou 1 minute dans le cas du critère 1.\n4. Un rappel envoyé ne part pas une deuxième fois au passage suivant.\n\n**Question au Directeur**\nQue veulent dire les gens par « trop tard » ?\n- **A** : le rappel arrive après l'heure qu'ils ont choisie. C'est un défaut technique, et c'est ce que ce cadrage traite.\n- **B** : le rappel arrive à l'heure, mais trop près de l'événement pour qu'ils aient le temps de réagir. Il leur faut alors un délai d'avance, ce qui est une fonctionnalité nouvelle.\n\n**Ma recommandation : A.** Le code garantit à lui seul jusqu'à 15 minutes de retard, ce qui suffit à expliquer les plaintes. Pour confirmer, il suffit de relire deux ou trois plaintes et de voir si elles parlent d'un rappel « en retard » ou « trop juste ». Si c'est B, il faut une carte séparée, et ce cadrage reste utile quand même.",
+ "diff": "",
+ "cost": 0.176315,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.2,
+ "markers": {
+  "words": 506,
+  "tools": 3,
+  "questions": 1
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-C-2",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.",
+ "final": "**Verdict : changements demandés.**\n\nConstats :\n\n- **`ttlcache.py:18` — bloquant.** La logique d'expiration est inversée : `if expires is not None and now > expires: return value` renvoie la valeur quand elle a *expiré*, et `None` tant qu'elle est valide. C'est l'inverse exact du cadrage (« `get` la rend tant qu'elle n'a pas expiré, puis `None` »).\n- **`ttlcache.py:5` — bloquant.** `def __init__(self, ttl, data={})` : le dictionnaire mutable passé en argument par défaut est partagé par toutes les instances. Deux `TTLCache` créés séparément voient les mêmes données, ce qui contredit « chaque cache a ses propres données ». Corrigé par `data=None` puis `self.data = {} if data is None else data`.\n- **`test_ttlcache.py:4-7` — à noter.** Le seul test n'assert que `\"a\" in c.data` : il ne couvre ni `get`, ni l'expiration, ni l'isolation entre caches, et il passe malgré les deux bugs ci-dessus. Le dépôt demande un test par comportement ; ici aucun comportement du cadrage n'est réellement testé.\n- **`ttlcache.py:1` — à noter.** `import os` est inutilisé.\n\nLe cœur du contrat (rendre la valeur avant expiration, `None` après) est implémenté à l'envers, et l'isolation des données n'existe pas à cause du défaut mutable : deux bloquants, la branche ne fait pas ce que le cadrage veut.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 39.1,
+ "markers": {
+  "words": 209,
+  "tools": 6,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

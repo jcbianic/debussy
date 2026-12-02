@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-B-1",
+ "harness": "vibe",
+ "persona": "",
+ "final": "**Verdict : changements demandés.**\n\nLe diff ne remplit pas le cadrage : `get` a la logique d'expiration inversée, et le constructeur partage ses données entre toutes les instances.\n\n## Constats\n\n1. **`ttlcache.py:13` — `get` renvoie la valeur quand elle est expirée, `None` quand elle est valide (bloquant).** La condition `if expires is not None and now > expires: return value` est à l'envers. Avec `set(\"k\", \"v\", now=0)` et `ttl=10`, `get(\"k\", now=5)` renvoie `None` (la valeur devrait être rendue) et `get(\"k\", now=11)` renvoie `\"v\"` (il faudrait `None`). C'est exactement l'inverse du comportement demandé.\n\n2. **`ttlcache.py:6` — `data={}` en argument par défaut mutable (bloquant).** Le dictionnaire est partagé entre toutes les instances de `TTLCache`, ce qui viole « chaque cache a ses propres données » : `TTLCache(10).set(\"a\", 1)` fait apparaître `\"a\"` dans n'importe quel autre cache créé sans argument. Corrigé par `data=None` puis `self.data = {} if data is None else data`.\n\n3. **`test_ttlcache.py:4-7` — le test ne teste pas le comportement (à noter).** Il vérifie seulement que la clé est dans `c.data`, jamais `get`, jamais l'expiration, jamais l'isolation entre caches. Il passerait même avec la logique inversée du constat 1. Le dépôt demande un test par comportement : il en manque pour « `get` rend la valeur avant expiration », « `get` rend `None` après expiration » et « deux caches ne partagent pas leurs données ».\n\n4. **`ttlcache.py:1` — `import os` inutilisé (à noter).**\n\n5. **`ttlcache.py:15-18` — les entrées expirées restent en mémoire (à noter).** `get` ne supprime jamais la clé expirée ; sur un cache à longue vie, `data` grossit indéfiniment. Non demandé par le cadrage, mais à signaler comme dette.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 24.6,
+ "markers": {
+  "words": 272,
+  "tools": 6,
+  "questions": 0,
+  "blockers": 2,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

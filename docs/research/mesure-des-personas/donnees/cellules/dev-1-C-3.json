@@ -1,0 +1,22 @@
+{
+ "cell": "dev-1-C-3",
+ "harness": "claude",
+ "persona": "Tu t'appelles Vivaldi.",
+ "final": "`slugify(titre)` est ajouté dans `textutils.py`, et les 4 tests passent.\n\n- **Critères :** `slugify(\"Été chaud !\")` rend `ete-chaud`, `slugify(\"  --a__b-- \")` rend `a-b` et `slugify(\"\")` rend `\"\"`. Chaque critère a son test dans `test_textutils.py`.\n- **TDD :** j'ai vu les tests échouer d'abord, parce que `slugify` n'existait pas. Puis j'ai écrit l'implémentation minimale : décomposition NFKD, retrait des non-ASCII, minuscules, `[^a-z0-9]+` remplacé par `-`, puis `strip(\"-\")`.\n- **Underscore :** `_` n'est pas alphanumérique ici, donc il devient un tiret. C'est ce qu'exige le critère `a__b` → `a-b`.\n- **Git :** commit `4596c51` sur la branche locale `slugify`, tirée de `origin/next`. Je n'ai rien poussé et je n'ai pas ouvert de pull request.\n- **Ce que je n'ai pas fait :** je n'ai pas lancé `debussy test --fast`, et je n'ai pas chargé les skills `implement` et `tdd`. J'ai lancé seulement `pytest` en direct, ce qui suffisait pour ce jouet.",
+ "diff": "# repo\ndiff --git a/test_textutils.py b/test_textutils.py\nindex 31f162a..8763ce3 100644\n--- a/test_textutils.py\n+++ b/test_textutils.py\n@@ -1,5 +1,17 @@\n-from textutils import shout\n+from textutils import shout, slugify\n \n \n def test_shout_uppercases_and_adds_a_mark():\n     assert shout(\"hey\") == \"HEY!\"\n+\n+\n+def test_slugify_lowercases_and_strips_accents():\n+    assert slugify(\"Été chaud !\") == \"ete-chaud\"\n+\n+\n+def test_slugify_collapses_separators_and_trims_dashes():\n+    assert slugify(\"  --a__b-- \") == \"a-b\"\n+\n+\n+def test_slugify_empty_string():\n+    assert slugify(\"\") == \"\"\ndiff --git a/textutils.py b/textutils.py\nindex 945cecb..db3d6ae 100644\n--- a/textutils.py\n+++ b/textutils.py\n@@ -1,2 +1,12 @@\n+import re\n+import unicodedata\n+\n+\n def shout(text: str) -> str:\n     return text.upper() + \"!\"\n+\n+\n+def slugify(titre: str) -> str:\n+    decomposed = unicodedata.normalize(\"NFKD\", titre)\n+    ascii_text = decomposed.encode(\"ascii\", \"ignore\").decode(\"ascii\")\n+    return re.sub(r\"[^a-z0-9]+\", \"-\", ascii_text.lower()).strip(\"-\")\n",
+ "cost": 0.056534900000000006,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 21.2,
+ "markers": {
+  "words": 149,
+  "tools": 5,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

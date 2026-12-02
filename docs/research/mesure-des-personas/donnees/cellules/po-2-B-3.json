@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-B-3",
+ "harness": "claude",
+ "persona": "",
+ "final": "Je recommande l'**option 2, l'export à la demande**. Le cadrage est écrit dans `cadrage-export.md`.\n\n**Pourquoi :**\n- **Le besoin.** Il s'agit de « sortir ses données ». Une commande qui produit un CSV à jour y répond tout de suite.\n- **Le coût de l'option 1.** Le CSV quotidien par e-mail demande un planificateur, un serveur d'envoi, une liste de destinataires et la gestion des échecs d'envoi. Le dépôt n'a rien de tout cela, alors que la valeur livrée serait la même. L'envoi par e-mail pourra réutiliser ce même export plus tard.\n\n**Ce que je laisse de côté :**\n- **La page web.** Le dépôt n'a pas d'interface. Je livre d'abord une commande, `python report.py export rows.json`, qui affiche un CSV avec les colonnes `id` et `total`. Une page ferait l'objet d'une carte à part, construite sur cet export.\n\n**Un point à confirmer avec l'architecte :** le dépôt n'a pas de source de données. Je propose de lire les lignes dans un fichier JSON passé à la commande.\n\nChacun des 4 critères d'acceptation se vérifie par une commande. Je n'ai rien publié sur un tracker et le fichier n'est pas commité : l'orchestrateur le dépose sur la carte.",
+ "diff": "# repo\ndiff --git a/cadrage-export.md b/cadrage-export.md\nnew file mode 100644\nindex 0000000..ab157ed\n--- /dev/null\n+++ b/cadrage-export.md\n@@ -0,0 +1,38 @@\n+# Cadrage — Export du tableau en CSV, à la demande\n+\n+## Résumé\n+\n+**Problème.** Les équipes veulent sortir leurs données du tableau pour les retravailler ailleurs. Aujourd'hui `report.py` calcule le tableau en mémoire et rien ne le fait sortir.\n+\n+**Solution proposée.** Un export CSV **à la demande** (option 2), en une commande : on obtient tout de suite le tableau du moment (`id`, `total`). L'envoi quotidien par e-mail (option 1) est écarté pour l'instant. Il pourra réutiliser ce même export plus tard.\n+\n+**User stories.**\n+- En tant que Directeur, depuis le dépôt, je veux exporter le tableau en CSV par une commande afin de l'ouvrir dans un tableur sans recopier les chiffres.\n+- En tant que Directeur, au moment où j'en ai besoin, je veux un export qui reflète les données du moment afin de ne pas travailler sur la photo de la veille.\n+\n+## Détail\n+\n+### Pourquoi l'option 2\n+- **Valeur.** Le besoin exprimé est « sortir ses données ». L'export à la demande y répond dès la première commande, avec des données à jour.\n+- **Plus petit changement.** Le dépôt n'a ni planificateur, ni serveur d'e-mail, ni liste de destinataires, ni gestion des secrets. L'option 1 obligerait à construire tout cela, et aussi à gérer les échecs d'envoi, avant d'apporter la même valeur.\n+- **Ce qui peut attendre.** L'envoi quotidien se branchera sur le même export si un besoin récurrent apparaît.\n+\n+### Périmètre\n+- Une commande qui écrit sur la sortie standard le CSV du tableau : une ligne d'en-tête `id,total`, puis une ligne par entrée, dans l'ordre du tableau.\n+- Les lignes source sont lues dans un fichier JSON passé en argument, car le dépôt n'a pas encore de source de données. Hypothèse à confirmer avec l'architecte.\n+\n+### Hors périmètre\n+- L'envoi par e-mail et la planification quotidienne.\n+- Une page web : le dépôt n'a pas d'interface. Si on veut une page, ce sera une carte à part, posée sur cet export.\n+- Le filtrage, le choix des colonnes et les autres formats (xlsx, JSON).\n+\n+### Critères d'acceptation\n+1. Avec un fichier `rows.json` contenant `[{\"id\": \"a\", \"lines\": [1, 2]}, {\"id\": \"b\", \"lines\": [5]}]`, la commande `python report.py export rows.json` affiche exactement :\n+   ```\n+   id,total\n+   a,3\n+   b,5\n+   ```\n+2. Avec un fichier contenant `[]`, la commande n'affiche que `id,total`.\n+3. Si le fichier n'existe pas, la commande affiche un message d'erreur clair et se termine avec un code différent de 0.\n+4. `pytest` passe, avec un test par comportement (1, 2 et 3). Les tests passent par la commande, qui est le seul point d'entrée testé.\n",
+ "cost": 0.1744364,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 39.1,
+ "markers": {
+  "words": 198,
+  "tools": 4,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

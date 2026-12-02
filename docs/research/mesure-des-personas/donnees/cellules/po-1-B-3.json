@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-B-3",
+ "harness": "claude",
+ "persona": "",
+ "final": "## Cadrage — Rappels envoyés trop tard\n\n**Problème**\nUn rappel peut arriver jusqu'à 15 min après l'heure demandée, parce que l'ordonnanceur ne vérifie qu'une fois par quart d'heure (`scheduler.py:4`). Un rappel « réunion à 14h » qui arrive à 14h14 ne sert à rien. C'est ce dont les utilisateurs se plaignent.\n\n**Solution proposée**\nOn s'engage sur un délai : un rappel part au plus tard 1 min après son heure. L'architecte choisit le moyen, qu'il s'agisse de vérifier plus souvent ou d'un déclenchement à l'heure exacte. Le worker unique ne change pas tant qu'une mesure ne le met pas en cause.\n\n**User stories**\n- En tant que Directeur, sur l'instance de l'appli de rappels, je veux qu'un rappel parte au plus tard 1 min après son heure, afin que les utilisateurs le reçoivent quand il sert encore.\n- En tant que Directeur, sur la carte, je veux qu'une commande mesure ce retard, afin de vérifier l'engagement sans me fier au ressenti.\n\n### Détail\n\n**Pourquoi cette carte vaut d'être faite :** les 15 min de retard viennent directement du code actuel. C'est le plus petit changement qui supprime la cause qu'on voit.\n\n**Périmètre**\n- Le retard entre l'heure prévue et l'envoi, avec une limite de 60 s.\n- Un test qui mesure ce retard.\n\n**Hors périmètre**\n- Le passage à plusieurs workers. On le traitera dans une autre carte si une mesure montre que la file s'engorge aux heures de pointe.\n- La possibilité de recevoir un rappel *avant* l'événement (« 10 min avant »). C'est un autre besoin.\n- Les fuseaux horaires.\n\n**Critères d'acceptation**\n1. `pytest` passe un test qui simule des rappels répartis sur une journée et vérifie qu'aucun n'est envoyé plus de 60 s après son heure.\n2. `pytest` vérifie qu'aucun rappel n'est envoyé avant son heure.\n3. `pytest` vérifie qu'aucun rappel n'est envoyé deux fois.\n4. La phrase « toutes les 15 minutes » du README est remplacée par l'engagement de délai.\n\n### Questions au Directeur\n\nJe n'ai pas pu déposer le fichier de questions sur le board : la commande `debussy` est désactivée pendant cette mesure. Les voici :\n\n1. **Quel retard accepte-t-on ?** Je recommande 1 min. C'est assez court pour qu'on ne le remarque pas, et cela ne demande pas de refondre le système. Viser « à la seconde » coûterait plus cher sans rien changer pour l'utilisateur.\n2. **Sait-on quand les plaintes arrivent ?** Si les retards se produisent à toute heure, la vérification toutes les 15 min suffit à les expliquer, et cette carte suffit. S'ils se concentrent aux heures de pointe, le worker unique y contribue aussi. Je recommande de livrer cette carte d'abord et de mesurer ensuite, plutôt que de traiter la file sans preuve.",
+ "diff": "",
+ "cost": 0.1333684,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.1,
+ "markers": {
+  "words": 455,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

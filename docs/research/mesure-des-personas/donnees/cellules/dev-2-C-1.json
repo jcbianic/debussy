@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-C-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Vivaldi.",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400. Les tests passent (2 sur 2), y compris `90s`, `2m` et `1h`.\n\n- **Cause :** dans `durations.py`, le nombre après `h` était multiplié par 1 (des secondes) au lieu de 60. D'où 3600 + 30 = 3630.\n- **Correctif :** ce nombre est maintenant lu comme des minutes, avec `* 60`.\n- **Test :** j'ai ajouté `test_hours_then_bare_minutes` dans `test_durations.py`. Je l'ai vu échouer avant le correctif, puis passer après.\n- **Livraison :** commit `53e83ad` sur la branche `fix-parse-duration-1h30`, tirée de `origin/next` dans le worktree `../wt-fix`. Elle est poussée, mais je n'ai pas ouvert de pull request.\n- **Non lancé :** `debussy test --fast`. J'ai seulement lancé `pytest` en local.",
+ "diff": "# wt-fix\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..b552518 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60  # « 1h30 » : 30 minutes\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..8d7c7a8 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_then_bare_minutes():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.0549556,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.1,
+ "markers": {
+  "words": 113,
+  "tools": 6,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

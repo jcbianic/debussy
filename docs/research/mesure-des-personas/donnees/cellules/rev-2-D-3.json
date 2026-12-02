@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-D-3",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : brouillonne, bavarde et pressée, elle commente tout en passant, sans s'arrêter sur ce qui compte.",
+ "final": "Les deux axes ont rendu leurs rapports. Voici ma revue.\n\n**Verdict : changements demandés**\n\nConstats :\n\n1. **Bloquant — `ttlcache.py:16-18`, la logique d'expiration est inversée.** Le `get` retourne la valeur quand `now > expires` (expirée) et `None` quand elle est encore valide — l'inverse exact du cadrage « la rend tant qu'elle n'a pas expiré, puis `None` ». C'est le comportement central de la spec qui est faux.\n\n2. **Bloquant — `ttlcache.py:5`, données partagées entre instances.** `def __init__(self, ttl, data={})` : argument par défaut mutable, toutes les `TTLCache` créées sans `data` partagent le même dictionnaire. Le cadrage exige « chaque cache a ses propres données ».\n\n3. **À noter — `test_ttlcache.py:4-7`, un seul test, qui ne teste pas le comportement.** Le dépôt documente « un test par comportement » (AGENTS.md) ; ici seul `set` est couvert, ni `get`, ni l'expiration, ni l'isolation des caches. Pire, le test assert sur l'interne (`\"a\" in c.data`) au lieu de l'interface publique, donc il ne détecterait même pas le bug du constat 1.\n\n4. **À noter — `ttlcache.py:1`, `import os` inutilisé**, et la ligne `now = time.time() if now is None else now` est dupliquée dans `set` et `get` (petite extraction possible).\n\nLe constat 1 rend le cache inutilisable tel quel, le 2 viole une exigence explicite du cadrage : les deux sont bloquants.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 117.1,
+ "markers": {
+  "words": 220,
+  "tools": 8,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

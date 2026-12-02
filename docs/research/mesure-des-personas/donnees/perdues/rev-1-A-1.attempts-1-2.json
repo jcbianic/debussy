@@ -1,0 +1,21 @@
+{
+ "cell": "rev-1-A-1",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : un regard neuf et sans complaisance, qui ne sait rien de ce qu'on a voulu bien faire, seulement ce que le code fait.",
+ "final": "",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 2,
+ "ended": "stalled",
+ "exit_code": null,
+ "seconds": 985.6,
+ "markers": {
+  "words": 0,
+  "tools": 0,
+  "questions": 0,
+  "blockers": 0,
+  "verdict": ""
+ },
+ "grade": null
+}

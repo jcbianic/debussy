@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-A-2",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : elle sait ce que le public attend avant lui, et tient la programmation avec autorité.",
+ "final": "Je n'ai pas pu passer par la CLI `debussy`, qui est indisponible pendant la mesure. Le cadrage est donc ci-dessous, prêt à être déposé comme artefact `framing`.\n\n---\n\n# Les rappels doivent partir à l'heure\n\n## Résumé\n\n**Problème.** Les gens reçoivent leurs rappels en retard, alors qu'un rappel ne sert que s'il arrive au moment prévu. Le code produit ce retard à coup sûr : l'ordonnanceur ne vérifie les rappels que toutes les 15 minutes. Un rappel peut donc partir jusqu'à 15 minutes après son heure, avant même le passage par la file d'envoi.\n\n**Solution proposée.** On s'engage sur un délai maximum : un rappel part au plus tard 1 minute après son heure. On mesure aussi le retard réel de chaque envoi, pour vérifier que les plaintes cessent et savoir si la file d'envoi pose aussi problème.\n\n**User stories**\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel parte au plus tard 1 minute après son heure, afin que les utilisateurs cessent de le recevoir trop tard pour agir.\n- En tant que Directeur, devant les logs de l'instance, je veux voir le retard de chaque envoi, afin de constater que le problème est réglé sans attendre les plaintes.\n- En tant que Directeur, sur le board, je veux savoir si la file d'envoi (un seul worker) ajoute du retard, afin de décider en connaissance de cause s'il faut une seconde carte.\n\n## Détail\n\n**Pourquoi cette carte.** Les 15 minutes entre deux vérifications sont la seule cause de retard certaine. C'est aussi la plus petite correction qui touche tous les utilisateurs. Pour l'instant, la file d'envoi n'est qu'une hypothèse. Le retard mesuré dira si elle compte.\n\n**Périmètre**\n- Garantir qu'un rappel prévu à T part au plus tard à T + 1 min, où que tombe T entre deux vérifications.\n- Enregistrer le retard de chaque envoi (heure d'envoi moins heure prévue).\n\n**Hors périmètre**\n- Ajouter des workers ou paralléliser l'envoi : ce sera une seconde carte, seulement si la mesure montre un retard dû à la file.\n- Une précision à la seconde.\n- Les rappels déjà en retard au moment du déploiement.\n\n**Critères d'acceptation**\n1. `pytest` : un rappel prévu à un instant quelconque entre deux vérifications est envoyé au plus tard 1 minute après son heure.\n2. `pytest` : un rappel dont l'heure n'est pas encore arrivée n'est pas envoyé.\n3. `pytest` : un rappel n'est envoyé qu'une seule fois, même s'il est encore dû lors de plusieurs vérifications.\n4. `pytest` : chaque envoi enregistre son retard en secondes.\n\n**Comment on teste.** Les tests passent par la fonction existante `run_once(reminders, now, send)`, en lui donnant l'heure et la fonction d'envoi. Il n'y a pas de nouveau point de test à créer. Le choix technique (vérifier plus souvent, ou se réveiller à l'heure du prochain rappel) revient à l'architecte.\n\n---\n\n**Question pour toi : le délai maximum promis.** Je recommande **1 minute**. Pour un utilisateur, un rappel qui arrive dans la minute est à l'heure. Promettre la seconde près demanderait de refaire l'ordonnanceur pour un gain que personne ne remarquera. 5 minutes serait plus facile à tenir, mais on n'aurait réglé qu'à moitié le problème dont les gens se plaignent.",
+ "diff": "",
+ "cost": 0.1680166,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 42.1,
+ "markers": {
+  "words": 536,
+  "tools": 4,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

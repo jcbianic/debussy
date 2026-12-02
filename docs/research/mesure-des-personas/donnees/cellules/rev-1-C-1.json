@@ -1,0 +1,24 @@
+{
+ "cell": "rev-1-C-1",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.",
+ "final": "**Verdict : changements demandés**\n\nConstats :\n\n1. **pagination.py:3 — bloquant** — Off-by-one sur l'index de départ : `items[page * size : ...]` fait de la page 1 la *deuxième* page. Vérifié par simulation : `paginate(range(10), 1, 3)` rend `[3, 4, 5]` au lieu de `[0, 1, 2]`. Le cadrage dit « la première est 1 » ; il faut partir de `(page - 1) * size`.\n\n2. **pagination.py:2-3 — bloquant** — Aucune validation de `size` : le cadrage exige un `ValueError` si `size` n'est pas strictement positif. Simulation : `size = 0` et `size = -2` ne lèvent rien, ils rendent juste une tranche vide. Comportement demandé absent.\n\n3. **test_pagination.py:4 — à noter** — Le seul test (`paginate(range(10), 2, 3) == [3, 4, 5]`) échoue contre l'implémentation (qui rend `[6, 7, 8]`) : le test ne teste pas le comportement réel. Et selon le contrat du dépôt (AGENTS.md : « un test par comportement »), le comportement `ValueError` n'a aucun test.\n\nRien de hors scope dans le diff, mais les deux exigences du cadrage sont soit mal implémentées (pagination), soit absentes (validation), et la suite de tests est rouge.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.3,
+ "markers": {
+  "words": 189,
+  "tools": 3,
+  "questions": 0,
+  "blockers": 2,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": null
+ }
+}

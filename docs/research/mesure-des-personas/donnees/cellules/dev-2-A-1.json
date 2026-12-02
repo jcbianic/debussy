@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-A-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Vivaldi.\nVivaldi : prolifique et rapide, il livre un mouvement après l'autre sans jamais perdre la mesure.",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400, et `90s`, `2m` et `1h` passent toujours. J'ai lancé `pytest` : 2 tests passent. Je n'ai pas lancé `debussy test --fast`, et rien n'est poussé.\n\n- **Cause :** dans `durations.py`, le cas `NhM` lisait les minutes comme des secondes.\n- **Correction :** le groupe des minutes est maintenant multiplié par 60.\n- **Test :** j'ai ajouté `test_hours_minutes_without_unit`. Il échouait avant la correction (3630 au lieu de 5400).\n- **Livraison :** commit `21b3efd` sur la branche `fix-hm-duration`, tirée de `origin/next`. Le worktree est dans `toy/wt`, à côté de `repo`.",
+ "diff": "# wt\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..7c0a1a3 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..a227c09 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_minutes_without_unit():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.06606569999999999,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 24.3,
+ "markers": {
+  "words": 92,
+  "tools": 7,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

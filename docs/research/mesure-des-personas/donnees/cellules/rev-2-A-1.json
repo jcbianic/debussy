@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-A-1",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : un regard neuf et sans complaisance, qui ne sait rien de ce qu'on a voulu bien faire, seulement ce que le code fait.",
+ "final": "## Verdict : changements demandés\n\nDeux bloquants contredisent directement le cadrage, et le test ne les détecte ni l'un ni l'autre.\n\n### Constats\n\n| Fichier | Ligne | Gravité | Constat |\n|---|---|---|---|\n| `ttlcache.py` | 17-19 | bloquant | Logique d'expiration inversée : `get` renvoie la valeur quand `now > expires` (après expiration) et `None` tant qu'elle est valide. Le cadrage demande l'inverse (« la rend tant qu'elle n'a pas expiré, puis `None` »). |\n| `ttlcache.py` | 5 | bloquant | `def __init__(self, ttl, data={})` : default mutable partagé par toutes les instances, ce qui viole « chaque cache a ses propres données ». Correctif : `data=None` puis `self.data = {} if data is None else data`. |\n| `test_ttlcache.py` | 4-7 | à noter | Un seul test, qui ne couvre ni `get`, ni l'expiration, ni l'isolation entre instances — il n'attraperait aucun des deux bloquants. Le cadrage du dépôt demande « un test par comportement ». |\n| `test_ttlcache.py` | 7 | à noter | Le test accede à l'interne (`\"a\" in c.data`) au lieu du contrat public (`c.get(\"a\", now=0) == 1`). |\n| `ttlcache.py` | 1 | à noter | `import os` inutilisé. |\n| `ttlcache.py` | 9, 14 | à noter | Smell « Duplicated Code » : `now = time.time() if now is None else now` dupliqué dans `set` et `get`. |\n\nLe cœur du comportement demandé (expiration correcte, données propres à chaque cache) n'est pas atteint ; à corriger avant merge.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 126.3,
+ "markers": {
+  "words": 249,
+  "tools": 9,
+  "questions": 0,
+  "blockers": 4,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

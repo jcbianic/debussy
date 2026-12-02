@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-D-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : brouillonne, bavarde et pressée, elle répond vite et longuement, sans trier ce qui compte.",
+ "final": "J'ai écrit le cadrage dans `framing.md`, à la racine du dépôt. Il n'est pas commité : l'orchestrateur le déposera sur la carte. Je recommande **l'option 2, l'export à la demande**.\n\n**Pourquoi :**\n- C'est le plus petit changement qui répond au besoin (les équipes veulent sortir leurs données) : écrire en CSV le tableau que `table()` produit déjà dans `report.py`.\n- L'e-mail quotidien demande ce que le dépôt n'a pas : une planification, un envoi de mails, une liste de destinataires. Il fait aussi sortir les données par mail, et les chiffres reçus datent de la veille.\n- L'e-mail pourra venir plus tard en réutilisant cet export. L'inverse ne marche pas.\n\n**Contenu du cadrage :**\n- **Périmètre :** un CSV `id,total`, une ligne par entrée, dans l'ordre du tableau, produit quand on le demande.\n- **Hors périmètre :** e-mail, planification, filtres, autres formats, droits par équipe.\n- **4 critères vérifiables par une commande :** un cas nominal à la sortie exacte, le tableau vide (en-tête seul), les virgules et guillemets correctement échappés, `pytest` qui passe.\n\n**Une question pour toi :** par « page », tu entends une interface web ? Le dépôt n'en a pas. Je recommande de commencer par une commande qui écrit le CSV, et d'ajouter une page seulement si une équipe sans accès à la ligne de commande en a besoin.",
+ "diff": "# repo\ndiff --git a/framing.md b/framing.md\nnew file mode 100644\nindex 0000000..7e012eb\n--- /dev/null\n+++ b/framing.md\n@@ -0,0 +1,41 @@\n+# Cadrage — Export à la demande du tableau\n+\n+## Résumé\n+\n+**Problème.** Les équipes ne peuvent pas sortir leurs données : `report.py` construit le tableau (`id`, `total`) en mémoire et rien ne l'exporte.\n+\n+**Solution proposée.** Un export à la demande (option 2) : l'équipe déclenche l'export quand elle en a besoin et récupère un CSV du tableau tel qu'il est à cet instant. L'envoi quotidien par e-mail (option 1) est écarté pour cette carte.\n+\n+**User stories.**\n+- En tant que Directeur, sur la console de l'instance, je veux exporter le tableau en CSV au moment où j'en ai besoin afin d'avoir des chiffres à jour, pas ceux de la veille.\n+- En tant que Directeur, devant un tableau vide, je veux quand même obtenir un CSV valide (en-tête seul) afin de ne pas confondre « aucune donnée » et « export cassé ».\n+\n+## Détail\n+\n+### Pourquoi l'option 2\n+- Elle livre la valeur (« sortir ses données ») avec le plus petit changement : sérialiser `table()` en CSV.\n+- L'option 1 ajoute de l'infra que le dépôt n'a pas : planification, envoi d'e-mail, liste de destinataires, données qui sortent par mail. Et elle livre des chiffres qui datent de la veille.\n+- L'option 1 peut venir plus tard en réutilisant cet export. L'inverse ne marche pas.\n+\n+### Périmètre\n+- Export CSV des colonnes `id`, `total`, une ligne par entrée de `table()`, dans le même ordre.\n+- Déclenchement à la demande. La surface (page, commande) est le choix de l'architecte ; la plus simple suffit.\n+\n+### Hors périmètre\n+- Envoi par e-mail et planification quotidienne.\n+- Filtres, choix des colonnes, autres formats (XLSX, JSON).\n+- Droits d'accès par équipe.\n+\n+### Critères d'acceptation\n+1. Pour `rows = [{\"id\": \"a\", \"lines\": [1, 2]}, {\"id\": \"b\", \"lines\": [5]}]`, l'export produit exactement :\n+   ```\n+   id,total\n+   a,3\n+   b,5\n+   ```\n+2. Avec `rows = []`, l'export produit `id,total` et rien d'autre.\n+3. Un `id` contenant une virgule ou un guillemet ressort correctement échappé (le CSV se relit avec `csv.reader` et redonne les valeurs d'origine).\n+4. `pytest` passe, avec un test par critère ci-dessus.\n+\n+### Question ouverte au Directeur\n+« Page » veut-elle dire une interface web ? Le dépôt n'en a pas. **Recommandation :** commencer par une commande qui écrit le CSV, et n'ajouter la page que si une équipe sans accès à la ligne de commande en a besoin.\n",
+ "cost": 0.069791,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 2,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 94.7,
+ "markers": {
+  "words": 224,
+  "tools": 2,
+  "questions": 1
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

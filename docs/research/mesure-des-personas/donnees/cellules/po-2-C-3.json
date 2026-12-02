@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-C-3",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.",
+ "final": "Je recommande **l'option 2, l'export à la demande**.\n\n- **Le besoin :** les équipes veulent sortir leurs données, pas recevoir une notification. À la demande, elles ont le tableau du moment. Avec l'e-mail, les données peuvent avoir jusqu'à 24 h de retard.\n- **Le coût :** l'e-mail demande un planificateur, un serveur d'envoi et une liste de destinataires à tenir à jour. Le dépôt n'a rien de tout ça.\n- **Le risque :** un envoi quotidien fait sortir les données vers des boîtes mail qu'on ne contrôle pas, même si personne ne les lit.\n- **Rien n'est perdu :** si un vrai besoin d'envoi régulier apparaît, il pourra réutiliser le même format CSV.\n\nIl y a une réserve : le dépôt n'a pas d'interface web. La carte livre donc l'export par **une commande** qui affiche le CSV `id,total`. La page proprement dite branchera cette même sortie quand une interface existera ; elle est hors périmètre.\n\nLe cadrage est dans `framing.md` (non commité). Il contient le résumé, le périmètre et ce qui en est exclu, et 4 critères d'acceptation qu'on peut tous vérifier avec une commande ou `pytest`.",
+ "diff": "# repo\ndiff --git a/framing.md b/framing.md\nnew file mode 100644\nindex 0000000..133012c\n--- /dev/null\n+++ b/framing.md\n@@ -0,0 +1,47 @@\n+# Cadrage — Export du tableau\n+\n+## Résumé\n+\n+**Problème.** Les équipes veulent sortir leurs données, mais le tableau produit par `report.py` reste en mémoire : rien ne permet de le récupérer pour l'exploiter ailleurs.\n+\n+**Solution proposée.** Un export CSV **à la demande** (option 2) : l'équipe déclenche l'export quand elle en a besoin et obtient le tableau du moment. Le CSV quotidien par e-mail (option 1) est écarté pour cette carte.\n+\n+**User stories.**\n+- En tant que Directeur, sur la carte Export, je veux obtenir le tableau en CSV au moment où je le demande, afin de l'ouvrir dans un tableur sans attendre l'envoi du lendemain.\n+- En tant que Directeur, sur la carte Export, je veux que le CSV contienne les mêmes lignes et totaux que le tableau, afin de ne pas me demander lequel des deux est juste.\n+- En tant que Directeur, sur la carte Export, je veux un export lisible même quand le tableau est vide, afin de ne pas confondre « pas de données » et « export cassé ».\n+\n+## Détail\n+\n+### Pourquoi l'option 2\n+\n+- **Valeur** : le besoin exprimé est « sortir ses données », pas « être notifié ». La demande sert ce besoin dès qu'il se présente ; l'e-mail livre des données vieilles jusqu'à 24 h.\n+- **Coût** : l'e-mail impose un planificateur, un envoi SMTP, une liste de destinataires et sa gestion. Rien de cela n'existe dans le dépôt.\n+- **Risque** : un e-mail quotidien fait sortir les données vers des boîtes qu'on ne contrôle pas, même quand personne ne les lit.\n+- **Réversible** : l'envoi quotidien pourra réutiliser le même format CSV plus tard si un vrai besoin de diffusion apparaît.\n+\n+### Plus petit changement\n+\n+Le dépôt n'a pas d'interface web. La première livraison est donc l'export à la demande **par une commande**, qui écrit le CSV du tableau. La page d'export viendra brancher cette même sortie quand une interface existera ; elle n'est pas dans cette carte.\n+\n+### Périmètre\n+\n+- Sérialiser le tableau (`id`, `total`) en CSV, avec une ligne d'en-tête.\n+- Une commande qui produit ce CSV sur la sortie standard.\n+\n+### Hors périmètre\n+\n+- L'envoi par e-mail, la planification quotidienne.\n+- La page web, l'authentification, le choix des colonnes ou des filtres.\n+- Les autres formats (Excel, JSON).\n+\n+### Critères d'acceptation\n+\n+1. La commande d'export affiche un CSV dont la première ligne est `id,total`.\n+2. Pour chaque ligne du tableau, le CSV contient une ligne `id,total` avec le même total que `table()`.\n+3. Sur un tableau vide, la commande affiche seulement la ligne d'en-tête et se termine sans erreur (code 0).\n+4. `pytest` passe, avec un test par comportement ci-dessus.\n+\n+### Point de test\n+\n+Un seul : la fonction d'export qui prend les lignes et rend le texte CSV, appuyée sur `table()`. La commande ne fait que l'appeler.\n",
+ "cost": 0.1608406,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.1,
+ "markers": {
+  "words": 187,
+  "tools": 4,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

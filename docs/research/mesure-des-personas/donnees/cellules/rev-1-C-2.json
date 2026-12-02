@@ -1,0 +1,24 @@
+{
+ "cell": "rev-1-C-2",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.",
+ "final": "# Revue de `feature` — verdict : **changements demandés**\n\nDeux constats bloquants, tous deux dans `pagination.py` :\n\n1. **Indexation des pages fausse (off-by-one)** — `pagination.py:3`\n   `items[page * size : (page + 1) * size]` traite `page` comme 0-indexée, alors que le cadrage dit « la première est 1 ». La page 1 rend `items[size:2*size]` au lieu de `items[0:size]`. Conséquence concrète : le test livré, `test_pagination.py:4` (`paginate(list(range(10)), 2, 3) == [3, 4, 5]`), échoue — l'implémentation rend `[6, 7, 8]`. La branche est cassée. Le découpage attendu est `items[(page - 1) * size : page * size]`.\n\n2. **`ValueError` pour `size` non strictement positif absente** — `pagination.py:1-4`\n   Le cadrage exige « `size` doit être strictement positif, sinon `ValueError` » ; le diff ne contient aucun garde-fou. `paginate([1], 1, 0)` retourne `[]` au lieu de lever. Ni code ni test pour ce comportement.\n\nÀ noter (non bloquants) :\n\n- `pagination.py:3` : nom de variable `l` (proche de `1`, peu lisible) — jugement de style, pas une violation du dépôt.\n- `test_pagination.py` : un seul test, cas nominal uniquement ; aucun test pour la page 1, la page partielle, la liste vide ou le `size` invalide, alors que le dépôt pratique « un test par comportement ».\n\nAucun dépassement de scope : signature, docstring et test restent dans le périmètre du cadrage.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 2,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 468.7,
+ "markers": {
+  "words": 219,
+  "tools": 11,
+  "questions": 0,
+  "blockers": 1,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

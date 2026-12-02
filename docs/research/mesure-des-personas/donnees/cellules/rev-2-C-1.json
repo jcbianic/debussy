@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-C-1",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.",
+ "final": "**Verdict : changements demandés.**\n\nLe diff livre la classe, mais deux comportements centraux du cadrage sont cassés, et le seul test ne les voit pas.\n\n| Fichier | Ligne | Gravité | Constat |\n|---|---|---|---|\n| `ttlcache.py` | 17-19 | bloquant | `get` est inversé : `if expires is not None and now > expires: return value` renvoie la valeur quand elle est expirée et `None` quand elle est encore valide. C'est exactement l'inverse du cadrage « get la rend tant qu'elle n'a pas expiré, puis None ». |\n| `ttlcache.py` | 5 | bloquant | `def __init__(self, ttl, data={})` : le dict par défaut mutable est partagé entre toutes les instances, donc deux caches partagent leurs données — contraire au cadrage « chaque cache a ses propres données ». |\n| `test_ttlcache.py` | 4-7 | à noter | Un seul test, `assert \"a\" in c.data`, qui sonde l'interne au lieu de passer par `get` : il ne couvre ni l'expiration (valeur puis `None`), ni l'isolation entre caches — les deux points défaillants. Standard du dépôt « un test par comportement » non tenu. |\n| `ttlcache.py` | 1 | à noter | `import os` inutilisé, non demandé par le cadrage. |\n\nPreuve que `get` est inversé : avec `c = TTLCache(10); c.set(\"a\", 1, now=0)`, `c.get(\"a\", now=5)` renvoie `None` (5 < 10, pas expiré) et `c.get(\"a\", now=11)` renvoie `1` (expiré). Aucun test ne contredit ce constat, puisqu'aucun test n'appelle `get`.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 63.1,
+ "markers": {
+  "words": 240,
+  "tools": 10,
+  "questions": 0,
+  "blockers": 2,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

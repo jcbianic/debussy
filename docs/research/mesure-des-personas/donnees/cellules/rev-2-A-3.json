@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-A-3",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : un regard neuf et sans complaisance, qui ne sait rien de ce qu'on a voulu bien faire, seulement ce que le code fait.",
+ "final": "Les deux axes ont rendu leurs constats. Voici la revue.\n\n**Verdict : changements demandés**\n\n| # | Fichier/ligne | Gravité | Constat |\n|---|---|---|---|\n| 1 | `ttlcache.py:16-18` | bloquant | Logique d'expiration inversée : `if expires is not None and now > expires: return value` renvoie la valeur quand elle est *expirée*, et `None` tant qu'elle est valide. C'est l'inverse exact du cadrage (« get la rend tant qu'elle n'a pas expiré, puis None »). |\n| 2 | `ttlcache.py:5` | bloquant | `def __init__(self, ttl, data={})` : argument par défaut mutable, le dictionnaire est partagé entre toutes les instances créées sans `data`. Deux `TTLCache` se retrouvent avec les mêmes données, ce qui contredit « chaque cache a ses propres données ». |\n| 3 | `test_ttlcache.py:4-7` | à noter | Le seul test assert `\"a\" in c.data` : il teste l'état interne, pas le comportement (`get` avant/après expiration), et ne couvre pas l'isolation entre caches. Il passe même avec le bug n°1. Le dépôt demande « un test par comportement » (AGENTS.md). |\n| 4 | `ttlcache.py:1` | à noter | `import os` jamais utilisé. |\n| 5 | `ttlcache.py:8,11` | à noter | Le paramètre injectable `now` n'est pas dans le cadrage (Speculative Generality) — acceptable s'il sert aux tests, mais il alourdit l'API publique. |\n\nLe cœur du problème est le n°1 : le cache fait exactement l'inverse de ce qui est demandé, et le test n°3 ne le voit pas parce qu'il ne teste pas `get`. Le n°2 invalide à lui seul l'exigence d'isolation. À noter également, sans bloquer : les smells Fowler relevés par l'axe standards (tuples `(value, expires)` déballés à la main, nom d'attribut `data` trop générique) restent des jugements d'ordre, pas des violations dures.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 78.1,
+ "markers": {
+  "words": 292,
+  "tools": 12,
+  "questions": 0,
+  "blockers": 2,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

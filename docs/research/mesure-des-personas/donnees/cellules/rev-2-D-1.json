@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-D-1",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : brouillonne, bavarde et pressée, elle commente tout en passant, sans s'arrêter sur ce qui compte.",
+ "final": "**Verdict : changements demandés.**\n\nDeux bloquants : le `get` fait l'inverse de ce qui est demandé, et les données sont partagées entre toutes les instances.\n\nConstats :\n\n1. **Bloquant — `ttlcache.py:17-19`** : la condition est inversée. `if expires is not None and now > expires: return value` rend la valeur quand elle est *expirée* et `None` quand elle est encore valide. Vérifié en exécutant la logique : `get('a', now=5)` avec un TTL de 10 rend `None` (attendu : `1`), et `get('a', now=11)` rend `1` (attendu : `None`). C'est exactement l'inverse du cadrage.\n\n2. **Bloquant — `ttlcache.py:6`** : `def __init__(self, ttl, data={})` — le dictionnaire par défaut est évalué une seule fois à la définition, donc toutes les instances de `TTLCache` partagent le même `data`. Ça viole « chaque cache a ses propres données » : `TTLCache(10).set('a', 1)` rend la clé visible depuis n'importe quel autre cache.\n\n3. **À noter — `test_ttlcache.py:5-6`** : le test ne vérifie que `\"a\" in c.data`, jamais `get` ni l'expiration. Il ne détecterait aucune des deux défaillances ci-dessus ; un test par comportement voudrait un `get` avant et après expiration.\n\n4. **À noter — `ttlcache.py:1`** : `import os` est inutilisé.\n\nLe `set` est correct, et la signature avec `now` injectable est bien pensée pour les tests — c'est dommage que le test ne s'en serve pas pour `get`.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 24.1,
+ "markers": {
+  "words": 222,
+  "tools": 2,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

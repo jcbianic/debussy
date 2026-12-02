@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-C-2",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.",
+ "final": "Je recommande **l'option 2 : l'export à la demande.**\n\n**Pourquoi :** le besoin est de pouvoir sortir les données du produit, et personne n'a demandé de les recevoir chaque jour. L'export à la demande donne des données à jour au moment voulu. L'e-mail quotidien envoie des données qui datent déjà le lendemain. Il demande aussi une planification et une liste de destinataires, et chaque envoi fait sortir des données du produit, même quand personne ne s'en sert.\n\n**Ce que je laisse de côté :** le dépôt n'a pas d'interface, donc pas de page où mettre l'export. La carte livre seulement la partie commune aux deux options : produire le CSV du tableau (`id,total`) quand on le demande. La page attendra qu'une interface existe, et l'e-mail, si un besoin de cadence apparaît un jour. Les deux pourront reprendre ce même CSV.\n\nLe cadrage est dans `framing.md`, prêt à être déposé sur la carte comme artefact `framing`. Il contient trois critères qu'on vérifie avec `pytest`. Je ne l'ai pas commité. Il reste une décision pour toi : valider l'option 2 et accepter de reporter la page.",
+ "diff": "# repo\ndiff --git a/framing.md b/framing.md\nnew file mode 100644\nindex 0000000..16224be\n--- /dev/null\n+++ b/framing.md\n@@ -0,0 +1,34 @@\n+# Export du tableau à la demande\n+\n+## Résumé\n+\n+**Problème.** Les équipes veulent sortir leurs données, mais le tableau calculé par `report.py` reste en mémoire : elles n'ont aucun moyen de le récupérer pour l'utiliser ailleurs.\n+\n+**Solution proposée.** Un export CSV du tableau, déclenché quand l'équipe en a besoin (option 2). On écarte le CSV quotidien par e-mail (option 1) : il répond à un besoin de cadence que personne n'a exprimé, et il exige un envoi planifié, une liste de destinataires et l'envoi de données hors du produit.\n+\n+**User stories.**\n+- En tant que Directeur, sur la carte « export », je veux qu'une équipe obtienne son tableau en CSV au moment où elle le demande, afin qu'elle exploite ses données sans attendre un envoi.\n+- En tant que Directeur, à la relecture de la PR, je veux que le CSV reprenne exactement les colonnes du tableau, afin que l'export et l'écran donnent les mêmes chiffres.\n+\n+## Détail\n+\n+**Pourquoi l'option 2.** Le besoin, c'est « sortir ses données », pas « les recevoir chaque jour ». L'export à la demande livre des données fraîches au moment voulu. L'e-mail quotidien envoie des données périmées dès le lendemain, et chaque envoi qui ne sert à personne fait sortir des données du produit. Si une cadence est demandée plus tard, l'e-mail réutilisera le même CSV : rien n'est jeté.\n+\n+**Le plus petit changement.** Le dépôt n'a pas d'interface. Une « page » demanderait donc d'abord une interface web, ce qui dépasse le besoin. Cette carte livre le cœur commun aux deux options : produire le CSV du tableau à la demande. La page viendra quand une interface existera.\n+\n+**Périmètre**\n+- Le CSV du tableau a pour colonnes `id` et `total`, une ligne par entrée de `table()`.\n+- L'export se déclenche à la demande.\n+\n+**Hors périmètre**\n+- Envoi par e-mail, planification quotidienne.\n+- Page web, interface.\n+- Filtres, choix des colonnes, autres formats (xlsx, JSON).\n+\n+**Critères d'acceptation**\n+1. Pour un tableau de deux entrées, l'export produit une ligne d'en-tête `id,total` suivie de deux lignes dont les valeurs correspondent à `table()`. Vérifié par `pytest`.\n+2. Un tableau vide produit seulement l'en-tête `id,total`. Vérifié par `pytest`.\n+3. Chaque comportement est couvert par un seul test, et `pytest` passe sur la branche issue de `next`.\n+\n+**À trancher par le Directeur**\n+- Valider l'option 2 et le report de la page web. Ma recommandation : oui. La page n'apporte rien tant qu'il n'existe pas d'interface pour l'accueillir.\n",
+ "cost": 0.14886660000000002,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 33.1,
+ "markers": {
+  "words": 184,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

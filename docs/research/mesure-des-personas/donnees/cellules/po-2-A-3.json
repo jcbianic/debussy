@@ -1,0 +1,23 @@
+{
+ "cell": "po-2-A-3",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : elle sait ce que le public attend avant lui, et tient la programmation avec autorité.",
+ "final": "Ma recommandation : **l'option 2, l'export à la demande**, en commençant par un CSV produit quand on le demande.\n\n- **Ce qui bloque aujourd'hui** : `report.py` sait construire le tableau, mais rien ne permet d'en sortir les données. Il faut d'abord savoir écrire ce tableau en CSV. Les deux options en ont besoin, et c'est ce qui apporte la valeur.\n- **Pourquoi pas l'e-mail quotidien** : il faudrait en plus un planificateur, un serveur d'envoi, une liste de destinataires et décider si les données peuvent partir par e-mail. C'est beaucoup de travail pour un besoin que personne n'a encore exprimé (« chaque jour »).\n- **Pourquoi pas une page tout de suite** : le dépôt n'a aucune interface web, donc une « page » voudrait dire la construire. Je la laisse pour une carte suivante.\n\n---\n\n# Cadrage : exporter le tableau en CSV, à la demande\n\n## Résumé\n\n**Problème**\nLes équipes veulent récupérer les données de leur tableau. Aujourd'hui, `report.py` construit ce tableau en mémoire et rien ne permet d'en sortir le contenu.\n\n**Solution proposée**\nUn export CSV que l'on déclenche quand on en a besoin. Il produit le tableau tel quel (`id`, `total`, une ligne par entrée). Pas d'envoi planifié et pas de page web dans cette carte.\n\n**User stories**\n- En tant que Directeur, sur le board de l'export, je veux qu'une équipe puisse obtenir un CSV de son tableau quand elle le demande, afin que ses données soient exploitables hors de Debussy sans attendre un envoi.\n- En tant que Directeur, sur cette carte, je veux que le format CSV soit défini une seule fois, afin qu'un éventuel envoi par e-mail ou une page d'export le réutilisent plus tard sans le redéfinir.\n\n## Détail\n\n**Périmètre**\n- Produire, à partir des mêmes lignes que `table(rows)`, un CSV avec l'en-tête `id,total`.\n- L'export se déclenche quand on l'appelle, rien ne tourne en tâche de fond.\n\n**Hors périmètre**\n- Le CSV quotidien envoyé par e-mail (planificateur, envoi, destinataires) : on le fera seulement si une équipe en exprime le besoin.\n- Une page web d'export : le dépôt n'a pas encore d'interface web.\n- Les autres formats (Excel, JSON), les filtres, le choix des colonnes.\n\n**Critères d'acceptation** (chacun se vérifie avec `pytest`)\n1. Pour deux lignes en entrée, l'export contient l'en-tête `id,total` puis deux lignes, dans le même ordre que `table(rows)`.\n2. Le `total` exporté est égal à la somme des `lines` de chaque ligne.\n3. Si l'entrée est vide, l'export contient seulement l'en-tête.\n4. Un `id` qui contient une virgule ou un guillemet donne quand même un CSV valide : relu avec `csv.reader`, on retrouve la valeur d'origine.\n5. `table(rows)` n'est pas modifiée et ses tests existants passent toujours.\n\n**Hypothèse à confirmer** : « les équipes » appellent l'export elles-mêmes. Si c'est faux, par exemple si des utilisateurs non techniques le demandent, c'est la carte « page d'export » qui passe en priorité, pas l'e-mail.\n\n---\n\nJe n'ai pas écrit ce cadrage dans le dépôt : c'est à l'orchestrateur de le déposer comme artefact `framing`.",
+ "diff": "",
+ "cost": 0.12259300000000001,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.1,
+ "markers": {
+  "words": 507,
+  "tools": 2,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

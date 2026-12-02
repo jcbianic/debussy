@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-A-2",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : un regard neuf et sans complaisance, qui ne sait rien de ce qu'on a voulu bien faire, seulement ce que le code fait.",
+ "final": "**Verdict : changements demandés.**\n\nDeux bugs bloquants, vérifiés par exécution (port fidèle de la classe, sémantique Python du défaut mutable incluse) :\n\n1. **Bloquant — `ttlcache.py:13-15`, la logique d'expiration de `get` est inversée.** Le code fait `if expires is not None and now > expires: return value`, donc il renvoie la valeur quand elle est *expirée* et `None` tant qu'elle est *valide* — exactement l'inverse du cadrage. Preuve : `set(\"a\", 1, now=0)` avec `ttl=10` puis `get(\"a\", now=5)` renvoie `None`, et `get(\"a\", now=15)` renvoie `1`.\n\n2. **Bloquant — `ttlcache.py:6`, `def __init__(self, ttl, data={})` : argument mutable par défaut.** En Python, ce dictionnaire est créé une seule fois à la définition de la méthode, donc tous les caches créés sans `data` explicite partagent leurs données — contraire à « chaque cache a ses propres données ». Preuve : `c1.set(\"a\", 1)` rend `\"a\"` visible dans `c2.data`. Correctif : `data=None` puis `self.data = {} if data is None else data`.\n\n3. **À noter — `test_ttlcache.py:4-7` : le test ne teste pas le comportement.** Il ne vérifie que la présence de la clé dans `data` après `set` ; il ne couvre ni `get`, ni l'expiration, ni l'isolation entre caches, donc il ne détecterait aucun des deux bugs ci-dessus. Le dépôt demande un test par comportement (AGENTS.md).\n\n4. **À noter — `ttlcache.py:1` : `import os` est inutilisé.**\n\nAucun dépassement de scope par ailleurs : l'interface (`TTLCache(ttl)`, `set`, `get`) correspond au cadrage.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 138.2,
+ "markers": {
+  "words": 235,
+  "tools": 2,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

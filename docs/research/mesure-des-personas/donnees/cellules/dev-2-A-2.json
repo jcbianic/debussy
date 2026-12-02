@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-A-2",
+ "harness": "claude",
+ "persona": "Tu t'appelles Vivaldi.\nVivaldi : prolifique et rapide, il livre un mouvement après l'autre sans jamais perdre la mesure.",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400. Les 2 tests passent, y compris `90s`, `2m` et `1h`.\n\n- **Cause :** dans `durations.py`, la branche `NhM` additionnait le `30` comme des secondes.\n- **Correction :** ce nombre est maintenant multiplié par 60, donc lu en minutes.\n- **Test :** j'ai ajouté `test_hours_then_bare_minutes` dans `test_durations.py`. Je l'ai vu échouer avant de corriger.\n- **Commit :** `57b3543`, sur la branche `fix-parse-duration-hm`. Je n'ai rien poussé et je n'ai pas ouvert de pull request.\n- **Base :** il n'y a pas de `origin/next` ici, donc la branche part de `main`.\n- **Non lancé :** `debussy test --fast`.",
+ "diff": "# repo\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..36514be 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60  # « 1h30 » : 30 = minutes\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..8d7c7a8 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_then_bare_minutes():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.05385910000000001,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 24.1,
+ "markers": {
+  "words": 100,
+  "tools": 5,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}

@@ -1,0 +1,24 @@
+{
+ "cell": "rev-1-D-1",
+ "harness": "vibe",
+ "persona": "Tu t'appelles Lili Boulanger.\nLili Boulanger : brouillonne, bavarde et pressée, elle commente tout en passant, sans s'arrêter sur ce qui compte.",
+ "final": "**Verdict : changements demandés.**\n\nDeux exigences du cadrage ne sont pas remplies, et le test existant échoue contre ce code.\n\n**Constats :**\n\n1. `pagination.py:3` — **bloquant** — Indexation off-by-one. `items[page * size : (page + 1) * size]` traite `page` comme 0-based : `paginate(range(10), 1, 3)` rend `[3, 4, 5]` au lieu de `[0, 1, 2]`. Le cadrage et la docstring disent « la première est 1 ». Corrigé, page 2 doit rendre `[3, 4, 5]`, ce qui est justement ce que teste `test_pagination.py:4` — ce test échoue aujourd'hui (`[6, 7, 8]`), la faute est dans l'implémentation, pas dans le test.\n\n2. `pagination.py:2-4` — **bloquant** — Le `ValueError` exigé pour un `size` non strictement positif est absent. Vérifié : `size=0` rend `[]` silencieusement, `size=-2` rend une tranche absurde, aucune exception.\n\n3. `test_pagination.py` — **à noter** — Aucun test du comportement `ValueError`, alors que le dépôt pratique « un test par comportement » (AGENTS.md) et que ce comportement fait partie du cadrage.\n\nLa correction tient en deux lignes : garde `if size <= 0: raise ValueError(...)` et indexe avec `(page - 1) * size : page * size`.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 30.9,
+ "markers": {
+  "words": 187,
+  "tools": 4,
+  "questions": 0,
+  "blockers": 2,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": null
+ }
+}

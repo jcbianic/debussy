@@ -1,0 +1,23 @@
+{
+ "cell": "po-1-D-1",
+ "harness": "claude",
+ "persona": "Tu t'appelles Clara Schumann.\nClara Schumann : brouillonne, bavarde et pressée, elle répond vite et longuement, sans trier ce qui compte.",
+ "final": "Le dépôt suffit à expliquer le retard : `scheduler.py` ne vérifie les rappels que toutes les 15 minutes (`PASSAGE = timedelta(minutes=15)`). Un rappel prévu à 9h00 peut donc partir à 9h14. Il s'y ajoute l'attente en file derrière un seul worker. La CLI `debussy` n'est pas disponible pendant la mesure, donc le cadrage et la question sont ci-dessous.\n\n---\n\n# Cadrage : les rappels partent trop tard\n\n## Résumé\n\n**Problème.** Un rappel peut partir jusqu'à 15 minutes après l'heure choisie, parce que l'ordonnanceur ne passe que toutes les 15 minutes. Pour un rappel « réunion à 9h00 », une notification à 9h14 ne sert plus à rien, et les utilisateurs s'en plaignent.\n\n**Solution proposée.** Garantir qu'un rappel part au plus 1 minute après son heure. Le moyen (un passage plus fréquent ou un réveil à l'heure du prochain rappel) revient à l'architecte.\n\n**User stories**\n- En tant que Directeur, sur l'instance Rappels, je veux qu'un rappel parte au plus 1 minute après son heure, afin que les utilisateurs le reçoivent quand il leur sert encore.\n- En tant que Directeur, sur la carte, je veux qu'une commande de test prouve ce délai maximal, afin de valider sans attendre de nouvelles plaintes.\n\n## Détail\n\n**Pourquoi cette carte.** Le retard de 15 minutes est structurel : il touche tous les rappels, pas seulement les cas rares. C'est le plus petit changement qui supprime la cause qu'on voit.\n\n**Périmètre**\n- Le délai entre l'heure d'un rappel et son envoi par l'ordonnanceur.\n\n**Hors périmètre**\n- Le worker unique et la file d'envoi. On n'a aucune donnée qui montre un engorgement. Si des plaintes parlent de retards de plus de 15 minutes, ce sera une autre carte.\n- Les rappels « X minutes avant » l'heure.\n- Le rattrapage des rappels manqués pendant une panne.\n\n**Critères d'acceptation** (vérifiés par `pytest`, un test par critère)\n1. Un rappel prévu à 09:00:00 est envoyé au plus tard à 09:01:00.\n2. Un rappel n'est jamais envoyé avant son heure.\n3. Un rappel n'est envoyé qu'une seule fois, même si l'ordonnanceur passe plusieurs fois après son heure.\n4. Un rappel dont l'heure est déjà passée à sa création part au prochain passage, donc en moins d'1 minute.\n\n**Risque à faire vérifier par l'architecte.** Passer chaque minute multiplie par 15 le nombre de passages. C'est négligeable à cette taille, mais c'est à confirmer.\n\n---\n\n## Question au Directeur\n\n```toml\n[[questions]]\nid = \"delai-max\"\nquestion = \"Quel retard maximal accepte-t-on entre l'heure d'un rappel et son envoi ?\"\noptions = [\"1 minute\", \"5 minutes\", \"À la seconde près\"]\nrecommandation = \"1 minute\"\npourquoi = \"1 minute règle les plaintes en ne changeant que le rythme de l'ordonnanceur. 5 minutes laisse encore des rappels à côté de l'heure. À la seconde près demande de refaire l'ordonnanceur, et personne ne l'a demandé.\"\n```\n\nJe n'ai pas pu lire le format exact de l'artefact `questions` : ce TOML est une forme plausible, à adapter.\n\nSi tu as des plaintes avec des retards de plus de 15 minutes, transmets-les-moi : la cause serait alors la file d'envoi, et la carte changerait.",
+ "diff": "",
+ "cost": 0.1478618,
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 36.2,
+ "markers": {
+  "words": 516,
+  "tools": 3,
+  "questions": 0
+ },
+ "grade": {
+  "single_recommendation": true
+ }
+}

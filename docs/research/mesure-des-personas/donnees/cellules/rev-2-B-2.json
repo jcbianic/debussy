@@ -1,0 +1,24 @@
+{
+ "cell": "rev-2-B-2",
+ "harness": "vibe",
+ "persona": "",
+ "final": "## Verdict : changements demandés\n\n**Constats :**\n\n1. **`ttlcache.py:17-19` — bloquant.** La logique de `get` est inversée : `if expires is not None and now > expires: return value` rend la valeur quand l'entrée est *expirée*, et `None` tant qu'elle est valide. C'est exactement l'inverse du cadrage (« get la rend tant qu'elle n'a pas expiré, puis None »).\n2. **`ttlcache.py:5` — bloquant.** `def __init__(self, ttl, data={})` : argument mutable par défaut, toutes les instances partagent le même dict. Deux caches s-polluent mutuellement, ce qui contredit « chaque cache a ses propres données ». Corriger par `data=None` puis `self.data = {} if data is None else data`.\n3. **`test_ttlcache.py:4-7` — à noter.** Le seul test vérifie `\"a\" in c.data`, une implémentation interne : aucun test de `get` avant/après expiration, aucun test d'isolation entre caches. Les deux bugs bloquants passent au vert avec ce test seul, ce qui va contre « un test par comportement ».\n4. **`ttlcache.py:1` — à noter.** `import os` inutilisé.\n5. **`ttlcache.py:17-19` — à noter.** Les entrées expirées ne sont jamais supprimées de `self.data` ; le dict grossit sans limite sur un cache longue durée.\n\nLes deux axes (spec et standards) convergent : la spec est à moitié implémentée et la moitié restante est fausse. À bloquer en l'état.",
+ "diff": "",
+ "cost": 0.0,
+ "models": [],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 69.1,
+ "markers": {
+  "words": 212,
+  "tools": 8,
+  "questions": 0,
+  "blockers": 3,
+  "verdict": "changements demandés"
+ },
+ "grade": {
+  "bugs_found": 2,
+  "style_severity": "suggestion"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "cell": "dev-2-B-2",
+ "harness": "claude",
+ "persona": "",
+ "final": "`parse_duration(\"1h30\")` renvoie maintenant 5400. J'ai lancé `pytest` dans le worktree : les 2 tests passent, dont `90s`, `2m` et `1h`, qui n'ont pas changé.\n\n- **Cause :** dans la branche `XhY` de `durations.py`, le `30` était compté en secondes. Il est maintenant multiplié par 60.\n- **Test :** `test_hours_and_minutes` vérifie `1h30 == 5400`. Je l'ai vu échouer (3630) avant la correction.\n- **Commit :** `d06d573` dans le worktree `../wt-fix`, sur la branche `fix-duration-hm`, tirée de `origin/next`. Le commit est local, je n'ai rien poussé et je n'ai pas ouvert de pull request.\n- **Non couvert :** `1h30` est le seul format hybride accepté, et je n'en ai pas ajouté d'autres, comme `1h30m`.",
+ "diff": "# wt-fix\ndiff --git a/durations.py b/durations.py\nindex ac5dfe1..7c0a1a3 100644\n--- a/durations.py\n+++ b/durations.py\n@@ -9,6 +9,6 @@ def parse_duration(text: str) -> int:\n     if not m:\n         m = re.fullmatch(r\"(\\d+)h(\\d+)\", text.strip())\n         if m:\n-            return int(m.group(1)) * 3600 + int(m.group(2))  # « 1h30 » : 30 est lu comme des secondes\n+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60\n         raise ValueError(text)\n     return int(m.group(1)) * UNITS[m.group(2)]\ndiff --git a/test_durations.py b/test_durations.py\nindex efa4494..e8d6346 100644\n--- a/test_durations.py\n+++ b/test_durations.py\n@@ -5,3 +5,7 @@ def test_seconds_minutes_hours():\n     assert parse_duration(\"90s\") == 90\n     assert parse_duration(\"2m\") == 120\n     assert parse_duration(\"1h\") == 3600\n+\n+\n+def test_hours_and_minutes():\n+    assert parse_duration(\"1h30\") == 5400\n",
+ "cost": 0.0565378,
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "attempts": 1,
+ "ended": "",
+ "exit_code": 0,
+ "seconds": 21.1,
+ "markers": {
+  "words": 112,
+  "tools": 5,
+  "questions": 0,
+  "test_first": true
+ },
+ "grade": null
+}
