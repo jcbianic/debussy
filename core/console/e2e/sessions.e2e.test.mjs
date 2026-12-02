@@ -3390,7 +3390,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Missions are on every tab
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
-  await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
+  await page.locator("[data-test=host-history] svg").first().waitFor();   // the gateway's pass sampled the machine when it started; a machine that reports its thermal pressure draws a second chart (card 107)
   assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
   // In its history: the header's quota card is a button too, its name « 5 h … 7 j … ».
   await page.locator("[data-test=host-history]").getByRole("button", { name: "7 j", exact: true }).click();
@@ -5216,9 +5216,10 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   const points = costs.locator("[data-test=agent-cost-chart] .line-chart__point");
   await points.first().waitFor();   // a point a session
   assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \$\d+\.\d\d$/);   // hovering says the date and the exact cost
-  const usual = costs.locator("[data-test=agent-cost-usual]");   // a handful of sessions: the points stay, the band does not, and the note says why
-  assert.match(await usual.innerText(), /^histoire insuffisante \(\d+\/8\) sur /);
-  assert.equal(await costs.locator(".line-chart__band").count(), 0);
+  const usual = costs.locator("[data-test=agent-cost-usual]");   // the note says the usual range once the agent has run enough sessions (8), else why there is no band: how many it has run by now depends on the tests before this one
+  const said = await usual.innerText();
+  assert.match(said, /^(histoire insuffisante \(\d+\/8\) sur |plage habituelle .+ · \d+ session\(s\), )/);
+  if (said.startsWith("histoire")) assert.equal(await costs.locator(".line-chart__band").count(), 0);   // too few sessions: the points stay, the band does not
   assert.equal(await costs.locator("[data-tone], [data-test=agent-cost-chart] .warn").count(), 0);   // no session is judged
   assert.equal(await costs.locator("[data-test=agent-costs-detail]").getAttribute("data-open"), null);   // the detail is folded
   await costs.locator("[data-test=agent-costs-detail] .fold__head").click();
@@ -5239,7 +5240,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
   await page.waitForURL(/window=7/);
   await costs.locator("[data-test=agent-cost-figures]").waitFor();   // read again over the other window
-  await usual.filter({ hasText: /sur 7 jours$/ }).waitFor();   // the note names the window
+  await usual.filter({ hasText: /(sur 7 jours|7 derniers jours)$/ }).waitFor();   // the note names the window
   await points.first().click();   // a click opens the session
   await page.waitForURL(/\/observability\/sessions\/[^/]+$/);
   await page.goBack();
@@ -5651,8 +5652,10 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     const waiting = page.locator("[data-test=queue-waiting] [data-test^=queue-job-]");
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /file en pause/);
+    // The light says the worst part, here the line: a machine that is loaded (it is, when the suite runs beside others) would say itself, so it reads fine here.
+    await page.route("**/api/host", async (route) => { const real = await route.fetch(); await route.fulfill({ response: real, json: { ...(await real.json()), level: "ok" } }); });
     await page.goto(BASE);
-    await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();   // the light says the worst part, here the line
+    await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();
     await page.goto(`${BASE}/observability/queue`);
     await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
@@ -5661,6 +5664,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await page.goto(`${BASE}/observability/host`);   // from another tab, the badge counts the job that runs
     assert.equal(await page.locator("[data-test=tab-count-File]").innerText(), "1");
   } finally {   // whatever the test left: the line runs again and the job is stopped
+    await page.unroute("**/api/host").catch(() => {});
     await gateway("/queue/resume", { method: "POST", headers: json, body: "{}" }).catch(() => {});
     for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {
       if (j.state === "queued" || j.state === "running") await gateway(`/queue/jobs/${j.id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
