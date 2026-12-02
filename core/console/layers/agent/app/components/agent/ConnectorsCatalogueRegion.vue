@@ -16,7 +16,7 @@ const filtered = computed(() => !!(props.filter.q || props.filter.source));
     <BaseEmpty v-else-if="!view.shown.value">{{ t("agent.connector.catalogue.reading") }}</BaseEmpty>
     <slot v-else-if="filtered && !found" name="nomatch"><BaseEmpty data-test="connectors-nomatch">{{ t("agent.connector.catalogue.noMatch") }}</BaseEmpty></slot>
     <AgentConnectorsCatalogue v-else :catalogue="view.shown.value" :whole="view.whole.value!" :listing="view.agents.value" :now="now">
-      <template #act="{ entry }"><AgentConnectorAddRegion :entry="entry" :listing="view.agents.value" /></template>
+      <template #act="{ entry }"><AgentConnectorAddRegion :server="entry.server" /></template>
     </AgentConnectorsCatalogue>
   </div>
 </template>

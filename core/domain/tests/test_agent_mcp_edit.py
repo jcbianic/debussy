@@ -129,3 +129,20 @@ def test_a_mission_born_before_the_attach_keeps_its_version(world):
     a.tell(AssignmentTell(name="lead-8", text="Suite.", birth=Birth(role="lead", owner="ticket:8", cwd="/w", brief="Tu mènes.")))
     versions = a.agent("lead").versions
     assert len(versions) == 2 and versions[0].fingerprint != versions[1].fingerprint
+
+
+def test_the_refusal_names_what_is_lost_and_never_what_is_attached(world):
+    from debussy.agent import Birth as B
+
+    a, _ = world_of(world)
+    a.tell(AssignmentTell(name="lead-7", text="Go.", birth=B(role="lead", owner="ticket:7", cwd="/w", brief="x")))
+    run = world.agent.launches[-1][0].run
+    world.agent.init(run, servers=(("github", "connected"), ("claude.ai Gmail", "connected")))
+    world.agent.finish(run, result="ok")
+    world.sessions.sweep()
+    with pytest.raises(DomainError) as e:
+        edit(a, connect=["github"])
+    assert "Elle perd : " in e.value.why and "github (" not in e.value.why
+    plan = a.strict_plan("lead", ["github"])
+    assert [(k.server, k.kept) for k in plan.keeps] == [("github", True), ("linear", False)]
+    assert all(x.server != "github" for x in plan.loses)

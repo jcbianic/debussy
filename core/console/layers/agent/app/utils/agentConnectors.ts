@@ -89,29 +89,15 @@ export const connectorMode = (mode: string, { t }: Tongue): { icon: string; labe
       : mode === "none" ? { icon: "i-lucide-circle-slash", label: t("agent.connector.page.modeNone") }
       : { icon: "i-lucide-circle-minus", label: t("agent.connector.page.modeUnread") };
 
-/** What an agent's key says: `strict` (it names servers), `none` (`mcp = []`), `account` (no key: its sessions get the account's), `unread` (its harness ignores it). */
-export const keyMode = (c: Pick<AgentConnectors, "declared" | "unread">): "strict" | "none" | "account" | "unread" =>
-  c.unread ? "unread" : c.declared == null ? "account" : c.declared.length ? "strict" : "none";
-
-/** What passing to strict with `picked` kept would do, from the plan the brick drew: how many of the account's are kept, lost, and of those lost how many served
- *  in the window; the lost ones themselves, those called, the never called being only a count. */
-export const strictCounts = (plan: Pick<StrictPlan, "account" | "loses" | "never_called">, picked: readonly string[]) => {
-  const lost = plan.loses.filter((l) => !picked.includes(l.server));
-  return { kept: picked.length, lost: lost.length + plan.never_called, used: lost.filter((l) => l.ok + l.ko > 0).length, lose: lost };
-};
-
-/** The servers `mcp.toml` defines that the key does not yet name, in the catalogue's order: what « Attacher » offers. */
-export const attachable = (c: Pick<ConnectorCatalogue, "entries">, declared: readonly string[] | null): ConnectorEntry[] =>
-  c.entries.filter((e) => e.defined && !(declared ?? []).includes(e.server));
+/** The catalogue's entries the agent's key does not name yet, as the brick says them (`attachable`): what « Attacher » offers. */
+export const attachable = (c: Pick<ConnectorCatalogue, "entries">, names: readonly string[]): ConnectorEntry[] => c.entries.filter((e) => e.defined && names.includes(e.server));
 
 /** An agent « Ajouter à un agent » offers: its id and name, whether its key names the server, its mode, and whether the act is out of reach (its harness ignores `mcp`). */
 export interface ConnectorTarget { id: string; name: string; named: boolean; mode: "strict" | "none" | "account" | "unread"; unread: boolean }
 
-/** The agents a server may be added to: those the instance's files declare, each ticked where its key names the server. An agent whose use of the server says
- *  `unread` is one whose harness ignores `mcp`: it is offered, disabled. */
-export const connectorTargets = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[]; mcp?: readonly string[] | null }[] } | null | undefined, entry: Pick<ConnectorEntry, "server" | "uses">): ConnectorTarget[] =>
+/** The agents a server may be added to: those the instance's files declare, each ticked where its key names the server, in the mode the brick says
+ *  (`mcp_mode`). An agent in the mode `unread` has a harness that ignores `mcp`: it is offered, disabled. */
+export const connectorTargets = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[]; mcp?: readonly string[] | null; mcp_mode: string }[] } | null | undefined, entry: Pick<ConnectorEntry, "server">): ConnectorTarget[] =>
   (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => {
-    const unread = entry.uses.some((u) => u.agent === a.id && u.mode === "unread");
-    const mode = unread ? "unread" : a.mcp == null ? "account" : a.mcp.length ? "strict" : "none";
-    return { id: a.id, name: a.shown, named: !!a.mcp?.includes(entry.server), mode, unread };
+    return { id: a.id, name: a.shown, named: !!a.mcp?.includes(entry.server), mode: a.mcp_mode as ConnectorTarget["mode"], unread: a.mcp_mode === "unread" };
   });

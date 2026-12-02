@@ -92,6 +92,13 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
 - **Le passage en strict est gardé par le domaine.** Un `connect` sur un agent sans clé est refusé (REFUSED `STRICT`) sans `strict`, et
   le refus dit ce que l'agent perdrait : ni la CLI, ni l'API, ni un agent ne le font sans le vouloir. `model.strict_plan` (pure) en
   dit le détail (`AgentConnectors.strict`) : ce qu'il garde (les serveurs définis, préremplis s'ils sont appelés), ce qu'il perd.
+- **`strict_plan(id, keep)` se calcule pour une clé donnée** : ce que la clé `keep` garde, ce qu'elle perd (les connecteurs du compte qu'elle
+  ne nomme pas, appelés ou en échec) et combien jamais appelés. Ce qu'on attache n'est jamais perdu. La CLI (refus, exit 3) et la console
+  (la boîte de dialogue, à chaque case cochée, par `GET /agents/{id}/strict?keep=…`) montrent ce plan sans le recalculer. Le mode d'une clé
+  (`strict`, `none`, `account`, `unread`), les décomptes du catalogue et les serveurs attachables sont de même dits par la brique.
+- **Détacher le dernier serveur écrit `mcp = []`** : l'agent reste strict, sans aucun serveur ; il ne revient pas aux connecteurs du
+  compte. Pour y revenir, `account` retire la clé. La console le dit (le mode « aucun », la note de l'onglet) et le toast d'un détachement
+  n'offre pas « Annuler » : seul le passage en strict a un retour.
 - **`account` retire la clé** : le retour aux connecteurs du compte, le fichier rendu octet pour octet. Refusé (INVALID `MCP`) avec
   `connect` ou `disconnect`, comme `strict` sans `connect`.
 - L'effet vient à la prochaine mission (D6) : `mcp` est dans `VERSIONED`, une mission née avant garde sa version.

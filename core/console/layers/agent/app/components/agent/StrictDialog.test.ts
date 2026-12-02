@@ -5,8 +5,8 @@ import type { StrictPlan } from "../../utils/agentConnectors.ts";
 import StrictDialog from "./StrictDialog.vue";
 
 const plan = {
-  account: 23, never_called: 18,
-  keeps: [{ server: "github", ok: 32, ko: 0, called: true, absent: [] }, { server: "linear", ok: 5, ko: 0, called: true, absent: [] }, { server: "sentry", ok: 0, ko: 0, called: false, absent: ["SENTRY_AUTH_TOKEN"] }],
+  account: 23, never_called: 18, lost: 20, used: 2,
+  keeps: [{ server: "github", ok: 32, ko: 0, called: true, kept: true, absent: [] }, { server: "linear", ok: 5, ko: 0, called: true, kept: true, absent: [] }, { server: "sentry", ok: 0, ko: 0, called: false, kept: false, absent: ["SENTRY_AUTH_TOKEN"] }],
   loses: [{ server: "notion", ok: 14, ko: 0, to_define: false }, { server: "playwright", ok: 8, ko: 0, to_define: true }],
 } as StrictPlan;
 const props = { open: true, agent: "Bach", plan, asked: ["github"], picked: ["github", "linear"] };

@@ -348,6 +348,7 @@ class AgentView(View):
     ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
     mcp: list[str] | None = None  # its MCP servers by name; None: it names none, its sessions get the account's connectors (ADR 0097)
     mcp_problem: str = ""  # why `mcp.toml` defines nothing, when the agent names servers and the file is unreadable
+    mcp_mode: str = "account"  # what its key makes of its connectors (`model.mode`)
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -370,6 +371,7 @@ class AgentView(View):
         persona: Persona | None = None,
         cast: str = "",
         harness: str = "",
+        unread: bool = False,
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word);
         `harness`: the one of an agent whose file names none."""
@@ -394,6 +396,7 @@ class AgentView(View):
             skills_missing=list(skills_missing),
             mcp=None if r.mcp is None else list(r.mcp),
             mcp_problem=mcp_problem if r.mcp is not None else "",
+            mcp_mode=d.mode(r.mcp, unread),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
@@ -718,6 +721,7 @@ class StrictKeep(View):
     ko: int = 0
     called: bool = False
     absent: list[str] = []
+    kept: bool = False  # named by the key the plan was drawn for
 
 
 class StrictLoss(View):
@@ -737,6 +741,8 @@ class StrictPlan(View):
     keeps: list[StrictKeep] = []
     loses: list[StrictLoss] = []
     never_called: int = 0
+    lost: int = 0  # of the account's, those the key takes away (`model.StrictPlan.lost`)
+    used: int = 0  # of those lost, how many served in the window
 
 
 class AgentConnectors(View):
@@ -759,6 +765,8 @@ class AgentConnectors(View):
     unreadable: str = ""
     strict: StrictPlan | None = None
     detached: list[ConnectorLine] = []  # dropped from the key, still given to the last run
+    attachable: list[str] = []  # the servers `mcp.toml` defines that the key does not name (`model.attachable`)
+    mode: str = "account"  # what the key makes of them: `strict`, `none` (`mcp = []`), `account` or `unread` (`model.mode`)
 
     @classmethod
     def of(cls, c: d.Connectors, names: Mapping[str, str], plan: d.StrictPlan | None = None) -> AgentConnectors:

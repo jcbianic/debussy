@@ -803,6 +803,8 @@ def test_an_attach_over_http_writes_the_same_file_as_the_domain_and_strict_is_a_
     path = root / "agents" / "lead.toml"
     path.write_text('instructions = "Tu mènes."\n')
     raw = path.read_bytes()
+    plan = client.get("/agents/lead/strict", params={"keep": ["github"]})
+    assert plan.status_code == 200 and [(k["server"], k["kept"]) for k in plan.json()["keeps"]] == [("github", True)]
     assert client.patch("/agents/lead", json={"connect": ["github"]}).status_code == 409
     assert path.read_bytes() == raw
     assert client.patch("/agents/lead", json={"connect": ["github"], "strict": True}).status_code == 200

@@ -146,6 +146,7 @@ from debussy.agent.views import (
     SkillNeed,
     SkillSource,
     SkillUsage,
+    StrictPlan,
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
@@ -1021,12 +1022,13 @@ class Assignments:
 
     def _loss(self, id: str, asked: Sequence[str]) -> str:
         """What `id` would lose if `asked` were attached: the account's connectors its runs saw, those it called first."""
-        plan = self.agent(id).connectors.strict
+        plan = self.strict_plan(id, asked)
         lost = list(plan.loses) if plan is not None else []
         said = ", ".join(f"{x.server} ({x.ok + x.ko} appels)" for x in lost) or "aucun connecteur appelé"
+        never = f", et {plan.never_called} jamais appelés" if plan is not None and plan.never_called else ""
         return (
             f"{id} n'a pas de clé mcp : ses sessions reçoivent les connecteurs du compte. Attacher {', '.join(asked)} la passe en mode "
-            f"strict, et elle ne recevrait plus que ses serveurs. Elle perd : {said}. Confirmez avec strict."
+            f"strict, et elle ne recevrait plus que ses serveurs. Elle perd : {said}{never}. Confirmez avec strict."
         )
 
     def _write_instructions(self, id: str, path: Path, raw: bytes, text: str, message: str, caller: Caller) -> Instructions:
@@ -1178,18 +1180,43 @@ class Assignments:
         return next(h.model for h in self._sessions.harnesses() if h.harness == on)
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
-        """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of
-        the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now, and the
+        plan of its passage to strict for the servers it called (the variables `.env.local` gives, by name). A read of the ledger and of
+        the stat of `mcp.toml` and `.env.local`, the lock released for the files."""
         seen = self._sessions.servers_seen(role=id)
         names = self._sessions.names({x.session for x in seen})
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
         on = self._on(mine if not error else None)
         found = d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
-        plan = d.strict_plan(
-            found, {n: s.env for n, s in defined.items()}, self._connectors.present({v for s in defined.values() for v in s.env})
+        plan = self._plan(found, defined, [n for n in found.suggested if n in defined])
+        return AgentConnectors.of(found, names, plan).model_copy(update={"attachable": d.attachable(declared, set(defined))})
+
+    def _plan(self, found: d.Connectors, defined: Mapping[str, McpServer], keep: Sequence[str]) -> d.StrictPlan | None:
+        """`model.strict_plan` of `found` for a key naming `keep`, with the variables `.env.local` gives."""
+        return d.strict_plan(
+            found, {n: s.env for n, s in defined.items()}, self._connectors.present({v for s in defined.values() for v in s.env}), keep
         )
-        return AgentConnectors.of(found, names, plan)
+
+    def strict_plan(self, id: str, keep: Sequence[str]) -> StrictPlan | None:
+        """What the passage to strict of `id` does with a key naming `keep`: its servers kept and the account's connectors it loses,
+        with their calls. None for an agent that has a key, or whose harness reads nothing of the connectors. A read of the ledger and of `mcp.toml`'s `stat`."""
+        d.checked_agent(id)
+        known = self._organisation({id})
+        mine, error = known.declared[id]
+        seen = self._sessions.servers_seen(role=id)
+        defined, _ = self._connectors.read()
+        on = self._on(mine if not error else None)
+        found = d.connectors(
+            mine.mcp if mine is not None and not error else None,
+            set(defined),
+            known.mcp_problem,
+            on.harness,
+            seen,
+            "connector" in on.unheld,
+        )
+        plan = self._plan(found, defined, keep)
+        return None if plan is None else StrictPlan.model_validate(plan)
 
     def _states(self, known: _Organisation) -> tuple[dict[str, McpServer], str, dict[str, d.Connectors]]:
         """The servers `mcp.toml` defines, why it is unreadable, and `model.connectors` of each agent `known` declares, by id."""
@@ -1762,7 +1789,14 @@ class Assignments:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids, keepers = sorted({*self._files(), *played}), self._keepers()
         declared = {id: self._declarations(id, keepers) for id in ids}
-        return _Organisation(declared, self.agent_names(ids), self._personas(), self._connectors.read()[1], self._runs_on()[0].harness)
+        return _Organisation(
+            declared,
+            self.agent_names(ids),
+            self._personas(),
+            self._connectors.read()[1],
+            self._runs_on()[0].harness,
+            lambda a: "connector" in self._on(a).unheld,
+        )
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
@@ -2096,7 +2130,9 @@ class _Organisation:
         personas: _Personas | None = None,
         mcp_problem: str = "",
         harness: str = "",
+        unread: Callable[[Agent | None], bool] = lambda a: False,
     ):
+        self.unread = unread  # whether the harness an agent runs on reads none of the connectors
         self.declared = declared
         self.harness = harness  # the one of an agent whose file names none
         self.mcp_problem = mcp_problem  # why `mcp.toml` defines nothing, shown on the agents that name servers
@@ -2120,6 +2156,7 @@ class _Organisation:
             self.personas.persona.get(id),
             self.personas.cast.get(id, ""),
             self.harness,
+            self.unread(mine),
         )
 
 

@@ -603,6 +603,22 @@ class Connectors:
     unread: bool = False  # its harness reads nothing of the connectors: nothing is judged, and it has not the account's either
     detached: list[Connector] = field(default_factory=list)
 
+    @property
+    def mode(self) -> str:
+        """The key's mode (`model.mode`)."""
+        return mode(self.declared, self.unread)
+
+
+def mode(declared: Sequence[str] | None, unread: bool) -> str:
+    """What an agent's key makes of its connectors: `unread` (its harness reads none of them), `account` (no key: its sessions get the
+    account's), `none` (`mcp = []`: strict, no server) or `strict`."""
+    return "unread" if unread else "account" if declared is None else "strict" if declared else "none"
+
+
+def attachable(declared: Sequence[str] | None, defined: set[str]) -> list[str]:
+    """The servers `mcp.toml` defines that a key `declared` does not name yet, sorted: what an attach offers."""
+    return sorted(defined - set(declared or ()))
+
 
 def _line(x: ServerSeen, state: str, pending: str = "") -> Connector:
     return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at, pending)
@@ -679,6 +695,7 @@ class Keep:
     ko: int
     called: bool
     absent: tuple[str, ...]
+    kept: bool = False
 
 
 @dataclass(frozen=True)
@@ -702,19 +719,38 @@ class StrictPlan:
     loses: tuple[Loss, ...]
     never_called: int
 
+    @property
+    def lost(self) -> int:
+        """How many of the account's connectors the key takes away: those called or failed that it does not name, and those never called."""
+        return len(self.loses) + self.never_called
 
-def strict_plan(found: Connectors, defined: Mapping[str, Sequence[str]], present: set[str]) -> StrictPlan | None:
-    """The plan of the passage to strict of an agent `found` judges: None for one that has a key or whose harness reads nothing of the
-    connectors. `defined`: each server `mcp.toml` defines with the names of its variables; `present`: those `.env.local` gives."""
+    @property
+    def used(self) -> int:
+        """Of those lost, how many were called in the window."""
+        return sum(x.ok + x.ko > 0 for x in self.loses)
+
+
+def strict_plan(found: Connectors, defined: Mapping[str, Sequence[str]], present: set[str], keep: Sequence[str] = ()) -> StrictPlan | None:
+    """The plan of the passage to strict of an agent `found` judges, with `keep` as its key: None for one that has a key or whose harness
+    reads nothing of the connectors. Every server `mcp.toml` defines is offered (`keeps`, `kept` for those of `keep`); `loses` is what
+    the account's connectors the agent called or saw fail and `keep` does not name. `defined`: each server with the names of its
+    variables; `present`: those `.env.local` gives."""
     if found.declared is not None or found.unread:
         return None
     calls = {c.server: c for c in found.lines}
     called = set(found.suggested)
     keeps = tuple(
-        Keep(n, calls[n].ok if n in calls else 0, calls[n].ko if n in calls else 0, n in called, tuple(v for v in env if v not in present))
+        Keep(
+            n,
+            calls[n].ok if n in calls else 0,
+            calls[n].ko if n in calls else 0,
+            n in called,
+            tuple(v for v in env if v not in present),
+            n in keep,
+        )
         for n, env in sorted(defined.items())
     )
-    loses = tuple(Loss(c.server, c.ok, c.ko, c.server not in defined) for c in found.lines)
+    loses = tuple(Loss(c.server, c.ok, c.ko, c.server not in defined) for c in found.lines if c.server not in keep)
     return StrictPlan(found.seen, keeps, loses, found.idle)
 
 
@@ -824,7 +860,7 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
     when none does, of the no-key agents' lines that saw it, `unknown` by default. The others (neither defined nor named), seen in a
     no-key agent's lines or leaked, are listed apart by calls, with their source."""
     named = {n for c in states.values() for n in c.declared or ()}
-    modes = {id: "unread" if c.unread else "account" if c.declared is None else "strict" for id, c in states.items()}
+    modes = {id: mode(c.declared, c.unread) for id, c in states.items()}
     by_server: dict[str, list[Use]] = {}
     rows: list[Use] = []
     for id in sorted(states):

@@ -189,6 +189,7 @@ from debussy.agent.views import (
     SkillDetail,
     SkillSource,
     SkillUsage,
+    StrictPlan,
     TemplateView,
     Unfilled,
 )
@@ -318,6 +319,7 @@ __all__ = [
     "SkillDetail",
     "SkillSource",
     "SkillUsage",
+    "StrictPlan",
     "TemplateView",
     "Told",
     "Unfilled",

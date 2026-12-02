@@ -154,14 +154,6 @@ def test_the_seen_section_lists_only_what_a_run_called_that_the_instance_does_no
     assert [(s.server, s.ok) for s in instance.connectors().seen] == [("claude_ai_Gmail", 1)]
 
 
-def test_the_catalogue_counts_its_states_its_agents_and_its_absent_variables_and_marks_what_to_fix(instance):
-    c = instance.connectors()
-    assert sum(t.n for t in c.tally) == len(c.entries) and all(t.n == sum(e.state == t.state for e in c.entries) for t in c.tally)
-    assert c.using == len({u.agent for e in c.entries for u in e.uses})
-    assert c.absent == sum(not v.present for e in c.entries for v in e.variables)
-    assert sum(e.fix for e in c.entries) == c.to_fix
-
-
 def test_an_unknown_server_is_not_found_and_a_bad_name_invalid(instance):
     with pytest.raises(DomainError) as e:
         instance.connector("nope")

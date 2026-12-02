@@ -7,10 +7,11 @@ import { useAgentConnect } from "./useAgentConnect.ts";
 
 startEach(import.meta.url);
 
-const held = (declared: string[] | null, more: Partial<AgentConnectors> = {}) => ({ declared, unread: false, strict: null, ...more }) as AgentConnectors;
-const PLAN = { account: 3, never_called: 1, keeps: [{ server: "github", ok: 2, ko: 0, called: true, absent: [] }, { server: "linear", ok: 0, ko: 0, called: false, absent: [] }], loses: [{ server: "notion", ok: 4, ko: 0, to_define: true }] };
+const held = (declared: string[] | null, more: Partial<AgentConnectors> = {}) => ({ declared, unread: false, strict: null, mode: declared == null ? "account" : declared.length ? "strict" : "none", ...more }) as AgentConnectors;
+const PLAN = { account: 3, never_called: 1, lost: 2, used: 1, keeps: [{ server: "github", ok: 2, ko: 0, called: true, kept: false, absent: [] }, { server: "linear", ok: 0, ko: 0, called: false, kept: false, absent: [] }], loses: [{ server: "notion", ok: 4, ko: 0, to_define: true }] };
 const setup = async (connectors: AgentConnectors) => {
   gateway.on("PATCH /api/agents/lead", () => ({ agent: "lead" }));
+  gateway.on("GET /api/agents/lead/strict", () => PLAN);
   let done = 0;
   const mounted = await mountComposable(() => useAgentConnect(ref("lead"), ref("Ravel"), ref(connectors), async () => { done++; }));
   return { ...mounted, done: () => done };
@@ -26,14 +27,12 @@ test("on an agent with a strict key, attaching sends connect alone, then reads a
   await unmount();
 });
 
-test("the toast's Annuler undoes it: a detach sends the inverse connect, an attach the disconnect", async () => {
+test("an attach or a detach says so in a toast without an Annuler: only the passage to strict has one", async () => {
   const { result, unmount } = await setup(held(["github"]));
   await result.attach(["linear"]);
-  await nuxt.toasts[0]!.actions![0]!.onClick!();
-  assert.deepEqual(patches(), [{ connect: ["linear"] }, { disconnect: ["linear"] }]);
   await result.detach(["github"]);
-  await nuxt.toasts[1]!.actions![0]!.onClick!();
-  assert.deepEqual(patches().slice(2), [{ disconnect: ["github"] }, { connect: ["github"] }]);
+  assert.deepEqual(patches(), [{ connect: ["linear"] }, { disconnect: ["github"] }]);
+  assert.deepEqual(nuxt.toasts.map((t) => t.actions), [undefined, undefined]);
   await unmount();
 });
 
@@ -48,7 +47,8 @@ test("with `mcp = []` the attach is direct, without a warning", async () => {
 test("with no key, attaching opens the strict dialog and writes nothing; cancelling writes nothing either", async () => {
   const { result, unmount } = await setup(held(null, { strict: PLAN }));
   assert.equal(await result.attach(["linear"]), false);
-  assert.deepEqual(result.strict.value, { asked: ["linear"], picked: ["linear", "github"] });   // the asked one, and those already called and defined
+  assert.deepEqual(result.strict.value, { asked: ["linear"], picked: ["linear", "github"], plan: PLAN });   // the asked one, and those already called and defined; the plan is the brick's, asked for that key
+assert.deepEqual(gateway.to("GET /api/agents/lead/strict").map((c) => c.query), [{ keep: ["linear", "github"] }]);
   result.cancelStrict();
   assert.equal(result.strict.value, null);
   assert.deepEqual(patches(), []);
@@ -58,7 +58,8 @@ test("with no key, attaching opens the strict dialog and writes nothing; cancell
 test("confirming sends connect and strict; the toast's Annuler sends account", async () => {
   const { result, unmount } = await setup(held(null, { strict: PLAN }));
   await result.attach(["linear"]);
-  result.strict.value!.picked = ["linear"];
+  await result.pick(["linear"]);
+  assert.deepEqual(gateway.to("GET /api/agents/lead/strict").at(-1)!.query, { keep: ["linear"] });   // the brick draws the plan again for each key
   assert.equal(await result.confirmStrict(), true);
   assert.deepEqual(patches(), [{ connect: ["linear"], strict: true }]);
   assert.equal(result.strict.value, null);
@@ -69,8 +70,9 @@ test("confirming sends connect and strict; the toast's Annuler sends account", a
 
 test("a refusal is the failure, the dialog stays open and nothing is read again", async () => {
   gateway.on("PATCH /api/agents/lead", () => { throw gateway.failure(422, "serveur non défini"); });
+  gateway.on("GET /api/agents/lead/strict", () => PLAN);
   let done = 0;
-  const { result, unmount } = await mountComposable(() => useAgentConnect(ref("lead"), ref("Ravel"), ref(held(null, { strict: PLAN })), async () => { done++; }));
+  const { result, unmount } = await mountComposable(() => useAgentConnect(ref("lead"), ref("Ravel"), ref(held(null, { strict: PLAN as never })), async () => { done++; }));
   await result.attach(["linear"]);
   assert.equal(await result.confirmStrict(), false);
   assert.ok(result.failure.value);

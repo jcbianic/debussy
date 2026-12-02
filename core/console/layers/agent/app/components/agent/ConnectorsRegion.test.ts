@@ -10,16 +10,17 @@ startEach(import.meta.url);
 
 const line = (server: string, state = "connected", more: Record<string, unknown> = {}) => ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more });
 const entry = (server: string) => ({ server, state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" });
-const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [line("github")], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [] };
+const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [line("github")], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [], attachable: ["linear"], mode: "strict" };
 const NO_KEY = {
-  ...KEY, declared: null, seen: 3, idle: 1, suggested: ["github", "notion"], lines: [line("github", "connected", { ok: 5 }), line("notion", "connected", { ok: 2 })],
-  strict: { account: 3, never_called: 1, keeps: [{ server: "github", ok: 5, ko: 0, called: true, absent: [] }, { server: "linear", ok: 0, ko: 0, called: false, absent: [] }], loses: [{ server: "notion", ok: 2, ko: 0, to_define: true }] },
+  ...KEY, declared: null, mode: "account", attachable: ["github", "linear"], seen: 3, idle: 1, suggested: ["github", "notion"], lines: [line("github", "connected", { ok: 5 }), line("notion", "connected", { ok: 2 })],
+  strict: { account: 3, never_called: 1, lost: 2, used: 1, keeps: [{ server: "github", ok: 5, ko: 0, called: true, kept: true, absent: [] }, { server: "linear", ok: 0, ko: 0, called: false, kept: false, absent: [] }], loses: [{ server: "notion", ok: 2, ko: 0, to_define: true }] },
 };
 const props = { agent: "r", now: Date.parse("2026-11-26T10:14:00Z") };
 const serve = (connectors: unknown) => {
   gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, versions: [{ number: 14, declared: true }], connectors }));
-  gateway.on("GET /api/connectors", () => ({ entries: [entry("github"), entry("linear")], seen: [], to_fix: 0, unreadable: "" }));
+  gateway.on("GET /api/connectors", () => ({ entries: [entry("github"), entry("linear")], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 }));
   gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));
+  gateway.on("GET /api/agents/r/strict", () => NO_KEY.strict);
 };
 const patches = () => gateway.to("PATCH /api/agents/r").map((c) => c.body);
 const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
@@ -54,7 +55,7 @@ test("with no key, attaching opens the dialog and sends no PATCH; Annuler sends 
   assert.deepEqual(patches(), [{ connect: ["linear", "github"], strict: true }]);
 });
 
-test("the toast's Annuler of a passage to strict sends account; a detach sends disconnect, and its Annuler connect", async () => {
+test("the toast's Annuler of a passage to strict sends account; a detach sends disconnect and has no Annuler", async () => {
   serve(NO_KEY);
   const { find } = await mount(Region, props);
   await settle();
@@ -71,8 +72,7 @@ test("the toast's Annuler of a passage to strict sends account; a detach sends d
   await settle();
   await click(again.find("[data-test=agent-mcp-detach]"));
   assert.deepEqual(patches(), [{ disconnect: ["github"] }]);
-  await nuxt.toasts[1]!.actions![0]!.onClick!();
-  assert.deepEqual(patches()[1], { connect: ["github"] });
+  assert.equal(nuxt.toasts[1]!.actions, undefined);   // a detach says so, and has no Annuler: the strict passage alone has one
 });
 
 test("a refusal (422) is a notice, and the table does not change", async () => {
