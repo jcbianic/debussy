@@ -9,9 +9,9 @@ import Add from "./ConnectorAddToAgent.vue";
 
 startEach(import.meta.url);
 
-const entry = (more: Partial<ConnectorEntry> = {}) => ({ server: "github", state: "connected", defined: true, uses: [{ agent: "v", mode: "unread" }], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorEntry;
-const a = (id: string, mcp: string[] | null) => ({ id, shown: id.toUpperCase(), declared_by: ["instance"], mcp });
-const listing = { agents: [a("r", ["github"]), a("s", ["linear"]), a("c", null), a("v", null)] } as never;
+const entry = (more: Partial<ConnectorEntry> = {}) => ({ server: "github", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorEntry;
+const a = (id: string, mcp: string[] | null, mcp_mode = mcp == null ? "account" : "strict") => ({ id, shown: id.toUpperCase(), declared_by: ["instance"], mcp, mcp_mode });
+const listing = { agents: [a("r", ["github"]), a("s", ["linear"]), a("c", null), a("v", null, "unread")] } as never;
 const open = async (m: Awaited<ReturnType<typeof mount>>) => { (m.find("[data-test=add-trigger]") as HTMLElement).click(); await settle(); };
 
 test("the ticked boxes are the agents that name the server, each with its mode; Vibe is disabled with its reason", async () => {

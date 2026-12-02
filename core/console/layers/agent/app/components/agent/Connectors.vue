@@ -4,13 +4,13 @@
 // without it declaring them. Agent's rule gives the lines already sorted, worst first, and the state of each: nothing is judged here.
 // Presenter: attaching and detaching are the region's (`attach`, `detach`); an act bar gives the key's mode and « Attacher », a row's ⊘ detaches, and an
 // agent with no key gets the column « En strict » (what the passage would keep or lose).
-import { connectorMode, connectorTally, keyMode, type AgentConnectors, type ConnectorEntry, type ConnectorLine } from "../../utils/agentConnectors.ts";
+import { connectorMode, connectorTally, type AgentConnectors, type ConnectorEntry, type ConnectorLine } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string; version?: number }>();
 defineEmits<{ attach: [servers: string[]]; detach: [server: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const mode = computed(() => keyMode(props.connectors));
+const mode = computed(() => props.connectors.mode);
 const acts = computed(() => mode.value !== "unread");
 const COLUMNS = computed<TableColumn[]>(() => [
   { id: "server", label: t("agent.connector.col.server") }, { id: "state", label: t("agent.connector.col.state") },

@@ -19,7 +19,7 @@ const PAGE = {
   command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], unreadable: "",
 };
 const props = { name: "github", now: Date.parse("2026-11-26T10:14:00Z") };
-const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], department: "", face: "" }, { id: "k", name: "Kodaly", shown: "Kodaly", declared_by: ["instance"], mcp: ["linear"], department: "", face: "" }], organisation: [] })); };
+const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/connectors", () => ({ entries: [(p as typeof PAGE).entry], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 })); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], mcp_mode: "strict", department: "", face: "" }, { id: "k", name: "Kodaly", shown: "Kodaly", declared_by: ["instance"], mcp: ["linear"], mcp_mode: "strict", department: "", face: "" }], organisation: [] })); };
 
 test("it asks for the server and draws its head: state, agents, calls, last run", async () => {
   serve(PAGE);
@@ -84,7 +84,7 @@ test("a server without a call in 30 days says so", async () => {
   assert.match(find("[data-test=connector-head]")!.textContent!, /aucun appel|—/);
 });
 
-const KEY = { declared: ["linear"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null };
+const KEY = { declared: ["linear"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, attachable: [], mode: "strict" };
 const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
 
 test("« Détacher » of a row and the head's popover send the PATCH the agent's tab sends, and refresh the page's reads", async () => {

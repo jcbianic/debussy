@@ -257,7 +257,7 @@ def edit_agent(
         done = debussy.assignments.edit(id, req, caller_of(debussy))
     except DomainError as e:
         if e.code == "STRICT":
-            typer.echo(strict_text(id, debussy.assignments.agent(id).connectors.strict), err=True)
+            typer.echo(strict_text(id, debussy.assignments.strict_plan(id, connect)), err=True)
         raise
     output(done, as_json, lambda e: edit_text(e, req.persona is not None, bool(req.connect or req.disconnect or req.account)))
     for name, why in done.uncallable.items():
@@ -280,7 +280,7 @@ def strict_text(id: str, plan: Any) -> str:
     """What the passage to strict of `id` keeps and loses, and how to confirm it."""
     if plan is None:
         return f"{id} goes strict: confirm with --strict"
-    kept = [f"{k.server} ({k.ok + k.ko} calls{', called' if k.called else ''})" for k in plan.keeps]
+    kept = [f"{k.server} ({k.ok + k.ko} calls{', called' if k.called else ''})" for k in plan.keeps if k.kept]
     lost = [f"{x.server} ({x.ok + x.ko} calls{', to define in mcp.toml' if x.to_define else ''})" for x in plan.loses]
     return "\n".join(
         [

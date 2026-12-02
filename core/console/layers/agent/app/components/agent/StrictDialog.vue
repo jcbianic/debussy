@@ -2,14 +2,13 @@
 // The warning before an agent with no key goes strict (ADR 0098): the figures first (the account's, kept, lost, and those lost that served in
 // 30 days), what it keeps (`mcp.toml`'s servers: the one asked is locked, those already called are ticked) and what it loses (the account's), and a button
 // that names the act and the number. Focus starts on Annuler, which writes nothing. Presenter: it sends nothing, it emits `confirm`.
-import { strictCounts, type StrictPlan } from "../../utils/agentConnectors.ts";
+import type { StrictPlan } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ agent: string; plan: StrictPlan; asked: string[]; busy?: boolean; failure?: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const picked = defineModel<string[]>("picked", { required: true });
 defineEmits<{ confirm: [] }>();
 const { t } = useI18n();
-const counts = computed(() => strictCounts(props.plan, picked.value));
 const tick = (server: string, on: boolean) => { picked.value = on ? [...picked.value, server] : picked.value.filter((s) => s !== server); };
 const why = (k: StrictPlan["keeps"][number]) => (props.asked.includes(k.server) ? t("agent.connector.act.asked") : k.called ? t("agent.connector.act.filled") : "");
 const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("[data-autofocus]")?.focus(); };
@@ -20,8 +19,8 @@ const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTM
     <template #body>
       <div class="strict" data-test="strict-dialog">
         <p class="strict__figures" data-test="strict-figures">
-          <b>{{ t("agent.connector.act.strictFigures", { account: plan.account, kept: counts.kept }) }}</b>
-          <span class="pill" :data-tone="counts.used ? 'bad' : 'neutral'" data-test="strict-lost">{{ t("agent.connector.act.strictLost", { lost: counts.lost, used: counts.used }) }}</span>
+          <b>{{ t("agent.connector.act.strictFigures", { account: plan.account, kept: picked.length }) }}</b>
+          <span class="pill" :data-tone="plan.used ? 'bad' : 'neutral'" data-test="strict-lost">{{ t("agent.connector.act.strictLost", { lost: plan.lost, used: plan.used }) }}</span>
         </p>
         <div class="strict__cols">
           <section data-test="strict-keep">
@@ -40,7 +39,7 @@ const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTM
           <section data-test="strict-lose">
             <h4 class="agent-costs__head">{{ t("agent.connector.act.strictLoseHead") }}</h4>
             <ul class="holders-pop__list" role="list">
-              <li v-for="l in counts.lose" :key="l.server" data-test="strict-lose-row">
+              <li v-for="l in plan.loses" :key="l.server" data-test="strict-lose-row">
                 <UIcon name="i-lucide-circle-slash" class="icon-s" aria-hidden="true" />
                 <span class="mcp-name">{{ l.server }}</span>
                 <span class="mcp-calls">{{ t("agent.connector.act.calls", { n: l.ok + l.ko }) }}</span>
@@ -54,7 +53,7 @@ const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTM
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="strict-failure">{{ failure }}</BaseNotice>
         <div class="strict__acts">
           <UButton color="neutral" variant="ghost" :label="t('agent.connector.act.strictCancel')" data-autofocus data-test="strict-cancel" @click="open = false" />
-          <UButton :label="t('agent.connector.act.strictGo', { n: counts.kept })" :loading="busy" data-test="strict-go" @click="$emit('confirm')" />
+          <UButton :label="t('agent.connector.act.strictGo', { n: picked.length })" :loading="busy" data-test="strict-go" @click="$emit('confirm')" />
         </div>
       </div>
     </template>

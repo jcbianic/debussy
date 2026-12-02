@@ -28,7 +28,7 @@ test("it asks for /api/connectors and draws each server with its state and its c
   serve(CATALOGUE);
   const { find, findAll } = await mount(Region, props);
   await settle();
-  assert.equal(gateway.to("GET /api/connectors").length, 1);
+  assert.ok(gateway.to("GET /api/connectors").length >= 1);   // the catalogue's own key: Nuxt shares one read between its readers, the fake does not
   const rows = findAll("[data-test=connector-row]");
   assert.deepEqual(rows.map((r) => r.getAttribute("data-server")), ["sentry", "github"]);
   assert.match(rows[0]!.textContent!, /en échec[\s\S]*needs-auth/);
@@ -79,11 +79,13 @@ test("a term that leaves nothing says so, and narrows the rows otherwise", async
 });
 
 test("a row's popover attaches and detaches through the agent's PATCH; a server « vu » has no popover; an agent with no key opens the strict dialog", async () => {
-  const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null };
-  const NO_KEY = { ...KEY, declared: null, strict: { account: 2, never_called: 0, keeps: [{ server: "sentry", ok: 0, ko: 0, called: false, absent: [] }], loses: [] } };
+  const KEY = { declared: ["github"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, attachable: [], mode: "strict" };
+  const PLAN = { account: 2, never_called: 0, lost: 0, used: 0, keeps: [{ server: "sentry", ok: 0, ko: 0, called: false, kept: true, absent: [] }], loses: [] };
+  const NO_KEY = { ...KEY, declared: null, mode: "account", strict: PLAN };
+  gateway.on("GET /api/agents/c/strict", () => PLAN);
   gateway.on("GET /api/connectors", () => CATALOGUE);
   gateway.on("GET /api/agents", () => ({ agents: [
-    { id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"] }, { id: "c", name: "Chopin", shown: "Chopin", declared_by: ["instance"], mcp: null }], organisation: [] }));
+    { id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], mcp_mode: "strict" }, { id: "c", name: "Chopin", shown: "Chopin", declared_by: ["instance"], mcp: null, mcp_mode: "account" }], organisation: [] }));
   gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, connectors: KEY }));
   gateway.on("GET /api/agents/c", () => ({ agent: { id: "c", name: "Chopin" }, connectors: NO_KEY }));
   gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));

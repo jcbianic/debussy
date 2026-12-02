@@ -11,7 +11,7 @@ export function useAgentConnectors(agent: MaybeRefOrGetter<string>) {
   const connectors = computed(() => page.data.value?.connectors ?? null);
   const name = computed(() => page.data.value?.agent.name || id.value);
   const act = useAgentConnect(id, name, connectors, () => Promise.all([page.refresh(), catalogue.refresh()]));
-  const candidates = computed(() => (catalogue.data.value && connectors.value ? attachable(catalogue.data.value, connectors.value.declared) : []));
+  const candidates = computed(() => (catalogue.data.value && connectors.value ? attachable(catalogue.data.value, connectors.value.attachable) : []));
   const version = computed(() => page.data.value?.versions.find((v) => v.declared)?.number);   // the one a mission born now is of
   return { connectors, name, version, candidates, ...act };
 }
