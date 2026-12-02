@@ -1913,3 +1913,27 @@ def test_a_plan_that_leaves_a_criterion_with_no_ticket_exits_2_and_names_it(worl
     r = cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(p))
     assert r.exit_code == 2
     assert "CONTRACT" in r.output and "C2 n'est porté par aucun ticket" in r.output
+
+
+def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):  # 311:C12
+    world.define(
+        "auto",
+        CONTRACT_BOARD.replace(
+            'contract = "Critères d\'acceptation"',
+            'contract = "Critères d\'acceptation"\n[[types.artifacts]]\nid = "build-plan"\nplan = true',
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    (tmp_path / "cadrage.md").write_text(PROMISE)
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(tmp_path / "cadrage.md")).exit_code == 0
+    plan = tmp_path / "plan.md"
+    plan.write_text(
+        "```toml contract\n[[tickets]]\nid = \"T1\"\ncriteria = [\"C1\", \"C2\"]\nbricks = [\"card\", \"cli\"]\n\n"
+        "[[tickets]]\nid = \"T2\"\ncriteria = [\"C2\"]\nedges = [\"+cli→card\"]\n```\n"
+    )
+    assert cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(plan)).exit_code == 0
+    line = "contract: 2 criteria · 4 proofs promised · 2 tickets · promise: 2 bricks, 1 edge, 0 interfaces"
+    assert line in cli("card", "show", "--id", "1").output.splitlines()
+    shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
+    assert shown["tickets"] == 2 and shown["promise"] == {"bricks": 2, "edges": 1, "interfaces": 0}
+    assert [r["tickets"] for r in shown["rows"]] == [["T1"], ["T1", "T2"]]
