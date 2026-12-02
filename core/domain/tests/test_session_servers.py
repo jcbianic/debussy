@@ -153,3 +153,102 @@ def test_last_given_says_whether_the_last_run_of_the_role_was_given_the_server(w
     other = run_of(world, "other", mcp=["github"], role="other", owner="ticket:3")  # another role's run says nothing of this one
     end(world, other)
     assert not seen(world)["github", True].last_given
+
+
+def test_mcp_tool_reads_the_server_and_the_tool_of_a_name():
+    from debussy.session.trace import MCP_TOOL
+
+    m = MCP_TOOL.match("mcp__claude_ai_Gmail__search_threads")
+    assert (m[1], m[2]) == ("claude_ai_Gmail", "search_threads")
+
+
+def test_a_trace_says_the_tools_of_each_server_with_their_calls():
+    t = RunTrace(
+        calls=(
+            Call("mcp__github__list_pull_requests", "", ok=True),
+            Call("mcp__github__list_pull_requests", "", ok=True),
+            Call("mcp__github__create_pull_request", "", ok=False),
+        )
+    )
+    (s,) = seen_servers(t, None)
+    assert sorted(s.tools) == [("create_pull_request", 0, 1), ("list_pull_requests", 2, 0)]
+
+
+def tools_of(w, server="github"):
+    return {(x.tool, x.ok, x.ko): x for x in w.sessions.server_usage(server).tools}
+
+
+def a_detailed_run(w, name="one", role="lead", owner="ticket:1"):
+    run = run_of(w, name, mcp=["github"], role=role, owner=owner)
+    w.agent.init(run, servers=(("github", "connected"),))
+    for tool, ok in (("list_pull_requests", True), ("list_pull_requests", True), ("create_pull_request", False)):
+        w.agent.call(run, f"mcp__github__{tool}", "", ok=ok)
+    end(w, run)
+    return run
+
+
+def test_a_run_that_ends_keeps_its_tools_and_says_it_has_detail(world):
+    a_detailed_run(world)
+    assert set(tools_of(world)) == {("list_pull_requests", 2, 0), ("create_pull_request", 0, 1)}
+    with world.ledger.lock:
+        assert world.ledger.db.execute("SELECT tools FROM runs").fetchone()[0] == 1
+    (x,) = [t for t in world.sessions.server_usage("github").tools if t.tool == "list_pull_requests"]
+    assert x.roles == ["lead"] and x.last
+
+
+def test_a_run_of_before_the_detail_counts_in_before_alone(world):
+    a_detailed_run(world)
+    old = a_detailed_run(world, "old", owner="ticket:2")
+    with world.ledger.lock:
+        world.ledger.db.execute("UPDATE runs SET tools = NULL WHERE session_id = (SELECT id FROM sessions WHERE name = 'old')")
+        world.ledger.db.execute("DELETE FROM run_tools WHERE run_id = ?", (old,))
+    u = world.sessions.server_usage("github")
+    assert (u.before.ok, u.before.ko) == (2, 1)
+    assert sum(t.ok for t in u.tools) == 2  # the detailed run's alone
+    assert sum(x.ok for x in u.days) == 4  # the days still count both: they come from run_servers
+
+
+def test_the_detail_starts_at_the_end_of_the_first_detailed_run(world):
+    assert world.sessions.server_usage("github").since == ""
+    first = a_detailed_run(world)
+    a_detailed_run(world, "two", owner="ticket:2")
+    with world.ledger.lock:
+        ended = world.ledger.db.execute("SELECT ended_at FROM runs WHERE id = ?", (first,)).fetchone()[0]
+    assert world.sessions.server_usage("github").since == ended
+
+
+def test_the_days_are_thirty_zeros_included_and_the_window_drops_older_runs(world):
+    a_detailed_run(world)
+    u = world.sessions.server_usage("github")
+    assert len(u.days) == 30 and u.days[-1].ok == 2 and u.days[-1].ko == 1 and sum(x.ok for x in u.days[:-1]) == 0
+    with world.ledger.lock:
+        world.ledger.db.execute("UPDATE runs SET started_at = '2000-01-01T00:00:00Z'")
+    u = world.sessions.server_usage("github")
+    assert len(u.days) == 30 and not any(x.ok or x.ko for x in u.days)
+    assert u.tools == [] and (u.before.ok, u.before.ko) == (0, 0)
+
+
+def test_server_usage_touches_nothing_outside_the_ledger(world):
+    a_detailed_run(world)
+    with touching() as t:
+        world.sessions.server_usage("github")
+    assert t == []
+
+
+def test_a_ledger_of_before_the_detail_migrates_and_keeps_its_servers(tmp_path):
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS, open_ledger
+    from debussy.session import SCHEMA_V26
+
+    path = tmp_path / "old.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V26)], migrate=True)
+    old.db.execute(
+        "INSERT INTO sessions(id, name, started_at, owner_kind, requester_kind, status) VALUES ('s', 'n', '2026-01-01T00:00:00Z', 'ticket', 'director', 'done')"
+    )
+    old.db.execute("INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('r', 's', 1, 'done', '2026-01-01T00:00:00Z', 'director')")
+    old.db.execute("INSERT INTO run_servers VALUES ('r', 'github', 'connected', 3, 1, NULL)")
+    old.db.commit()
+    old.db.close()
+    migrated = open_ledger(path, migrate=True)
+    assert migrated.db.execute("SELECT server, ok, ko FROM run_servers").fetchall()[0][:] == ("github", 3, 1)
+    assert migrated.db.execute("SELECT tools FROM runs").fetchone()[0] is None

@@ -51,6 +51,7 @@ import json
 import os
 import secrets
 import time
+from datetime import date, timedelta
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -104,7 +105,11 @@ from debussy.session.views import (
     RunModelView,
     RunView,
     SentView,
+    ServerCalls,
+    ServerDay,
     ServerSeen,
+    ServerTool,
+    ServerUsage,
     SessionState,
     SessionView,
     SetCeilings,
@@ -527,6 +532,29 @@ class Sessions:
             )
             for r in rows
         ]
+
+    def server_usage(self, server: str, days: int = 30) -> ServerUsage:
+        """What the ended runs of the last `days` days (today included) called of the MCP server `server` (ADR 0098, D11): its calls day
+        by day, the zeros too; its tools, from the runs that kept the detail, with the roles that called them and the start of the last
+        run; where the detail starts (`since`); and what the runs of before it called, with no detail. A read of the ledger alone."""
+        today = date.fromisoformat(self._clock()[:10])
+        first = (today - timedelta(days=days - 1)).isoformat()
+        with self._lock:
+            by_day = {d: (o, k) for d, o, k in self._store.server_days(server, first)}
+            rows = self._store.server_tools(server, first)
+            since = self._store.tools_since()
+            before = self._store.server_before(server, first)
+        stamps = [(today - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
+        series = [ServerDay(day=x, ok=by_day.get(x, (0, 0))[0], ko=by_day.get(x, (0, 0))[1]) for x in stamps]
+        tools: dict[str, ServerTool] = {}
+        for tool, role, ok, ko, last in rows:
+            got = tools.get(tool)
+            tools[tool] = (
+                ServerTool(tool=tool, ok=ok, ko=ko, roles=[role], last=last)
+                if got is None
+                else ServerTool(tool=tool, ok=got.ok + ok, ko=got.ko + ko, roles=[*got.roles, role], last=max(got.last, last))
+            )
+        return ServerUsage(days=series, tools=list(tools.values()), since=since, before=ServerCalls(ok=before[0], ko=before[1]))
 
     def _called(self, ref: Ref) -> dict[str, int]:
         calls: dict[str, int] = {}
@@ -1097,7 +1125,10 @@ class Sessions:
             )
             self._store.save_run(ended)
             given = json.loads(ended.servers) if ended.servers else None
-            self._store.keep_run_servers(r.id, [(x.server, x.status, x.ok, x.ko, x.given) for x in tr.seen_servers(ev.trace, given)])
+            saw = tr.seen_servers(ev.trace, given)
+            self._store.keep_run_servers(
+                r.id, [(x.server, x.status, x.ok, x.ko, x.given) for x in saw], [(x.server, t, o, k) for x in saw for t, o, k in x.tools]
+            )
             base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
             if alone:
                 self._store.save_run_models(r.id, list(ev.summary.models))
