@@ -565,7 +565,7 @@ def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
 
 def test_the_pass_says_how_long_each_step_held_the_ledger(world):
     swept = world.debussy.sweep()
-    steps = ("quota", "sessions", "assignments", "boards", "plan", "cards", "routines", "host", "queue", "jobs")
+    steps = ("quota", "runners", "sessions", "assignments", "boards", "plan", "cards", "routines", "host", "queue", "jobs")
     assert set(swept) == {*steps, "lock"}
     assert set(swept["lock"]) == set(steps) and all(m.taken >= 0 for m in swept["lock"].values())
 
