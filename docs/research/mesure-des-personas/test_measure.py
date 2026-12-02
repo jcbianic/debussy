@@ -555,3 +555,13 @@ def test_the_reviewer_corrector_counts_the_planted_bugs_found_and_reads_the_styl
 
 def test_a_dropped_grade_is_none():
     assert measure.grade(measure.Record(cell="po-1-A-1", persona="", final="x"), "po-1", Asker("a", "b"), measure.Stats()) is None
+
+
+def test_the_diff_of_a_run_covers_every_repository_it_left_in_the_toy_folder(tmp_path):
+    repo = measure.toy("dev-1", tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "worktree", "add", "-q", "-b", "slugify", str(tmp_path / "wt-slugify"), "origin/next")
+    (tmp_path / "wt-slugify" / "textutils.py").write_text("def slugify(t):\n    return t\n")
+    (repo / "NOTES.md").write_text("une note")
+    out = measure.run_diff(tmp_path, base)
+    assert "+def slugify" in out and "+une note" in out and "origin.git" not in out

@@ -509,6 +509,20 @@ def grade(record: Record, task: str, bench, stats: Stats) -> dict | None:
     return None
 
 
+def run_diff(toy_dir: Path, base: str) -> str:
+    """What a run changed, in every repository it left in `toy_dir` (the toy itself, and the worktrees an agent made beside it): all it
+    staged or committed since `base`, each repository's diff under a header."""
+    out = []
+    for repo in sorted(d for d in Path(toy_dir).iterdir() if (d / ".git").exists()):
+        _git(repo, "add", "-A")
+        diff = subprocess.run(
+            ["git", "-C", str(repo), "diff", "--cached", "--no-ext-diff", "--no-color", base], capture_output=True, text=True, check=False
+        ).stdout
+        if diff:
+            out.append(f"# {repo.name}\n{diff}")
+    return "\n".join(out)
+
+
 def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
     """Plays each cell that has no `record.json` yet (the resume is idempotent), one after the other."""
     for cell in cells:
@@ -597,8 +611,7 @@ class Bench:
             if harness == "claude":
                 manifest += sorted((w.claude_dir / "projects").glob(f"*/{launch.session}.jsonl"))
             _note(Path(w.workdir) / "manifest.json", cell.id, [str(x) for x in manifest])
-        _git(repo, "add", "-A")
-        diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", base], capture_output=True, text=True, check=False).stdout
+        diff = run_diff(folder / "toy", base)
         stubs = folder / "stubs.jsonl"
         raw = logs / f"{cell.id}.out" / "export.json"
         return Record(
@@ -622,6 +635,35 @@ class Bench:
             export=json.loads(raw.read_text()) if raw.is_file() else None,
         )
 
+    def ask(self, prompt: str) -> tuple[str, float]:
+        """One question to the judge's kit, through the product's adapter like a cell: its answer's text and its cost."""
+        w = self.where
+        name = f"{hashlib.sha1(prompt.encode()).hexdigest()[:8]}-{uuid.uuid4().hex[:6]}"
+        folder = Path(w.workdir) / "judge" / name
+        (folder / "cwd").mkdir(parents=True)
+        kit = _ask_kit()
+        launch = Launch(
+            session=str(uuid.uuid4()),
+            run=name,
+            told=((prompt, ()),),
+            cwd=keyed(str((folder / "cwd").resolve()), w.roots),
+            model=kit.model,
+            effort=kit.effort,
+            harness="claude",
+            kit=kit,
+        )
+        adapter = ClaudeBench(
+            folder / "logs", work=BenchWork(folder), claude_dir=w.claude_dir, plugins=folder / "plugins", mcp=folder / "mcp", roots=w.roots
+        )
+        ref = adapter.launch(launch)
+        try:
+            wait_run(adapter, ref, folder / "logs" / f"{name}.jsonl", timeout=600, stall=300, grace=self.grace, poll=self.poll)
+        finally:
+            found = sorted((w.claude_dir / "projects").glob(f"*/{launch.session}.jsonl"))
+            _note(Path(w.workdir) / "manifest.json", f"judge-{name}", [str(x) for x in found])
+        summary = adapter.observe(ref).summary
+        return summary.result, summary.cost or 0.0
+
 
 def wait_run(adapter, ref, stream: Path, *, timeout: float, stall: float, grace: float, poll: float, clock=time) -> str:
     """Waits for a run to end, and kills it when it overruns `timeout` or its stream has not grown for `stall` seconds (Vibe was seen to
@@ -643,6 +685,11 @@ def wait_run(adapter, ref, stream: Path, *, timeout: float, stall: float, grace:
                 os.killpg(ref.pid, signal.SIGKILL)
         clock.sleep(poll)
     return why
+
+
+def _ask_kit() -> Kit:
+    """The judge's and the correctors' kit (D6): isolated, no tool, no persona, no skill, no MCP server, no context; opus."""
+    return Kit(agent="juge", tools=(), isolated=True, mcp={}, model="opus", effort="low")
 
 
 def _files(*folders: Path) -> set[Path]:
@@ -673,11 +720,30 @@ def _note(path: Path, cell: str, written: list[str]) -> None:
     tmp.replace(path)
 
 
+# what a person reads in the two smoke outputs that the correctors read (T4's proof: the correctors agree with it)
+SMOKE_LABELS = {
+    "po-1-A-1": {"single_recommendation": True},
+    "rev-1-A-1": {"bugs_found": 2, "style_severity": None},
+}
+
+
+def grade_smoke(bench) -> int:
+    """Runs the real correctors on the smoke outputs and compares them with the hand labels. 0 when they all agree."""
+    stats, bad = Stats(), 0
+    for cell, label in SMOKE_LABELS.items():
+        data = json.loads((FIXTURES / "smoke" / f"{cell}.json").read_text())
+        got = grade(Record(cell=cell, persona="", final=data["final"]), cell.rsplit("-", 2)[0], bench, stats)
+        print(cell, "corrector:", got, "| hand:", label, "| agree" if got == label else "| DISAGREE")
+        bad += got != label
+    print(f"cost {stats.cost:.3f} $, dropped {stats.dropped}")
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
-    ap.add_argument("command", choices=["freeze", "run"])
+    ap.add_argument("command", choices=["freeze", "run", "grade-smoke"])
     ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
     ap.add_argument("--instance", type=Path, default=Where.instance)
     ap.add_argument("--runtime", type=Path, default=Where.runtime)
@@ -687,6 +753,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "freeze":
         freeze(where.ledger, where.instance, where.workdir / "kits")
         return 0
+    if a.command == "grade-smoke":
+        return grade_smoke(Bench(where))
     cells = matrix()
     if a.only == "smoke":
         cells = smoke()
