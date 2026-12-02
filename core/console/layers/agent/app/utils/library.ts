@@ -71,7 +71,7 @@ export const personasOffered = (personas: readonly PersonaView[], source: string
 
 /** What the Library names the reads of its views by: one key each, shared by the layout that reads them and the pages that draw them. */
 export const LIBRARY_KEYS = {
-  catalogue: "skills-catalogue", sources: "skills-sources", agents: "skills-agents", avatars: "library-avatars", personas: "library-personas", templates: "library-templates",
+  catalogue: "skills-catalogue", connectors: "library-connectors", sources: "skills-sources", agents: "skills-agents", avatars: "library-avatars", personas: "library-personas", templates: "library-templates",
 } as const;
 
 /** Whether an avatar, a template, a persona shows under the filter (see `skillMatch`): its source, and the term in its word or name, its collection, its personality. */

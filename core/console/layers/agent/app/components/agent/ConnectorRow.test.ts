@@ -1,0 +1,23 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { ConnectorEntry } from "../../utils/agentConnectors.ts";
+import ConnectorRow from "./ConnectorRow.vue";
+
+const entry = (more: Partial<ConnectorEntry>) =>
+  ({ server: "figma", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorEntry;
+const now = Date.parse("2026-11-26T10:14:00Z");
+
+test("the state is an icon and a word, and a missing variable says absente", async () => {
+  const { find } = await mount(ConnectorRow, { entry: entry({ state: "failed", variables: [{ name: "TOKEN", present: false }, { name: "ORG", present: true }] }), now });
+  assert.match(find("[data-test=connector-state]")!.textContent!, /en échec/);
+  assert.ok(find("[data-test=connector-state] [data-icon]"));
+  const vars = [...document.querySelectorAll("[data-test=connector-variable]")].map((v) => v.textContent!.trim());
+  assert.deepEqual(vars, ["TOKEN absente", "ORG"]);
+});
+
+test("a server mcp.toml does not define has no variable, no command and no act", async () => {
+  const { find, findAll } = await mount(ConnectorRow, { entry: entry({ state: "undefined", defined: false }), now });
+  assert.match(find("[data-test=connector-undefined]")!.textContent!, /absent de mcp\.toml/);
+  assert.equal(findAll("button, [data-test=connector-variables]").length, 0);
+});

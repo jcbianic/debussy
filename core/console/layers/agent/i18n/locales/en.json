@@ -353,6 +353,7 @@
     "libraryPage": {
       "title": "Library",
       "viewSkills": "Skills",
+      "viewConnectors": "Connectors",
       "viewAvatars": "Avatars",
       "viewAgents": "Agents",
       "viewPersonas": "Personas",
@@ -572,6 +573,30 @@
       "none": "No persona: plug a source that offers some."
     },
     "connector": {
+      "catalogue": {
+        "variableAbsent": "{name} missing",
+        "absentTitle": "missing from .env.local",
+        "sourceClaudeAi": "claude.ai",
+        "sourceAccount": "account",
+        "reading": "Reading the connectors…",
+        "none": "No server defined. mcp.toml is edited by hand or by the Instance Steward.",
+        "noMatch": "No connector matches this search.",
+        "unreadable": "mcp.toml defines nothing: {why}",
+        "counts": "{servers} servers · {agents} agents · {fix} to fix",
+        "summary": "Connectors by state",
+        "absentPill": "variable missing | variables missing",
+        "defined": "mcp.toml",
+        "notDefined": "missing from mcp.toml",
+        "seen": "Seen in runs",
+        "seenNote": "account connectors, only those a run called",
+        "colServer": "Server",
+        "colState": "State",
+        "colAgents": "Agents",
+        "colCalls": "Calls · 30 d",
+        "colLast": "Last",
+        "noAgent": "none",
+        "agentsOf": "{n} agent | {n} agents"
+      },
       "account": "account",
       "tally": "Connectors by state",
       "none": "mcp = [] · none of its sessions receives a connector.",

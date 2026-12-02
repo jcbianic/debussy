@@ -5,9 +5,14 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
+import { libraryFits, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type AgentConnectors = Schemas["AgentConnectors"];
 export type ConnectorLine = Schemas["ConnectorLine"];
+export type ConnectorCatalogue = Schemas["ConnectorCatalogue"];
+export type ConnectorEntry = Schemas["ConnectorEntry"];
+export type ConnectorSeen = Schemas["ConnectorSeen"];
+export type ConnectorVariable = Schemas["ConnectorVariable"];
 type SessionView = Schemas["SessionView"];
 
 const STATES: Record<string, { tone: Tone; icon: string; label: MessageKey; many: MessageKey }> = {
@@ -49,3 +54,28 @@ export const mcpLine = (servers: readonly string[]): string => `mcp = [${servers
 /** The session of a line's last run, as the Session layer's link wants it (by its id, shown by what a person reads). */
 export const connectorSession = (l: Pick<ConnectorLine, "session" | "session_name">): SessionView =>
   ({ id: l.session, name: l.session_name, label: l.session_name, archived: false }) as SessionView;
+
+/** A variable a server's definition names, as the line shows it: its name alone (the value never reaches the console), and « absente » when `.env.local` gives it none. */
+export const connectorVariable = (v: ConnectorVariable, { t }: Tongue): { text: string; title: string; absent: boolean } =>
+  v.present ? { text: v.name, title: "", absent: false } : { text: t("agent.connector.catalogue.variableAbsent", { name: v.name }), title: t("agent.connector.catalogue.absentTitle"), absent: true };
+
+/** Where a connector the runs saw comes from, in a word: the domain says `claude.ai` or `account`. */
+export const connectorSource = (source: string, { t }: Tongue): string => (source === "claude.ai" ? t("agent.connector.catalogue.sourceClaudeAi") : t("agent.connector.catalogue.sourceAccount"));
+
+/** What the catalogue's head counts: the servers per state in the tally's order, the agents that use one, and the variables absent. */
+export const connectorSummary = (c: Pick<ConnectorCatalogue, "entries">, tongue: Tongue) => {
+  const tally = connectorTally({ lines: c.entries.map((e) => ({ ...e, status: "" })), leaks: [] }, tongue);
+  const agents = new Set(c.entries.flatMap((e) => e.uses.map((u) => u.agent)));
+  const absent = c.entries.reduce((n, e) => n + e.variables.filter((v) => !v.present).length, 0);
+  return { states: tally, agents: agents.size, absent };
+};
+
+/** Whether a server shows under the term: its name, its variables, the agents that use it. No source: a server of `mcp.toml` is the instance's own. */
+export const connectorMatch = (e: Pick<ConnectorEntry, "server" | "uses" | "variables">, filter: LibraryFilter): boolean =>
+  libraryFits({ ...filter, source: "" }, "", e.server, ...e.variables.map((v) => v.name), ...e.uses.map((u) => u.agent_name));
+
+/** Whether a connector the runs saw shows under the term: its name and its source. */
+export const seenMatch = (s: Pick<ConnectorSeen, "server" | "source">, filter: LibraryFilter): boolean => libraryFits({ ...filter, source: "" }, "", s.server, s.source);
+
+/** What the view holds, for its tab: the servers of the instance that answer the term, as one tally (they come from no source). */
+export const connectorsTally = (c: Pick<ConnectorCatalogue, "entries">, q = ""): Tally => tallyBy(c.entries.filter((e) => connectorMatch(e, { source: "", q })), () => "");
