@@ -604,9 +604,6 @@
       "strict": "Its sessions have only these connectors, defined in mcp.toml; the console does not write it.",
       "vibe": "Mistral Vibe: the mcp key is ignored, the state is not read.",
       "noKey": "No mcp key: receives the account's {seen} connectors. In 30 days it called {called}.",
-      "write": "To write in its file:",
-      "copy": "Copy",
-      "copyLine": "Copy the mcp line",
       "toDefine": "To define in mcp.toml: {names}",
       "unreadable": "mcp.toml defines nothing: {why}",
       "seenInRuns": "Seen in its runs",
@@ -622,7 +619,9 @@
         "server": "Connector",
         "state": "State",
         "run": "Last run",
-        "calls": "Calls"
+        "calls": "Calls",
+        "strict": "In strict",
+        "act": "Action"
       },
       "state": {
         "connected": "connected",
@@ -640,8 +639,6 @@
         "undeclared": "not declared",
         "unread": "not read"
       },
-      "copied": "Line copied",
-      "copyFailed": "Copy failed",
       "page": {
         "agents": "{n} agent | {n} agents",
         "calls": "{calls} · 30 d",
@@ -661,7 +658,38 @@
         "modeUnread": "not read",
         "missing": "No server “{name}”: neither defined, nor named by an agent, nor seen in the runs.",
         "reading": "Reading the server…",
-        "noAgent": "No agent uses this server."
+        "noAgent": "No agent uses this server.",
+        "modeNone": "none"
+      },
+      "act": {
+        "strictKeep": "Keeps · mcp.toml",
+        "strictLose": "loses",
+        "strictDefine": "to define",
+        "attach": "Attach",
+        "attachTitle": "Attach a connector that mcp.toml defines",
+        "attachNone": "No other server is defined in mcp.toml.",
+        "detach": "Detach {name}",
+        "absentVar": "🔑 {names} absent",
+        "mode": "mode of the mcp key",
+        "nextMission": "next mission",
+        "attached": "{server} attached to {agent} · next mission",
+        "detached": "{server} detached from {agent} · next mission",
+        "backToAccount": "{agent} is back on the account's connectors · next mission",
+        "undo": "Undo",
+        "refused": "Refused: {why}",
+        "noneAttach": "Nothing is attached: attach a server to give it to its sessions.",
+        "strictTitle": "{agent} goes strict",
+        "strictFigures": "{account} of the account → {kept} of mcp.toml",
+        "strictLost": "{lost} lost, {used} of which served in 30 d",
+        "strictLoseHead": "Loses · account",
+        "asked": "asked",
+        "filled": "filled in",
+        "calls": "{n} calls",
+        "toDefine": "to define",
+        "neverCalled": "+ {n} never called in 30 d",
+        "strictNext": "Takes effect at the next mission.",
+        "strictCancel": "Cancel",
+        "strictGo": "Go strict · {n} servers"
       }
     },
     "instructions": {
