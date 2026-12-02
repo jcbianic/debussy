@@ -107,14 +107,14 @@ const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792
 
 test("a figure the brick says is out says « hors plage » with its gap and where its bound comes from, and a screen reader hears it", () => {
   const m = lines({ out: true, delta: 192 });
-  assert.deepEqual([m.out, m.outWord, m.bounds], [true, "hors plage, +192", "plage habituelle 40 – 2600"]);
-  assert.equal(m.aria, "Lignes nettes : +2792 ; plage habituelle 40 – 2600, hors plage, +192");
+  assert.deepEqual([m.out, m.outWord, m.bounds], [true, "hors plage, +192", "plage habituelle 40 – 2 600"]);
+  assert.equal(m.aria, "Lignes nettes : +2 792 ; plage habituelle 40 – 2 600, hors plage, +192");
 });
 
 test("the same in English, and a fixed target is called a target", () => {
   const [m] = cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: null, high: 2600, n: 0, need: 8 }, side: "high", source: "target", out: true, delta: 192, state: "out" } }), EN, 8);
-  assert.deepEqual([m!.outWord, m!.bounds], ["out of range, +192", "target ≤ 2600"]);
-  assert.equal(m!.aria, "Net lines : +2792 ; target ≤ 2600, out of range, +192");
+  assert.deepEqual([m!.outWord, m!.bounds], ["out of range, +192", "target ≤ 2 600"]);
+  assert.equal(m!.aria, "Net lines : +2 792 ; target ≤ 2 600, out of range, +192");
 });
 
 test("under the low bound the gap is negative", () => {
@@ -123,8 +123,8 @@ test("under the low bound the gap is negative", () => {
 
 test("a value beyond the bound that the brick does not say is out is in: the console compares nothing, and says so in words (card 263, review 2)", () => {
   const m = lines({ head: 99999, out: false, delta: 0 });
-  assert.deepEqual([m.out, m.outWord, m.state, m.stateWord, m.bounds], [false, "", "in", "dans la plage", "plage habituelle 40 – 2600"]);
-  assert.equal(m.aria, "Lignes nettes : +99999 ; plage habituelle 40 – 2600, dans la plage");
+  assert.deepEqual([m.out, m.outWord, m.state, m.stateWord, m.bounds], [false, "", "in", "dans la plage", "plage habituelle 40 – 2 600"]);
+  assert.equal(m.aria, "Lignes nettes : +99 999 ; plage habituelle 40 – 2 600, dans la plage");
 });
 
 test("a reading in its range is told in words, not by the absence of a signal: it differs from a figure with no range", () => {
@@ -165,4 +165,24 @@ test("a short reading whose count the brick does not give says no count, never 0
 test("a state is the brick's: a value beyond the bounds that the brick does not say out stays in", () => {
   const [lines] = cardMeasureModules(full({ lines: { head: 99999, reads: "value", side: "low", source: "usual", usual: { low: 40, high: 2600, n: 12, need: 8 }, out: false, state: "in" } }), FR, 8);
   assert.equal(lines!.state, "in");
+});
+
+// ---- numbers are read, not computed: no float noise, whole numbers from 10 up
+
+test("a range's bounds, the gap and the figure are tidied: whole from 10 up, at most two decimals under, never a float's noise", () => {
+  const [m] = cardMeasureModules(full({ lines: { head: 350, reads: "value", usual: { low: -29.269199999999998, high: 95.2692, n: 12, need: 8 }, side: "high", source: "usual", out: true, delta: 254.7308, state: "out" } }), FR, 8);
+  assert.equal(m!.bounds, "plage habituelle −29 – 95");
+  assert.equal(m!.outWord, "hors plage, +255");
+  assert.equal(m!.figure, "+350");
+});
+
+test("a coverage range keeps its % and loses its decimals; a thousand is grouped; a small figure keeps two decimals at most", () => {
+  const [, , , cov] = cardMeasureModules(full({ coverage: { head: 72.0004, reads: "value", usual: { low: 79.6044, high: 97.3956, n: 12, need: 8 }, side: "low", source: "usual", out: true, delta: -9.1044, state: "out" } }), FR, 8);
+  assert.equal(cov!.bounds, "plage habituelle 80 – 97 %");
+  assert.equal(cov!.figure, "72 %");
+  assert.equal(cov!.outWord, "hors plage, −9,1");
+  const [l] = cardMeasureModules(full({ lines: { head: 2192.4, reads: "value", usual: { low: 0, high: 7.123456, n: 12, need: 8 }, side: "high", source: "usual", out: true, delta: 0.2, state: "out" } }), FR, 8);
+  assert.equal(l!.figure, "+2 192");
+  assert.equal(l!.bounds, "plage habituelle 0 – 7,12");
+  assert.equal(l!.outWord, "hors plage, +0,2");
 });

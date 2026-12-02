@@ -28,9 +28,19 @@ const QUALITY_TOOLS: Record<string, Record<string, string>> = { complexity: { py
 const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
 const QUALITY_HOT: Record<string, MessageKey> = { touched: tk("card.quality.hot.touched"), top5_share: tk("card.quality.hot.top5Share") };
 
+/** A figure as it is read, not as it is computed: from 10 up a whole number (« 255 », « 2 192 »), under 10 at most two decimals with a comma (« 0,2 »,
+ * « 1,15 »), a float's noise gone (« −29,26919999 » is « −29 »). The unit is the caller's. */
+export function tidy(v: number): string {
+  const n = Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 100) / 100;
+  const [whole = "", dec] = String(Math.abs(n)).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, "\u202f");
+  return `${n < 0 ? "−" : ""}${grouped}${dec ? `,${dec}` : ""}`;
+}
+
 /** A number with its sign, comma for decimals: `+2`, `−1`, `+0,2`; a zero has none. */
 function signed(v: number): string {
-  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${String(Math.abs(v)).replace(".", ",")}`;
+  const t = tidy(v);
+  return v > 0 && t !== "0" ? `+${t}` : t === "−0" ? "0" : t;
 }
 
 /** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
@@ -76,7 +86,8 @@ export type CardMeasureModule = { metric: Metric; icon: string; label: string; f
  * chooses the words, the sign, the count or the percentage. */
 export function cardMeasureModules(m: CardMeasure, tongue: Tongue, need: number): CardMeasureModule[] {
   const { t, label } = tongue;
-  const num = (v: number) => String(v).replace(".", ",");
+  const num = tidy;
+  const head = (v: number) => String(Math.round(v * 100) / 100).replace(".", ",");   // the headline keeps its own precision, a float's noise aside
   /** The bounds a figure was read against, in its own unit: « plage habituelle 40 – 2600 », « cible ≤ 10 ». Said when the brick read the figure against some. */
   const bounds = (r: CardMeasureRow) => {
     const u = r.usual;
@@ -90,9 +101,9 @@ export function cardMeasureModules(m: CardMeasure, tongue: Tongue, need: number)
     const absent = [t("card.quality.absent"), cause].filter(Boolean).join(" · ");
     const figure = r.reads === "absent" ? absent
       : r.reads === "unchanged" ? t("card.quality.unchanged")
-      : r.metric === "coverage" ? `${num(r.head ?? 0)} %`
+      : r.metric === "coverage" ? `${head(r.head ?? 0)} %`
       : GAPS.has(r.metric) ? signed(r.head ?? 0)
-      : num(r.head ?? 0);
+      : head(r.head ?? 0);
     const words = (figures: CardMeasureRow["card"], skipZero = false) => (figures ?? []).filter((f) => !(skipZero && f.value === 0)).map((f) => cardQualityFigure(f, r.metric, tongue)).join(" · ");
     // `out` is the brick's word (Cycle): the console words it and never compares a value with a bound
     const outWord = r.out ? `${t("card.measure.out")}, ${signed(r.delta)}` : "";

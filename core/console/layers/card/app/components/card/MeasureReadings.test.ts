@@ -58,8 +58,8 @@ test("a figure that is out carries the tone, the icon and the words together, an
   const word = lines!.querySelector("[data-test=measure-out]")!;
   assert.equal(word.textContent!.replace(/\s+/g, " ").trim(), "hors plage, +192");
   assert.equal(word.querySelector("[data-icon]")!.getAttribute("data-icon"), "i-lucide-triangle-alert", "an icon, so that the colour never speaks alone");
-  assert.equal(lines!.querySelector("[data-test=measure-bounds]")!.textContent!.trim(), "plage habituelle 40 – 2600");
-  assert.equal(lines!.getAttribute("aria-label"), "Lignes nettes : +2792 ; plage habituelle 40 – 2600, hors plage, +192");
+  assert.equal(lines!.querySelector("[data-test=measure-bounds]")!.textContent!.trim(), "plage habituelle 40 – 2 600");
+  assert.equal(lines!.getAttribute("aria-label"), "Lignes nettes : +2 792 ; plage habituelle 40 – 2 600, hors plage, +192");
   assert.equal(findAll("[data-out]").length, 1, "the seven others carry nothing");
 });
 

@@ -49,3 +49,10 @@ test("the mark says its words in English", async () => {
     assert.equal(find("[data-test=card-out]")!.textContent!.trim(), "2 out of range");
   });
 });
+
+test("a marked card says its badge alone, with no activity before it; an unmarked one keeps its activity", async () => {
+  const { findAll } = await mount(Table, { cards: [card(1), card(2)], activity: { 1: { word: "awaits" }, 2: { word: "awaits" } }, outs: { 1: 3 } });
+  const rows = findAll("[data-test=card-row]");
+  assert.equal(rows[0]!.querySelector(".card-activity"), null);
+  assert.ok(rows[1]!.querySelector(".card-activity"));
+});

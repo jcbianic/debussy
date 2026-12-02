@@ -790,7 +790,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-stays__label { margin: 0; padding: 12px 0 8px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 .board-stays__note { margin: 10px 0 0; color: var(--sk-ink3); font-size: 12px; }
 .board-stays .board-types { flex-flow: row wrap; gap: 10px 28px; margin: 0; }
-.board-stays .board-types li { min-width: 200px; }
+.board-stays .board-types > li { min-width: 200px; }
 .stays { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .stays th { padding: 10px 10px 8px; border-bottom: var(--sk-stroke) solid var(--sk-line2); color: var(--sk-ink2); font: 600 10.5px/1.3 var(--sk-font-label); letter-spacing: .08em; text-transform: uppercase; text-align: right; vertical-align: bottom; }
 .stays td { padding: 11px 10px; border-bottom: var(--sk-stroke) solid var(--sk-line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: baseline; }

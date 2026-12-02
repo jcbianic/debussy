@@ -527,13 +527,13 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 
 /* A card's measure (ADR 0072, card 259): eight modules of one ink, no tone. Light and dark come from the ink tokens alone. */
 .card-measure__head { margin: 0 0 12px; color: var(--sk-ink2); font-size: 12.5px; }
-.card-measure__modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.card-measure__module { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink); }
+.card-measure__modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin: 0; padding: 0; list-style: none; }   /* the prototype's lines: no frame, two columns */
+.card-measure__module { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 11px 0; border-top: 1px solid var(--sk-line); color: var(--sk-ink); }
 .card-measure__name { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .card-measure__figure { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .card-measure__module[data-reads="absent"] .card-measure__figure { color: var(--sk-ink2); font-size: 14px; font-weight: 600; }
 .card-measure__module[data-reads="unchanged"] .card-measure__figure { color: var(--sk-ink2); font-size: 16px; }
-.card-measure__module[data-out] { border-color: var(--sk-warn); }
+.card-measure__module[data-out] .card-measure__figure { color: var(--sk-warn); }
 .card-measure__out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12px; }
 .card-measure__module[data-out] .card-measure__out-word { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); font-weight: 700; }
 .card-measure__module[data-out] .card-measure__bounds { color: var(--sk-ink2); }
@@ -551,7 +551,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .reading-track__mark[data-diamond] { border-radius: 2px; background: var(--sk-warn); transform: translate(-50%, -50%) rotate(45deg); }
 .card-measure__state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .card-measure__state-word { display: inline-flex; align-items: center; gap: 4px; }
-.card-measure__module[data-state="short"] { border-style: dashed; }
+.card-measure__module[data-state="short"] .reading-track { opacity: .8; }
 .card-measure__fold { color: var(--sk-ink2); font-size: 12px; }
 .card-measure__fold summary { cursor: pointer; }
 .card-measure__fold p, .card-measure__fold ul { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
@@ -565,3 +565,11 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .cardtheme__failure { color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); }
 .card-activity__out { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--sk-warn); font-weight: 700; }
 .card-list-out { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); font-weight: 700; }
+
+/* The rail keeps the compact line: one column, the name and the figure on a line, the track and the words under it. */
+.card-figures[data-rail] .card-measure__modules { grid-template-columns: minmax(0, 1fr); }
+.card-figures[data-rail] .card-measure__module { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px; padding: 8px 0; }
+.card-figures[data-rail] .card-measure__module > :not(.card-measure__name, .card-measure__figure) { grid-column: 1 / -1; }
+.card-figures[data-rail] .card-measure__figure { font-size: 15px; }
+.card-figures__more { padding-right: var(--sk-fab-clear); }   /* the floating « + » never sits over the foot of the rail */
+@media (max-width: 700px) { .card-measure__modules { grid-template-columns: minmax(0, 1fr); } }

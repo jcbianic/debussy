@@ -59,3 +59,11 @@ test("a range not learned yet says how much history it has, and draws no band", 
   assert.equal(find("[data-test=type-band]"), null);
   assert.ok(find("[data-test=type-median]"));
 });
+
+test("the marks keep their own size wherever the cells are drawn: no rule sizes every `li` under `.board-types` (it stretched the points to 200 px)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
+  const sizing = css.split("\n").filter((l) => /\.board-types\s+li\b/.test(l) && /(min-)?width|height/.test(l));
+  assert.deepEqual(sizing, []);
+  assert.match(css, /\.type-spread__track li \{[^}]*width: 10px; height: 10px/);
+});

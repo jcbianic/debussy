@@ -25,7 +25,7 @@ const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] 
 </script>
 
 <template>
-  <div class="card-figures" data-test="card-figures">
+  <div class="card-figures" :data-rail="rail ? '' : undefined" data-test="card-figures">
     <p v-if="signal" class="card-figures__signal" :data-attention="signal.attention ? '' : undefined" data-test="figures-signal">
       <UIcon :name="signal.attention ? 'i-lucide-triangle-alert' : 'i-lucide-check'" aria-hidden="true" /><span>{{ signal.text }}</span>
       <small v-if="signal.unranged">{{ signal.unranged }}</small>
