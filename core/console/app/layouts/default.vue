@@ -57,7 +57,7 @@ const { capacity, error: capacityError } = useSessionCapacity();   // the header
 const ceilings = useSessionCeilings();
 const steward = useInstanceSteward();   // the header's steward pill: the subjects (the page Instance's read, shared) and the persona on duty
 const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);   // the cards in line for a closed quota, which the instance says
-const vibeQuota = useAccountQuota({ harness: "vibe", look: true }).quota;   // Mistral Vibe's month, read at Mistral (the header's pill and popover; the Compte page shares the read)
+const vibeQuota = useAccountQuota({ harness: "vibe" }).quota;   // Mistral Vibe's month as last read, with no probe at each page (the header's pill and popover; the Compte page reads it at Mistral and shares it)
 const { quota, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
 provide(QUOTA_RESET, computed(() => quota.value?.closed?.until ?? ""));   // the cards cut by the quota say when their handler resumes
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
