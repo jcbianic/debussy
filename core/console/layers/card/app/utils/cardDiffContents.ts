@@ -78,6 +78,9 @@ function sectionGroups(files: readonly CardChange[], by: CardDiffBy, keep: (c: C
   });
 }
 
+/** A repository's block is drawn when the card did something there (files, a pull request), or when a fault stops its reading (card 306). */
+const touched = (s: CardDiffSource, own: readonly CardChange[]) => own.length > 0 || s.pull > 0 || s.missing === "clone" || s.missing === "base";
+
 export function cardDiffContents(files: readonly CardChange[], sources: readonly CardDiffSource[], view: CardDiffView): CardDiffContents {
   const q = view.filter.trim().toLowerCase();
   const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path), seen: view.seen(c) });
@@ -88,8 +91,9 @@ export function cardDiffContents(files: readonly CardChange[], sources: readonly
     return { source, own, groups: sectionGroups(own, view.by, shown, fold, view.toggled, entry) };
   });
   const everyone = sources.flatMap((source, i) => sectionGroups(sections[i]!.own, view.by, () => true, (k) => k, new Set(), entry).flatMap((g) => g.entries));
+  const kept = sections.filter((x) => touched(x.source, x.own));  // out only: `everyone` reads `sections` by the index of the source
   return {
-    sections: sections.map(({ source, groups }) => ({ source, groups })),
+    sections: (kept.length ? kept : sections.slice(0, 1)).map(({ source, groups }) => ({ source, groups })),
     files: files.length, added: files.reduce((n, c) => n + c.added, 0), removed: files.reduce((n, c) => n + c.removed, 0),
     seen: everyone.filter((e) => e.seen).length,
     order: sections.flatMap((s) => s.groups.filter((g) => !g.folded).flatMap((g) => g.entries)),
