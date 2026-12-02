@@ -66,7 +66,7 @@ export const html: Language = {
         return undefined;
       },
       (text, at) => (s.mode === "tag" ? sticky(/(?<==)[^\s"'<>]+/y, "string")(text, at) : undefined),
-      (text, at) => (s.mode === "tag" ? sticky(/[^\s"'<>\/=]+/y, "attr")(text, at) : undefined),
+      (text, at) => (s.mode === "tag" ? sticky(/[^\s"'<>/=]+/y, "attr")(text, at) : undefined),
     ];
     for (let at = 0; at < line.length; ) {
       if (s.raw) {          // a script's or a style's content, up to its closing tag
