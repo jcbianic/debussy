@@ -714,8 +714,8 @@ class Bench:
     condition, launches by the product's own adapter of the role's harness, waits, and gathers the proofs into a `Record`."""
 
     # the clock is the wall one: a Mac that sleeps stops `monotonic`, and the 20 minutes of a run must pass on the wall
-    def __init__(self, where: Where, *, timeout: float = 1200, stall: float = 600, grace: float = 30, poll: float = 3):
-        self.where, self.timeout, self.stall, self.grace, self.poll = where, timeout, stall, grace, poll
+    def __init__(self, where: Where, *, timeout: float = 1200, grace: float = 30, poll: float = 3):
+        self.where, self.timeout, self.grace, self.poll = where, timeout, grace, poll
 
     def play(self, cell: Cell) -> Record:
         w = self.where
@@ -754,7 +754,13 @@ class Bench:
                     profile = (w.vibe_dir / "agents" / f"{argv[argv.index('--agent') + 1]}.toml").read_text() if "--agent" in argv else ""
                 ref = adapter.launch(launch)
                 why = wait_run(
-                    adapter, ref, logs / f"{cell.id}.jsonl", timeout=self.timeout, stall=self.stall, grace=self.grace, poll=self.poll
+                    adapter,
+                    ref,
+                    logs / f"{cell.id}.jsonl",
+                    timeout=self.timeout,
+                    stall=stall_for(harness),
+                    grace=self.grace,
+                    poll=self.poll,
                 )
                 timed_out = bool(why)
                 events = adapter.observe(ref, steps=10**6)
@@ -815,6 +821,13 @@ class Bench:
             _note(Path(w.workdir) / "manifest.json", f"judge-{name}", [str(x) for x in found])
         summary = adapter.observe(ref).summary
         return summary.result, summary.cost or 0.0
+
+
+def stall_for(harness: str) -> float:
+    """Seconds of a silent stream after which a run is given up on. Vibe answers within seconds when its network holds, and says nothing at all
+    while its model calls fail (DNS and read errors, retried for minutes: its `vibe.log` says it); Claude Code may think or run a command
+    for long."""
+    return 180 if harness == "vibe" else 600
 
 
 def wait_run(adapter, ref, stream: Path, *, timeout: float, stall: float, grace: float, poll: float, clock=time) -> str:

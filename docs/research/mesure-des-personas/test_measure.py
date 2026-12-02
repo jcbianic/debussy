@@ -714,3 +714,7 @@ def test_a_role_without_a_judged_control_gets_no_verdict():
 def test_the_wilson_interval_of_eighteen_judgments():
     lo, hi = measure.wilson(12, 18)
     assert (round(lo, 3), round(hi, 3)) == (0.437, 0.837)
+
+
+def test_vibe_is_given_up_on_sooner_than_claude_when_its_stream_is_silent():
+    assert measure.stall_for("vibe") == 180 < measure.stall_for("claude") == 600
