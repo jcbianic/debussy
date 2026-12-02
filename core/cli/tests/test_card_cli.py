@@ -1937,3 +1937,30 @@ def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):  # 
     shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
     assert shown["tickets"] == 2 and shown["promise"] == {"bricks": 2, "edges": 1, "interfaces": 0}
     assert [r["tickets"] for r in shown["rows"]] == [["T1"], ["T1", "T2"]]
+
+
+def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_path, cli):  # 311:C12
+    from debussy.card import journal as j
+    from debussy.card import measure as ms
+    from debussy.journal import Journal
+    from debussy.kernel.caller import Caller
+
+    world.define(
+        "auto",
+        CONTRACT_BOARD.replace(
+            'contract = "Critères d\'acceptation"',
+            'contract = "Critères d\'acceptation"\n[[types.artifacts]]\nid = "build-plan"\nplan = true',
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    (tmp_path / "cadrage.md").write_text(PROMISE)
+    cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(tmp_path / "cadrage.md"))
+    (tmp_path / "plan.md").write_text('```toml contract\n[[tickets]]\nid = "T1"\ncriteria = ["C1", "C2"]\nbricks = ["card"]\n```\n')
+    cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(tmp_path / "plan.md"))
+    assert "structure:" not in cli("card", "show", "--id", "1").output  # nothing measured: nothing judged
+    zeros = dict.fromkeys(ms.KINDS, 0)
+    structure = ms.Structure(unmeasured={}, bricks={"card": ("a.py",)}, edges=ms.Moved(), names=ms.Moved())
+    m = ms.Measure(commit="abc", dirty=False, base="main", files=(), lines=zeros, added=zeros, removed=zeros, structure=structure)
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(j.measured(1, "2026-12-02T10:00:00Z", Caller("director", "x"), m, "framing"))
+    assert "· structure: 1 verified" in cli("card", "show", "--id", "1").output

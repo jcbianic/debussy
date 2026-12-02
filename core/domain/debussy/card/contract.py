@@ -59,20 +59,24 @@ def _promised_elements(tickets: Sequence[Any]) -> list[str]:
 
 def _read(element: str, s: ms.Structure) -> bool | str:
     """Whether the measure `s` found a promised `element` (True, False), or why it cannot say (the family's or the brick's reason)."""
+    found: bool | None
     if element[0] in "+-" and "→" in element:
         sign, (a, b) = _edge(element)
-        family, bricks, found = s.edges, (a, b), lambda m: _moved(m, sign, (a, b))
+        bricks: tuple[str, ...] = (a, b)
         key = "edges"
+        found = None if s.edges is None else _moved(s.edges, sign, (a, b))
     elif element[0] in "+-":
         sign, (brick, name) = _name(element)
-        family, bricks, found = s.names, (brick,), lambda m: _moved(m, sign, (brick, name))
+        bricks = (brick,)
         key = "names"
+        found = None if s.names is None else _moved(s.names, sign, (brick, name))
     else:
-        family, bricks, found = s.bricks, (element,), lambda m: bool(m.get(element))
+        bricks = (element,)
         key = "bricks"
+        found = None if s.bricks is None else bool(s.bricks.get(element))
     if why := next((s.unmeasured[x] for x in bricks if x in s.unmeasured), None):
         return why
-    return found(family) if family is not None else s.unmeasured.get(key, "tool")
+    return s.unmeasured.get(key, "tool") if found is None else found
 
 
 def _structure_cell(promised: Sequence[str], measure: ms.Measure | None, validating: bool) -> ContractCell:
@@ -83,7 +87,9 @@ def _structure_cell(promised: Sequence[str], measure: ms.Measure | None, validat
         return ContractCell(proof="structure")
     if (s := measure.structure) is None:  # a line written before the structure, or from a report without it, or with no base
         return ContractCell(proof="structure", state="unmeasured")
-    found, missing, why = [], [], ""
+    found: list[str] = []
+    missing: list[str] = []
+    why = ""
     for element in promised:
         got = _read(element, s)
         if isinstance(got, str):

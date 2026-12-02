@@ -244,6 +244,11 @@ def contract_line(d: CardDetail) -> list[str]:
             f" · promise: {p.bricks} {'brick' if p.bricks == 1 else 'bricks'}, {p.edges} {'edge' if p.edges == 1 else 'edges'}, "
             f"{p.interfaces} {'interface' if p.interfaces == 1 else 'interfaces'}"
         )
+    states = [cell.state for r in c.rows for cell in r.cells if cell.proof == "structure"]
+    if any(x != "promised" for x in states):  # nothing measured, nothing judged: no count
+        line += " · structure: " + ", ".join(
+            f"{states.count(x)} {x}" for x in ("verified", "promised", "unproven", "unmeasured") if x in states
+        )
     return [line]
 
 

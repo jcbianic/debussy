@@ -272,7 +272,7 @@ WORDS = ms.Structure(
 
 
 def measured(world, structure, owner=1):
-    zeros = {k: 0 for k in ms.KINDS}
+    zeros = dict.fromkeys(ms.KINDS, 0)
     m = ms.Measure(commit="abc", dirty=False, base="main", files=(), lines=zeros, added=zeros, removed=zeros, structure=structure)
     with world.ledger.lock, world.ledger.transaction():
         Journal(world.ledger).write(j.measured(owner, "2026-12-02T10:00:00Z", HANDLER, m, "framing"))
