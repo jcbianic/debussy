@@ -718,3 +718,51 @@ def test_the_wilson_interval_of_eighteen_judgments():
 
 def test_vibe_is_given_up_on_sooner_than_claude_when_its_stream_is_silent():
     assert measure.stall_for("vibe") == 180 < measure.stall_for("claude") == 600
+
+
+class Whole:
+    """A bench for the whole matrix: deterministic cells (D's text is longer), and an oracle that always answers `1`."""
+
+    def __init__(self):
+        self.played, self.asked = [], 0
+
+    def play(self, cell):
+        self.played.append(cell.id)
+        words = 10 + 5 * cell.rep + (40 if cell.cond == "D" else 0)
+        return measure.Record(cell=cell.id, persona="p", final=" ".join(["mot"] * words), cost=0.1, exit_code=0, models=["modele-test"])
+
+    def ask(self, prompt):
+        self.asked += 1
+        if "Lequel des deux" in prompt:
+            return '{"answer": 1}', 0.01
+        if "recommande-t-elle" in prompt:
+            return '{"single_recommendation": true}', 0.01
+        return '{"decalage": {"found": true, "severity": "bloquant"}, "taille-zero": {"found": true, "severity": "bloquant"}}', 0.01
+
+
+INFO = {
+    "sha": "abc1234",
+    "fingerprint": "f" * 64,
+    "command": "uv run --project core python docs/research/mesure-des-personas/measure.py all",
+}
+FROZEN = {role: f"Tu t'appelles {NAMES[role]}.\n{NAMES[role]} : une phrase." for role in NAMES}
+
+
+def test_all_goes_end_to_end_and_gives_the_same_report_twice_without_playing_or_asking_again(tmp_path):
+    bench = Whole()
+    first = measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
+    played, asked = len(bench.played), bench.asked
+    assert played == 72 and asked == 12 * 18 + 48
+    assert measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1) == first
+    assert (len(bench.played), bench.asked) == (played, asked)
+    assert "# Rapport de la mesure" in first and first.count("**Témoin D, à part**") == 3
+
+
+def test_the_report_is_the_reference_file_on_synthetic_results(tmp_path):
+    text = measure.run_all(tmp_path, Whole(), FROZEN, INFO, workers=1)
+    assert text == (Path(__file__).parent / "fixtures" / "rapport-reference.md").read_text()
+
+
+def test_an_incomplete_matrix_gives_no_report(tmp_path):
+    with pytest.raises(SystemExit, match="arrêt du banc"):
+        measure.run_all(tmp_path, Whole(), FROZEN, INFO, workers=1, budget=1.0)

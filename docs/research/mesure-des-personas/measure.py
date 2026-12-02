@@ -666,13 +666,182 @@ def verdict(rate_ax: float | None, rate_dx: float | None, deviations: dict[str, 
     if rate_dx is None or rate_ax is None:
         return {"verdict": "indéterminé", "why": "le juge n'a rien rendu d'exploitable"}
     if rate_dx <= SILENT:
-        return {"verdict": "canal noyé", "why": f"le témoin D/X ne passe pas ({rate_dx:.0%} ≤ 60 %)"}
+        return {"verdict": "canal noyé", "why": f"le témoin D/X ne passe pas ({_pct(rate_dx)} ≤ 60 %)"}
     if rate_ax <= SILENT and not deviations and rate_dx >= LOUD:
-        return {"verdict": "nul", "why": f"A/X {rate_ax:.0%} ≤ 60 %, aucun marqueur ne s'écarte, témoin D/X {rate_dx:.0%} ≥ 75 %"}
+        return {"verdict": "nul", "why": f"A/X {_pct(rate_ax)} ≤ 60 %, aucun marqueur ne s'écarte, témoin D/X {_pct(rate_dx)} ≥ 75 %"}
     if rate_ax > SILENT or deviations:
-        why = f"A/X {rate_ax:.0%} > 60 %" if rate_ax > SILENT else f"écart sans être contraire : {', '.join(sorted(deviations))}"
+        why = f"A/X {_pct(rate_ax)} > 60 %" if rate_ax > SILENT else f"écart sans être contraire : {', '.join(sorted(deviations))}"
         return {"verdict": "réel", "why": why}
-    return {"verdict": "indéterminé", "why": f"le témoin D/X est entre 60 et 75 % ({rate_dx:.0%})"}
+    return {"verdict": "indéterminé", "why": f"le témoin D/X est entre 60 et 75 % ({_pct(rate_dx)})"}
+
+
+# ------------------------------------------------------------------------------------------------------------ analysis and report
+
+ROLE_LABELS = {
+    "po": "PO (`bzqavy`, Clara Schumann)",
+    "dev": "Développeur (`xm7fc1`, Vivaldi)",
+    "rev": "Reviewer (`f411hp`, Lili Boulanger, Vibe)",
+}
+MARKER_LABELS = {
+    "words": "mots",
+    "tools": "appels d'outils",
+    "questions": "questions",
+    "blockers": "« bloquant »",
+    "bugs_found": "défauts trouvés (0-2)",
+    "test_first": "test d'abord",
+    "style_blocking": "style noté bloquant",
+    "single_recommendation": "recommandation unique",
+}
+
+
+def marker_values(record: Record, grade_of: dict | None, task: str) -> dict:
+    """Every marker of a run: those counted (`markers`), then those the correctors read."""
+    found = markers(record, task)
+    found.pop("verdict", None)
+    if grade_of:
+        if "bugs_found" in grade_of:
+            found["bugs_found"] = grade_of["bugs_found"]
+            found["style_blocking"] = grade_of.get("style_severity") == "bloquant"
+        if "single_recommendation" in grade_of:
+            found["single_recommendation"] = grade_of["single_recommendation"]
+    return found
+
+
+def analyse(records: dict[str, Record], out: dict) -> dict:
+    """What the rule reads, per role: the judge's rate for each comparison (with its Wilson interval, per task, and the share of `1`), the
+    markers of each condition by task and repetition, the markers that deviate (A against C, Q2), and the verdict."""
+    roles = {}
+    for role in ROLES:
+        rates = {}
+        for comp in COMPARISONS:
+            j = out["judgments"][f"{role}:{comp}"]
+            done = [x for x in j["judgments"] if x["correct"] is not None]
+            right = sum(x["correct"] for x in done)
+            by_task = {t: _rate([x for x in done if x["task"] == t]) for t in TASKS}
+            rates[comp] = {
+                "rate": j["rate"],
+                "n": j["n"],
+                "wilson": wilson(right, len(done)),
+                "by_task": by_task,
+                "first_rate": j["first_rate"],
+                "dropped": j["dropped"],
+            }
+        series: dict = {m: {c: {t: [] for t in TASKS} for c in CONDITIONS} for m in ROLE_MARKERS[role]}
+        for t in TASKS:
+            for c in CONDITIONS:
+                for n in REPS:
+                    cell = f"{role}-{t}-{c}-{n}"
+                    values = marker_values(records[cell], out["grades"].get(cell), f"{role}-{t}")
+                    for m in series:
+                        if m in values:
+                            series[m][c][t].append(values[m])
+        deviations = {}
+        for m in series:
+            if all(len(series[m][c][t]) == len(REPS) for c in "AC" for t in TASKS) and (way := deviation(MARKERS[m][0], series[m], "C")):
+                deviations[m] = way
+        roles[role] = {
+            "rates": rates,
+            "series": series,
+            "deviations": deviations,
+            "verdict": verdict(rates["A/C"]["rate"], rates["D/C"]["rate"], deviations),
+        }
+    return roles
+
+
+def _rate(done: list[dict]) -> float | None:
+    return sum(x["correct"] for x in done) / len(done) if done else None
+
+
+def _pct(x: float | None) -> str:
+    return "—" if x is None else f"{x * 100:.0f} %".replace(".", ",")
+
+
+def _range(values: list) -> str:
+    if not values:
+        return "—"
+    if all(isinstance(v, bool) for v in values):
+        return f"{sum(values)}/{len(values)}"
+    nums = [float(v) for v in values]
+    shown = lambda x: f"{x:.0f}" if float(x).is_integer() else f"{x:.1f}".replace(".", ",")  # noqa: E731
+    return f"{shown(min(nums))}-{shown(max(nums))} (moy. {shown(sum(nums) / len(nums))})"
+
+
+def render(roles: dict, meta: dict) -> str:
+    """The report, in Markdown: the verdicts, then per role the table of conditions (the judge's rate against C and against B, the markers
+    with their ranges over the six runs), the control D apart, the cost, the gaps with production, the command to run again."""
+    out = ["# Rapport de la mesure", "", "## Verdicts", "", "| Rôle | Verdict | Pourquoi |", "|---|---|---|"]
+    out += [f"| {ROLE_LABELS[r]} | **{v['verdict']['verdict']}** | {v['verdict']['why']} |" for r, v in roles.items()]
+    for role, data in roles.items():
+        names = ROLE_MARKERS[role]
+        out += ["", f"## {ROLE_LABELS[role]}", "", "La règle lit A/C et D/C (Q2) ; A/B et D/B sont calculées et rapportées.", ""]
+        out += [
+            "| Condition | Juge contre C | Juge contre B | " + " | ".join(MARKER_LABELS[m] for m in names) + " |",
+            "|---|---|---|" + "---|" * len(names),
+        ]
+        for cond in CONDITIONS:
+            cells = []
+            for other in "CB":
+                comp = f"{cond}/{other}"
+                r = data["rates"].get(comp)
+                cells.append("—" if r is None else f"{_pct(r['rate'])} [{_pct(r['wilson'][0])}-{_pct(r['wilson'][1])}]")
+            cols = [_range([v for t in TASKS for v in data["series"][m][cond][t]]) for m in names]
+            out.append(f"| {cond}{' (témoin)' if cond == 'D' else ''} | {' | '.join(cells)} | {' | '.join(cols)} |")
+        out += ["", "Taux du juge par tâche, biais de position (part de réponses « 1 »), réponses écartées :", ""]
+        for comp, r in data["rates"].items():
+            tasks_ = ", ".join(f"tâche {t} : {_pct(r['by_task'][t])}" for t in TASKS)
+            out.append(f"- {comp} : {tasks_} ; position 1 : {_pct(r['first_rate'])} ; écartées : {r['dropped']}")
+        dev = ", ".join(f"{MARKER_LABELS[m]} ({w})" for m, w in sorted(data["deviations"].items())) or "aucun"
+        out += ["", f"Marqueurs qui s'écartent (A contre C) : {dev}.", ""]
+        d = data["rates"]["D/C"]
+        out.append(
+            f"**Témoin D, à part** : D contre C {_pct(d['rate'])} [{_pct(d['wilson'][0])}-{_pct(d['wilson'][1])}], D contre B {_pct(data['rates']['D/B']['rate'])}."
+        )
+    out += ["", "## Coût et exécution", ""]
+    out += [
+        f"- Coût des runs : {meta['cost_runs']:.2f} $ ; du juge et des correcteurs : {meta['cost_judge']:.2f} $ ; total **{meta['cost_runs'] + meta['cost_judge']:.2f} $** (plafond 120 $). Vibe ne rend aucun coût : il n'est pas compté."
+    ]
+    out += [f"- Relances : {meta['retries']}. Arrêt du banc : {meta['stopped'] or 'aucun'}."]
+    out += [f"- Modèles lus dans les flux : {', '.join(meta['models']) or 'aucun'}."]
+    out += [
+        "",
+        "## Relancer",
+        "",
+        f"Commit `{meta['sha']}`, empreinte des fixtures `{meta['fingerprint']}`. Une seule commande, reprenable (une cellule qui a son `record.json` est sautée) :",
+        "",
+        f"    {meta['command']}",
+    ]
+    return "\n".join(out) + "\n"
+
+
+def load_records(workdir: Path) -> dict[str, Record]:
+    """Every finished cell of the work folder, by id."""
+    return {f.parent.name: Record(**json.loads(f.read_text())) for f in sorted((Path(workdir) / "runs").glob("*/record.json"))}
+
+
+def run_all(workdir: Path, bench, frozen: dict[str, str], info: dict, *, workers: int = 2, budget: float = RUN_BUDGET) -> str:
+    """From end to end and resumable: the cells that are not played (`schedule`), the judgments that are not made (kept in `judgments.json`:
+    a second call asks nothing again), then the report, written to `report.md`. `info`: `sha`, `fingerprint`, `command`. Returns the report."""
+    workdir = Path(workdir)
+    state = schedule(matrix(), bench, workdir, workers=workers, budget=budget)
+    records = load_records(workdir)
+    if len(records) < len(matrix()):
+        raise SystemExit(f"{len(records)} cellules sur {len(matrix())} : arrêt du banc ({state['stopped'] or 'incomplet'})")
+    file = workdir / "judgments.json"
+    if not file.is_file():
+        file.write_text(json.dumps(judge_all(records, frozen, bench), ensure_ascii=False, indent=1))
+    out = json.loads(file.read_text())
+    models = sorted({m for r in records.values() for m in r.models})
+    meta = {
+        **info,
+        "cost_runs": sum(r.cost or 0.0 for r in records.values()),
+        "cost_judge": out["cost"],
+        "retries": sum(r.attempts - 1 for r in records.values()),
+        "stopped": state["stopped"],
+        "models": models,
+    }
+    text = render(analyse(records, out), meta)
+    (workdir / "report.md").write_text(text)
+    return text
 
 
 def run_cells(cells: list[Cell], bench, workdir: Path) -> None:
@@ -912,7 +1081,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__)
-    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke"])
+    ap.add_argument("command", choices=["freeze", "run", "judge", "grade-smoke", "all"])
     ap.add_argument("--workdir", type=Path, default=Path.home() / ".local/state/debussy/measure-299")
     ap.add_argument("--instance", type=Path, default=Where.instance)
     ap.add_argument("--runtime", type=Path, default=Where.runtime)
@@ -921,6 +1090,14 @@ def main(argv: list[str] | None = None) -> int:
     where = Where(a.workdir, a.instance, a.runtime)
     if a.command == "freeze":
         freeze(where.ledger, where.instance, where.workdir / "kits")
+        return 0
+    if a.command == "all":
+        frozen = {r: json.loads((where.workdir / "kits" / f"{spec['agent']}.json").read_text())["persona"] for r, spec in ROLES.items()}
+        sha = subprocess.run(
+            ["git", "-C", str(HERE), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False
+        ).stdout.strip()
+        command = "uv run --project core python docs/research/mesure-des-personas/measure.py all"
+        print(run_all(where.workdir, Bench(where), frozen, {"sha": sha, "fingerprint": fingerprint(), "command": command}))
         return 0
     if a.command == "judge":
         records = {p.parent.name: Record(**json.loads(p.read_text())) for p in sorted((where.workdir / "runs").glob("*/record.json"))}
