@@ -1310,7 +1310,9 @@ class TypePoint(View):
     card: int
     value: float
     side: Literal["above", "below", ""] = ""
-    out: bool = False  # the brick's word: the point is out of the range (a target, or the usual range on the side the board watches), either side
+    out: bool = (
+        False  # the brick's word: the point is out of the range (a target, or the usual range on the side the board watches), either side
+    )
 
 
 class TypeFigure(View):
@@ -1792,7 +1794,15 @@ class TimeLead(TimeSplit):
 
     @classmethod
     def lead(cls, x: tl.Split) -> TimeLead:
-        return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system, jobs_s=x.job_run + x.job_queued, total_s=x.total)
+        return cls(
+            work_s=x.work,
+            job_run_s=x.job_run,
+            job_queued_s=x.job_queued,
+            wait_s=x.wait,
+            system_s=x.system,
+            jobs_s=x.job_run + x.job_queued,
+            total_s=x.total,
+        )
 
 
 class TimelineRow(View):

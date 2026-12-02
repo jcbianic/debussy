@@ -272,7 +272,11 @@ def test_a_fixed_target_is_the_range_and_each_point_has_its_side(world):
     row = figures(world)
     assert (row.cost.kind, row.cost.low, row.cost.high, row.cost.n) == ("target", None, 2.0, 0)
     assert [p.side for p in row.cost.points] == ["below", "below", "above"]  # met exactly is met
-    assert [p.out for p in row.cost.points] == [False, False, True]  # the brick says « out » itself: `below` is also a point within the target
+    assert [p.out for p in row.cost.points] == [
+        False,
+        False,
+        True,
+    ]  # the brick says « out » itself: `below` is also a point within the target
     assert (row.lead.kind, row.lead.low, row.lead.high, row.lead.n) == ("target", None, 3600, 0)
     assert [p.side for p in row.lead.points] == ["below", "below", "above"]
 

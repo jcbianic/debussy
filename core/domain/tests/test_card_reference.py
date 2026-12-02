@@ -654,7 +654,9 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
         figures = tiles(board)  # the tile's count, `PlacedCard.out`: one rule for the tile and the list
         assert {c.id: whole.outs.get(c.id, 0) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
         assert whole.out == sum(1 for n in whole.outs.values() if n)
-        assert all(whole.outs.values()) and whole.has_out  # only the cards that are out are named, whatever their activity; the brick says if any is
+        assert (
+            all(whole.outs.values()) and whole.has_out
+        )  # only the cards that are out are named, whatever their activity; the brick says if any is
         for offset in range(0, whole.total):  # one card a page: the count is the same on each
             page = listed(board, limit=1, offset=offset)
             assert page.out == whole.out and len(page.cards) == 1
