@@ -285,6 +285,11 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .sess-ceilings__budget { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
 .sess-ceilings__budget .select { flex: 0 0 auto; width: 9ch; }
 
+/* SessionRunners: the runners in the rail, a row each: name and Director, then the presence pill, then the beat and the copied id, wrapping. */
+.sess-runners { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sess-runners__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.sess-runners__row > span, .sess-runners__row > small { font-size: 12px; color: var(--sk-ink2); }
+
 /* SessionTalk: the Director's conversation with an agent, in a panel wide enough for it, which the chat fills to its height. */
 .talk { display: flex; flex-flow: column; max-width: min(46rem, 100vw); }
 .talk__body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 16px; overflow: hidden; }
