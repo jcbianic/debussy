@@ -845,8 +845,11 @@ def cleanup(workdir: Path, claude_dir: Path, vibe_dir: Path, *, dry_run: bool = 
     if not dry_run:
         for path in found:
             path.unlink()
-            if path.suffix == ".jsonl" and not any(path.parent.iterdir()):
-                path.parent.rmdir()
+        for folder in sorted(projects.glob("*measure-299*"), reverse=True):  # the folders of the measure with no file left in them, whole
+            empty = [d for d in sorted(folder.rglob("*"), reverse=True) if d.is_dir()] + [folder]
+            if not any(f.is_file() for f in folder.rglob("*")):
+                for d in empty:
+                    d.rmdir()
     return found
 
 

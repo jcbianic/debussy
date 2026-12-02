@@ -855,3 +855,14 @@ def test_the_archive_holds_the_kits_the_raw_outputs_with_their_persona_and_the_t
     )
     assert f"transcripts/{mine.parent.name}/s1.jsonl" in names
     assert not [n for n in names if "/toy/" in n or n.endswith("s2.jsonl")]
+
+
+def test_the_cleanup_removes_the_empty_session_folders_the_measure_left_but_not_a_folder_with_a_file(tmp_path):
+    work, claude, vibe, mine, *_ = _instance_with_traces(tmp_path)
+    (mine.parent / "session-uuid" / "tasks").mkdir(parents=True)  # what Claude Code leaves beside a transcript
+    kept = claude / "projects" / "-Users-x--local-state-debussy-measure-299-judge-9-cwd"
+    (kept / "autre").mkdir(parents=True)
+    (kept / "autre" / "note.txt").write_text("un fichier que la mesure n'a pas écrit en .jsonl")
+    measure.cleanup(work, claude, vibe)
+    assert not mine.parent.exists()
+    assert (kept / "autre" / "note.txt").is_file()
