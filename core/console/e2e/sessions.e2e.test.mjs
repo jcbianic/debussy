@@ -1587,12 +1587,13 @@ test("a board's configuration draws its workflow in its section États, with its
   await hydrated();
   assert.equal(await page.locator("[data-test=board-settings-states]").getAttribute("data-open"), null);   // every section is folded
   await page.click("[data-test=board-tile-states]");   // a tile opens its section
-  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").waitFor();   // the drawing and its facts are in the section, not in the rail
-  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-flow-facts]").count(), 0);
+  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").waitFor();   // the drawing is in the section, its facts in the rail (card 277)
+  assert.equal(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").count(), 0);
+  const facts = page.locator("[data-test=page-rail] [data-test=board-rail-workflow] [data-test=board-flow-facts]");
   assert.ok(await page.locator("[data-test=board-settings-states] tr[data-test=board-state-on-hold]").count());   // a row per state
   assert.equal(await page.locator("[data-test=board-settings-states] [data-test=board-state-capacity]").count(), 0);   // the capacity is this machine's: the board's page sets it
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").click();
-  assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /On y vient de partout/);
+  assert.match(await facts.innerText(), /On y vient de partout/);
   await page.goto(`${BASE}/instance/boards/${SELF}?vue=fichier`);
   await hydrated();
   await page.locator("[data-test=board-editor]").waitFor();
@@ -1608,7 +1609,7 @@ test("a board's configuration draws its workflow in its section États, with its
   await page.click("[data-test=board-tile-states]");
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-done]").waitFor();   // the drawing follows the draft, not the active definition
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-done]").click();
-  assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /Il faut un artefact « La PR »/);
+  assert.match(await facts.innerText(), /par le handler\nLa PR\nune pièce déposée/);   // what it takes to enter, by whose hand
   await page.click("[data-test=board-flow-reveal]");   // the fact's link goes to the draft's line: the file's mode, the editor focused
   await page.locator("[data-test=board-editor]").waitFor();
   await page.waitForFunction(() => document.activeElement === document.querySelector("[data-test=board-editor]"));
@@ -1679,9 +1680,15 @@ test("the rail of a board's configuration holds its steward and its conversation
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   const rail = page.locator("[data-test=page-rail]");
-  await rail.locator("[data-test=board-steward], [data-test=board-conversation-new]").first().waitFor();   // its steward and its conversations stay in the rail, which opens its panel
+  const steward = rail.locator("[data-test=board-rail-steward]");   // its steward and its conversations stay in the rail, folded under its name (card 277), and open its panel
+  assert.equal(await steward.getAttribute("data-open"), null);
+  await steward.locator(".fold__head").click();
+  await steward.locator("[data-test=board-steward], [data-test=board-conversation-new]").first().waitFor();
   for (const gone of ["board-definition-link", "board-repository", "board-clone-block", "board-recipes"]) assert.equal(await rail.locator(`[data-test=${gone}]`).count(), 0, gone);
-  await rail.locator("[data-test=board-facts]").waitFor();   // its definition (the date of the active one, how its file stands) stays, with its posts held, folded
+  const definition = rail.locator("[data-test=board-rail-definition]");   // its definition (the date of the active one, how its file stands) stays, folded, with its posts held, folded
+  assert.equal(await definition.getAttribute("data-open"), null);
+  await definition.locator(".fold__head").click();
+  await rail.locator("[data-test=board-facts]").waitFor();
   assert.match(await rail.locator("[data-test=board-facts]").innerText(), /Fichier/);
   assert.equal(await rail.locator("[data-test=board-rail-posts]").getAttribute("data-open"), null);
   await page.click("[data-test=board-tile-repositories]");
