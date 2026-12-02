@@ -151,3 +151,33 @@ def test_no_order_is_written_for_an_absent_runner(ledger, tmp_path):
         runners.order(runner, "ping", "", "ref")
     assert malformed.value.kind == Kind.INVALID
     assert runners.orders_of("ref") == [] and ledger.db.execute("SELECT count(*) FROM orders").fetchone()[0] == 0
+
+
+def test_a_heartbeat_wakes_changes_only_when_a_runner_falls_silent_or_comes_back(ledger, tmp_path):
+    """`Ledger.mark` is what the console's `/changes` watches: a beat every 25 s per runner must not move it, a change of presence must."""
+    clock = {"now": "2026-01-01T00:00:00Z"}
+    runners = Runners(ledger, tmp_path / "runners", clock=lambda: clock["now"])
+    runner = runners.join("jc", "laptop").id
+
+    def beat(at):
+        clock["now"] = at
+        before = ledger.mark()
+        runners.pending(runner, 0)
+        return ledger.mark() != before
+
+    def sweep(at):
+        clock["now"] = at
+        before = ledger.mark()
+        noticed = runners.sweep()
+        return noticed, ledger.mark() != before
+
+    assert sweep("2026-01-01T00:00:10Z") == (0, False)  # joined, never heard: nothing to notice
+    assert beat("2026-01-01T00:00:20Z") is True  # first heard: it comes back
+    assert [beat(f"2026-01-01T00:{m:02d}:00Z") for m in range(1, 6)] == [False] * 5  # a beat is heard, kept, and wakes no one
+    assert {r.id: r.seen_at for r in runners.list()}[runner] == "2026-01-01T00:05:00Z"  # …and Observabilité reads when it was last heard
+    assert sweep("2026-01-01T00:06:00Z") == (0, False)  # heard a minute ago: present
+    assert sweep("2026-01-01T00:06:31Z") == (1, True)  # silent for 90 s: it falls silent, once
+    assert sweep("2026-01-01T00:07:00Z") == (0, False)
+    assert beat("2026-01-01T00:07:30Z") is True  # and comes back, once
+    assert beat("2026-01-01T00:08:00Z") is False
+    assert runners.absent(runner, "2026-01-01T00:08:10Z") == ""

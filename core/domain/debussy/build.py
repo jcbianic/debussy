@@ -123,6 +123,7 @@ class Debussy:
         return {
             # Account's pass comes first: the PACE barrier of Session's pass judges the reading the probe has just made fresh (card 109)
             "quota": step("quota", self.account.sample),
+            "runners": step("runners", self.runners.sweep),
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
             "assignments": step("assignments", self.assignments.report),
             "boards": step("boards", self.boards.sync),

@@ -889,7 +889,9 @@ def test_without_runners_listen_no_door_is_started(tmp_path):
     assert door.env["DEBUSSY_RUNNERS_ADDRESS"] == "127.0.0.1" and door.env["DEBUSSY_RUNNERS_PORT"] == "4152"
     assert door.env["DEBUSSY_RUNTIME"] == str(asked.runtime) and door.argv[-1] == "debussy_gateway.door"
     assert door.cwd == gw.cwd and door.origin == "debussy.toml"
-    assert door.env["DEBUSSY_GATEWAY_PORT"] == "3151"  # what a command run at the door's `/cli` hands on, so its runs reach the gateway again
+    assert (
+        door.env["DEBUSSY_GATEWAY_PORT"] == "3151"
+    )  # what a command run at the door's `/cli` hands on, so its runs reach the gateway again
     assert not any("DEBUSSY_RUNNERS" in k for k in gw.env)  # the gateway on loopback does not hold the door
 
 
@@ -901,7 +903,12 @@ def test_runners_listen_takes_the_refusals_of_listen(tmp_path):
     assert runners_refused(tmp_path, "", logins=0) is None  # no door asked for: nothing to refuse
     for ok in ("127.0.0.1", "::1", PRIVATE, "fd00::5"):
         assert runners_refused(tmp_path, ok, logins=1) is None
-    for bad, said in (("door.example", "not an IP"), ("0.0.0.0", "every interface"), ("::", "every interface"), ("8.8.8.8", "not a private")):
+    for bad, said in (
+        ("door.example", "not an IP"),
+        ("0.0.0.0", "every interface"),
+        ("::", "every interface"),
+        ("8.8.8.8", "not a private"),
+    ):
         why = runners_refused(tmp_path, bad, logins=1)
         assert why and bad in why and said in why and "[runners] listen" in why and "from debussy.toml" in why
     why = runners_refused(tmp_path, PRIVATE, logins=0)

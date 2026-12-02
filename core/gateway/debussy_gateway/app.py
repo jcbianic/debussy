@@ -83,6 +83,18 @@ ROUTERS = (
 )  # one per brick, the instance's and the account's: a function of `() -> Debussy` that returns an APIRouter
 
 
+def lazily(debussy: Debussy | None) -> Callable[[], Debussy]:
+    """The bricks an app serves: `debussy`, else those `build` opens on first use, so that importing an app opens no file."""
+    holder: dict[str, Debussy] = {}
+
+    def bricks() -> Debussy:
+        if "d" not in holder:
+            holder["d"] = debussy or build()
+        return holder["d"]
+
+    return bricks
+
+
 def translate(app: FastAPI) -> None:
     """What every app of the gateway answers to a refusal: a `DomainError` by its kind's status, a request a brick built itself and
     pydantic refused as INVALID (422)."""
@@ -110,12 +122,7 @@ def create_app(
     """The gateway. `directors`: the Directors' key and logins, which it asks of whoever reaches it (`main` reads them in the
     runtime); None, it asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
     edges = extension.Edges(found)
-    holder: dict[str, Debussy] = {}
-
-    def bricks() -> Debussy:  # built on first use, so importing the app opens no file
-        if "d" not in holder:
-            holder["d"] = debussy or build()
-        return holder["d"]
+    bricks = lazily(debussy)
 
     watch = changes.Watch(lambda: bricks().mark())
     version, commit = debussy_build()

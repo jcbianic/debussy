@@ -17,6 +17,8 @@ from debussy.runners.model import HUB, PROTOCOL, absent, beats, digest, may_canc
 from debussy.runners.store import RunnerStore
 from debussy.runners.views import Joined, Order, Report, RunnerView, Taken
 
+HEARD = "heard"  # under the module's folder: a file per runner, the stamp of its last beat
+
 
 class Runners:
     def __init__(self, ledger: Ledger, folder: Path, *, clock: Callable[[], str] = now):
@@ -27,7 +29,7 @@ class Runners:
     def list(self) -> list[RunnerView]:
         """Every runner of the register, the Hub's included, those retired too."""
         with self._lock:
-            return [RunnerView.model_validate(dict(r)) for r in self._store.all()]
+            return [RunnerView.model_validate({**dict(r), "seen_at": self._heard(str(r["id"]), r)}) for r in self._store.all()]
 
     def of(self, director: str) -> str:
         """The id of the runner a Director works at: their live one, else the Hub's."""
@@ -78,7 +80,7 @@ class Runners:
             row = self._store.get(id)
         if row is None:
             raise not_found("RUNNER", f"atelier {id!r} inconnu")
-        return absent(id, str(row["joined_at"]), str(row["seen_at"]), str(row["retired_at"]), at)
+        return absent(id, str(row["joined_at"]), self._heard(id, row), str(row["retired_at"]), at)
 
     def order(self, runner: str, kind: str, body: str, ref: str) -> Order:
         """Write an order for `runner`. REFUSED `ABSENT` for a runner that is absent (the barrier and this write are not under one lock),
@@ -103,13 +105,29 @@ class Runners:
 
     def pending(self, runner: str, after: int) -> builtins.list[Order]:
         """The orders of `runner` after the id `after`, in the order they were given, those cancelled or ended left out. Asking is hearing
-        the runner: `seen_at` is written once per beat at most."""
+        the runner: the stamp of a beat is kept once per beat at most, in a file, so that a beat moves no mark of the ledger; the ledger
+        itself is written when a runner not noticed present is heard (it comes back: the console reads again)."""
         with self._lock, self._ledger.transaction():
             row = self._store.get(runner)
             at = self._clock()
-            if row is not None and not row["retired_at"] and beats(str(row["seen_at"]), at):
-                self._store.seen(runner, at)
+            if row is not None and not row["retired_at"]:
+                if beats(self._heard(runner, row), at):
+                    self._hear(runner, at)
+                if not row["seen_at"]:
+                    self._store.seen(runner, at)
             return [self._view(r) for r in self._store.pending(runner, after)]
+
+    def sweep(self) -> int:
+        """The pass: a runner noticed present and now unheard past the delay is noticed silent (its row's `seen_at` emptied), once, which
+        moves the ledger's mark. Returns how many fell silent."""
+        with self._lock, self._ledger.transaction():
+            at, fell = self._clock(), 0
+            for row in self._store.all():
+                id = str(row["id"])
+                if id != HUB and not row["retired_at"] and row["seen_at"] and self.absent(id, at):
+                    self._store.seen(id, "")
+                    fell += 1
+            return fell
 
     def take(self, runner: str, order: int, former: str = "") -> Taken:
         """The runner takes an order: once. A secret is minted and only its hash kept. A runner back from a restart presents the secret of
@@ -167,6 +185,21 @@ class Runners:
         """The orders written under `ref`, in the order they were given."""
         with self._lock:
             return [self._view(r) for r in self._store.of_ref(ref)]
+
+    def _heard(self, id: str, row: sqlite3.Row) -> str:
+        """When the runner was last heard: the stamp of its last beat, else what its row says."""
+        try:
+            return (self.folder / HEARD / id).read_text().strip()
+        except OSError:
+            return str(row["seen_at"])
+
+    def _hear(self, id: str, at: str) -> None:
+        """Keep the stamp of a beat, whole or not at all (written aside, then put in place)."""
+        (self.folder / HEARD).mkdir(parents=True, exist_ok=True)
+        kept = self.folder / HEARD / id
+        aside = kept.with_name(f"{id}.tmp")
+        aside.write_text(at)
+        aside.replace(kept)
 
     def _order(self, id: int) -> sqlite3.Row:
         row = self._store.order(id)

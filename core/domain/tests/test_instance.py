@@ -545,7 +545,14 @@ def test_the_door_of_the_runners_is_closed_unless_the_file_says_where_it_listens
 
 
 @pytest.mark.parametrize(
-    "table", ["[runners]\nlisten = 3", '[runners]\nlisten = ""', "[runners]\nport = 4152", '[runners]\nlisten = "10.0.0.5"\nport = 0', "[runners]\nlistn = 1"]
+    "table",
+    [
+        "[runners]\nlisten = 3",
+        '[runners]\nlisten = ""',
+        "[runners]\nport = 4152",
+        '[runners]\nlisten = "10.0.0.5"\nport = 0',
+        "[runners]\nlistn = 1",
+    ],
 )
 def test_a_bad_runners_table_is_invalid_and_names_the_key(tmp_path, table):
     with pytest.raises(DomainError) as e:

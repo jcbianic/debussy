@@ -37,17 +37,36 @@ def test_the_door_serves_the_runners_routes_and_cli_and_nothing_else(world, dire
         assert joined.status_code == 200
         auth = {"authorization": f"Bearer {joined.json()['token']}"}
         assert door.get(f"/runners/{joined.json()['id']}/orders", headers=auth).json() == []
-        assert door.post("/cli", json={"argv": ["session", "list"], "cwd": "/", "env": {}}).status_code == 401  # a run token, not a Director's
+        assert (
+            door.post("/cli", json={"argv": ["session", "list"], "cwd": "/", "env": {}}).status_code == 401
+        )  # a run token, not a Director's
         # the Director's routes are not here, whatever badge is shown: the key's, the login's…
         for path in ("/runners", "/sessions", "/cards", "/director/session", "/changes", "/instance"):
             assert door.get(path, headers={"authorization": "Bearer la-cle"}).status_code == 404, path
 
 
 def test_the_door_answers_in_tls_and_its_certificate_is_the_one_pinned_by_fingerprint(world, directors, tmp_path):
-    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"  # made as `debussy start` makes it, which is the CLI's, and this edge names no other
+    cert, key = (
+        tmp_path / "cert.pem",
+        tmp_path / "key.pem",
+    )  # made as `debussy start` makes it, which is the CLI's, and this edge names no other
     subprocess.run(
-        ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-subj", "/CN=door"]
-        + ["-keyout", str(key), "-out", str(cert)],
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:prime256v1",
+            "-nodes",
+            "-subj",
+            "/CN=door",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+        ],
         check=True,
         capture_output=True,
     )
@@ -71,13 +90,15 @@ def test_the_door_answers_in_tls_and_its_certificate_is_the_one_pinned_by_finger
         while not server.started and time.monotonic() < deadline:
             time.sleep(0.05)
         assert server.started
-        with pytest.raises(OSError):  # a client that checks the chain refuses a self-signed certificate: it pins instead
+        with pytest.raises(
+            OSError, match="CERTIFICATE_VERIFY_FAILED"
+        ):  # a client that checks the chain refuses a self-signed certificate: it pins instead
             urllib.request.urlopen(f"https://127.0.0.1:{port}/health", timeout=3)
         with socket.create_connection(("127.0.0.1", port), timeout=3) as raw:
             pinned = ssl.create_default_context()
             pinned.check_hostname, pinned.verify_mode = False, ssl.CERT_NONE
             with pinned.wrap_socket(raw, server_hostname="127.0.0.1") as tls:
-                assert hashlib.sha256(tls.getpeercert(binary_form=True)).hexdigest() == fingerprint
+                assert hashlib.sha256(tls.getpeercert(binary_form=True) or b"").hexdigest() == fingerprint
         unverified = ssl._create_unverified_context()
         with urllib.request.urlopen(f"https://127.0.0.1:{port}/health", timeout=3, context=unverified) as r:
             assert json.load(r) == {"ok": True}

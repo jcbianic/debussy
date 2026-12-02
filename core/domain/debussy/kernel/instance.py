@@ -204,7 +204,9 @@ class Instance(View):
     ports: Ports = Ports()
     listen: str = Field(default=LOOPBACK, exclude=True)  # `[listen] address` as written: `debussy start` judges it (stack.listen_refusal)
     listen_written: bool = Field(default=False, exclude=True)  # whether `[listen]` writes it: where the address came from
-    runners_listen: str = Field(default="", exclude=True)  # `[runners] listen` as written, "" when the door is not asked for (stack.runners_refusal)
+    runners_listen: str = Field(
+        default="", exclude=True
+    )  # `[runners] listen` as written, "" when the door is not asked for (stack.runners_refusal)
     runners_port: int = Field(default=RUNNERS_PORT, exclude=True)  # `[runners] port`
     channel: Channel = Field(default="stable", exclude=True)  # the console reads it in an update check, which it acts on
     ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults

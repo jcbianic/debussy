@@ -4,7 +4,9 @@
 each from the first that gives it: an option of `debussy start`, DEBUSSY_GATEWAY_PORT or DEBUSSY_CONSOLE_PORT, the instance's
 `[ports]` (`debussy.toml`), then 3151 and 3150; `Site` keeps where each came from, for `debussy start` to say. The gateway listens on
 127.0.0.1 always; the console on `listen`, from `--listen`, DEBUSSY_LISTEN_ADDRESS, `[listen] address`, then 127.0.0.1, and it is the
-only service that may listen off loopback (ADR 0107): `listen_refusal`, pure, says when `debussy start` must not start on it.
+only service of the two that may listen off loopback (ADR 0107): `listen_refusal`, pure, says when `debussy start` must not start on it.
+When `[runners] listen` is written, a third service, the door of the runners (`debussy_gateway.door`, ADR 0106 D6), listens in TLS on that
+address (`runners_refusal`: the same refusals) with a certificate `certificate` makes once under the runtime and whose fingerprint it returns.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
@@ -405,7 +407,11 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
                 "runners",
                 (sys.executable, "-m", "debussy_gateway.door"),
                 out[0].cwd,
-                {k: v for k, v in out[0].env.items() if k in ("DEBUSSY_RUNTIME", "DEBUSSY_GATEWAY_PORT", "DEBUSSY_HOME", "DEBUSSY_INSTANCE")}
+                {
+                    k: v
+                    for k, v in out[0].env.items()
+                    if k in ("DEBUSSY_RUNTIME", "DEBUSSY_GATEWAY_PORT", "DEBUSSY_HOME", "DEBUSSY_INSTANCE")
+                }
                 | {"DEBUSSY_RUNNERS_ADDRESS": s.runners_listen, "DEBUSSY_RUNNERS_PORT": str(s.runners_port)},
                 url=f"https://{s.runners_host}:{s.runners_port}/health",
                 origin=s.runners_from,
@@ -441,9 +447,9 @@ def certificate(runtime: Path, *, run: Callable[..., subprocess.CompletedProcess
         if shutil.which("openssl") is None:
             raise StartError("the door of the runners needs `openssl` to make its certificate, and it is not installed")
         tls.mkdir(parents=True, exist_ok=True)
+        argv = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", str(VALID_DAYS)]
         made = run(
-            ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", str(VALID_DAYS)]
-            + ["-subj", "/CN=debussy-hub", "-keyout", str(key), "-out", str(cert)],
+            [*argv, "-subj", "/CN=debussy-hub", "-keyout", str(key), "-out", str(cert)],
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,

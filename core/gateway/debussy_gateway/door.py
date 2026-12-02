@@ -19,22 +19,16 @@ from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 
-from debussy.build import Debussy, build
+from debussy.build import Debussy
 from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy_gateway import changes, cli, runners
-from debussy_gateway.app import translate
+from debussy_gateway.app import lazily, translate
 
 
 def create_door(debussy: Debussy | None = None, *, directors: Directors | None = None, watch_every: float = 1.0) -> FastAPI:
     """The door. `directors`: the logins `join` checks. `watch_every`: how often the ledger's mark is read, which ends a wait for an order."""
-    holder: dict[str, Debussy] = {}
-
-    def bricks() -> Debussy:  # built on first use, so importing the door opens no file
-        if "d" not in holder:
-            holder["d"] = debussy or build()
-        return holder["d"]
-
+    bricks = lazily(debussy)
     watch = changes.Watch(lambda: bricks().mark())
 
     @contextlib.asynccontextmanager
