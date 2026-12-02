@@ -5,6 +5,7 @@ import type { CardContract } from "../../utils/cards";
 
 defineProps<{ contract: CardContract }>();
 const { t } = useI18n();
+const tongue = useTongue();
 const PROOFS = [
   { proof: "test", icon: "i-lucide-flask-conical", label: tk("card.contract.test") },
   { proof: "capture", icon: "i-lucide-camera", label: tk("card.contract.capture") },
@@ -17,7 +18,7 @@ const PROOFS = [
     <thead>
       <tr>
         <th scope="col">{{ t("card.contract.criterion") }}</th>
-        <th v-for="p in PROOFS" :key="p.proof" scope="col" data-test="card-contract-head"><UIcon :name="p.icon" class="icon-s" /> {{ t(p.label) }}</th>
+        <th v-for="p in PROOFS" :key="p.proof" scope="col" data-test="card-contract-head"><UIcon :name="p.icon" class="icon-s" /> {{ tongue.label(p.label) }}</th>
       </tr>
     </thead>
     <tbody>

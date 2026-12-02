@@ -2,10 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach, tick } from "../../../../../test/composable.ts";
+import { gateway, mountComposable, settle, startEach, tick } from "../../../../../test/composable.ts";
 import ContractRegion from "./ContractRegion.vue";
 import { useCard } from "../../composables/useCard.ts";
-import { mountComposable } from "../../../../../test/composable.ts";
 import { ref } from "vue";
 
 startEach(import.meta.url);

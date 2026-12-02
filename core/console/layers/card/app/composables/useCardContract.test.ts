@@ -12,7 +12,7 @@ test("the contract is the one the card's read carries: the same key, one request
   gateway.on("GET /api/cards/7", { card: { id: 7 }, contract: GRID });
   const { result, unmount } = await mountComposable(() => useCardContract(ref("7")));
   await settle();
-  assert.deepEqual({ ...result.contract.value }, GRID);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.contract.value)), GRID);
   assert.equal(gateway.to("GET /api/cards/7").length, 1);
   await unmount();
 });
@@ -25,6 +25,6 @@ test("a card with no contract reads none, and the read follows the card when the
   assert.equal(result.contract.value, null);
   contract = GRID;
   await tick(60_000);
-  assert.deepEqual({ ...result.contract.value }, GRID);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.contract.value)), GRID);
   await unmount();
 });
