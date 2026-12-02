@@ -307,6 +307,35 @@ def test_the_strict_plan_keeps_the_servers_defined_and_loses_the_account_s_that_
     ]
 
 
+def test_the_strict_plan_loses_only_what_the_key_does_not_name():
+    rows = [seen("github", given=None, verdict="connected", ok=4), seen("claude_ai_Gmail", given=None, verdict="connected", ok=5)]
+    c = d.connectors(None, {"github", "linear"}, "", "claude", rows)
+    plan = d.strict_plan(c, {"github": (), "linear": ()}, set(), ["github"])
+    assert plan is not None
+    assert [(k.server, k.kept) for k in plan.keeps] == [("github", True), ("linear", False)]
+    assert [x.server for x in plan.loses] == ["claude_ai_Gmail"]  # what is attached is not lost
+    assert (plan.lost, plan.used) == (1, 1)
+    none = d.strict_plan(c, {"github": ()}, set())
+    assert none is not None and [x.server for x in none.loses] == ["claude_ai_Gmail", "github"]
+
+
 def test_a_strict_agent_or_one_that_reads_nothing_has_no_plan():
     assert d.strict_plan(strict(["github"]), {"github": ()}, set()) is None
     assert d.strict_plan(d.connectors(None, set(), "", "vibe", [], True), {}, set()) is None
+
+
+def test_the_mode_of_a_key_is_the_brick_s_word_in_every_view(world):
+    _, a = team(
+        world,
+        {"free": "", "locked": "mcp = []\n", "named": 'mcp = ["github"]\n', "vibe": 'harness = "vibe"\n'},
+        '[github]\ncommand = "npx"\n',
+    )
+    assert [(x.id, x.mcp_mode) for x in a.agents().agents] == [
+        ("free", "account"),
+        ("locked", "none"),
+        ("named", "strict"),
+        ("vibe", "unread"),
+    ]
+    assert a.agent("locked").connectors.mode == "none" and a.agent("free").connectors.mode == "account"
+    assert a.agent("named").connectors.attachable == [] and a.agent("free").connectors.attachable == ["github"]
+    assert d.mode(None, False) == "account" and d.mode([], False) == "none" and d.mode(["a"], True) == "unread"

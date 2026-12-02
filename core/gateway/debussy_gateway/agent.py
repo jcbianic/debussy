@@ -126,6 +126,7 @@ from debussy.agent import (
     SkillDetail,
     SkillSource,
     SkillUsage,
+    StrictPlan,
     TemplateView,
 )
 from debussy.build import Debussy
@@ -221,6 +222,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}", response_model=AgentDetail)
     def get_agent(id: str) -> AgentDetail:
         return bricks().assignments.agent(id)
+
+    @r.get("/agents/{id}/strict", response_model=StrictPlan | None)
+    def agent_strict_plan(id: str, keep: list[str] = Query([])) -> StrictPlan | None:
+        return bricks().assignments.strict_plan(id, keep)
 
     @r.get("/agents/{id}/assignments", response_model=AgentAssignments)
     def agent_assignments(

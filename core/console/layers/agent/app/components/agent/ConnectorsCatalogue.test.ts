@@ -2,6 +2,7 @@
 // with no act, and the empty and unreadable states. The presenter judges nothing: it counts nothing either.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import Catalogue from "./ConnectorsCatalogue.vue";
 
@@ -20,10 +21,12 @@ test("the head says the brick's counts and the pills its tally in its order, the
   assert.match(find("[data-test=connectors-summary-absent]")!.textContent!, /2/);
 });
 
-test("one row a defined server; the connectors seen are apart", async () => {
-  const { findAll } = await mount(Catalogue, props);
+test("each row has the act slot, for each defined server; the connectors seen are apart and have none", async () => {
+  const { findAll } = await mount(Catalogue, { ...props }, { act: () => h("i", { "data-test": "act" }) });
   assert.equal(findAll("[data-test=connector-row]").length, 2);
+  assert.equal(findAll("[data-test=connector-row] [data-test=act]").length, 2);
   assert.equal(findAll("[data-test=connector-seen]").length, 1);
+  assert.equal(findAll("[data-test=connector-seen] [data-test=act]").length, 0);
 });
 
 test("nothing defined, nothing seen, says so; an unreadable file is a notice", async () => {

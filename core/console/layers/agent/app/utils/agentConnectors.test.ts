@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, keyMode, strictCounts, attachable, connectorMode, connectorTargets, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
+import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, attachable, connectorMode, connectorTargets, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR = tongueOf("fr");
 
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
   ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more }) as ConnectorLine;
-const base = { declared: ["a"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [] } as AgentConnectors;
+const base = { declared: ["a"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [], attachable: [], mode: "strict" } as AgentConnectors;
 
 test("every state has an icon and a word, never a colour alone", () => {
   for (const s of ["failed", "undefined", "unknown", "connected", "undeclared", "unread"]) {
@@ -33,25 +33,14 @@ test("the calls are said in marks and in words; unread says nothing", () => {
   assert.deepEqual(connectorCalls(line("a", "unread"), FR), { text: "—", label: "appels non lus" });
 });
 
-test("the key's mode: strict, none, account, and unread whatever the key", () => {
-  assert.equal(keyMode({ declared: ["a"], unread: false }), "strict");
-  assert.equal(keyMode({ declared: [], unread: false }), "none");
-  assert.equal(keyMode({ declared: null, unread: false }), "account");
-  assert.equal(keyMode({ declared: ["a"], unread: true }), "unread");
-  assert.ok(connectorMode("none", FR).label);
+test("a mode is dressed with an icon and a word, whatever the brick says", () => {
+  for (const m of ["strict", "none", "account", "unread"]) assert.ok(connectorMode(m, FR).label && connectorMode(m, FR).icon, m);
 });
 
-test("strictCounts: what is lost is the account's called ones not kept, and the never called; those that served are counted apart", () => {
-  const plan = { account: 23, never_called: 18, loses: [{ server: "notion", ok: 14, ko: 0, to_define: true }, { server: "github", ok: 32, ko: 0, to_define: false }, { server: "gmail", ok: 0, ko: 0, to_define: true }] };
-  const c = strictCounts(plan, ["github"]);
-  assert.deepEqual([c.kept, c.lost, c.used, c.lose.map((l) => l.server)], [1, 20, 1, ["notion", "gmail"]]);
-  assert.deepEqual([strictCounts(plan, []).lost, strictCounts(plan, []).used], [21, 2]);
-});
-
-test("attachable: the servers mcp.toml defines that the key does not name", () => {
+test("attachable: the catalogue's defined servers that the brick says the key does not name", () => {
   const c = { entries: [entry("a", "connected"), entry("b", "connected"), entry("c", "undefined")] };
-  assert.deepEqual(attachable(c, ["a"]).map((e) => e.server), ["b"]);
-  assert.deepEqual(attachable(c, null).map((e) => e.server), ["a", "b"]);
+  assert.deepEqual(attachable(c, ["b", "c"]).map((e) => e.server), ["b"]);
+  assert.deepEqual(attachable(c, []).map((e) => e.server), []);
 });
 
 const entry = (server: string, state: string, more: Partial<ConnectorEntry> = {}) =>
@@ -88,8 +77,8 @@ test("the tab counts the servers of the instance, under the term", () => {
 });
 
 test("the targets of a server: the agents the files declare, ticked where their key names it, an unread one flagged", () => {
-  const a = (id: string, mcp: string[] | null, declared = ["instance"]) => ({ id, shown: id.toUpperCase(), declared_by: declared, mcp });
-  const entry = { server: "github", uses: [{ agent: "v", mode: "unread" }] } as never;
-  const targets = connectorTargets({ agents: [a("r", ["github"]), a("s", []), a("c", null), a("x", ["github"], []), a("v", null)] }, entry);
+  const a = (id: string, mcp: string[] | null, declared = ["instance"], mode = mcp == null ? "account" : mcp.length ? "strict" : "none") => ({ id, shown: id.toUpperCase(), declared_by: declared, mcp, mcp_mode: mode });
+  const entry = { server: "github" };
+  const targets = connectorTargets({ agents: [a("r", ["github"]), a("s", []), a("c", null), a("x", ["github"], []), a("v", null, ["instance"], "unread")] }, entry);
   assert.deepEqual(targets.map((t) => [t.id, t.named, t.mode, t.unread]), [["r", true, "strict", false], ["s", false, "none", false], ["c", false, "account", false], ["v", false, "unread", true]]);
 });
