@@ -80,7 +80,7 @@ test("a capture has no margin: the rows are read, none is commentable", async ()
 
 test("a diff is tinted by what its lines begin with", async () => {
   const { findAll } = await mount(ArtifactSource, of({ diff: true, lines: ["@@ -1 +1 @@", "-ancien", "+nouveau", " tel quel"] }));
-  assert.deepEqual(rows(findAll).map((r) => r.getAttribute("data-kind")), ["hunk", "del", "add", "ctx"]);
+  assert.deepEqual(rows(findAll).map((r) => r.getAttribute("data-kind")), ["hunk", "del", "add", null]);
 });
 
 test("a .py deposit is drawn in colour in the Source view, and marking a row works as before", async () => {

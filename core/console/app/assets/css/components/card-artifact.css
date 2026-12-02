@@ -140,7 +140,7 @@
 .source__table--md .source__row { display: block; }
 .source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
 .source__cell { min-width: 0; }
-.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); white-space: pre; }
+.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; }   /* after the shorthand, which resets them: the code inherits it */
 .source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; }
 .source__table--md .source__cell { padding: 0 12px; font-size: 14.5px; line-height: 1.65; }   /* a block's own margins are its cell's padding: the number stays on its first line */
 .source__table--md .source__cell:has(> .md > :is(p, pre, blockquote, .md__table, hr, [data-end])) { padding-bottom: 10px; }
