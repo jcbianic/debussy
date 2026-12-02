@@ -1944,7 +1944,7 @@ class Cards:
         opened = {c.id for c in live}
         cards, heads = [], []
         for c, owner in zip(every, owners, strict=True):
-            [w] = bs.wanted(c.id, [(repository, default, path)], j.declared(declared[owner]))
+            [w] = bs.wanted(c.id, [(repository, default, path, titles.get(repository, ""))], j.declared(declared[owner]))
             urls = [a.deposit.url for _, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
             pull = bs.pulls_of(urls, titles).get(repository, "")
             cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull))
