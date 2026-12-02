@@ -17,6 +17,7 @@ const ofCost = computed(() => targets.value.filter((r) => r.key.startsWith("cost
 const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
 const ofTime = computed(() => targets.value.filter((r) => !r.key.startsWith("cost:")));
 const modules = computed(() => (props.detail.measure ? cardMeasureModules(props.detail.measure, tongue.value, props.detail.signal.need) : []).map((m: CardMeasureModule) => ({ ...m, key: m.metric })));
+const counts = computed(() => (props.timeline ? cardTimeCounts(props.timeline, tongue.value) : []));
 const delay = computed(() => cardTimeSplit(props.timeline?.lead ?? null, tongue.value));
 const railed = computed(() => cardFigureRail({ cost: ofCost.value, time: ofTime.value, measure: modules.value }));
 const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] : section === "cost" ? ofCost.value : ofTime.value);
@@ -45,6 +46,7 @@ const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] 
       </template>
       <p v-else class="rail-note" data-test="rail-metrics-wait">{{ t("card.metrics.reading") }}</p>
       <ul v-if="shown('time').length" class="card-measure__modules"><CardReading v-for="r in shown('time')" :key="r.key" :reading="r" /></ul>
+      <BaseFacts v-if="timeline" :facts="counts" data-test="rail-metrics" />
     </section>
     <section class="card-figures__section" data-section="measure" data-test="figures-section">
       <h3>{{ t("card.figures.measure") }}</h3>
@@ -55,7 +57,7 @@ const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] 
       <CardMeasureReadings v-else :measure="detail.measure" :need="detail.signal.need" />
     </section>
     <p v-if="rail" class="card-figures__more" data-test="figures-others">
-      <span v-if="railed.others">{{ t("card.figures.others", { n: railed.others }) }}</span>
+      <span v-if="detail.signal.others" data-test="figures-others-count">{{ t("card.figures.others", { n: detail.signal.others }, detail.signal.others) }}</span>
       <button type="button" class="rail-list__open" data-test="figures-open" @click="emit('open')">{{ t("card.measure.open") }}</button>
     </p>
   </div>

@@ -554,8 +554,12 @@ def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo)
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
     assert sig(board, current) == (1, 1, 0, 0, USUAL_MIN)  # one tracked figure read, and it is out
+    s = board.cards.get(current).signal
+    assert (s.outside, s.others) == (True, 0)  # the brick says the card is out and how many others are not: the console counts nothing
     take_fast(board, repo, current, "a", "b")  # a newer line: the signal follows the last measure
     assert sig(board, current) == (0, 1, 0, 0, USUAL_MIN)
+    s = board.cards.get(current).signal
+    assert (s.outside, s.others) == (False, 1)
 
 
 def test_a_figure_with_no_range_yet_is_counted_unranged_with_the_fewest_values_behind_it(board, repo):
@@ -650,6 +654,7 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
         figures = tiles(board)  # the tile's count, `PlacedCard.out`: one rule for the tile and the list
         assert {c.id: whole.outs.get(c.id, 0) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
         assert whole.out == sum(1 for n in whole.outs.values() if n)
+        assert all(whole.outs.values()) and whole.has_out  # only the cards that are out are named, whatever their activity; the brick says if any is
         for offset in range(0, whole.total):  # one card a page: the count is the same on each
             page = listed(board, limit=1, offset=offset)
             assert page.out == whole.out and len(page.cards) == 1

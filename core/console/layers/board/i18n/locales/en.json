@@ -293,6 +293,7 @@
       "pointTitle": "Card {card} · {value}",
       "pointReading": "card {card}, {value}",
       "pointAbove": "card {card}, {value}, above",
+      "pointBelow": "card {card}, {value}, below",
       "sentence": "{measure}, {type}: median {median}, {range}, {n} card | {measure}, {type}: median {median}, {range}, {n} cards",
       "typeNone": "No card finished",
       "pointsList": "Finished cards, oldest to latest"

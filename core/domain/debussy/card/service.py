@@ -2112,7 +2112,9 @@ class Cards:
                         )
                     )
             outs, measured = self._outs(whole)
-            shown.outs, shown.out = {c.id: outs[c.id] for c in found if c.id in outs}, sum(1 for n in outs.values() if n)
+            shown.outs = {c.id: outs[c.id] for c in found if outs.get(c.id)}  # only those out: the page names them whatever their activity
+            shown.out = sum(1 for n in outs.values() if n)
+            shown.has_out = shown.out > 0
             shown.activity = self._activities(found, measured)
         return shown
 
@@ -4130,13 +4132,15 @@ def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: st
         sides = []
         for p in points:
             seen = Reading(p.value, r.low, r.high, r.n, u.side, "usual")
-            sides.append(TypePoint(card=p.card, value=p.value, side=("above" if seen.delta > 0 else "below") if seen.out else ""))
+            sides.append(
+                TypePoint(card=p.card, value=p.value, side=("above" if seen.delta > 0 else "below") if seen.out else "", out=seen.out)
+            )
         return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", points=sides)
     sides = []
     for p in points:
         read = {"cost": p.value} if measure == "cost" else {"lead_s": p.value}
         (gap,) = targets.gaps(type, "", **{"cost": None, "lead_s": None, "stay_s": None, **read})
-        sides.append(TypePoint(card=p.card, value=p.value, side="above" if gap.over else "below"))
+        sides.append(TypePoint(card=p.card, value=p.value, side="above" if gap.over else "below", out=gap.over))
     return TypeFigure(median=median, high=target, n=0, kind="target", points=sides)
 
 

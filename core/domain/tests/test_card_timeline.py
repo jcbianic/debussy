@@ -407,6 +407,8 @@ def test_the_lead_of_a_card_under_way_is_its_whole_time_at_that_instant(world):
     t = world.cards.timeline(c)
     assert t.lead is not None and t.lead.total_s == t.total_s == 1500
     assert (t.lead.work_s, t.lead.wait_s, t.lead.system_s) == (t.split.work_s, t.split.wait_s, t.split.system_s)
+    assert t.lead.jobs_s == t.split.job_run_s + t.split.job_queued_s  # the jobs' part is the brick's: no screen adds it up
+    assert t.lead.total_s == t.lead.work_s + t.lead.jobs_s + t.lead.wait_s + t.lead.system_s
 
 
 def test_a_card_that_failed_has_no_lead(world):

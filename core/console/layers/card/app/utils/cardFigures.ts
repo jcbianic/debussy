@@ -29,16 +29,14 @@ export function cardFigureSignal(s: CardDetail["signal"], { t }: Tongue): { text
   if (!s.of) return null;
   return {
     text: t("card.figures.signal", { n: s.out, of: s.of }),
-    attention: s.out > 0,
+    attention: s.outside,
     unranged: s.unranged ? t("card.figures.unranged", { unranged: s.unranged, n: s.n, need: s.need }) : "",
   };
 }
 
-/** What the rail keeps of the figures (card 263, T5b): of every reading only the ones the brick says are out, and `others` the number of readings left
- * undrawn, in their range or without one: a list's length, not a rule. A section with nothing out says its summary value instead. */
-export function cardFigureRail(readings: { cost: readonly FigureReading[]; time: readonly FigureReading[]; measure: readonly FigureReading[] }): { cost: FigureReading[]; time: FigureReading[]; measure: FigureReading[]; others: number } {
+/** What the rail keeps of the figures (card 263, T5b): of every reading only the ones the brick says are out. The number of the others, in their
+ * range or without one, is the brick's too (`CardDetail.signal.others`): nothing is counted here. A section with nothing out says its summary value instead. */
+export function cardFigureRail(readings: { cost: readonly FigureReading[]; time: readonly FigureReading[]; measure: readonly FigureReading[] }): { cost: FigureReading[]; time: FigureReading[]; measure: FigureReading[] } {
   const keep = (rs: readonly FigureReading[]) => rs.filter((r) => r.out);
-  const kept = { cost: keep(readings.cost), time: keep(readings.time), measure: keep(readings.measure) };
-  const all = readings.cost.length + readings.time.length + readings.measure.length;
-  return { ...kept, others: all - kept.cost.length - kept.time.length - kept.measure.length };
+  return { cost: keep(readings.cost), time: keep(readings.time), measure: keep(readings.measure) };
 }

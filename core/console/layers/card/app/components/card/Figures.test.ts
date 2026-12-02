@@ -11,10 +11,10 @@ const measure = (over: Record<string, object> = {}): CardMeasure => ({
   rows: METRICS.map((metric) => ({ metric, card: null, repo: null, files: [], head: null, reads: "absent", why: "", usual: null, out: false, delta: 0, side: null, source: "", ...over[metric] })),
 } as CardMeasure);
 const cost = { card: 1, total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 10 }], models: [], families: [], phases: [] } as unknown as CardCost;
-const lead = { work_s: 3600, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 0, total_s: 3600 };
+const lead = { work_s: 3600, job_run_s: 0, job_queued_s: 0, jobs_s: 0, wait_s: 0, system_s: 0, total_s: 3600 };
 const timeline = { lead, runs: 2, sessions: 1, interventions: 0 } as never;
 const gap = (g: object) => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, ...g });
-const detail = (d: Partial<CardDetail> = {}) => ({ measure: measure(), targets: [], signal: { out: 0, of: 0, unranged: 0, n: 0, need: 8 }, ...d }) as unknown as CardDetail;
+const detail = (d: Partial<CardDetail> = {}) => ({ measure: measure(), targets: [], signal: { out: 0, of: 0, others: 0, outside: false, unranged: 0, n: 0, need: 8 }, ...d }) as unknown as CardDetail;
 
 test("three sections in their order, Coût, Temps and Mesure, each under its title", async () => {
   const { findAll } = await mount(Figures, { detail: detail(), cost, timeline });
@@ -48,14 +48,14 @@ test("a card never measured keeps its message, and a timeline not yet read says 
 });
 
 test("the signal heads the figures with the brick's count, and the attention tone only when one is out", async () => {
-  const { find, set } = await mount(Figures, { detail: detail({ signal: { out: 5, of: 11, unranged: 2, n: 5, need: 8 } } as never), cost, timeline });
+  const { find, set } = await mount(Figures, { detail: detail({ signal: { out: 5, of: 11, others: 6, outside: true, unranged: 2, n: 5, need: 8 } } as never), cost, timeline });
   const head = find("[data-test=figures-signal]")!;
   assert.match(head.textContent!, /^\s*5 hors plage, sur 11 chiffres de la carte/);
   assert.match(head.textContent!, /2 sans plage, histoire insuffisante \(5\/8\)/);
   assert.equal(head.getAttribute("data-attention"), "");
   assert.equal(head.querySelector("[data-icon]")!.getAttribute("data-icon"), "i-lucide-triangle-alert");
   assert.equal(find("[data-test=card-figures]")!.firstElementChild, head, "it comes before the first section");
-  await set({ detail: detail({ signal: { out: 0, of: 11, unranged: 0, n: 0, need: 8 } } as never) });
+  await set({ detail: detail({ signal: { out: 0, of: 11, others: 11, outside: false, unranged: 0, n: 0, need: 8 } } as never) });
   assert.equal(find("[data-test=figures-signal]")!.hasAttribute("data-attention"), false);
   await set({ detail: detail() });
   assert.equal(find("[data-test=figures-signal]"), null);
@@ -65,9 +65,9 @@ test("the signal heads the figures with the brick's count, and the attention ton
 const out = (metric: string) => ({ [metric]: { reads: "value", head: 40, out: true, delta: 12, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } } });
 const inRange = { reads: "value", head: 3, out: false, delta: 0, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } };
 const ranged = Object.fromEntries(METRICS.map((m) => [m, inRange]));
-const calm = () => detail({ measure: measure(ranged), signal: { out: 0, of: 8, unranged: 0, n: 0, need: 8 }, targets: [gap({}), gap({ measure: "lead", value: 600, target: 900, delta: -300 })] } as never);
+const calm = () => detail({ measure: measure(ranged), signal: { out: 0, of: 8, others: 8, outside: false, unranged: 0, n: 0, need: 8 }, targets: [gap({}), gap({ measure: "lead", value: 600, target: 900, delta: -300 })] } as never);
 const angry = () => detail({
-  measure: measure({ ...ranged, ...out("lines"), ...out("debts") }), signal: { out: 3, of: 10, unranged: 0, n: 0, need: 8 },
+  measure: measure({ ...ranged, ...out("lines"), ...out("debts") }), signal: { out: 3, of: 10, others: 7, outside: true, unranged: 0, n: 0, need: 8 },
   targets: [gap({}), gap({ measure: "lead", value: 7200, target: 3600, over: true, delta: 3600 })],
 } as never);
 

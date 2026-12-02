@@ -23,7 +23,7 @@ const go = (query: Record<string, string | number>) => router.replace({ query: {
 <template>
   <AppPage>
     <template #title>{{ title }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("card.state.meta", { n: total }) }}</span><CardListOut :out="data?.out ?? 0" /></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("card.state.meta", { n: total }) }}</span><CardListOut v-if="data?.has_out" :out="data.out" /></BaseMeta></template>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.state.noGateway") }}</BaseNotice>
     <template v-else-if="data">
       <BaseEmpty v-if="!cards.length">{{ t("card.state.none") }}</BaseEmpty>

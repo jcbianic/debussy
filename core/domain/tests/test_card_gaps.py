@@ -272,6 +272,7 @@ def test_a_fixed_target_is_the_range_and_each_point_has_its_side(world):
     row = figures(world)
     assert (row.cost.kind, row.cost.low, row.cost.high, row.cost.n) == ("target", None, 2.0, 0)
     assert [p.side for p in row.cost.points] == ["below", "below", "above"]  # met exactly is met
+    assert [p.out for p in row.cost.points] == [False, False, True]  # the brick says « out » itself: `below` is also a point within the target
     assert (row.lead.kind, row.lead.low, row.lead.high, row.lead.n) == ("target", None, 3600, 0)
     assert [p.side for p in row.lead.points] == ["below", "below", "above"]
 
@@ -395,12 +396,14 @@ def test_a_point_has_a_side_only_beyond_a_bound_on_the_side_the_board_watches(wo
     assert [p.side for p in figures(world).cost.points] == [""] * 9  # the board watches the cost's high side: a low one is nothing
     world.define("gaps", BOARD + '\n[targets.usual]\ncost = { side = "both" }\n')
     assert figures(world).cost.points[-1].side == "below"
+    assert [p.out for p in figures(world).cost.points] == [False] * 8 + [True]  # a point under the usual range is out, and says so
 
 
 def test_a_point_far_above_the_range_is_above_and_the_ones_inside_have_no_side(world):
     world.define("gaps", BOARD + USUAL_COST)
     finish_all(world, COSTS)
     assert [p.side for p in figures(world).cost.points] == [""] * 8 + ["above"]
+    assert [p.out for p in figures(world).cost.points] == [False] * 8 + [True]
 
 
 def test_a_cost_or_a_lead_the_board_does_not_track_stays_without_a_range(world):

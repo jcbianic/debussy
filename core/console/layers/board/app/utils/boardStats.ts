@@ -23,7 +23,7 @@ export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
 
 /** A board's types as its stats draw them (ADR 0078): per type, a cell for the cost and one for the lead. The brick says everything (the median, the range
  * and its kind, each point's side, the cards): nothing is compared or computed here but a position in % (`rangeScale`), and words. A point is flagged (a
- * diamond) when the brick gives it the side `above`, whatever its value; the median shown is the brick's. The latest card of the type, its last point, is
+ * diamond) when the brick says it is `out`, on either side of the range; the median shown is the brick's. The latest card of the type, its last point, is
  * the current one. A cell with no card has `empty`: the page says so, it draws no chart. `range` is « plage habituelle a – b », « cible ≤ x », « histoire
  * insuffisante (n/8) » or « non suivie » (a figure the board does not follow: its median and its points, no band). */
 export function boardTypeCells(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
@@ -44,11 +44,11 @@ export function boardTypeCells(types: readonly BoardStats["by_type"][number][], 
     const points = f.points.map((p, i) => {
       const value = say(p.value);
       const where = scale.place(p.value);
-      const flag = p.side === "above";
+      const flag = p.out;
       return {
         card: p.card, pct: where.pct, pinned: where.pinned, flag, recent: i === last,
         title: t("board.stats.pointTitle", { card: p.card, value }),
-        reading: flag ? t("board.stats.pointAbove", { card: p.card, value }) : t("board.stats.pointReading", { card: p.card, value }),
+        reading: !flag ? t("board.stats.pointReading", { card: p.card, value }) : p.side === "below" ? t("board.stats.pointBelow", { card: p.card, value }) : t("board.stats.pointAbove", { card: p.card, value }),
       };
     });
     const median = f.median === null ? null : say(f.median);

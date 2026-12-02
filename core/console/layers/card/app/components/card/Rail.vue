@@ -40,7 +40,7 @@ watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
 const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
 const summaryFlag = computed(() => (cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));   // a decision awaits
 const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
-watch(() => props.detail.signal.out > 0, (out) => { if (out) metricsOpen.value = true; }, { immediate: true });   // a figure out of range opens the fold; folded again by hand, it stays so until another comes
+watch(() => props.detail.signal.outside, (out) => { if (out) metricsOpen.value = true; }, { immediate: true });   // a figure out of range opens the fold; folded again by hand, it stays so until another comes
 const facts = computed(() => [
   ...(card.value.board ? [{ label: t("card.rail.factType"), value: props.detail.type?.label || card.value.type || t("card.rail.noType") }] : []),
   ...(card.value.board ? [{ label: t("card.rail.factIssue"), value: cardOutcomeText(props.detail.outcome, tongue.value) }] : []),

@@ -293,6 +293,7 @@
       "pointTitle": "Carte {card} · {value}",
       "pointReading": "carte {card}, {value}",
       "pointAbove": "carte {card}, {value}, au-dessus",
+      "pointBelow": "carte {card}, {value}, au-dessous",
       "sentence": "{measure}, {type} : médiane {median}, {range}, {n} carte | {measure}, {type} : médiane {median}, {range}, {n} cartes",
       "typeNone": "Aucune carte terminée",
       "pointsList": "Cartes terminées, de la plus ancienne à la plus récente"

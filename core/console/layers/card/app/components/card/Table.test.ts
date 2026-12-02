@@ -28,7 +28,7 @@ test("the table lists the cards given, with no activity to say when none was rea
 });
 
 test("a card the brick marks says « N hors plage » with its icon, and only that card: an unmarked or unread one carries nothing", async () => {
-  const { findAll } = await mount(Table, { cards: [card(1), card(2), card(3)], activity: { 1: { word: "awaits" }, 2: { word: "awaits" } }, outs: { 1: 3, 2: 0 } });
+  const { findAll } = await mount(Table, { cards: [card(1), card(2), card(3)], activity: { 1: { word: "awaits" }, 2: { word: "awaits" } }, outs: { 1: 3 } });
   const rows = findAll("[data-test=card-row]");
   const out = rows[0]!.querySelector("[data-test=card-out]")!;
   assert.equal(out.textContent!.trim(), "3 hors plage");
@@ -38,9 +38,9 @@ test("a card the brick marks says « N hors plage » with its icon, and only tha
   assert.equal(rows[2]!.querySelector("[data-test=card-out]"), null);
 });
 
-test("with no marks given the table marks nothing, and a mark without its activity is not drawn", async () => {
+test("with no marks given the table marks nothing, and a mark the brick gives is drawn without any activity", async () => {
   assert.equal((await mount(Table, { cards: [card(1)], activity: { 1: { word: "awaits" } } })).find("[data-test=card-out]"), null);
-  assert.equal((await mount(Table, { cards: [card(1)], outs: { 1: 2 } })).find("[data-test=card-out]"), null);
+  assert.equal((await mount(Table, { cards: [card(1)], outs: { 1: 2 } })).find("[data-test=card-out]")!.textContent!.trim(), "2 hors plage");
 });
 
 test("the mark says its words in English", async () => {

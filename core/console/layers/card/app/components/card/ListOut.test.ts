@@ -14,10 +14,6 @@ test("the head of a list says how many cards the brick marks out of range, with 
   assert.equal((await said(12))!.textContent!.trim(), "12 cartes hors plage");
 });
 
-test("a list with none marked says nothing", async () => {
-  assert.equal(await said(0), null);
-});
-
 test("the count says its words in English", async () => {
   await inLanguage("en", async () => {
     assert.equal((await said(1))!.textContent!.trim(), "1 card out of range");

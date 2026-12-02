@@ -972,11 +972,15 @@ class GapView(View):
 class RangeSignal(View):
     """How many of a card's figures are out of their range (card 262), counted once, here, so the rail and the tab say the same: `out` the
     figures that cross a bound on a side the board watches (a figure of the last measure, or a cost, a lead or a stay above its target),
-    `of` the figures read, `unranged` those with no range yet and `n` the fewest values behind one of them, `need` the values a range asks.
+    `of` the figures read, `others` those read that are not out (in their range, or with none yet), `outside` whether any is out (the card is
+    out of range: the one word a screen reads its attention from), `unranged` those with no range yet and `n` the fewest values behind one of them,
+    `need` the values a range asks.
     Told, never a verdict: nothing is refused for it."""
 
     out: int = 0
     of: int = 0
+    others: int = 0
+    outside: bool = False
     unranged: int = 0
     n: int = 0
     need: int = USUAL_MIN
@@ -1135,7 +1139,8 @@ class CardListing(View):
     activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
     outs: dict[
         int, int
-    ] = {}  # with `activity`: of each card of the page that has figures read, how many are out of their range (`PlacedCard.out`, one rule)
+    ] = {}  # with `activity`: of each card of the page that has figures out of their range, how many (`PlacedCard.out`, one rule); the others are not named
+    has_out: bool = False  # with `activity`: whether any card of the whole list has a figure out of range (the head of the list says it, nothing is compared)
     out: int = 0  # with `activity`: how many cards of the whole list, every page, have one or more figures out of range; a count of cards, not a score
 
 
@@ -1305,6 +1310,7 @@ class TypePoint(View):
     card: int
     value: float
     side: Literal["above", "below", ""] = ""
+    out: bool = False  # the brick's word: the point is out of the range (a target, or the usual range on the side the board watches), either side
 
 
 class TypeFigure(View):
@@ -1778,14 +1784,15 @@ class TimeSplit(View):
 
 
 class TimeLead(TimeSplit):
-    """The time of a card's delay, from its birth to its success (to now while it goes on): the five parts, and the delay they add up to
-    (`total_s`), the one total a screen shows."""
+    """The time of a card's delay, from its birth to its success (to now while it goes on): the five parts, `jobs_s` the jobs' two parts
+    together (run and queue), and the delay they add up to (`total_s`: work, jobs, wait and system), the one total a screen shows."""
 
+    jobs_s: int = 0
     total_s: int = 0
 
     @classmethod
     def lead(cls, x: tl.Split) -> TimeLead:
-        return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system, total_s=x.total)
+        return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system, jobs_s=x.job_run + x.job_queued, total_s=x.total)
 
 
 class TimelineRow(View):

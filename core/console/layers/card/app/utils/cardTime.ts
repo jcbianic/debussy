@@ -1,5 +1,5 @@
 // A card's time, without Vue or Nuxt: its delay in four parts (the brick's `lead`, from birth to success) and the figures its
-// timeline still gives. The total is the brick's; the console adds nothing up. Tested by `pnpm test`.
+// timeline still gives. The total and each part, the jobs' too, are the brick's; the console adds nothing up. Tested by `pnpm test`.
 import { tk } from "../../../../app/utils/i18n.ts";
 import { lasting, type Tongue } from "../../../../app/utils/format.ts";
 import type { CardTimelineView } from "./cardTimeline.ts";
@@ -18,8 +18,17 @@ const PARTS = [
  * the system; a part at zero is left out. `total` is the brick's, `aria` names each part. None when the card has no delay (it failed) or no time yet. */
 export function cardTimeSplit(lead: CardLead | null, tongue: Tongue): { total: string; aria: string; parts: { part: (typeof PARTS)[number]["part"]; label: string; seconds: number; value: string }[] } | null {
   if (!lead || lead.total_s <= 0) return null;
-  const seconds = { work: lead.work_s, jobs: lead.job_run_s + lead.job_queued_s, wait: lead.wait_s, system: lead.system_s };
+  const seconds = { work: lead.work_s, jobs: lead.jobs_s, wait: lead.wait_s, system: lead.system_s };
   const parts = PARTS.map((p) => ({ part: p.part, label: tongue.label(p.label), seconds: seconds[p.part], value: lasting(seconds[p.part], tongue) })).filter((p) => p.seconds > 0);
   return { total: lasting(lead.total_s, tongue), aria: parts.map((p) => `${p.label} ${p.value}`).join(", "), parts };
 }
 
+
+/** The counts the timeline still gives beside the delay: its runs, its sessions and the Director's interventions, as the brick tells them. */
+export function cardTimeCounts(tl: CardTimelineView, { t }: Tongue): { label: string; value: string }[] {
+  return [
+    { label: t("card.metrics.runs"), value: String(tl.runs) },
+    { label: t("card.metrics.sessions"), value: String(tl.sessions) },
+    { label: t("card.metrics.interventions"), value: String(tl.interventions) },
+  ];
+}
