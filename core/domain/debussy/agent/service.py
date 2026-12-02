@@ -1002,10 +1002,12 @@ class Assignments:
             known = f"il définit : {', '.join(sorted(defined))}" if defined else "il ne définit aucun serveur"
             raise not_found("NO_SERVER", f"{', '.join(unknown)} : mcp.toml n'en définit pas ({unreadable or known})")
         if gone := [n for n in req.disconnect if n not in (held or ())]:
-            raise not_found("NOT_CONNECTED", f"{', '.join(gone)} n'est pas dans la clé mcp de {id} : {', '.join(held or ()) or 'aucune clé'}")
+            raise not_found(
+                "NOT_CONNECTED", f"{', '.join(gone)} n'est pas dans la clé mcp de {id} : {', '.join(held or ()) or 'aucune clé'}"
+            )
         if held is None and req.connect and not req.strict:
             raise refused("STRICT", self._loss(id, req.connect))
-        made = [n for n in dict.fromkeys([*(n for n in held or () if n not in req.disconnect), *req.connect])]
+        made = list(dict.fromkeys([*(n for n in held or () if n not in req.disconnect), *req.connect]))
         if held is not None and made == held:
             return {}
 
@@ -1018,7 +1020,7 @@ class Assignments:
     def _loss(self, id: str, asked: Sequence[str]) -> str:
         """What `id` would lose if `asked` were attached: the account's connectors its runs saw, those it called first."""
         plan = self.agent(id).connectors.strict
-        lost = [x for x in plan.loses] if plan is not None else []
+        lost = list(plan.loses) if plan is not None else []
         said = ", ".join(f"{x.server} ({x.ok + x.ko} appels)" for x in lost) or "aucun connecteur appelé"
         return (
             f"{id} n'a pas de clé mcp : ses sessions reçoivent les connecteurs du compte. Attacher {', '.join(asked)} la passe en mode "
@@ -1047,12 +1049,12 @@ class Assignments:
                 self._refused[id] = e.why
         return self._instructions(id, path, raw)
 
-    def _settings(self, id: str, req: AgentEdit) -> tuple[dict[str, str | None], list[AgentKey]]:
+    def _settings(self, id: str, req: AgentEdit) -> tuple[dict[str, Any], list[AgentKey]]:
         """The keys of the harness, the model and the effort `req` writes, and what a switch of harness removes (`dropped`): a switch
         removes the model and the effort in the same write, unless the request gives one; asking the harness in place writes nothing.
         INVALID `BAD_AGENT` for a harness the grammar refuses, REFUSED `HARNESS` for one that cannot launch (Session's words), or for a model
         or an effort given to an agent that is to run on Vibe: it has no list of models yet."""
-        keys: dict[str, str | None] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
+        keys: dict[str, Any] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
         try:
             mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
         except DomainError, tomllib.TOMLDecodeError:
@@ -1182,7 +1184,9 @@ class Assignments:
         declared = mine.mcp if mine is not None and not error else None
         on = self._on(mine if not error else None)
         found = d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
-        plan = d.strict_plan(found, {n: s.env for n, s in defined.items()}, self._connectors.present({v for s in defined.values() for v in s.env}))
+        plan = d.strict_plan(
+            found, {n: s.env for n, s in defined.items()}, self._connectors.present({v for s in defined.values() for v in s.env})
+        )
         return AgentConnectors.of(found, names, plan)
 
     def _states(self, known: _Organisation) -> tuple[dict[str, McpServer], str, dict[str, d.Connectors]]:
