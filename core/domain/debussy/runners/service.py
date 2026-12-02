@@ -135,12 +135,13 @@ class Runners:
 
     def take(self, runner: str, order: int, former: str = "") -> Taken:
         """The runner takes an order: once. A secret is minted and only its hash kept. A runner back from a restart presents the secret of
-        its former take and takes it again under a new one: the former proves nothing then."""
+        its former take and takes it again under a new one: the former proves nothing then. One that lost the answer of its take has no
+        former to present: its token, proved at the door, is enough to take its own order again; a wrong former is still refused."""
         secret = secrets.token_urlsafe(32)
         with self._lock, self._ledger.transaction():
             row = self._of(runner, order)
             kept = row["secret_hash"]
-            if row["cancelled_at"] or row["ended_at"] or (row["taken_at"] and not proves(str(kept or ""), former)):
+            if row["cancelled_at"] or row["ended_at"] or (row["taken_at"] and former and not proves(str(kept or ""), former)):
                 raise refused("TAKEN", f"l'ordre {order} n'est plus à prendre")
             self._store.take(order, self._clock(), digest(secret))
             return Taken(order=self._view(self._order(order)), secret=secret)

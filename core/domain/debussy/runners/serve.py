@@ -29,7 +29,8 @@ class Serve:
 
     def turn(self) -> None:
         """Take and perform what is pending. The secret of a take is kept before the order is performed: a turn that fails after it
-        (a report lost, a link cut) takes the same order again under that secret, never leaving it taken for good."""
+        (a report lost, a link cut) takes the same order again under that secret. A take whose answer was lost left no secret: the order
+        is then taken again with none, which the Hub allows its own runner, never leaving it taken for good."""
         state = self._read()
         for order in self._hub.pending(int(state.get("after", 0)), 0):
             performer = self._performers.get(order.kind.split(".", 1)[0])

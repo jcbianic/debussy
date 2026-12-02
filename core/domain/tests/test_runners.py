@@ -84,7 +84,7 @@ def test_an_order_is_given_in_order_taken_once_and_its_secret_kept_as_a_hash(run
     taken = runners.take(runner, first.id)
     assert taken.order.id == first.id and taken.secret
     with pytest.raises(DomainError) as again:
-        runners.take(runner, first.id)
+        runners.take(runner, first.id, "not-the-secret")
     assert again.value.kind == Kind.REFUSED
     assert runners.taken_with(taken.secret).id == first.id and runners.taken_with("not-the-secret") is None
     assert taken.secret not in repr([tuple(r) for r in ledger.db.execute("SELECT * FROM orders")])

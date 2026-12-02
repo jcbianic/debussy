@@ -133,6 +133,33 @@ def test_a_runner_whose_report_was_lost_takes_its_order_again_by_the_secret_it_k
     assert ended.id == order.id and ended.report is not None and ended.report.code == 0
 
 
+class Muting(Counting):
+    """A Hub whose answer to the first take is lost: the Hub recorded the take, the runner never saw its secret."""
+
+    muted = False
+
+    def take(self, order, former=""):
+        taken = super().take(order, former)
+        if not self.muted:
+            self.muted = True
+            raise OSError("la liaison est coupée")
+        return taken
+
+
+def test_a_runner_whose_take_was_lost_takes_its_order_again_without_a_secret(tmp_path):
+    site = Site(tmp_path)
+    site.hub = Muting(site.runners, site.runner, {})
+    order = site.runners.order(site.runner, "one.go", "", "ref")
+    family = Done()
+    with suppress(OSError):  # the link dropped after the Hub recorded the take
+        site.serving({"one": family}).turn()
+    assert [o.taken_at != "" for o in site.runners.orders_of("ref")] == [True] and family.kinds == []
+    site.serving({"one": family}).turn()  # the next turn finds its order still pending and takes it again
+    (ended,) = site.runners.orders_of("ref")
+    assert ended.id == order.id and ended.report is not None and ended.report.code == 0
+    assert family.kinds == ["one.go"]
+
+
 def test_a_runner_restarted_takes_no_order_twice_and_resumes_its_streams(tmp_path, monkeypatch):
     gate = tmp_path / "gate"
     monkeypatch.setenv("GATE", str(gate))
