@@ -23,7 +23,7 @@ from typing import Annotated, Any
 
 import typer
 
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.work import Work
 from debussy.runners import HubHttp, RunnerView
 from debussy_cli import wiring
@@ -115,7 +115,12 @@ def serve_(
     turn = debussy.runners.serve(hub, performers, folder)
     try:
         while True:
-            turn.turn()
+            try:
+                turn.turn()
+            except (DomainError, OSError) as e:  # a cut link or a refusal is for the next turn to go past, not for the loop to die of
+                if once:
+                    raise
+                typer.echo(f"turn failed: {getattr(e, 'why', e)}", err=True)
             if once:
                 return
             time.sleep(PAUSE)

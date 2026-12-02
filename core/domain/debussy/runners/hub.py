@@ -1,7 +1,7 @@
 """hub: what a runner asks of its Hub (ADR 0106, D1), a port, and `HubInMemory`, its adapter when the runner lives in the Hub's own process.
 
     pending(after, wait)   the orders of this runner after the id `after`, in the order they were given (`wait`: seconds a remote adapter may hold the answer; none in memory)
-    take(order)            take an order, once: it comes with the secret of its take
+    take(order, former)    take an order, once: it comes with the secret of its take; `former`, the secret of a take it lost, takes it again
     report(order, report)  say an order ended
     push(order, offset, data)  push a piece of the order's stream at `offset`: the size kept
     file(key)              the bytes of a file by its key of place, and their ETag: what a told file is fetched by
@@ -22,7 +22,7 @@ from debussy.runners.views import Order, Report, Taken
 
 class Hub(Protocol):
     def pending(self, after: int, wait: float) -> list[Order]: ...
-    def take(self, order: int) -> Taken: ...
+    def take(self, order: int, former: str = "") -> Taken: ...
     def report(self, order: int, report: Report) -> None: ...
     def push(self, order: int, offset: int, data: bytes) -> int: ...
     def file(self, key: str) -> tuple[bytes, str]: ...
@@ -36,8 +36,8 @@ class HubInMemory:
     def pending(self, after: int, wait: float) -> list[Order]:
         return self._runners.pending(self._id, after)
 
-    def take(self, order: int) -> Taken:
-        return self._runners.take(self._id, order)
+    def take(self, order: int, former: str = "") -> Taken:
+        return self._runners.take(self._id, order, former)
 
     def report(self, order: int, report: Report) -> None:
         self._runners.report(self._id, order, report)

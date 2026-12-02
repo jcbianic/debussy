@@ -1,5 +1,5 @@
 """serve: the runner's half of the orders (ADR 0106, D1). `serve(hub, performers, folder).turn()` takes the orders its Hub gives, in
-order and never one twice (what it has taken is kept in `<folder>/state.json`, so a restart goes on from there), and entrusts each to
+order and never one twice (what it has taken, and the secret of a take still under way, is kept in `<folder>/state.json`, so a restart goes on from there), and entrusts each to
 the performer of its family (`<family>.<verb>`); a family with no performer here gets a refusal, `pas de cette sorte ici`. Each turn ends
 by letting every performer move its orders on (`pump`): stream pushed, ends reported."""
 
@@ -28,10 +28,14 @@ class Serve:
         folder.mkdir(parents=True, exist_ok=True)
 
     def turn(self) -> None:
-        after = self._after()
-        for order in self._hub.pending(after, 0):
+        """Take and perform what is pending. The secret of a take is kept before the order is performed: a turn that fails after it
+        (a report lost, a link cut) takes the same order again under that secret, never leaving it taken for good."""
+        state = self._read()
+        for order in self._hub.pending(int(state.get("after", 0)), 0):
             performer = self._performers.get(order.kind.split(".", 1)[0])
-            taken = self._hub.take(order.id)
+            former = str(state["secret"]) if state.get("order") == order.id else ""
+            taken = self._hub.take(order.id, former)
+            self._write({**state, "order": order.id, "secret": taken.secret})
             report = (
                 Report(code=1, why=f"pas de cette sorte ici : {order.kind}")
                 if performer is None
@@ -39,15 +43,20 @@ class Serve:
             )
             if report is not None:
                 self._hub.report(order.id, report)
-            self._state.write_text(json.dumps({"after": order.id}))
+            state = {"after": order.id}
+            self._write(state)
         for performer in self._performers.values():
             performer.pump(self._hub)
 
-    def _after(self) -> int:
+    def _read(self) -> dict[str, int | str]:
         try:
-            return int(json.loads(self._state.read_text())["after"])
-        except OSError, ValueError, KeyError:
-            return 0
+            read = json.loads(self._state.read_text())
+            return read if isinstance(read, dict) else {}
+        except OSError, ValueError:
+            return {}
+
+    def _write(self, state: dict[str, int | str]) -> None:
+        self._state.write_text(json.dumps(state))
 
 
 def serve(hub: Hub, performers: Mapping[str, Performer], folder: Path) -> Serve:

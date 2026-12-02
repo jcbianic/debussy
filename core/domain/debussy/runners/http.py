@@ -64,8 +64,13 @@ class HubHttp:
         _, body = self._call("GET", f"/runners/{self._id}/orders?after={after}&wait={wait}", timeout=wait + SLACK)
         return [Order.model_validate(o) for o in json.loads(body)]
 
-    def take(self, order: int) -> Taken:
-        _, body = self._call("POST", f"/runners/{self._id}/orders/{order}/take", b"{}", {"content-type": "application/json"})
+    def take(self, order: int, former: str = "") -> Taken:
+        _, body = self._call(
+            "POST",
+            f"/runners/{self._id}/orders/{order}/take",
+            json.dumps({"former": former}).encode(),
+            {"content-type": "application/json"},
+        )
         return Taken.model_validate_json(body)
 
     def report(self, order: int, report: Report) -> None:

@@ -6,10 +6,11 @@ import os
 import stat
 import sys
 import time
+from contextlib import suppress
 from dataclasses import replace
 
 from debussy.kernel.work import Work
-from debussy.runners import HubInMemory, Runners, serve
+from debussy.runners import HubInMemory, Report, Runners, serve
 from debussy.schema import open_ledger
 from debussy.session import performer
 from debussy.session.claude import read_stream
@@ -25,9 +26,9 @@ class Counting(HubInMemory):
 
     takes = 0
 
-    def take(self, order):
+    def take(self, order, former=""):
         self.takes += 1
-        return super().take(order)
+        return super().take(order, former)
 
 
 class Site:
@@ -97,6 +98,39 @@ def test_an_order_of_a_kind_reaches_its_performer_alone(tmp_path):
     assert (one.kinds, two.kinds) == (["one.go", "one.again"], ["two.go"])
     (refused,) = [o for o in site.runners.orders_of("ref") if o.kind == "three.go"]
     assert refused.report is not None and "pas de cette sorte ici" in refused.report.why
+
+
+class Done(Family):
+    """A performer whose orders end at once."""
+
+    def perform(self, order, secret, hub):
+        super().perform(order, secret, hub)
+        return Report(code=0)
+
+
+class Dropping(Counting):
+    """A Hub whose answer to the first report is lost: the order is taken and done, and the runner learns nothing."""
+
+    dropped = False
+
+    def report(self, order, report):
+        if not self.dropped:
+            self.dropped = True
+            raise OSError("la liaison est coupée")
+        super().report(order, report)
+
+
+def test_a_runner_whose_report_was_lost_takes_its_order_again_by_the_secret_it_kept(tmp_path):
+    site = Site(tmp_path)
+    site.hub = Dropping(site.runners, site.runner, {})
+    (order,) = [site.runners.order(site.runner, "one.go", "", "ref")]
+    family = Done()
+    with suppress(OSError):  # the link dropped between the take and the report
+        site.serving({"one": family}).turn()
+    assert [o.taken_at != "" for o in site.runners.orders_of("ref")] == [True]
+    site.serving({"one": family}).turn()  # the next turn, or a restart, goes on from the take it kept
+    (ended,) = site.runners.orders_of("ref")
+    assert ended.id == order.id and ended.report is not None and ended.report.code == 0
 
 
 def test_a_runner_restarted_takes_no_order_twice_and_resumes_its_streams(tmp_path, monkeypatch):

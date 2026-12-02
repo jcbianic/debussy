@@ -55,6 +55,30 @@ def test_serve_takes_an_order_of_the_hub_to_its_end(bare, world, tmp_path, monke
     assert ended.id == order.id and ended.taken_at and ended.report.code == 1 and "pas de cette sorte" in ended.report.why
 
 
+def test_serve_goes_on_after_a_turn_that_fails(bare, tmp_path, monkeypatch):
+    from debussy.kernel.errors import refused
+
+    calls = []
+
+    class Failing:
+        def pending(self, after, wait):
+            calls.append(after)
+            raise refused("DOWN", "la porte ne répond pas")
+
+    folder = tmp_path / "atelier"
+    folder.mkdir()
+    (folder / "runner.toml").write_text(f'url = "https://hub:3160"\nid = "r"\ntoken = "x"\nfingerprint = "{"0" * 64}"\n')
+    monkeypatch.setattr("debussy_cli.runner.HubHttp", lambda url, fp, id, token: Failing())
+
+    def sleep(seconds):
+        if len(calls) >= 2:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr("debussy_cli.runner.time.sleep", sleep)
+    r = bare("runner", "serve", "--folder", str(folder))
+    assert r.exit_code == 0 and len(calls) == 2 and "la porte ne répond pas" in r.output and "stopped" in r.output
+
+
 def test_serve_without_a_join_says_where_to_join(bare, tmp_path):
     r = bare("runner", "serve", "--folder", str(tmp_path / "rien"))
     assert r.exit_code == 1 and "runner join" in r.output
