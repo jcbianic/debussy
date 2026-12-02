@@ -766,3 +766,22 @@ def test_the_report_is_the_reference_file_on_synthetic_results(tmp_path):
 def test_an_incomplete_matrix_gives_no_report(tmp_path):
     with pytest.raises(SystemExit, match="arrêt du banc"):
         measure.run_all(tmp_path, Whole(), FROZEN, INFO, workers=1, budget=1.0)
+
+
+def test_judging_in_parallel_gives_the_same_judgments_as_in_series():
+    class Deterministic:
+        def ask(self, prompt):
+            return json.dumps({"answer": 1 + len(prompt) % 2}), 0.01
+
+    records, frozen = _records(), "Tu t'appelles Lili Boulanger.\nLili Boulanger : sans complaisance."
+    series = measure.judge(records, "rev", "A/C", frozen, Deterministic(), workers=1)
+    parallel = measure.judge(records, "rev", "A/C", frozen, Deterministic(), workers=4)
+    assert parallel == series and parallel["cost"] == pytest.approx(18 * 0.01)
+
+
+def test_the_retries_of_the_report_count_the_lost_attempts_replayed_by_hand(tmp_path):
+    bench = Whole()
+    measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
+    (tmp_path / "lost" / "rev-1-A-1.attempts-1-2").mkdir(parents=True)  # a cell lost twice, then replayed once by hand
+    text = measure.run_all(tmp_path, bench, FROZEN, INFO, workers=1)
+    assert "Relances : 2" in text and "1 dossier" in text

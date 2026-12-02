@@ -24,6 +24,7 @@ import time
 import tomllib
 import uuid
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Self
@@ -447,25 +448,31 @@ def ask_json(bench, prompt: str, stats: Stats) -> dict | None:
     return None
 
 
-def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, seed: int = SEED) -> dict:
+def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, seed: int = SEED, workers: int = 1) -> dict:
     """The judgments of a role and a comparison (18), and the rate of right answers over those not dropped, with the share of answers
     that said « 1 » (the judge's bias for the first position)."""
-    stats, judgments = Stats(), []
-    for prompt, pair in judge_prompts(records, role, comp, frozen, seed):
-        before = stats.cost
+
+    def one(item: tuple[str, Pair]) -> dict:
+        prompt, pair = item
+        stats = Stats()
         got = ask_json(bench, prompt, stats)
         answer = got.get("answer") if got else None
         answer = answer if answer in (1, 2) else None
-        judgments.append(
-            {
-                "pair": f"{pair.treated}|{pair.other}",
-                "task": pair.task,
-                "position": pair.position,
-                "answer": answer,
-                "correct": None if answer is None else answer == pair.position,
-                "cost": round(stats.cost - before, 6),
-            }
-        )
+        return {
+            "pair": f"{pair.treated}|{pair.other}",
+            "task": pair.task,
+            "position": pair.position,
+            "answer": answer,
+            "correct": None if answer is None else answer == pair.position,
+            "cost": round(stats.cost, 6),
+        }
+
+    items = judge_prompts(records, role, comp, frozen, seed)
+    if workers > 1:
+        with ThreadPoolExecutor(workers) as pool:
+            judgments = list(pool.map(one, items))  # in the order of the pairs, whatever the order they finish in
+    else:
+        judgments = [one(i) for i in items]
     done = [j for j in judgments if j["correct"] is not None]
     return {
         "role": role,
@@ -474,7 +481,7 @@ def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, 
         "rate": sum(j["correct"] for j in done) / len(done) if done else None,
         "first_rate": sum(j["answer"] == 1 for j in done) / len(done) if done else None,
         "dropped": len(judgments) - len(done),
-        "cost": stats.cost,
+        "cost": sum(j["cost"] for j in judgments),
         "judgments": judgments,
     }
 
@@ -482,10 +489,10 @@ def judge(records: dict[str, Record], role: str, comp: str, frozen: str, bench, 
 COMPARISONS = ("A/B", "D/B", "A/C", "D/C")  # all four are computed and reported; the rule reads A/C and D/C (Q2)
 
 
-def judge_all(records: dict[str, Record], frozen: dict[str, str], bench, seed: int = SEED) -> dict:
+def judge_all(records: dict[str, Record], frozen: dict[str, str], bench, seed: int = SEED, workers: int = 1) -> dict:
     """Everything the judge and the correctors do: the four comparisons of each role (18 judgments each), and the grade of each PO and
     reviewer output. `frozen`: the frozen persona of each role."""
-    judgments = {f"{role}:{comp}": judge(records, role, comp, frozen[role], bench, seed) for role in ROLES for comp in COMPARISONS}
+    judgments = {f"{role}:{comp}": judge(records, role, comp, frozen[role], bench, seed, workers) for role in ROLES for comp in COMPARISONS}
     stats, grades = Stats(), {}
     for cell_id, record in records.items():
         task = cell_id.rsplit("-", 2)[0]
@@ -800,7 +807,12 @@ def render(roles: dict, meta: dict) -> str:
     out += [
         f"- Coût des runs : {meta['cost_runs']:.2f} $ ; du juge et des correcteurs : {meta['cost_judge']:.2f} $ ; total **{meta['cost_runs'] + meta['cost_judge']:.2f} $** (plafond 120 $). Vibe ne rend aucun coût : il n'est pas compté."
     ]
-    out += [f"- Relances : {meta['retries']}. Arrêt du banc : {meta['stopped'] or 'aucun'}."]
+    lost_note = (
+        f" (dont {meta['lost']} dossier{'s' if meta['lost'] > 1 else ''} de `lost/` : cellule perdue 2 fois, puis rejouée à la main)"
+        if meta["lost"]
+        else ""
+    )
+    out += [f"- Relances : {meta['retries']}{lost_note}. Arrêt du banc : {meta['stopped'] or 'aucun'}."]
     out += [f"- Modèles lus dans les flux : {', '.join(meta['models']) or 'aucun'}."]
     out += [
         "",
@@ -831,11 +843,13 @@ def run_all(workdir: Path, bench, frozen: dict[str, str], info: dict, *, workers
         file.write_text(json.dumps(judge_all(records, frozen, bench), ensure_ascii=False, indent=1))
     out = json.loads(file.read_text())
     models = sorted({m for r in records.values() for m in r.models})
+    lost_dirs = list((workdir / "lost").glob("*")) if (workdir / "lost").is_dir() else []  # cells lost twice and replayed by hand
     meta = {
         **info,
         "cost_runs": sum(r.cost or 0.0 for r in records.values()),
         "cost_judge": out["cost"],
-        "retries": sum(r.attempts - 1 for r in records.values()),
+        "retries": sum(r.attempts - 1 for r in records.values()) + 2 * len(lost_dirs),
+        "lost": len(lost_dirs),
         "stopped": state["stopped"],
         "models": models,
     }
