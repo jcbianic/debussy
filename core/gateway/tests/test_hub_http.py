@@ -103,10 +103,13 @@ def test_hub_http_plays_the_scenario_of_the_in_memory_hub(world, tmp_path):
         taken = hub.take(order.id)
         assert taken.secret and runners.taken_with(taken.secret).id == order.id
         with pytest.raises(DomainError) as again:
-            hub.take(order.id)  # a take lost is taken again by its secret alone
+            hub.take(order.id, "pas-le-secret")  # a wrong former is still refused
         assert again.value.code == "TAKEN"
-        taken = hub.take(order.id, taken.secret)
-        assert runners.taken_with(taken.secret).id == order.id
+        first = taken.secret
+        taken = hub.take(order.id)  # a take whose answer was lost: its own runner takes it again, secretless
+        assert taken.secret != first and runners.taken_with(taken.secret).id == order.id and runners.taken_with(first) is None
+        first, taken = taken.secret, hub.take(order.id, taken.secret)  # a runner back from a restart presents its former
+        assert taken.secret != first and runners.taken_with(taken.secret).id == order.id
         assert hub.push(order.id, 0, b"abc") == 3
         assert hub.push(order.id, 0, b"abc") == 3  # again at the offset: kept once
         assert hub.push(order.id, 3, b"def") == 6
