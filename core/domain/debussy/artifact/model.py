@@ -64,6 +64,7 @@ class ArtifactType:
     recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none, or a server's former flat keys
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
+    plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (card 311)
 
     @property
     def answered(self) -> bool:

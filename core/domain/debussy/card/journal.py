@@ -1065,6 +1065,7 @@ def declared_type(a: ArtifactTypeView) -> ArtifactType:
         cwd=a.cwd,
         repository=a.repository,
         contract=a.contract,
+        plan=a.plan,
     )
 
 

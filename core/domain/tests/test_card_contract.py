@@ -20,6 +20,11 @@ id = "framing"
 label = "Cadrage"
 contract = "Critères d'acceptation"
 
+[[types.artifacts]]
+id = "build-plan"
+label = "Plan"
+plan = true
+
 [[types]]
 id = "quick"
 handler = "card-handler"
@@ -27,6 +32,10 @@ handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Cadrage"
+
+[[types.artifacts]]
+id = "build-plan"
+label = "Plan"
 
 [[states]]
 id = "framing"
@@ -116,3 +125,98 @@ def test_the_count_is_the_criteria_and_the_promised_proofs(card, tmp_path):
     card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
     view = card.cards.get("1").contract
     assert (view.criteria, view.promised) == (3, 6)
+
+
+# ------------------------------------------------------------------------------------ the plan's block, crossed with the framing (311:C11)
+
+FRAMED = "## Critères d'acceptation\n\n- [C1: test] un\n- [C2: capture, structure] deux\n"
+FENCE = "```"
+
+
+def plan(*tickets, tail=""):
+    body = "\n".join(tickets)
+    return f"# Plan\n\n{FENCE}toml contract\n{body}\n{FENCE}\n{tail}"
+
+
+def ticket(id, criteria, **more):
+    keys = "".join(f"{k} = {v!r}\n".replace("'", '"') for k, v in more.items())
+    return f'[[tickets]]\nid = "{id}"\ncriteria = {list(criteria)!r}\n{keys}'.replace("'", '"')
+
+
+def planned(tmp_path, text):
+    f = tmp_path / "plan.md"
+    f.write_text(text)
+    return f
+
+
+@pytest.fixture
+def framed(card, tmp_path):
+    card.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    return card
+
+
+def refused_plan(world, tmp_path, text, id="1"):
+    with pytest.raises(DomainError) as e:
+        world.cards.deposit(id, "build-plan", [planned(tmp_path, text)], HANDLER)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONTRACT")
+    return e.value.why
+
+
+def test_a_plan_without_a_contract_block_is_refused(framed, tmp_path):  # 311:C11
+    why = refused_plan(framed, tmp_path, "# Plan\n\nRien.\n")
+    assert "toml contract" in why and "C1, C2" in why
+
+
+def test_a_plan_citing_an_unknown_criterion_is_refused_naming_it(framed, tmp_path):  # 311:C11
+    why = refused_plan(framed, tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T2", ["C9"])))
+    assert "T2 cite C9" in why and "C1, C2" in why
+
+
+def test_a_criterion_no_ticket_carries_is_refused_naming_it(framed, tmp_path):  # 311:C11
+    why = refused_plan(framed, tmp_path, plan(ticket("T1", ["C1"])))
+    assert "C2 n'est porté par aucun ticket" in why
+
+
+def test_a_plan_that_drops_a_promised_structure_is_refused_naming_the_criterion_and_its_tickets(framed, tmp_path):  # 311:C11
+    why = refused_plan(framed, tmp_path, plan(ticket("T1", ["C1", "C2"]), ticket("T2", ["C2"])))
+    assert "C2 promet `structure`" in why and "(T1, T2)" in why
+
+
+def test_a_plan_that_keeps_every_criterion_and_structure_is_deposited(framed, tmp_path):  # 311:C11
+    assert framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"])))], HANDLER)
+
+
+def test_a_plan_on_a_type_that_declares_no_contract_is_not_checked(card, tmp_path):  # 311:C11
+    card.cards.deposit("2", "framing", [file(tmp_path, FRAMED)], DIRECTOR)
+    assert card.cards.deposit("2", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], HANDLER)
+
+
+def test_a_plan_may_add_a_structure_the_framing_did_not_promise(framed, tmp_path):  # 311:C11
+    assert framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→artifact"])))], HANDLER)
+
+
+def test_a_plan_is_not_checked_when_the_framing_promises_nothing(card, tmp_path):  # 311:C11
+    assert card.cards.deposit("1", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], HANDLER)
+
+
+@pytest.mark.parametrize(
+    "text, said",
+    [
+        (f"{FENCE}toml contract\n[[tickets]\n{FENCE}\n", "TOML"),
+        (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T1", ["C1"])), "T1"),
+        (plan(ticket("T1", ["C1", "C2"], bricks=["card"], tests=["x"])), "T1"),
+        (plan(ticket("T1", ["C1", "C2"], edges=["card->x"])), "T1"),
+        (plan(ticket("T1", ["C1", "c2"], bricks=["card"])), "T1"),
+        (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=plan(ticket("T2", ["C1"]))), "deux"),
+    ],
+)
+def test_a_malformed_block_is_refused_with_its_ticket(framed, tmp_path, text, said):  # 311:C11
+    assert said in refused_plan(framed, tmp_path, text)
+
+
+def test_a_refused_plan_leaves_no_line_and_no_file(framed, tmp_path):  # 311:C11
+    before, files = framed.cards.get("1"), sorted(f for f in framed.media.rglob("*") if f.is_file())
+    refused_plan(framed, tmp_path, plan(ticket("T1", ["C1"])))
+    after = framed.cards.get("1")
+    assert after.journal == before.journal and after.artifacts == before.artifacts
+    assert sorted(f for f in framed.media.rglob("*") if f.is_file()) == files
