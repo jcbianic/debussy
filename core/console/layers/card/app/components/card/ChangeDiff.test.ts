@@ -328,3 +328,24 @@ test("the range a comment was reached on is lit with its notes, once: only the f
   assert.equal(find("[data-flash]"), null);
   unmount();
 });
+
+const PY: CardChange = { ...FILE, rows: [row("hunk", null, null, "@@ -1,2 +1,2 @@"), row("ctx", 1, 1, "def f(x):"), row("del", 2, null, "    return 1"), row("add", null, 2, "    return 2"), row("add", null, 3, "")] };
+
+test("the rows of a .py carry their tokens, and each code says its row's text, an empty one a space", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: PY });
+  const rows = rowsOf(findAll);
+  assert.deepEqual(rows.map((r) => r.querySelector("code")!.textContent), PY.rows.map((r) => r.text || " "));
+  assert.ok(rows[1]!.querySelector("code [data-tok=keyword]"));
+  assert.equal(rows[0]!.querySelector("[data-tok]"), null, "the head of a hunk stays raw");
+  unmount();
+});
+
+test("a pointer over a token goes on with the drag as it does over the row", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: PY });
+  await pointer(plus(findAll, 3), "pointerdown");
+  await pointer(rowsOf(findAll)[4]!.querySelector("code")!, "pointerover");
+  const token = rowsOf(findAll)[3]!.querySelector("[data-tok]")!;
+  await pointer(token, "pointerover");
+  assert.deepEqual(marked(findAll), [3]);
+  unmount();
+});
