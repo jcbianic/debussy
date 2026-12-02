@@ -12,6 +12,8 @@ export type ConnectorLine = Schemas["ConnectorLine"];
 export type ConnectorCatalogue = Schemas["ConnectorCatalogue"];
 export type ConnectorEntry = Schemas["ConnectorEntry"];
 export type ConnectorSeen = Schemas["ConnectorSeen"];
+export type ConnectorPage = Schemas["ConnectorPage"];
+export type ConnectorUse = Schemas["ConnectorUse"];
 export type ConnectorVariable = Schemas["ConnectorVariable"];
 type SessionView = Schemas["SessionView"];
 
@@ -79,3 +81,12 @@ export const seenMatch = (s: Pick<ConnectorSeen, "server" | "source">, filter: L
 
 /** What the view holds, for its tab: the servers of the instance that answer the term, as one tally (they come from no source). */
 export const connectorsTally = (c: Pick<ConnectorCatalogue, "entries">, q = ""): Tally => tallyBy(c.entries.filter((e) => connectorMatch(e, { source: "", q })), () => "");
+
+/** The page of a server: the one address that knows it. */
+export const connectorPath = (name: string) => `/library/connectors/${encodeURIComponent(name)}`;
+
+/** An agent's mode on a server, as a pill: `strict` (its key names it), `account` (it has no key and the account's gave it), else `unread` (Vibe). */
+export const connectorMode = (mode: string, { t }: Tongue): { icon: string; label: string } =>
+  mode === "strict" ? { icon: "i-lucide-shield", label: t("agent.connector.page.modeStrict") }
+    : mode === "account" ? { icon: "i-lucide-cloud", label: t("agent.connector.page.modeAccount") }
+      : { icon: "i-lucide-circle-minus", label: t("agent.connector.page.modeUnread") };

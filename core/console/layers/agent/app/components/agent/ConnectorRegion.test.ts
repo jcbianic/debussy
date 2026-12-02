@@ -1,0 +1,85 @@
+// A server's page on the fake gateway: it asks for /api/connectors/{name}; draws the head (state, agents, calls, last run), the definition and one row per
+// agent (an agent that got it from the account too); a server no file defines is a notice and the agents that name it; an unknown name is « introuvable ».
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import Region from "./ConnectorRegion.vue";
+
+startEach(import.meta.url);
+
+const use = (agent: string, more: Record<string, unknown> = {}) => ({ agent, agent_name: agent.toUpperCase(), mode: "strict", state: "connected", status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more });
+const entry = (more: Record<string, unknown> = {}) =>
+  ({ server: "github", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more });
+const PAGE = {
+  entry: entry({
+    uses: [use("r", { ok: 300, ko: 8, session: "s1", session_name: "Ravel", at: "2026-11-26T09:00:00Z" }), use("c", { mode: "account", ok: 108, ko: 0 })],
+    variables: [{ name: "GITHUB_TOKEN", present: false }, { name: "GITHUB_ORG", present: true }], ok: 408, ko: 8, session: "s1", session_name: "Ravel", at: "2026-11-26T09:00:00Z",
+  }),
+  command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], unreadable: "",
+};
+const props = { name: "github", now: Date.parse("2026-11-26T10:14:00Z") };
+const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", department: "", face: "" }], organisation: [] })); };
+
+test("it asks for the server and draws its head: state, agents, calls, last run", async () => {
+  serve(PAGE);
+  const { find } = await mount(Region, props);
+  await settle();
+  assert.equal(gateway.to("GET /api/connectors/github").length, 1);
+  const head = find("[data-test=connector-head]")!.textContent!;
+  assert.match(head, /connecté/);
+  assert.match(head, /2 agents/);
+  assert.match(head, /408 ✓ · 8 ✕/);
+  assert.match(head, /dernier run/);
+});
+
+test("the definition shows the command, the arguments and the variables by name, with nothing to edit", async () => {
+  serve(PAGE);
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  const def = find("[data-test=connector-definition]")!;
+  assert.match(def.textContent!, /npx[\s\S]*-y[\s\S]*server-github/);
+  assert.match(def.textContent!, /GITHUB_TOKEN absente/);
+  assert.match(def.textContent!, /GITHUB_ORG/);
+  assert.match(def.textContent!, /se modifie à la main ou par l'Instance Steward/);
+  assert.equal(def.querySelectorAll("input, textarea, button:not([aria-expanded])").length, 0);
+  assert.equal(findAll("[data-test=connector-definition] [data-absent]").length, 1);
+});
+
+test("each agent is a row with its mode, state and calls; an agent served by the account says compte", async () => {
+  serve(PAGE);
+  const { findAll } = await mount(Region, props);
+  await settle();
+  const rows = findAll("[data-test=connector-agent]");
+  assert.equal(rows.length, 2);
+  assert.match(rows[0]!.textContent!, /RAVEL|Ravel/);
+  assert.match(rows[0]!.textContent!, /strict/);
+  assert.match(rows[0]!.textContent!, /300 ✓ · 8 ✕/);
+  assert.match(rows[1]!.textContent!, /compte/);
+  assert.match(rows[1]!.textContent!, /108 ✓ · 0 ✕/);
+});
+
+test("a server that no mcp.toml defines is a notice and the agents that name it", async () => {
+  serve({ entry: entry({ state: "undefined", defined: false, uses: [use("r", { state: "undefined" })] }), command: "", args: [], unreadable: "" });
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  assert.match(find("[data-test=connector-undefined]")!.textContent!, /absent de mcp\.toml/);
+  assert.equal(find("[data-test=connector-definition]"), null);
+  assert.equal(findAll("[data-test=connector-agent]").length, 1);
+});
+
+test("an unknown name is introuvable, not a failure", async () => {
+  gateway.on("GET /api/connectors/github", () => { throw gateway.failure(404, "Aucun serveur", "NO_SERVER"); });
+  gateway.on("GET /api/agents", () => ({ agents: [], organisation: [] }));
+  const { find } = await mount(Region, props);
+  await settle();
+  assert.ok(find("[data-test=connector-missing]"));
+  assert.equal(find("[data-test=connector-error]"), null);
+});
+
+test("a server without a call in 30 days says so", async () => {
+  serve({ ...PAGE, entry: entry({ uses: [use("r")] }) });
+  const { find } = await mount(Region, props);
+  await settle();
+  assert.match(find("[data-test=connector-head]")!.textContent!, /aucun appel|—/);
+});

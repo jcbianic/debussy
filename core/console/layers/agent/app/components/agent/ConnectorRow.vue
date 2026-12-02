@@ -2,7 +2,7 @@
 // One server of the instance's catalogue, a row of `skills-row--cols`: its name and its variables, its state (icon, word, and what `init` said), the
 // agents that use it, its calls over 30 days and its last run. A server no `mcp.toml` defines says so and has no variable. Presenter.
 import { ago } from "../../../../../app/utils/format.ts";
-import { connectorCalls, connectorSession, connectorState, type ConnectorEntry } from "../../utils/agentConnectors.ts";
+import { connectorCalls, connectorPath, connectorSession, connectorState, type ConnectorEntry } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
 
 const props = defineProps<{ entry: ConnectorEntry; listing?: AgentListing | null; now: number }>();
@@ -16,7 +16,7 @@ const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => 
 <template>
   <li class="skills-row skills-row--cols connector-row" data-test="connector-row" :data-server="entry.server">
     <div class="skills-row__main">
-      <span class="agent-skill-name mono" data-test="connector-name">{{ entry.server }}</span>
+      <NuxtLink :to="connectorPath(entry.server)" class="agent-skill-name mono" data-test="connector-name">{{ entry.server }}</NuxtLink>
       <span v-if="!entry.defined" class="agent-title skills-row__desc" data-test="connector-undefined">{{ t("agent.connector.catalogue.notDefined") }}</span>
       <AgentConnectorVariables :variables="entry.variables" />
     </div>
