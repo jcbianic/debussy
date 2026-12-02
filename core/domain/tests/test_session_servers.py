@@ -138,3 +138,18 @@ def test_a_run_of_before_v20_breaks_nothing(world):
     with world.ledger.lock:
         world.ledger.db.execute("DELETE FROM run_servers")
     assert world.sessions.servers_seen(role="lead") == []
+
+
+def test_last_given_says_whether_the_last_run_of_the_role_was_given_the_server(world):
+    one = run_of(world, "one", mcp=["github"])
+    world.agent.init(one, servers=(("github", "connected"),))
+    end(world, one)
+    assert seen(world)["github", True].last_given
+    two = run_of(world, "two", mcp=["linear"], owner="ticket:2")  # its Kit no longer names github
+    world.agent.init(two, servers=(("linear", "connected"),))
+    end(world, two)
+    got = seen(world)
+    assert not got["github", True].last_given and got["linear", True].last_given
+    other = run_of(world, "other", mcp=["github"], role="other", owner="ticket:3")  # another role's run says nothing of this one
+    end(world, other)
+    assert not seen(world)["github", True].last_given

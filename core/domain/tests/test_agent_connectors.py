@@ -8,8 +8,10 @@ from debussy.session import ServerSeen
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes.")
 
 
-def seen(server, *, given=True, verdict="", status="", ok=0, ko=0, at="2026-11-08T10:00:00Z", latest=False, session="s1", n=1):
-    return ServerSeen(server=server, given=given, ok=ok, ko=ko, session=session, n=n, at=at, verdict=verdict, status=status, latest=latest)
+def seen(server, *, given=True, verdict="", status="", ok=0, ko=0, at="2026-11-08T10:00:00Z", latest=False, session="s1", n=1, last_given=True):
+    return ServerSeen(
+        server=server, given=given, ok=ok, ko=ko, session=session, n=n, at=at, verdict=verdict, status=status, latest=latest, last_given=last_given
+    )
 
 
 def lines(c):
@@ -97,6 +99,21 @@ def test_the_worst_comes_first():
         ("c-ok", "connected"),
     ]
     assert c.problems == 2
+
+
+def test_a_server_the_last_run_was_not_given_is_for_the_next_mission():
+    c = strict(["github", "linear"], seen("github", verdict="connected"), seen("linear", verdict="connected", last_given=False))
+    assert [(x.server, x.pending) for x in c.lines] == [("github", ""), ("linear", "next")]
+    new = strict(["github"])  # never run: the next mission is its first
+    assert [x.pending for x in new.lines] == ["next"] and new.detached == []
+
+
+def test_a_server_the_last_run_was_given_and_the_key_dropped_stays_for_one_run():
+    c = strict(["github"], seen("github", verdict="connected"), seen("linear", ok=2, verdict="connected"))
+    assert [(x.server, x.pending) for x in c.detached] == [("linear", "gone")]
+    clean = strict(["github"], seen("github"), seen("linear", last_given=False))
+    assert clean.detached == []
+    assert d.connectors(None, set(), "", "claude", [seen("linear")]).detached == []  # no key: nothing to detach
 
 
 def test_an_empty_key_is_strict_with_no_server():

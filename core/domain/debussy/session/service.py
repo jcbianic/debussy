@@ -527,6 +527,7 @@ class Sessions:
                 verdict=r["verdict"],
                 status=r["status"],
                 latest=bool(r["latest"]),
+                last_given=bool(r["last_given"]),
             )
             for r in rows
         ]

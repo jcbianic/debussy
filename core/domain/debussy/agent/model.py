@@ -580,13 +580,15 @@ class Connector:
     session: str = ""
     n: int = 0
     at: str = ""
+    pending: str = ""  # `next`: the key names it and the last run was not given it; `gone`: the last run was, the key dropped it
 
 
 @dataclass(frozen=True)
 class Connectors:
     """What the rule says of an agent: the servers it `declared` (None: it names none, its sessions get the account's), the `harness`, the
     `lines` shown worst first, the `leaks` (strict agent only), how many servers its runs `seen` and how many of them `idle` (no key only),
-    the `suggested` servers to name (those called) and which of them `to_define`, the `problems` and why `mcp.toml` is `unreadable`."""
+    the `suggested` servers to name (those called) and which of them `to_define`, the `problems` and why `mcp.toml` is `unreadable`, and
+    the `detached` servers the last run was given that the key no longer names (`pending` is `gone`), until a run goes without them."""
 
     declared: list[str] | None
     harness: str
@@ -599,10 +601,11 @@ class Connectors:
     problems: int
     unreadable: str
     unread: bool = False  # its harness reads nothing of the connectors: nothing is judged, and it has not the account's either
+    detached: list[Connector] = field(default_factory=list)
 
 
-def _line(x: ServerSeen, state: str) -> Connector:
-    return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at)
+def _line(x: ServerSeen, state: str, pending: str = "") -> Connector:
+    return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at, pending)
 
 
 def connectors(
@@ -625,12 +628,14 @@ def connectors(
         lines = []
         for n in names:
             x = given.get(n)
+            soon = "" if x is not None and x.last_given else "next"
             if n not in defined:
                 lines.append(Connector(n, "undefined"))
             elif x is None:
-                lines.append(Connector(n, "unknown"))
+                lines.append(Connector(n, "unknown", pending=soon))
             else:
-                lines.append(_line(x, x.verdict or "unknown"))
+                lines.append(_line(x, x.verdict or "unknown", soon))
+        detached = [_line(x, x.verdict or "unknown", "gone") for x in given.values() if x.last_given and x.server not in names]
         leaks = [_line(x, "undeclared") for x in seen if x.given is False and x.latest]
         problems = sum(c.state in ("failed", "undefined") for c in lines) + len(leaks)
         return Connectors(
@@ -644,6 +649,7 @@ def connectors(
             [],
             problems,
             unreadable if names else "",
+            detached=sorted(detached, key=lambda c: c.server),
         )
     account = [x for x in seen if x.given is None]
     shown = [x for x in account if x.ok or x.verdict == "failed"]

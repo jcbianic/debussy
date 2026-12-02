@@ -530,7 +530,7 @@ class ServerSeen(View):
     (None: those whose Kit said nothing of servers; False: those whose Kit did not give it). `ok` and `ko`: the calls that worked and
     failed. `session` and `n`: the last run that said anything of it (`at`, its start). `verdict`: that of the last run that has one,
     `connected` or `failed` (empty: none); `status`: what `init` said in that run. `latest`: seen, not given, in the role's last
-    strict run (the run whose Kit named its servers)."""
+    strict run (the run whose Kit named its servers). `last_given`: the role's last ended run was given it."""
 
     server: str
     given: bool | None
@@ -542,6 +542,7 @@ class ServerSeen(View):
     verdict: str
     status: str
     latest: bool
+    last_given: bool = False
 
 
 class ConnectorView(View):
