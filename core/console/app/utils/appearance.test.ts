@@ -574,3 +574,8 @@ test("every code token reads on every ground code is drawn on, in every palette 
     }
   }
 });
+
+test("the Source view's code keeps its ligatures cut: the cell's font shorthand resets them, so the cell says them after it", () => {
+  const rule = css("components/card-artifact.css").match(/^\.source__table--lines \.source__cell\s*\{([^}]*)\}/m)![1]!;
+  assert.match(rule, /font:[^;]*;[^}]*font-variant-ligatures:\s*none/);
+});
