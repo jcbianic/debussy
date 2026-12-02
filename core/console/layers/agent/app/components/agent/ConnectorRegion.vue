@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The region of a server's page (ADR 0104 D3): it reads the server and the agents' names through useAgentConnector and draws the head (state, agents,
-// calls, last run), « Par agent » and the definition aside; a server no file defines is a notice and the agents that name it; an unknown name says so.
+// calls, last run), « Par agent », « Par jour » and « Par outil » and the definition aside; a server no file defines is a notice and the agents that name it; an unknown name says so.
 // It binds no key.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorState } from "../../utils/agentConnectors.ts";
@@ -11,6 +11,8 @@ const tongue = useTongue();
 const view = useAgentConnector(() => props.name);
 const add = useAgentConnectorAdd(() => props.name);
 const entry = computed(() => view.page.value?.entry);
+const usage = computed(() => view.page.value?.usage);
+const used = computed(() => !!usage.value && (usage.value.days.some((d) => d.ok || d.ko) || usage.value.before_ok > 0 || usage.value.before_ko > 0));
 const state = computed(() => (entry.value ? connectorState(entry.value.state, tongue.value) : null));
 const calls = computed(() => (entry.value && (entry.value.ok || entry.value.ko) ? t("agent.connector.page.calls", { calls: connectorCalls(entry.value, tongue.value).text }) : t("agent.connector.page.noCalls")));
 </script>
@@ -36,6 +38,14 @@ const calls = computed(() => (entry.value && (entry.value.ok || entry.value.ko) 
           <h3 class="agent-costs__head">{{ t("agent.connector.page.byAgent") }}</h3>
           <AgentConnectorAgents v-if="entry!.uses.length" :uses="entry!.uses" :listing="view.agents.value" :now="now" @detach="add.detach" />
           <BaseEmpty v-else>{{ t("agent.connector.page.noAgent") }}</BaseEmpty>
+          <BaseEmpty v-if="!used" data-test="usage-empty">{{ t("agent.connector.page.noUsage") }}</BaseEmpty>
+          <template v-else>
+            <h3 class="agent-costs__head">{{ t("agent.connector.page.byDay") }}</h3>
+            <AgentConnectorDays :days="usage!.days" :since="usage!.since" :now="now" />
+            <h3 class="agent-costs__head">{{ t("agent.connector.page.byTool") }}</h3>
+            <AgentConnectorTools v-if="usage!.since" :tools="usage!.tools" :since="usage!.since" :before-ok="usage!.before_ok" :before-ko="usage!.before_ko" :listing="view.agents.value" :now="now" />
+            <BaseEmpty v-else data-test="tools-empty">{{ t("agent.connector.page.noTools") }}</BaseEmpty>
+          </template>
         </section>
         <aside v-if="entry!.defined" class="skill-page__agents">
           <AgentConnectorDefinition :command="view.page.value.command" :args="view.page.value.args" :variables="entry!.variables" />
