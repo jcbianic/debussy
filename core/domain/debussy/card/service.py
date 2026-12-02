@@ -4127,7 +4127,7 @@ def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: st
     if target is None:
         u = next((x for x in targets.usual if x.name == measure), None)
         if u is None:
-            return TypeFigure(median=median, points=[TypePoint(card=p.card, value=p.value) for p in points])
+            return TypeFigure(median=median, count=len(points), points=_latest([TypePoint(card=p.card, value=p.value) for p in points]))
         r = targets.learn({measure: [p.value for p in reversed(points)]})[measure]
         sides = []
         for p in points:
@@ -4135,13 +4135,21 @@ def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: st
             sides.append(
                 TypePoint(card=p.card, value=p.value, side=("above" if seen.delta > 0 else "below") if seen.out else "", out=seen.out)
             )
-        return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", points=sides)
+        short = r.low is None and r.high is None
+        return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", short=short, count=len(sides), points=_latest(sides))
     sides = []
     for p in points:
         read = {"cost": p.value} if measure == "cost" else {"lead_s": p.value}
         (gap,) = targets.gaps(type, "", **{"cost": None, "lead_s": None, "stay_s": None, **read})
         sides.append(TypePoint(card=p.card, value=p.value, side="above" if gap.over else "below", out=gap.over))
-    return TypeFigure(median=median, high=target, n=0, kind="target", points=sides)
+    return TypeFigure(median=median, high=target, n=0, kind="target", count=len(sides), points=_latest(sides))
+
+
+def _latest(points: list[TypePoint]) -> list[TypePoint]:
+    """`points` (oldest first) with the last one marked as the type's latest: the brick says which card a screen sets forward."""
+    if points:
+        points[-1].latest = True
+    return points
 
 
 def _last_measured(journal: Sequence[Entry]) -> Entry | None:

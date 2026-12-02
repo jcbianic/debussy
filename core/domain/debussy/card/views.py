@@ -846,6 +846,9 @@ class MeasureRow(View):
     delta: float = 0
     side: Literal["high", "low", "both"] | None = None
     source: Literal["", "usual", "target"] = ""
+    # The state of the reading in one word, decided once (card 263), so that no screen deduces it from a value and a bound: `out`, `in` its
+    # range or its target, `short` (tracked, no range yet: too little history), `absent` (no value, `why` says why when it knows), `plain` (not tracked).
+    state: Literal["in", "out", "short", "absent", "plain"] = "plain"
 
 
 class CardMeasure(View):
@@ -1313,6 +1316,7 @@ class TypePoint(View):
     out: bool = (
         False  # the brick's word: the point is out of the range (a target, or the usual range on the side the board watches), either side
     )
+    latest: bool = False  # the brick's word: the card is the type's latest of its history (the one a screen sets forward)
 
 
 class TypeFigure(View):
@@ -1326,6 +1330,9 @@ class TypeFigure(View):
     high: float | None = None
     n: int = 0
     kind: Literal["usual", "target", ""] = ""
+    short: bool = False  # a tracked figure with too little history for a range (`kind` usual, no bound): a screen says « histoire insuffisante (n/need) »
+    need: int = USUAL_MIN  # the values a usual range asks
+    count: int = 0  # the points of the history
     points: list[TypePoint] = []
 
 
@@ -1897,6 +1904,7 @@ class Timeline(View):
     total_s: int
     split: TimeSplit
     lead: TimeLead | None = None  # the delay, from its birth to its success (to now under way); none when it failed
+    lead_why: Literal["", "failed"] = ""  # why there is no `lead`, when the timeline knows: the card failed, it has no delay
     cost_usd: float = 0.0
     waiting_s: int = 0
     friction: list[TimelineFriction] = []
@@ -1916,6 +1924,7 @@ class Timeline(View):
             total_s=t.split.total,
             split=TimeSplit.of(t.split),
             lead=TimeLead.lead(t.lead) if t.lead else None,
+            lead_why="" if t.lead else "failed",
             cost_usd=t.cost,
             waiting_s=t.waiting,
             friction=[TimelineFriction(kind=k, count=n) for k, n in t.friction.items()],

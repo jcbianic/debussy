@@ -3,7 +3,7 @@ the target each has, the gap of those that have one; and, by type, a board's med
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 
 from debussy.card import Change, NewCard, Split, SubCard
-from debussy.cycle import Targets, Usual
+from debussy.cycle import USUAL_MIN, Targets, Usual
 from debussy.kernel.caller import Caller
 from debussy.queue import SetQueueCeilings
 
@@ -416,3 +416,15 @@ def test_a_cost_or_a_lead_the_board_does_not_track_stays_without_a_range(world):
     fig = figures(world).cost
     assert (fig.kind, fig.low, fig.high, fig.n, fig.median) == ("", None, None, 0, 1.0)
     assert [p.side for p in fig.points] == [""] * 9
+
+
+def test_a_type_figure_says_it_is_short_how_many_values_a_range_asks_and_which_point_is_the_latest(world):
+    world.define("gaps", BOARD + USUAL_COST)
+    finish_all(world, COSTS[:5])
+    fig = figures(world).cost
+    assert (fig.short, fig.need, fig.count) == (True, USUAL_MIN, 5)
+    assert [p.latest for p in fig.points] == [False, False, False, False, True]
+    world.define("gaps", BOARD + TARGETS)
+    assert figures(world).cost.short is False  # a target is a bound: never short
+    world.define("gaps", BOARD)
+    assert figures(world).cost.short is False  # not followed: not short, no range

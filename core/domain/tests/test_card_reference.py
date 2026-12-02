@@ -532,6 +532,30 @@ def test_a_fixed_target_wins_and_the_row_carries_its_bound(board, repo):
     assert (u := usual_of(board, current)) is not None and (u.high, u.n) == (3, 0)
 
 
+def state_of(w, n, metric="lines"):
+    return rows_of(w, n)[metric].state
+
+
+def test_each_reading_says_its_state_so_that_no_reader_deduces_it_from_the_bounds(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=9)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert state_of(board, current) == "out"
+    assert state_of(board, current, "coverage") == "absent"  # untracked and no value: absent, never 0
+    take_fast(board, repo, current, "a", "b")
+    assert state_of(board, current) == "in"
+
+
+def test_a_tracked_reading_with_no_range_yet_is_short_and_an_absent_one_is_absent(board, repo):
+    board.define("reference", TRACKED)
+    history(board, repo, fast=3)
+    current = card(board)
+    take_fast(board, repo, current, "a", "b", "c", "d")
+    assert state_of(board, current) == "short"
+    assert rows_of(board, current)["structure"].reads == "absent" and state_of(board, current, "structure") == "absent"
+
+
 def test_being_out_refuses_nothing_and_writes_nothing(board, repo):
     board.define("reference", TRACKED)
     history(board, repo, fast=9)

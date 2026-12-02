@@ -417,7 +417,7 @@ def test_a_card_that_failed_has_no_lead(world):
     world.cards.set(c, Change.to_state("dropped"))
     world.at = "2026-11-20T12:00:00Z"
     t = world.cards.timeline(c)
-    assert t.lead is None
+    assert t.lead is None and t.lead_why == "failed"  # the brick says why the delay is absent
 
 
 def test_a_cards_lead_parts_add_up_to_its_lead(world):
