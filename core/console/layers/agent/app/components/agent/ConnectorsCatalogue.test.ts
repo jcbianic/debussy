@@ -1,0 +1,34 @@
+// The instance's connectors drawn from what the brick says: its counts and tally dressed as pills, one row a defined server, « Vus dans les runs » apart
+// with no act, and the empty and unreadable states. The presenter judges nothing: it counts nothing either.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import Catalogue from "./ConnectorsCatalogue.vue";
+
+const entry = (server: string, state: string) => ({ server, state, defined: state !== "undefined", uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", fix: state === "failed" });
+const whole = {
+  entries: [entry("sentry", "failed"), entry("github", "connected")],
+  seen: [{ server: "claude_ai_Notion", source: "claude.ai", ok: 17, ko: 0, agents: [{ id: "b", name: "Bach" }], at: "2026-11-26T09:00:00Z" }],
+  to_fix: 1, unreadable: "", tally: [{ state: "failed", n: 1 }, { state: "connected", n: 1 }], using: 3, absent: 2,
+};
+const props = { catalogue: whole, whole, now: Date.parse("2026-11-26T10:14:00Z") };
+
+test("the head says the brick's counts and the pills its tally in its order, then the variables absent", async () => {
+  const { find, findAll } = await mount(Catalogue, props);
+  assert.match(find("[data-test=connectors-counts]")!.textContent!, /2 serveurs · 3 agents · 1 à régler/);
+  assert.deepEqual(findAll("[data-test=connectors-summary-state]").map((p) => p.textContent!.replace(/\s+/g, " ").trim()), ["1 en échec", "1 connecté"]);
+  assert.match(find("[data-test=connectors-summary-absent]")!.textContent!, /2/);
+});
+
+test("one row a defined server; the connectors seen are apart", async () => {
+  const { findAll } = await mount(Catalogue, props);
+  assert.equal(findAll("[data-test=connector-row]").length, 2);
+  assert.equal(findAll("[data-test=connector-seen]").length, 1);
+});
+
+test("nothing defined, nothing seen, says so; an unreadable file is a notice", async () => {
+  const empty = { entries: [], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 };
+  assert.ok((await mount(Catalogue, { ...props, catalogue: empty, whole: empty })).find("[data-test=connectors-none]"));
+  const broken = { ...empty, unreadable: "mcp.toml : TOML invalide" };
+  assert.match((await mount(Catalogue, { ...props, catalogue: broken, whole: broken })).find("[data-test=connectors-unreadable]")!.textContent!, /TOML invalide/);
+});

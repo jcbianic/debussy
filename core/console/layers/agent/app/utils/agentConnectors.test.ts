@@ -50,18 +50,11 @@ test("a source is said by the domain's word: claude.ai or the account", () => {
   assert.equal(connectorSource("account", FR), "compte");
 });
 
-test("the summary counts each state once and the variables absent, in the tally's order", () => {
-  const c = { entries: [entry("a", "failed", { variables: [{ name: "X", present: false }, { name: "Y", present: false }] }), entry("b", "connected"), entry("c", "failed")], seen: [], to_fix: 2, unreadable: "" };
-  const s = connectorSummary(c, FR);
-  assert.deepEqual(s.states.map((x) => [x.state, x.n]), [["connected", 1], ["failed", 2]]);
-  assert.equal(s.absent, 2);
-  assert.equal(s.agents, 0);
-});
-
-test("the agents counted are the distinct ones that use a server", () => {
-  const use = (agent: string) => ({ agent, agent_name: agent, mode: "strict", state: "connected", status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" });
-  const c = { entries: [entry("a", "connected", { uses: [use("r"), use("s")] }), entry("b", "connected", { uses: [use("r")] })], seen: [], to_fix: 0, unreadable: "" };
-  assert.equal(connectorSummary(c, FR).agents, 2);
+test("the summary dresses what the brick counted: the states in its order, the agents, the variables absent", () => {
+  const c = { tally: [{ state: "failed", n: 2 }, { state: "connected", n: 1 }], using: 2, absent: 2 };
+  const m = connectorSummary(c, FR);
+  assert.deepEqual(m.states.map((x) => [x.state, x.n, x.label]), [["failed", 2, "en échec"], ["connected", 1, "connecté"]]);
+  assert.deepEqual([m.agents, m.absent], [2, 2]);
 });
 
 test("the term narrows servers by name, variable and agent; a seen connector by name and source", () => {

@@ -19,6 +19,7 @@ const CATALOGUE = {
   seen: [{ server: "claude_ai_Notion", source: "claude.ai", ok: 17, ko: 0, agents: [{ id: "b", name: "Bach" }], at: "2026-11-26T09:00:00Z" }],
   to_fix: 1,
   unreadable: "",
+  tally: [{ state: "failed", n: 1 }, { state: "connected", n: 1 }], using: 2, absent: 1,
 };
 const props = { filter: { source: "", q: "" }, now: Date.parse("2026-11-26T10:14:00Z") };
 const serve = (c: unknown) => { gateway.on("GET /api/connectors", () => c); gateway.on("GET /api/agents", () => ({ agents: [], organisation: [] })); };
@@ -54,7 +55,7 @@ test("with nothing seen, the section is not drawn", async () => {
 });
 
 test("an mcp.toml that does not read is a notice, and the servers the agents name are not defined", async () => {
-  serve({ entries: [entry("github", "undefined")], seen: [], to_fix: 1, unreadable: "mcp.toml : TOML invalide" });
+  serve({ entries: [entry("github", "undefined")], seen: [], to_fix: 1, unreadable: "mcp.toml : TOML invalide", tally: [{ state: "undefined", n: 1 }], using: 0, absent: 0 });
   const { find } = await mount(Region, props);
   await settle();
   assert.match(find("[data-test=connectors-unreadable]")!.textContent!, /mcp\.toml ne définit rien : mcp\.toml : TOML invalide/);
@@ -62,7 +63,7 @@ test("an mcp.toml that does not read is a notice, and the servers the agents nam
 });
 
 test("no mcp.toml says so, with who edits it", async () => {
-  serve({ entries: [], seen: [], to_fix: 0, unreadable: "" });
+  serve({ entries: [], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 });
   const { find } = await mount(Region, props);
   await settle();
   assert.match(find("[data-test=connectors-none]")!.textContent!, /Aucun serveur défini\. mcp\.toml se modifie à la main ou par l'Instance Steward\./);

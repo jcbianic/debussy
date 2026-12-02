@@ -801,7 +801,7 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
     for id in sorted(states):
         c = states[id]
         for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.leaks):
-            if x.server not in defined and x.server not in named:
+            if x.server not in defined and x.server not in named and x.ok + x.ko > 0:  # only those a run called
                 others.setdefault(x.server, []).append((id, x))
     seen = [
         Seen(
@@ -843,9 +843,24 @@ def variables(env: Sequence[str], present: set[str]) -> list[Variable]:
     return [Variable(n, n in present) for n in env]
 
 
+def needs_fix(state: str, absent: Sequence[str]) -> bool:
+    """Whether a server is to fix: failed, undefined, or with a variable absent from `.env.local`."""
+    return state in ("failed", "undefined") or bool(absent)
+
+
 def to_fix(entries: Sequence[Entry], absent: Mapping[str, Sequence[str]]) -> int:
-    """The servers of the instance to fix, each counted once: failed, undefined, or with a variable absent (`absent`, by server)."""
-    return sum(e.state in ("failed", "undefined") or bool(absent.get(e.server)) for e in entries)
+    """The servers of the instance to fix, each counted once (`needs_fix`; `absent`: the variables absent, by server)."""
+    return sum(needs_fix(e.state, absent.get(e.server, ())) for e in entries)
+
+
+def tally(entries: Sequence[Entry]) -> tuple[tuple[str, int], ...]:
+    """How many servers are in each state, in the order the states are told (`WORST_FIRST`), the empty ones left out."""
+    return tuple((s, n) for s in WORST_FIRST if (n := sum(e.state == s for e in entries)))
+
+
+def agents_using(entries: Sequence[Entry]) -> int:
+    """How many distinct agents use a server of the catalogue."""
+    return len({u.agent for e in entries for u in e.uses})
 
 
 UNCOMMITTED_BEFORE = "Ce fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit."  # the line the core adds when the file was not clean before the Director wrote

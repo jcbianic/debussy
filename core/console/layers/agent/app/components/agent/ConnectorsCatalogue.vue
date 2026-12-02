@@ -37,7 +37,7 @@ const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("age
         <li v-for="s in catalogue.seen" :key="s.server" class="skills-row skills-row--cols connector-row" data-test="connector-seen" :data-server="s.server">
           <div class="skills-row__main"><span class="agent-skill-name mono">{{ s.server }}</span> <BasePill outline data-test="connector-source">{{ connectorSource(s.source, tongue) }}</BasePill></div>
           <span class="skills-row__state" />
-          <span class="skills-row__agents"><AgentConnectorHolders :ids="s.agents.map((a) => a.id)" :listing="listing" /></span>
+          <span class="skills-row__agents"><AgentSkillHolders tab="connectors" :ids="s.agents.map((a) => a.id)" :listing="listing" /></span>
           <span class="mcp-calls">{{ s.ok }} ✓ · {{ s.ko }} ✕</span>
           <span class="mcp-run">{{ s.at ? ago(s.at, now, tongue) : "—" }}</span>
         </li>
