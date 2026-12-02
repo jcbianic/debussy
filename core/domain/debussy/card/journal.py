@@ -536,7 +536,7 @@ def measure_rows(m: ms.Measure, targets: Targets | None = None) -> list[MeasureR
     for name, row in rows.items():  # the figure against its range: Cycle says where it stands, the view copies
         if targets is not None and (read := targets.read(name, row.head, m.usual.get(name))):
             row.out, row.delta, row.side, row.source = read.out, read.delta, read.side, read.source
-            row.state = {"out": "out", "within": "in", "unranged": "short"}[read.status]
+            row.state = "out" if read.status == "out" else "in" if read.status == "within" else "short"
             if read.source == "target":
                 row.usual = UsualRangeView(low=read.low, high=read.high, n=0)
     return list(rows.values())
