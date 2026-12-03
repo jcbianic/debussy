@@ -69,7 +69,7 @@ from debussy.agent import (
     Unfilled,
     agent_fiche,
 )
-from debussy.board import BoardConversation, Boards, Synced, read_post
+from debussy.board import BoardConversation, Boards, Orphan, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -314,6 +314,30 @@ class Upkeep:
                 setattr(self._instance, c.field, getattr(state.defined, c.field))
         restart = [c for c in state.changes if c.field not in HOT]
         return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
+
+    def orphans(self) -> list[Orphan]:
+        """The references that lead nowhere: the boards' (`Boards.orphans`), then `debussy.toml`'s (`[instance] steward`, `[archive] agent`,
+        `[priority] boards`) and the cast's (a line whose agent is gone, by its persona). It says, corrects nothing; one that does not read
+        is `state`'s to say."""
+        found = self._boards.orphans() if self._boards is not None else []
+        agents, i = {STEWARD, *self._agents.declared()}, self._instance
+        if i is not None:
+            try:
+                steward = read_post(i.steward or STEWARD, "instance.steward", INSTANCE_STEWARD).agent
+            except DomainError:
+                steward = STEWARD
+            if steward not in agents:
+                found.append(Orphan(file=FILE, key="[instance] steward", target=steward))
+            if i.archive is not None and i.archive.agent not in agents:
+                found.append(Orphan(file=FILE, key="[archive] agent", target=i.archive.agent))
+            found += [Orphan(file=FILE, key="[priority] boards", target=b) for b in i.priority.boards if not self._there(b)]
+        return found + [Orphan(file="cast.toml", key="cast", target=w) for w in self._agents.miscast().orphans]
+
+    def _there(self, board: str) -> bool:
+        try:
+            return self._boards is not None and bool(self._boards.get(board))
+        except DomainError:
+            return False
 
     def _own(self) -> str:
         """The id of the instance's own board, empty when it has none (or no Board to ask)."""
