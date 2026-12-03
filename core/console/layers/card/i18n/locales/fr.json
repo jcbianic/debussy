@@ -403,7 +403,7 @@
       "awaitsDecision": "attend ta décision",
       "upcoming": "à venir"
     },
-    "contract": { "criterion": "Critère", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promis", "notPromised": "non promise", "ticket": "Ticket", "promise": "{tickets} · promesse : {bricks}, {edges}, {interfaces}", "tickets": "{n} ticket | {n} tickets", "bricks": "{n} brique | {n} briques", "edges": "{n} arête | {n} arêtes", "interfaces": "{n} interface | {n} interfaces", "verified": "vérifié", "unproven": "sans preuve", "unmeasured": "non mesuré", "unmeasuredWhy": "non mesuré : {why}", "whyConsole": "la console", "whyTool": "l'outil", "found": "constaté", "missing": "manque", "outside": "Hors contrat", "files": "{n} fichier | {n} fichiers" },
+    "contract": { "criterion": "Critère", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promis", "notPromised": "non promise", "ticket": "Ticket", "promise": "{tickets} · promesse : {bricks}, {edges}, {interfaces}", "tickets": "{n} ticket | {n} tickets", "bricks": "{n} brique | {n} briques", "edges": "{n} arête | {n} arêtes", "interfaces": "{n} interface | {n} interfaces", "verified": "vérifié", "unproven": "sans preuve", "unmeasured": "non mesuré", "unmeasuredWhy": "non mesuré : {why}", "whyConsole": "la console", "whyTool": "l'outil", "whyFast": "la suite rapide", "at": "au commit {commit}", "found": "constaté", "missing": "manque", "outside": "Hors contrat", "files": "{n} fichier | {n} fichiers" },
     "stale": { "code": "STALE", "at": "à {time}", "since": "depuis votre lecture.", "nothingSent": "rien envoyé", "noteKept": "note gardée", "codeHint": "409 en HTTP, 3 en CLI", "close": "Fermer" },
     "decisions": {
       "label": "Ce qu'elle attend",

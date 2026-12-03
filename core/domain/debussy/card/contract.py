@@ -100,6 +100,24 @@ def _structure_cell(promised: Sequence[str], measure: ms.Measure | None, validat
     return ContractCell.model_validate({"proof": "structure", "state": state, "found": found, "missing": missing, "why": why})
 
 
+def _test_cell(card: int, criterion: str, measure: ms.Measure | None, promised: bool) -> ContractCell | None:
+    """The Test cell of `criterion` from the last `measure`'s proof names (`proof:<card>:<Cn>:<suite>:<test>`, ADR 0072; those of another
+    card never count): `verified` with the tests that ran, else `unmeasured` (`fast` on the fast track) when they exist only in the sources,
+    else `promised` (None when the criterion promised no test and none declares it). A claim anywhere else is no proof."""
+    ran: list[str] = []
+    sources: list[str] = []
+    for name, value in (measure.report if measure else {}).items():
+        head, _, rest = name.partition(f"{ms.PROOF}{card}:")
+        if head or not rest.startswith(f"{criterion}:"):
+            continue
+        (ran if value else sources).append(rest.partition(":")[2])
+    if ran:
+        return ContractCell(proof="test", state="verified", tests=ran)
+    if sources and measure:
+        return ContractCell(proof="test", state="unmeasured", why="fast" if measure.suite == "fast" else "")
+    return ContractCell(proof="test") if promised else None
+
+
 def _outside(tickets: Sequence[Any], s: ms.Structure) -> list[ContractOutside]:
     """The structure `s` moved that no ticket promises, by brick (its files counted, never named; the interface names moved under it) and
     by edge. A family the measure did not give adds nothing. A brick counts as promised when any ticket names it, in `bricks`, an edge or an interface."""
@@ -126,6 +144,7 @@ def _outside(tickets: Sequence[Any], s: ms.Structure) -> list[ContractOutside]:
 
 
 def grid(
+    card: int,
     held: Mapping[int, Artifact],
     types: Sequence[ArtifactTypeView],
     measure: ms.Measure | None = None,
@@ -143,13 +162,21 @@ def grid(
         carrying = [t for t in tickets if c.id in t.criteria]
         elements = _promised_elements(carrying)
         proofs = [*c.proofs, "structure"] if elements and "structure" not in c.proofs else c.proofs  # the plan may add a proof
+        test = _test_cell(card, c.id, measure, "test" in proofs)  # a test may prove what only a capture was promised
         rows.append(
             ContractRow(
                 id=c.id,
                 text=c.text,
                 cells=[
-                    _structure_cell(elements, measure, validating) if p == "structure" else ContractCell.model_validate({"proof": p})
-                    for p in proofs
+                    x
+                    for p in (p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test))
+                    if (
+                        x := test
+                        if p == "test"
+                        else _structure_cell(elements, measure, validating)
+                        if p == "structure"
+                        else ContractCell.model_validate({"proof": p})
+                    )
                 ],
                 tickets=[t.id for t in carrying],
             )
@@ -171,6 +198,7 @@ def grid(
         rows=rows,
         tickets=len(tickets),
         promise=promise,
+        commit=measure.commit[:7] if measure else "",
         outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
         structure={x: states.count(x) for x in ("verified", "promised", "unproven", "unmeasured") if x in states}
         if any(x != "promised" for x in states)  # nothing measured, nothing judged: no count

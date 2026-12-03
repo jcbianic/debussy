@@ -1734,6 +1734,7 @@ class Cards:
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         return CardDetail(
             contract=ct.grid(
+                c.id,
                 held,
                 w.types,
                 j.measurement(last) if last else None,

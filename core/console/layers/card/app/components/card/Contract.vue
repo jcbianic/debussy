@@ -29,7 +29,7 @@ const PROOFS = [
         <th scope="row"><b class="num">{{ r.id }}</b> <span data-test="card-contract-text">{{ r.text }}</span></th>
         <template v-for="p in PROOFS" :key="p.proof">
           <td v-if="cellOf(r, p.proof)" class="card-contract__cell" :data-state="cellOf(r, p.proof)!.state" :data-test="`card-contract-cell-${p.proof}`">
-            <CardContractStructure v-if="p.proof === 'structure' && cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" />
+            <CardContractProof v-if="cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" :commit="contract.commit" />
             <template v-else><UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}</template>
           </td>
           <td v-else class="card-contract__cell" data-state="none" :data-test="`card-contract-cell-${p.proof}`" :aria-label="t('card.contract.notPromised')">–</td>
