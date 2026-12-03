@@ -3,7 +3,8 @@ the declaration its board gives, whether the framing is checked. A refusal write
 
 import pytest
 
-from debussy.card import Change, NewCard
+from conftest import seen_of
+from debussy.card import Change, Decide, NewCard
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.journal import Journal
@@ -373,6 +374,68 @@ def test_a_missing_promise_is_unproven_once_the_validation_itself_awaits(gated, 
     demo.write_text("# Démo\n")
     gated.cards.deposit("1", "demo", [demo], HANDLER)
     assert structure_cell(gated).state == "unproven"
+
+
+LANDED = """
+[board]
+name = "Landed"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Cadrage"
+contract = "Critères d'acceptation"
+
+[[types.artifacts]]
+id = "build-plan"
+label = "Plan"
+plan = true
+
+[[types.artifacts]]
+id = "demo"
+label = "Démo"
+
+[[types.decisions]]
+id = "accept"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "landing"
+from = ["framing"]
+when = { decision = "accept" }
+
+[[states]]
+id = "done"
+from = ["landing"]
+end = "success"
+"""
+
+
+@pytest.fixture
+def landed(world, tmp_path):
+    world.define("landed", LANDED)
+    world.cards.create(NewCard(title="Le tri", board="landed", type="work"))
+    world.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    promising(world, tmp_path, bricks=["card"], edges=["+card→board"])
+    measured(world, WORDS)
+    return world
+
+
+def test_a_missing_promise_stays_unproven_after_the_go_whatever_the_decision_is_called(landed, tmp_path):  # 311:C12
+    demo = tmp_path / "demo.md"
+    demo.write_text("# Démo\n")
+    landed.cards.deposit("1", "demo", [demo], HANDLER)
+    assert structure_cell(landed).state == "unproven"  # the validation (here `accept`) awaits
+    landed.cards.write("1", Decide(seen=seen_of(landed.cards, "1"), decision="accept", option="ok"), DIRECTOR)
+    landed.cards.set("1", Change.to_state("landing"), DIRECTOR)  # the Go is given: the card lands, not at an end
+    assert structure_cell(landed).state == "unproven"
 
 
 def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_row(framed, tmp_path):  # 311:C12
