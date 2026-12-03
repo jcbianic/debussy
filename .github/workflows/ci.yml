@@ -5,7 +5,10 @@ name: ci
 # `fast` runs on every pull request, whatever its base (stacked pull requests get their check too), on every push to `next`, and by hand.
 # `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
-# The full suite (`debussy test`, e2e included) does not run here yet: its e2e is red on Linux (a layout test), see its own card.
+# The full suite (`debussy test`, e2e included) is not run here yet, and is still to be reactivated as a `full` job on push to `next` (not
+# required): one e2e test checks a layout to the pixel (a fold button against its column's edge), and it fails on the runner's fonts.
+# To bring `full` back: make that test, or the tile's CSS, hold under the runner's Chromium, then add the job (the `fast` tooling, plus
+# `pnpm install --frozen-lockfile` and `pnpm exec playwright install --with-deps chromium` in core/console, then `uv run debussy test`).
 # The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix,
 # or the required check never shows up and every pull request is blocked.
 
