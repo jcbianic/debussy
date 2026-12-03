@@ -493,6 +493,7 @@ test("the old address of the agents, /organisation, is permanent: its query and 
   await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));   // the browser's own navigation: the route sends on
   await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
   await expected(404, "/api/agents/card-handler");   // no agent has that id yet: its page reads it and is told so, which may land after the address
+  await expected(404, "/api/agents/card-handler/costs");   // ?view=costs: the tab reads its costs too, and is told so as well
 });
 
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
@@ -6730,8 +6731,8 @@ test("an agent's Skills tab by the keyboard: « / » searches, Enter opens the s
   assert.equal(dropped.status, 0, dropped.stderr);
 });
 
-test("one bar on the eight views of the Library: the current tab, the old addresses, the header kept as it scrolls, a row that scrolls at 390 px", EACH, async () => {
-  const views = [["skills", "Skills"], ["avatars", "Avatars"], ["agents", "Agents"], ["personas", "Personas"], ["boards", "Boards"], ["skins", "Skins"], ["sources", "Sources"], ["updates", "Mises à jour"]];
+test("one bar on the nine views of the Library: the current tab, the old addresses, the header kept as it scrolls, a row that scrolls at 390 px", EACH, async () => {
+  const views = [["skills", "Skills"], ["connectors", "Connecteurs"], ["avatars", "Avatars"], ["agents", "Agents"], ["personas", "Personas"], ["boards", "Boards"], ["skins", "Skins"], ["sources", "Sources"], ["updates", "Mises à jour"]];
   await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
   await page.setViewportSize({ width: 1280, height: 720 });
   for (const [path, label] of views) {
@@ -6740,7 +6741,7 @@ test("one bar on the eight views of the Library: the current tab, the old addres
     const nav = page.locator("nav[aria-label='Vues de la Bibliothèque']");
     await nav.waitFor();
     assert.equal((await nav.locator("a[aria-current=page]").innerText()).replace(/\s*(\d+|–)$/, ""), label, `${path}: its own tab is the current one`);
-    assert.equal(await nav.locator("a").count(), 8, `${path}: the same eight tabs`);
+    assert.equal(await nav.locator("a").count(), 9, `${path}: the same nine tabs`);
     assert.equal(await page.locator("[data-test=library-back]").count(), 0, `${path}: no way back, the bar is it`);
   }
   assert.notEqual(await page.locator("[data-test=tab-Sources]").getAttribute("data-apart"), null, "Sources has its rule");
@@ -6819,7 +6820,7 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
     const boards = page.locator("[data-test=tab-Boards]");
     await boards.waitFor();
     await page.locator("[data-test=tab-count-Boards]").filter({ hasText: /^1$/ }).waitFor();   // the board of the source, counted from the list the layout read
-    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+$|\s*–$/, "")), ["Skills", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);   // in one row, in their order
+    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+$|\s*–$/, "")), ["Skills", "Connecteurs", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);   // in one row, in their order
     await page.locator("[data-test=tab-Personas]").focus();
     await page.keyboard.press("Tab");
     assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
