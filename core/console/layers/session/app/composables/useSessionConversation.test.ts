@@ -24,8 +24,10 @@ test("the trace is read while a run goes, and not on an idle session", async () 
   gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { unmount } = await open();
+  await tick(0);
+  await tick(0);
   const first = gateway.to("GET /api/sessions/s1/trace").length;
-  assert.ok(first >= 1, "a run that ended before the first read still has its trace read");
+  assert.ok(first >= 2, "a run that ended before the first read has its trace read after it, not only before (nothing is live for the trace to follow)");
   await tick(6000);
   assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first, "nothing goes, nothing read again");
   await unmount();
@@ -37,7 +39,7 @@ test("a session that goes is live: its trace is polled", async () => {
   const { result, unmount } = await open();
   assert.equal(result.live.value, true);
   await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 2);
+  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 3, "the first read, the read the first sight of the runs asks, and one poll");
   await unmount();
 });
 

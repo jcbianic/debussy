@@ -10,9 +10,10 @@ export function useSessionConversation(id: MaybeRefOrGetter<string>) {
   const live = computed(() => !!data.value && isOngoing(data.value.session.status));
   const traced = usePolledRead(() => `session-trace-${key.value}`, () => (key.value ? api.trace(key.value) : Promise.resolve(null)), { watch: [key], when: () => !!key.value && live.value, outside: true });   // a run's stream: nothing says it moved
   const trace = computed(() => traced.data.value ?? null);
-  // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
-  const runs = computed(() => (data.value ? data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet
-  watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
+  // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more, and when the first read finds runs already over (under load,
+  // one may end between two reads: nothing is live then for the trace to follow).
+  const runs = computed(() => (data.value ? data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : ""));
+  watch(runs, (now, before) => { if (now && now !== before) void traced.refresh(); });
 
   // Who speaks in it: the agent that owns it, read once (an owner that is no assignment has none). And who wrote to it.
   const { persona } = usePersona(() => data.value?.session.owner ?? "");

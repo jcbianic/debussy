@@ -254,3 +254,11 @@ test("without an owner, a conversation not yet born shares its draft with no oth
   const b = await region({ session: "" });
   assert.equal(field(b.find).value, "");
 });
+
+test("a run that ended before the conversation was first read still has its trace read, as the recruits' and the steward's panels need", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, input_tokens: 1, output_tokens: 1 }] });
+  await region({ session: "s1" });
+  await settle();
+  assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
+});
