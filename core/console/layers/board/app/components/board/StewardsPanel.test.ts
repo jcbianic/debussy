@@ -22,7 +22,7 @@ const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landi
 const routine = () => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0, empty: false }, on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "" }) as unknown as BoardRoutine;
 const base = {
   open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
-  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, run: null, now: NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
+  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, now: NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
 // The conversation of the keeper's session stays mounted behind the activity (hidden): its session is read on the fake gateway.
 async function mount(...args: Parameters<typeof mountPanel>) {
@@ -237,4 +237,11 @@ test("a stage steward's panel has the Relèves section between Maintenant and th
   assert.equal(find("[data-test=steward-reliefs] [data-test=relief]") !== null, true, sections.join());
   const guard = await mount(StewardsPanel, base);
   assert.equal(guard.find("[data-test=steward-reliefs]"), null);
+});
+
+test("« Maintenant » draws the run the Session layer's region reads for the keeper at work, its duration and its last step", async () => {
+  gateway.on("GET /api/sessions/id-run", { session: { id: "id-run", name: "task-flux-1", status: "running", owner: "", failure: "" }, runs: [{ id: 1, started_at: "2026-11-19T09:57:20Z", result: "" }], messages: [], steps: [{ kind: "Read", text: "src/export.py" }] });
+  const { find } = await mount(StewardsPanel, { ...base, live: { session: "id-run", signature: "id-run:running:" } });
+  assert.equal(text(find("[data-test=steward-now-run]")), "run 2 min 40 s");
+  assert.match(text(find("[data-test=steward-now-step]")), /Read src\/export\.py/);
 });

@@ -125,30 +125,26 @@ test("a steward not yet born has no session to talk to", async () => {
   await unmount();
 });
 
-test("the run of the keeper at work is read with its last step, and again only when its runs change", async () => {
+test("the keeper at work is the one whose run « Maintenant » shows: its session, and a signature that changes with what it says; no session is read here", async () => {
   gateway.on("GET /api/boards/flux/stewards", stewards);
-  gateway.on("GET /api/sessions/s1", { ...session("s1"), runs: [{ id: "r1", n: 1, status: "running", started_at: "2026-11-19T09:57:00Z" }], steps: [{ kind: "Read", text: "a.py" }] });
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   result.show("watch");
   await tick(0);
-  const reads = () => gateway.to("GET /api/sessions/s1").filter((c) => String(c.query?.steps) === "1").length;
-  assert.equal(reads(), 1);
-  assert.deepEqual(result.run.value?.steps, [{ kind: "Read", text: "a.py" }]);
-  await tick(20_000);   // time passes, the stewards are read again, nothing changed
-  assert.equal(reads(), 1);
+  assert.equal(result.live.value?.session, "s1");
+  assert.match(result.live.value!.signature, /^s1:running:/);
+  assert.equal(gateway.calls.filter((c) => c.path.startsWith("/api/sessions/")).length, 0);
   result.open.value = false;
   await unmount();
 });
 
-test("a keeper at rest has no run to read", async () => {
+test("a keeper at rest has no run to show", async () => {
   gateway.on("GET /api/boards/flux/stewards", { ...stewards, stewards: [entry("watch", { status: "idle", keepers: [keeper("s1", "idle")] })] });
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   result.show("watch");
   await tick(0);
-  assert.equal(gateway.calls.filter((c) => c.path.startsWith("/api/sessions/")).length, 0);
-  assert.equal(result.run.value, null);
+  assert.equal(result.live.value, null);
   result.open.value = false;
   await unmount();
 });

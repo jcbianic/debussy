@@ -10,7 +10,7 @@ import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{
   board: { id: string; name: string }; entry: BoardStewardState | undefined; routine: BoardRoutine | undefined; stateLabel: string; states: { id: string; label: string }[];
-  keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; run: Schemas["Detail"] | null;
+  keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; live: { session: string; signature: string } | null;
   now: number; busy: boolean; failure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -73,7 +73,9 @@ const views = computed(() => [
       <template v-if="view !== 'talk'">
         <section class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.now') }}<template v-if="m.kind === 'task' && target"> · {{ target.name }}</template></span></p>
-          <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="boardRunOf(run, now)" :board="board.id" :now="now" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
+          <SessionNowRegion v-slot="{ run }" :session="live?.session ?? ''" :signature="live?.signature ?? ''" :now="now">
+            <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="run" :board="board.id" :now="now" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
+          </SessionNowRegion>
         </section>
         <section v-if="m.kind === 'stage'" class="steward-sec" data-test="steward-reliefs">
           <p class="steward-section"><span class="steward-label">{{ t('board.reliefs.title') }}</span><small class="num">{{ m.reliefs.length }}</small></p>

@@ -238,7 +238,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                  :evolution="evolution" @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle"
                  @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
-                       :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :now="now"
+                       :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :now="now"
                        :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @run="runRoutine" @switch="switchOne" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
     <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, boardReliefMark, boardReliefChipTitle, boardReliefSpan, type BoardStewardState } from "./boardStewards.ts";
+import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, boardReliefMark, boardReliefChipTitle, boardReliefSpan, type BoardStewardState } from "./boardStewards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -117,14 +117,6 @@ test("a stage steward's queue names no keeper and says since when the card is in
   assert.equal(q.current[0]!.sub, "");
   assert.equal(q.upcoming[0]!.sub, "dans l'état depuis 24 min");
   assert.deepEqual(q.handled, []);   // its cards are under its reliefs
-});
-
-test("the run is its duration and the last step of its trace; none without a run", () => {
-  const detail = { session: { failure: "" }, runs: [{ started_at: "2026-11-19T09:57:20Z", result: "API Error 529" }], steps: [{ kind: "Lit", text: "a" }, { kind: "Read", text: "b" }] } as never;
-  assert.deepEqual(boardRunOf(detail, NOW), { duration: "2 min 40 s", step: { kind: "Read", text: "b" }, error: "API Error 529" });
-  assert.equal(boardRunOf({ ...(detail as object), session: { failure: "Outil manquant" } } as never, NOW)!.error, "Outil manquant");
-  assert.equal(boardRunOf({ runs: [], steps: [] } as never, NOW), null);
-  assert.equal(boardRunOf(null, NOW), null);
 });
 
 test("relieving is refused in words before the ask: post suspended, nobody born, keeper at work with its run's age; offered at rest or failed", () => {

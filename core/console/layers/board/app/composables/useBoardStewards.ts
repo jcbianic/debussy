@@ -1,7 +1,7 @@
 // What watches a board, as its page draws it: its stewards (the guard's task stewards, each state's stage steward, the archivist: what the
 // brick says, GET /boards/{id}/stewards, read again and again, the ledger alone, and not at all while its definition is unreadable), the
 // board's watch the tiles badge (taken from the same read), the panel that shows one (its key, or `routine:<id>` for a routine, which has no entry; its view, activity or conversation; the keeper chosen,
-// which filters its queue and is the one talked to), what the keeper at work is doing (the last step of its run, read when its runs change),
+// which filters its queue and is the one talked to), the keeper at work (whose run « Maintenant » shows),
 // and which keeper's session the conversation is of (the conversation itself is the Session layer's region: it reads and says). Nothing is computed here: who is in charge, which card is next and when are the brick's.
 import type { BoardKeeper, BoardStewards, BoardStewardState, BoardStewardsView } from "../utils/boardStewards";
 
@@ -69,14 +69,12 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     return true;
   };
 
-  // What the keeper at work is doing: its session with the last step of its latest run, read when its runs change (its status or what it last
-  // said, as the stewards say it), never on a timer. A keeper at rest has nothing to read.
-  const live = computed(() => (current.value?.status !== "off" && (target.value?.status === "running" || target.value?.status === "failed") ? target.value : undefined));
-  const signature = computed(() => (live.value ? `${live.value.session}:${live.value.status}:${live.value.last_said}` : ""));
-  const runRead = usePolledRead(() => `board-stewards-run-${signature.value}`, () => (live.value?.session ? api.stewardRun(live.value.session) : Promise.resolve(null)), { when: () => false });
-  const run = computed(() => (signature.value ? runRead.data.value ?? null : null));
+  // The keeper at work or failed, whose run « Maintenant » shows (the Session layer's region reads it): its session and what changes it (its status or what it last said, as the
+  // stewards say it), so the run is read when that changes, never on a timer. A keeper at rest, or a suspended post, has none.
+  const at = computed(() => (current.value?.status !== "off" && (target.value?.status === "running" || target.value?.status === "failed") ? target.value : undefined));
+  const live = computed(() => (at.value?.session ? { session: at.value.session, signature: `${at.value.session}:${at.value.status}:${at.value.last_said}` } : null));
 
   /** Show the conversation, if there is someone to talk to. */
   const talk = () => { if (session.value) view.value = "talk"; };
-  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, talk };
+  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, live, talk };
 }
