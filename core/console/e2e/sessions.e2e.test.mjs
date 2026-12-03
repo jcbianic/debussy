@@ -3698,7 +3698,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
     assert.equal(await curtain.isVisible(), true);
     assert.equal(Number(await curtain.evaluate((el) => getComputedStyle(el).opacity)) > 0, true, "faded in");
     const motion = (selector) => bare.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
-    assert.notEqual(await motion(".curtain__layer--moon"), "none");
+    assert.notEqual(await motion(".curtain__layer--rise"), "none");
     assert.notEqual(await motion(".curtain__layer--frame"), "none");
     assert.equal(await bare.locator("[data-test=curtain] .curtain__word use[href='#curtain-word']").count(), 1, "the word, drawn from the scene's defs");
     assert.equal(await bare.locator("[data-test=curtain] [role=status]").innerText(), "Debussy démarre…", "a start, not a restart");
@@ -3781,7 +3781,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
       assert.ok(world.left <= 0 && world.top <= 0 && world.right >= vw && world.bottom >= vh, `${at}: the world covers the window ${JSON.stringify(world)}`);
       assert.equal(world.width, 480 * k, `${at}: a whole scale`);
       assert.ok(Number.isInteger(world.left) && Number.isInteger(world.top), `${at}: on whole pixels ${JSON.stringify(world)}`);
-      const moon = await box(".curtain__layer--moon");
+      const moon = await box(".curtain__layer--rise");
       assert.ok(moon.left >= 0 && moon.top >= 0 && moon.right <= vw && moon.bottom <= vh, `${at}: the moon is in sight ${JSON.stringify(moon)}`);
       const rest = await box(".curtain__layer--rest");
       assert.ok(rest.top < vh, `${at}: the reflection begins in sight ${JSON.stringify(rest)}`);
@@ -3821,7 +3821,7 @@ test("cold start without a session: the scene stands from the template to the do
       window.__frames = [];
       const look = () => {
         const scene = !!document.querySelector("[data-test=curtain]"), form = !!document.querySelector("[data-test=director-door]");
-        const moons = [...document.querySelectorAll(".curtain__layer--moon")].flatMap((m) => m.getAnimations()).map((a) => Number(a.currentTime));
+        const moons = [...document.querySelectorAll(".curtain__layer--rise")].flatMap((m) => m.getAnimations()).map((a) => Number(a.currentTime));
         window.__frames.push({ scene, form, moon: moons.length ? Math.max(...moons) : null });
         requestAnimationFrame(look);
       };
