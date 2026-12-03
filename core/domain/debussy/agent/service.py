@@ -1934,9 +1934,9 @@ class Assignments:
         form of an emitted one that nothing emitted (ADR 0076: a hand cannot make an agent)."""
         if self._agents is None:
             return None
-        if not (self._agents / f"{id}.toml").is_file():
-            return None  # before the refusal: an id with no file inscribes nothing
-        if why := self.templates._refusal(id):
+        if (self._agents / f"{id}.toml").is_file() and (
+            why := self.templates._refusal(id)
+        ):  # a file first: an id with none inscribes nothing
             raise invalid("NOT_EMITTED", why)
         d.checked_role(id)
         if (self._agents.parent / FORMER / f"{id}.toml").is_file():
