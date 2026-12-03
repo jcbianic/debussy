@@ -61,8 +61,9 @@ POST   /cards/{id}/resume                       back at work: its handler told w
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its handler
 POST   /cards/{id}/comments                     {artifact, text, mark?, line?, end_line?, zone?} or a list of them (100 at most): comments on captures of it, a zone of one a text and no mark (zone: {x, y, w, h} in proportions of the image, or "x,y,w,h"; a zone off the image, or with a mark, a line or a box, is a 422) (a mark, `conform` or `adjust`, is the Director's, on a capture alone, one a capture at most in a batch; the former `validated` is a 422), on any other artifact as a whole (line 0, text only; 422 COMMENT_FORM on a questionnaire), or
                                                  on lines of a text file (line from 1, end_line the last of a range; 422 COMMENT_LINE past its end or before line, COMMENT_FORM on another form), told once
-POST   /cards/{id}/review                       {path, line, end_line?, side?, text} or a list of them  comments on lines of the diff of its
-                                                 branch (end_line: a range of consecutive lines of one side), a journal line each (all
+POST   /cards/{id}/review                       {path, line?, end_line?, side?, text} or a list of them  comments on lines of the diff of its
+                                                 branch (end_line: a range of consecutive lines of one side; no line, or 0: the whole file,
+                                                 with no end_line and no old side), a journal line each (all
                                                  or none), told to its handler in one message; 422 for a file, a line or a range
                                                  not in the diff; it moves nothing
 

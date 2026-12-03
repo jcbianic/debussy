@@ -2,6 +2,8 @@
 
 import time
 
+import pytest
+
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard, Split, SubCard, Write
@@ -765,9 +767,25 @@ def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them
     )
     assert client.post("/cards/1/review", json={"path": "a.py", "line": 99, "text": "x"}).status_code == 422
     assert client.post("/cards/1/review", json=[]).status_code == 422
-    assert client.post("/cards/1/review", json={"path": "a.py", "line": 0, "text": "x"}).status_code == 422
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": -1, "text": "x"}).status_code == 422
     assert client.post("/cards/9/review", json={"path": "a.py", "line": 2, "text": "x"}).status_code == 404
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "comment"]) == 3
+
+
+@pytest.mark.proves("332:C3")
+def test_a_review_without_a_line_comments_the_whole_file_and_the_diff_carries_it_with_line_0(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    card_branch(world, "1")
+    r = client.post("/cards/1/review", json={"path": "a.py", "text": "Tout le fichier"})
+    assert r.status_code == 200 and r.json()["count"] == 1
+    client.post("/cards/1/review", json={"path": "a.py", "line": 2, "text": "Une ligne"})
+    [a, _] = client.get("/cards/1/diff").json()["files"]
+    assert [(c["line"], c["end_line"], c["side"], c["anchor"], c["outdated"]) for c in a["comments"]] == [
+        (0, 0, "new", "", False),
+        (2, 2, "new", "deux", False),
+    ]
+    assert client.post("/cards/1/review", json={"path": "a.py", "side": "old", "text": "x"}).status_code == 422
 
 
 def test_a_review_range_is_posted_with_end_line_and_the_diff_carries_it(client, world):

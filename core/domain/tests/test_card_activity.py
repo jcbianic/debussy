@@ -912,6 +912,64 @@ def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewe
     assert w.cards.write(c, rc(line=2, side="old"), DIRECTOR).count == 1  # `two`, removed: a line of the old side
 
 
+def fc(path="a.py", text="Tout le fichier", **kw):
+    return ReviewComment(path=path, text=text, **kw)  # no line: the whole file
+
+
+@pytest.mark.proves("332:C3")
+def test_a_comment_without_a_line_is_one_on_the_file_written_without_line_side_or_anchor_and_told_first(reviewed):
+    w, c = reviewed
+    assert ReviewComment(path="a.py", text="x").line == 0
+    w.cards.write(c, Review(comments=[rc("a.py", 2, "Une ligne"), fc()]), DIRECTOR)
+    [first, second] = [e for e in Journal(w.ledger).of(f"card:{c}") if e.kind == "comment"]
+    assert first.text == "a.py:2 : Une ligne"
+    assert second.text == "a.py : Tout le fichier"
+    assert not {"line", "side", "anchor"} & set(second.data) and "commit" in second.data
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
+    assert m.body.split("\n")[1:3] == ["- `a.py` (le fichier) : Tout le fichier", "- `a.py:2` : Une ligne"]
+
+
+@pytest.mark.proves("332:C3")
+def test_a_file_comment_is_refused_whole_with_an_end_a_side_or_a_file_outside_the_diff(reviewed):
+    w, c = reviewed
+    for x, code in [(fc(end_line=3), "DIFF_LINE"), (fc(side="old"), "DIFF_LINE"), (fc("zz.py"), "DIFF_FILE")]:
+        assert kinded(lambda x=x: w.cards.write(c, Review(comments=[rc(), x]), DIRECTOR)) == (Kind.INVALID, code)
+    assert comments(w, c) == []
+
+
+@pytest.mark.proves("332:C3")
+def test_a_journal_with_a_file_comment_and_line_comments_still_reads_as_a_diff(reviewed):
+    w, c = reviewed
+    w.cards.write(c, Review(comments=[fc(), rc("a.py", 2)]), DIRECTOR)
+    [a, _] = w.cards.diff(c).files
+    assert [(x.line, x.end_line, x.side, x.anchor, x.outdated) for x in a.comments] == [
+        (0, 0, "new", "", False),
+        (2, 2, "new", "deux", False),
+    ]
+
+
+@pytest.mark.proves("332:C2")
+def test_a_file_comment_is_never_outdated_while_the_file_is_in_the_diff_and_leaves_the_view_with_it(reviewed):
+    w, c = reviewed
+    w.cards.write(c, fc("b.py"), DIRECTOR)
+    (w.repo / "b.py").write_text("un\nDEUX\ntrois\n")
+    _git(w.repo, "commit", "-qam", "again")
+    [x] = next(f for f in w.cards.diff(c).files if f.path == "b.py").comments
+    assert (x.line, x.outdated) == (0, False)
+    _git(w.repo, "rm", "-q", "-f", "b.py"), _git(w.repo, "commit", "-qm", "gone")  # b.py was added by the branch: it leaves the diff
+    assert [f.path for f in w.cards.diff(c).files] == ["a.py"]
+    assert len(comments(w, c)) == 1
+
+
+@pytest.mark.proves("332:C3")
+def test_a_file_cut_at_400_lines_takes_a_file_comment(reviewed):
+    w, c = reviewed
+    (w.repo / "big.py").write_text("".join(f"l{n}\n" for n in range(1, 500)))
+    _git(w.repo, "add", "-A"), _git(w.repo, "commit", "-qm", "big")
+    assert next(f for f in w.cards.diff(c).files if f.path == "big.py").truncated
+    assert w.cards.write(c, fc("big.py"), DIRECTOR).count == 1
+
+
 @pytest.fixture
 def ranged(reviewed):
     """`reviewed`, and `c.py`: twelve lines on the base, its lines 2 to 4 replaced and its line 12 too, so that the diff shows its lines 1 to
@@ -1008,7 +1066,7 @@ def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
     assert kinded(lambda: w.cards.write(c, rc(text="  "), DIRECTOR)) == (Kind.INVALID, "TEXT")
     assert w.cards.write(c, Review(comments=[rc()] * 100), DIRECTOR).count == 100
     with pytest.raises(ValidationError):
-        ReviewComment(path="a.py", line=0, text="x")
+        ReviewComment(path="a.py", line=-1, text="x")
     with pytest.raises(ValidationError):
         ReviewComment(path="a.py", line=1, end_line=0, text="x")
 

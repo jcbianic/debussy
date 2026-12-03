@@ -90,11 +90,11 @@
         a line of a kind its type declares written to its journal; told to its handler, or to whom asked when it answers a line. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--closing TEXT] [--json]
-    debussy card review --id N --path P --line L [--end-line E] [--side new|old] TEXT... [--json]
+    debussy card review --id N --path P [--line L] [--end-line E] [--side new|old] TEXT... [--json]
     debussy card review --id N --batch FILE [--json]
-        a comment on a line of the diff of the card's branch (--side old: a removed line), or on a range of consecutive lines of one side
-        (--end-line: the last), or several in one go (--batch: a JSON file, a list of {path, line, end_line, side, text}; not with
-        --end-line), all or none, as the diff shows them now; the handler is told once, in one message, and
+        a comment on a line of the diff of the card's branch (--side old: a removed line), on a range of consecutive lines of one side
+        (--end-line: the last), or on the whole file (no --line, or --line 0: no --end-line, no --side old), or several in one go
+        (--batch: a JSON file, a list of {path, line?, end_line?, side?, text}; not with --end-line), all or none, as the diff shows them now; the handler is told once, in one message, and
         nothing moves
     debussy card answer --id N --batch FILE [--closing TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
@@ -1302,7 +1302,9 @@ def answer(
 @app.command()
 @guarded
 def review(
-    text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined), with --path and --line.")] = None,
+    text: Annotated[
+        list[str] | None, typer.Argument(help="The comment (words joined), with --path (and --line, unless it is on the whole file).")
+    ] = None,
     id: Id = "",
     path: Annotated[
         str,
@@ -1310,7 +1312,9 @@ def review(
             "--path", help="The file of the diff of the card's branch (a connected repository's file is led by its id: api/src/x.py)."
         ),
     ] = "",
-    line: Annotated[int, typer.Option("--line", min=0, help="The line's number on its side (card diff shows the rows).")] = 0,
+    line: Annotated[
+        int, typer.Option("--line", min=0, help="The line's number on its side (card diff shows the rows); 0 or none: the whole file.")
+    ] = 0,
     end_line: Annotated[
         int,
         typer.Option(
@@ -1320,11 +1324,13 @@ def review(
     side: Annotated[str, typer.Option("--side", help="new: a line added or kept (default); old: a line removed.")] = "new",
     batch: Annotated[
         Path | None,
-        typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {path, line, end_line?, side, text}."),
+        typer.Option(
+            "--batch", help="Several comments in one go: a JSON file, a list of {path, line?, end_line?, side?, text} (no line: the file)."
+        ),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the handler is told once, and nothing moves."""
+    """Comment lines, or a whole file, of the diff of a card's branch (one, or a --batch), all or none; the handler is told once, and nothing moves."""
     req: ReviewComment | Review
     if batch is not None:
         if text or path or line or end_line:
@@ -1332,7 +1338,9 @@ def review(
         try:
             req = Review(comments=TypeAdapter(list[ReviewComment]).validate_json(read_text(batch)))
         except ValidationError as e:
-            raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, end_line, side, text}} : {e.errors()[0]['msg']}") from None
+            raise invalid(
+                "BATCH", f"--batch : une liste JSON de {{path, line?, end_line?, side?, text}} : {e.errors()[0]['msg']}"
+            ) from None
     else:
         req = ReviewComment.model_validate(
             {"path": path, "line": line, "end_line": end_line or None, "side": side, "text": " ".join(text or [])}

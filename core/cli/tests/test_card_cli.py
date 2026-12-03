@@ -945,6 +945,20 @@ def test_a_review_comments_a_range_with_end_line_and_a_batch_may_carry_it_but_no
     assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "3", "--end-line", "2", "x").exit_code == 2  # backward
 
 
+@pytest.mark.proves("332:C3")
+def test_a_review_comments_a_whole_file_without_a_line_alone_or_in_a_batch(world, tmp_path, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    card_branch(world, "1")
+    r = cli("card", "review", "--id", "1", "--path", "a.py", "Tout", "le", "fichier")
+    assert r.exit_code == 0 and r.output.startswith("reviewed 1")
+    assert "a.py : Tout le fichier" in cli("journal", "--scope", "card:1").output
+    batch = tmp_path / "r.json"
+    batch.write_text(json.dumps([{"path": "a.py", "text": "Le fichier"}, {"path": "b.py", "line": 2, "text": "Une ligne"}]))
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 0
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "0", "--side", "old", "x").exit_code == 2
+
+
 def test_the_handler_of_another_card_cannot_review(world, cli):
     world.define("ask", ASK)
     cli("card", "create", "--title", "T", "--board", "ask")
