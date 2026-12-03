@@ -880,6 +880,19 @@ class ContractCell(View):
     tests: list[str] = []  # the `test` cell: the tests that declared the criterion and ran, each `suite:name` (card 309)
 
 
+class ContractFinding(View):
+    """A finding of the review (`[Rn: C3]`): its id, the line it stands on, what it says, the criteria it names and where to open it: the
+    type, the version and the artifact (its id) of the review's last deposit (card 309)."""
+
+    id: str
+    line: int
+    text: str
+    criteria: list[str] = []
+    type: str
+    version: int
+    artifact: int
+
+
 class ContractRow(View):
     """One criterion of the contract: its id (`C3`), its text, and its promised cells only, in the canonical order of the proofs."""
 
@@ -889,6 +902,9 @@ class ContractRow(View):
     tickets: list[
         str
     ] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
+    findings: list[
+        ContractFinding
+    ] = []  # the findings of the review's last deposit that name it: the row is contested (card 309); its boxes keep their state
 
 
 class ContractPromise(View):
@@ -920,6 +936,7 @@ class ContractView(View):
     tickets: int = 0  # the tickets of the plan deposited; 0 before it
     promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
     commit: str = ""  # the commit the last measure was taken at (short): what a verified test box was verified on; empty before a measure
+    off: list[ContractFinding] = []  # the findings of the review that name no criterion of the contract (« Hors contrat »)
     outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
     structure: dict[
         str, int

@@ -23,6 +23,15 @@ label = "Cadrage"
 contract = "Critères d'acceptation"
 
 [[types.artifacts]]
+id = "review"
+label = "Revue"
+findings = true
+
+[[types.artifacts]]
+id = "notes"
+label = "Notes"
+
+[[types.artifacts]]
 id = "screens"
 label = "Les écrans"
 form = "captures"
@@ -174,3 +183,57 @@ def test_only_the_last_version_and_a_key_with_an_after_capture_count(framed, tmp
     assert cell(framed, 1, "capture").state == "promised"
     capture(framed, tmp_path, ("home", "C2", "after", "x=z"), commit="ccccccc")
     assert [(s.version, s.config) for s in cell(framed, 1, "capture").shots] == [(3, "x=z")]
+
+
+# ------------------------------------------------------------------------------------------------------- the review contests (C3), claims colour nothing (C4)
+
+
+def review(world, tmp_path, text, name="revue.md", type="review"):
+    f = tmp_path / name
+    f.write_text(text)
+    world.cards.deposit("1", type, [f], HANDLER)
+
+
+def contract(world):
+    return world.cards.get("1").contract
+
+
+@pytest.mark.proves("309:C3")
+def test_a_finding_naming_cn_contests_its_row_even_when_its_test_is_verified(framed, tmp_path):
+    measured(framed, {"proof:1:C1:pytest:t.test_a": 1})
+    review(framed, tmp_path, "# Revue\n\n- [R1: C1] le tri oublie les égalités\n")
+    row = contract(framed).rows[0]
+    assert cell(framed, 0).state == "verified"  # the test box keeps its state
+    [f] = row.findings
+    assert (f.id, f.line, f.text, f.type, f.version) == ("R1", 3, "le tri oublie les égalités", "review", 1)
+    assert f.artifact > 0 and contract(framed).off == []
+    assert contract(framed).rows[1].findings == []
+
+
+@pytest.mark.proves("309:C3")
+def test_a_finding_naming_no_criterion_goes_off_contract(framed, tmp_path):
+    review(framed, tmp_path, "- [R1] hors sujet\n- [R2: C9] critère inconnu\n- [R3: C9, C2] un seul est connu\n")
+    ct = contract(framed)
+    assert [f.id for f in ct.off] == ["R1", "R2"]
+    assert [f.id for f in ct.rows[1].findings] == ["R3"]  # a known criterion among unknown ones contests that row
+    assert ct.off[1].criteria == ["C9"]
+
+
+@pytest.mark.proves("309:C3")
+def test_only_the_last_deposit_of_the_review_counts(framed, tmp_path):
+    review(framed, tmp_path, "- [R1: C1] a\n", name="un.md")
+    review(framed, tmp_path, "- [R2: C2] b\n", name="deux.md")
+    ct = contract(framed)
+    assert [r.findings for r in ct.rows[:1]] == [[]] and [f.id for f in ct.rows[1].findings] == ["R2"]
+
+
+@pytest.mark.proves("309:C4")
+def test_an_agents_claim_changes_no_box(framed, tmp_path):
+    before = contract(framed).model_dump()
+    review(framed, tmp_path, "# Revue\n\n## Ce qui tient\n\n- C1 tenu\n- C2 vérifié par test_x\n", name="r.md")
+    review(framed, tmp_path, "- C1 vérifié par test_x\n- C2 tenu\n", name="n.md", type="notes")
+    measured(framed, {"pytest:t.test_c1_holds": 1, "e2e:C1.mjs": 1})  # a test that cites C1 in its name, and declares nothing
+    after = contract(framed)
+    assert [r.model_dump() for r in after.rows] == before["rows"]
+    assert all(c.state == "promised" for r in after.rows for c in r.cells) and after.off == []
+    assert all(r.findings == [] for r in after.rows)

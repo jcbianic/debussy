@@ -11,7 +11,16 @@ from typing import Any
 
 from debussy.artifact import Artifact
 from debussy.card import measure as ms
-from debussy.card.views import ArtifactGroup, ContractCell, ContractOutside, ContractPromise, ContractRow, ContractShot, ContractView
+from debussy.card.views import (
+    ArtifactGroup,
+    ContractCell,
+    ContractFinding,
+    ContractOutside,
+    ContractPromise,
+    ContractRow,
+    ContractShot,
+    ContractView,
+)
 from debussy.cycle import ArtifactTypeView
 from debussy.kernel.errors import invalid
 
@@ -141,6 +150,33 @@ def _capture_cell(card: int, criterion: str, groups: Sequence[ArtifactGroup], pr
     return ContractCell(proof="capture") if promised else None
 
 
+def _findings(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView], groups: Sequence[ArtifactGroup]) -> list[ContractFinding]:
+    """The findings of the last deposit (by place) of the type that marks the review among `types`, each with where it opens (its version is
+    read from `groups`); none when there is no such type, no deposit or no finding. Only a `[Rn]` marker is a finding: what an agent
+    claims in the text of a review or anywhere else is read by no one."""
+    carrier = next((t for t in types if t.findings), None)
+    mine = [a for a in held.values() if carrier and a.deposit.type == carrier.id]
+    if not mine or not (last := max(mine, key=lambda a: a.place)).deposit.findings:
+        return []
+    version = next(
+        (
+            v.n
+            for g in groups
+            for t in g.types
+            if t.type == last.deposit.type
+            for v in t.versions
+            if any(d.id == last.place for d in v.deposits)
+        ),
+        0,
+    )
+    return [
+        ContractFinding(
+            id=f.id, line=f.line, text=f.text, criteria=list(f.criteria), type=last.deposit.type, version=version, artifact=last.place
+        )
+        for f in last.deposit.findings
+    ]
+
+
 def _outside(tickets: Sequence[Any], s: ms.Structure) -> list[ContractOutside]:
     """The structure `s` moved that no ticket promises, by brick (its files counted, never named; the interface names moved under it) and
     by edge. A family the measure did not give adds nothing. A brick counts as promised when any ticket names it, in `bricks`, an edge or an interface."""
@@ -181,6 +217,8 @@ def grid(
         return None
     carrier, criteria = found
     tickets = planned(held, types)
+    said = _findings(held, types, groups)
+    known = {c.id for c in criteria}
     rows = []
     for c in criteria:
         carrying = [t for t in tickets if c.id in t.criteria]
@@ -200,6 +238,7 @@ def grid(
                     if (x := test if p == "test" else shot if p == "capture" else _structure_cell(elements, measure, validating))
                 ],
                 tickets=[t.id for t in carrying],
+                findings=[f for f in said if c.id in f.criteria],
             )
         )
     promise = (
@@ -220,6 +259,7 @@ def grid(
         tickets=len(tickets),
         promise=promise,
         commit=measure.commit[:7] if measure else "",
+        off=[f for f in said if not known.intersection(f.criteria)],
         outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
         structure={x: states.count(x) for x in ("verified", "promised", "unproven", "unmeasured") if x in states}
         if any(x != "promised" for x in states)  # nothing measured, nothing judged: no count
