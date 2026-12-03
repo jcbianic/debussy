@@ -138,20 +138,24 @@ def grid(
         return None
     carrier, criteria = found
     tickets = planned(held, types)
-    rows = [
-        ContractRow(
-            id=c.id,
-            text=c.text,
-            cells=[
-                _structure_cell(_promised_elements([t for t in tickets if c.id in t.criteria]), measure, validating)
-                if p == "structure"
-                else ContractCell.model_validate({"proof": p})
-                for p in c.proofs
-            ],
-            tickets=[t.id for t in tickets if c.id in t.criteria],
+    rows = []
+    for c in criteria:
+        carrying = [t for t in tickets if c.id in t.criteria]
+        elements = _promised_elements(carrying)
+        proofs = [*c.proofs, "structure"] if elements and "structure" not in c.proofs else c.proofs  # the plan may add a proof
+        rows.append(
+            ContractRow(
+                id=c.id,
+                text=c.text,
+                cells=[
+                    _structure_cell(elements, measure, validating)
+                    if p == "structure"
+                    else ContractCell.model_validate({"proof": p})
+                    for p in proofs
+                ],
+                tickets=[t.id for t in carrying],
+            )
         )
-        for c in criteria
-    ]
     promise = (
         ContractPromise(
             bricks=len({b for t in tickets for b in t.bricks}),

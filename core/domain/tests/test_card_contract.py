@@ -305,6 +305,93 @@ def test_a_promised_structure_missing_at_validation_is_unproven(framed, tmp_path
     assert (after.state, after.missing) == ("unproven", ["+card→board"])
 
 
+GATED = """
+[board]
+name = "Gated"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Cadrage"
+contract = "Critères d'acceptation"
+
+[[types.artifacts]]
+id = "build-plan"
+label = "Plan"
+plan = true
+
+[[types.artifacts]]
+id = "demo"
+label = "Démo"
+
+[[types.decisions]]
+id = "plan"
+on = ["build-plan"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.decisions]]
+id = "validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing"]
+when = { decision = "plan" }
+
+[[states]]
+id = "done"
+from = ["framing", "build"]
+end = "success"
+when = { decision = "validation" }
+"""
+
+
+@pytest.fixture
+def gated(world, tmp_path):
+    world.define("gated", GATED)
+    world.cards.create(NewCard(title="Le tri", board="gated", type="work"))
+    world.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    promising(world, tmp_path, bricks=["card"], edges=["+card→board"])
+    measured(world, WORDS)
+    return world
+
+
+def test_a_missing_promise_is_not_unproven_while_only_the_plan_awaits_a_go(gated):  # 311:C12
+    assert gated.cards.get("1").awaited  # the Director's go on the plan is waiting
+    assert (structure_cell(gated).state, structure_cell(gated).missing) == ("promised", ["+card→board"])
+
+
+def test_a_missing_promise_is_unproven_once_the_validation_itself_awaits(gated, tmp_path):  # 311:C12
+    demo = tmp_path / "demo.md"
+    demo.write_text("# Démo\n")
+    gated.cards.deposit("1", "demo", [demo], HANDLER)
+    assert structure_cell(gated).state == "unproven"
+
+
+def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_row(framed, tmp_path):  # 311:C12
+    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→board"])))], HANDLER)
+    measured(framed, WORDS)
+    view = framed.cards.get("1").contract
+    cell = next(c for c in view.rows[0].cells if c.proof == "structure")  # C1 promised `test` only
+    assert (cell.state, cell.found, cell.missing) == ("promised", ["card"], ["+card→board"])
+    assert view.promised == 4  # C1: test + structure, C2: capture + structure
+
+
+def test_a_brick_named_by_a_ticket_without_structure_is_not_left_unjudged(framed, tmp_path):  # 311:C12
+    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1"], bricks=["schema"]), ticket("T2", ["C2"], bricks=["card"])))], HANDLER)
+    measured(framed, WORDS)
+    row = framed.cards.get("1").contract.rows[0]
+    assert [c.proof for c in row.cells] == ["test", "structure"]
+    assert structure_cell(framed).state == "verified"
+
+
 def test_structure_done_outside_the_plan_goes_to_the_outside_row_by_brick_and_edge(framed, tmp_path):  # 311:C12
     promising(framed, tmp_path, bricks=["card"], edges=["+card→artifact"], interfaces=["+card:Cards.contract"])
     measured(framed, WORDS)

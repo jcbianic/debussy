@@ -1736,7 +1736,7 @@ class Cards:
                 held,
                 w.types,
                 j.measurement(last) if last else None,
-                bool(awaited) or (cycles is not None and cycles.cards.outcome(c.state) == "success"),
+                any(x.id == "validation" for x in awaited) or (cycles is not None and cycles.cards.outcome(c.state) == "success"),
             ),
             card=self._card(c, names),
             title_provisional=j.provisional(j.titled(journal)),
