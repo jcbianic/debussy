@@ -102,7 +102,21 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "remote", "performer", "local", "_supervise", "fake"},
+    "session": {
+        "service",
+        "store",
+        "runner",
+        "claude",
+        "vibe",
+        "managed",
+        "_pump",
+        "harnesses",
+        "remote",
+        "performer",
+        "local",
+        "_supervise",
+        "fake",
+    },
     "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents", "personas", "connectors"},
     "board": {"service", "store", "files"},
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
@@ -947,6 +961,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "vibe",
         "vibe_stream",
         "managed_stream",  # the platform's events on recorded streams (card 334, T4)
+        "managed",  # the adapter of Claude Managed Agents and its pump, on a played Anthropic (card 334, T5a)
         "harnesses",
         "remote",  # `Remote`, the adapter that writes orders, tested alone with the runner played by hand (card 300, 300-1.3)
         "barriers",

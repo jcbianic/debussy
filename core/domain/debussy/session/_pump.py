@@ -18,6 +18,7 @@ The platform's shapes are those of its documentation, not observed (ADR 0115, D1
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import signal
@@ -80,7 +81,8 @@ class Api:
 
     def call(self, method: str, path: str, body: Any = None) -> dict[str, Any]:
         with urllib.request.urlopen(self.request(method, path, body), timeout=self.timeout) as r:
-            return json.loads(r.read() or b"{}")
+            answer: dict[str, Any] = json.loads(r.read() or b"{}")
+            return answer
 
     def stream(self, path: str) -> Any:
         return urllib.request.urlopen(self.request("GET", path), timeout=self.timeout)
@@ -98,7 +100,7 @@ class Pump:
         self.busy = False
         self.deadline = 0.0
         self.progress = time.monotonic()
-        self.transcript: Any = None
+        self.transcript: Path | None = None  # the session's own file, where every run's events are kept
         self.taken = 0  # the events written so far
         self.sent = False  # the run's text is with the platform
 
@@ -108,7 +110,7 @@ class Pump:
         """Set up, send, follow: returns when the session is at rest, raises `Ended` for any other end."""
         self.sid = self.cfg.get("native") or self._create()
         self.dir.joinpath("sessions").mkdir(parents=True, exist_ok=True)
-        self.transcript = open(self.dir / "sessions" / f"{self.sid}.jsonl", "a")
+        self.transcript = self.dir / "sessions" / f"{self.sid}.jsonl"
         self._write({"type": "debussy.session", "id": self.sid}, keep=False)
         resp = self._open()
         for ev in self._history():
@@ -120,10 +122,8 @@ class Pump:
     def abort(self) -> None:
         """A SIGTERM that came where `_follow` was not: the platform's session, if it has the text, is told to stop all the same."""
         if self.sent and not self.interrupted:
-            try:
+            with contextlib.suppress(Ended):
                 self._send({"type": "user.interrupt"})
-            except Ended:
-                pass
 
     def _follow(self, resp: Any) -> None:
         failures, taken = 0, self.taken
@@ -231,7 +231,7 @@ class Pump:
             path = self.dir / "agents.json"
             try:
                 kept = json.loads(path.read_text())
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 kept = {}
             kept.setdefault("agents", {})
             if not kept.get("environment"):
@@ -285,8 +285,8 @@ class Pump:
             self.out.write(line)
             self.out.flush()
             if keep and self.transcript is not None:
-                self.transcript.write(line)
-                self.transcript.flush()
+                with open(self.transcript, "a") as f:
+                    f.write(line)
         finally:
             self.busy = False
         if self.pending:

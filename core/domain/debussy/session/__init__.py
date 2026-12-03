@@ -37,14 +37,14 @@ another brick, an extension):
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
     performer(folder, env, work)    the runs of a runner, at the runner (ADR 0106): what `runners.serve` is given as the family `run`
-    wire(ledger, settings, runners=…)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`;
+    wire(ledger, settings, runners=…)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, Claude Managed Agents by its pump, routed by `Harnesses`), its variables read from `settings.env`;
                               a new harness is a new adapter given here, and nothing else: each says what it is (`runner.Traits`), which the rules ask instead of its name
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
     SCHEMA_V1…SCHEMA_V26     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and barriers.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
-into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure)managed_stream.py (what the events of a Claude Managed Agents session say of a run, pure; ADR 0115) and
+into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure)managed_stream.py (what the events of a Claude Managed Agents session say of a run, pure; ADR 0115), managed.py (`ManagedCloud`: the platform's sessions, the Kit as its agent, driven by the pump) with _pump.py (the process that talks to the platform for a run: the standard library alone, it imports nothing of Debussy) and
 harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness, and a run of a session at a runner to `Remote`) and remote.py (`Remote`: what writes the orders a runner takes, ADR 0106), performer.py (`RunPerformer`: what a runner does of those orders, `performer(folder, env, work)` wires it) with local.py (what a run on this machine is whatever its harness: its supervised process, its files, its skill set) and _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure), places.py (the keys of a place: a run's folder crosses the seam as `runtime:work/224`, never an absolute path, pure).
@@ -56,6 +56,8 @@ DEBUSSY_CAP               the most runs live at once (default: 4)
 DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
 DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)
 DEBUSSY_VIBE              the `vibe` executable (default: vibe)
+DEBUSSY_MANAGED_BUDGET    what a Claude Managed Agents session may cost in all, in dollars (`ManagedCloud`): no default, and with none nothing starts (ADR 0115)
+DEBUSSY_ANTHROPIC_API     the platform's address the pump calls (the tests: a played Anthropic; Account reads it for the key's probe)
 DEBUSSY_VIBE_DIR          Mistral Vibe's folder of the instance, its key in `.env`, its profiles and its session logs, given to its runs as VIBE_HOME
                           (`Settings.vibe_dir`: `.vibe-instance/` of the instance; never `~/.vibe`). Until the account page (ADR 0090, D9) the key is
                           put there by hand: `MISTRAL_API_KEY=...` in `<vibe_dir>/.env`"""
@@ -73,6 +75,8 @@ from debussy.session.claude import TRAITS as CLAUDE
 from debussy.session.claude import ClaudeLocal, read_stream
 from debussy.session.fake import FakeAgent
 from debussy.session.harnesses import Harnesses
+from debussy.session.managed import API as MANAGED_API
+from debussy.session.managed import ManagedCloud, env_budget
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
 from debussy.session.performer import RunPerformer
@@ -168,10 +172,18 @@ def wire(
         roots=roots,
     )
     vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir, roots=roots)
+    managed = ManagedCloud(
+        settings.logs,
+        work=work,
+        managed_dir=settings.managed_dir,
+        api=env.get("DEBUSSY_ANTHROPIC_API", MANAGED_API),
+        budget=env_budget(env.get("DEBUSSY_MANAGED_BUDGET")),
+        roots=roots,
+    )
     return Sessions(
         ledger,
         # the first is the harness of a session that names none; a session at a runner goes to `Remote`, which reads a stream as Claude Code's
-        Harnesses([claude, vibe], remote=Remote(runners, {CLAUDE.harness: read_stream}) if runners is not None else None),
+        Harnesses([claude, vibe, managed], remote=Remote(runners, {CLAUDE.harness: read_stream}) if runners is not None else None),
         media=settings.runtime / "media" / "sessions",
         roots=roots,
         model=env.get("DEBUSSY_MODEL", "sonnet"),

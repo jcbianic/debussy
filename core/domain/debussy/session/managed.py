@@ -26,7 +26,7 @@ import functools
 import hashlib
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -34,10 +34,10 @@ from debussy.kernel import dotenv
 from debussy.kernel.errors import invalid
 from debussy.kernel.work import Work
 from debussy.session._pump import KEY
-from debussy.session.local import Supervised
+from debussy.session.local import Supervised, stamp
 from debussy.session.managed_stream import TOOLS as PLATFORM_TOOLS
 from debussy.session.managed_stream import ManagedRead, parse_managed
-from debussy.session.places import PlaceKey, Roots, keyed
+from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits
 from debussy.session.views import Kit
 
@@ -51,7 +51,7 @@ AGENT_TOOLSET = "agent_toolset_20260401"
 DEBUSSY_TOOL = {
     "type": "custom",
     "name": "debussy",
-    "description": "Run a `debussy` command at the headquarters (the card, its artifacts, the messages). `argv`: the arguments after `debussy`. "
+    "description": "Run a `debussy` command at the headquarters (the work, its artifacts, the messages). `argv`: the arguments after `debussy`. "
     "`files`: texts the command reads, by relative path.",
     "input_schema": {
         "type": "object",
@@ -101,7 +101,7 @@ class ManagedCloud:
         managed_dir: Path | str,
         api: str = API,
         budget: float | None = None,
-        roots: Roots | None = None,
+        roots: Mapping[str, Path] | None = None,
         watchdog: float = WATCHDOG,
     ):
         self._logs = Path(logs)
@@ -199,27 +199,17 @@ def _slug(agent: str) -> str:
 def _cut(kit: Kit) -> list[str]:
     """The platform's tools the agent does not have: the web, those Claude Code's names of the kit leave out, and the denied ones whole."""
     denied = {t for t in kit.denied if "(" not in t}
-    return sorted(
-        {*CUT, *(p for p, cc in PLATFORM_TOOLS.items() if cc in denied or (kit.tools is not None and cc not in kit.tools))}
-    )
+    return sorted({*CUT, *(p for p, cc in PLATFORM_TOOLS.items() if cc in denied or (kit.tools is not None and cc not in kit.tools))})
 
 
 def read_run(stream: Path) -> ManagedRead:
     """What a run's stream says, parsed again only when the file changed."""
-    return _parsed(str(stream), _stamp(stream))
-
-
-def _stamp(path: Path) -> tuple[int, int]:
-    try:
-        st = path.stat()
-    except OSError:
-        return (0, 0)
-    return (st.st_mtime_ns, st.st_size)
+    return _parsed(str(stream), stamp(stream))
 
 
 @functools.lru_cache(maxsize=256)
-def _parsed(stream: str, _stamp: tuple[int, int]) -> ManagedRead:
-    """The parse of one version of the file (`_stamp` says which)."""
+def _parsed(stream: str, _s: tuple[int, int]) -> ManagedRead:
+    """The parse of one version of the file (`_s` says which)."""
     try:
         lines = Path(stream).read_text(errors="replace").splitlines()
     except OSError:

@@ -1,11 +1,15 @@
 """`Harnesses` is an `AgentRunner` that gives each run to the adapter of its session's harness (ADR 0090, D2): launch and send by the
 launch's harness, observe and kill by the ref's. It is given the adapters and learns from each the harness it runs (`traits`)."""
 
+from dataclasses import replace
+from typing import cast
+
 import pytest
 
 from debussy.session import FakeAgent
 from debussy.session.harnesses import Harnesses
 from debussy.session.places import PlaceKey
+from debussy.session.remote import Remote
 from debussy.session.runner import Launch, LaunchError, Ref, Traits
 
 
@@ -89,3 +93,40 @@ def test_the_brick_is_wired_on_both_harnesses_each_with_its_instances_folder(tmp
     claude, vibe = runner._runners["claude"], runner._runners["vibe"]
     assert isinstance(claude, ClaudeLocal) and isinstance(vibe, VibeLocal)
     assert vibe._home == settings.vibe_dir and vibe._vibe == "/opt/vibe"
+
+
+class Workshops:
+    """What stands for `Remote`: it takes whatever goes to a workshop and says it is ready."""
+
+    def __init__(self):
+        self.taken = []
+
+    def launch(self, launch):
+        self.taken.append(launch.run)
+        return Ref(launch.run)
+
+    send = lambda self, session, launch: self.launch(launch)  # noqa: E731
+
+    def ready(self, harness, runner):
+        return ""
+
+
+def a_cloud_and_a_workshop():
+    shop = Workshops()
+    return Harnesses([only("claude"), FakeAgent(known=[Traits("sky", "Sky", cloud=True)])], remote=cast(Remote, shop)), shop
+
+
+def test_a_cloud_session_asked_for_a_directors_workshop_is_refused_with_its_reason():
+    h, _ = a_cloud_and_a_workshop()
+    why = h.ready("sky", "atelier-alice")
+    assert "atelier" in why and "siège" in why  # the Director who has a workshop pays no cloud on the seat's account
+    assert h.ready("sky") == "" and h.ready("claude", "atelier-alice") == ""  # a cloud harness at the seat, a local one at a workshop: fine
+
+
+def test_a_cloud_run_for_a_workshop_is_never_launched_nor_sent_nor_sent_to_the_workshop():
+    h, shop = a_cloud_and_a_workshop()
+    with pytest.raises(LaunchError, match="atelier"):
+        h.launch(replace(launch("sky"), runner="atelier-alice"))
+    with pytest.raises(LaunchError, match="atelier"):
+        h.send("native", replace(launch("sky"), runner="atelier-alice"))
+    assert shop.taken == []  # it did not fall back on the workshop, as Claude Code, either

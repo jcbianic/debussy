@@ -40,7 +40,7 @@ from typing import Any
 
 from debussy.kernel import dotenv
 from debussy.kernel.work import Work
-from debussy.session.local import Supervised, skill_set
+from debussy.session.local import Supervised, skill_set, stamp
 from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary
@@ -238,15 +238,7 @@ def _toml(profile: dict[str, Any]) -> str:
 def read_run(stream: Path, export: Path) -> tuple[Summary, tuple[Step, ...], RunTrace, str]:
     """What a run's stream and export say: its summary, its steps, its trace and the native id of its session. Parsed again only when
     one of the two files changed."""
-    return _parsed(str(stream), _stamp(stream), str(export), _stamp(export))
-
-
-def _stamp(path: Path) -> tuple[int, int]:
-    try:
-        st = path.stat()
-    except OSError:
-        return (0, 0)
-    return (st.st_mtime_ns, st.st_size)
+    return _parsed(str(stream), stamp(stream), str(export), stamp(export))
 
 
 @functools.lru_cache(maxsize=256)

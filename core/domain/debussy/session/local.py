@@ -10,6 +10,7 @@ files `<logs>/<run>.prompt`, `.jsonl` (the stream), `.err` (stderr) and `.rc` (t
     exit_code(run)                     what its `.rc` says, or None: gone with none, the run is lost
     stop(ref)                          SIGTERM its process group
     file(run, suffix)                  one of the run's files
+  stamp(path)                          the version of a file (its time and its size), what an adapter's cached parse of a stream is keyed on
   skill_set(folders, root, ...)        a folder holding these skills alone, kept under `root` by what it holds
 
 An adapter keeps what is its harness's: the command line the Kit is translated into, when it is ready, how its stream and its
@@ -135,6 +136,15 @@ def skill_set(folders: Mapping[str, str], root: Path, *, under: str = "", files:
             shutil.copytree(folder, building / under / name, ignore=shutil.ignore_patterns(*SKIPPED, ".*"))
         building.rename(target)
     return target
+
+
+def stamp(path: Path) -> tuple[int, int]:
+    """A file's modification time and size, (0, 0) when it is not there: what a parse kept by the file's version is keyed on."""
+    try:
+        st = path.stat()
+    except OSError:
+        return (0, 0)
+    return (st.st_mtime_ns, st.st_size)
 
 
 def _hidden(rel: Path) -> bool:
