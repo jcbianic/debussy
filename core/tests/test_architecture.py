@@ -670,7 +670,7 @@ INTERFACE = {
     "ids": (
         5,
         4,
-    ),  # + seed: a kind adopted while the registry holds none of it, which Board and Agent call at their wiring, and what a ledger new on this machine needs (card 86, ADR 0076 D7); + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
+    ),  # + admits: whether a file's id is one, adopted at the format when read, which Board and Agent ask of the files they carry (card 322, ADR 0076 D1/D7); + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (
         17,
         8,

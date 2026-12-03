@@ -92,13 +92,21 @@ class FixtureIds(Ids):
         self.lenient = True  # a test of the refusal or of the migration of words turns it off
 
     def known(self, id: str, kind: str) -> bool:
+        self._preadopt(id, kind)
+        return super().known(id, kind)
+
+    def admits(self, id: str, kind: str) -> bool:
+        self._preadopt(id, kind)
+        return super().admits(id, kind)
+
+    def _preadopt(self, id: str, kind: str) -> None:
+        """The fixture's word inscribed as `kind` when it is one (see the class)."""
         with self._lock:
             if not self.lenient:
-                return super().known(id, kind)
+                return
             word = (TEMPLATES / f"{id}.toml").is_file() and not (self._agents is not None and (self._agents / f"{id}.toml").is_file())
             if self._store.has(id) is None and not (is_issued(id) and any(c.isdigit() for c in id)) and not word:
                 self.adopt([id], kind)
-            return super().known(id, kind)
 
 
 # The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
@@ -152,7 +160,7 @@ def _where(frame: FrameType | None) -> str:
 def _fixture_adopts(frame: FrameType | None) -> bool:
     """Whether a transaction is `FixtureIds` inscribing a fixture's word: the suite's doing, which production's `Ids.known` never does."""
     while frame is not None:
-        if frame.f_code.co_qualname == "FixtureIds.known":
+        if frame.f_code.co_qualname == "FixtureIds._preadopt":
             return True
         frame = frame.f_back
     return False

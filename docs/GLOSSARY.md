@@ -409,7 +409,8 @@ _Avoid_: Revision, release (a plan's)
 
 **Ids**:
 The module that issues the ids of boards and agents and keeps their registry: an **issued id** is six Crockford characters (`k7m2qx`),
-drawn by Debussy, never chosen nor typed, and it never changes (ADR 0076). French: *id émis*.
+drawn by Debussy, never chosen nor typed, and it never changes (ADR 0076). A file committed at the form of an issued id is adopted
+when first read, whichever registry meets it; one named by a word is refused (card 322). French: *id émis*.
 _Avoid_: Slug, handle, key (a party's), uuid
 
 **Name**:

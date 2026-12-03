@@ -6,7 +6,7 @@ reads nothing else. The kernel has no table, and an id is drawn, checked and ins
     ids.emit("thing", avoid={"k7m2qx"})          # a new id (`is_issued`), inscribed as it is born; drawn again on a doublon or an avoided id
     ids.known("k7m2qx", "thing")                 # whether it was inscribed for this kind: the only proof an id was emitted
     ids.adopt(["ravel"], "thing")                # ids a caller holds, inscribed whatever their form (a fixture, a machine's files, a migration)
-    ids.seed(["k7m2qx"], "thing")                # the same, only while the registry holds no id of this kind (a ledger new on this machine)
+    ids.admits("k7m2qx", "thing")                # whether a file's id is one: held, or at the format and inscribed now (a ledger restored or new)
     is_issued("k7m2qx")                          # the form of an id, which a hand can imitate: never the proof of an emission
 
 Behind it: model.py (the format and `draw`, pure), store.py (its table), service.py (`Ids`)."""

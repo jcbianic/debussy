@@ -81,17 +81,19 @@ def test_an_id_is_never_a_template_s_word_nor_a_file_that_is_there(world, monkey
     assert a.create(NewAgent(name="N"), DIRECTOR).id == "k7m2qx"
 
 
-def test_a_file_at_the_form_of_an_emitted_id_that_nothing_emitted_is_refused_with_its_reason(world):
+def test_a_file_at_the_form_of_an_emitted_id_that_nothing_emitted_is_adopted(world):
     agents_of(world).mkdir()
     (agents_of(world) / "p3d9ra.toml").write_text('instructions = "Écrit à la main."\n')
     [listed] = world.assignments.agents().agents
-    assert listed.id == "p3d9ra" and "émis" in listed.error and listed.declared_by == []
-    assert "p3d9ra" not in world.assignments.declared()  # no post may name it
-    code = refusal(
-        lambda: world.assignments.tell(AssignmentTell(name="n", text="go", birth=Birth(role="p3d9ra", owner="ticket:7")), DIRECTOR)
-    )
-    assert code[0] == Kind.INVALID
-    assert world.assignments.list().assignments == []  # nothing was born
+    assert listed.id == "p3d9ra" and listed.error == "" and listed.declared_by == ["instance"]
+    assert "p3d9ra" in world.assignments.declared()
+    assert world.assignments.agent("p3d9ra").agent.id == "p3d9ra"
+
+
+def test_an_id_with_no_file_is_inscribed_by_no_read(world):
+    agents_of(world).mkdir()
+    refusal(lambda: world.assignments.agent("p3d9ra"))
+    assert world.ledger.db.execute("SELECT count(*) FROM ids WHERE id = 'p3d9ra'").fetchone()[0] == 0
 
 
 def test_a_file_at_a_word_is_refused_with_its_reason_and_a_reference_to_what_is_neither_an_id_nor_a_template_is_invalid(world):
@@ -109,11 +111,11 @@ def test_a_file_at_a_word_is_refused_with_its_reason_and_a_reference_to_what_is_
     assert [a.state for a in world.assignments.answers([emitted]).agents] == ["here"]
 
 
-def test_a_hand_written_file_is_adopted_by_no_template_either(world):
+def test_a_hand_written_file_at_the_form_of_an_id_that_bears_a_template_is_the_agent_of_that_template(world):
     agents_of(world).mkdir()
     (agents_of(world) / "p3d9ra.toml").write_text('template = "archivist"\ninstructions = "Écrit à la main."\n')
-    assert [a.state for a in world.assignments.answers(["archivist"]).agents] == ["generic"]  # not the agent from archivist: it is not one
-    world.assignments.templates.pull("archivist", DIRECTOR)  # so archivist may still be pulled
+    assert [a.state for a in world.assignments.answers(["archivist"]).agents] == ["here"]
+    assert refusal(lambda: world.assignments.templates.pull("archivist", DIRECTOR))[0] == Kind.REFUSED
 
 
 def test_a_file_named_by_a_word_is_still_read_until_the_ids_are_issued(world):
@@ -124,13 +126,14 @@ def test_a_file_named_by_a_word_is_still_read_until_the_ids_are_issued(world):
     assert "ravel" in world.assignments.declared()
 
 
-def test_a_registry_with_no_agent_adopts_the_files_at_the_form_of_an_emitted_id(world):
+def test_a_registry_that_holds_an_agent_already_adopts_the_other_files_at_the_form_of_an_emitted_id(world):
     agents_of(world).mkdir()
+    held = world.assignments.create(NewAgent(name="Déjà là"), DIRECTOR).id  # the registry knows this one
     (agents_of(world) / "p3d9ra.toml").write_text('[persona]\nname = "Venue d\'ailleurs"\n')
     (agents_of(world) / "ravel.toml").write_text('instructions = "Tu es là."\n')
     fresh = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world))
     by = {a.id: a for a in fresh.agents().agents}
-    assert by["p3d9ra"].error == "" and by["p3d9ra"].name == "Venue d'ailleurs"
+    assert by["p3d9ra"].error == "" and by["p3d9ra"].name == "Venue d'ailleurs" and by[held].error == ""
     world.registry.lenient = False
     assert world.registry.known("p3d9ra", "agent") and not world.registry.known("ravel", "agent")  # the word is no emission
 

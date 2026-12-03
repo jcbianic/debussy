@@ -233,7 +233,7 @@ class Assignments:
         holds, as a brick above says it (ADR 0042, D9); `places`: what the owners of a conversation held elsewhere are called (an owner's key
         to its name, none for one it does not know), by the brick above that names them; `relief`: the instance's thresholds (none: the default one's);
         `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
-        The files of `agents/` at the form of an emitted id are seeded into a registry that holds no agent yet (ADR 0076, D7)."""
+        A file of `agents/` at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._recruits, self._relief = posts, recruits, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
@@ -282,8 +282,6 @@ class Assignments:
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
         self._journal = journal or Journal(ledger)  # where a merge is written
-        if agents is not None and agents.is_dir():
-            self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents, home)  # the instance's files, read again only when they change
         self._harnesses = tuple(sessions.harnesses())  # what Session's harnesses are, read once, at the wiring (`_runs_on`)
         self.templates = Templates(
@@ -802,7 +800,7 @@ class Assignments:
         )
 
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
-        """What the instance has of the words `agents` and the skills `skills` (read only, nothing written): each agent by the rule of
+        """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
         its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Library.needs` (those asked, and those an agent to pull
         brings, with the sources it says to plug), and the face of each agent to pull. One rule for the screen of a brick above and an agent's."""
         found = [self._agent_answer(w) for w in dict.fromkeys(agents)]
@@ -1936,10 +1934,10 @@ class Assignments:
         form of an emitted one that nothing emitted (ADR 0076: a hand cannot make an agent)."""
         if self._agents is None:
             return None
-        if why := self.templates._refusal(id):
-            if (self._agents / f"{id}.toml").is_file():
-                raise invalid("NOT_EMITTED", why)
-            return None
+        if (self._agents / f"{id}.toml").is_file() and (
+            why := self.templates._refusal(id)
+        ):  # a file first: an id with none inscribes nothing
+            raise invalid("NOT_EMITTED", why)
         d.checked_role(id)
         if (self._agents.parent / FORMER / f"{id}.toml").is_file():
             raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")

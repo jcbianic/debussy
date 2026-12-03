@@ -115,13 +115,15 @@ class Templates:
         return self._ids.emit("agent", avoid={*files, *self._ids_of_templates()})
 
     def _adopted(self, stem: str) -> bool:
-        """Whether the file `stem` is an agent: an id the registry emitted. A word, or an id that nothing emitted, is not: a hand can
-        imitate the form, not the emission. One known is kept: the console asks it of every file at every read."""
+        """Whether the file `stem` is an agent: an id the registry holds, or a file at the form of an emitted id, adopted now.
+        A word is not. One admitted is kept: the console asks it of every file at every read."""
         if stem in self._emitted:
             return True
-        if known := self._ids.known(stem, "agent"):
+        carried = self._agents is not None and (self._agents / f"{stem}.toml").is_file()
+        # a word typed (`answers`) that no file carries is only looked up: asking never writes the registry
+        if admitted := self._ids.admits(stem, "agent") if carried else self._ids.known(stem, "agent"):
             self._emitted.add(stem)
-        return known
+        return admitted
 
     def _refusal(self, stem: str) -> str:
         """Why the file `stem` is no agent (empty when it is one)."""
@@ -129,7 +131,7 @@ class Templates:
             return ""
         return (
             f"{AGENTS}/{stem}.toml : Debussy n'a pas émis cet id : l'id d'un agent est émis à sa "
-            "création (par son nom, ou en tirant un template), jamais écrit à la main"
+            "création (par son nom, ou en tirant un template) ; un fichier au format d'un id émis est adopté, un mot ne l'est pas"
         )
 
     def list(self) -> builtins.list[TemplateView]:

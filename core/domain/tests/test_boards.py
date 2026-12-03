@@ -986,15 +986,15 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
 # ---- adoption: only the files whose id was emitted (ADR 0076, D1, D7)
 
 
-def test_a_file_written_by_hand_at_the_form_of_an_id_is_refused_with_its_reason(world):
+def test_a_file_written_by_hand_at_the_form_of_an_id_is_adopted(world):
     world.folder.mkdir(parents=True)
-    (world.folder / "k7m2qx.toml").write_text(TWO)  # the form of an id, never emitted
-    assert world.boards.sync().registered == [world.post_of()] and world.boards.list().boards[0].id != "k7m2qx"
-    [refused] = [u for u in world.boards.list().unloaded if u.id == "k7m2qx"]
-    assert refused.problem == "id non émis par Debussy : un board se crée par `debussy board create --name`"
-    assert kind_of(lambda: world.boards.get("k7m2qx")) == (Kind.NOT_FOUND, "UNKNOWN")
+    (world.folder / "k7m2qx.toml").write_text(TWO)  # the form of an id: a file carries it, so it exists (ADR 0076 amended)
+    world.boards.sync()
+    assert "k7m2qx" in {b.id for b in world.boards.list().boards} and world.boards.get("k7m2qx").board.id == "k7m2qx"
+    assert not [u for u in world.boards.list().unloaded if u.id == "k7m2qx"]
 
 
+@pytest.mark.proves("322:C3")
 def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refused_with_its_reason(world):
     world.registry.lenient = False  # nothing adopts the word: it is a file written by hand
     emitted = world.boards.create(NewBoard(name="Essai")).board
@@ -1007,7 +1007,8 @@ def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refu
     assert kind_of(lambda: world.boards.get("medicis")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_a_ledger_new_on_this_machine_adopts_the_boards_its_repository_carries_and_an_existing_one_refuses_them(world, tmp_path):
+@pytest.mark.proves("322:C2")
+def test_the_boards_listed_are_the_files_committed_on_a_new_ledger_and_on_one_that_knows_some_of_them(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     settings = Settings(home=None, runtime=tmp_path / "r", instance=inst)
     (tmp_path / "boards").mkdir()
@@ -1017,10 +1018,41 @@ def test_a_ledger_new_on_this_machine_adopts_the_boards_its_repository_carries_a
     assert ledger.migrated_from != 0
     boards = wire(ledger, settings, world.assignments)
     assert boards.sync().registered[0] == "k7m2qx"
-    (tmp_path / "boards" / "m2k7qx.toml").write_text(TWO)  # the same file, written by hand now
+    (tmp_path / "boards" / "m2k7qx.toml").write_text(TWO)  # a file the registry does not know, on a ledger that knows another
     again = wire(open_ledger(tmp_path / "r" / "debussy.sqlite"), settings, world.assignments)
-    assert again.sync().registered == [] and [b.id for b in again.list().boards if not b.model] == ["k7m2qx"]
-    assert [u.id for u in again.list().unloaded] == ["m2k7qx"]
+    again.sync()
+    assert {b.id for b in again.list().boards if not b.model} == {"k7m2qx", "m2k7qx"} and not again.list().unloaded
+
+
+@pytest.mark.proves("322:C1")
+def test_a_board_and_an_agent_committed_after_the_ledger_s_backup_are_read_after_its_restoration(world):
+    from debussy import agent as agent_brick
+    from debussy.agent import NewAgent
+
+    board = world.boards.create(NewBoard(name="Après")).board
+    world.written(board, TWO)
+    agent = world.assignments.create(NewAgent(name="Venue après"), DIRECTOR).id
+    world.boards.sync()
+    # the ledger goes back to a backup older than both: it knows neither in its registry, nor the board in its table, nor the agent
+    # in its assignments (the files stay, they are committed)
+    world.ledger.db.execute("DELETE FROM ids WHERE id IN (?, ?)", (board, agent))
+    world.ledger.db.execute("DELETE FROM boards WHERE id = ?", (board,))
+    world.ledger.db.execute("DELETE FROM assignments WHERE agent = ?", (agent,))
+    world.ledger.db.commit()
+    assert kind_of(lambda: world.boards.get(board)) == (Kind.NOT_FOUND, "UNKNOWN")  # nothing yet reads the file
+    fresh = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    world.boards.sync()
+    assert world.boards.get(board).board.id == board  # `board show --id` answers the object
+    assert board in {b.id for b in world.boards.list().boards} and not [u for u in world.boards.list().unloaded if u.id == board]
+    assert fresh.agent(agent).agent.id == agent and not [a for a in fresh.agents().agents if a.error]
+
+
+def test_a_file_pulled_while_the_boards_are_wired_is_adopted_by_the_next_pass(world):
+    world.folder.mkdir(parents=True)
+    world.boards.sync()
+    (world.folder / "m2k7qx.toml").write_text(TWO)  # a `git pull` brings it while Debussy runs
+    assert "m2k7qx" in world.boards.sync().registered
+    assert "m2k7qx" in {b.id for b in world.boards.list().boards}
 
 
 def test_wire_without_an_instance_has_no_folder(world, tmp_path):
