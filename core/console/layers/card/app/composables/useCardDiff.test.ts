@@ -148,11 +148,11 @@ test("a queue kept by a reload is read back, and another card starts with its ow
   const id = ref("42");
   const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value, () => true, () => 0));
   await tick(0);
-  assert.deepEqual(result.queue.value, [C1]);
+  assert.deepEqual(result.queue.value, [{ ...C1, pull: 0 }], "a queue kept before card 319 is on the default read");
   id.value = "43";
   await tick(0);
   assert.deepEqual(result.queue.value, []);
-  assert.deepEqual(queued("42"), [C1]);
+  assert.deepEqual(queued("42"), [{ ...C1, pull: 0 }]);
   await unmount();
 });
 
@@ -230,7 +230,7 @@ test("a range in the queue is kept, reloaded and sent as it was, with its end_li
   await unmount();
   const again = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
   await tick(0);
-  assert.deepEqual(again.result.queue.value, [R, C1]);
+  assert.deepEqual(again.result.queue.value, [{ ...R, pull: 0 }, { ...C1, pull: 0 }]);
   assert.equal(await again.result.send(), true);
   assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[R, C1]]);
   await again.unmount();
@@ -292,5 +292,21 @@ test("a read that came back late does not replace the one asked last", async () 
   late.resolve({ card: 42, branch: "card-42", files: [CHANGES[0]!], sources: [] });
   await tick(0);
   assert.deepEqual(result.files.value!.map((f) => f.path), ["notes.md"]);
+  await unmount();
+});
+
+test("a comment queued on a pull request is sent with it, as it was queued: back on the pull 7 after a reload (card 319)", async () => {
+  store.clear();
+  keep();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.enqueue({ ...C1, pull: 7 });
+  result.enqueue(C2);
+  await tick(0);
+  assert.deepEqual(queued().map((c: { pull?: number }) => c.pull), [7, undefined]);
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ ...C1, pull: 7 }, C2]]);
   await unmount();
 });

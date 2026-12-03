@@ -32,7 +32,7 @@ const covers = (c: { line: number; end_line?: number | null; side: string }) => 
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
-const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path));
+const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path && (c.pull ?? 0) === (props.file.pull ?? 0)));
 const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) => {   // `heads`: the hunks met so far, to number them
   if (r.kind === "hunk") heads++;
   const spot = spotOf(r);
@@ -123,7 +123,7 @@ function add() {
   const text = draft.value.trim();
   const r = range.value;
   if (!text || !r) return;
-  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(attached.value.length ? { files: attached.value } : {}) });
+  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(props.file.pull ? { pull: props.file.pull } : {}), ...(attached.value.length ? { files: attached.value } : {}) });
   close();
 }
 watch(() => props.file.path, () => { close(); dragging.value = false; before = null; });
@@ -144,7 +144,7 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
       <template v-for="(x, i) in rows" :key="i">
         <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" :data-flash="x.flash || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
           <span class="diff__gut">
-            <button v-if="x.spot && !file.pull" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
+            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
           <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code><BaseTokens v-if="x.r.text" :tokens="tokens[x.i]!" /><template v-else>{{ " " }}</template></code>
         </div>
