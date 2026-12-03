@@ -6,7 +6,7 @@
 // are grouped by module, unfiltered.
 import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
-import { cardPullWord, type CardChange, type CardDiffSource, type CardReviewComment } from "../../utils/cards";
+import { cardPullWord, type CardChange, type CardDiffSource, type CardReviewComment } from "../../utils/cards.ts";
 
 const { t } = useI18n();
 const label = useLabel();

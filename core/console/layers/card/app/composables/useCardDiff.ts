@@ -4,7 +4,7 @@
 // on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
 import { cardKept } from "../utils/cardDrafts";
 import { cardReviewQueue, cardReviewStore } from "../utils/cardReview";
-import { cardDiffWarned, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
+import { cardDiffWarned, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards.ts";
 
 import { cardDiffSaidText, type CardDiffAct, type CardDiffSaid } from "../utils/cardDiffMove";
 import { useCardDiffReading } from "./useCardDiffReading";
