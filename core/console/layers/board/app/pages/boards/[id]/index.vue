@@ -95,7 +95,6 @@ const send = async (text: string, attached: File[]) => {
 };
 const message = ref("");
 const files = ref<File[]>([]);
-const prefill = ref("");   // what the steward's field starts with, asked from the Veille
 // A request written in the panel: it opens a card of the instance's own board, and its handler's conversation is shown.
 const ask = async () => { if (await evolving.ask(message.value, files.value)) { message.value = ""; files.value = []; } };
 const evolution = computed(() => ({
@@ -130,7 +129,7 @@ const filtered = computed(() => recruited.recruits.value.find((r) => r.agent ===
 const noFilter = () => { agent.value = ""; };
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
 const { t } = useI18n();
-const askGuard = () => { prefill.value = t("board.page.askGuard"); talk.open.value = true; };
+const askGuard = () => talk.start(t("board.page.askGuard"));
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
 // The two acts every click on an agent or a post goes through (the panels they open are today's; one panel will replace them): an agent's conversation (the steward's
 // own panel for the head), and a post's panel (on the keeper named, if any).
@@ -238,7 +237,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="prefill" :busy="evolving.asking.busy.value || talk.closing.busy.value" :failure="evolving.asking.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="talk.prefill.value" :busy="evolving.asking.busy.value || talk.closing.busy.value" :failure="evolving.asking.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
                  :evolution="evolution" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh"
                  @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"

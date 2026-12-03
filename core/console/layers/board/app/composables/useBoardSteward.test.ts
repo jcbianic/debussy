@@ -125,3 +125,17 @@ test("a request's handler is the conversation shown in place of the steward's, a
   assert.deepEqual([result.evolution.mode.value, result.shown.value], ["talk", "s1"]);
   await unmount();
 });
+
+test("a field started for the steward (the guard asked from the Veille) opens the panel once: closed, the start is let go and no reopening brings it back", async () => {
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop));
+  result.start("Demande une garde.");
+  await tick(0);
+  assert.deepEqual([result.open.value, result.prefill.value], [true, "Demande une garde."]);
+  result.open.value = false;
+  await tick(0);
+  assert.equal(result.prefill.value, "");
+  result.open.value = true;
+  await tick(0);
+  assert.equal(result.prefill.value, "");
+  await unmount();
+});

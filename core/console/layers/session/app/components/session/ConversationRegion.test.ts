@@ -235,3 +235,22 @@ test("the region exposes follow, which is the thread's", async () => {
   await settle();
   assert.equal(typeof exposed?.follow, "function");
 });
+
+test("a conversation not yet born keeps its draft for its owner alone: two owners do not share the empty id", async () => {
+  serve();
+  const a = await region({ session: "", owner: "agent:ravel" });
+  await write(a.find, "pour Ravel");
+  const b = await region({ session: "", owner: "steward:instance" });
+  assert.equal(field(b.find).value, "", "another owner's field is empty");
+  a.unmount();
+  const again = await region({ session: "", owner: "agent:ravel" });
+  assert.equal(field(again.find).value, "pour Ravel", "the owner finds it when its panel opens again");
+});
+
+test("without an owner, a conversation not yet born shares its draft with no other region", async () => {
+  serve();
+  const a = await region({ session: "" });
+  await write(a.find, "seul");
+  const b = await region({ session: "" });
+  assert.equal(field(b.find).value, "");
+});

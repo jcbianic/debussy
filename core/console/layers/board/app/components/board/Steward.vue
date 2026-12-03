@@ -59,7 +59,7 @@ const composer = computed(() => (card.value
   <BoardStewardFrame v-model:open="open" :title="t('board.steward.dialog', { name: board.name })" :docked="!!docked">
     <template #default="{ close }">
       <SessionConversationRegion
-        v-if="talking" class="board-talk__body board-talk__layout" :data-folded="unfolded ? undefined : ''" :session="shown" :send="send" :composer="composer"
+        v-if="talking" class="board-talk__body board-talk__layout" :owner="`board:${board.id}`" :data-folded="unfolded ? undefined : ''" :session="shown" :send="send" :composer="composer"
         @retitled="$emit('retitled')" @click="press" @keydown.enter="press"
       >
         <template #head="{ persona: seen, retitle, busy: retitling, failure: retitleFailure }">

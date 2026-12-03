@@ -6,6 +6,10 @@
 export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>) {
   const api = useBoardsApi();
   const open = ref(false);
+  // What the steward's field starts with, when the panel was opened to say it (a guard asked from the Veille): let go when the panel closes, so that reopening does not bring it back.
+  const prefill = ref("");
+  watch(open, (o) => { if (!o) prefill.value = ""; });
+  const start = (text: string) => { prefill.value = text; open.value = true; };
   const picked = ref("");   // a conversation's name; "": the board's default
   const fresh = ref(false);   // a new conversation being begun
   const archived = ref(false);   // the archived conversations drawn too
@@ -52,5 +56,5 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     if (picked.value === found.name) picked.value = "";
     await reload();
   });
-  return { evolution, open, fresh, stewardPersona, conversations, walkable, tally, selected, session, shown, target, archived, closing, pick, step, begin, told, close };
+  return { evolution, open, prefill, start, fresh, stewardPersona, conversations, walkable, tally, selected, session, shown, target, archived, closing, pick, step, begin, told, close };
 }

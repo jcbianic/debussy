@@ -81,7 +81,7 @@ const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pen
 
 <template>
   <div ref="root" class="card-talk-asks" data-test="card-talk-asks">
-    <SessionConversationRegion ref="thread" class="card-talk-asks__region" :session="detail.handler?.id ?? ''" :moved="moved" :composer="{ surface: 'card-handler', dataTest: 'card-talk' }">
+    <SessionConversationRegion ref="thread" class="card-talk-asks__region" :owner="`card:${detail.card.id}`" :session="detail.handler?.id ?? ''" :moved="moved" :composer="{ surface: 'card-handler', dataTest: 'card-talk' }">
       <template #empty="{ reading }">
         <BaseEmpty v-if="reading">{{ t("card.talk.reading") }}</BaseEmpty>
         <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>

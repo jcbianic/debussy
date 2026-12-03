@@ -34,7 +34,7 @@ const choose = (name: string) => (name ? emit("pick", name) : emit("begin"));
 </script>
 
 <template>
-  <SessionConversationRegion class="talk__body" :session="session && !fresh ? session.id : ''" :send="send" :composer="{ surface: 'agent-talk', dataTest: 'talk', label: speechText, placeholder: placeholderText, files }" @retitled="emit('retitled')">
+  <SessionConversationRegion class="talk__body" :owner="title" :session="session && !fresh ? session.id : ''" :send="send" :composer="{ surface: 'agent-talk', dataTest: 'talk', label: speechText, placeholder: placeholderText, files }" @retitled="emit('retitled')">
     <template #head="{ persona: spoken, retitle, busy, failure }">
       <SessionTalkHead :head="head" :persona="spoken ?? persona" :agent-to="agentTo" :session-to="session && !fresh ? sessionPath(session) : ''" :busy="busy" :retitle-failure="failure" @retitle="retitle" @dismiss="emit('dismiss')">
         <template v-if="session && !fresh" #session>

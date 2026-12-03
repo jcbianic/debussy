@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The region of a session's conversation (ADR 0104 D3), the one place the console reads one: given the id of the session, it reads it (`useSessionConversation`),
-// draws what was said and done in it, run by run, and the field to say more, keeps the draft (one per session, and one for a session not yet born, `""`), says what is
+// draws what was said and done in it, run by run, and the field to say more, keeps the draft (one per session, and, for a session not yet born, one per `owner`: whoever speaks to it), says what is
 // written and reads the session again, and renames it. What varies is `send(text, files)`, the route of the owner (whoever the conversation is with); without it, the
 // message goes to the session's own. The owner keeps the choice of the thread (take one, begin one, close it) and draws its head in the slot `head` (who is spoken to,
 // the session read, `retitle`, `busy`, `failure`); `retitled` tells it to read its own list again, `draft` whether a message is being written. The default slot is what the owner puts above the thread (its bar, its
@@ -14,13 +14,14 @@ const props = defineProps<{
   session: string;
   send?: (text: string, files: File[]) => Promise<unknown>;
   moved?: string;
+  owner?: string;
   composer?: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean; prefill?: string };
 }>();
 const emit = defineEmits<{ retitled: []; draft: [writing: boolean] }>();
 const now = useNow();
 const thread = ref<{ follow: () => void } | null>(null);
 defineExpose({ follow: () => thread.value?.follow() });
-const { data, chat, persona, live, text, files, sending, annotating, submit, retitle, refresh } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !props.composer || !!props.composer.files, retitled: () => emit("retitled") });
+const { data, chat, persona, live, text, files, sending, annotating, submit, retitle, refresh } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !props.composer || !!props.composer.files, retitled: () => emit("retitled"), owner: () => props.owner });
 watch(() => props.composer?.prefill, (v) => { if (v && !text.value) text.value = v; }, { immediate: true });
 watch(() => props.moved, (now, before) => { if (now !== before) void refresh(); });   // the owner knows the session moved (a message told, an ask answered)
 watch(text, (v) => emit("draft", !!v.trim()), { immediate: true });
