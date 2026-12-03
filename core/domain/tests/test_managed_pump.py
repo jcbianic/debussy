@@ -435,7 +435,8 @@ class Door:
                 self.send_header("content-type", "application/x-ndjson")
                 self.end_headers()
                 if status != 200:
-                    return self.wfile.write(json.dumps({"detail": out}).encode())
+                    self.wfile.write(json.dumps({"detail": out}).encode())
+                    return
                 for key, text in (("out", out), ("err", err)):
                     if text:
                         self.wfile.write((json.dumps({key: base64.b64encode(text.encode()).decode()}) + "\n").encode())
