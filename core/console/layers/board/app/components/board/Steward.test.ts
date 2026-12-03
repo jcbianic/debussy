@@ -1,31 +1,46 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nextTick, ref } from "vue";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import type { BoardConversation, BoardSteward } from "../../utils/boardTeam.ts";
 import type { BoardView } from "../../utils/boards.ts";
 import Steward from "./Steward.vue";
+
+startEach(import.meta.url);
 
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
 const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "done", pending: 0 } as BoardSteward;
 const talk = (name: string, archived = false) => ({ name, key: `assignment:${name.length}`, working: false, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
 const persona = { id: "r1", name: "Ravel", has_face: false };
-const base = { persona, retitleFailure: "", board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 }, narrow: false };
+const told: [string, File[]][] = [];
+const send = async (text: string, files: File[]) => { told.push([text, files]); };
+const base = { persona, board, shown: "", send, busy: false, failure: "", open: true, message: "", files: [] as File[], conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 }, narrow: false };
+
+const say = async (find: (s: string) => Element | null, field: string, text: string) => {
+  const f = find(`textarea[data-test=${field}]`) as HTMLTextAreaElement;
+  f.value = text;
+  f.dispatchEvent(new Event("input"));
+  await nextTick();
+  find("form[data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+};
 
 test("without a steward, the panel says the first message makes it born, and sends it", async () => {
-  const { find, emitted } = await mount(Steward, { ...base, steward: null, message: "Où en est le board ?" });
+  told.length = 0;
+  const { find } = await mount(Steward, { ...base, steward: null });
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Conversation avec le Steward de Le flux");
   assert.equal(find("[data-description]"), null);
   assert.equal(find("[data-test=talk-head-fresh]")!.textContent, "Nouvelle conversation");
   assert.equal(find("[data-test=board-steward-page]"), null);
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /le premier message le fait naître/);
-  find("[data-test=board-talk-start] form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.tell, [[]]);
+  await say(find, "board-talk", "Où en est le board ?");
+  assert.deepEqual(told, [["Où en est le board ?", []]]);
 });
 
 test("a steward leads to its session page by its id, while its conversation is read", async () => {
-  const { find } = await mount(Steward, { ...base, steward });
+  const { find } = await mount(Steward, { ...base, steward, shown: "s1" });
   assert.equal(find("[data-test=board-steward-page]")!.getAttribute("href"), "/observability/sessions/s1");
   assert.equal(find("[data-test=board-steward-page]")!.textContent, "Session");
   assert.equal(find("[data-test=talk-head-agent]")!.getAttribute("href"), "/agents/r1");
@@ -83,11 +98,12 @@ test("the runs' bar is a light line: no box, no shadow", () => {
   assert.match(css, /\.board-talk \.runnav__bar \{ border: 0; background: none; box-shadow: none; \}/);
 });
 
-test("a conversation shown has a pencil in the panel's head that asks to retitle it; a new one has none", async () => {
-  // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
-  (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
-  const chat = { runs: [], queue: [] } as never;
-  const shown = await mount(Steward, { ...base, steward: { ...steward, title: "Les cartes bloquées" }, chat, selected: "steward-flux" });
+test("a conversation shown has a pencil in the panel's head that retitles it through the session's route and tells the page; a new one has none", async () => {
+  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "steward-flux", status: "done", owner: "" }, runs: [], messages: [] });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("POST /api/sessions/s1/annotate", { id: "s1" });
+  const shown = await mount(Steward, { ...base, steward: { ...steward, title: "Les cartes bloquées" }, shown: "s1", selected: "steward-flux" });
+  await settle();
   assert.equal(shown.find("[data-test=title-text]")!.textContent, "Les cartes bloquées");
   (shown.find("[data-test=title-edit]") as HTMLElement).click();
   await nextTick();
@@ -95,7 +111,9 @@ test("a conversation shown has a pencil in the panel's head that asks to retitle
   input.value = "Mon titre";
   input.dispatchEvent(new Event("input"));
   shown.find(".sess-title__form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(shown.emitted.retitle, [["Mon titre"]]);
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
+  assert.deepEqual(shown.emitted.retitled, [[]]);
   const begun = await mount(Steward, { ...base, steward: null, fresh: true });
   assert.equal(begun.find("[data-test=title]"), null);
   assert.equal(begun.find("[data-test=board-steward-page]"), null);
@@ -147,7 +165,7 @@ test("closing and opening the panel again brings back the default", async () => 
 const request = (id: number, title: string) => ({ id, title, state: "cadrage" });
 const evolution = (more: Record<string, unknown> = {}) => ({
   available: true, mode: "talk", requests: [request(212, "Limite de la colonne Revue")], activity: { 212: { handler_name: "Boulanger" } }, shown: null, waiting: false,
-  target: "Medicis", sessionName: "", ...more,
+  target: "Medicis", ...more,
 });
 
 test("without a board of its own the panel has no evolution: no section, no request", async () => {
@@ -175,12 +193,14 @@ test("a request being written shows its composer, whose provenance is the board;
 });
 
 test("a request asked shows its card's link and its handler's conversation, where the Director goes on talking", async () => {
-  const { find, emitted } = await mount(Steward, { ...base, steward, message: "Et pour la colonne Test ?", evolution: evolution({ mode: "card", shown: { card: 214, session: "s-214" }, sessionName: "boulanger-214" }) });
+  told.length = 0;
+  const { find, emitted } = await mount(Steward, { ...base, steward, shown: "s-214", evolution: evolution({ mode: "card", shown: { card: 214, session: "s-214" } }) });
   assert.equal(find("[data-test=evolution-card-link]")!.getAttribute("href"), "/cards/214");
   assert.equal(find("[data-test=evolution-waiting]"), null);
   assert.equal(find("[data-test=ask-evolution]"), null);
-  find("[data-test=board-talk-start] form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.equal(emitted.tell?.length, 1);
+  assert.ok(find("[data-test=evolution-bar]"), "the bar leads back, under the head");
+  await say(find, "evolution-talk", "Et pour la colonne Test ?");
+  assert.deepEqual(told, [["Et pour la colonne Test ?", []]]);
   (find("[data-test=evolution-back]") as HTMLElement).click();
   assert.equal(emitted.leave?.length, 1);
 });
@@ -219,8 +239,8 @@ test("about a state of the drawing: a chip says which one goes with the message,
 });
 
 test("a state the steward names is a chip: pressing it chooses that state in the drawing", async () => {
-  const { find, emitted } = await mount(Steward, { ...base, steward, states: ["review"] });
-  const chat = find(".board-talk__chat")!;
+  const { find, emitted } = await mount(Steward, { ...base, steward, shown: "s1", states: ["review"] });
+  const chat = find(".board-talk__layout")!;
   chat.insertAdjacentHTML("beforeend", "<p><code data-state-chip role=button>review</code><code>other</code></p>");
   (chat.querySelector("[data-state-chip]") as HTMLElement).click();
   (chat.querySelectorAll("code")[1] as HTMLElement).click();

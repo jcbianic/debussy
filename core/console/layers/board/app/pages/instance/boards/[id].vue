@@ -13,7 +13,7 @@ const c = useBoardConfig(id);
 const copy = useCopyId();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
-const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
+const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, editing, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
@@ -26,7 +26,9 @@ const about = computed(() => { const s = dropped.value ? undefined : flow.value?
 watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
 const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));   // its face and its name even before it has a conversation
-const tell = async () => { message.value = aboutMessage(message.value, about.value, tongue.value); if (await c.tell(talk.target.value)) await talk.told(); };
+const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); talk.told(); };
+const message = ref("");   // the panel's request field, which this page does not use
+const files = ref<File[]>([]);
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
@@ -101,8 +103,8 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow" :docked="docked" :about="about" :states="flow?.states.map((x) => x.id) ?? []"
-                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" @unabout="dropped = true" @pick-state="pickState" />
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :busy="talk.closing.busy.value" :failure="talk.closing.failure.value" :persona="talk.stewardPersona.value" :narrow="narrow" :docked="docked" :about="about" :states="flow?.states.map((x) => x.id) ?? []"
+                 @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="c.refresh" @unabout="dropped = true" @pick-state="pickState" />
     </div>
   </AppPage>
   <AppPage v-else>

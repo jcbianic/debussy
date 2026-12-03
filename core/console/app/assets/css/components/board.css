@@ -171,6 +171,11 @@
 .board-talk__chat .chat { flex: 1; height: auto; min-height: 0; }
 .board-talk__chat .chat__footer { position: relative; background: none; }   /* the panel already holds the foot at its bottom: it keeps the panel's ground, not the docked one */
 .board-talk__start { display: flex; flex-direction: column; gap: 14px; }
+/* The region of the conversation is the body and the layout at once (the head above it, which the region draws first, stays outside the padding): its chat or its start is the second column. */
+.board-talk__body.board-talk__layout { height: auto; }
+.board-talk__layout > .chat { min-width: 0; min-height: 0; height: auto; }
+.board-talk__layout > .conversation__start { min-width: 0; }
+.board-talk__layout .chat__footer { position: relative; background: none; }
 @media (max-width: 1100px) {
   .board-talk__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
   .board-talks__list { max-height: 9rem; }
@@ -926,6 +931,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-evolutions__state { padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); font-size: 11px; white-space: nowrap; }
 .board-evolutions__none { margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
 .board-evolution__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; }
+.board-evolution__bar--head { padding: 12px 16px 0; }   /* under the head, over both columns */
 
 /* The Delivered tab (ADR 0111): a tile per theme, tinted by the skin's own tints (neutral past the eighth and for no theme), one opened across the row. */
 .delivered-islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }

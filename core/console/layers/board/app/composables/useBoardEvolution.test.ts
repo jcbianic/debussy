@@ -111,7 +111,7 @@ test("what is said to a request's handler goes through its card, with the files"
   const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
   await settle();
   result.pick(result.requests.value[0]!);
-  assert.equal(await result.say("Et pour la colonne Test ?", []), true);
+  await result.say("Et pour la colonne Test ?", []);
   assert.deepEqual(gateway.to("POST /api/cards/212/handler")[0]!.body, { text: "Et pour la colonne Test ?", files: [] });
   assert.equal(gateway.to("POST /api/sessions/s-212/messages").length, 0);
   await unmount();

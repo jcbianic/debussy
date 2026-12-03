@@ -34,7 +34,7 @@ const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), 
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
 const b = useBoard(id, search, agent);
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
 // The release lens (T4) reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
@@ -87,16 +87,20 @@ const talk = useBoardSteward(data, b.refresh);
 const narrow = useAside().narrow;
 const evolving = talk.evolution;
 const { boards: instanceBoards } = useBoardList();   // the instance's own board is named in the request's composer (the sidebar reads the same list)
-// A message from the panel goes to the handler of the request shown, or to the steward's conversation chosen.
-const tell = async () => {
-  if (evolving.mode.value === "card") { if (await evolving.say(message.value, files.value)) { message.value = ""; files.value = []; await talk.refresh(); } return; }
-  if (await b.tell(talk.target.value)) await talk.told();
+// What is said in the panel goes to the handler of the request shown, or to the steward's conversation chosen; the conversation's region reads again. The request being written is the panel's field: its draft is here.
+const send = async (text: string, attached: File[]) => {
+  if (evolving.mode.value === "card") return evolving.say(text, attached);
+  await b.tell(text, attached, talk.target.value);
+  talk.told();
 };
+const message = ref("");
+const files = ref<File[]>([]);
+const prefill = ref("");   // what the steward's field starts with, asked from the Veille
 // A request written in the panel: it opens a card of the instance's own board, and its handler's conversation is shown.
 const ask = async () => { if (await evolving.ask(message.value, files.value)) { message.value = ""; files.value = []; } };
 const evolution = computed(() => ({
   available: evolving.available.value, mode: evolving.mode.value, requests: evolving.requests.value, activity: evolving.activity.value, shown: evolving.shown.value, waiting: evolving.waiting.value,
-  target: instanceBoards.value.find((x) => x.is_self)?.name ?? "", sessionName: talk.sessionName.value,
+  target: instanceBoards.value.find((x) => x.is_self)?.name ?? "",
 }));
 // Its team (the agents that hold its posts): its steward's pill and the faces that follow it in the header, all of them in the team behind « +N »; each one whose
 // file lets the Director converse with it opens its panel, BoardAgentPanel: what it does, and the conversation the agent's page draws too (SessionTalkPane). The steward's own panel is above.
@@ -126,7 +130,7 @@ const filtered = computed(() => recruited.recruits.value.find((r) => r.agent ===
 const noFilter = () => { agent.value = ""; };
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
 const { t } = useI18n();
-const askGuard = () => { message.value = t("board.page.askGuard"); talk.open.value = true; };
+const askGuard = () => { prefill.value = t("board.page.askGuard"); talk.open.value = true; };
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
 // The two acts every click on an agent or a post goes through (the panels they open are today's; one panel will replace them): an agent's conversation (the steward's
 // own panel for the head), and a post's panel (on the keeper named, if any).
@@ -234,8 +238,8 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || evolving.asking.busy.value || evolving.telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || evolving.asking.failure.value || evolving.telling.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
-                 :evolution="evolution" @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="prefill" :busy="evolving.asking.busy.value || talk.closing.busy.value" :failure="evolving.asking.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
+                 :evolution="evolution" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh"
                  @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :now="now"

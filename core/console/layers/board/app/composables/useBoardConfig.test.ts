@@ -130,7 +130,6 @@ test("a refused save keeps the draft and says why, under the save alone", async 
   assert.equal(await result.save(), false);
   assert.equal(result.draft.value, "broken");
   assert.equal(result.editing.failure.value, "définition invalide");
-  assert.equal(result.telling.failure.value, "");
   assert.equal(result.cloning.failure.value, "");
   await unmount();
 });
