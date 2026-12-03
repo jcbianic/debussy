@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from debussy.instance import curtain
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE
 from debussy.kernel.instance import read as definition
@@ -159,6 +158,8 @@ def test_the_ceiling_counts_the_scene_as_served_with_its_line_end(refused):
 
 
 @pytest.mark.parametrize("toml", ['instance = "x"\n', '[[instance]]\nid = "a"\n'])
-def test_an_instance_section_that_is_no_table_names_no_scene_instead_of_crashing(toml):
+def test_an_instance_section_that_is_no_table_is_the_lake_instead_of_a_crash(world, demo, tmp_path, toml):
     """`Keeper.curtain` reads debussy.toml at each ask: a botched edit between two asks must give the lake, not a 500."""
-    assert curtain.declared(toml) is None
+    k = keeper(world, demo, tmp_path)
+    (demo / FILE).write_text(toml)
+    assert k.curtain().scene is None
