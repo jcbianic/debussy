@@ -1888,9 +1888,8 @@ def test_card_show_prints_the_contract_tally(world, tmp_path, cli):
 @pytest.mark.proves("309:C5")
 def test_the_tally_line_says_each_state_and_the_findings_off_contract():
     tally = {"verified": 5, "to_see": 1, "contested": 1, "unproven": 1, "unmeasured": 2, "promised": 3, "off": 2}
-    line = contract_line(
-        SimpleNamespace(contract=SimpleNamespace(criteria=1, promised=1, promise=None, tickets=0, structure={}, tally=tally))
-    )
+    detail = SimpleNamespace(contract=SimpleNamespace(criteria=1, promised=1, promise=None, tickets=0, structure={}, tally=tally))
+    line = contract_line(detail)  # type: ignore[arg-type]
     assert line[0].endswith(" · rows: 5 verified, 1 to see, 1 contested, 1 without proof, 2 not measured, 3 promised · 2 off contract")
 
 
