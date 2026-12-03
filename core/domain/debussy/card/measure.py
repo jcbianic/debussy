@@ -7,7 +7,10 @@ journal's line `measured` keeps and says. The same tree always gives the same fi
     nature_of(path) `source`, `test`, `config`, `docs` or `generated`, by the path alone (the diff's grouping; a test is `kind_of`'s)
     grown(m)        the files above the p95 of their kind that the card makes grow (the card's reading of the concentration)
     read_report(text)   the report of named numbers a repository's step wrote (`name -> number`), read without knowing any tool's format: what
-                        is no finite number is ignored, and a text that is no flat JSON object is unreadable
+                        is no finite number is ignored, and a text that is no flat JSON object is unreadable; its one closed key,
+                        `structure` (ADR 0072, card 310), is kept whole as a `Structure` or dropped whole, never half
+    Structure       the edges, interface names and files by brick the branch moved, as the report gave them; `structure_data` and
+                    `read_structure` are the two places that know its JSON form (the journal's line and the report)
     compare / hot   what the history gives a measure, frozen in its line: the delta of each named number against the reference (the last measure
                     of the last card of the board that ended in success), and the five files most touched by the last `WINDOW` such cards
     said(m)         the line's text, in French: « mesure 3f2a1c : source +120 -30, test +80 -0 (non commité), the minus being U+2212 »"""
@@ -71,6 +74,28 @@ STRUCTURE = (
 TIME = "time."  # the prefix of a duration the CLI took (seconds): `time.<step>` and `time.total`, the one figure that is not deterministic
 
 
+type Pair = tuple[str, str]  # an edge (a, b): a imports b; or an interface name (brick, Name)
+type Unmeasured = Literal["console", "tool"]
+FAMILIES = ("bricks", "edges", "names")
+
+
+@dataclass(frozen=True)
+class Moved:
+    added: tuple[Pair, ...] = ()
+    removed: tuple[Pair, ...] = ()
+
+
+@dataclass(frozen=True)
+class Structure:
+    """What the branch moved of the structure, by brick (ADR 0072 D4, amended by card 310). The core keeps it without knowing what a brick
+    of the repository is. A family is given, or `None` and said `tool` in `unmeasured`; an empty list never means « not measured »."""
+
+    unmeasured: Mapping[str, Unmeasured]  # what is not measured, and why
+    bricks: Mapping[str, tuple[str, ...]] | None = None  # the files touched, by brick
+    edges: Moved | None = None
+    names: Moved | None = None
+
+
 @dataclass(frozen=True)
 class Touched:
     """A file the card changed: its kind, its lines in the tree measured, the lines added and removed."""
@@ -107,6 +132,7 @@ class Measure:
     usual: Mapping[str, UsualRange] = field(
         default_factory=dict
     )  # the usual range of each tracked figure when it was taken (card 261); none: no range
+    structure: Structure | None = None  # the branch's structure by brick (card 310); None: the report gave none, or a line written before
 
 
 def _is_test(path: str) -> bool:
@@ -155,16 +181,71 @@ def grown(m: Measure) -> tuple[str, ...]:
     return tuple(t.path for t in m.files if t.kind in m.p95 and t.lines > m.p95[t.kind] and t.added > t.removed)
 
 
-def read_report(text: str) -> tuple[dict[str, Number], bool]:
-    """The numbers of a report and whether it is unreadable. A report is a flat JSON object of `name: number`; a value that is no finite
-    number (a string, a boolean, null, NaN, an infinity) is ignored, the report is not unreadable for it."""
+def _strings(x: object) -> tuple[str, ...] | None:
+    return tuple(sorted(x)) if isinstance(x, list) and all(isinstance(i, str) for i in x) else None
+
+
+def _pairs(x: object) -> tuple[Pair, ...] | None:
+    if not isinstance(x, list) or not all(isinstance(p, list) and len(p) == 2 and all(isinstance(i, str) for i in p) for p in x):
+        return None
+    return tuple(sorted((a, b) for a, b in x))
+
+
+def _moved(x: object) -> Moved | None:
+    if not isinstance(x, dict) or set(x) != {"added", "removed"}:
+        return None
+    added, removed = _pairs(x["added"]), _pairs(x["removed"])
+    return Moved(added, removed) if added is not None and removed is not None else None
+
+
+def read_structure(x: object) -> Structure | None:
+    """The `Structure` a report's `structure` key holds, or None when it is not of the closed form: the keys are those of the family
+    and `unmeasured`, which is there and says `console` or `tool`; each family is given or said `tool`, never both nor neither."""
+    if not isinstance(x, dict) or set(x) - {*FAMILIES, "unmeasured"}:
+        return None
+    why = x.get("unmeasured")
+    if not isinstance(why, dict) or not all(isinstance(k, str) and v in get_args(Unmeasured.__value__) for k, v in why.items()):
+        return None
+    if any((f in x) == (why.get(f) == "tool") for f in FAMILIES):
+        return None
+    bricks = None
+    if "bricks" in x:
+        raw = x["bricks"]
+        found = {b: _strings(files) for b, files in raw.items()} if isinstance(raw, dict) else None
+        if found is None or any(v is None for v in found.values()):
+            return None
+        bricks = {b: v for b, v in found.items() if v is not None}
+    edges, names = (_moved(x[f]) if f in x else None for f in ("edges", "names"))
+    if ("edges" in x and edges is None) or ("names" in x and names is None):
+        return None
+    return Structure(dict(why), bricks, edges, names)
+
+
+def structure_data(s: Structure) -> dict[str, object]:
+    """The JSON form of a `Structure`, the one `read_structure` reads back."""
+    data: dict[str, object] = {"unmeasured": dict(s.unmeasured)}
+    if s.bricks is not None:
+        data["bricks"] = {b: list(files) for b, files in s.bricks.items()}
+    for family in ("edges", "names"):
+        if (moved := getattr(s, family)) is not None:
+            data[family] = {"added": [list(p) for p in moved.added], "removed": [list(p) for p in moved.removed]}
+    return data
+
+
+def read_report(text: str) -> tuple[dict[str, Number], bool, Structure | None]:
+    """The numbers of a report, whether it is unreadable, and its `structure` when well formed. A report is a flat JSON object of
+    `name: number`; a value that is no finite number (a string, a boolean, null, NaN, an infinity) is ignored, the report is not
+    unreadable for it. The key `structure` is no number: it is read by `read_structure`, and dropped whole when malformed."""
     try:
         found = json.loads(text)
     except ValueError:
-        return {}, True
+        return {}, True, None
     if not isinstance(found, dict):
-        return {}, True
-    return {n: v for n, v in found.items() if isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)}, False
+        return {}, True, None
+    numbers = {
+        n: v for n, v in found.items() if n != "structure" and isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
+    }
+    return numbers, False, read_structure(found["structure"]) if "structure" in found else None
 
 
 def compare(numbers: Mapping[str, Number], reference: Measure | None) -> dict[str, Number]:
@@ -203,7 +284,7 @@ def measure(
         (Touched(c.path, k, tree.lines.get(c.path, 0), c.added, c.removed) for c in tree.changes if (k := kind_of(c.path))),
         key=lambda t: t.path,
     )
-    numbers, unreadable = read_report(report) if report is not None else ({}, False)
+    numbers, unreadable, structure = read_report(report) if report is not None else ({}, False, None)
     numbers |= {f"{TIME}{n}": round(v, 1) for n, v in (timings or {}).items() if math.isfinite(v) and v >= 0}  # kept whatever the report
     spots, share = hot(tree.lines, window[:WINDOW])
     return Measure(
@@ -224,6 +305,7 @@ def measure(
         suite,
         reference,
         dict(usual or {}),
+        structure,
     )
 
 

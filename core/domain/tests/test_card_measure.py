@@ -1,6 +1,8 @@
 """A card's measure (ADR 0072): a line `measured` of its journal, computed by Debussy from the tree the module Git reads, written for the
 card of the session that asks and no other, told to no one. Through the interface, on an in-memory ledger and a real repository."""
 
+import dataclasses
+import json
 import subprocess
 
 import pytest
@@ -568,3 +570,70 @@ def test_the_figure_of_a_card_is_its_headline_where_the_measure_gives_one():
     assert set(figures) == set(ms.METRICS)
     bare = ms.figures(_m(suite="fast"))
     assert "coverage" not in bare and bare["lines"] == 0  # absent is no figure, never 0
+
+
+# ---- the structure of the branch, by brick (card 310, ADR 0072 D4 amended): a closed key of the report, kept whole or dropped whole
+
+STRUCTURE = {
+    "bricks": {"card": ["journal.py", "measure.py"]},
+    "edges": {"added": [["cli", "card"]], "removed": [["card", "queue"]]},
+    "names": {"added": [["card", "Card.contract"]], "removed": [["card", "Old"]]},
+    "unmeasured": {"console": "console"},
+}
+EXPECTED = ms.Structure(
+    unmeasured={"console": "console"},
+    bricks={"card": ("journal.py", "measure.py")},
+    edges=ms.Moved(added=(("cli", "card"),), removed=(("card", "queue"),)),
+    names=ms.Moved(added=(("card", "Card.contract"),), removed=(("card", "Old"),)),
+)
+
+
+def test_a_report_keeps_a_well_formed_structure_beside_its_numbers(repo):
+    m = ms.measure(tree_of(repo), report=json.dumps({"structure.edges": 1, "structure": STRUCTURE}))
+    assert m.structure == EXPECTED and m.report == {"structure.edges": 1} and not m.unreadable
+
+
+def _without(key):
+    return {k: v for k, v in STRUCTURE.items() if k != key}
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        _without("names"),  # a family neither given nor said `tool`
+        {**STRUCTURE, "unmeasured": {"console": "console", "names": "tool"}},  # given and `tool` at once
+        {**STRUCTURE, "extra": 1},  # an unknown key
+        {**STRUCTURE, "unmeasured": {"console": "because"}},  # a reason outside the vocabulary
+        {**STRUCTURE, "edges": {"added": [["a", "b", "c"]], "removed": []}},  # a triple
+        {**STRUCTURE, "edges": {"added": []}},  # a missing side
+        {**STRUCTURE, "bricks": {"card": "measure.py"}},  # files that are no list
+        {k: v for k, v in STRUCTURE.items() if k != "unmeasured"},  # no `unmeasured`
+        3,
+    ],
+)
+def test_a_malformed_structure_is_dropped_whole_and_the_report_stays_readable(repo, bad):
+    m = ms.measure(tree_of(repo), report=json.dumps({"structure.edges": 1, "structure": bad}))
+    assert m.structure is None and m.report == {"structure.edges": 1} and not m.unreadable
+
+
+def test_a_family_the_tool_could_not_measure_is_said_so_and_given_no_list(repo):
+    given = {"bricks": STRUCTURE["bricks"], "edges": STRUCTURE["edges"], "unmeasured": {"console": "console", "names": "tool"}}
+    m = ms.measure(tree_of(repo), report=json.dumps({"structure": given}))
+    assert m.structure == ms.Structure({"console": "console", "names": "tool"}, EXPECTED.bricks, EXPECTED.edges, None)
+
+
+def test_the_measured_line_keeps_the_structure_and_reads_it_back(repo):
+    for structure in (EXPECTED, ms.Structure({"console": "console", "names": "tool"}, {}, ms.Moved(), None)):
+        m = dataclasses.replace(ms.measure(tree_of(repo)), structure=structure)
+        assert j.measurement(j.measured(1, "2026-01-01T00:00:00Z", Caller("session", "x"), m, "work")).structure == structure
+
+
+def test_a_line_written_before_card_310_has_no_structure():
+    assert j.measurement(_line(commit="abc", base="main", files="[]")).structure is None
+
+
+def test_structure_changes_no_head_no_row_and_no_text(repo):
+    plain = ms.measure(tree_of(repo), report='{"structure.edges": 1}')
+    rich = ms.measure(tree_of(repo), report=json.dumps({"structure.edges": 1, "structure": STRUCTURE}))
+    assert rich.structure and ms.heads(rich) == ms.heads(plain) and ms.said(rich) == ms.said(plain)
+    assert j.measure_rows(rich) == j.measure_rows(plain) and rich.report == plain.report

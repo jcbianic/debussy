@@ -1,6 +1,7 @@
 """`tools/report.py`: the named numbers of Debussy's repository (ADR 0072), computed from what the tools say, which a runner injected here
 plays. The script is a step of the repository, not a package: it is loaded from its file."""
 
+import ast
 import importlib.util
 import json
 import sys
@@ -240,9 +241,26 @@ def test_main_takes_fast_before_the_file(tmp_path, monkeypatch):
 
 
 ARCH = "INTERFACE = {\n    'card': (10, 5),  # a comment\n    'board': (3, 2),\n}\n"
+# What the architecture test of the repository has that the report loads (ARCH_FUNCTIONS), in miniature: the packages of the domain, the
+# names of their `__all__` and the public methods of the classes they export.
+FUNCTIONS = """
+import ast
+from pathlib import Path
+DOMAIN = Path(__file__).resolve().parents[1] / "domain" / "debussy"
+def interfaces():
+    return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir())
+def _body(m):
+    return ast.parse((DOMAIN / m / "__init__.py").read_text()).body
+def exported(m):
+    found = [n.value for n in _body(m) if isinstance(n, ast.Assign) and n.targets[0].id == "__all__"]
+    return [e.value for e in found[0].elts] if found else []
+def verbs(m):
+    return [f"{c.name}.{f.name}" for c in _body(m) if isinstance(c, ast.ClassDef) and c.name in exported(m)
+            for f in c.body if isinstance(f, ast.FunctionDef) and not f.name.startswith("_")]
+"""
 
 
-def tree(root, *, arch=ARCH, deps=("a>=1",), console=None, modules=("card", "queue"), imports=()):
+def tree(root, *, arch=ARCH + FUNCTIONS, deps=("a>=1",), console=None, modules=("card", "queue"), imports=()):
     """A repository's tree in miniature: core/{domain,cli,gateway}, the architecture test, manifests and the packages of `modules`."""
     (root / "core/tests").mkdir(parents=True)
     (root / "core/tests/test_architecture.py").write_text(arch)
@@ -326,6 +344,7 @@ def test_without_a_merge_base_structure_is_left_out_and_said(tmp_path, monkeypat
     found = rp.report(says({"ruff": "[]", "ls-files": "", "merge-base": ""}), tmp_path, said.append)
     assert not any(k.startswith("structure.") for k in found)
     assert any("structure" in s for s in said)
+    assert "structure" not in found
 
 
 def test_the_fast_report_holds_structure(tmp_path, monkeypatch):
@@ -333,3 +352,140 @@ def test_the_fast_report_holds_structure(tmp_path, monkeypatch):
     monkeypatch.setattr(rp, "structure_figures", lambda runner, core, say: {"structure.deps": 1})
     found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None, fast=True)
     assert found["structure.deps"] == 1
+
+
+# --- structure by brick (card 310): the edges, the interface names and the files the branch moved, in the closed key `structure`
+
+
+def set_up(tmp_path, before=None, after=None, first=None):
+    """A repository whose tree is committed as `before` says (the keywords of `tree`) and `first` changes, `origin/HEAD` on that commit,
+    then changed by `after` (uncommitted): the tree measured is the working tree. Returns the root."""
+    root = tree(tmp_path, **(before or {}))
+    if first:
+        first(root)
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "base")
+    git(root, "update-ref", "refs/remotes/origin/HEAD", "HEAD")
+    if after:
+        after(root)
+    return root
+
+
+def card_init(root, text):
+    (root / "core/domain/debussy/card/__init__.py").write_text(text)
+
+
+def structure_of(root, said=None):
+    return rp.structure_figures(rp.run, root / "core", said.append if said is not None else print)["structure"]
+
+
+def test_the_edges_added_and_removed_are_the_pairs_one_tree_has_and_the_other_not(tmp_path):
+    def after(root):
+        card_init(root, "")
+        (root / "core/domain/debussy/queue/__init__.py").write_text("from debussy import card\n")
+        (root / "core/cli/debussy_cli/app.py").write_text("import debussy.card\n")
+
+    root = set_up(tmp_path, {"imports": (("card", "queue"),)}, after)
+    found = rp.structure_figures(rp.run, root / "core", print)
+    edges = found["structure"]["edges"]
+    assert edges == {"added": [["cli", "card"], ["queue", "card"]], "removed": [["card", "queue"]]}  # `cli`, not `debussy_cli`
+    assert found["structure.edges"] == len(edges["added"]) - len(edges["removed"]) == 1
+
+
+def test_the_names_added_and_removed_are_qualified_by_their_brick(tmp_path):
+    def before(root):
+        card_init(root, '__all__ = ["Card", "Old"]\nclass Card:\n    def a(self): ...\nclass Old: ...\n')
+
+    def after(root):
+        card_init(root, '__all__ = ["Card", "New"]\nclass Card:\n    def a(self): ...\n    def contract(self): ...\nclass New: ...\n')
+
+    root = set_up(tmp_path, first=before, after=after)
+    assert structure_of(root)["names"] == {"added": [["card", "Card.contract"], ["card", "New"]], "removed": [["card", "Old"]]}
+
+
+def test_the_files_of_each_brick_are_those_the_diff_touches_uncommitted_included(tmp_path):
+    def touch(root, *names):
+        for n in names:
+            (root / n).parent.mkdir(parents=True, exist_ok=True)
+            (root / n).write_text("x = 1\n")
+
+    root = set_up(tmp_path)
+    touch(root, "core/domain/debussy/card/journal.py", "core/domain/debussy/build.py", "core/domain/tests/test_x.py", "docs/a.md")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "committed")
+    touch(root, "core/cli/debussy_cli/app.py", "core/tools/report.py")  # not committed
+    git(root, "update-ref", "refs/remotes/origin/HEAD", "HEAD~1")
+    # `git diff` sees tracked files only: `-N` makes the uncommitted ones count (a file not tracked is not in `bricks`)
+    git(root, "add", "-N", "core/cli/debussy_cli/app.py", "core/tools/report.py")
+    assert structure_of(root)["bricks"] == {"build": ["build.py"], "card": ["journal.py"], "cli": ["app.py"]}
+
+
+def test_the_console_is_unmeasured_even_when_the_card_touches_its_layer(tmp_path):
+    def after(root):
+        (root / "core/console/layers/card").mkdir(parents=True)
+        (root / "core/console/layers/card/x.ts").write_text("export {}\n")
+        git(root, "add", "-N", "core/console/layers/card/x.ts")
+
+    found = structure_of(set_up(tmp_path, after=after))
+    assert found["unmeasured"] == {"console": "console"} and "console" not in found["bricks"]
+
+
+def test_a_base_whose_import_breaks_leaves_names_to_tool_and_keeps_the_edges(tmp_path):
+    root = set_up(tmp_path, {"arch": ARCH + FUNCTIONS + "raise RuntimeError('broken base')\n"})
+    (root / "core/tests/test_architecture.py").write_text(ARCH + FUNCTIONS)
+    said: list[str] = []
+    found = structure_of(root, said)
+    assert found["unmeasured"] == {"console": "console", "names": "tool"} and "names" not in found
+    assert "edges" in found and "bricks" in found
+    assert any("names" in s for s in said)
+
+
+def test_without_grimp_the_edges_are_tool_and_the_rest_measured():
+    broken = {"edges": None, "names": [["card", "Card"]], "errors": {"edges": "ModuleNotFoundError('grimp')"}}
+    said: list[str] = []
+    found = rp.structure_detail(
+        says({"git diff": "core/domain/debussy/card/a.py\n"}), Path("."), (broken, {**broken, "names": []}), "abc", said.append
+    )
+    assert found["unmeasured"] == {"console": "console", "edges": "tool"} and "edges" not in found
+    assert found["names"] == {"added": [["card", "Card"]], "removed": []} and found["bricks"] == {"card": ["a.py"]}
+    assert any("edges" in s for s in said)
+
+
+def test_the_architecture_test_of_the_repository_has_what_the_shape_loads():
+    defined = {n.name for n in ast.parse((CORE / "tests/test_architecture.py").read_text()).body if isinstance(n, ast.FunctionDef)}
+    assert set(rp.ARCH_FUNCTIONS) <= defined
+
+
+def test_the_structure_the_report_writes_is_one_the_core_keeps(tmp_path):
+    from debussy.card import measure
+
+    def after(root):
+        card_init(root, '__all__ = ["Card"]\nclass Card:\n    def a(self): ...\n')
+
+    root = set_up(tmp_path, after=after)
+    found = rp.structure_figures(rp.run, root / "core", print)
+    _, unreadable, structure = measure.read_report(json.dumps(found))
+    assert not unreadable and structure is not None
+    assert structure.names is not None and structure.names.added == (("card", "Card"), ("card", "Card.a"))
+    assert structure.unmeasured == {"console": "console"} and structure.edges is not None and structure.bricks is not None
+
+
+def test_a_shape_that_dies_loses_its_two_families_and_nothing_else(tmp_path):
+    root = set_up(tmp_path)
+
+    def runner(argv, cwd):
+        return "" if "-I" in argv else rp.run(argv, cwd)  # the script of each tree gives no JSON
+
+    said: list[str] = []
+    found = rp.structure_figures(runner, root / "core", said.append)
+    assert found["structure.interface.card"] == 0 and found["structure.deps"] == 0 and "structure.edges" not in found
+    assert found["structure"]["unmeasured"] == {"console": "console", "edges": "tool", "names": "tool"} and "bricks" in found["structure"]
+    assert any("edges" in s for s in said)
+
+
+def test_an_architecture_test_that_exits_leaves_the_edges_measured(tmp_path):
+    root = set_up(tmp_path, {"arch": ARCH + FUNCTIONS + "raise SystemExit('no')\n"})
+    found = rp.structure_figures(rp.run, root / "core", print)
+    assert found["structure"]["unmeasured"] == {"console": "console", "names": "tool"} and "edges" in found["structure"]
+    assert found["structure.edges"] == 0
