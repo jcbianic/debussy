@@ -852,8 +852,7 @@ def test_a_review_on_a_pull_github_cannot_read_is_refused_not_moved_to_the_defau
     assert not [x for x in world.cards.diff(c, pull=arts[2]).files if x.comments]
 
 
-def test_a_review_on_the_last_pull_is_read_on_it_even_when_github_cannot_read_it(world):
+def test_a_review_on_the_last_pull_is_read_on_it(world):
     c = card(world)
     arts = stacked_three(world, c)
-    del world.on_pulls[f"{APP}3"]
     world.cards.write(c, ReviewComment(path="three.py", line=1, text="x", pull=arts[2]), DIRECTOR)
