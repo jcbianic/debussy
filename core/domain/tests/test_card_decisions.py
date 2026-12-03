@@ -302,14 +302,14 @@ def test_a_deposit_refused_after_its_copy_keeps_nothing(auto, tmp_path, monkeypa
     c = new(auto)
     keep = auto.cards._artifacts._media.keep  # the module Artefact copies the files of a deposit
 
-    def archived_meanwhile(card, source):  # another process archives the card while the file is copied
-        name = keep(card, source)
+    def archived_meanwhile(card, source, **kw):  # another process archives the card while the file is copied
+        name = keep(card, source, **kw)
         auto.cards.set(c, Change.archived())
         return name
 
     monkeypatch.setattr(auto.cards._artifacts._media, "keep", archived_meanwhile)
     assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
-    assert list((auto.media / "1").iterdir()) == []
+    assert [f for f in (auto.media / "1").rglob("*") if f.is_file()] == []  # nothing kept, whatever folder it was to go in
 
 
 def test_a_file_that_cannot_be_kept_is_refused(auto, tmp_path):
@@ -325,8 +325,9 @@ def test_an_artifacts_file_is_found_by_its_line(auto, tmp_path):
     assert kind_of(lambda: auto.cards.artifact(c, "1")) == (Kind.NOT_FOUND, "ARTIFACT")  # the line that created it
     assert kind_of(lambda: auto.cards.artifact(c, "x")) == (Kind.NOT_FOUND, "ARTIFACT")
     assert kind_of(lambda: auto.cards.artifact(c, "99")) == (Kind.NOT_FOUND, "ARTIFACT")
-    for f in (auto.media / "1").iterdir():
-        f.unlink()
+    for f in (auto.media / "1").rglob("*"):
+        if f.is_file():
+            f.unlink()
     assert kind_of(lambda: auto.cards.artifact(c, str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
