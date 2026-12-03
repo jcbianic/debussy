@@ -2091,3 +2091,23 @@ def test_tested_holds_only_after_a_clean_measure_since_the_card_entered_its_stat
 def test_the_page_of_a_board_reads_state_and_measured_lines_only_if_it_asks_tested():
     assert {"state", "measured"} <= set(Cycles.of(grammar.parse(TESTED).cards).cards.weighed)
     assert not {"state", "measured"} & set(Cycles.of(grammar.parse(SPLIT).cards).cards.weighed)
+
+
+REVIEW_TYPE = 'id = "review"\nfindings = true\n'
+
+
+@pytest.mark.proves("309:C3")
+def test_a_board_marks_the_type_that_carries_findings():
+    d = grammar.parse(minimal(FRAMING + 'contract = "Critères"\n[[types.artifacts]]\n' + REVIEW_TYPE))
+    assert [a.findings for a in d.cards.types[0].artifacts] == [False, True]
+    from debussy.cycle import ArtifactTypeView
+
+    assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).findings is True
+
+
+@pytest.mark.proves("309:C3")
+def test_findings_are_refused_outside_a_file_twice_in_a_type_or_with_another_value_than_a_flag():
+    body = FRAMING + "\n[[types.artifacts]]\n" + REVIEW_TYPE
+    assert "file" in refused(minimal(body + 'form = "link"\n'))
+    assert "findings" in refused(minimal(body + '[[types.artifacts]]\nid = "other"\nfindings = true\n'))
+    assert "findings" in refused(minimal(body.replace("true", "3")))
