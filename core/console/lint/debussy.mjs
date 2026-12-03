@@ -196,7 +196,7 @@ export const WIDE = {
   BaseCardTile: 21, BaseColumns: 22,
   AgentRail: 24,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 25,
-  CardArtifactPage: 46, CardDashboard: 94, CardRail: 39, CardTalk: 32,
+  CardArtifactPage: 46, CardDashboard: 90, CardRail: 39, CardTalk: 28,
 };
 
 /** A component's name as Nuxt registers it: `layers/card/app/components/card/Rail.vue` is `CardRail`, `session/SessionLink.vue` is `SessionLink`. */

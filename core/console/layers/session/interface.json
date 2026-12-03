@@ -3,7 +3,6 @@
   "ItemView",
   "PairView",
   "SessionChat",
-  "SessionComposer",
   "SessionConversationRegion",
   "SessionLink",
   "SessionLinkPanel",
