@@ -1590,6 +1590,9 @@ class Boards:
             at = f"{FOLDER}/{id}{SUFFIX}"
             if x.addressee and x.addressee[0] == "steward" and x.addressee[1] not in there:
                 found.append(Orphan(file=at, key="for", target=x.requests_for))
+            found += [Orphan(file=at, key=f"posts.{label}", target=p.agent) for label, p in x.posts() if p.agent not in agents]
+            found += [Orphan(file=at, key="recruits", target=r) for r in dict.fromkeys(x.recruits or ()) if r not in agents]
+        found += [Orphan(file="debussy.toml", key="[[groups]] boards", target=id) for _, ids in self._groups() for id in ids if id not in there]
         return found
 
     def _parsed_file(self, id: str) -> definition.Definition | None:
