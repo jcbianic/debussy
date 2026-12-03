@@ -17,6 +17,7 @@
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
+  roots(sessions)            whom each session works for in the end, climbing its owners, a level of every climb per read
   naming()                   a scope: one read of a brick above that names agents many times (once for each of its owners) `stat`s
                              their files once, at its first name, and every name it asks after is read on that (`agent_names`)
   declared()                 the agents a post may name: the instance's files and the package's templates: what a brick above
@@ -1736,6 +1737,39 @@ class Assignments:
         found: dict[str, builtins.list[str]] = {o: [] for o in parsed}
         for root, sid in links:
             found[root].append(sid)
+        return found
+
+    def roots(self, sessions: Iterable[str]) -> dict[str, tuple[str, bool]]:
+        """Whom each of these sessions (by id) works for in the end, and whether an assignment born read-only is on the way (ADR 0079):
+        the climb through its owners, a sub-session to the session above it, a session to the assignment that plays it, a delegation to
+        the assignment that gave it, up to the first owner that is neither. A level of all the climbs per read, so the reads grow with
+        the depth, never with the sessions; a session the ledger does not know, or whose chain is broken, is left out."""
+        at = {s: s for s in dict.fromkeys(sessions)}  # where each climb stands: its session first, then an owner above
+        seen = {s: {s} for s in at}
+        talk = dict.fromkeys(at, False)
+        found: dict[str, tuple[str, bool]] = {}
+        while at:
+            states = self._sessions.states({p for p in at.values() if not p.startswith("assignment:")})
+            ids = {int(p[11:]) for p in at.values() if p.startswith("assignment:") and p[11:].isdigit()}
+            with self._lock:
+                entries = self._store.entries(sorted(ids))
+            for s, place in list(at.items()):
+                if place.startswith("assignment:"):
+                    e = entries.get(int(place[11:])) if place[11:].isdigit() else None
+                    owner = key(e.owner) if e is not None else None
+                    talk[s] = talk[s] or bool(e and e.read_only)
+                else:
+                    owner = states[place].owner if place in states else None
+                if owner is None:
+                    del at[s]
+                elif owner in seen[s] or (
+                    not owner.startswith("assignment:") and (":" in owner or is_director(owner) or owner == "external")
+                ):
+                    found[s] = (owner, talk[s])
+                    del at[s]
+                else:
+                    seen[s].add(owner)
+                    at[s] = owner
         return found
 
     def reach(self, owners: Sequence[str], depth: int) -> dict[str, Reach]:

@@ -10,6 +10,7 @@ from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.queue import SetQueueCeilings
+from debussy.session import Start, Tell
 
 BOARD = """
 [board]
@@ -220,3 +221,18 @@ def test_a_delegation_s_jobs_are_on_its_card_s_timeline_and_another_card_s_are_n
     jobs.queue.sweep()
     assert [r.job for r in job_rows(jobs, c)] == [mine.id]
     assert [r.job for r in job_rows(jobs, str(other.id))] == [theirs.id]
+
+
+def test_placing_ten_jobs_of_sub_sessions_reads_the_ledger_no_more_than_placing_one(jobs):
+    c = card(jobs)
+    owners = []
+    for n in range(10):  # sub-sessions of the handler: none is a session the card's reach knows
+        jobs.sessions.tell(Tell(name=f"aide-{n}", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
+        owners.append(mine_of(jobs, f"aide-{n}"))
+    first = jobs.queue.submit(["debussy", "test"], "/w", owners[0])
+    with jobs.ledger.metered() as one:
+        assert [j.id for j in jobs.cards.get(c).activity.jobs] == [first.id]
+    rest = [jobs.queue.submit(["debussy", "test"], "/w", o).id for o in owners[1:]]
+    with jobs.ledger.metered() as ten:
+        assert [j.id for j in jobs.cards.get(c).activity.jobs] == [first.id, *rest]
+    assert ten.statements == one.statements

@@ -2650,25 +2650,23 @@ class Cards:
 
     def _jobs(self, known: Mapping[str, int]) -> dict[int, builtins.list[Job]]:
         """The live jobs of the queue by the card they belong to, read once, with the lock released (the queue has its own reads and
-        processes). `known`: the sessions this read has, by id, with their card; any other session id is placed by its home (the card
-        a sub-session works for), once per read. The Director, an engine entry, another brick's party (`kind:ref`) and a session the ledger
-        does not know belong to no card."""
-        homes: dict[str, int] = dict(known)
+        processes). `known`: the sessions this read has, by id, with their card; the other session ids are placed by their home (the
+        card a sub-session works for), all of them in one climb (`Assignments.roots`) and one read of their cards, whatever their number.
+        The Director, an engine entry, another brick's party (`kind:ref`) and a session the ledger does not know belong to no card."""
+        jobs = self._jobs_of()
+        asked = {j.owner for j in jobs} - known.keys()
+        roots = self._agents.roots(o for o in asked if not (":" in o or is_director(o) or o == "external"))
+        places = {
+            o: int(ref) for o, (root, _) in roots.items() for kind, _, ref in [root.partition(":")] if kind == "card" and ref.isdigit()
+        }
+        with self._lock:
+            cards = self._store.cards(sorted({*places.values()})) if places else {}
+        homes = {**{o: c for o, c in places.items() if c in cards}, **known}
         by_card: dict[int, builtins.list[Job]] = {}
-        for job in self._jobs_of():
-            if job.owner not in homes:
-                homes[job.owner] = self._card_of(job.owner)
-            if homes[job.owner]:
+        for job in jobs:
+            if job.owner in homes:
                 by_card.setdefault(homes[job.owner], []).append(job)
         return by_card
-
-    def _card_of(self, owner: str) -> int:
-        if ":" in owner or is_director(owner) or owner == "external":
-            return 0
-        try:
-            return self._home(owner, named=False)[0].card
-        except DomainError:
-            return 0
 
     def _unfinished(
         self, board: str, cycles: Cycles
@@ -3380,18 +3378,13 @@ class Cards:
     def _root(self, session: str) -> tuple[str, bool]:
         """The owner a session belongs to, climbing up through its owners (sub-sessions to the root, then the agent that played it and the
         agents that delegated to it), and whether the climb went through a read-only conversation (`AssignmentView.read_only`: a board's talk with a recruit, ADR 0079)."""
-        owner, seen, talk = self._sessions.get(session).session.owner, {session}, False
-        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
-            seen.add(owner)
-            if owner.startswith("assignment:"):
-                a = self._agents.get(owner, named=False).assignment
-                talk = talk or a.read_only
-                owner = a.owner
-            elif ":" in owner or is_director(owner) or owner == "external":
-                break
-            else:
-                owner = self._sessions.get(owner).session.owner
-        return owner, talk
+        root = self._agents.roots([session]).get(session)
+        if root is None:  # a name or a prefix, read as Session reads it (NOT_FOUND when it is none), then climbed by its id
+            id = self._sessions.get(session).session.id
+            root = self._agents.roots([id]).get(id)
+        if root is None:
+            raise not_found("NOT_FOUND", f"la session {session!r} n'appartient à rien : un de ses propriétaires n'existe plus")
+        return root
 
     def converse(
         self,
