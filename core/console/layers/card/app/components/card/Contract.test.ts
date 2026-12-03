@@ -6,7 +6,7 @@ import type { CardContract } from "../../utils/cards";
 
 const cell = (proof: "test" | "capture" | "structure") => ({ proof, state: "promised" as const, found: [], missing: [], why: "" as const });
 const CONTRACT: CardContract = {
-  type: "framing", criteria: 3, promised: 4, tickets: 0, promise: null, outside: [],
+  type: "framing", criteria: 3, promised: 4, tickets: 0, promise: null, outside: [], structure: {},
   rows: [
     { id: "C2", text: "La clé se lit au dépôt", cells: [cell("test"), cell("capture")], tickets: [] },
     { id: "C1", text: "Rien n'est écrit sur refus", cells: [cell("test")], tickets: [] },
