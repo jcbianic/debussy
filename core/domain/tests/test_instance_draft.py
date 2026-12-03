@@ -5,6 +5,7 @@ refuses a direct push to `main`, a clone that is the instance's folder, and a `g
 import pytest
 
 from conftest import BOARD, git
+from debussy.board import Describe, NewRecruit
 from debussy.kernel.caller import DIRECTOR
 
 
@@ -19,3 +20,108 @@ def test_a_board_edit_leaves_the_root_alone_and_is_one_commit_of_the_draft(draft
     assert git(r.root, "status", "--porcelain") == ""
     assert r.drafted() == ["board edit x"]
     assert (r.draft / "boards" / "x.toml").read_text() == BOARD.format(name="Deux")
+
+
+def follows(version):
+    raise AssertionError(f"the pin moved to {version}")
+
+
+def publish(repo):
+    return repo.world.keeper(repo.settings).publish(DIRECTOR, follows)
+
+
+def merged(repo):
+    import json
+
+    return [p for p in json.loads((repo.remote.parent / "gh-state" / "prs.json").read_text()) if p["state"] == "merged"]
+
+
+def declare_agent(repo):
+    """An agent the instance declares, committed on the root, for a board to recruit."""
+    (repo.root / "agents").mkdir(exist_ok=True)
+    (repo.root / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
+    git(repo.root, "add", "agents")
+    git(repo.root, "commit", "-qm", "an agent")
+
+
+@pytest.mark.proves("331:C13")
+@pytest.mark.parametrize(
+    ("verb", "act"),
+    [
+        ("edit", lambda b: b.edit("x", BOARD.format(name="Deux"), DIRECTOR)),
+        ("describe", lambda b: b.describe("x", Describe(name="Trois"), DIRECTOR)),
+        ("recruit", lambda b: b.recruit("x", NewRecruit(agent="ravel"), DIRECTOR)),
+        ("delete", lambda b: b.delete("x", DIRECTOR)),
+    ],
+)
+def test_each_verb_that_writes_a_board_leaves_the_root_alone_and_commits_its_gesture(drafted_repo, verb, act):
+    r = drafted_repo
+    declare_agent(r)
+    head = r.head()
+    act(r.world.boards)
+    assert git(r.root, "status", "--porcelain") == "" and r.head() == head
+    assert r.drafted() == [f"board {verb} x"]
+
+
+def test_a_board_dismissed_after_it_was_recruited_is_a_second_gesture(drafted_repo):
+    r = drafted_repo
+    declare_agent(r)
+    r.world.boards.recruit("x", NewRecruit(agent="ravel"), DIRECTOR)
+    r.world.boards.dismiss("x", "ravel", DIRECTOR)
+    assert git(r.root, "status", "--porcelain") == "" and r.drafted() == ["board recruit x", "board dismiss x"]
+
+
+def test_a_board_deleted_in_the_draft_is_not_born_again_from_the_roots_file(drafted_repo):
+    r = drafted_repo
+    r.world.boards.delete("x", DIRECTOR)
+    r.world.boards.sync()
+    assert [b.id for b in r.world.boards.list().boards if b.id == "x"] == []
+
+
+def test_a_draft_with_nothing_waiting_is_not_published(drafted_repo):
+    from debussy.kernel.errors import DomainError
+
+    with pytest.raises(DomainError) as e:
+        publish(drafted_repo)
+    assert e.value.code == "NOTHING_TO_PUBLISH"
+
+
+def test_publish_is_the_directors_alone(drafted_repo):
+    from debussy.kernel.caller import Caller
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    with pytest.raises(DomainError) as e:
+        r.world.keeper(r.settings).publish(Caller(kind="session", ref="s"), follows)
+    assert e.value.code == "DIRECTOR_ONLY" and r.drafted() == ["board edit x"]
+
+
+def test_a_board_edited_then_published_is_merged_aligned_and_the_draft_starts_again(drafted_repo):
+    r = drafted_repo
+    edit(r, "Deux")
+    done = publish(r)
+    assert [p["title"] for p in merged(r)] == ["board edit x"] and done.title == "board edit x"
+    assert r.head() == r.origin() and git(r.root, "status", "--porcelain") == ""
+    assert r.world.boards.get("x").board.name == "Deux"
+    assert r.drafted() == []
+    edit(r, "Trois")  # the draft goes on from the new `main`
+    assert r.drafted() == ["board edit x"]
+
+
+@pytest.mark.proves("331:C12")
+def test_a_draft_that_conflicts_with_main_is_refused_and_stays_and_a_second_publish_takes_the_open_pull_up(drafted_repo):
+    import json
+
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
+    edit(r, "Deux")
+    head = r.head()
+    for _ in range(2):
+        with pytest.raises(DomainError) as e:
+            publish(r)
+        assert e.value.code == "CONFLICT" and "git" not in e.value.why.lower()
+    assert r.drafted() == ["board edit x"] and r.head() == head and git(r.root, "status", "--porcelain") == ""
+    assert len(json.loads((r.remote.parent / "gh-state" / "prs.json").read_text())) == 1  # the second publish took the open pull request up

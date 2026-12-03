@@ -46,7 +46,7 @@ elif args[:2] == ["pr", "create"]:
     save()
     print(prs[-1]["url"])
 elif args[:2] == ["pr", "merge"]:
-    pr = next(p for p in prs if str(p["number"]) == args[2])
+    pr = next(p for p in prs if args[2] in (str(p["number"]), p["url"]))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "w"
         subprocess.run(["git", "clone", "-q", "--branch", pr["base"], remote, str(work)], check=True, capture_output=True)

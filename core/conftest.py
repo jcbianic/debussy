@@ -1044,7 +1044,11 @@ class InstanceRepo:
             (self.seed / name).write_text(text)
         git(self.seed, "add", "-A")
         git(self.seed, "commit", "-qm", message)
-        git(self.seed, "push", "-q", "origin", "HEAD:main")
+        os.environ["FAKE_GH_MERGE"] = "1"  # what lands on the remote lands as a merged pull request does: the hook lets it through
+        try:
+            git(self.seed, "push", "-q", "origin", "HEAD:main")
+        finally:
+            del os.environ["FAKE_GH_MERGE"]
 
     @property
     def settings(self) -> Settings:
