@@ -434,6 +434,7 @@ class AssignmentStore:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as
         `(started_at, ended_at)`; an assignment without a session is left out. Two recursive queries, whatever their number."""
         tree = json.dumps(list(ids))
+        # CROSS JOIN keeps `t` the outer loop, as in `_TREE`: SQLite 3.46 (Linux) otherwise scans `sessions` and indexes `t` on the fly.
         cost = self._db.execute(
             f"{_TREE} SELECT t.root, SUM(s.cost_usd) FROM t CROSS JOIN sessions s ON s.id = t.id GROUP BY t.root", (tree,)
         )
