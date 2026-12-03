@@ -22,6 +22,10 @@ jobs:
   fast:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
+    # dedicated to the job, so the cap is lifted.
+    env:
+      DEBUSSY_QUEUE_MEM: "0"
     concurrency:
       group: fast-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -48,6 +52,10 @@ jobs:
   full:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
+    # dedicated to the job, so the cap is lifted.
+    env:
+      DEBUSSY_QUEUE_MEM: "0"
     concurrency:
       group: full-${{ github.ref }}
       cancel-in-progress: true
