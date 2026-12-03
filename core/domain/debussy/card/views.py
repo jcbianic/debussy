@@ -438,7 +438,7 @@ class ReviewComment(BaseModel, Writes["Reviewed"]):
     text: str = Field(min_length=1)
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)
-    pull: int = 0  # the read it was written on, as `CardChange.pull` says it (card 319): the pull request the Director chose, 0 the default read
+    pull: int = 0  # the read it was written on, as `CardChange.pull` says it (card 319); 0: the default read
 
 
 class Review(BaseModel, Writes["Reviewed"]):

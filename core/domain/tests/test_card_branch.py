@@ -782,13 +782,15 @@ def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(
 
 def test_a_comment_written_before_card_319_is_shown_as_before():
     from debussy.card import journal as j
-    from debussy.git.patch import parse
+    from types import SimpleNamespace as Is
 
     old = j.diff_commented(
         1, "t", DIRECTOR, "Ancien", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing"
     )  # no `on_pull`: a line of the ledger before 319
     assert "on_pull" not in old.data
-    files = parse("diff --git a/a.py b/a.py\nnew file mode 100644\n--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+x\n")
+    files = [
+        Is(path="a.py", rows=[Is(kind="hunk", old=None, new=None, text="@@ -0,0 +1 @@"), Is(kind="add", old=None, new=1, text="x")])
+    ]  # what `locate` reads of a file
     for read in (0, 7):
         assert [x.text for x in j.reviews([old], files, {}, {"a.py": read})["a.py"]] == ["Ancien"]
     new = j.diff_commented(1, "t", DIRECTOR, "Neuf", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing", on_pull=7)
