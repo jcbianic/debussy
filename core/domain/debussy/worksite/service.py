@@ -130,6 +130,17 @@ class Worksites:
             return ""
         return str(home)
 
+    def keys(self) -> set[str]:
+        """The keys that have a folder here (`<root>/<key>`) or a bench (`<benches>/<key>`): opaque, and a file is not one (the benches'
+        `.gitignore`). What a counter of owners must stay above, so that no key is given twice. Empty when there is neither root nor benches."""
+        found: set[str] = set()
+        for home in filter(None, (self._root, self._benches)):
+            try:
+                found.update(f.name for f in home.iterdir() if f.is_dir())
+            except OSError:
+                continue
+        return found
+
     def _ordered(self, runner: str, key: str, repositories: Sequence[str]) -> Place | None:
         """The order `site.open` written for the atelier of `key`, and the place it will make there, with no repository too: a key
         at an atelier never falls back to the Hub (ADR 0106, D5). None when no order can be written."""
