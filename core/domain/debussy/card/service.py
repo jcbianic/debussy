@@ -377,6 +377,9 @@ def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
 
 
 class Cards:
+    AWAITING_AGE_S = (
+        15.0  # how long `awaiting` may say again what it said while the ledger has not moved (the console polls at 30 s at most)
+    )
     ENDED_SHOWN = (
         10  # the cards of each end state a board's page draws, the first of the state's order; the cards in progress are all drawn
     )
@@ -431,6 +434,8 @@ class Cards:
             benches=benches,
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
+        self._ledger = ledger
+        self._awaited: dict[tuple[str, Caller], tuple[str, str, AwaitingCards]] = {}  # what `awaiting` last said, by board and caller
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
         self._artifacts = Artifacts(ledger, media=media)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
@@ -3086,7 +3091,34 @@ class Cards:
         and each board's tally of them (`AwaitingBoard`). Each board's own reading of its cards (`on_board`, a split's sub-cards and the
         strays among them), so what is listed, and counted by `counts`, is what the boards show. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`). For a named Director, only
-        his cards and the shared ones (`d.counts_for`, ADR 0102); any other caller sees them all."""
+        his cards and the shared ones (`d.counts_for`, ADR 0102); any other caller sees them all. What it said is said again while the
+        ledger has not moved, for at most `AWAITING_AGE_S` (a board's file, an agent's, and the clock are read outside the ledger), so
+        that the console's polls cost one reading, not one each."""
+        key = (board, caller)
+        mark, at = self._where_the_file_stands(), self._clock()
+        kept = self._awaited.get(key)
+        if kept is not None and kept[0] == mark and 0 <= seconds(kept[1], at) < self.AWAITING_AGE_S:
+            return kept[2]
+        said = self._awaiting(board, caller)
+        self._awaited[key] = (mark, at, said)
+        return said
+
+    def _where_the_file_stands(self) -> str:
+        """The ledger's mark, taken without its lock (a poll reads apart while a write holds it): the stamp of the file and of its journal,
+        which move at every commit; `Ledger.mark` for a ledger that has no file."""
+        path = self._ledger.path
+        if path == ":memory:":
+            return self._ledger.mark()
+        stands = []
+        for name in (path, f"{path}-wal"):
+            try:
+                st = os.stat(name)
+            except OSError:
+                continue
+            stands.append(f"{st.st_mtime_ns}.{st.st_size}")
+        return "/".join(stands)
+
+    def _awaiting(self, board: str, caller: Caller) -> AwaitingCards:
         if board:
             boards = [checked_id(board)]
         else:
