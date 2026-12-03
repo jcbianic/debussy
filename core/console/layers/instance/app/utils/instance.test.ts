@@ -13,7 +13,7 @@ const FR_TONGUE = tongueOf("fr");
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
-const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, language: "fr", product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
+const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, language: "fr", product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
 const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", updatable: false, extensions: [], claude_dir: null, vibe_dir: null, pinned: null, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
