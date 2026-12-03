@@ -902,6 +902,9 @@ class ContractRow(View):
     tickets: list[
         str
     ] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
+    state: Literal["verified", "to_see", "promised", "unmeasured", "unproven", "contested"] = (
+        "promised"  # its worst box, a finding on it making it contested first (card 309): the order is contract.WORST
+    )
     findings: list[
         ContractFinding
     ] = []  # the findings of the review's last deposit that name it: the row is contested (card 309); its boxes keep their state
@@ -936,6 +939,9 @@ class ContractView(View):
     tickets: int = 0  # the tickets of the plan deposited; 0 before it
     promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
     commit: str = ""  # the commit the last measure was taken at (short): what a verified test box was verified on; empty before a measure
+    tally: dict[
+        str, int
+    ] = {}  # the rows by state (`verified`, `to_see`, `contested`, `unproven`, `unmeasured`, `promised`) and the findings `off` contract, a zero left out (card 309)
     off: list[ContractFinding] = []  # the findings of the review that name no criterion of the contract (« Hors contrat »)
     outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
     structure: dict[

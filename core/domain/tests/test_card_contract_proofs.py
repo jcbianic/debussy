@@ -3,11 +3,12 @@ each criterion the framing promises. Through `Cards`, on an in-memory ledger."""
 
 import pytest
 
-from debussy.card import NewCard
+from conftest import seen_of
+from debussy.card import Change, Decide, NewCard
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.journal import Journal
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 
 BOARD = """
 [board]
@@ -237,3 +238,130 @@ def test_an_agents_claim_changes_no_box(framed, tmp_path):
     assert [r.model_dump() for r in after.rows] == before["rows"]
     assert all(c.state == "promised" for r in after.rows for c in r.cells) and after.off == []
     assert all(r.findings == [] for r in after.rows)
+
+
+# ------------------------------------------------------------------------------------------------- the relevé and the tally (C5)
+
+
+def judge(world):
+    """The card ends in success: it is at its validation, the relevé is taken."""
+    world.cards.set("1", Change.to_state("done"), DIRECTOR)
+
+
+def box(world, row, proof):
+    return next((c for c in contract(world).rows[row].cells if c.proof == proof), None)
+
+
+@pytest.mark.proves("309:C5")
+def test_at_validation_an_empty_promised_box_reads_without_proof(framed):
+    judge(framed)
+    assert [(c.proof, c.state) for c in contract(framed).rows[0].cells] == [("test", "unproven")]
+    assert [(c.proof, c.state) for c in contract(framed).rows[1].cells] == [("capture", "unproven")]
+
+
+@pytest.mark.proves("309:C5")
+def test_before_validation_it_still_reads_promised(framed):
+    assert all(c.state == "promised" for r in contract(framed).rows for c in r.cells)
+    assert [r.state for r in contract(framed).rows] == ["promised"] * 3
+
+
+@pytest.mark.proves("309:C5")
+def test_a_box_judged_by_a_proof_is_not_without_proof_at_validation(framed, tmp_path):
+    measured(framed, {"proof:1:C1:pytest:t.test_a": 1, "proof:1:C2:e2e:x.mjs": 0}, suite="fast")
+    capture(framed, tmp_path, ("home", "C3", "after"))
+    judge(framed)
+    assert cell(framed, 0).state == "verified"
+    assert cell(framed, 1).state == "unmeasured"  # a test that exists but was not run is not a hole
+    assert cell(framed, 2, "capture").state == "to_see"
+    assert cell(framed, 1, "capture").state == "unproven"
+
+
+@pytest.mark.proves("309:C5")
+def test_the_row_takes_its_worst_box(framed, tmp_path):
+    measured(framed, {"proof:1:C1:pytest:t.test_a": 1, "proof:1:C2:e2e:x.mjs": 0, "proof:1:C3:pytest:t.test_c": 1}, suite="fast")
+    capture(framed, tmp_path, ("home", "C3", "after"))
+    review(framed, tmp_path, "- [R1: C1] trou\n")
+    # C1: verified test + contested; C2: unmeasured test + promised capture; C3: verified test, capture to see, structure promised
+    assert [r.state for r in contract(framed).rows] == ["contested", "unmeasured", "promised"]
+    judge(framed)
+    assert [r.state for r in contract(framed).rows] == [
+        "contested",
+        "unproven",
+        "promised",
+    ]  # C2's capture is a hole; C3's structure box has no plan to judge it
+
+
+@pytest.mark.proves("309:C5")
+def test_the_row_of_verified_and_to_see_boxes_reads_to_see(framed, tmp_path):
+    measured(framed, {"proof:1:C2:pytest:t.test_b": 1})
+    capture(framed, tmp_path, ("home", "C2", "after"))
+    assert contract(framed).rows[1].state == "to_see"  # a capture is never verified: a green test does not hide it
+
+
+@pytest.mark.proves("309:C5")
+def test_the_tally_counts_rows_and_off_contract_findings(framed, tmp_path):
+    assert contract(framed).tally == {"promised": 3}
+    measured(framed, {"proof:1:C1:pytest:t.test_a": 1, "proof:1:C2:pytest:t.test_b": 1})
+    capture(framed, tmp_path, ("home", "C2", "after"))
+    review(framed, tmp_path, "- [R1: C3] trou\n- [R2] hors sujet\n- [R3: C9] inconnu\n")
+    judge(framed)
+    assert contract(framed).tally == {"verified": 1, "to_see": 1, "contested": 1, "off": 2}
+
+
+@pytest.mark.proves("309:C5")
+def test_the_tally_counts_the_rows_without_proof_at_validation(framed):
+    judge(framed)
+    assert contract(framed).tally == {"unproven": 3}
+
+
+LANDING = """
+[board]
+name = "Landing"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Cadrage"
+contract = "Critères d'acceptation"
+
+[[types.artifacts]]
+id = "demo"
+label = "Démo"
+
+[[types.decisions]]
+id = "validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "result"
+from = ["framing"]
+when = { decision = "validation" }
+
+[[states]]
+id = "done"
+from = ["result"]
+end = "success"
+"""
+
+
+@pytest.mark.proves("309:C5")
+def test_a_contract_with_holes_refuses_no_transition(world, tmp_path):
+    world.define("landing", LANDING)
+    world.cards.create(NewCard(title="Le tri", board="landing", type="work"))
+    f = tmp_path / "cadrage.md"
+    f.write_text(FRAMED)
+    world.cards.deposit("1", "framing", [f], HANDLER)
+    demo = tmp_path / "demo.md"
+    demo.write_text("# Démo\n")
+    world.cards.deposit("1", "demo", [demo], HANDLER)
+    assert {r.state for r in contract(world).rows} == {"unproven"}  # the validation awaits: every box is a hole
+    world.cards.write("1", Decide(seen=seen_of(world.cards, "1"), decision="validation", option="ok"), DIRECTOR)
+    world.cards.set("1", Change.to_state("result"), DIRECTOR)  # the green decision is taken, and the card passes to the result
+    assert world.cards.get("1").card.state == "result"

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
 
 from debussy.artifact import Artifact
 from debussy.card import measure as ms
@@ -110,10 +110,34 @@ def _structure_cell(promised: Sequence[str], measure: ms.Measure | None, validat
     return ContractCell.model_validate({"proof": "structure", "state": state, "found": found, "missing": missing, "why": why})
 
 
-def _test_cell(card: int, criterion: str, measure: ms.Measure | None, promised: bool) -> ContractCell | None:
+def _open(validating: bool) -> Literal["promised", "unproven"]:
+    """What a promised box nothing has judged reads: `promised`, or `unproven` once the card is at its validation (the relevé)."""
+    return "unproven" if validating else "promised"
+
+
+# The state of a row is its worst box, then contested (a finding) first of all (card 309, D7): a hole never hides behind a green box.
+WORST = ("contested", "unproven", "unmeasured", "promised", "to_see", "verified")
+
+
+def _row_state(
+    cells: Sequence[ContractCell], contested: bool
+) -> Literal["verified", "to_see", "promised", "unmeasured", "unproven", "contested"]:
+    """The state of a row: `contested` when a finding names it, else its worst box in the order of `WORST`."""
+    states = {c.state for c in cells}
+    return "contested" if contested else next((s for s in WORST if s in states), "promised")
+
+
+def _tally(rows: Sequence[ContractRow], off: Sequence[ContractFinding]) -> dict[str, int]:
+    """The rows by state, the best first, then the findings off contract; a zero is left out."""
+    counted = {s: sum(r.state == s for r in rows) for s in ("verified", "to_see", "contested", "unproven", "unmeasured", "promised")}
+    return {k: n for k, n in {**counted, "off": len(off)}.items() if n}
+
+
+def _test_cell(card: int, criterion: str, measure: ms.Measure | None, promised: bool, validating: bool = False) -> ContractCell | None:
     """The Test cell of `criterion` from the last `measure`'s proof names (`proof:<card>:<Cn>:<suite>:<test>`, ADR 0072; those of another
     card never count): `verified` with the tests that ran, else `unmeasured` (`fast` on the fast track) when they exist only in the sources,
-    else `promised` (None when the criterion promised no test and none declares it). A claim anywhere else is no proof."""
+    else `promised`, or `unproven` once the card is at its validation (None when the criterion promised no test and none declares it). A claim
+    anywhere else is no proof."""
     ran: list[str] = []
     sources: list[str] = []
     for name, value in (measure.report if measure else {}).items():
@@ -125,7 +149,7 @@ def _test_cell(card: int, criterion: str, measure: ms.Measure | None, promised: 
         return ContractCell(proof="test", state="verified", tests=ran)
     if sources and measure:
         return ContractCell(proof="test", state="unmeasured", why="fast" if measure.suite == "fast" else "")
-    return ContractCell(proof="test") if promised else None
+    return ContractCell(proof="test", state=_open(validating)) if promised else None
 
 
 def _cites(expect: str, card: int, criterion: str) -> bool:
@@ -133,7 +157,9 @@ def _cites(expect: str, card: int, criterion: str) -> bool:
     return any(c == criterion and n in ("", str(card)) for n, c in re.findall(r"(?<![\w:])(?:(\d+):)?(C\d+)\b", expect))
 
 
-def _capture_cell(card: int, criterion: str, groups: Sequence[ArtifactGroup], promised: bool) -> ContractCell | None:
+def _capture_cell(
+    card: int, criterion: str, groups: Sequence[ArtifactGroup], promised: bool, validating: bool = False
+) -> ContractCell | None:
     """The Capture cell of `criterion`: `to_see` with the proofs of the last version of each captures type whose `after` capture exists
     and whose `expect` cites it (the rule of the Captures tab, `artifact.proofs`), else `promised` (None when nothing was promised and
     none cites it). Never `verified`: only the Director's eye proves a capture."""
@@ -147,7 +173,7 @@ def _capture_cell(card: int, criterion: str, groups: Sequence[ArtifactGroup], pr
     ]
     if shots:
         return ContractCell(proof="capture", state="to_see", shots=shots)
-    return ContractCell(proof="capture") if promised else None
+    return ContractCell(proof="capture", state=_open(validating)) if promised else None
 
 
 def _findings(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView], groups: Sequence[ArtifactGroup]) -> list[ContractFinding]:
@@ -224,21 +250,22 @@ def grid(
         carrying = [t for t in tickets if c.id in t.criteria]
         elements = _promised_elements(carrying)
         proofs = [*c.proofs, "structure"] if elements and "structure" not in c.proofs else c.proofs  # the plan may add a proof
-        test = _test_cell(card, c.id, measure, "test" in proofs)  # a test may prove what only a capture was promised
-        shot = _capture_cell(card, c.id, groups, "capture" in proofs)  # and a capture what only a test was
+        test = _test_cell(card, c.id, measure, "test" in proofs, validating)  # a test may prove what only a capture was promised
+        shot = _capture_cell(card, c.id, groups, "capture" in proofs, validating)  # and a capture what only a test was
+        cells = [
+            x
+            for p in (p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test) or (p == "capture" and shot))
+            if (x := test if p == "test" else shot if p == "capture" else _structure_cell(elements, measure, validating))
+        ]
+        mine = [f for f in said if c.id in f.criteria]
         rows.append(
             ContractRow(
                 id=c.id,
                 text=c.text,
-                cells=[
-                    x
-                    for p in (
-                        p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test) or (p == "capture" and shot)
-                    )
-                    if (x := test if p == "test" else shot if p == "capture" else _structure_cell(elements, measure, validating))
-                ],
+                cells=cells,
                 tickets=[t.id for t in carrying],
-                findings=[f for f in said if c.id in f.criteria],
+                state=_row_state(cells, bool(mine)),
+                findings=mine,
             )
         )
     promise = (
@@ -251,6 +278,7 @@ def grid(
         else None
     )
     states = [cell.state for r in rows for cell in r.cells if cell.proof == "structure"]
+    off = [f for f in said if not known.intersection(f.criteria)]
     return ContractView(
         type=carrier.id,
         criteria=len(rows),
@@ -259,7 +287,8 @@ def grid(
         tickets=len(tickets),
         promise=promise,
         commit=measure.commit[:7] if measure else "",
-        off=[f for f in said if not known.intersection(f.criteria)],
+        tally=_tally(rows, off),
+        off=off,
         outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
         structure={x: states.count(x) for x in ("verified", "promised", "unproven", "unmeasured") if x in states}
         if any(x != "promised" for x in states)  # nothing measured, nothing judged: no count
