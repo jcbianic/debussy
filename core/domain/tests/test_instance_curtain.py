@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from debussy.instance import curtain
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE
 from debussy.kernel.instance import read as definition
@@ -147,3 +148,17 @@ def test_changing_the_curtain_line_asks_for_no_restart(world, demo, tmp_path):
     (demo / FILE).write_text(TOML + 'curtain = "other.svg"\n')
     state = k.state()
     assert state.changes == [] and state.changed is False
+
+
+def test_the_ceiling_counts_the_scene_as_served_with_its_line_end(refused):
+    layer = LAYER.rstrip("\n")
+    pad = 512 * 1024 - len(layer.replace('d="M0 0h4v1h-4z"', 'd=""'))
+    exact = layer.replace('d="M0 0h4v1h-4z"', 'd="' + "0" * pad + '"')  # 524 288 bytes with no final line end
+    assert len(exact.encode()) == 512 * 1024
+    assert "512 Kio au plus" in refused(exact)
+
+
+@pytest.mark.parametrize("toml", ['instance = "x"\n', '[[instance]]\nid = "a"\n'])
+def test_an_instance_section_that_is_no_table_names_no_scene_instead_of_crashing(toml):
+    """`Keeper.curtain` reads debussy.toml at each ask: a botched edit between two asks must give the lake, not a 500."""
+    assert curtain.declared(toml) is None

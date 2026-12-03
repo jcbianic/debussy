@@ -23,6 +23,7 @@
  "rest-alone.svg": "rest",
  "frame-no-period.svg": "frame",
  "style-mismatch.svg": "ne reprennent pas",
- "lf-in-value.svg": "ligne",
+ "lf-in-value.svg": "ligne 1 : ne suit aucune forme du rideau",
+ "href-bare.svg": "href",
  "gt-in-value.svg": "<script>"
 }

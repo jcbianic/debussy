@@ -57,9 +57,10 @@ class CurtainView(View):
 
 def declared(toml_text: str) -> str | None:
     try:
-        line = tomllib.loads(toml_text).get("instance", {}).get("curtain")
+        section = tomllib.loads(toml_text).get("instance")
     except tomllib.TOMLDecodeError:
         return None
+    line = section.get("curtain") if isinstance(section, dict) else None
     return line if isinstance(line, str) else None
 
 
@@ -75,7 +76,9 @@ def read(text: str) -> Scene:
     layers = [_layer(n, line) for n, line in enumerate(text.split("\n"), 1) if line]
     if len(layers) > MOST_LAYERS:
         raise _refused(f"{len(layers)} calques : {MOST_LAYERS} au plus")
-    return Scene(layers)
+    scene = Scene(layers)
+    fits(scene.bytes)  # the rewriting adds a line end per layer: the same ceiling as the console's `sceneOr`
+    return scene
 
 
 def _refused(why: str) -> DomainError:
