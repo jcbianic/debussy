@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable
 
-from debussy.ids.model import KIND, draw
+from debussy.ids.model import KIND, draw, is_issued
 from debussy.ids.store import IdStore
 from debussy.kernel.clock import now
 from debussy.kernel.sqlite import Ledger
@@ -36,6 +36,15 @@ class Ids:
         another kind is a mistake of the caller."""
         self._kind(kind)
         return self._inscribed(lambda: self._adopt(ids, kind))
+
+    def admits(self, id: str, kind: str) -> bool:
+        """Whether `id` is an id of `kind`, a file that bears it being the proof (ADR 0076 D1, amended by card 322). True when the registry
+        holds it for `kind`; else, when it is at the form of an emitted id and no other kind holds it, it is inscribed now (in the caller's
+        transaction when one is open, else in its own) and true: a ledger restored, new, or another machine's meets the files its repository
+        carries. False for a word or an id another kind holds, and nothing is written. Asked only of an id something carries (a file
+        present, a role the ledger cites), never of a typed value that names nothing: that would inscribe it (`known` is strict)."""
+        self._kind(kind)
+        return self._inscribed(lambda: self._admits(id, kind))
 
     def seed(self, ids: Iterable[str], kind: str) -> None:
         """These ids adopted, but only while the registry holds none of `kind`: a ledger new on this machine takes the files its
@@ -68,6 +77,13 @@ class Ids:
                 self._store.add(id, kind, self._clock())
             elif held != kind:
                 raise ValueError(f"the id {id} is inscribed for {held}, not {kind}")
+
+    def _admits(self, id: str, kind: str) -> bool:
+        held = self._store.has(id)
+        if held is None and is_issued(id):
+            self._store.add(id, kind, self._clock())
+            return True
+        return held == kind
 
     def _seed(self, ids: Iterable[str], kind: str) -> None:
         if not self._store.holds(kind):

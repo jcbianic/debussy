@@ -102,16 +102,30 @@ def test_the_emissions_of_one_instance_never_meet_on_the_ledger(ledger):
     assert all(row["kind"] == "thing" and row["at"] for row in ledger.db.execute("SELECT * FROM ids"))
 
 
-def test_a_registry_seeds_a_kind_only_while_it_holds_none_of_it(ledger):
-    ids = Ids(ledger)
-    ids.seed(["k7m2qx"], "thing")
-    ids.seed(["m2k7qx"], "thing")  # the kind is no longer empty: a file written since is not adopted
-    ids.seed(["p3d9ra"], "other")  # the test is by kind: another kind's ids do not count
-    assert ids.known("k7m2qx", "thing") and not ids.known("m2k7qx", "thing") and ids.known("p3d9ra", "other")
-
-
-def test_a_seed_that_finds_nothing_to_inscribe_leaves_the_kind_empty(ledger):
-    ids = Ids(ledger)
-    ids.seed([], "thing")
-    ids.seed(["k7m2qx"], "thing")
+def test_an_id_admitted_is_never_emitted(ledger):
+    ids = Ids(ledger, draw=forced("k7m2qx", "m2k7qx"))
+    assert ids.admits("k7m2qx", "thing")  # a file carries it: inscribed now
+    assert ids.emit("thing") == "m2k7qx"  # the draw met it first and went on
     assert ids.known("k7m2qx", "thing")
+
+
+def test_a_word_is_not_admitted_and_nothing_is_inscribed(ledger):
+    ids = Ids(ledger)
+    assert not ids.admits("ravel", "thing") and not ids.admits("k7m2q", "thing")
+    assert ledger.db.execute("SELECT count(*) FROM ids").fetchone()[0] == 0
+
+
+def test_an_id_held_for_another_kind_is_not_admitted(ledger):
+    ids = Ids(ledger)
+    ids.adopt(["k7m2qx"], "other")
+    assert not ids.admits("k7m2qx", "thing") and ids.admits("k7m2qx", "other")
+    assert not ids.known("k7m2qx", "thing")
+
+
+def test_admits_inscribes_inside_the_caller_s_transaction(ledger):
+    ids = Ids(ledger)
+    with pytest.raises(RuntimeError), ledger.transaction():
+        assert ids.admits("k7m2qx", "thing")
+        raise RuntimeError("the caller's transaction goes back")
+    assert not ids.known("k7m2qx", "thing")  # inscribed with it, gone with it
+    assert ids.admits("k7m2qx", "thing") and ids.known("k7m2qx", "thing")
