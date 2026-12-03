@@ -1,6 +1,6 @@
 # ADR 0093 — La bibliothèque généralisée : un module, des sortes déclarées par leur propriétaire, le board et la palette tirés
 
-**Statut** : proposé (2026-11-23), amendé le 2026-11-24 (carte 166). Carte 127 de l'instance medicis, cadrage validé par le Directeur
+**Statut** : proposé (2026-11-23), amendé le 2026-11-24 (carte 166), puis le 2026-12-02 (carte 313 : D6, D12 et D13). Carte 127 de l'instance medicis, cadrage validé par le Directeur
 (Go), en attente de sa confirmation pour les dix décisions ci-dessous. La carte 166 (cadrage validé) réécrit D5, ajoute D10 et retouche D3,
 « Reporté » et « Les mots ». **Amende** l'ADR 0077 (l'amont n'est plus dans la brique Agent, et le lockfile n'a qu'un verrou) et
 l'ADR 0088 (D8 : les commandes de source passent sous `debussy library` ; les sortes sont déclarées, plus codées ; `runtime/skills/` devient
@@ -78,6 +78,9 @@ opaque (ADR de l'apparence : ce qui est fixé en pied de page cache ce qui défi
 depuis les jetons couleur. Aucun CSS n'est tiré (le style est une autre sorte, D12), et la palette n'a pas d'id émis. Un test garde que les jetons de la
 palette Orbite sont exactement les jetons couleur et les jetons composés. Seule une pastille signale que la source a bougé.
 
+*Amendé (carte 313).* Une palette peut donner, dans un mode, les jetons composés, en couleurs. `glow` y est la couleur de la lueur, et une
+couleur transparente l'éteint. Ceux qu'elle ne donne pas, la console les compose comme avant.
+
 **D7. Un seul verrou sur `library.toml`.** Toute écriture passe par `edit(kind, change)` : elle prend un `fcntl.flock` sur
 `<runtime>/library.lock` (dans le runtime, jamais dans le dépôt de l'instance), relit le fichier, applique le changement, écrit dans un
 fichier temporaire et le renomme. Le travail lent (clone, téléchargement) se fait avant, hors verrou ; chaque appelant passe son changement,
@@ -110,6 +113,16 @@ clé inconnue ou une valeur hors de ses bornes est refusée (`BAD_STYLE`, qui no
 de les écrire sur `<html>`. Un style tiré devient le choix `library:<mot>` dans Apparence. Comme la palette, il n'a pas d'id émis, et
 seule une pastille signale que la source a bougé. *Skin* n'est pas une sorte : c'est le rayon de la Bibliothèque qui regroupe les palettes
 et les styles.
+
+*Amendé (carte 313).* La grammaire gagne cinq clés : `title-tracking` (em, de −0,05 à 0,1), `label-tracking` (em, de 0 à 0,3), `font-label`
+(`ui` ou `mono`, la police des étiquettes), `stroke` (px, de 1 à 3) et `round` (px, de 0 à 99, l'arrondi des pastilles). Elle gagne aussi
+deux mots : la texture `dots` (des pois de la couleur de texture, au pas de `texture-size`) et l'élévation `print` (une ombre dure décalée
+de 3 px). Chaque style que livrait le core s'écrit ainsi tel quel sur la base `orbite`.
+
+**D13. Le core n'embarque qu'une apparence.** *Ajouté (carte 313).* La console livre le style Orbite et deux palettes : Orbite, et Contraste,
+gardée pour l'accessibilité (AAA, lisible sans source branchée). `BASES = ("orbite",)` : un style tiré se pose sur Orbite. Strip, Partition,
+Estampe, Clavier et le style Contraste se tirent de debussy-templates. Un choix mémorisé qui n'existe plus retombe sur Orbite, et l'ancien
+cookie d'un choix unique (avant la séparation palette/style, `debussy-skin`) n'est plus lu. Le mécanisme de tirage (D6, D12) ne change pas.
 
 ## Ce qui ne change pas
 

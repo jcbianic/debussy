@@ -9,7 +9,7 @@ from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
 from debussy.library import Upstream, parse_source
 
-STYLE = 'name = "Atelier"\nbase = "partition"\nradius = 4\nelevation = "flat"\n'
+STYLE = 'name = "Atelier"\nbase = "orbite"\nradius = 4\nelevation = "flat"\n'
 
 
 def test_the_library_serves_the_styles_a_source_offers_their_screen_and_the_pull_over_http(gateway, world, tmp_path):
@@ -32,7 +32,7 @@ def test_the_library_serves_the_styles_a_source_offers_their_screen_and_the_pull
     listed = client.get("/styles")
     assert listed.status_code == 200
     assert [(s["word"], s["state"], s["base"]) for s in listed.json()] == [
-        ("atelier", "to_pull", "partition")
+        ("atelier", "to_pull", "orbite")
     ]  # the hostile one is not offered
     shown = client.get("/styles/atelier/preview", params=params)
     assert shown.status_code == 200 and shown.json()["values"] == {"radius": 4, "elevation": "flat"}

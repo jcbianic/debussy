@@ -62,43 +62,16 @@
         "en": "English"
       },
       "palettes": {
-        "strip": {
-          "hint": "vert-de-gris sobre, vif la nuit"
-        },
-        "partition": {
-          "hint": "violet doux sur gris bleuté"
-        },
         "orbite": {
           "hint": "cyan, violet et rose sur nuit profonde"
         },
-        "estampe": {
-          "hint": "papier crème, encre bleue, rose fluo"
-        },
         "contraste": {
           "hint": "noir, blanc et jaune, contraste fort (AAA)"
-        },
-        "clavier": {
-          "hint": "couleurs franches : crème, anthracite, une touche orange"
         }
       },
       "styles": {
-        "strip": {
-          "hint": "bandes de progression, dense"
-        },
-        "partition": {
-          "hint": "éditorial, calme"
-        },
         "orbite": {
           "hint": "futuriste : verre, lueurs, grille"
-        },
-        "estampe": {
-          "hint": "affiche sérigraphiée : angles droits, grain, ombre décalée"
-        },
-        "contraste": {
-          "hint": "néo-brutaliste : traits épais, ombre dure, pois"
-        },
-        "clavier": {
-          "hint": "des touches pour boutons, des sous-verres épais pour cartes"
         }
       },
       "modes": {

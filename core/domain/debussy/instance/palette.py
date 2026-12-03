@@ -1,7 +1,8 @@
 """palette: a palette a library offers, as data (ADR 0093, D3), pure. A palette is a TOML file, `palettes/<word>.toml`, with a `[light]` and
 a `[dark]` table that give each colour token of the console (`TOKENS`, `--sk-` left out) a colour, and nothing else: no style, no CSS.
-The tokens a style composes from them (`DERIVED`) are the console's to compute, so a file never gives one. A value that is not a colour is
-refused, with the key and the mode it is in; `docked` must be opaque in both modes (what is docked hides what scrolls under it).
+The tokens a style composes from them (`DERIVED`) the console computes, unless a mode gives one, as a colour (`glow` is then the colour of the
+glow, a transparent one puts it out). A value that is not a colour is refused, with the key and the mode it is in; `docked` and
+`float` must be opaque in both modes (what is docked or floats hides what is under it).
 
     parse(text)             (name, light, dark) read from a file, INVALID `BAD_PALETTE` for what is not a palette
     is_color(value)         whether a value is a colour the grammar admits
@@ -22,7 +23,7 @@ from debussy.kernel.views import View
 MODES = ("light", "dark")
 DERIVED = (
     "accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b",
-)  # fmt: skip  # composed from the colours by the console
+)  # fmt: skip  # composed from the colours by the console, unless a palette gives one
 TOKENS = (
     "ground", "surface", "sunk", "raised", "docked", "ink", "ink2", "ink3", "line", "line2",
     "accent", "on-accent", "human", "human-bg", "ok", "warn", "bad", "info",
@@ -57,8 +58,8 @@ def is_opaque(value: str) -> bool:
 
 def parse(text: str) -> tuple[str, dict[str, str], dict[str, str]]:
     """(name, light, dark) of a palette's file; the name is optional (empty). INVALID `BAD_PALETTE`, naming the key and the mode, for a
-    TOML that does not read, a table or a key unknown (a composed token among them), a token missing, a value that is no colour, or a
-    `docked` that is not opaque."""
+    TOML that does not read, a table or a key unknown, a token missing, a value that is no colour, or a
+    `docked` or `float` that is not opaque."""
     try:
         table = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -75,9 +76,7 @@ def parse(text: str) -> tuple[str, dict[str, str], dict[str, str]]:
         if not isinstance(given, dict):
             raise invalid("BAD_PALETTE", f"[{mode}] : la table manque")
         for key in given:
-            if key in DERIVED:
-                raise invalid("BAD_PALETTE", f"{key} ({mode}) : ce jeton est composé par la console, une palette ne le donne pas")
-            if key not in TOKENS:
+            if key not in TOKENS and key not in DERIVED:
                 raise invalid("BAD_PALETTE", f"{key} ({mode}) : jeton inconnu")
         if absent := [k for k in TOKENS if k not in given]:
             raise invalid("BAD_PALETTE", f"{absent[0]} ({mode}) : jeton absent ({len(absent)} manquent)")
@@ -86,9 +85,10 @@ def parse(text: str) -> tuple[str, dict[str, str], dict[str, str]]:
                 raise invalid(
                     "BAD_PALETTE", f"{key} ({mode}) : {value!r} n'est pas une couleur (hexadécimal, rgb(), rgba(), hsl(), hsla())"
                 )
-        if not is_opaque(given["docked"]):
-            raise invalid("BAD_PALETTE", f"docked ({mode}) : une couleur opaque est attendue, pas {given['docked']!r}")
-        modes.append({k: given[k] for k in TOKENS})
+        for key in ("docked", "float"):
+            if key in given and not is_opaque(given[key]):
+                raise invalid("BAD_PALETTE", f"{key} ({mode}) : une couleur opaque est attendue, pas {given[key]!r}")
+        modes.append({k: given[k] for k in (*TOKENS, *DERIVED) if k in given})
     return name, modes[0], modes[1]
 
 

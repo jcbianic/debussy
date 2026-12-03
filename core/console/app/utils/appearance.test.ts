@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, appearanceFrom, isLibrary, isPalette, isStyle, legacySkin, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
@@ -55,7 +55,7 @@ function contrast(fg: string, bg: string, ground: string) {
 }
 
 test("every palette and every style has an id and a label, and the defaults are among them", () => {
-  assert.ok(PALETTES.length >= 2 && STYLES.length >= 2);
+  assert.ok(PALETTES.length >= 2 && STYLES.length >= 1);
   for (const x of [...PALETTES, ...STYLES]) assert.ok(x.id && x.label && x.hint);
   assert.ok(isPalette(DEFAULT_PALETTE) && isStyle(DEFAULT_STYLE));
 });
@@ -317,35 +317,20 @@ test("the palette Contraste is made for it: its text at 7:1 (WCAG AAA), its mark
 test("the default appearance is Orbite, both its palette and its style; only a known id is one", () => {
   assert.equal(DEFAULT_PALETTE, "orbite");
   assert.equal(DEFAULT_STYLE, "orbite");
-  assert.equal(isPalette("partition"), true);
+  assert.equal(isPalette("contraste"), true);
   assert.equal(isPalette("nope"), false);
-  assert.equal(isStyle("contraste"), true);
+  assert.equal(isStyle("orbite"), true);
   assert.equal(isStyle(undefined), false);
 });
 
 test("an unknown remembered value falls back to the default of its setting", () => {
-  assert.equal(paletteOr("partition"), "partition");
+  assert.equal(paletteOr("contraste"), "contraste");
   assert.equal(paletteOr("gone"), DEFAULT_PALETTE);
   assert.equal(paletteOr(null), DEFAULT_PALETTE);
-  assert.equal(styleOr("estampe"), "estampe");
+  for (const retired of ["strip", "partition", "estampe", "clavier"]) assert.equal(paletteOr(retired), DEFAULT_PALETTE, `palette ${retired}`);   // no longer shipped: a remembered choice opens on Orbite
+  for (const retired of ["strip", "partition", "estampe", "contraste", "clavier"]) assert.equal(styleOr(retired), DEFAULT_STYLE, `style ${retired}`);
   assert.equal(styleOr("gone"), DEFAULT_STYLE);
   assert.equal(styleOr(undefined), DEFAULT_STYLE);
-});
-
-test("the skin remembered before the split is read as the palette and the style of its name; an unknown one is none", () => {
-  assert.deepEqual(legacySkin("partition"), { palette: "partition", style: "partition" });
-  assert.deepEqual(legacySkin("clavier"), { palette: "clavier", style: "clavier" });
-  assert.equal(legacySkin("gone"), null);
-  assert.equal(legacySkin(undefined), null);
-});
-
-test("what is remembered becomes the appearance: the new cookies, else the old skin (which is then migrated), else the defaults", () => {
-  assert.deepEqual(appearanceFrom({}), { palette: "orbite", style: "orbite", migrated: false });
-  assert.deepEqual(appearanceFrom({ skin: "partition" }), { palette: "partition", style: "partition", migrated: true });
-  assert.deepEqual(appearanceFrom({ skin: "gone" }), { palette: "orbite", style: "orbite", migrated: false });
-  assert.deepEqual(appearanceFrom({ palette: "strip", style: "contraste", skin: "partition" }), { palette: "strip", style: "contraste", migrated: false });   // the old skin is ignored
-  assert.deepEqual(appearanceFrom({ style: "clavier", skin: "partition" }), { palette: "orbite", style: "clavier", migrated: false });   // one of the two is enough to ignore it
-  assert.deepEqual(appearanceFrom({ palette: "gone", style: "gone" }), { palette: "orbite", style: "orbite", migrated: false });
 });
 
 test("the mode is the system's, light or dark; anything else is the system's", () => {
@@ -372,14 +357,12 @@ test("a pulled palette is chosen as library:<word>; one that vanished, was only 
   assert.equal(paletteOr("library:aurore", here), "library:aurore");
   for (const gone of ["library:disparue", "library:offerte", "library:cassee"]) assert.equal(paletteOr(gone, here), DEFAULT_PALETTE, gone);
   assert.equal(paletteOr("library:aurore"), DEFAULT_PALETTE);   // nothing known of the library: the default
-  assert.equal(paletteOr("partition", here), "partition");
+  assert.equal(paletteOr("contraste", here), "contraste");
   assert.equal(isPalette("library:aurore", here), true);
-  assert.deepEqual(appearanceFrom({ palette: "library:aurore", style: "estampe" }, here), { palette: "library:aurore", style: "estampe", migrated: false });
-  assert.equal(legacySkin("library:aurore"), null);
 });
 
 test("a palette of the console is dressed by its own file alone: its id on <html>, no variable", () => {
-  assert.deepEqual(paletteHead("partition", []), { palette: "partition", style: "" });
+  assert.deepEqual(paletteHead("contraste", []), { palette: "contraste", style: "" });
 });
 
 test("a pulled palette is dressed on <html> by its tokens, light and dark, as variables of the head: the server's render has them from the first byte", () => {
@@ -411,14 +394,23 @@ test("library.css is imported, reads every colour of a palette from the variable
   const derived = ["accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b"].map((t) => `--sk-${t}`);
   for (const token of Object.keys(orbite.light)) {
     assert.ok(token in light, `${token}: given in light mode`);
-    if (derived.includes(token)) assert.doesNotMatch(light[token] ?? "", /--sk-lib-/, `${token}: composed, not read`);
-    else {
-      const name = token.replace("--sk-", "");
+    const name = token.replace("--sk-", "");
+    if (derived.includes(token)) {
+      assert.match(light[token] ?? "", new RegExp(`var\\(--sk-lib-${name},`), `${token}: reads the palette's first, the composition after`);
+      assert.match(dark[token] ?? "", new RegExp(`var\\(--sk-lib-dark-${name},`), `${token} (dark)`);
+      assert.doesNotMatch(dark[token] ?? "", /--sk-lib-(?!dark-)/, `${token} (dark): never the light colour`);
+    } else {
       assert.equal(light[token], `var(--sk-lib-${name})`, token);
       assert.equal(dark[token], `var(--sk-lib-dark-${name})`, `${token} (dark)`);
     }
   }
-  assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).filter((t) => !derived.includes(t)).sort(), "dark mode redraws the colours; the composed ones follow them");
+  assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort(), "dark mode redraws the colours and the composed tokens");
+});
+
+test("the head of a palette carries the composed token it gives, and only in its mode", () => {
+  const head = paletteHead("library:aurore", [pulled("aurore", { light: { ground: "#fff", cast: "#ff48b0" }, dark: { ground: "#000" } })]);
+  assert.match(head.style, /--sk-lib-cast:#ff48b0;/);
+  assert.doesNotMatch(head.style, /--sk-lib-dark-cast/);
 });
 
 test("what library.css composes writes no colour of its own: the palette's tokens, mixed", () => {
@@ -441,16 +433,17 @@ test("the curtain's field and alert read in both modes: the alert on the night a
 // ---- the styles a library offers (ADR 0093, D12): typed values, which the console composes into the style's tokens ----
 
 const pulledStyle = (word: string, values: Record<string, unknown> = {}, extra: Partial<PulledStyle> = {}): PulledStyle =>
-  ({ word, name: "", state: "pulled", problem: "", base: "partition", values, ...extra }) as PulledStyle;
+  ({ word, name: "", state: "pulled", problem: "", base: "orbite", values, ...extra }) as PulledStyle;
 
 test("the pixel style of Lanterne 8 bits is composed from the grammar as it is: a hard shadow of 4 px, mono capital titles, square panels", () => {
   const lanterne = pulledStyle("lanterne", {
     radius: 0, "panel-radius": 0, "title-size": 24, "title-weight": 700, "title-case": "uppercase", "font-ui": "JetBrains Mono", "font-display": "JetBrains Mono",
+    "title-tracking": 0.01, "label-tracking": 0.16, "font-label": "mono", stroke: 1, round: 0,
     elevation: "hard", texture: "grid", "texture-size": 8, glass: false,
-  }, { base: "estampe" });
+  }, { base: "orbite" });
   const head = styleHead("library:lanterne", [lanterne]);
-  assert.equal(head.style, "estampe");   // the base brings the one-pixel stroke, the square pills, the mono labels
-  for (const decl of ["--sk-elevation:4px 4px 0 0 var(--sk-cast);", "--sk-title-case:uppercase;", '--sk-font-display:"JetBrains Mono", ui-monospace, monospace;', "--sk-radius:0px;", "--sk-panel-radius:0px;", "--sk-glass:none;"]) assert.ok(head.vars.includes(decl), decl);
+  assert.equal(head.style, "orbite");
+  for (const decl of ["--sk-elevation:4px 4px 0 0 var(--sk-cast);", "--sk-title-case:uppercase;", '--sk-font-display:"JetBrains Mono", ui-monospace, monospace;', "--sk-radius:0px;", "--sk-panel-radius:0px;", "--sk-round:0px;", "--sk-stroke:1px;", "--sk-font-label:var(--sk-font-mono);", "--sk-glass:none;"]) assert.ok(head.vars.includes(decl), decl);
   assert.match(head.vars, /--sk-backdrop:[^;]*8px 8px[^;]*var\(--sk-ground\);/);
 });
 
@@ -460,18 +453,16 @@ test("a pulled style is chosen as library:<word>; one that vanished, was only of
   assert.equal(styleOr("library:sobre", here), "library:sobre");
   for (const gone of ["library:disparu", "library:offert", "library:casse", "library:autre"]) assert.equal(styleOr(gone, here), DEFAULT_STYLE, gone);
   assert.equal(styleOr("library:sobre"), DEFAULT_STYLE);   // nothing known of the library: the default
-  assert.deepEqual(appearanceFrom({ palette: "strip", style: "library:sobre" }, [], here), { palette: "strip", style: "library:sobre", migrated: false });
-  assert.deepEqual(appearanceFrom({ palette: "strip", style: "library:disparu" }, [], here), { palette: "strip", style: DEFAULT_STYLE, migrated: false });
 });
 
 test("a style of the console is dressed by its own file alone: its id on <html>, no variable", () => {
-  assert.deepEqual(styleHead("estampe", []), { style: "estampe", vars: "" });
+  assert.deepEqual(styleHead("orbite", []), { style: "orbite", vars: "" });
   assert.deepEqual(styleHead("library:disparu", [pulledStyle("sobre")]), { style: DEFAULT_STYLE, vars: "" });
 });
 
 test("a pulled style puts its base on <html> and its values as the style's tokens: a radius of 4 is --sk-radius:4px, flat is no elevation", () => {
   const head = styleHead("library:sobre", [pulledStyle("sobre", { radius: 4, elevation: "flat" })]);
-  assert.equal(head.style, "partition");
+  assert.equal(head.style, "orbite");
   assert.match(head.vars, /(^|;)--sk-radius:4px;/);
   assert.match(head.vars, /(^|;)--sk-elevation:none;/);
 });
@@ -491,19 +482,27 @@ test("each value of a style becomes the token the console writes for it, from th
   assert.equal(vars["--sk-key-depth"], "4px");   // a lip is a key: it sinks when pressed
   assert.match(vars["--sk-glass"] ?? "", /^blur\(/);
   assert.match(vars["--sk-backdrop"] ?? "", /var\(--sk-aura-a\)[\s\S]*16px 16px[\s\S]*var\(--sk-ground\)$/);
+  const more = { "title-tracking": -0.02, "label-tracking": 0.16, "font-label": "mono", stroke: 2, round: 6 };
+  const grammar = Object.fromEntries(styleHead("library:sobre", [pulledStyle("sobre", more)]).vars.split(";").filter(Boolean).map((d) => [d.slice(0, d.indexOf(":")), d.slice(d.indexOf(":") + 1)]));
+  assert.deepEqual(grammar, { "--sk-title-tracking": "-0.02em", "--sk-label-tracking": "0.16em", "--sk-font-label": "var(--sk-font-mono)", "--sk-stroke": "2px", "--sk-round": "6px" });
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { "font-label": "ui" })]).vars, "--sk-font-label:var(--sk-font-ui);");
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { elevation: "print" })]).vars, "--sk-elevation:3px 3px 0 0 var(--sk-cast);--sk-key-depth:0px;");
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "dots", "texture-size": 18 })]).vars, "--sk-backdrop:radial-gradient(var(--sk-texture) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--sk-ground);");
   const written = Object.values(vars).join(" ");   // the colours are the palette's: none written here
   assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i);
   assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "grain" })]).vars, "--sk-backdrop:var(--sk-grain), var(--sk-ground);");
 });
 
 test("a value the console does not know, of another type or out of its bounds, is ignored and never copied into the head", () => {
-  const hostile = { radius: "4px;background:url(x)", "font-ui": 'x";}', texture: "url(x)", glass: "true", density: 3, "title-weight": 450, css: "body{}" };
+  const hostile = { radius: "4px;background:url(x)", "font-ui": 'x";}', texture: "url(x)", glass: "true", density: 3, "title-weight": 450, css: "body{}",
+    "font-label": 'x";}', stroke: "2px;background:url(x)", round: 100, "label-tracking": -0.1, "title-tracking": 0.2, elevation: "3px" };
   for (const [key, value] of Object.entries({ ...hostile, radius: 999 })) {
     const head = styleHead("library:sobre", [pulledStyle("sobre", { [key]: value })]);
-    assert.deepEqual(head, { style: "partition", vars: "" }, `${key} = ${JSON.stringify(value)}`);
+    assert.deepEqual(head, { style: "orbite", vars: "" }, `${key} = ${JSON.stringify(value)}`);
   }
   const head = styleHead("library:sobre", [pulledStyle("sobre", { ...hostile, "title-size": 20 })]);
   assert.doesNotMatch(head.vars, /url|background|x";|body|999/);
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { stroke: 4 })]).vars, "");
   assert.equal(head.vars, "--sk-title-size:20px;");
 });
 
@@ -512,9 +511,8 @@ test("the families a style may name are those the console declares (nuxt.config.
   assert.deepEqual([...FONTS], [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name));
 });
 
-test("the grain a style may lay is a token of the theme, the one estampe draws with", () => {
+test("the grain a style may lay is a token of the theme", () => {
   assert.match(css("theme/base.css"), /:root\s*\{[^}]*--sk-grain:\s*url\("data:image\/svg\+xml/);
-  assert.match(styleTokens("estampe")["--sk-backdrop"] ?? "", /^var\(--sk-grain\), var\(--sk-ground\)$/);
 });
 
 /** The colour OKLab says: the inverse of `oklab`, back in sRGB as `rgb(r g b)`. */

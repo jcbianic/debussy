@@ -20,7 +20,7 @@ from debussy.library import Upstream, parse_source
 
 CONSOLE = Path(__file__).parents[2] / "console"
 VALID = """name = "Atelier"
-base = "partition"
+base = "orbite"
 font-ui = "Archivo"
 font-display = "Newsreader"
 radius = 4
@@ -33,6 +33,11 @@ elevation = "flat"
 glass = false
 texture = "grain"
 texture-size = 16
+title-tracking = -0.01
+label-tracking = 0.16
+font-label = "mono"
+stroke = 2
+round = 6
 """
 
 
@@ -50,9 +55,14 @@ def test_the_fonts_are_the_families_the_console_declares_and_the_bases_its_style
     assert tuple(re.findall(r'\{ id: "([a-z-]+)"', styles)) == style.BASES
 
 
+def test_every_key_of_the_grammar_is_read_by_the_console():
+    head = (CONSOLE / "app/utils/appearance.ts").read_text().split("function styleVars(")[1].split("\n}\n")[0]
+    assert [k for k in style.KEYS if f"values.{k}" not in head and f'values["{k}"]' not in head] == []
+
+
 def test_a_valid_style_gives_its_name_its_base_and_its_values_typed():
     name, base, values = style.parse(VALID)
-    assert (name, base) == ("Atelier", "partition")
+    assert (name, base) == ("Atelier", "orbite")
     assert values["radius"] == 4 and values["density"] == 1.1 and values["glass"] is False and values["font-ui"] == "Archivo"
     assert set(values) == set(style.KEYS)
     assert style.parse('base = "orbite"\ndensity = 1\n') == ("", "orbite", {"density": 1})  # an integer is a density
@@ -69,6 +79,13 @@ def test_a_valid_style_gives_its_name_its_base_and_its_values_typed():
         ('font-ui = "Comic; }"', "font-ui"),
         ('font-display = "Archivo, url(x)"', "font-display"),
         ('texture = "url(x)"', "texture"),
+        ("stroke = 4", "stroke"),
+        ("round = 100", "round"),
+        ("title-tracking = 0.2", "title-tracking"),
+        ("label-tracking = -0.1", "label-tracking"),
+        ('font-label = "Rubik"', "font-label"),
+        ('texture = "stars"', "texture"),
+        ('elevation = "3px"', "elevation"),
         ('css = "html { background: red }"', "css"),
         ("panel-radius = 33", "panel-radius"),
         ("title-size = 13", "title-size"),
@@ -92,7 +109,7 @@ def test_a_value_out_of_its_type_its_bounds_or_its_list_and_an_unknown_key_are_r
 
 
 LANTERNE = """name = "Lanterne 8 bits"
-base = "estampe"
+base = "orbite"
 radius = 0
 panel-radius = 0
 title-size = 24
@@ -104,17 +121,26 @@ elevation = "hard"
 texture = "grid"
 texture-size = 8
 glass = false
+title-tracking = 0.01
+label-tracking = 0.16
+font-label = "mono"
+stroke = 1
+round = 0
 """
 
 
 def test_the_pixel_style_of_lanterne_8_bits_is_expressible_as_it_is(tmp_path):
-    """Card 176: on the base `estampe` (a one-pixel stroke, square pills, mono labels), the keys give square panels, mono capital titles and a
-    hard shadow offset by 4 px, with no key the grammar lacks."""
+    """Card 176: on the base `orbite`, the keys give square panels and pills, one-pixel strokes, mono labels and capital titles, and a hard
+    shadow offset by 4 px, with no key the grammar lacks."""
     name, base, values = style.parse(LANTERNE)
-    assert (name, base) == ("Lanterne 8 bits", "estampe")
+    assert (name, base) == ("Lanterne 8 bits", "orbite")
     assert (values["elevation"], values["title-case"], values["font-display"]) == ("hard", "uppercase", "JetBrains Mono")
-    estampe = (Path(__file__).parents[2] / "console/app/assets/css/theme/styles/estampe.css").read_text()
-    assert "--sk-stroke: 1px; --sk-round: 0px;" in estampe and "--sk-font-label: var(--sk-font-mono)" in estampe
+    assert (values["round"], values["stroke"], values["font-label"]) == (0, 1, "mono")
+
+
+def test_a_base_the_console_no_longer_ships_is_refused():
+    kind, code, why = refusal(lambda: style.parse('base = "estampe"\n'))
+    assert (kind, code) == (Kind.INVALID, "BAD_STYLE") and why.startswith("base ")
 
 
 @pytest.mark.parametrize("text", ['base = "autre"', "radius = 4", "base = 4", "[base]\nx = 1", "[[[", 'base = "orbite"\n[css]\nhtml = "x"'])
@@ -158,7 +184,7 @@ def lab(world, tmp_path, remote):
 
 def test_a_source_offers_its_valid_styles_by_word_and_counts_them(lab):
     (offer,) = lab.styles()
-    assert (offer.word, offer.source, offer.state, offer.name, offer.base) == ("atelier", "acme/looks", "to_pull", "Atelier", "partition")
+    assert (offer.word, offer.source, offer.state, offer.name, offer.base) == ("atelier", "acme/looks", "to_pull", "Atelier", "orbite")
     assert offer.values["title-weight"] == 600
     assert lab.up.offers("acme/looks")["style"] == 2  # the file that does not read is counted: its preview says why
 
@@ -183,7 +209,7 @@ def test_a_pull_copies_the_file_byte_for_byte_with_its_line_and_the_whole_commit
     assert (line["name"], line["source"], line["path"]) == ("atelier", "acme/looks", "styles/atelier.toml")
     assert len(line["version"]) == 40 and line["version"].startswith(shown.version)
     (listed,) = lab.styles()
-    assert (listed.state, listed.update, listed.problem, listed.base) == ("pulled", "", "", "partition")
+    assert (listed.state, listed.update, listed.problem, listed.base) == ("pulled", "", "", "orbite")
 
 
 def test_a_pull_is_refused_for_a_session_a_moved_source_a_hostile_file_and_a_style_already_there(lab):

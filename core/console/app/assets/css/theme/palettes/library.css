@@ -2,18 +2,19 @@
    colours of the chosen one on <html> as variables of its head (--sk-lib-<token> in light mode, --sk-lib-dark-<token> in dark mode, utils/appearance.ts
    `paletteHead`, composables/useShell.ts), and this file reads them into the --sk-* tokens every palette gives. The tokens a style draws
    with and a palette does not give (--sk-accent-fill, --sk-glow, --sk-float, --sk-key-edge, --sk-cast, --sk-hilite, --sk-texture, --sk-aura-a/-b)
-   are composed here from the colours, in both modes, so a pulled palette needs to name none of them. */
+   are composed here from the colours, in both modes, unless the palette gives one (--sk-lib-<token>, --sk-lib-dark-<token>): a colour, and for
+   --sk-glow the colour of the glow. */
 html[data-palette^="library:"] {
-  /* composed from the colours below */
-  --sk-accent-fill: var(--sk-accent);
-  --sk-glow: 0 0 0 1px color-mix(in srgb, var(--sk-accent) 35%, transparent), 0 6px 22px -8px color-mix(in srgb, var(--sk-accent) 45%, transparent);
-  --sk-float: var(--sk-docked);
-  --sk-key-edge: color-mix(in srgb, var(--sk-shadow) 60%, transparent);
-  --sk-cast: var(--sk-shadow);
-  --sk-hilite: color-mix(in srgb, var(--sk-ink) 8%, transparent);
-  --sk-texture: color-mix(in srgb, var(--sk-ink) 5%, transparent);
-  --sk-aura-a: color-mix(in srgb, var(--sk-accent) 20%, transparent);
-  --sk-aura-b: color-mix(in srgb, var(--sk-family-2) 16%, transparent);
+  /* composed from the colours below, or read from the palette when it gives one */
+  --sk-accent-fill: var(--sk-lib-accent-fill, var(--sk-accent));
+  --sk-glow: 0 0 0 1px color-mix(in srgb, var(--sk-lib-glow, var(--sk-accent)) 35%, transparent), 0 6px 22px -8px color-mix(in srgb, var(--sk-lib-glow, var(--sk-accent)) 45%, transparent);
+  --sk-float: var(--sk-lib-float, var(--sk-docked));
+  --sk-key-edge: var(--sk-lib-key-edge, color-mix(in srgb, var(--sk-shadow) 60%, transparent));
+  --sk-cast: var(--sk-lib-cast, var(--sk-shadow));
+  --sk-hilite: var(--sk-lib-hilite, color-mix(in srgb, var(--sk-ink) 8%, transparent));
+  --sk-texture: var(--sk-lib-texture, color-mix(in srgb, var(--sk-ink) 5%, transparent));
+  --sk-aura-a: var(--sk-lib-aura-a, color-mix(in srgb, var(--sk-accent) 20%, transparent));
+  --sk-aura-b: var(--sk-lib-aura-b, color-mix(in srgb, var(--sk-family-2) 16%, transparent));
   /* the colours the palette gives, light */
   --sk-ground: var(--sk-lib-ground);
   --sk-surface: var(--sk-lib-surface);
@@ -73,6 +74,16 @@ html[data-palette^="library:"] {
   color-scheme: light;
 }
 html.dark[data-palette^="library:"] {
+  /* composed from the colours, unless the palette gives one for the dark mode */
+  --sk-accent-fill: var(--sk-lib-dark-accent-fill, var(--sk-accent));
+  --sk-glow: 0 0 0 1px color-mix(in srgb, var(--sk-lib-dark-glow, var(--sk-accent)) 35%, transparent), 0 6px 22px -8px color-mix(in srgb, var(--sk-lib-dark-glow, var(--sk-accent)) 45%, transparent);
+  --sk-float: var(--sk-lib-dark-float, var(--sk-docked));
+  --sk-key-edge: var(--sk-lib-dark-key-edge, color-mix(in srgb, var(--sk-shadow) 60%, transparent));
+  --sk-cast: var(--sk-lib-dark-cast, var(--sk-shadow));
+  --sk-hilite: var(--sk-lib-dark-hilite, color-mix(in srgb, var(--sk-ink) 8%, transparent));
+  --sk-texture: var(--sk-lib-dark-texture, color-mix(in srgb, var(--sk-ink) 5%, transparent));
+  --sk-aura-a: var(--sk-lib-dark-aura-a, color-mix(in srgb, var(--sk-accent) 20%, transparent));
+  --sk-aura-b: var(--sk-lib-dark-aura-b, color-mix(in srgb, var(--sk-family-2) 16%, transparent));
   /* the colours the palette gives, dark */
   --sk-ground: var(--sk-lib-dark-ground);
   --sk-surface: var(--sk-lib-dark-surface);

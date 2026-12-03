@@ -7,21 +7,12 @@ import type { Schemas } from "~/utils/gateway.gen";
 import { tk } from "./i18n.ts";
 
 export const PALETTES = [
-  { id: "strip", label: "Strip", hint: tk("shell.appearance.palettes.strip.hint") },
-  { id: "partition", label: "Partition", hint: tk("shell.appearance.palettes.partition.hint") },
   { id: "orbite", label: "Orbite", hint: tk("shell.appearance.palettes.orbite.hint") },
-  { id: "estampe", label: "Estampe", hint: tk("shell.appearance.palettes.estampe.hint") },
   { id: "contraste", label: "Contraste", hint: tk("shell.appearance.palettes.contraste.hint") },
-  { id: "clavier", label: "Clavier", hint: tk("shell.appearance.palettes.clavier.hint") },
 ] as const;
 
 export const STYLES = [
-  { id: "strip", label: "Strip", hint: tk("shell.appearance.styles.strip.hint") },
-  { id: "partition", label: "Partition", hint: tk("shell.appearance.styles.partition.hint") },
   { id: "orbite", label: "Orbite", hint: tk("shell.appearance.styles.orbite.hint") },
-  { id: "estampe", label: "Estampe", hint: tk("shell.appearance.styles.estampe.hint") },
-  { id: "contraste", label: "Contraste", hint: tk("shell.appearance.styles.contraste.hint") },
-  { id: "clavier", label: "Clavier", hint: tk("shell.appearance.styles.clavier.hint") },
 ] as const;
 
 /** The palettes a library offers, pulled by the instance, are chosen as `library:<word>` (ADR 0093, D3): data only, dressed by theme/palettes/library.css. */
@@ -58,19 +49,6 @@ export const paletteOr = (v: unknown, pulled: readonly PulledPalette[] = []): Pa
 /** The style asked for, or the default one when the remembered value is no style any more (a pulled style that vanished or no longer reads included). */
 export const styleOr = (v: unknown, pulled: readonly PulledStyle[] = []): StyleId => (isStyle(v, pulled) ? v : DEFAULT_STYLE);
 
-/** What a skin, which the console remembered as one choice before the split, is: the palette and the style of its name (none if unknown). */
-export const legacySkin = (v: unknown): { palette: PaletteId; style: StyleId } | null => (isPalette(v) && isStyle(v) ? { palette: v, style: v } : null);
-
-/** The appearance the cookies stand for: the palette and the style remembered, else the old skin's pair (`migrated`: to be written as
- *  the new cookies), else the defaults. The old skin is read only while neither new cookie exists, so that it never overrides a choice. */
-export function appearanceFrom(cookies: { skin?: unknown; palette?: unknown; style?: unknown }, pulled: readonly PulledPalette[] = [], styles: readonly PulledStyle[] = []) {
-  const chosen = cookies.palette != null || cookies.style != null;
-  const legacy = chosen ? null : legacySkin(cookies.skin);
-  return legacy
-    ? { ...legacy, migrated: true }
-    : { palette: paletteOr(cookies.palette, pulled), style: styleOr(cookies.style, styles), migrated: false };
-}
-
 /** A colour a pulled palette may carry into the head: the gateway checked it (hex, rgb(), hsl()); it is checked again here, so that no
  *  other text can reach a style attribute. */
 const COLOUR = /^(#[0-9a-f]{3,8}|(rgba?|hsla?)\([0-9a-z .,%/+-]*\))$/i;
@@ -96,18 +74,22 @@ const stack = (v: unknown) => { const f = family(v); return f && `"${f}", ${FALL
 const whole = (low: number, high: number, step = 1) => (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= low && v <= high && (v - low) % step === 0 ? v : undefined);
 const oneOf = <W extends string>(...words: W[]) => (v: unknown) => words.find((w) => w === v);
 const px = (n?: number) => (n === undefined ? undefined : `${n}px`);
+/** A number within its bounds, written in em, else nothing. */
+const em = (low: number, high: number) => (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= low && v <= high ? `${v}em` : undefined);
 
-const ELEVATION = { flat: "none", soft: "inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast)", hard: "4px 4px 0 0 var(--sk-cast)", lip: "0 6px 0 0 var(--sk-cast)" };
+const ELEVATION = { flat: "none", soft: "inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast)", hard: "4px 4px 0 0 var(--sk-cast)", print: "3px 3px 0 0 var(--sk-cast)", lip: "0 6px 0 0 var(--sk-cast)" };
 const GRID = (size: number) => `linear-gradient(var(--sk-texture) 1px, transparent 1px) 0 0 / ${size}px ${size}px, linear-gradient(90deg, var(--sk-texture) 1px, transparent 1px) 0 0 / ${size}px ${size}px`;
 const AURA = "radial-gradient(60% 50% at 100% 0%, var(--sk-aura-a), transparent 70%), radial-gradient(50% 45% at 0% 100%, var(--sk-aura-b), transparent 70%)";
-const TEXTURE = { none: () => [], grid: (size: number) => [GRID(size)], grain: () => ["var(--sk-grain)"], aura: () => [AURA], "aura-grid": (size: number) => [AURA, GRID(size)] };
+const DOTS = (size: number) => `radial-gradient(var(--sk-texture) 1.2px, transparent 1.6px) 0 0 / ${size}px ${size}px`;
+const TEXTURE = { none: () => [], grid: (size: number) => [GRID(size)], dots: (size: number) => [DOTS(size)], grain: () => ["var(--sk-grain)"], aura: () => [AURA], "aura-grid": (size: number) => [AURA, GRID(size)] };
 
 /** The tokens a pulled style's values give, each checked again against the bounds and the lists of the domain (instance/style.py): a value
  *  out of them is ignored, never copied. What is written is the console's: a family's stack, a length, a word, or an expression of the
  *  palette's tokens (the elevation, the glass, the texture); nothing of the file reaches the head as text. */
 function styleVars(values: Readonly<Record<string, unknown>>): [string, string | undefined][] {
-  const elevation = oneOf("flat", "soft", "hard", "lip")(values.elevation);
-  const texture = oneOf("none", "grid", "grain", "aura", "aura-grid")(values.texture);
+  const elevation = oneOf("flat", "soft", "hard", "print", "lip")(values.elevation);
+  const texture = oneOf("none", "grid", "dots", "grain", "aura", "aura-grid")(values.texture);
+  const font = oneOf("ui", "mono")(values["font-label"]);
   const density = typeof values.density === "number" && values.density >= 0.8 && values.density <= 1.4 ? String(values.density) : undefined;
   return [
     ["--sk-font-ui", stack(values["font-ui"])],
@@ -117,6 +99,11 @@ function styleVars(values: Readonly<Record<string, unknown>>): [string, string |
     ["--sk-title-size", px(whole(14, 40)(values["title-size"]))],
     ["--sk-title-weight", whole(300, 800, 100)(values["title-weight"])?.toString()],
     ["--sk-title-case", oneOf("none", "uppercase")(values["title-case"])],
+    ["--sk-title-tracking", em(-0.05, 0.1)(values["title-tracking"])],
+    ["--sk-label-tracking", em(0, 0.3)(values["label-tracking"])],
+    ["--sk-font-label", font && `var(--sk-font-${font})`],
+    ["--sk-stroke", px(whole(1, 3)(values.stroke))],
+    ["--sk-round", px(whole(0, 99)(values.round))],
     ["--sk-density", density],
     ["--sk-elevation", elevation && ELEVATION[elevation]],
     ["--sk-key-depth", elevation && (elevation === "lip" ? "4px" : "0px")],
