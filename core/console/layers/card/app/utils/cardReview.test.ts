@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLineCommentable, cardReviewQueue, cardSpanText, cardSpotRange, cardWholeCommentable } from "./cardReview.ts";
+import { cardLineCommentable, cardRangeEdges, cardReviewQueue, cardSpanText, cardSpotRange, cardSpotStep, cardWholeCommentable } from "./cardReview.ts";
 import type { CardDiffRow } from "./cards.ts";
 test("only a file has a margin", () => {
   assert.ok(cardLineCommentable("file"));
@@ -46,4 +46,29 @@ test("a queue kept before ranges is read back, and a range that cannot be one is
   const c = { path: "a.py", line: 3, side: "new", text: "x" };
   const kept = cardReviewQueue(JSON.stringify([c, { ...c, end_line: 5 }, { ...c, end_line: 3 }, { ...c, end_line: 2 }, { ...c, end_line: "5" }, { ...c, end_line: 5.5 }, { ...c, end_line: null }]));
   assert.deepEqual(kept.map((x) => x.end_line), [undefined, 5, 3, null], "an end before the start, or not a whole number, leaves the comment out");
+});
+
+const drow = (kind: CardDiffRow["kind"], old: number | null, nw: number | null): CardDiffRow => ({ kind, old, new: nw, text: "" });
+// 0 hunk, 1-5 ctx 10..14 (new), 6 ctx 15, 7 add 16 | hole | 8 hunk, 9 ctx 20
+const ROWS = [drow("hunk", null, null), ...[10, 11, 12, 13, 14, 15].map((n) => drow("ctx", n, n)), drow("add", null, 16), drow("hunk", null, null), drow("ctx", 20, 20)];
+
+test("332:C4 a range is lengthened or shortened by its end, and is null when it would not be whole", () => {
+  const r = { line: 10, end_line: 14, side: "new" as const };
+  assert.deepEqual(cardSpotStep(ROWS, r, 1), { line: 10, end_line: 15, side: "new" });
+  assert.deepEqual(cardSpotStep(ROWS, r, -1), { line: 10, end_line: 13, side: "new" });
+  assert.equal(cardSpotStep(ROWS, { line: 10, end_line: 10, side: "new" }, -1), null);
+  assert.equal(cardSpotStep(ROWS, { line: 15, end_line: 16, side: "new" }, 1), null, "a hole of the hunks");
+  assert.equal(cardSpotStep(ROWS, { line: 20, end_line: 20, side: "new" }, 1), null, "the end of the file");
+  assert.equal(cardSpotStep(ROWS, { line: 10, end_line: 15, side: "old" }, 1), null, "the other side has no 16 there");
+});
+
+test("332:C4 each row of a block says its place in it: first, inside, last, or only", () => {
+  const edges = (line: number, end_line: number) => cardRangeEdges(ROWS, { line, end_line, side: "new" });
+  assert.deepEqual(edges(10, 14), [null, "first", "inside", "inside", "inside", "last", null, null, null, null]);
+  assert.deepEqual(edges(12, 12), [null, null, null, "only", null, null, null, null, null, null]);
+});
+
+test("332:C4 the rows of the other side caught between the ends belong to the block", () => {
+  const rows = [drow("hunk", null, null), drow("ctx", 4, 4), drow("del", 5, null), drow("del", 6, null), drow("add", null, 5), drow("add", null, 6), drow("ctx", 7, 7)];
+  assert.deepEqual(cardRangeEdges(rows, { line: 4, end_line: 6, side: "new" }), [null, "first", "inside", "inside", "inside", "last", null]);
 });

@@ -25,6 +25,22 @@ export function cardSpotRange(rows: readonly CardDiffRow[], a: { line: number; s
   return { line, end_line, side };
 }
 
+/** The range lengthened (`by` 1) or shortened (−1) by its end, `null` when it would no longer be whole (or would be empty). */
+export function cardSpotStep(rows: readonly CardDiffRow[], r: { line: number; end_line: number; side: string }, by: 1 | -1): ReturnType<typeof cardSpotRange> {
+  const end = r.end_line + by;
+  return end < r.line ? null : cardSpotRange(rows, { line: r.line, side: r.side }, { line: end, side: r.side });
+}
+
+/** A row's place in a block of rows marked together. */
+export type CardRangeEdge = "first" | "inside" | "last" | "only";
+
+/** Each row's place in the block a range marks (`null`: outside it): from its first row to its last on its side, the rows of the other side caught between belong to it. */
+export function cardRangeEdges(rows: readonly CardDiffRow[], r: { line: number; end_line: number; side: string }): (CardRangeEdge | null)[] {
+  const on = rows.flatMap((x, i) => { const n = r.side === "new" ? x.new : r.side === "old" ? x.old : null; return n != null && n >= r.line && n <= r.end_line ? [i] : []; });
+  const [first, last] = [on[0] ?? -1, on[on.length - 1] ?? -1];
+  return rows.map((_, i) => (i < first || i > last || first < 0 ? null : first === last ? "only" : i === first ? "first" : i === last ? "last" : "inside"));
+}
+
 /** The lines a comment covers, as a person reads them: `10`, or `10–14` (`sep` changes the dash). */
 export const cardSpanText = (c: { line: number; end_line?: number | null }, sep = "–") => (c.end_line && c.end_line > c.line ? `${c.line}${sep}${c.end_line}` : `${c.line}`);
 
