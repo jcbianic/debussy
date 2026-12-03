@@ -5972,6 +5972,24 @@ test("a card that deposited a stack of three pull requests opens on the last, an
   await hydrated();
   await files("two.py");
   assert.equal(await page.locator("[data-test=card-repo-pulls] a[data-pull][aria-current=true]").count(), 1);
+  // card 319, T3: the review and the « seen » mark belong to the pull read
+  await options.nth(0).click();
+  await files("one.py");
+  const seen = page.locator("[data-test=card-diff-seen]");
+  await seen.first().click();   // seen on t1
+  await page.locator("[data-test=card-diff-seen][aria-checked=true]").first().waitFor();
+  await page.locator("[data-test=card-comment-add]").first().click({ force: true });   // a line of one.py, only t1 has it
+  await page.fill("[data-test=card-composer] textarea", "Sur la un");
+  await page.click("[data-test=card-comment-queue]");
+  await page.click("[data-test=card-queue-send]");
+  await page.locator("[data-test=card-note-sent]", { hasText: "Sur la un" }).waitFor();   // under t1
+  await options.nth(2).click();
+  await files("three.py");
+  assert.equal(await page.locator("[data-test=card-note-sent]").count(), 0);   // not under t3
+  assert.equal(await page.locator("[data-test=card-diff-seen][aria-checked=true]").count(), 0);   // seen on t1 is not seen here
+  await options.nth(0).click();
+  await page.locator("[data-test=card-note-sent]", { hasText: "Sur la un" }).waitFor();   // and back under t1
+  await page.locator("[data-test=card-diff-seen][aria-checked=true]").first().waitFor();
 });
 
 test("from the rail of a board of two repositories, the clone's page dates the last fetch, counts the branches and passes from one repository to the other", EACH, async () => {
