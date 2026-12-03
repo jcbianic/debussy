@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardAheadText, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffWarned, cardContextsToggled } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardAheadText, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffWarned, cardContextsToggled } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, DEMO, QUESTIONS, QUESTIONS_WIDE, COURSE } from "../../test/fixtures.ts";
 import type { CardGroup, CardShelf } from "./cards.ts";
@@ -399,4 +399,8 @@ test("every extension a lexer of highlight reads is text, so that no language is
     .flatMap((f) => [...(/extensions:\s*\[([^\]]*)\]/.exec(readFileSync(new URL(f, dir), "utf8"))?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
   assert.ok(declared.length >= 10, "the lexers' extensions are found");
   assert.deepEqual(declared.filter((ext) => !cardArtifactIsText({ name: `x.${ext}` })), []);
+});
+
+test("309:C3 cardFindingPath opens the review's version on its file at the finding's line", () => {
+  assert.equal(cardFindingPath(3, { type: "review", version: 2, artifact: 41, line: 12 }), "/cards/3/artifacts/review/2?f=41#L12");
 });

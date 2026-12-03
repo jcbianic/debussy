@@ -6,11 +6,11 @@ import type { CardContract } from "../../utils/cards";
 
 const cell = (proof: "test" | "capture" | "structure") => ({ proof, state: "promised" as const, found: [], missing: [], why: "" as const, tests: [] as string[], shots: [] as never[] });
 const CONTRACT: CardContract = {
-  type: "framing", criteria: 3, promised: 4, commit: "", tickets: 0, promise: null, outside: [], structure: {},
+  type: "framing", criteria: 3, promised: 4, commit: "", tickets: 0, promise: null, off: [], outside: [], structure: {},
   rows: [
-    { id: "C2", text: "La clé se lit au dépôt", cells: [cell("test"), cell("capture")], tickets: [] },
-    { id: "C1", text: "Rien n'est écrit sur refus", cells: [cell("test")], tickets: [] },
-    { id: "C3", text: "La structure tient", cells: [cell("structure")], tickets: [] },
+    { id: "C2", text: "La clé se lit au dépôt", cells: [cell("test"), cell("capture")], tickets: [], findings: [] },
+    { id: "C1", text: "Rien n'est écrit sur refus", cells: [cell("test")], tickets: [], findings: [] },
+    { id: "C3", text: "La structure tient", cells: [cell("structure")], tickets: [], findings: [] },
   ],
 };
 
@@ -70,7 +70,7 @@ test("without a plan there is no Ticket column and no size", async () => {  // 3
 
 const judged = (state: "verified" | "unproven" | "unmeasured", more = {}): CardContract => ({
   ...CONTRACT, outside: [],
-  rows: [{ id: "C3", text: "La structure tient", tickets: ["T1"], cells: [{ proof: "structure", state, found: ["card"], missing: ["+card→board"], why: "", tests: [], shots: [], ...more }] }],
+  rows: [{ id: "C3", text: "La structure tient", tickets: ["T1"], findings: [], cells: [{ proof: "structure", state, found: ["card"], missing: ["+card→board"], why: "", tests: [], shots: [], ...more }] }],
 });
 
 test("a Structure cell says its state, with what was found and what is missing", async () => {  // 311:C12
@@ -119,7 +119,7 @@ test("with nothing outside the plan there is no outside row", async () => {  // 
 
 const testCell = (state: "verified" | "unmeasured", more = {}): CardContract => ({
   ...CONTRACT, commit: "abcdef0",
-  rows: [{ id: "C1", text: "Rien n'est écrit sur refus", tickets: [], cells: [{ proof: "test", state, found: [], missing: [], why: "", tests: [], shots: [], ...more }] }],
+  rows: [{ id: "C1", text: "Rien n'est écrit sur refus", tickets: [], findings: [], cells: [{ proof: "test", state, found: [], missing: [], why: "", tests: [], shots: [], ...more }] }],
 });
 
 test("309:C1 a verified test box shows its icon, its word, the tests and the commit", async () => {
@@ -140,7 +140,7 @@ test("309:C1 a test box not run by the fast track reads « non mesuré : la suit
 
 test("309:C2 a box to see leads to the captures at its step", async () => {
   const shots = [{ type: "screens", version: 2, key: "home", config: "device=mobile", label: "L'accueil" }];
-  const contract: CardContract = { ...CONTRACT, rows: [{ id: "C2", text: "deux", tickets: [], cells: [{ proof: "capture", state: "to_see", found: [], missing: [], why: "", tests: [], shots }] }] };
+  const contract: CardContract = { ...CONTRACT, rows: [{ id: "C2", text: "deux", tickets: [], findings: [], cells: [{ proof: "capture", state: "to_see", found: [], missing: [], why: "", tests: [], shots }] }] };
   const { find, unmount } = await mount(Contract, { card: "7", contract });
   const c = find("[data-test=card-contract-cell-capture]")!;
   assert.equal(c.getAttribute("data-state"), "to_see");
@@ -149,4 +149,36 @@ test("309:C2 a box to see leads to the captures at its step", async () => {
   assert.match(link.textContent ?? "", /L'accueil/);
   assert.equal(link.getAttribute("href") ?? link.getAttribute("to"), "/cards/7?vue=screens#shot=2:home:device%3Dmobile");
   unmount();
+});
+
+const finding = (id: string, line: number, text: string, criteria: string[]) => ({ id, line, text, criteria, type: "review", version: 2, artifact: 41 });
+
+test("309:C3 a contested row says it in the alert tone and opens the finding at its line", async () => {
+  const contested: CardContract = { ...CONTRACT, rows: CONTRACT.rows.map((r) => (r.id === "C1" ? { ...r, findings: [finding("R1", 12, "le tri oublie les égalités", ["C1"])] } : r)) };
+  const { find, findAll } = await mount(Contract, { card: "7", contract: contested });
+  assert.deepEqual(findAll("[data-test=card-contract-head]").map((h) => h.textContent?.trim()), ["Test", "Capture", "Structure", "Revue"]);
+  const row = find("[data-criterion=C1]")!;
+  assert.equal(row.getAttribute("data-contested"), "true");
+  const cell = row.querySelector("[data-test=card-contract-cell-review]")!;
+  assert.equal(cell.getAttribute("data-tone"), "alert");
+  assert.match(cell.textContent ?? "", /contesté/);
+  const link = cell.querySelector("a[data-test=card-contract-finding]")!;
+  assert.equal(link.getAttribute("href"), "/cards/7/artifacts/review/2?f=41#L12");
+  assert.match(link.textContent ?? "", /R1/);
+  assert.equal(find("[data-criterion=C2]")!.getAttribute("data-contested"), null);
+  assert.equal(find("[data-criterion=C2] [data-test=card-contract-cell-review]")!.textContent?.trim(), "–");
+});
+
+test("309:C3 a grid without a finding has no Revue column", async () => {
+  const { find } = await mount(Contract, { card: "7", contract: CONTRACT });
+  assert.equal(find("[data-test=card-contract-cell-review]"), null);
+});
+
+test("309:C3 the off-contract row is neutral and counts its findings", async () => {
+  const off: CardContract = { ...CONTRACT, off: [finding("R2", 5, "hors sujet", []), finding("R3", 9, "autre", ["C9"])] };
+  const { find, findAll } = await mount(Contract, { card: "7", contract: off });
+  const row = find("[data-test=card-contract-off]")!;
+  assert.equal(row.getAttribute("data-tone"), "neutral");
+  assert.match(row.textContent ?? "", /Constats hors contrat · 2/);
+  assert.deepEqual(findAll("[data-test=card-contract-off-item]").map((a) => a.getAttribute("href")), ["/cards/7/artifacts/review/2?f=41#L5", "/cards/7/artifacts/review/2?f=41#L9"]);
 });
