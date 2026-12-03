@@ -107,6 +107,7 @@ class ManagedCloud:
         self._logs = Path(logs)
         self._roots = {k: str(Path(v).absolute()) for k, v in (roots or {}).items()}
         self._runs = Supervised(self._logs, work, self._roots)
+        self._url = work.url
         self._home = Path(managed_dir)
         self._api = api
         self._budget = budget
@@ -169,6 +170,7 @@ class ManagedCloud:
             cfg = {
                 **self.translate(launch),
                 "api": self._api,
+                "url": self._url,
                 "dir": str(self._home),
                 "budget": self._budget,
                 "native": native,

@@ -9,7 +9,12 @@ It makes the platform's environment and agent once (their ids are kept in `<dir>
 creates the session or resumes `native`, opens the stream *before* it reads the history, sends the text, and follows the events until
 the session is at rest with nothing asked of it (`idle` but for `requires_action`), over a connection that drops: it opens the stream
 again, reads the history, and writes what it had not written (by the event's `id`). A watchdog on `time.monotonic()` drops a stream
-that brings no new event for `watchdog` seconds, which the socket's timeout, bounding one read, cannot. A SIGTERM is an interruption:
+that brings no new event for `watchdog` seconds, which the socket's timeout, bounding one read, cannot.
+The tool `debussy` (an `agent.custom_tool_use`) goes to the headquarters' `POST <url>/cli` with the run's `DEBUSSY_TOKEN`, its `argv`, its
+`files` and its `stdin` and nothing else (never an `env` nor a `cwd`: an input that carries one is not run), at most once by call: a journal
+written ahead, `<dir>/sessions/<native>.tools`, says `start <id>` before the call and `done <id>` once its result is sent. A call that is
+`start` without `done` was cut by a pump that died: it is answered lost, never run again. A session resumed while calls wait has them
+settled before its message is sent. A SIGTERM is an interruption:
 it sends `user.interrupt`, waits for the rest, and ends.
 
 Why it ends is one of `done` (exit 0), `budget` (3), `platform` (4), `pump` (1: the key refused, the platform unreachable at the start)
@@ -18,9 +23,11 @@ The platform's shapes are those of its documentation, not observed (ADR 0115, D1
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import fcntl
 import json
+import os
 import signal
 import sys
 import time
@@ -35,6 +42,9 @@ BETA = "managed-agents-2026-04-01"
 KEY = "ANTHROPIC_API_KEY"
 EXIT = {"done": 0, "pump": 1, "budget": 3, "platform": 4, "interrupted": 143}
 RETRIES = 6  # consecutive attempts to join the platform again, with nothing new, before the run is given up
+TOOL_KEYS = {"argv", "files", "stdin"}  # what the tool `debussy` takes: nothing else of the model's reaches the headquarters
+TOOL_OUTPUT = 100_000  # characters of a command's output given back to the model
+LOST = "résultat perdu à la reprise ; l'appel a peut-être abouti, relis la carte avant de le refaire"
 INTERRUPT_WAIT = 60.0  # how long an interrupted session is waited for to be at rest
 
 
@@ -113,8 +123,15 @@ class Pump:
         self.transcript = self.dir / "sessions" / f"{self.sid}.jsonl"
         self._write({"type": "debussy.session", "id": self.sid}, keep=False)
         resp = self._open()
+        waiting: dict[str, dict[str, Any]] = {}
         for ev in self._history():
             self.seen.add(str(ev.get("id")))  # what was there before this run is not this run's
+            if ev.get("type") == "agent.custom_tool_use":
+                waiting[str(ev.get("id"))] = ev
+            elif ev.get("type") == "user.custom_tool_result":
+                waiting.pop(str(ev.get("custom_tool_use_id")), None)
+        for ev in waiting.values():  # a message while a call waits is a 400: they are settled first
+            self._tool(ev)
         self._send({"type": "user.message", "content": [{"type": "text", "text": self.text}]})
         self.sent = True
         self._follow(resp)
@@ -196,6 +213,8 @@ class Pump:
         kind = ev.get("type")
         if kind == "session.usage":
             self.cost = str(ev.get("list_cost", (ev.get("usage") or {}).get("list_cost", "")))
+        elif kind == "agent.custom_tool_use":
+            self._tool(ev)
         elif kind == "session.status_terminated":
             raise Ended("platform", "la plateforme a terminé la session en erreur")
         elif kind == "session.status_idle":
@@ -206,6 +225,82 @@ class Pump:
                 raise Ended("platform", "la plateforme a épuisé ses nouvelles tentatives")
             if stop != "requires_action":
                 raise Ended("interrupted" if self.interrupted else "done")
+
+    # ------------------------------------------------------------ the tool
+
+    def _tool(self, ev: dict[str, Any]) -> None:
+        """Answer one call of the tool, at most once: its journal says whether it started, and whether its result is sent."""
+        ident = str(ev.get("id"))
+        journal = self.dir / "sessions" / f"{self.sid}.tools"
+        try:
+            marks = [x.split() for x in journal.read_text().splitlines()]
+        except OSError:
+            marks = []
+        if ("done", ident) in map(tuple, marks):
+            return
+        if ("start", ident) in map(tuple, marks):
+            text, failed = LOST, True
+        else:
+            self._mark(journal, "start", ident)
+            text, failed = self._execute(ev)
+        self._send(
+            {"type": "user.custom_tool_result", "custom_tool_use_id": ident, "content": [{"type": "text", "text": text}], "is_error": failed}
+        )
+        self._mark(journal, "done", ident)
+
+    @staticmethod
+    def _mark(journal: Path, what: str, ident: str) -> None:
+        with open(journal, "a") as f:
+            f.write(f"{what} {ident}\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+    def _execute(self, ev: dict[str, Any]) -> tuple[str, bool]:
+        """The call's result for the model, and whether it is an error: its input revalidated (a remote model wrote it), then `POST /cli`."""
+        given = ev.get("input")
+        if ev.get("name") != "debussy":
+            return f"outil inconnu : {ev.get('name')}", True
+        if not isinstance(given, dict) or not TOOL_KEYS >= set(given):
+            return "entrée refusée : seuls argv, files et stdin sont permis (ni env ni cwd)", True
+        argv, files, stdin = given.get("argv"), given.get("files", {}), given.get("stdin")
+        if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
+            return "entrée refusée : argv est une liste de chaînes, non vide", True
+        if not (isinstance(files, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in files.items())):
+            return "entrée refusée : files associe un chemin relatif à un texte", True
+        if stdin is not None and not isinstance(stdin, str):
+            return "entrée refusée : stdin est un texte", True
+        body = {
+            "argv": argv,
+            "cwd": "",
+            "env": {},
+            "stdin": None if stdin is None else base64.b64encode(stdin.encode()).decode(),
+            "files": {k: base64.b64encode(v.encode()).decode() for k, v in files.items()},
+        }
+        token = os.environ.get("DEBUSSY_TOKEN", "")
+        request = urllib.request.Request(
+            self.cfg["url"].rstrip("/") + "/cli",
+            data=json.dumps(body).encode(),
+            headers={"content-type": "application/json", "authorization": f"Bearer {token}"},
+            method="POST",
+        )
+        out, err, code = b"", b"", None
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=self.cfg.get("tool_timeout", 900.0)) as r:
+                for raw in r:
+                    got = json.loads(raw)
+                    out += base64.b64decode(got.get("out", ""))
+                    err += base64.b64decode(got.get("err", ""))
+                    code = got.get("exit", code)
+        except urllib.error.HTTPError as e:
+            return f"le siège refuse la commande ({e.code}) : {e.read().decode('utf-8', 'replace')[:500]}", True
+        except (OSError, ValueError) as e:
+            return f"le siège est injoignable ou sa réponse est coupée : {e}", True
+        if code is None:
+            return "la réponse du siège s'est arrêtée avant le code de sortie", True
+        text = out.decode("utf-8", "replace")[:TOOL_OUTPUT]
+        if err:
+            text += "\n[stderr]\n" + err.decode("utf-8", "replace")[:TOOL_OUTPUT]
+        return f"{text}\n[exit {code}]", code != 0
 
     def _budget(self) -> str:
         spent = f"{int(self.cost) / 100:.2f} $" if self.cost.isdigit() else "?"

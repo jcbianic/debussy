@@ -2,6 +2,8 @@
 the pump makes, plays a script of events on the stream of a session, and keeps what it receives (card 334, T5a). The platform's shapes are
 those of its documentation, not observed (ADR 0115, D12). The pump runs for real, under the supervisor, as a run of the harness does."""
 
+import base64
+import dataclasses
 import json
 import threading
 import time
@@ -35,8 +37,16 @@ class Anthropic:
     """The platform, played. `script`: the events it emits after each `user.message` it receives, one list per message in turn (the last
     is reused). `cut_after`: close the stream after that many events of a script, once. What it received is in `received`."""
 
-    def __init__(self, script: list[list[dict[str, Any]]] | None = None, *, cut_after: int | None = None, hold: bool = False):
+    def __init__(
+        self,
+        script: list[list[dict[str, Any]]] | None = None,
+        *,
+        cut_after: int | None = None,
+        hold: bool = False,
+        after_result: list[dict[str, Any]] | None = None,
+    ):
         self.script = script or [TURN]
+        self.after_result = after_result or []  # what it emits when a custom tool's result arrives
         self.cut_after = cut_after
         self.hold = hold  # the stream stays open and silent after a message until an interrupt comes
         self.received: list[tuple[str, str, Any]] = []  # (method, path, body)
@@ -109,6 +119,9 @@ class Anthropic:
         with self._cond:
             if e.get("type") == "user.interrupt":
                 self._emit(event("session.status_idle", 90 + len(self.history), stop_reason={"type": "end_turn"}))
+            elif e.get("type") == "user.custom_tool_result":
+                for ev in self.after_result:
+                    self._emit(ev)
             elif e.get("type") == "user.message":
                 self.messages += 1
                 if not self.hold:
@@ -397,3 +410,175 @@ def test_the_shells_anthropic_key_is_not_in_the_pumps_environment(tmp_path, anth
     c = cloud(tmp_path, api)
     wait_ended(c, c.launch(launch(tmp_path)))
     assert api.keys == {KEY}  # the instance's key, not the shell's
+
+
+# ------------------------------------------------------------------ the tool `debussy` (T5b)
+
+
+class Door:
+    """The headquarters' `/cli`, played: it keeps what it receives and answers `answer(body)` as `(status, stdout, stderr, exit)`."""
+
+    def __init__(self, answer=None):
+        self.received: list[tuple[str, dict[str, Any]]] = []  # (authorization, body)
+        self.answer = answer or (lambda body: (200, "fait", "", 0))
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a: Any) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+                outer.received.append((self.headers.get("authorization", ""), body))
+                status, out, err, code = outer.answer(body)
+                self.send_response(status)
+                self.send_header("content-type", "application/x-ndjson")
+                self.end_headers()
+                if status != 200:
+                    return self.wfile.write(json.dumps({"detail": out}).encode())
+                for key, text in (("out", out), ("err", err)):
+                    if text:
+                        self.wfile.write((json.dumps({key: base64.b64encode(text.encode()).decode()}) + "\n").encode())
+                self.wfile.write((json.dumps({"exit": code}) + "\n").encode())
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+@pytest.fixture
+def door():
+    made: list[Door] = []
+
+    def make(*a: Any) -> Door:
+        made.append(Door(*a))
+        return made[-1]
+
+    yield make
+    for d in made:
+        d.server.shutdown()
+        d.server.server_close()
+
+
+def tooled(tmp_path, api: Anthropic, hq: Door) -> ManagedCloud:
+    c = cloud(tmp_path, api)
+    work = dataclasses.replace(a_work(tmp_path), url=hq.url)
+    return ManagedCloud(tmp_path / "logs", work=work, managed_dir=tmp_path / "managed-home", api=api.url, budget=5.0, watchdog=2.0)
+
+
+def call(n: int, **given: Any) -> list[dict[str, Any]]:
+    """A turn where the model calls the tool, and the session waits for its result."""
+    return [
+        event("agent.custom_tool_use", 100 + n, name="debussy", input=given),
+        event("session.status_idle", 200 + n, stop_reason={"type": "requires_action", "event_ids": [f"evt_{100 + n}"]}),
+    ]
+
+
+AFTER = [event("agent.message", 301, content=[{"type": "text", "text": "Fait."}]), event("session.status_idle", 302, stop_reason={"type": "end_turn"})]
+
+
+@pytest.mark.proves("334:C1")
+def test_a_call_of_the_tool_runs_through_cli_with_the_run_token_and_its_result_goes_back(tmp_path, anthropic, door):
+    hq = door(lambda body: (200, "déposé", "avertissement", 0))
+    api = anthropic([call(1, argv=["card", "artifact", "--id", "7", "--file", "avis.md"], files={"avis.md": "Bon travail"})], after_result=AFTER)
+    c = tooled(tmp_path, api, hq)
+    ev = wait_ended(c, c.launch(launch(tmp_path)))
+    assert ev.exit_code == 0
+    [(auth, body)] = hq.received
+    assert auth == "Bearer run-token"
+    assert body == {
+        "argv": ["card", "artifact", "--id", "7", "--file", "avis.md"],
+        "cwd": "",
+        "env": {},
+        "stdin": None,
+        "files": {"avis.md": base64.b64encode(b"Bon travail").decode()},
+    }
+    [result] = api.sent("user.custom_tool_result")
+    assert result["custom_tool_use_id"] == "evt_101" and result["is_error"] is False
+    text = result["content"][0]["text"]
+    assert "déposé" in text and "avertissement" in text and "exit 0" in text
+
+
+@pytest.mark.proves("334:C2")
+def test_a_stream_cut_after_the_call_does_not_run_it_twice(tmp_path, anthropic, door):
+    hq = door()
+    api = anthropic([call(1, argv=["card", "show", "--id", "7"])], cut_after=1, after_result=AFTER)
+    c = tooled(tmp_path, api, hq)
+    assert wait_ended(c, c.launch(launch(tmp_path))).exit_code == 0
+    assert len(hq.received) == 1 and len(api.sent("user.custom_tool_result")) == 1
+
+
+@pytest.mark.proves("334:C2")
+def test_a_pump_that_died_between_start_and_done_does_not_replay_and_answers_lost_before_the_message(tmp_path, anthropic, door):
+    hq = door()
+    api = anthropic()
+    api.history = call(1, argv=["card", "artifact", "--id", "7"])  # the session waits for the result of a call
+    (tmp_path / "managed-home" / "sessions").mkdir(parents=True)
+    (tmp_path / "managed-home" / "sessions" / "sesn_1.tools").write_text("start evt_101\n")
+    c = tooled(tmp_path, api, hq)
+    ev = wait_ended(c, c.send("sesn_1", launch(tmp_path, text="Reprends")))
+    assert ev.exit_code == 0 and hq.received == []
+    sent = [e["type"] for b in api.posts("/events") for e in b["events"]]
+    assert sent == ["user.custom_tool_result", "user.message"]  # the platform answers 400 to a message while a call waits
+    [result] = api.sent("user.custom_tool_result")
+    assert result["is_error"] is True and "résultat perdu à la reprise" in result["content"][0]["text"]
+    assert (tmp_path / "managed-home" / "sessions" / "sesn_1.tools").read_text().split() == ["start", "evt_101", "done", "evt_101"]
+
+
+@pytest.mark.proves("334:C2")
+def test_a_call_already_done_is_not_run_again_on_resume(tmp_path, anthropic, door):
+    hq = door()
+    api = anthropic()
+    api.history = call(1, argv=["card", "show"])
+    (tmp_path / "managed-home" / "sessions").mkdir(parents=True)
+    (tmp_path / "managed-home" / "sessions" / "sesn_1.tools").write_text("start evt_101\ndone evt_101\n")
+    c = tooled(tmp_path, api, hq)
+    wait_ended(c, c.send("sesn_1", launch(tmp_path)))
+    assert hq.received == [] and api.sent("user.custom_tool_result") == []
+
+
+@pytest.mark.proves("334:C4")
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"argv": ["card", "show"], "env": {"DEBUSSY_TOKEN": "x"}},
+        {"argv": ["card", "show"], "cwd": "/etc"},
+        {"argv": ["card", "show"], "other": 1},
+        {"files": {"a": "b"}},
+        {"argv": "card show"},
+        {"argv": []},
+        {"argv": ["card", 3]},
+        {"argv": ["card"], "files": {"a": 3}},
+        {"argv": ["card"], "stdin": 3},
+    ],
+)
+def test_an_input_with_a_forbidden_key_or_a_wrong_shape_is_not_run_and_is_an_error(tmp_path, anthropic, door, given):
+    hq = door()
+    api = anthropic([call(1, **given)], after_result=AFTER)
+    c = tooled(tmp_path, api, hq)
+    wait_ended(c, c.launch(launch(tmp_path)))
+    assert hq.received == []
+    [result] = api.sent("user.custom_tool_result")
+    assert result["is_error"] is True and result["content"][0]["text"]
+
+
+@pytest.mark.proves("334:C4")
+def test_a_refusal_of_the_door_on_the_files_is_reported_to_the_model_as_an_error(tmp_path, anthropic, door):
+    hq = door(lambda body: (422, "fichier '../x' : un chemin relatif qui ne remonte nulle part est attendu", "", 0))
+    api = anthropic([call(1, argv=["card", "artifact", "--file", "../x"], files={"../x": "y"})], after_result=AFTER)
+    c = tooled(tmp_path, api, hq)
+    wait_ended(c, c.launch(launch(tmp_path)))
+    [result] = api.sent("user.custom_tool_result")
+    assert result["is_error"] is True and "ne remonte nulle part" in result["content"][0]["text"] and "422" in result["content"][0]["text"]
+
+
+@pytest.mark.proves("334:C3")
+def test_a_command_of_the_machine_refused_by_the_door_comes_back_as_exit_3_with_its_reason(tmp_path, anthropic, door):
+    why = "cette commande lance du travail sur la machine du siège"
+    hq = door(lambda body: (200, "", why, 3))
+    api = anthropic([call(1, argv=["run", "--", "id"])], after_result=AFTER)
+    c = tooled(tmp_path, api, hq)
+    wait_ended(c, c.launch(launch(tmp_path)))
+    [result] = api.sent("user.custom_tool_result")
+    assert result["is_error"] is True and why in result["content"][0]["text"] and "exit 3" in result["content"][0]["text"]
