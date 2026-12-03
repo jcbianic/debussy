@@ -46,7 +46,7 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
         <slot name="footer" />
         <slot name="field">
           <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
-          <SessionComposer v-else v-model="text" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
+          <SessionComposer v-else v-model="text" :files="files ?? []" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @update:files="(v: File[]) => (files = v)" @submit="submit" />
         </slot>
       </template>
     </SessionChat>
@@ -55,7 +55,7 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
       <slot name="footer" />
       <slot name="field">
         <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
-        <SessionComposer v-else v-model="text" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
+        <SessionComposer v-else v-model="text" :files="files ?? []" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @update:files="(v: File[]) => (files = v)" @submit="submit" />
       </slot>
     </div>
   </div>

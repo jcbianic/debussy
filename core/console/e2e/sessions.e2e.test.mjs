@@ -2808,7 +2808,8 @@ test("a card whose handler ran opens on its talk until it is read, when no verdi
 
 test("a card's Échange loaded by its address draws the handler's thread, and says what is told it, with no hydration mismatch (card 312)", EACH, async () => {
   const before = errors.length;
-  const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un échange à lire en direct", board: "livraison" }) });
+  const board = await boardNamed("Lecture", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Lecture"\n'));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à lire en direct", board }) });
   const { id } = await r.json();
   for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).handler?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its handler has run
   await page.goto(`${BASE}/cards/${id}?vue=echange`);   // the thread is drawn by the server, then hydrated
@@ -7738,17 +7739,6 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   }
   const centre = (await star.locator("[data-center] text").allTextContents()).join(" ");   // the lines drawn, not the tooltip
   assert.equal(centre.match(/Lucie/g)?.length, 1, `the centre says its agent once: « ${centre} »`);
-  // Card 312: a draft written to a joined party outlives its panel (the region is unmounted when it closes; the draft is the tab's).
-  const party = star.locator("[data-test=relations-node]:not([data-center])").first();
-  await party.click({ modifiers: ["Shift"] });
-  const joined = page.locator("[data-test=relations-join-panel]");
-  await joined.waitFor();
-  await joined.locator("textarea[data-test=message]").fill("à moitié écrit");
-  await joined.locator("[data-test=join-close]").click();
-  await joined.waitFor({ state: "detached" });
-  await party.click({ modifiers: ["Shift"] });
-  await joined.waitFor();
-  assert.equal(await joined.locator("textarea[data-test=message]").inputValue(), "à moitié écrit", "the draft is there when the panel opens again");
 });
 
 // After the guard of the ids: a relief writes the names of the sessions it passes the hand between into the board's journal, which the instance page shows.

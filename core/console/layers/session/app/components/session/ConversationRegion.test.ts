@@ -230,7 +230,7 @@ test("a change of `moved` reads the session again; the same `moved` does not", a
 test("the region exposes follow, which is the thread's", async () => {
   serve();
   let exposed: { follow?: unknown } | undefined;
-  const Host = defineComponent({ setup() { const r = ref<{ follow?: unknown } | null>(null); onMounted(() => { exposed = r.value ?? undefined; }); return () => h(ConversationRegion, { ref: r, session: "s1", composer: COMPOSER }); } });
+  const Host = defineComponent({ setup() { const r = ref<{ follow?: unknown } | null>(null); onMounted(() => { exposed = r.value ?? undefined; }); return () => h(ConversationRegion, { ref: r, session: "s1", composer: COMPOSER } as never); } });
   await mount(Host);
   await settle();
   assert.equal(typeof exposed?.follow, "function");
