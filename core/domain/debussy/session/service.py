@@ -430,7 +430,10 @@ class Sessions:
                 order = self._runners.taken_with(token)
                 found = self._store.run(order.ref) if order is not None and order.kind.startswith("run.") else None
                 run = found if found is not None and found.live else None
-        return Bearer(run.session, run.id) if run else None
+            session = self._store.session(run.session) if run else None
+        if run is None or session is None:
+            return None
+        return Bearer(run.session, run.id, away=bool(session.runner) or self._traits(session.harness).cloud)
 
     def held(self, owner: str, role: str) -> SessionView | None:
         """The session `owner` holds in `role` (`session:<name>`, `<kind>:<ref>`…), or None: the one not archived first, the newest

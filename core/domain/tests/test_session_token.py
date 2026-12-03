@@ -3,9 +3,13 @@
 import hashlib
 import sqlite3
 
+import pytest
+
 from debussy.kernel.caller import DIRECTOR
-from debussy.schema import MIGRATIONS
-from debussy.session import SCHEMA_V22, Start, Tell
+from debussy.schema import MIGRATIONS, open_ledger
+from debussy.session import SCHEMA_V22, Sessions, Start, Tell
+from debussy.session.fake import FakeAgent
+from debussy.session.runner import Traits
 
 
 def tell(world, name):
@@ -74,3 +78,20 @@ def test_a_live_run_s_token_is_borne_by_its_session_and_run_and_an_ended_one_is_
     world.agent.finish(told.run)
     world.sessions.sweep()
     assert world.sessions.bearer(token) is None
+
+
+@pytest.mark.proves("334:C3")
+def test_a_token_says_whether_its_run_works_away_from_the_machine(tmp_path):
+    """`Bearer.away` is the one source the door reads: a harness of the `cloud` trait, or a run at a runner; never the Hub's own."""
+    agent = FakeAgent(known=[Traits("here", "Here"), Traits("sky", "Sky", cloud=True)])
+    sessions = Sessions(open_ledger(":memory:"), agent, media=tmp_path, model="m")
+
+    def token_of(name, harness):
+        sessions.tell(
+            Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="/w", instructions="x", harness=harness)),
+            DIRECTOR,
+        )
+        return agent.launches[-1][0].token
+
+    here, sky = sessions.bearer(token_of("a", "here")), sessions.bearer(token_of("b", "sky"))
+    assert (here and here.away, sky and sky.away) == (False, True)

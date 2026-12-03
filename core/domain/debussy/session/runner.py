@@ -37,7 +37,8 @@ class Traits:
     person calls its CLI. `own_id`: it gives a session an id of its own, which a resume goes by (ADR 0090, D6). `models`: its models and
     efforts are the ones Debussy names (the instance's default model, those an agent's settings offer). `holds_birth`: a resume keeps
     the system prompt of the session's birth. `unheld`: what a Kit declares that it does not hold (D7), among `pattern` (a denied tool
-    with an argument), `connector` (the MCP servers, which it reads nothing of either) and `relief` (it reads no context fill)."""
+    with an argument), `connector` (the MCP servers, which it reads nothing of either) and `relief` (it reads no context fill). `cloud`:
+    its work is not on the Hub's machine but on a platform's (ADR 0115): a run of it is *away*, which the door reads on the token."""
 
     harness: str
     name: str
@@ -45,6 +46,7 @@ class Traits:
     models: bool = True
     holds_birth: bool = True
     unheld: tuple[str, ...] = ()
+    cloud: bool = False
 
 
 @dataclass(frozen=True)

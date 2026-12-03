@@ -43,7 +43,7 @@ from debussy_gateway import director
 
 GRACE = 2.0  # seconds a command has to end on SIGTERM when its client is gone, before SIGKILL
 CHUNK = 65536
-AT_RUNNER = "pas encore à l'atelier : T5. Cette commande lance du travail sur la machine du siège ; un run d'atelier ne la demande pas"
+AWAY = "cette commande lance du travail sur la machine du siège ; un run qui travaille ailleurs ne la demande pas"
 MACHINE = ("run", "test")  # the nouns whose every verb runs work on the Hub's machine (the queue's), and `card artifact --run`
 NO_RUN = "ce jeton n'est pas celui d'un run vivant"
 _reaping: set[asyncio.Task[None]] = set()  # the kills in progress: a task kept by no one may be collected before it ends
@@ -166,9 +166,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         bearer: Bearer | None = await asyncio.to_thread(lambda: d.sessions.bearer(token_of(request)))
         if bearer is None:
             return director.refused("NO_RUN", NO_RUN)
-        at = await asyncio.to_thread(lambda: d.sessions.get(bearer.session).session.runner) if of_the_machine(command.argv) else ""
-        if at:
-            return StreamingResponse(refusal(AT_RUNNER), media_type="application/x-ndjson")
+        if bearer.away and of_the_machine(command.argv):
+            return StreamingResponse(refusal(AWAY), media_type="application/x-ndjson")
         work = work_of(d.settings)
         env = work.relayed(command.env, os.environ, bearer)
         folder = await asyncio.to_thread(unfolded, command.files) if command.files is not None else None

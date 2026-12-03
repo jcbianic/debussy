@@ -24,6 +24,7 @@ from debussy.session import Start, Tell
 from debussy.session.claude import read_stream
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
+from debussy.session.runner import Traits
 from debussy_gateway import cli
 from debussy_gateway.app import create_app
 
@@ -208,6 +209,23 @@ def test_a_verb_of_the_machine_from_a_runner_run_is_refused(served):
     for argv in (("run", "--", "true"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
         status, _, out, err, code = call(client, secret, *argv, files={})
         assert (status, code, out) == (200, [3], b""), argv  # refused: the stream says it, exit 3
-        assert "atelier" in err.decode() and "T5" in err.decode()
+        assert "travaille ailleurs" in err.decode()
     _, _, _, _, code = call(client, secret, "whoami", files={})
     assert code == [0]  # what is not of the machine still runs
+
+
+@pytest.mark.proves("334:C3")
+def test_a_verb_of_the_machine_from_a_cloud_run_is_refused_and_a_read_is_not(served):
+    world, client = served
+    world.agent._known += (Traits("sky", "Sky", cloud=True),)
+    told = world.sessions.tell(
+        Tell(owner="ticket:sky", role="lead", name="sky", text="go", start=Start(cwd="/w", instructions="x", harness="sky"))
+    )
+    token = world.agent.launches[-1][0].token
+    assert told.run
+    for argv in (("run", "--", "echo", "x"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
+        status, _, out, err, code = call(client, token, *argv)
+        assert (status, code, out) == (200, [3], b""), argv
+        assert "travaille ailleurs" in err.decode()
+    _, _, _, _, code = call(client, token, "whoami")
+    assert code == [0]
