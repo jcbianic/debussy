@@ -192,3 +192,12 @@ test("329:C7 a line that reads as an item inside a fence in an item stays code, 
   assert.deepEqual(open.items.map((i) => [i.from, i.to]), [[1, 4]]);
   assert.deepEqual(open.items[0]!.code, [{ lang: "", text: "- x\n- y" }]);
 });
+
+test("329:C9 a blank line between an item and its indented fence leaves the code in the item, and the list goes on", () => {
+  const blocks = parseMarkdown("- step one\n\n  ```sh\n  make\n  ```\n- step two");
+  assert.deepEqual(blocks.map((b) => b.kind), ["list"]);
+  const [list] = blocks;
+  assert.ok(list?.kind === "list");
+  assert.deepEqual(list.items.map((i) => [i.from, i.to]), [[1, 5], [6, 6]]);
+  assert.deepEqual(list.items[0]!.code, [{ lang: "sh", text: "make" }]);
+});
