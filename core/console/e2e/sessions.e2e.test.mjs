@@ -388,7 +388,7 @@ test("Still survives a reload and applies to the curtain; another browser stays 
   } finally { await context.close(); await other.context.close(); }
 });
 
-test("Bare, with the server cut, shows the cartouche and Retry without the world", EACH, async () => {
+test("Bare, with the server cut, shows the cartouche and « Réessayer » without the world", EACH, async () => {
   const { context, page: visit } = await visitor();
   try {
     await visit.goto(`${BASE}/observability/sessions`);
@@ -401,6 +401,7 @@ test("Bare, with the server cut, shows the cartouche and Retry without the world
     await visit.locator("[data-test=curtain] [role=status]").first().waitFor({ timeout: 30_000 });
     assert.equal(await visit.locator("[data-test=curtain] .curtain__world").first().isVisible(), false, "no world");
     assert.equal(await visit.locator("[data-test=curtain] .curtain__cartouche").first().isVisible(), true, "the cartouche stays");
+    assert.equal(await visit.locator("[data-test=curtain] [data-test=curtain-retry]").first().isVisible(), true, "Réessayer is offered");
   } finally { await context.close(); }
 });
 

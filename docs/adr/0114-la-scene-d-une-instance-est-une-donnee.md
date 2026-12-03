@@ -23,7 +23,7 @@ est un calque ; une ligne vide est ignorée.
 PATH := <path class="curtain__ROLE" d="D"/>  |  <path style="fill:url(#curtain-dROLE-L)" d="D"/>
 ROLE := night|haze|ink|shine|moon|accent|star|sea      L := 1..15      D := [Mmhvz0-9 .-]+
 MOD  := rise|fade  (entrée)   frame|rest|twinkle|drift|shoot|bob  (boucle ; une au plus ; `rest` seulement avec `frame`)
-X Y W H : entiers dans le monde 480×432 (W ≤ 960 pour `drift`)   S : secondes, 0.2 à 60 ; `frame` exige period et at, `twinkle` period
+X Y W H : entiers dans le monde 480×432 (W ≤ 960 pour `drift`)   S : secondes, 0.2 à 60 pour period, 0 à 60 pour at ; `frame` exige period et at, `twinkle` period
 ```
 
 Tout le reste est refusé : `<script>`, `foreignObject`, `on*`, `href`, `url()` autre que `#curtain-d…`, `&` sous toutes ses formes, `<!`

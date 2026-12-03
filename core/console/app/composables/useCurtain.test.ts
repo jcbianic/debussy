@@ -37,7 +37,7 @@ test("a kept scene that no longer passes sceneOr gives the lake (scene null), th
 
 test("fresh is written when it changes; a 422 (scene null) clears the kept scene; no answer (undefined) keeps it", async () => {
   localStorage.clear(); nuxt.states.clear();
-  const fresh = shallowRef<{ scene?: string | null; name?: string; version?: string; language: string }>({ scene: SCENE, name: "Medicis", version: "1.0", language: "en" });
+  const fresh = shallowRef<{ scene?: string | null; name?: string | null; version?: string; language: string }>({ scene: SCENE, name: "Medicis", version: "1.0", language: "en" });
   const { result, unmount } = await mountComposable(() => useCurtain(fresh));
   assert.deepEqual(stored(), { v: 1, scene: SCENE, name: "Medicis", version: "1.0", language: "en" });
   assert.equal(result.value?.language, "en");
@@ -79,4 +79,15 @@ test("a fresh without name or version keeps the name and version kept, it does n
   await (await mountComposable(() => useCurtain({ language: "en" }))).unmount();
   assert.equal(stored().name, "Medicis");
   assert.equal(stored().version, "1.2.3");
+});
+
+test("a fresh read without an instance (name null) forgets the kept name; not read (undefined) keeps it", async () => {
+  localStorage.clear(); nuxt.states.clear(); keep({});
+  const fresh = shallowRef<{ name?: string | null; version?: string; language: string }>({ name: undefined, version: "1.2.3", language: "fr" });
+  const { unmount } = await mountComposable(() => useCurtain(fresh));
+  assert.equal(stored().name, "Medicis");
+  fresh.value = { name: null, version: "1.2.3", language: "fr" };
+  await settle();
+  assert.equal(stored().name, null);
+  await unmount();
 });

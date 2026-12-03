@@ -139,7 +139,7 @@ const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
 // The curtain draws the scene the browser kept: fed here on each load (the instance's scene, read in the browser; its name and Debussy), read by the door too.
 const { scene: curtainScene } = useInstanceCurtain();
-const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value?.instance?.name, version: about.value?.debussy, language: language.value }));
+const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text

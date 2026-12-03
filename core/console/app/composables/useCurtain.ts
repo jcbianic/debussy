@@ -29,7 +29,7 @@ export function useCurtain(fresh?: MaybeRefOrGetter<FreshCurtain | undefined>) {
       const next: Kept = {
         v: 1,
         scene: now.scene === undefined ? (before?.scene ?? null) : sceneOr(now.scene),
-        name: now.name ?? before?.name ?? null,
+        name: now.name === undefined ? (before?.name ?? null) : now.name,
         version: now.version ?? before?.version ?? null,
         language: now.language,
       };
