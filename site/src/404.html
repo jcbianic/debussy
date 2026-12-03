@@ -3,26 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
 <title>Debussy · Page not found</title>
 <link rel="icon" href="{{FAVICON}}">
 <style>
 {{CSS}}
-/* The 404: served at any depth under the site, so its one link is absolute ({{BASE_PATH}}). */
-.lost { display: grid; min-height: 100svh; place-items: center; }
-.lost__in { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; padding-block: 64px; }
-.lost h1 { font-size: clamp(1.55rem, .8rem + 2.7vw, 3.3rem); line-height: 1.12; text-transform: uppercase; }
-.lost p { max-width: 48ch; color: var(--ink2); }
+/* The 404: the curtain as the console draws it, its cartouche saying where you are. Served at any depth under the site, so its one
+   link is absolute ({{BASE_PATH}}). */
+.lost { position: relative; display: grid; min-height: var(--hero-h); align-items: end; justify-items: center; padding: 24px 16px max(7svh, calc(10 * var(--px))); }
+.lost__in { position: relative; display: grid; justify-items: center; gap: calc(4 * var(--px)); max-width: 100%; padding: calc(7 * var(--px)) calc(9 * var(--px)) calc(6 * var(--px)); text-align: center; }
+.lost__in .pxt { color: var(--moon); --u: var(--px); }
+.lost h1 { font-size: 1.125rem; line-height: 1.3; }
+.lost p { max-width: 40ch; font-size: 14px; }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-{{ICONS}}
-</defs></svg>
 <main class="lost">
-  <div class="wrap lost__in">
-    <a href="{{BASE_PATH}}" aria-label="Debussy"><svg class="lockup" viewBox="0 0 349.83 103.3" aria-hidden="true"><use href="#i-lockup"/></svg></a>
+  {{SCENE_DEFS}}
+  <div class="lake" aria-hidden="true"><div class="curtain__world">
+{{SCENE}}</div></div>
+  <div class="lost__in cartouche">
+    <a href="{{BASE_PATH}}" aria-label="Debussy"><span class="pxt">debussy</span></a>
     <h1 data-fr="Page introuvable.">Page not found.</h1>
     <p data-fr="Cette adresse ne mène nulle part sur le site de Debussy.">This address leads nowhere on Debussy’s site.</p>
     <a class="btn btn--primary" href="{{BASE_PATH}}" data-fr="Retour à l’accueil">Back to the home page</a>

@@ -8,8 +8,8 @@
 </defs></svg>
 
 <header class="top">
-  <div class="wrap top__bar">
-    <a class="brand" href="#main" data-ta="aria-label:brand_home" aria-label="Debussy, back to top"><svg class="lockup" viewBox="0 0 349.83 103.3" aria-hidden="true"><use href="#i-lockup"/></svg></a>
+  <div class="top__bar" style="padding-inline:var(--gutter)">
+    <a class="brand" href="#main" data-ta="aria-label:brand_home" aria-label="Debussy, back to top"><span class="pxt">debussy</span></a>
     <div class="lang" role="group" data-ta="aria-label:lang_label" aria-label="Language">
       <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
@@ -22,22 +22,22 @@
 <main id="main">
 
   <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap">
-      <div class="hero__top">
-        <h1 id="hero-title"><span data-t="h1a">Focus your attention</span><span data-t="h1b">on what matters.</span></h1>
-        <div class="hero__side">
-          <p class="hero__lede"><strong class="hero__promise" data-t="promise">Direct a team of code agents. Answer only the questions that need you.</strong> <span data-t="lede">Debussy is open source (<span class="nw">Apache-2.0</span>). Agents work in small steps you can review one by one. It runs on your machine.</span></p>
-          <p class="hero__by" data-t="by">Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents.</p>
-          <div class="hero__actions" id="hero-cta">
-            <a class="btn btn--primary" href="#install"><span data-t="cta_install">Install</span><svg class="px" aria-hidden="true"><use href="#i-down"/></svg></a>
-            <a class="btn btn--ghost" href="{{REPO}}" data-t="cta_gh">View on GitHub</a>
-            <a class="hero__more" href="#seq" data-t="hero_more">See the console in eight shots</a>
-          </div>
-          <p class="hero__fine" data-t="fine">For developers who already run code agents every day. macOS and Linux.</p>
+    <!-- The console's curtain (ADR 0114), from its only copy: the patterns it fills with, then its layers. -->
+    {{SCENE_DEFS}}
+    <div class="lake" aria-hidden="true"><div class="curtain__world">
+{{SCENE}}</div></div>
+
+    <div class="hero__in">
+      <div class="title cartouche">
+        <h1 id="hero-title"><span class="pxt" data-t="h1a">Focus your attention</span><span class="pxt" data-t="h1b">on what matters.</span></h1>
+        <p class="title__promise" data-t="promise">Direct a team of code agents. Answer only the questions that need you.</p>
+        <div class="title__actions" id="hero-cta">
+          <a class="btn btn--primary" href="#install"><span data-t="cta_install">Install</span><svg class="px" aria-hidden="true"><use href="#i-down"/></svg></a>
+          <a class="title__gh" href="{{REPO}}" data-t="cta_gh">View on GitHub</a>
         </div>
       </div>
 
-      <figure class="player" id="seq" aria-labelledby="seq-title" aria-describedby="seq-story">
+      <figure class="player cartouche" id="seq" aria-labelledby="seq-title" aria-describedby="seq-story">
         <h2 class="sr-only" id="seq-title" data-t="seq_title">Debussy in eight shots</h2>
         <ol class="sr-only" id="seq-story">
           <li data-t="cap1">What waits for your decision</li><li data-t="cap2">Between two decisions, the agents produce</li><li data-t="cap3">The question comes with its options and its recommendation</li><li data-t="cap4">Every step can be reread</li>
@@ -106,7 +106,7 @@
                   <div class="dag pn"><div class="pn__h"><span data-t="t_dag">Work graph</span><span class="muted">DAG</span></div>
                     <svg viewBox="0 0 360 170" style="padding:10px">
                       <path d="M70 30 H110 M180 30 H220 M250 45 V75 M220 90 H180 M110 90 H70 M40 105 V135"/>
-                      <g class="n"><rect x="5" y="15" width="65" height="30"/><text x="14" y="34" data-t="d1">framing</text></g>
+                      <g class="n"><rect x="0" y="15" width="74" height="30"/><text x="8" y="34" data-t="d1">framing</text></g>
                       <g class="n"><rect x="110" y="15" width="70" height="30"/><text x="122" y="34">plan</text></g>
                       <g class="n"><rect x="220" y="15" width="95" height="30"/><text x="230" y="34" data-t="d3">build-plan</text></g>
                       <g class="n"><rect x="180" y="75" width="105" height="30" transform="translate(40 0)"/><text x="232" y="94">PR</text></g>
@@ -161,7 +161,8 @@ when = { artifact = <span class="s">"demo"</span> }
 <span class="k">[[states]]</span>
 id = <span class="s">"landing"</span>
 label = <span class="s" data-t="f_l2">"Landing"</span>
-when = [{ artifact = <span class="s">"pr"</span> }<span class="type">, { decision = "validation" }</span>]</pre>
+when = [{ artifact = <span class="s">"pr"</span> }
+       <span class="type">, { decision = "validation" }</span>]</pre>
                 </div>
                 <div class="pn"><div class="pn__h"><span data-t="f_cy">The board’s cycle</span></div>
                   <div class="strip">
@@ -220,5 +221,12 @@ when = [{ artifact = <span class="s">"pr"</span> }<span class="type">, { decisio
         </div>
         <figcaption class="player__note" data-t="note">Preview built for this page; examples are illustrative. Shot 2 is sped up.</figcaption>
       </figure>
+    </div>
+
+    {{BAND}}
+    <div class="wrap hero__meta">
+      <p data-t="lede">Debussy is open source (<span class="nw">Apache-2.0</span>). Agents work in small steps you can review one by one. It runs on your machine.</p>
+      <p data-t="by">Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents.</p>
+      <p data-t="fine">For developers who already run code agents every day. macOS and Linux.</p>
     </div>
   </section>

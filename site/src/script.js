@@ -16,7 +16,6 @@
     by: "Fait par Jean-Christophe Bianic. C’est l’outil avec lequel je dirige mes propres agents.",
     cta_install: "Installer",
     cta_gh: "Voir sur GitHub",
-    hero_more: "Voir la console en huit séquences",
     fine: "Pour les développeurs qui font déjà tourner des agents de code tous les jours. macOS et Linux.",
 
     // séquence : légendes (modifiées)
@@ -157,6 +156,27 @@
   document.addEventListener("visibilitychange", autoplay);
   paint();
 
+  /* ============ Pixel titles: a text drawn in the curtain's letters, word by word (the build draws the English) ============ */
+  const GLYPHS = {{GLYPHS}};
+  const pixelWord = (word) => {
+    let x = 0, d = "";
+    for (const c of word.toLowerCase()) {
+      const g = GLYPHS[c];
+      if (!g) return null;
+      const w = g[0].length;
+      g.forEach((row, y) => { let i = 0; while (i < w) { if (row[i] !== "#") { i++; continue; } let n = 1; while (i + n < w && row[i + n] === "#") n++; d += `M${x + i} ${y}.5h${n}`; i += n; } });
+      x += w + 1;
+    }
+    return `<svg class="pxw" viewBox="0 0 ${x - 1} 8" style="--w:${x - 1}"><path d="${d}"/></svg>`;
+  };
+  // A word the letters cannot write leaves its title as text.
+  const drawTitles = () => document.querySelectorAll(".pxt").forEach((host) => {
+    const words = host.firstElementChild.textContent.trim().split(/\s+/).map(pixelWord);
+    const drawn = words.every(Boolean);
+    host.lastElementChild.innerHTML = drawn ? words.join("") : "";
+    host.firstElementChild.classList.toggle("sr-only", drawn);
+  });
+
   /* ============ Language ============ */
   const setLang = (l) => {
     lang = l === "fr" ? "fr" : "en";
@@ -164,6 +184,7 @@
     textNodes.forEach((n) => { const v = dict[n.dataset.t] ?? EN[n.dataset.t]; n.innerHTML = lang === "fr" ? fr(v) : v; });
     attrNodes.forEach(([n, attr, key]) => { const v = dict[key] ?? EN[key]; n.setAttribute(attr, lang === "fr" ? fr(v) : v); });
     document.documentElement.lang = lang;
+    drawTitles();
     document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
     document.querySelector("meta[name=description]").setAttribute("content", live("meta"));
     labelPlay();
@@ -201,7 +222,7 @@
   let stored = null; try { stored = localStorage.getItem("debussy-lang"); } catch {}
   const browser = (navigator.languages || [navigator.language]).some((l) => /^fr\b/i.test(l || "")) ? "fr" : "en";
   setLang(asked || stored || browser);
-  // A query for still frames (checks, screenshots): ?shot=3 shows that shot, paused at its end.
+  // A query for still frames (checks, screenshots): ?shot=3 shows that shot, paused at its end, over the scene held still.
   const shot = Number(new URLSearchParams(location.search).get("shot") || 0);
-  if (shot >= 1 && shot <= 8) { userPaused = true; t = START[shot - 1] + DUR[shot - 1] - .01; show(shot - 1); stage.classList.add("is-still"); paint(); }
+  if (shot >= 1 && shot <= 8) { document.documentElement.dataset.curtain = "still"; userPaused = true; t = START[shot - 1] + DUR[shot - 1] - .01; show(shot - 1); stage.classList.add("is-still"); paint(); }
 })();
