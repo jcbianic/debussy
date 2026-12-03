@@ -1552,6 +1552,11 @@ def test_a_plan_is_refused_outside_a_file_twice_in_a_type_or_without_a_contract_
     assert "plan" in refused(minimal(contract + PLAN.replace("true", "3")))
 
 
+def test_the_plan_is_another_artifact_than_the_one_that_carries_the_contract():  # 311:C11
+    both = minimal(FRAMING + 'contract = "Critères"\nplan = true\n')
+    assert "contrat" in refused(both)
+
+
 # ---- the handler: the key of a card type's post (ADR 0073), its former key read for a version and said
 
 

@@ -208,10 +208,10 @@ def test_a_plan_is_not_checked_when_the_framing_promises_nothing(card, tmp_path)
     ("text", "said"),
     [
         (f"{FENCE}toml contract\n[[tickets]\n{FENCE}\n", "TOML"),
-        (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T1", ["C1"])), "T1"),
-        (plan(ticket("T1", ["C1", "C2"], bricks=["card"], tests=["x"])), "T1"),
-        (plan(ticket("T1", ["C1", "C2"], edges=["card->x"])), "T1"),
-        (plan(ticket("T1", ["C1", "c2"], bricks=["card"])), "T1"),
+        (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T1", ["C1"])), "T1 : `id` est déjà celui d'un autre ticket"),
+        (plan(ticket("T1", ["C1", "C2"], bricks=["card"], tests=["x"])), "T1 : la clé « tests » n'existe pas"),
+        (plan(ticket("T1", ["C1", "C2"], edges=["card->x"])), "T1 : l'arête « card->x » s'écrit"),
+        (plan(ticket("T1", ["C1", "c2"], bricks=["card"])), "T1 : « c2 » n'est pas un critère"),
         (plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=plan(ticket("T2", ["C1"]))), "2 blocs"),
     ],
 )
@@ -431,7 +431,7 @@ def test_a_promise_written_in_the_measure_s_words_is_kept(framed, tmp_path):  # 
     assert structure_cell(framed).state == "verified"
 
 
-def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(tmp_path):  # 311:C13
+def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(tmp_path):  # 311:C13 (the reading only: that `schema.lock` stays untouched is the diff's, not this test's)
     from conftest import World  # the same migrations, a new process
 
     folder, at = tmp_path / "boards", tmp_path / "runtime" / "debussy.sqlite"

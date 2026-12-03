@@ -1028,9 +1028,9 @@ class _Reader:
         planned = [i for i, a in enumerate(artifacts) if a.plan]
         if len(planned) > 1:
             raise self.bad(f"{at}.artifacts[{planned[1]}].plan", "un seul plan par type de carte")
-        if planned and not any(a.contract for a in artifacts):
+        if planned and not any(a.contract and not a.plan for a in artifacts):
             raise self.bad(
-                f"{at}.artifacts[{planned[0]}].plan", "un plan recoupe un contrat : le type de carte n'a aucun artefact avec `contract`"
+                f"{at}.artifacts[{planned[0]}].plan", "un plan recoupe un contrat : le type de carte n'a aucun autre artefact avec `contract`"
             )
         own = {a.id for a in artifacts}
         decisions = tuple(
