@@ -11,7 +11,7 @@ from typing import Any
 
 from debussy.artifact import Artifact
 from debussy.card import measure as ms
-from debussy.card.views import ArtifactGroup, ContractCell, ContractShot, ContractOutside, ContractPromise, ContractRow, ContractView
+from debussy.card.views import ArtifactGroup, ContractCell, ContractOutside, ContractPromise, ContractRow, ContractShot, ContractView
 from debussy.cycle import ArtifactTypeView
 from debussy.kernel.errors import invalid
 
