@@ -109,7 +109,7 @@ ADAPTERS = {
     "card": {"service", "store", "pass_", "servers"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
-    "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
+    "account": {"service", "store", "claude", "provider", "vibe", "managed", "quota"},  # provider: the port, as session's runner
     "instance": {
         "service",
         "scaffold",
