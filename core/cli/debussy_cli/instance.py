@@ -4,6 +4,10 @@ debussy instance show [--json]   which Debussy runs (its version; from a checkou
                                  version, Product, folder, icon, language, the console's
                                  shortcuts it chooses, read now, or why they do not read), where its state is, and the Claude Code folder it runs
                                  its sessions under (its own account, ADR 0020)
+debussy instance curtain [--json]
+                                 the scene of the waiting screen the instance declares (`[instance] curtain`), checked as the console
+                                 gets it: its file, its layers and its weight, or `no curtain: the lake` (0); the reason, with the
+                                 line, when the file is refused (2)
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--language fr|en] [--dev]
     a new instance in D (default: here): its debussy.toml (`language`, the console's for a browser that chose none: fr by default, 2 for another), a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, pinned by path,
@@ -41,7 +45,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.instance import Created, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import Created, CurtainView, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
@@ -85,6 +89,20 @@ def _shortcuts(s: Shortcuts) -> str:
     if s.problem:
         return f"shortcuts unreadable ({s.problem}): the console keeps its own"
     return "shortcuts " + (", ".join(f"{c}={'|'.join(k) or 'none'}" for c, k in s.chosen.items()) or "- (the console's own)")
+
+
+@app.command()
+@guarded
+def curtain(as_json: Json = False) -> None:
+    """The scene of the instance's waiting screen, checked as the console gets it; the reason when it is refused."""
+    c = wiring.debussy().instance.curtain()
+    output(c, as_json, _curtain)
+
+
+def _curtain(c: CurtainView) -> str:
+    if c.scene is None:
+        return "no curtain: the lake"
+    return f"{c.file}: {c.layers} layers, {c.bytes} bytes"
 
 
 @app.command()
