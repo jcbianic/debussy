@@ -385,7 +385,7 @@ test("a decision that opens the stage the card is already in says where the way 
   assert.equal(cardConsequences([OK], FR_TONGUE, "", unknown.validation)[0]!.text, "Note facultative.", "nothing invented");
 });
 
-const SOURCE = { repository: "app", repository_name: "acme/app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, copied: false, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0, fetched_at: "", pull: 0, pull_state: "", pull_url: "", stale: false, runner_name: "" };
+const SOURCE = { repository: "app", repository_name: "acme/app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, copied: false, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0, fetched_at: "", pull: 0, pull_state: "", pull_url: "", chosen: false, pulls: [], stale: false, runner_name: "" };
 
 test("the diff's warning counts the repositories without a base or a clone, never one without a head", () => {
   assert.equal(cardDiffWarned([]), 0);

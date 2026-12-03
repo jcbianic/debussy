@@ -478,13 +478,23 @@ test("332:C1 Esc closes the field of the file", async () => {
   assert.equal(find("[data-test=card-composer]"), null);
   unmount();
 });
-||||||| parent of 712e877d (Card 319 T2: the pull selector of the Diff tab (ChangeRepo links), the guard on a chosen read)
-
-
-test("a file read on a pull request the Director chose has no « + » in its margin: its comment would be checked against the default read (T3 lifts this)", async () => {
-  const { findAll, unmount } = await mount(ChangeDiff, { file: { ...FILE, pull: 7 } });
-  assert.equal(findAll("[data-test=card-comment-add]").length, 0);
-  assert.ok(rowsOf(findAll).length > 0, "its rows are still drawn");
+test("a file read on a pull request the Director chose has its margin: the comment it emits names that pull (card 319)", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: { ...FILE, pull: 7 } });
+  assert.ok(plus(findAll, 3), "the margin is open on a chosen pull");
+  await click(plus(findAll, 3));
+  await type(find, "Sur la sept");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, side: "new", text: "Sur la sept", pull: 7 }]]);
   unmount();
-  assert.ok(plus((await mount(ChangeDiff, { file: FILE })).findAll, 4), "the default read keeps them");
+});
+
+test("the queued comments drawn under a file are those of its pull: a comment of the pull 7 is not drawn on the default read", async () => {
+  const queued = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "sept", pull: 7 }, { path: "core/tri.py", line: 5, side: "new" as const, text: "défaut", pull: 0 }];
+  const a = await mount(ChangeDiff, { file: FILE, queued });
+  assert.equal(a.findAll("[data-test=card-note-queued]").length, 1);
+  assert.match(a.findAll("[data-test=card-note-queued]")[0]!.textContent!, /défaut/);
+  a.unmount();
+  const b = await mount(ChangeDiff, { file: { ...FILE, pull: 7 }, queued });
+  assert.equal(b.findAll("[data-test=card-note-queued]").length, 1);
+  assert.match(b.findAll("[data-test=card-note-queued]")[0]!.textContent!, /sept/);
+  b.unmount();
 });

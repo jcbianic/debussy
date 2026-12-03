@@ -35,7 +35,7 @@ const covers = (c: { line: number; end_line?: number | null; side: string }) => 
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
-const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path === props.file.path ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue, which `amend` and `discard` name
+const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path === props.file.path && (c.pull ?? 0) === (props.file.pull ?? 0) ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue, which `amend` and `discard` name
 const onFile = computed(() => props.file.comments.filter(cardReviewOnFile));   // sent on the whole file: they never go with the lines, nor into the old ones
 const queuedOnFile = computed(() => mine.value.filter(cardReviewOnFile));
 const director = directorVoice(null);
@@ -140,7 +140,7 @@ function leave() {
 function add(text: string, files: File[]) {
   const r = range.value;
   if (!text || !r) return;
-  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(files.length ? { files } : {}) });
+  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(props.file.pull ? { pull: props.file.pull } : {}), ...(files.length ? { files } : {}) });
   close();
 }
 watch(() => props.file.path, () => { close(); filing.value = false; dragging.value = false; before = null; });
@@ -168,7 +168,7 @@ watch(() => props.file.path, () => { close(); filing.value = false; dragging.val
       <template v-for="(x, i) in rows" :key="i">
         <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked ?? undefined" :data-noted="x.noted ?? undefined" :data-flash="x.flash || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
           <span class="diff__gut">
-            <button v-if="x.spot && !file.pull" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
+            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
           <i class="diff__n" data-side="old" data-test="card-row-old" @pointerdown="x.spot && down(x.spot, $event)">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new" data-test="card-row-new" @pointerdown="x.spot && down(x.spot, $event)">{{ x.r.new ?? "" }}</i><code><BaseTokens v-if="x.r.text" :tokens="tokens[x.i]!" /><template v-else>{{ " " }}</template></code>
         </div>

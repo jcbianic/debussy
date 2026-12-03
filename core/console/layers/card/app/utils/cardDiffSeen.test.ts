@@ -4,7 +4,7 @@ import { cardDiffIsSeen, cardDiffSeenAll, cardDiffSeenCount, cardDiffSeenRead, c
 import type { CardChange } from "./cards.ts";
 
 const file = (more: Partial<CardChange> = {}): CardChange => ({
-  path: "core/a.py", nature: "source", kind: "edit", added: 2, removed: 1, truncated: false, comments: [], repository: "app",
+  path: "core/a.py", nature: "source", kind: "edit", added: 2, removed: 1, truncated: false, comments: [], repository: "app", pull: 0,
   rows: [{ kind: "add", old: null, new: 1, text: "x" }, { kind: "del", old: 1, new: null, text: "y" }] as CardChange["rows"], ...more,
 });
 
@@ -57,4 +57,21 @@ test("332:C7 everything is seen when every file is, with nothing to look at ther
   assert.equal(cardDiffSeenAll([a, file({ path: "core/b.py", added: 9 })], both), false, "seen with an older fingerprint");
   assert.equal(cardDiffSeenAll([a], both), true, "a path seen that is no longer in the diff is ignored");
   assert.equal(cardDiffSeenCount([a], both), 1);
+});
+
+test("a file seen on one pull request is not seen on another, and the other way round (card 319)", () => {
+  const on0 = file(), on7 = file({ pull: 7 });
+  const seen0 = cardDiffSeenWith({}, on0, true);
+  assert.equal(cardDiffIsSeen(seen0, on0), true);
+  assert.equal(cardDiffIsSeen(seen0, on7), false, "same path, same lines: not seen on the pull 7");
+  const seen7 = cardDiffSeenWith({}, on7, true);
+  assert.equal(cardDiffIsSeen(seen7, on7), true);
+  assert.equal(cardDiffIsSeen(seen7, on0), false);
+  assert.equal(cardDiffIsSeen(cardDiffSeenWith(seen7, on7, false), on7), false, "unmarking it touches the pull 7's mark only");
+  assert.equal(cardDiffIsSeen(cardDiffSeenWith(seen0, on7, true), on0), true, "marking on the pull 7 leaves the default read's mark");
+});
+
+test("the key of a file read by default stays its path: the marks kept before card 319 are still seen", () => {
+  assert.deepEqual(Object.keys(cardDiffSeenWith({}, file(), true)), ["core/a.py"]);
+  assert.deepEqual(Object.keys(cardDiffSeenWith({}, file({ pull: 7 }), true)), ["7|core/a.py"]);
 });

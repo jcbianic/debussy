@@ -85,7 +85,7 @@ const touched = (s: CardDiffSource, own: readonly CardChange[]) =>
 
 export function cardDiffContents(files: readonly CardChange[], sources: readonly CardDiffSource[], view: CardDiffView): CardDiffContents {
   const q = view.filter.trim().toLowerCase();
-  const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path), seen: view.seen(c) });
+  const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path && (x.pull ?? 0) === (c.pull ?? 0)), seen: view.seen(c) });
   const shown = (c: CardChange) => !q || c.path.toLowerCase().includes(q);
   const sections = sources.map((source) => {
     const own = files.filter((c) => c.repository === source.repository);
