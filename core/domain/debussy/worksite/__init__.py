@@ -11,6 +11,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.pull(url, fresh)                       # the state of a pull request, kept a minute by the module Git, anew if `fresh`
     sites.clear("12")                            # the owner's folder gone, but the work folders whose work is not pushed: those kept, by path
     sites.serve("12", "app", run, cwd)           # a server launched on a work folder (`Server`), its port the OS's; `server` reads it, `stop` ends it
+    sites.keys()                                 # the keys that have a folder or a bench here: what a counter of owners stays above
     sites.servers()                              # the servers that live, with their key; `sweep(now)` judges every record and says what moved
 
     sites = Worksites(root, where=…, runners=runners)   # a key at an atelier: `open` and `clear` write the orders `site.open` and `site.clear`

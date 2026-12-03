@@ -75,7 +75,9 @@ fusionné, le cycle reste réussi et porte `pin`, la raison, que la console mont
 
 **D6 bis. La sauvegarde est faite, la restauration pas encore.** `<runtime>/backups/debussy-<version qui tournait>.sqlite`, une copie
 cohérente (l'API de sauvegarde de SQLite sur la connexion ouverte), reprise à chaque mise à jour depuis cette version. Rien ne la
-restaure encore, ni ne purge les anciennes.
+restaure encore, ni ne purge les anciennes. Une restauration ne redonne jamais un numéro de carte (carte 322) : au câblage, le
+compteur des cartes est remonté au-dessus du plus grand `cards/<n>` ou `.cards/<n>` présent sur la machine ; une carte qui n'a
+laissé que des artefacts n'est pas couverte.
 
 ## Amendement du 2026-11-21 — seul le Debussy de l'instance migre son ledger (carte 72)
 

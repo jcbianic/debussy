@@ -440,6 +440,7 @@ class Cards:
         self._artifacts = Artifacts(ledger, media=media)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
         self._lock = ledger.lock
+        self._raised()  # the counter above every card folder here, whatever the ledger remembers (card 322)
         self._pass = Pass(
             self._store,
             self._lock,
@@ -485,6 +486,18 @@ class Cards:
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
+
+    def _raised(self) -> None:
+        """Wired, the counter of cards is put above the biggest card folder or bench this machine holds: a ledger restored from an older
+        backup remembers fewer cards than there are folders, and would give a number again. Read from the disk with the lock released,
+        written under it only when the counter is under (ADR 0064, D6 bis)."""
+        held = [int(k) for k in self._worksite.keys() if k.isdecimal()]  # noqa: SIM118 (Worksites.keys is not a dict's)
+        if not held:
+            return
+        with self._lock:
+            if self._store.counter() < max(held):
+                with self._store.transaction():
+                    self._store.floor(max(held))
 
     def create[R](self, birth: Born[R], caller: Caller = DIRECTOR) -> R:
         """A card born, each way of being born a type of its own (`births.py`: `NewCard`, `Arm`, `Learn`, `NewRequest`,
