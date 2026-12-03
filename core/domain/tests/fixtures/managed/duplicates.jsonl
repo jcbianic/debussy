@@ -1,0 +1,9 @@
+{"type":"debussy.session","id":"sesn_05"}
+{"type":"agent.message","id":"e1","content":[{"type":"text","text":"Une seule fois."}]}
+{"type":"agent.tool_use","id":"e2","name":"bash","input":{"command":"ls"}}
+{"type":"agent.message","id":"e1","content":[{"type":"text","text":"Une seule fois."}]}
+{"type":"agent.tool_use","id":"e2","name":"bash","input":{"command":"ls"}}
+{"type":"span.model_request_end","id":"e3","model_usage":{"input_tokens":10,"output_tokens":5}}
+{"type":"span.model_request_end","id":"e3","model_usage":{"input_tokens":10,"output_tokens":5}}
+{"type":"session.something_new","id":"e4","x":1}
+not json

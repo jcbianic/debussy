@@ -1,0 +1,5 @@
+{"type":"debussy.session","id":"sesn_04"}
+{"type":"agent.message","id":"e1","content":[{"type":"text","text":"Je commence."}]}
+{"type":"user.interrupt","id":"e2"}
+{"type":"session.status_idle","id":"e3","stop_reason":{"type":"end_turn"}}
+{"type":"debussy.end","why":"interrupted"}

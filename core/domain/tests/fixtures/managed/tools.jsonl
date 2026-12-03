@@ -1,0 +1,13 @@
+{"type":"debussy.session","id":"sesn_02"}
+{"type":"agent.message","id":"e1","content":[{"type":"text","text":"Je regarde."}]}
+{"type":"agent.tool_use","id":"e2","name":"bash","input":{"command":"ls"}}
+{"type":"agent.tool_result","id":"e3","tool_use_id":"e2","content":[{"type":"text","text":"a.py"}]}
+{"type":"agent.tool_use","id":"e4","name":"write","input":{"path":"/w/x.md","content":"salut"}}
+{"type":"agent.tool_result","id":"e5","tool_use_id":"e4","content":"boom","is_error":true}
+{"type":"agent.custom_tool_use","id":"e6","name":"debussy","input":{"argv":["card","show","--id","3"]}}
+{"type":"user.custom_tool_result","id":"e7","custom_tool_use_id":"e6","content":[{"type":"text","text":"carte 3"}]}
+{"type":"agent.message","id":"e8","content":[{"type":"text","text":"Fini."}]}
+{"type":"session.usage","id":"e9","list_cost":"5"}
+{"type":"session.usage","id":"e10","list_cost":"40"}
+{"type":"session.status_idle","id":"e11","stop_reason":{"type":"end_turn"}}
+{"type":"debussy.end","why":"done"}

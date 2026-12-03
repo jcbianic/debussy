@@ -1,0 +1,5 @@
+{"type":"debussy.session","id":"sesn_03"}
+{"type":"agent.message","id":"e1","content":[{"type":"text","text":"Je commence."}]}
+{"type":"session.usage","id":"e2","list_cost":"1000"}
+{"type":"session.status_idle","id":"e3","stop_reason":{"type":"budget_reached"}}
+{"type":"debussy.end","why":"budget","message":"budget de session atteint : 10.00 $ sur 10.00 $ ; la session distante reste en pause"}

@@ -946,6 +946,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "claude",
         "vibe",
         "vibe_stream",
+        "managed_stream",  # the platform's events on recorded streams (card 334, T4)
         "harnesses",
         "remote",  # `Remote`, the adapter that writes orders, tested alone with the runner played by hand (card 300, 300-1.3)
         "barriers",
