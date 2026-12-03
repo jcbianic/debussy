@@ -27,7 +27,7 @@ from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
-from debussy.git import Issue, Pull, Tree
+from debussy.git import Gh, Issue, Pull, Tree
 from debussy.git import committed as git_committed
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
@@ -487,7 +487,8 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
-    def __init__(self, cap=4, folder=None, ledger_at=None, remote=False, product="acme/produit"):
+    def __init__(self, cap=4, folder=None, ledger_at=None, remote=False, product="acme/produit", draft=None):
+        self.draft = draft  # where the instance's definition is written (card 331): None, in place
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
@@ -603,6 +604,7 @@ class World:
             entered=lambda board, state, since: self.cards.entered(board, state, since),
             clock=clock,
             ids=self.registry,
+            draft=self.draft,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
         self.cards = Cards(
@@ -813,6 +815,7 @@ class World:
             quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
             upstream=upstream,
+            draft=self.draft,
             clock=lambda: self.clock(),
         )
 
@@ -997,8 +1000,9 @@ class InstanceRepo:
     folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`), `seed` another clone that plays what lands on the remote (`land`). `world` runs
     on the root's `boards/`, and its board `x` is adopted."""
 
-    def __init__(self, tmp_path: Path, pin: str = "0.0.1"):
+    def __init__(self, tmp_path: Path, pin: str = "0.0.1", drafted: bool = False):
         self.remote, self.root, self.seed, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "seed", tmp_path / "state"
+        self.draft = self.state / "draft"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.seed)], check=True, capture_output=True)
         self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
@@ -1009,6 +1013,27 @@ class InstanceRepo:
         git(self.root, "add", "--all", "boards")  # the posts the pass wrote (the engine writes them, T3): the instance had committed them
         git(self.root, "commit", "-qm", "posts", "--allow-empty")
         git(self.root, "push", "-q", "origin", "HEAD:main")
+        if drafted:  # the remote refuses a direct push to `main` (the ruleset of card 331's last sub-card); the draft is armed on the root
+            self.world.close()
+            hook = self.remote / "hooks" / "pre-receive"
+            hook.parent.mkdir(exist_ok=True)
+            hook.write_text(
+                '#!/bin/sh\nwhile read old new ref; do\n  [ "$ref" = refs/heads/main ] && [ -z "$FAKE_GH_MERGE" ]'
+                ' && { echo "direct push refused" >&2; exit 1; }\ndone\nexit 0\n'
+            )
+            hook.chmod(0o755)
+            self.gh = tmp_path / "gh"
+            fake = Path(__file__).parent / "domain" / "tests" / "fixtures" / "fake-gh.py"
+            self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
+            self.gh.chmod(0o755)
+            self.drafting = instance.Worktree(self.root, self.state, Gh(str(self.gh)))
+            self.world = World(folder=self.root / "boards", ledger_at=None, draft=self.drafting)
+            self.world.registry.adopt(["x"], "board")
+            self.world.boards.sync()
+
+    def drafted(self) -> list[str]:
+        """The subjects of the commits the draft holds beyond `origin/main`, oldest first."""
+        return git(self.draft, "log", "--reverse", "--format=%s", "origin/main..HEAD").splitlines()
 
     def land(self, files: dict[str, str], message: str) -> None:
         """A commit of `files` on the remote's `main`, from somewhere else."""
@@ -1030,6 +1055,13 @@ class InstanceRepo:
 
     def origin(self) -> str:
         return git(self.remote, "rev-parse", "main").strip()
+
+
+@pytest.fixture
+def drafted_repo(tmp_path):
+    made = InstanceRepo(tmp_path, drafted=True)
+    yield made
+    made.world.close()
 
 
 @pytest.fixture

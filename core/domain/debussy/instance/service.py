@@ -37,6 +37,11 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     align(caller, follow)
                         the root brought up to its remote (a fast-forward alone, after a check), then the definition taken up: reloaded,
                         or, when the pin moved, `follow(version)` the caller's (align.py)
+    draft()             what waits in the draft, the subjects of the gestures not published yet (empty: none; `armed=False`: the instance
+                        keeps no draft, its definition is written in place)
+    publish(caller, follow)
+                        the draft published, as a pull request merged in a squash, then the root aligned (`align`): the Director's alone;
+                        REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `CONFLICT` (the draft stays, untouched), `DRAFT_BUSY`
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
@@ -51,7 +56,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import computed_field
+from pydantic import Field, computed_field
 
 from debussy.agent import AgentPost, Attachment
 from debussy.instance import align as aligning
@@ -63,6 +68,7 @@ from debussy.instance.align import Aligned
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
+from debussy.instance.draft import Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
@@ -75,6 +81,26 @@ from debussy.kernel.views import View
 from debussy.library import Upstream
 from debussy.runtime import Restart, Runtime
 from debussy.session import Told
+
+
+class Waiting(View):
+    """What waits in the draft: the subjects of the gestures not published yet, oldest first."""
+
+    armed: bool  # the instance keeps a draft (a repository of its own); False: its definition is written in place
+    subjects: list[str] = Field(default_factory=list)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def count(self) -> int:
+        return len(self.subjects)
+
+
+class Published(View):
+    """What a publication did: the pull request merged, and the alignment that followed."""
+
+    url: str
+    title: str
+    aligned: Aligned
 
 
 class About(View):
@@ -115,10 +141,11 @@ class Keeper:
         vibe_dir: Path | None = None,
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
         upstream: Upstream | None = None,
+        draft: Worktree | None = None,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
-        self._folder, self._claude_dir, self._vibe_dir = folder, claude_dir, vibe_dir
+        self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
         here = definition.folder if definition else None
         self._palettes = self._styles = None
         if upstream is not None:  # the kinds copied as data, each declared on the upstream (ADR 0093, D3, D12)
@@ -329,6 +356,19 @@ class Keeper:
         does it here; nothing is reloaded then, the restart does it."""
         i = self._need()
         return aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
+
+    def draft(self) -> Waiting:
+        return Waiting(armed=self._draft is not None, subjects=self._draft.waiting() if self._draft is not None else [])
+
+    def publish(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Published:
+        """What waits in the draft published, then the root aligned: the Director's alone (a session writes the draft, it does not publish what
+        it wrote). The alignment's refusals come after a merge that stays: the pull request is merged, the root is not aligned."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
+        if self._draft is None:
+            raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
+        done = self._draft.publish()
+        return Published(url=done.url, title=done.title, aligned=self.align(caller, follow))
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

@@ -45,8 +45,12 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
 
+    drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), publish(root, folder, branch, title, body, gh)
+                                              the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; `Gh(gh).open_pull` and `.merge_pull` are what
+                                              `publish` asks of GitHub
+
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
-`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), pin.py (the instance's pin, committed and pushed), align.py (the instance's root: what it stands on, and its fast-forward). Nothing else of the core runs `git` or `gh`, nor names a git command to
+`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), pin.py (the instance's pin, committed and pushed), draft.py (the instance's draft: a worktree where the definition's writes wait, and their publication), align.py (the instance's root: what it stands on, and its fast-forward). Nothing else of the core runs `git` or `gh`, nor names a git command to
 anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions.
 
 `reads.py`: what a read-only agent may run (card 42, ADR 0079), as the patterns Claude Code takes for a tool: the commands that
@@ -55,6 +59,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
 
 from debussy.git.align import Standing, forward, standing
 from debussy.git.branch import BranchChanges, Ref, branch_changes
+from debussy.git.draft import Published, armed, busy, drafted, pending, publish, record
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
@@ -75,17 +80,21 @@ __all__ = [
     "Issue",
     "IssueProject",
     "Pull",
+    "Published",
     "Ref",
     "Standing",
     "Topology",
     "Tree",
     "WorktreeState",
+    "armed",
     "blob",
+    "busy",
     "branch_changes",
     "changes",
     "clone",
     "clone_tree",
     "committed",
+    "drafted",
     "drift",
     "export",
     "fetch",
@@ -94,8 +103,11 @@ __all__ = [
     "is_pull",
     "is_repository",
     "locate",
+    "pending",
+    "publish",
     "publish_pin",
     "pulled",
+    "record",
     "refresh",
     "revision",
     "root",

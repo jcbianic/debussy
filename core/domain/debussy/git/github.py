@@ -21,10 +21,11 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
-from debussy.kernel.errors import not_found, refused
+from debussy.kernel.errors import DomainError, not_found, refused
 
 GH = "gh"  # the command line of GitHub, unless the environment names another (DEBUSSY_GH)
 LIMIT = 100
@@ -104,6 +105,37 @@ class Gh:
                 out[x["number"]] = oid
         return out
 
+    def open_pull(self, folder: Path, head: str, base: str, title: str, body: str) -> str:
+        """The address of the open pull request of `head`, taken up (its title is not touched) or, when there is none, opened on `base`.
+        Asked from `folder`, a clone of the repository: `gh` reads the repository from there. Never kept: it is a write."""
+        what = f"gh pr list --head {head}"
+        said = self._run(["pr", "list", "--head", head, "--state", "open", "--json", "number,url"], what, folder)
+        try:
+            found = json.loads(said or "[]")
+        except ValueError:
+            raise refused("GITHUB", f"{what} : une réponse illisible") from None
+        for x in found if isinstance(found, list) else ():
+            if isinstance(x, dict) and isinstance(x.get("url"), str) and x["url"]:
+                return x["url"]
+        args = ["pr", "create", "--head", head, "--base", base, "--title", title, "--body", body]
+        lines = self._run(args, f"gh pr create --head {head}", folder).strip().splitlines()
+        if not lines:
+            raise refused("GITHUB", f"gh pr create --head {head} : aucune adresse en réponse")
+        return lines[-1].strip()
+
+    def merge_pull(self, folder: Path, url: str) -> None:
+        """The pull request at `url` merged as a squash. REFUSED `CONFLICT` when GitHub says it cannot be merged cleanly (the branch stays
+        as it is, to be resolved by an agent); any other refusal is `GITHUB`'s, with what `gh` said."""
+        try:
+            self._run(["pr", "merge", url, "--squash"], f"gh pr merge {url}", folder)
+        except DomainError as e:
+            if e.code == "GITHUB" and ("not mergeable" in e.why or "conflict" in e.why.lower()):
+                raise refused(
+                    "CONFLICT",
+                    "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent",
+                ) from None
+            raise
+
     def _read(self, key: tuple[str, ...], fresh: bool, ask: Callable[[], Any]) -> Any:
         """What was kept for `key` if younger than the ttl and not `fresh`; else `ask()`, run unlocked, kept, the expired purged."""
         if not fresh:
@@ -118,11 +150,11 @@ class Gh:
             self._kept[key] = (now, value)
         return value
 
-    def _run(self, args: list[str], what: str) -> str:
+    def _run(self, args: list[str], what: str, folder: Path | None = None) -> str:
         env = {**os.environ, "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1"}  # never waits on a question, never colours its words
         try:
             r = subprocess.run(
-                [self._gh, *args], capture_output=True, text=True, timeout=self._timeout, stdin=subprocess.DEVNULL, env=env, check=False
+                [self._gh, *args], capture_output=True, text=True, timeout=self._timeout, stdin=subprocess.DEVNULL, env=env, cwd=folder, check=False
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise not_found("GITHUB", f"{what} : {e}") from None

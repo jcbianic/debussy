@@ -167,6 +167,7 @@ from debussy.board.views import (
     WorkflowText,
 )
 from debussy.card import Cards, IssueGroupView
+from debussy.kernel.draft import Draft
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
@@ -195,6 +196,7 @@ def wire(
     served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
     entered: Callable[[str, str, str], int] = lambda board, state, since: 0,
     upstream: Upstream | None = None,
+    draft: Draft | None = None,
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
@@ -233,6 +235,7 @@ def wire(
         served=served,
         entered=entered,
         upstream=upstream,
+        draft=draft,
     )
 
 

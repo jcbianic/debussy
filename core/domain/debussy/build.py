@@ -307,6 +307,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         commit=lambda agent, path, message, caller: keeper.commit(agent, path, message, caller),
         committed=lambda path: git.committed(s.instance.folder, path) if s.instance else None,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
+    draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own (card 331); else None: written in place
     boards = board.wire(
         ledger,
         s,
@@ -318,6 +319,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         served=lambda id: cards.served(id),
         entered=lambda board, state, since: cards.entered(board, state, since),
         upstream=upstream,
+        draft=draft,
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
@@ -333,6 +335,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         quota_queued=lambda: cards.quota_queued(),
         extensions=lambda: extensions.report,
         upstream=upstream,
+        draft=draft,
     )  # the line is wired below
     cards = card.wire(
         ledger,

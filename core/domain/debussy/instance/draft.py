@@ -1,0 +1,70 @@
+"""draft: the instance's draft, a worktree of its repository (`<runtime>/draft`, branch `debussy/draft`) where what Debussy writes of the
+definition waits, one commit a gesture, until it is published (ADR 0063 D3 amended, card 331). It is the second adapter of the kernel's
+`Draft` (the first, `InPlace`, writes where the definition is read).
+
+    Worktree(root, runtime, gh)   the draft of the repository whose folder is `root`, kept in `runtime`
+    .root                         its folder, the worktree made or put back on `origin/<default>` when nothing waits in it
+    .record(paths, said, caller)  the gesture a commit; REFUSED `DRAFT_BUSY` while an agent resolves the draft
+    .waiting()                    the subjects of what waits, oldest first
+    .publish()                    what waits pushed, opened as a pull request and merged (a squash): `Published`; REFUSED `NOTHING_TO_PUBLISH`,
+                                  `CONFLICT` (the draft stays), `DRAFT_BUSY`, `GITHUB`. The root is aligned by the caller, which has the pin's `follow`
+
+One lock, a file of the runtime, holds a gesture and a publication: the CLI, the gateway and the `debussy start` write the same draft."""
+
+from __future__ import annotations
+
+import fcntl
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+
+from debussy import git
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import refused
+
+BRANCH = "debussy/draft"  # Debussy's alone: one constant
+FOLDER = "draft"  # in the runtime's folder
+LOCK = "draft.lock"
+
+
+def title(subjects: Sequence[str]) -> str:
+    """A pull request's title from what waits: the subject of one gesture, else the first and how many more."""
+    return subjects[0] if len(subjects) == 1 else f"{subjects[0]} (+{len(subjects) - 1})"
+
+
+class Worktree:
+    def __init__(self, root: Path, runtime: Path, gh: git.Gh):
+        self._repo, self._runtime, self._gh = root, runtime, gh
+        self._folder = runtime / FOLDER
+
+    @contextmanager
+    def _one_at_a_time(self) -> Iterator[None]:
+        self._runtime.mkdir(parents=True, exist_ok=True)
+        with (self._runtime / LOCK).open("a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
+    @property
+    def root(self) -> Path:
+        with self._one_at_a_time():
+            git.drafted(self._repo, self._folder, BRANCH)
+        return self._folder
+
+    def record(self, paths: Sequence[str], said: str, caller: Caller) -> None:
+        with self._one_at_a_time():
+            if git.busy(self._folder):
+                raise refused("DRAFT_BUSY", "le brouillon est en cours de résolution : le geste attend qu'elle soit finie")
+            git.record(self._folder, list(paths), said)
+
+    def waiting(self) -> list[str]:
+        return git.pending(self._folder, BRANCH)
+
+    def publish(self) -> git.Published:
+        with self._one_at_a_time():
+            if git.busy(self._folder):
+                raise refused("DRAFT_BUSY", "le brouillon est en cours de résolution : il se publie quand elle est finie")
+            subjects = self.waiting()
+            if not subjects:
+                raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
+            body = "\n".join(f"- {s}" for s in subjects)
+            return git.publish(self._repo, self._folder, BRANCH, title(subjects), body, self._gh)
