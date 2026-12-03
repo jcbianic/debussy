@@ -25,7 +25,7 @@ export type DirectorSpeaker = Schemas["Persona"];
 export const providerVoice = (model?: string | null): Voice => { const p = providerOf(model); return { name: p.name, face: p.logo }; };
 
 /** Nobody known, on a session: its harness speaks. Claude Code is Claude (its logo); Mistral Vibe has no image (its initial, no network resource). */
-export const harnessVoice = (harness?: string | null): Voice => (harness === "vibe" ? { name: "Mistral Vibe", face: null } : providerVoice());
+const harnessVoice = (harness?: string | null): Voice => (harness === "vibe" ? { name: "Mistral Vibe", face: null } : providerVoice());
 
 export const agentVoice = (p: Persona | null | undefined, harness?: string | null): Voice => p
   ? { name: p.name, face: p.has_face ? agentFaceUrl(p.id) : null }

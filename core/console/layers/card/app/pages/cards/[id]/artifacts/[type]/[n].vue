@@ -9,7 +9,7 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { full, zoning, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, lines, feedback } = page;
+const { full, zoning, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, authorArchived, authorPrefill, lines, feedback } = page;
 const { t } = useI18n();
 const now = useNow();
 const served = useCardServer(() => id.value, () => type.value, () => shelf.value?.form === "server");   // a server's page: its state, read while it starts or runs
@@ -44,10 +44,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       :server="served.server.value" :server-url="serverUrl" :server-busy="served.busy.value" :server-failure="served.failure.value" :server-full="served.full.value" :now="now"
       @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @send-feedback="feedback.send" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype" @start-server="served.start" @stop-server="served.stop" @stop-other-server="served.stopOther" @copy-server="copyServerLog"
     />
-    <CardArtifactTalk
-      v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
-      :name="deposit.actor_name" :chat="talk.chat.value" :now="now" :archived="talk.session.value?.archived" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value" @tell="talk.tell"
-    />
+    <CardArtifactTalk v-if="deposit?.actor_kind === 'session'" v-model:open="talking" :name="deposit.actor_name" :session="deposit.actor" :prefill="authorPrefill" @archived="authorArchived = $event" />
     <span v-if="feedback.count.value" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>
       <BaseFold name="card-artifact-back" :title="t('card.artifactPage.back')" icon="i-lucide-arrow-left">
@@ -60,7 +57,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
         <CardOutline :entries="outline" />
       </BaseFold>
       <BaseFold v-if="deposit" name="card-artifact-author" :title="t('card.artifactPage.author')" icon="i-lucide-user-round">
-        <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />
+        <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="authorArchived" @discuss="talking = true" />
       </BaseFold>
     </template>
   </AppPage>

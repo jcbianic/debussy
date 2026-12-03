@@ -1,25 +1,19 @@
 <script setup lang="ts">
-// The conversation with the author of a version, in a panel opened from the rail of its page: what was said and done in its session,
-// drawn by the Session layer's components, and below it the message the Director sends (begun with the artifact it is about: nothing
-// goes before they send it). Presenter: the page reads the conversation (useCardArtifactTalk).
+// The conversation with the author of a version, in a panel opened from the rail of its page: the Session layer's region reads its session and writes to it, and the
+// field begins with `prefill`, the artifact it is about (nothing goes before the Director sends it; what they wrote is kept, even if the panel is closed).
 const { t } = useI18n();
-defineProps<{ name: string; chat: Chat | null; now: number; archived?: boolean; busy: boolean; failure: string }>();
+defineProps<{ name: string; session: string; prefill: string }>();
 const open = defineModel<boolean>("open", { required: true });
-const message = defineModel<string>("message", { required: true });
-const files = defineModel<File[]>("files", { required: true });
-defineEmits<{ tell: [] }>();
+defineEmits<{ archived: [archived: boolean] }>();
 </script>
 
 <template>
   <USlideover v-model:open="open" :title="t('card.author.discuss')" :description="name" :ui="{ content: 'card-author-talk', body: 'card-author-talk__body' }">
     <template #body>
-      <BaseNotice v-if="archived" icon="i-lucide-moon" data-test="artifact-talk-archived">{{ t("card.author.archived") }}</BaseNotice>
-      <SessionChat v-if="chat" :chat="chat" :session="name" :now="now">
-        <template #footer>
-          <BaseComposer v-model="message" v-model:files="files" surface="card-author" :busy="busy" :failure="failure" :label="t('card.author.tell')" data-test="artifact-talk-tell" @submit="$emit('tell')" />
-        </template>
-      </SessionChat>
-      <BaseEmpty v-else data-test="artifact-talk-reading">{{ t("card.talk.reading") }}</BaseEmpty>
+      <SessionConversationRegion v-if="open" :session="session" :composer="{ surface: 'card-author', dataTest: 'artifact-talk-tell', label: t('card.author.tell'), files: true, prefill }" @archived="$emit('archived', $event)">
+        <template #head="{ session: read }"><BaseNotice v-if="read?.archived" icon="i-lucide-moon" data-test="artifact-talk-archived">{{ t("card.author.archived") }}</BaseNotice></template>
+        <template #empty><BaseEmpty data-test="artifact-talk-reading">{{ t("card.talk.reading") }}</BaseEmpty></template>
+      </SessionConversationRegion>
     </template>
   </USlideover>
 </template>

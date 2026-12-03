@@ -1,5 +1,5 @@
 // The gateway's relay for the Board brick: a function per route, no rule. The shapes are in utils/boards.ts. A board's cards go
-// through the card's routes (/cards), its steward's conversation through the session's (/sessions): the layer imports nothing from
+// through the card's routes (/cards), its steward's conversation is the Session layer's: the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
@@ -40,16 +40,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/steward`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the steward closed by its outcome, `done` or `dropped` (ADR 0092), by its assignment's key: its sessions are archived, its name is free. */
   closeSteward: (key: string, outcome: "done" | "dropped") => gateway<Schemas["AssignmentView"]>(`/api/assignments/${encodeURIComponent(key)}/close`, { method: "POST", body: { outcome } }),
-  /** A conversation with the steward retitled, by its session's id (the Session brick's route): nothing is woken, nothing is sent. */
-  annotateSteward: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** A card type asked of the board: its steward is told to write it in the board's file. */
   askType: async (id: string, body: Omit<Schemas["NewType"], "files">, files: File[] = []) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body: { ...body, ...(files.length ? { files: await Promise.all(files.map(toUpload)) } : {}) } }),
-  /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */
-  steward: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
-  /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
-  /** A steward's session with the last step of its latest run (`steps=1`): the panel's « Maintenant », read when its runs change. */
-  stewardRun: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 1 } }),
-  stewardTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
   recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),
   /** The agents the board could recruit (declared by the instance, not of its team): read when the Director opens the list. */
@@ -94,8 +86,6 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   stewards: (id: string) => gateway<BoardStewards>(`${at(id)}/stewards`),
   /** A steward relieved now, by the Director, a reason required (the brick refuses it while it works or its post is off): a new session of its post, told what its former kept. `name`: which task steward. */
   relieveSteward: (id: string, post: string, reason: string, name = "") => gateway<Schemas["Told"]>(`${at(id)}/stewards/${encodeURIComponent(post)}/relieve`, { method: "POST", body: { reason, name } }),
-  /** A message said to a session, by its id (the Session brick's route): a steward's session, whose panel is open. */
-  say: (session: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
   /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
   switchSteward: (id: string, post: string, on: boolean) => gateway<BoardStewards>(`${at(id)}/stewards/${encodeURIComponent(post)}`, { method: "PUT", body: { on } }),
   /** A routine's card opened now, whatever holds it back. */

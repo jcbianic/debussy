@@ -95,9 +95,6 @@ export function useBoardConfig(id: Ref<string>) {
   };
 
   const editing = useAct();
-  const telling = useAct();
-  const message = ref("");
-  const files = ref<File[]>([]);
   const cloning = useAct();
   const paths = ref<Record<string, string>>({});   // what is typed to designate, by repository
   const designate = (repository: string) => cloning.run(async () => {
@@ -106,11 +103,10 @@ export function useBoardConfig(id: Ref<string>) {
     await refresh();
   });
   const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
-  const tell = (talk?: BoardTalk) => telling.run(async () => {
-    await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
-    message.value = ""; files.value = [];
+  const tell = async (text: string, files: File[], talk?: BoardTalk) => {
+    await api.tell(id.value, text, talk, await Promise.all(files.map(toUpload)));
     await refresh();
-  });
+  };
   const grouping = useAct();
   const groupForm = ref(emptyBoardGroup());
   /** The form's group set (a new one, or the one its id names changed); the form empties. */
@@ -120,5 +116,5 @@ export function useBoardConfig(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   // The draft is taken from the file here too, for the server's watchers never run again: it renders as the client's first render does.
   const ready = Promise.all([detail.ready, filed, placed]).then(() => { if (draft.value === "" && source.value !== null) draft.value = source.value; });
-  return { stale, resume, mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, lit, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
+  return { stale, resume, mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, lit, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, editing, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
 }

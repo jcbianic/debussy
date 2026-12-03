@@ -20,7 +20,7 @@ import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; join?: { chat: Chat | null; session: { status: Parameters<typeof isOngoing>[0]; archived: boolean } | null; busy: boolean; failure: string }; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -39,12 +39,10 @@ const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: ()
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
-// The party whose conversation is joined from the star (its key; null: none), and the draft written to it: the page holds both.
+// The party whose conversation is joined from the star (its key; null: none): the page holds it.
 const joined = defineModel<string | null>("joined", { default: null });
-const joinMessage = defineModel<string>("joinMessage", { default: "" });
-const joinFiles = defineModel<File[]>("joinFiles", { default: () => [] });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ reread: []; want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; closeStale: []; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; joinTell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; diffAct: [a: CardDiffAct]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
+const emit = defineEmits<{ reread: []; want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; closeStale: []; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; diffAct: [a: CardDiffAct]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
 // What the talk tab must keep while another tab is open: the replay's time, the ring unfolded and the pill chosen in it (CardTalk).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const pair = defineModel<string | null>("pair", { default: null });
@@ -108,9 +106,9 @@ watch(() => props.detail.card.id, () => { early.value = false; });
           </template>
         </template>
         <CardTalk
-          v-else-if="tab === CARD_TALK_TAB" v-model:lecture="talkView" v-model:pair="pair" v-model:centre="centreName" v-model:joined="joined" v-model:join-message="joinMessage" v-model:join-files="joinFiles"
-          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :now="now" :relations="relations" :instruments="instruments" :chat="chat" :join="join"
-          :telling="telling" :told="told" :replying="replying" :reply-failure="replyFailure" :answering="answering" :answer-failure="answerFailure" @answer="(a) => emit('answer', a)" @reply="(r) => emit('reply', r)" @want="(p) => emit('want', p)" @session="(k) => emit('session', k)" @tab="(to) => emit('tab', to)" @join-tell="emit('joinTell')" @tell="emit('tell')"
+          v-else-if="tab === CARD_TALK_TAB" v-model:lecture="talkView" v-model:pair="pair" v-model:centre="centreName" v-model:joined="joined"
+          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :now="now" :relations="relations" :instruments="instruments"
+          :telling="telling" :told="told" :replying="replying" :reply-failure="replyFailure" :answering="answering" :answer-failure="answerFailure" @answer="(a) => emit('answer', a)" @reply="(r) => emit('reply', r)" @want="(p) => emit('want', p)" @session="(k) => emit('session', k)" @tab="(to) => emit('tab', to)" @tell="emit('tell')"
         />
         <template v-else-if="tab === CARD_DIFF_TAB">
           <header class="card-panel__head">

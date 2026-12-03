@@ -133,14 +133,6 @@ export function boardQueue(m: BoardStewardState, keeper: string, now: number, la
   return { current, upcoming, handled };
 }
 
-/** The run of a keeper at work or failed as the panel says it: its duration, the last step of its trace (`steps=1`) and, when it failed, why (the engine's word, else the run's result), from the session read. */
-export function boardRunOf(run: Schemas["Detail"] | null | undefined, now: number): { duration: string; step: { kind: string; text: string } | null; error: string } | null {
-  const last = run?.runs.at(-1);
-  if (!last) return null;
-  const s = Math.max(0, Math.floor((now - Date.parse(last.started_at)) / 1000));
-  return { duration: `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`, step: run?.steps.at(-1) ?? null, error: run?.session.failure || last.result };
-}
-
 /** Why relieving is refused to the Director, or "" when it is offered: the post suspended, nobody born, the keeper at work. The brick decides (409 WORKING, OFF), this only says it before the ask. */
 export function boardReliefRefusal(m: BoardStewardState, k: BoardKeeper | undefined, now: number, tongue: Tongue): string {
   const { t } = tongue;

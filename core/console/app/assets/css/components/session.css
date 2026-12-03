@@ -295,7 +295,7 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .talk__body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 16px; overflow: hidden; }
 .talk .runnav__bar { border: 0; background: none; box-shadow: none; }
 .talk__body .chat { flex: 1; height: auto; min-height: 0; }
-.talk__start { display: flex; flex-direction: column; gap: 14px; }
+.talk__start, .conversation__start { display: flex; flex-direction: column; gap: 14px; }
 .talk__context { margin: 0 0 12px; font-size: 12px; color: var(--sk-ink2); }
 .talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 

@@ -1,7 +1,7 @@
 // A version's page of an artifact type: the card (read again and again, as its own page reads it), the type's shelf, the version asked
 // for (`n`), the file of it that is shown (`?f=`, else the first), the text of that file when it is text, and its trail (`crumbs`, which the page gives the header). The page
 // orchestrates through here; `ArtifactPage` draws. It shares the card's drafts and the proposal of its prototype with the card's tab (the same
-// storage, per card), and acts as the tab does: answer a questionnaire, comment into the card's feedback buffer (lines, captures, boxes), send what a prototype proposed, unfold the wider contexts of its questions (`contexts`, and `c` through `useCommands`), the viewer in full screen (`full`, and `f`) and its Zone mode (`zoning`, and `z`), and talk to the author of the version when it is a session (`talk`, in a panel `talking` opens).
+// storage, per card), and acts as the tab does: answer a questionnaire, comment into the card's feedback buffer (lines, captures, boxes), send what a prototype proposed, unfold the wider contexts of its questions (`contexts`, and `c` through `useCommands`), the viewer in full screen (`full`, and `f`) and its Zone mode (`zoning`, and `z`), and talk to the author of the version when it is a session (a panel `talking` opens, begun with `authorPrefill`).
 export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<number>) {
   const route = useRoute();
   const tongue = useTongue();
@@ -58,8 +58,8 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
     return done;
   };
   const talking = ref(false);
-  /** The session that made the version, when one did: a Director's or the engine's deposit has nobody to talk to. */
-  const author = computed(() => (deposit.value?.actor_kind === "session" ? deposit.value.actor : ""));
-  const talk = useCardArtifactTalk(() => author.value, () => talking.value, () => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
-  return { full, zoning, source, outline, lines: sourced.lines, feedback, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  const authorArchived = ref(false);   // the author's session is archived, said by the panel while it is open: a message wakes it
+  /** How the message to the author begins: with the artifact it is about. */
+  const authorPrefill = computed(() => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
+  return { full, zoning, source, outline, lines: sourced.lines, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }

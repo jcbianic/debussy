@@ -33,8 +33,6 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** Every skill (the instance's, pulled, offered by a library), those installed on `agent` marked; one skill to read (its SKILL.md, its files, its update). */
   catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
   skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
-  /** A conversation's session retitled by the Director (its title is his: the agent does not overwrite it). */
-  annotate: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** The one write of an agent, the Director's: a field left out is not touched, an empty one is « the default ». Its harness, model and effort
    *  (409 HARNESS: it cannot launch), its role and description, its instructions under the fingerprint they were read with (409 CHANGED: the
    *  file moved since), the skills it installs and uninstalls (404: a name no library holds), the persona that plays it ("": none; 409 HELD:
@@ -90,8 +88,4 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** A message from the Director to the instance's steward ABOUT the agent, in the thread `talk` names (`agent-<id>…`), a new one, or by default the newest not archived. */
   discuss: (id: string, text: string, talk: AgentTalk = {}, files: { name: string; data: string }[] = []) =>
     gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/discuss`, { method: "POST", body: { text, files, ...talk } }),
-  /** A conversation, by its session's id (the Session brick's route): its runs and its messages, light, read again while its panel is open. */
-  conversation: (session: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(session)}`, { query: { steps: 0 } }),
-  /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
-  conversationTrace: (session: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(session)}/trace`),
 });

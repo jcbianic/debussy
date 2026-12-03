@@ -5,15 +5,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { componentLines, importLines } from "../lint/nuxt-maps.mjs";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const NUXT = resolvePath(ROOT, ".nuxt");
 const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
-
-function generated(file) {
-  try { return readFileSync(resolvePath(NUXT, file), "utf8"); }
-  catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
-}
 
 /** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language; `emitConsoleEvent` tells the layers that listen, if any, and acts on nothing;
  * `useNav` only reads the shell's state (its `narrow`, which the layout sets), as `useSidebarClaim` writes it; `useSidebarClaim` only writes the shell's state, which a test reads in test/nuxt.ts's `states`; `trackCardTextSelection` only reads the browser's
@@ -45,10 +41,10 @@ async function autoImports() {
   if (maps) return maps;
   const values = new Map();
   const composables = new Map();
-  for (const [, names, src] of generated("imports.d.ts").matchAll(/^export \{ (.+) \} from '(.+)';$/gm)) {
+  for (const [names, src] of importLines()) {
     if (/^\.\.\/(app|layers\/\w+\/app)\/composables\//.test(src)) {
       // A composable is not imported here (loading it would ask for these very maps): its names are taken as they stand.
-      for (const name of names.split(", ")) {
+      for (const name of names) {
         composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
         if (PURE_COMPOSABLES.has(name)) values.set(name, composables.get(name));   // a presenter may bind them: they read the locale, nothing else
       }
@@ -57,11 +53,11 @@ async function autoImports() {
     const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href : null;
     if (!from) continue;
     const runtime = await import(from);
-    for (const name of names.split(", ")) if (name in runtime) values.set(name, from);
+    for (const name of names) if (name in runtime) values.set(name, from);
   }
   values.set("useI18n", "vue-i18n");   // @nuxtjs/i18n's auto-import: the package itself (a composable gets it from test/nuxt.ts)
   const components = new Map();
-  for (const [, name, path] of generated("components.d.ts").matchAll(/^export const (\w+): typeof import\("(\.\.\/(?:app|layers)\/[^"]+\.vue)"\)\['default'\]$/gm))
+  for (const [name, path] of componentLines())
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
   const stubs = new Set(Object.keys(await import("./stubs.mjs")));
   // What a composable may use of Nuxt: the stand-ins of test/nuxt.ts.

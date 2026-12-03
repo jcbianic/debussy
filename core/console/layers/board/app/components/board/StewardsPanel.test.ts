@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mount } from "../../../../../test/mount.ts";
+import { mount as mountPanel } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import type { BoardStewardState } from "../../utils/boardStewards.ts";
 import type { BoardRoutine } from "../../utils/boardRoutines.ts";
 import StewardsPanel from "./StewardsPanel.vue";
+
+startEach(import.meta.url);
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
 const holder = (agent: string) => ({ agent, agent_name: agent });
@@ -18,9 +21,19 @@ const task = (more: Partial<BoardStewardState> = {}) => ({
 const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", ...holder("lander") }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], reliefs: [], reliefs_out: 0, ...more });
 const routine = () => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0, empty: false }, on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "" }) as unknown as BoardRoutine;
 const base = {
-  open: true, view: "activity", message: "", files: [], board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
-  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
+  open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
+  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, now: NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
+// The conversation of the keeper's session stays mounted behind the activity (hidden): its session is read on the fake gateway.
+async function mount(...args: Parameters<typeof mountPanel>) {
+  for (const id of ["id-task-flux-1", "id-task-flux-2"]) {
+    gateway.on(`GET /api/sessions/${id}`, { session: { id, name: id, status: "done", owner: "" }, runs: [], messages: [] });
+    gateway.on(`GET /api/sessions/${id}/trace`, { runs: [] });
+  }
+  const m = await mountPanel(...args);
+  await settle();
+  return m;
+}
 const text = (el: Element | null): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el!); return out.filter(Boolean).join(" ").replace(/ ([,.])/g, "$1"); };
 
 test("a task steward's panel gives its context and title, who it is, its status and since when, its cost", async () => {
@@ -100,21 +113,26 @@ test("the switch turns the panel into the conversation, and back; the rule and t
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");   // the same panel: nothing opens over it
 });
 
-test("the message being typed is said on the switch, whichever view is shown, and Conversation is out of reach with nobody to talk to", async () => {
-  const { findAll, set } = await mount(StewardsPanel, { ...base, draft: true });
+test("a message being written says so on the switch whichever view is shown, and Conversation is out of reach with nobody to talk to", async () => {
+  const { find, findAll, set } = await mount(StewardsPanel, base);
+  assert.equal(text(findAll("[data-test=steward-view] button")[1]!), "Conversation");
+  const area = find("[data-test=steward-talk-composer]") as HTMLTextAreaElement;
+  area.value = "Où en es-tu ?";
+  area.dispatchEvent(new Event("input"));
+  await settle();
   assert.match(text(findAll("[data-test=steward-view] button")[1]!), /message en cours/);
   await set({ view: "talk" });
   assert.equal(text(findAll("[data-test=steward-view] button")[1]!), "Conversation");
-  await set({ view: "activity", entry: stage(), target: undefined, session: null, draft: false });
+  await set({ view: "activity", entry: stage(), target: undefined, session: null });
   assert.equal((findAll("[data-test=steward-view] button")[1] as HTMLButtonElement).disabled, true);
 });
 
-test("the conversation says the message to the page, which tells it", async () => {
-  const { find, emitted } = await mount(StewardsPanel, { ...base, view: "talk", message: "Où en es-tu ?" });
-  const area = find("[data-test=steward-talk-composer]") as HTMLTextAreaElement;
-  assert.equal(area.value, "Où en es-tu ?");
-  area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
-  assert.equal(emitted.tell?.length, 1);
+test("the conversation is read behind the activity, and shown on the switch", async () => {
+  const { find, set } = await mount(StewardsPanel, base);
+  assert.equal(gateway.to("GET /api/sessions/id-task-flux-1").length, 1);
+  assert.equal((find("[data-test=steward-talk]") as HTMLElement).style.display, "none");
+  await set({ view: "talk" });
+  assert.notEqual((find("[data-test=steward-talk]") as HTMLElement).style.display, "none");
 });
 
 test("a change of rule is asked of the Board Steward", async () => {
@@ -219,4 +237,17 @@ test("a stage steward's panel has the Relèves section between Maintenant and th
   assert.equal(find("[data-test=steward-reliefs] [data-test=relief]") !== null, true, sections.join());
   const guard = await mount(StewardsPanel, base);
   assert.equal(guard.find("[data-test=steward-reliefs]"), null);
+});
+
+test("« Maintenant » draws the run the Session layer's region reads for the keeper at work, its duration and its last step", async () => {
+  gateway.on("GET /api/sessions/id-run", { session: { id: "id-run", name: "task-flux-1", status: "running", owner: "", failure: "" }, runs: [{ id: 1, started_at: "2026-11-19T09:57:20Z", result: "" }], messages: [], steps: [{ kind: "Read", text: "src/export.py" }] });
+  const { find } = await mount(StewardsPanel, { ...base, live: { session: "id-run", signature: "id-run:running:" } });
+  assert.equal(text(find("[data-test=steward-now-run]")), "run 2 min 40 s");
+  assert.match(text(find("[data-test=steward-now-step]")), /Read src\/export\.py/);
+});
+
+test("a task steward with several keepers keeps its keeper selector when the chosen one has no session yet, and says there is nobody to read", async () => {
+  const { find, findAll } = await mount(StewardsPanel, { ...base, view: "talk", session: null });
+  assert.deepEqual(findAll("[data-test=steward-talk-to] button").map((b) => text(b)), ["task-flux-1", "task-flux-2"]);
+  assert.ok(find("[data-test=steward-talk] .steward-talk__start"));
 });

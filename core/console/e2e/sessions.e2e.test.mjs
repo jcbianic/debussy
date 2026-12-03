@@ -7994,6 +7994,55 @@ test("the trend of a board is read: the band of a tracked figure, a far value at
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+// Card 312: these two leave state behind (a board, a card and its handler's session; an agent and a discussion with the instance's steward). Tests above read the instance as it is
+// (the instance's first subject, the team's table, the registry's ids on every page): they run last, before the services are stopped.
+test("a card's Échange loaded by its address draws the handler's thread, and says what is told it, with no hydration mismatch (card 312)", EACH, async () => {
+  const before = errors.length;
+  const board = await boardNamed("Lecture", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Lecture"\n'));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à lire en direct", board }) });
+  const { id } = await r.json();
+  for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).handler?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its handler has run
+  await page.goto(`${BASE}/cards/${id}?vue=echange`);   // the thread is drawn by the server, then hydrated
+  await hydrated();
+  await page.locator("[data-test=thread] [data-test=chat]").waitFor();
+  await page.fill("[data-test=card-tell]", "Un mot pour le handler.");
+  await page.getByRole("button", { name: "Dire au handler" }).click();
+  await page.locator("[data-test=chat]", { hasText: "Un mot pour le handler." }).waitFor();   // told, the thread is read again at once
+  assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "no hydration mismatch on the Échange");
+});
+
+test("the conversation of a board's steward, of an agent and a session page open with no hydration mismatch, and a draft survives its panel (card 312)", EACH, async () => {
+  const before = errors.length;
+  const hydra = agentNamed("Hydra");
+  const board = await boardNamed("Veille", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Veille"\nsteward = "${hydra}"\n`));
+  // The steward's panel, from its pill: a draft written in it is still there when the panel opens again.
+  await page.goto(`${BASE}/boards/${board}`);
+  await hydrated();
+  const pill = page.locator(".page-head [data-test=board-steward-pill]");
+  await pill.click();
+  const field = page.locator("[data-test=board-talk]");
+  await field.fill("un début de message");
+  await page.keyboard.press("Escape");
+  await field.waitFor({ state: "detached" });
+  await pill.click();
+  assert.equal(await page.locator("[data-test=board-talk]").inputValue(), "un début de message", "the steward's draft outlives its panel");
+  await page.keyboard.press("Escape");
+  // An agent's discussion, opened from its page, and the session it began, read on its own page.
+  const told = await gateway(`/agents/${hydra}/discuss`, { method: "POST", headers: json, body: JSON.stringify({ text: "Que fais-tu ?" }) });
+  assert.equal(told.status, 201);
+  await page.goto(`${BASE}/agents/${hydra}`);
+  await hydrated();
+  await page.locator("[data-test=agent-discussions] [data-test=discussion-open]").first().click();
+  await page.locator("[role=dialog] [data-test=chat]").waitFor();
+  await page.keyboard.press("Escape");
+  const sessions = (await (await gateway("/sessions?size=100")).json()).sessions ?? [];
+  assert.ok(sessions.length > 0, "a session exists");
+  await page.goto(`${BASE}/observability/sessions/${sessions[0].id}`);
+  await hydrated();
+  await page.locator("[data-test=message]").waitFor();
+  assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "no hydration mismatch on the steward's, the agent's and the session's conversation");
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

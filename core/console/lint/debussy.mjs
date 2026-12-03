@@ -3,9 +3,11 @@
 //     ADR 0104 D3), which acts through its layer's composables (`use<Brick><Name>`): it reaches the gateway by none else, and binds no key;
 //   - the shell (app/) names no brick, except the layout, the front's composition root;
 //   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
-//   - a layer calls neither the composable (`use<Other>`) nor the component (`<Other…>`) of another layer: Nuxt auto-imports them
-//     into every layer, so they would pass the rule above without an `import`; except the session layer's components (SHARED_COMPONENTS
-//     below);
+//   - a layer names nothing of another layer that its `interface.json` does not list (a util, a composable, a component: a call, a reference or
+//     a tag): Nuxt auto-imports them into every layer, so they would pass the rule above without an `import`; the owner of a name is read in
+//     Nuxt's maps (lint/nuxt-maps.mjs), never guessed from its prefix;
+//   - a component takes 20 entries at most (`debussy/narrow-interface`, ADR 0104): its props, each `defineModel` and each event, a region as a presenter;
+//     a wider one is a debt listed in WIDE with its exact count, which only shrinks;
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
@@ -19,6 +21,8 @@
 import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compileScript, parse } from "vue/compiler-sfc";
+import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -123,47 +127,142 @@ const layerBoundary = {
 const pascal = (name) => name.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
 
-/** The layers whose components any layer may draw (their composables stay their own). AGENTS.md: « a session is shown only through the
- * `components/session/` components (another brick's layer draws `<SessionLink>`) », so `<SessionLink>`, `<SessionStatus>` and the rest. */
-const SHARED_COMPONENTS = ["session"];
-
-// What this rule holds is what D11 words: the auto-imports, `use<Other>(…)` and `<Other…>` (a layer's own name, up to a plural, and its
-// lazy twin). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
+// What this rule holds is what D11 words: the auto-imports of another layer, called, referred to or drawn (its lazy twin too). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
 // `resolveComponent("…")`, nor a function kept in a variable: they are not auto-imports.
 /** The calls that take a message key: `t`, `$t` (a template's), and the marker `tk`. */
 const MESSAGE_CALLS = ["t", "$t", "tk"];
 
 const layerCalls = {
-  meta: { type: "problem", docs: { description: "a layer calls neither the composable nor the component of another layer" }, schema: [],
-    messages: { composable: "a layer calls no composable of another layer: « {{name}} » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ composable, or go through the gateway",
-                component: "a layer draws no component of another layer: « <{{name}}> » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ component (props in, events out)",
+  meta: { type: "problem", docs: { description: "a layer names nothing of another layer that the other's interface.json does not list" },
+    // `interfaces`: a layer's list instead of its interface.json (lint/interface.test.mjs measures with none, to find what is in use).
+    schema: [{ type: "object", properties: { interfaces: { type: "object" } }, additionalProperties: false }],
+    messages: { name: "a layer names nothing of another layer's but its interface: « {{name}} » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ name, or go through the gateway, or list it there if it must be shared",
+                component: "a layer draws no component of another layer's but its interface: « <{{name}}> » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ component (props in, events out), or list it there",
                 key: "a layer uses no message of another layer: « {{name}} » is the layer « {{to}} »'s; a layer's messages are its own (under its prefix), or the shell's (`shell.`)" } },
   create(context) {
-    const others = BRICKS.filter((b) => b !== owner(context.filename));   // the config scopes this rule to layers/
-    const named = (name, before, after) => others.find((b) => new RegExp(`^${before}${Cap(b)}${after}`).test(name));
-    const script = {
-      CallExpression(node) {
-        const name = node.callee.type === "Identifier" ? node.callee.name : "";
-        const to = named(name, "use", "s?(?=[A-Z]|$)");
-        if (to) context.report({ node, messageId: "composable", data: { name, to } });
-        const key = MESSAGE_CALLS.includes(name) && node.arguments[0]?.type === "Literal" ? node.arguments[0].value : null;
-        if (typeof key === "string") foreign(node, key);
-      },
+    const mine = owner(context.filename);   // the config scopes this rule to layers/
+    const others = BRICKS.filter((b) => b !== mine);
+    const listed = (layer) => context.options[0]?.interfaces?.[layer] ?? declaredInterface(layer);
+    const { values, components } = owners();
+    // A name that Nuxt auto-imports from another layer's files, and that this layer's interface does not list.
+    const unlisted = (name, map) => { const to = map.get(name); return to && to !== "shell" && to !== mine && !listed(to).includes(name) ? to : null; };
+    const value = (node, name) => {
+      const to = unlisted(name, values);
+      if (to) context.report({ node, messageId: "name", data: { name, to } });
     };
     const foreign = (node, key) => {   // a message key is `<layer>.…`: only the layer's own, or the shell's
       const to = others.find((b) => key.startsWith(`${b}.`));
       if (to) context.report({ node, messageId: "key", data: { name: key, to } });
     };
+    const script = {
+      "Program:exit"() {   // every name the script uses and declares nowhere (a call, or a reference): left unresolved, or resolved to a global that Nuxt's config declares for its auto-imports
+        const global = context.sourceCode.scopeManager.globalScope;
+        for (const ref of [...global.through, ...global.variables.filter((v) => v.defs.length === 0).flatMap((v) => v.references)]) if (!ref.isTypeReference || ref.isValueReference) value(ref.identifier, ref.identifier.name);   // a type is no call: the interface lists no type (ADR 0104 D2)
+      },
+      CallExpression(node) {
+        const name = node.callee.type === "Identifier" ? node.callee.name : "";
+        const key = MESSAGE_CALLS.includes(name) && node.arguments[0]?.type === "Literal" ? node.arguments[0].value : null;
+        if (typeof key === "string") foreign(node, key);
+      },
+    };
     const element = (node) => {
       const keypath = node.startTag.attributes.find((a) => !a.directive && a.key.name === "keypath");
       if (keypath?.value) foreign(keypath, keypath.value.value);
       const name = pascal(node.rawName);
-      const to = named(eager(name), "", "(?=[A-Z])");
-      if (to && !SHARED_COMPONENTS.includes(to)) context.report({ node, messageId: "component", data: { name, to } });
+      const tag = components.has(name) ? name : eager(name);
+      const to = unlisted(tag, components);
+      if (to) context.report({ node, messageId: "component", data: { name, to } });
     };
+    // A template's name that no `v-for` nor slot declares may be the script's: a prop, or a binding of `<script setup>` (`label`, `icon`), which is the layer's own.
+    let bindings;
+    const declared = (name) => {
+      const descriptor = parse(context.sourceCode.text, { filename: context.filename }).descriptor;
+      bindings ??= descriptor.script || descriptor.scriptSetup ? compileScript(descriptor, { id: context.filename }).bindings ?? {} : {};
+      return name in bindings;
+    };
+    const expression = (node) => { for (const ref of node.references) if (!ref.variable && !(unlisted(ref.id.name, values) && declared(ref.id.name))) value(ref.id, ref.id.name); };
     const services = context.sourceCode.parserServices;
     if (!services?.defineTemplateBodyVisitor) return script;
-    return services.defineTemplateBodyVisitor({ ...script, VElement: element }, script);
+    return services.defineTemplateBodyVisitor({ CallExpression: script.CallExpression, VElement: element, VExpressionContainer: expression }, script);
+  },
+};
+
+/** The entries a component may have: props, each `defineModel` and each event. */
+export const NARROW = 20;
+
+/** The components over NARROW, each with its exact count (by Nuxt's name): a debt, which only shrinks. A count that grows fails, and so does one that
+ * falls (lower it here), and one back under NARROW (remove it). */
+export const WIDE = {
+  BaseCardTile: 21, BaseColumns: 22,
+  AgentRail: 24,
+  BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 25,
+  CardArtifactPage: 46, CardDashboard: 89, CardRail: 39, CardTalk: 27,
+};
+
+/** Why each debt of WIDE is there (a name per entry, the same keys): the rule that holds a list of exceptions says it (AGENTS.md). The first eight are the ones ADR 0104 D4
+ * counted when it set the bound (their counts have fallen since); the three marked « measured » were over it too when `narrow-interface` first ran, and ADR 0104 does not name them. */
+export const WHY = {
+  BaseCardTile: "measured, not named by ADR 0104 D4: 21 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  AgentRail: "ADR 0104 D4 (the agent's Rail, 24): a region per fold of the agent's rail cuts it",
+  BoardAgentPanel: "measured, not named by ADR 0104 D4: 23 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  BoardSteward: "ADR 0104 D4 (Steward, 27, now 31 with the evolution mode and the prefill): cut where the panel's head, side and conversation are separate presenters",
+  BoardStewardsPanel: "ADR 0104 D4 (StewardsPanel, 32, now 25): cut by a region of the activity",
+  CardArtifactPage: "ADR 0104 D4 (ArtifactPage, 46): cut by a region per form of artifact",
+  CardDashboard: "ADR 0104 D4 (Dashboard, 94): each region of T6-T10 lowers it",
+  CardRail: "ADR 0104 D4 (Rail, 39): cut by a region per fold",
+  CardTalk: "ADR 0104 D4 (Talk, 25, now 27 with the joined conversation's passage): kept until `CardTalkRegion` takes the tab's acts (T6)",
+};
+
+/** A component's name as Nuxt registers it: `layers/card/app/components/card/Rail.vue` is `CardRail`, `session/SessionLink.vue` is `SessionLink`. */
+function componentName(file) {
+  const parts = relative(ROOT, file).split(sep);
+  const name = parts.at(-1).replace(/\.vue$/, "");
+  const dir = parts.at(-2);
+  const prefix = pascal(dir);
+  return parts.includes("components") && dir !== "components" && !name.startsWith(prefix) ? prefix + name : name;
+}
+
+/** The members a props or emits declaration lists (a type literal, an array or an object), or null when it is not written in place. */
+function members(node) {
+  const arg = node.typeArguments?.params[0] ?? node.typeParameters?.params[0];
+  if (arg) return arg.type === "TSTypeLiteral" ? arg.members.length : null;
+  const first = node.arguments[0];
+  if (!first) return 0;
+  return first.type === "ArrayExpression" ? first.elements.length : first.type === "ObjectExpression" ? first.properties.length : null;
+}
+
+const narrowInterface = {
+  meta: { type: "problem", docs: { description: "a component takes at most NARROW entries: props, models and events" },
+    schema: [{ type: "object", properties: { wide: { type: "object" } }, additionalProperties: false }],
+    messages: { over: "a component takes {{narrow}} entries at most (props, models, events): « {{name}} » takes {{count}}; cut it where it does two things, or, as a debt, list it in WIDE (lint/debussy.mjs) at {{count}}",
+                grown: "« {{name}} » takes {{count}} entries and WIDE holds {{pinned}}: a debt does not grow; cut the component",
+                shrunk: "« {{name}} » takes {{count}} entries and WIDE holds {{pinned}}: lower it to {{count}} in WIDE (lint/debussy.mjs)",
+                home: "« {{name}} » takes {{count}} entries, under {{narrow}}: remove it from WIDE (lint/debussy.mjs)",
+                unread: "the entries of « {{name}} » are not written in place: declare props and events as a literal, so that they can be counted" } },
+  create(context) {
+    const wide = context.options[0]?.wide ?? WIDE;
+    const name = componentName(context.filename);
+    let count = 0, unread = false;
+    const add = (n) => { if (n === null) unread = true; else count += n; };
+    return {
+      CallExpression(node) {
+        const callee = node.callee.type === "Identifier" ? node.callee.name : "";
+        if (callee === "defineModel") count += 1;
+        else if (callee === "defineEmits") add(members(node));
+        else if (callee === "defineProps") add(members(node));
+      },
+      "Program:exit"(program) {
+        const data = { name, count, narrow: NARROW, pinned: wide[name] };
+        const report = (messageId) => context.report({ node: program, messageId, data });
+        if (unread) return report("unread");
+        if (name in wide) {
+          if (count <= NARROW) report("home");
+          else if (count > wide[name]) report("grown");
+          else if (count < wide[name]) report("shrunk");
+        } else if (count > NARROW) report("over");
+      },
+    };
   },
 };
 
@@ -283,4 +382,4 @@ const oneComposer = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "narrow-interface": narrowInterface } };

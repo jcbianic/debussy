@@ -1,0 +1,273 @@
+// The conversation's region on the fake gateway (ADR 0104 D3): given a session id, it reads, draws the chat and the composer, says what is written
+// through the owner's `send` or the session's messages, keeps one draft per session, and retitles through the session's route.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { defineComponent, h, nextTick, onMounted, ref } from "vue";
+import { mount } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import ConversationRegion from "./ConversationRegion.vue";
+
+startEach(import.meta.url);
+
+const COMPOSER = { surface: "agent-talk", dataTest: "talk", files: true };
+const detail = (id: string) => ({ session: { id, name: `talk-${id}`, status: "done", owner: "director" }, runs: [], messages: [] });
+const serve = () => {
+  for (const id of ["s1", "s2"]) {
+    gateway.on(`GET /api/sessions/${id}`, detail(id));
+    gateway.on(`GET /api/sessions/${id}/trace`, { runs: [] });
+    gateway.on(`POST /api/sessions/${id}/messages`, { ok: true });
+    gateway.on(`POST /api/sessions/${id}/annotate`, { id });
+  }
+};
+const region = async (props: Record<string, unknown>, slots?: Record<string, (p: never) => unknown>) => {
+  const m = await mount(ConversationRegion, { composer: COMPOSER, ...props }, slots as never);
+  await settle();
+  return m;
+};
+const field = (find: (s: string) => Element | null) => find("textarea[data-test=talk]") as HTMLTextAreaElement;
+const write = async (find: (s: string) => Element | null, text: string) => { const f = field(find); f.value = text; f.dispatchEvent(new Event("input")); await nextTick(); };
+const submit = async (find: (s: string) => Element | null) => { find("form[data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true })); await settle(); };
+
+test("without a send, what is written goes to the session's messages, the draft is emptied and the session is read again", async () => {
+  serve();
+  const { find } = await region({ session: "s1" });
+  const reads = gateway.to("GET /api/sessions/s1").length;
+  await write(find, "bonjour");
+  await submit(find);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[0]!.body, { text: "bonjour", files: [] });
+  assert.equal(field(find).value, "");
+  assert.equal(gateway.to("GET /api/sessions/s1").length, reads + 1);
+});
+
+test("with a send, the owner's route is asked with the text and the files, no message is posted, and the session is read again", async () => {
+  serve();
+  const told: [string, File[]][] = [];
+  const { find } = await region({ session: "s1", send: async (text: string, files: File[]) => { told.push([text, files]); } });
+  const reads = gateway.to("GET /api/sessions/s1").length;
+  await write(find, "pour le steward");
+  await submit(find);
+  assert.deepEqual(told, [["pour le steward", []]]);
+  assert.equal(gateway.to("POST /api/sessions/s1/messages").length, 0);
+  assert.equal(gateway.to("GET /api/sessions/s1").length, reads + 1);
+});
+
+test("a refusal keeps the draft and says the failure", async () => {
+  serve();
+  gateway.on("POST /api/sessions/s1/messages", () => { throw gateway.failure(409, "session archivée"); });
+  const { find } = await region({ session: "s1" });
+  await write(find, "encore");
+  await submit(find);
+  assert.equal(field(find).value, "encore");
+  assert.match(find("form[data-test=composer]")!.textContent ?? "", /session archivée/);
+});
+
+test("a session not yet born reads nothing, offers the field and sends through the owner", async () => {
+  serve();
+  const told: string[] = [];
+  const { find } = await region({ session: "", send: async (text: string) => { told.push(text); } });
+  assert.deepEqual(gateway.calls.filter((c) => c.path.startsWith("/api/sessions")), []);
+  assert.ok(find("[data-test=talk-start]"));
+  await write(find, "premier mot");
+  await submit(find);
+  assert.deepEqual(told, ["premier mot"]);
+});
+
+test("the draft of a session survives a passage through another", async () => {
+  serve();
+  const { find, set } = await region({ session: "s1" });
+  await write(find, "brouillon A");
+  await set({ session: "s2" });
+  await settle();
+  assert.equal(field(find).value, "");
+  await set({ session: "s1" });
+  await settle();
+  assert.equal(field(find).value, "brouillon A");
+});
+
+test("retitling posts the annotation, reads again and tells the owner", async () => {
+  serve();
+  const { find, emitted } = await region({ session: "s1" }, { head: (p: { retitle: (t: string) => unknown }) => h("button", { "data-test": "rename", onClick: () => p.retitle("Mon titre") }) });
+  (find("[data-test=rename]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
+  assert.deepEqual(emitted.retitled, [[]]);
+});
+
+test("it tells the owner whether a draft is being written, for the session shown", async () => {
+  serve();
+  const { find, emitted, set } = await region({ session: "s1" });
+  await write(find, "un début");
+  assert.deepEqual(emitted.draft?.at(-1), [true]);
+  await set({ session: "s2" });
+  await settle();
+  assert.deepEqual(emitted.draft?.at(-1), [false]);
+  await submit(find);
+  await set({ session: "s1" });
+  await settle();
+  assert.deepEqual(emitted.draft?.at(-1), [true], "the first session's draft is still there");
+});
+
+test("a region that goes away says it no longer shows a draft, so the owner's tab does not keep saying there is one", async () => {
+  serve();
+  const { find, emitted, unmount } = await region({ session: "s1" });
+  await write(find, "un début");
+  unmount();
+  assert.deepEqual(emitted.draft?.at(-1), [false]);
+});
+
+test("the draft survives the region: a panel closed and opened again on the same session finds the text", async () => {
+  serve();
+  const first = await region({ session: "s1" });
+  await write(first.find, "à moitié écrit");
+  first.unmount();
+  const second = await region({ session: "s1" });
+  assert.equal(field(second.find).value, "à moitié écrit");
+  const other = await region({ session: "s2" });
+  assert.equal(field(other.find).value, "", "another session's field does not get it");
+});
+
+test("a sent message empties the draft for good: the region mounted again finds nothing", async () => {
+  serve();
+  const first = await region({ session: "s1" });
+  await write(first.find, "parti");
+  await submit(first.find);
+  first.unmount();
+  const second = await region({ session: "s1" });
+  assert.equal(field(second.find).value, "");
+});
+
+test("the owner's footer is drawn above the field, in the thread and while nothing is read", async () => {
+  serve();
+  const footer = () => h("p", { "data-test": "owner-footer" }, "à propos de");
+  const thread = await region({ session: "s1" }, { footer });
+  assert.ok(thread.find("[data-test=owner-footer]"));
+  const start = await region({ session: "" }, { footer });
+  assert.ok(start.find("[data-test=talk-start] [data-test=owner-footer]"));
+});
+
+test("the composer's prefill starts an empty draft and never replaces what is written", async () => {
+  serve();
+  const { find, set } = await region({ session: "s1", composer: { ...COMPOSER, prefill: "Ajoute une garde." } });
+  assert.equal(field(find).value, "Ajoute une garde.");
+  await write(find, "mon propre mot");
+  await set({ composer: { ...COMPOSER, prefill: "Autre départ." } });
+  assert.equal(field(find).value, "mon propre mot");
+});
+
+test("without a composer, the field is the session's own: its message, and a help that says whether a run goes", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), session: { ...detail("s1").session, status: "running" } });
+  const live = await region({ session: "s1", composer: undefined });
+  assert.ok(live.find("textarea[data-test=message]"));
+  const idle = await region({ session: "s2", composer: undefined });
+  assert.notEqual(live.find("textarea")!.getAttribute("placeholder"), idle.find("textarea")!.getAttribute("placeholder"));
+  const start = await region({ session: "", composer: undefined });
+  assert.ok(start.find("textarea[data-test=message]"), "while nothing is read, too");
+});
+
+test("without a composer, what is written goes to the session's messages and the draft survives the region", async () => {
+  serve();
+  const first = await region({ session: "s1", composer: undefined });
+  const own = (find: (s: string) => Element | null) => find("textarea[data-test=message]") as HTMLTextAreaElement;
+  own(first.find).value = "mot";
+  own(first.find).dispatchEvent(new Event("input"));
+  await nextTick();
+  first.unmount();
+  const second = await region({ session: "s1", composer: undefined });
+  assert.equal(own(second.find).value, "mot");
+  await submit(second.find);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[0]!.body, { text: "mot", files: [] });
+});
+
+test("the field keeps the focus when the read answers and the thread replaces the start", async () => {
+  serve();
+  let answer!: (v: unknown) => void;
+  gateway.on("GET /api/sessions/s1", () => new Promise((r) => { answer = r; }));
+  const m = await mount(ConversationRegion, { session: "s1", composer: undefined });
+  await nextTick();
+  const before = m.find("textarea[data-test=message]") as HTMLTextAreaElement;
+  before.focus();
+  answer(detail("s1"));
+  await settle();
+  const after = m.find("textarea[data-test=message]");
+  assert.notEqual(after, before, "the thread drew its own field");
+  assert.ok(document.activeElement === after, "and it has the focus");
+});
+
+test("the slot tail gets the last run read, in the thread", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, input_tokens: 10, output_tokens: 5 }] });
+  const seen: unknown[] = [];
+  const { find } = await region({ session: "s1" }, { tail: (p: { last: { start?: string } | null }) => { seen.push(p.last); return h("p", { "data-test": "owner-tail" }, "queue"); } });
+  assert.ok(find("[data-test=chat] [data-test=owner-tail]"));
+  assert.ok(seen.some((l) => l !== null), "a last run, once read");
+});
+
+test("the slot field replaces the field in the thread and at the start, and nothing is posted by the region", async () => {
+  serve();
+  const field = () => h("textarea", { "data-test": "owner-field" });
+  const thread = await region({ session: "s1" }, { field });
+  assert.ok(thread.find("[data-test=owner-field]"));
+  assert.equal(thread.find("textarea[data-test=talk]"), null);
+  const start = await region({ session: "" }, { field });
+  assert.ok(start.find("[data-test=talk-start] [data-test=owner-field]"));
+  assert.equal(gateway.to("POST /api/sessions/s1/messages").length, 0);
+});
+
+test("a change of `moved` reads the session again; the same `moved` does not", async () => {
+  serve();
+  const { set } = await region({ session: "s1", moved: "a" });
+  const reads = () => gateway.to("GET /api/sessions/s1").length;
+  const first = reads();
+  await set({ moved: "a" });
+  await settle();
+  assert.equal(reads(), first, "the same mark, no read");
+  await set({ moved: "b" });
+  await settle();
+  assert.equal(reads(), first + 1);
+});
+
+test("the region exposes follow, which is the thread's", async () => {
+  serve();
+  let exposed: { follow?: unknown } | undefined;
+  const Host = defineComponent({ setup() { const r = ref<{ follow?: unknown } | null>(null); onMounted(() => { exposed = r.value ?? undefined; }); return () => h(ConversationRegion, { ref: r, session: "s1", composer: COMPOSER } as never); } });
+  await mount(Host);
+  await settle();
+  assert.equal(typeof exposed?.follow, "function");
+});
+
+test("a conversation not yet born keeps its draft for its owner alone: two owners do not share the empty id", async () => {
+  serve();
+  const a = await region({ session: "", owner: "agent:ravel" });
+  await write(a.find, "pour Ravel");
+  const b = await region({ session: "", owner: "steward:instance" });
+  assert.equal(field(b.find).value, "", "another owner's field is empty");
+  a.unmount();
+  const again = await region({ session: "", owner: "agent:ravel" });
+  assert.equal(field(again.find).value, "pour Ravel", "the owner finds it when its panel opens again");
+});
+
+test("without an owner, a conversation not yet born shares its draft with no other region", async () => {
+  serve();
+  const a = await region({ session: "" });
+  await write(a.find, "seul");
+  const b = await region({ session: "" });
+  assert.equal(field(b.find).value, "");
+});
+
+test("a run that ended before the conversation was first read still has its trace read, as the recruits' and the steward's panels need", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, input_tokens: 1, output_tokens: 1 }] });
+  await region({ session: "s1" });
+  await settle();
+  assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
+});
+
+test("it tells the owner whether the session read is archived, and that it is not any more when it goes away", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), session: { ...detail("s1").session, archived: true } });
+  const { emitted, unmount } = await region({ session: "s1" });
+  assert.deepEqual(emitted.archived?.at(-1), [true]);
+  unmount();
+  assert.deepEqual(emitted.archived?.at(-1), [false]);
+});

@@ -141,7 +141,7 @@ export const CURTAINS = [
   { id: "bare", label: tk("shell.appearance.curtains.bare") },
 ] as const;
 export type CurtainId = (typeof CURTAINS)[number]["id"];
-export const DEFAULT_CURTAIN: CurtainId = "animated";
+const DEFAULT_CURTAIN: CurtainId = "animated";
 /** The waiting screen's mode asked for, or Animated when the value is none. */
 export const curtainOr = (v: unknown): CurtainId => (CURTAINS.find((c) => c.id === v)?.id ?? DEFAULT_CURTAIN);
 

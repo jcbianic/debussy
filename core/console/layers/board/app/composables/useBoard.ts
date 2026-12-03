@@ -62,12 +62,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** One of the board's presets applied (ADR 0053): the board and its cards read again, and the boards' list; a refusal is in `capacitating.failure`. */
   const applyPreset = (name: string) => capacitating.run(async () => { await api.applyPreset(id.value, name); await Promise.all([refresh(), boards.refresh()]); });
   const adding = useAct();
-  const telling = useAct();
   const relaunching = useAct();
   const newCard = ref(emptyNewBoardCard());
   const open = ref(false);
-  const message = ref("");
-  const files = ref<File[]>([]);
   const arming = ref(emptyBoardArming());
   const armOpen = ref(false);
   const armable = ref<BoardArmable | null>(null);
@@ -99,12 +96,11 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   watch(() => arming.value.group, () => { armable.value = null; if (armOpen.value) void readIssues(); });
   /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
-  /** The message to the board's steward, which the first one starts. */
-  const tell = (talk?: BoardTalk) => telling.run(async () => {
-    await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
-    message.value = ""; files.value = [];
+  /** The message to the board's steward, which the first one starts; a refusal is thrown to the sender (the conversation's region), which keeps the draft. */
+  const tell = async (text: string, files: File[], talk?: BoardTalk) => {
+    await api.tell(id.value, text, talk, await Promise.all(files.map(toUpload)));
     await detail.refresh();
-  });
+  };
 
   /** The form's type asked of the board's steward; the page goes to the steward's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
@@ -118,6 +114,6 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
     ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
-    readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
+    readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

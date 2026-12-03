@@ -16,6 +16,8 @@ export const useSessionsApi = (gateway = useGateway()) => ({   // with the Direc
   runners: () => gateway<RunnerView[]>("/api/runners"),
   /** A session: its runs, its messages (light: the ledger only, read again and again). */
   detail: (key: string) => gateway<Detail>(at(key), { query: { steps: 0 } }),
+  /** A session with the last step of its latest run (`steps=1`): what its owner shows of it now, read when its runs change. */
+  glimpse: (key: string) => gateway<Detail>(at(key), { query: { steps: 1 } }),
   /** What its runs did: what they said and their tools, the files changed, the context, the folder (dearer: read on demand). */
   trace: (key: string) => gateway<Trace>(`${at(key)}/trace`),
   /** A session's family: its root, its sub-sessions, what was said. */

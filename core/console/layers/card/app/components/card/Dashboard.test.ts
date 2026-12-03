@@ -4,13 +4,23 @@ import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
 
 // What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
 // process share their globals), RelationsReplay's clock among them.
+startEach(import.meta.url);
 const mounted: (() => void)[] = [];
-const mount = async (...args: Parameters<typeof mounting>) => { const m = await mounting(...args); mounted.push(m.unmount); return m; };
+// The talk tab reads its handler's thread through the Session layer's region: the card's handler is `s1`, idle, with nothing said.
+const mount = async (...args: Parameters<typeof mounting>) => {
+  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "card-42", status: "idle", owner: "director" }, runs: [], messages: [] });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const m = await mounting(...args);
+  await settle();
+  mounted.push(m.unmount);
+  return m;
+};
 afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -49,7 +59,7 @@ test("while an answer is awaited, a verdict the brick says may be taken ahead is
   const open = find("[data-test=card-ahead-open]") as HTMLButtonElement;
   assert.equal(open.textContent?.trim(), "Trancher sans attendre les réponses");
   open.click();
-  await new Promise((r) => setTimeout(r));
+  await settle();
   (find("[data-test=card-decisions] [data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });
@@ -225,7 +235,7 @@ test("the conversation is drawn with and without a handler: the asks and the fie
   const handler = { id: "id-1", name: "card-42", status: "done", archived: false } as never;
   const without = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: answered({ waiting }) }));
   assert.ok(without.find("[data-test=card-talk-asks] [data-test=card-ask-14]") && without.find("[data-test=card-tell]"));
-  const loading = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: answered({ waiting, handler }), chat: null }));
+  const loading = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: answered({ waiting, handler }) }));
   assert.ok(loading.find("[data-test=card-talk-asks] [data-test=card-ask-14]") && loading.find("[data-test=card-tell]"));
 });
 
@@ -234,7 +244,7 @@ test("the conversation is drawn with and without a handler: the asks and the fie
 const CARD_HANDLER = { id: "s1", name: "card-42", status: "idle" } as unknown as CardDetail["handler"];
 
 test("the talk tab draws the handler's conversation, its page and what to tell it; a message goes up", async () => {
-  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
+  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), message: "Où en es-tu ?" }));
   assert.ok(find("[data-test=card-talk-view]"));   // the switch names the panel now: the « Échange » title left the DOM
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
@@ -253,7 +263,7 @@ test("the talk tab of a card with no handler says the first message starts it; w
 
 
 test("the talk tab switches between the conversation and the tree of the card, drawn from its relations; its tabs stay in their column, as on every tab", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, relations: relationsFixture.card(2) as never }));
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(2) as never }));
   assert.equal(find(".card-split")!.getAttribute("data-talk"), "true", "the talk is the one panel the page does not scroll (card.css)");
   assert.equal(find(".card-dash")!.getAttribute("data-talk"), "true", "the dashboard says it too, for card.css");
   assert.ok(find("[data-test=thread]"));
@@ -268,7 +278,7 @@ test("the talk tab switches between the conversation and the tree of the card, d
 });
 
 test("a click on a session of the tree asks the page to open that session, by its id", async () => {
-  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(2) as never, chat: { runs: [], queue: [] } }));
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(2) as never }));
   assert.ok(findAll("[data-test=card-talk-view] button").length > 0);
   find("[data-test=tree]")!.querySelector("[data-session=\"assignment:1\"]")!.dispatchEvent(new Event("click", { bubbles: true }));
   assert.deepEqual(emitted.session, [["s1"]]);
@@ -277,7 +287,7 @@ test("a click on a session of the tree asks the page to open that session, by it
 test("an handler alone in its tree says so; with no relations read yet, the tree view says it is being read; another tab keeps its columns", async () => {
   const alone = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(0) as never }));
   assert.ok(alone.find("[data-test=tree-empty]"));
-  const { find } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
+  const { find } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }) }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
   const other = await mount(Dashboard, props({ tab: "journal" }));
   assert.equal(other.find(".card-split")!.getAttribute("data-talk"), null);
@@ -296,7 +306,7 @@ test("the panel fills the window's height (data-fill) on every tab: the piece ha
   assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
   const proto = { ...DEMO, form: "prototype" as const };
   assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
-  assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }) }), "true", "the talk keeps it");
   for (const form of ["link", "questionnaire", "captures"] as const) {
     assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), "true", form);
   }
@@ -346,7 +356,7 @@ const clicked = (el: Element | null) => el!.dispatchEvent(new Event("click", { b
 const bubble = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
 test("the talk tab has a third segment, Relations, that the page keeps in the address; it draws the star", async () => {
-  const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
+  const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }) }));
   assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Étoile"]);
   assert.match((await mount(Dashboard, props({ tab: "echange", lecture: "relations", detail: detail() }))).find("[data-test=relations-none]")!.textContent!, /l'étoile apparaîtra/);
   assert.match((await mount(Dashboard, props({ tab: "echange", lecture: "relations", detail: detail({ handler: CARD_HANDLER }) }))).find("[data-test=relations-loading]")!.textContent!, /L'étoile se lit/);
@@ -665,7 +675,7 @@ test("« À toi » heads the column, above the course: a click on an entry opens
 });
 
 const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
-const joining = (more = {}) => relating({ relations: withRun(), join: { chat: { runs: [], queue: [] }, session: { status: "idle", archived: false }, busy: false, failure: "" }, ...more });
+const joining = (more = {}) => relating({ relations: withRun(), ...more });
 const shifted = (el: Element | null) => el!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
 
 test("a shift-click on a delegation joins its conversation: the page learns the party and the pair is its own", async () => {

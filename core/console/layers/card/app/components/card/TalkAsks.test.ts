@@ -3,8 +3,11 @@ import { ref } from "vue";
 import assert from "node:assert/strict";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { useState } from "../../../../../test/nuxt.ts";
-import { ADVICE, GROUPS, QUESTIONS, WAITING, detail as card } from "../../../test/fixtures.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { ADVICE, GROUPS, QUESTIONS, WAITING, detail as card, journalLine } from "../../../test/fixtures.ts";
 import TalkAsks from "./TalkAsks.vue";
+
+startEach(import.meta.url);
 
 // The Session layer's own scroll helper, which the thread draws with: stood in for here (its tests are the Session layer's).
 // Set before each test, not once when the file is read: the files of a process share their globals, and the last one read to stand in
@@ -14,11 +17,15 @@ const stickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, 
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const mounted: (() => void)[] = [];
+/** The handler's session, read by its id through the Session layer's region: nothing said yet, a run, or what the test gives. */
+const IDLE = { session: { id: "id-1", name: "card-42", status: "idle", owner: "director" }, runs: [], messages: [] };
+let session: unknown = IDLE;
+const serve = () => { gateway.on("GET /api/sessions/id-1", () => session); gateway.on("GET /api/sessions/id-1/trace", { runs: [] }); };
 // The stand-in is installed at each mount, not when the file loads: the files of a process share their globals, and the root hooks of other files
 // (Outline, ChangeDiff) delete theirs after every test; `afterEach` gives back what it found. It never deletes `useStickyScroll` outright: other
 // files stand it in once, when they load (Dashboard, RelationsJoin, Steward, ThreadPane), and this root hook runs after every test of the process.
 let found: { had: boolean; value: unknown } | undefined;
-const mount = async (...args: Parameters<typeof mounting>) => { const g = globalThis as Record<string, unknown>; found ??= { had: "useStickyScroll" in g, value: g.useStickyScroll }; Object.assign(globalThis, { IntersectionObserver: Observer, useStickyScroll: stickyScroll }); const m = await mounting(...args); mounted.push(m.unmount); return m; };
+const mount = async (...args: Parameters<typeof mounting>) => { const g = globalThis as Record<string, unknown>; found ??= { had: "useStickyScroll" in g, value: g.useStickyScroll }; Object.assign(globalThis, { IntersectionObserver: Observer, useStickyScroll: stickyScroll }); serve(); const m = await mounting(...args); await settle(); mounted.push(m.unmount); return m; };
 
 /** An IntersectionObserver that the test drives: it says what each element observed does (`see`). */
 const observed: { cb: (e: unknown[]) => void; els: Element[]; gone: boolean }[] = [];
@@ -30,23 +37,34 @@ class Observer {
   disconnect() { this.gone = true; this.els = []; }
 }
 const see = (visible: boolean) => { for (const o of observed.filter((x) => !x.gone)) o.cb(o.els.map((target) => ({ target, isIntersecting: visible }))); };
-afterEach(() => { delete (globalThis as Record<string, unknown>).IntersectionObserver; if (found) { if (found.had) (globalThis as Record<string, unknown>).useStickyScroll = found.value; else delete (globalThis as Record<string, unknown>).useStickyScroll; found = undefined; } for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
+afterEach(() => { session = IDLE; delete (globalThis as Record<string, unknown>).IntersectionObserver; if (found) { if (found.had) (globalThis as Record<string, unknown>).useStickyScroll = found.value; else delete (globalThis as Record<string, unknown>).useStickyScroll; found = undefined; } for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
 
 // The fixture card carries an open questionnaire in its groups: these tests have none unless they say so.
 const detail = (more: Parameters<typeof card>[0] = {}) => card({ groups: [], ...more });
-const handler = { id: "id-1", name: "card-42" } as never;
-const CHAT = { runs: [], queue: [], last: null, waiting: false } as never;   // a thread with nothing in it yet
-const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), chat: CHAT, now: NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
+const handler = { id: "id-1", name: "card-42", status: "idle", runs: 0, pending: 0 } as never;
+const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), now: NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
 const send = (find: (s: string) => Element | null) => find("[data-test=card-tell]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
 
-test("without a conversation, the asks and the field are there (no handler, or the thread still loading)", async () => {
-  for (const more of [{ chat: null }, { chat: null, detail: detail({ waiting: [WAITING], handler: null }) }]) {
-    const { find, unmount } = await mount(TalkAsks, props(more));
-    assert.ok(find("[data-test=card-ask-14]"), "the ask is a bubble");
-    assert.ok(find("[data-test=card-tell]"), "the field is there");
-    assert.equal(find("[data-test=thread]"), null);
-    unmount();
-  }
+test("without a conversation, the asks and the field are there (no handler)", async () => {
+  const { find } = await mount(TalkAsks, props({ detail: detail({ waiting: [WAITING], handler: null }) }));
+  assert.ok(find("[data-test=card-ask-14]"), "the ask is a bubble");
+  assert.ok(find("[data-test=card-tell]"), "the field is there");
+  assert.ok(find("[data-test=card-talk-start]"));
+  assert.equal(find("[data-test=thread]"), null);
+  assert.deepEqual(gateway.calls.filter((c) => c.path.startsWith("/api/sessions")), [], "no handler, nothing read");
+});
+
+test("while the handler's thread is read, the asks and the field are there already", async () => {
+  session = new Promise(() => {});
+  const { find } = await mount(TalkAsks, props());
+  assert.ok(find("[data-test=card-talk-start] [data-test=card-ask-14]"));
+  assert.ok(find("[data-test=card-tell]"));
+  assert.equal(find("[data-test=thread]"), null);
+});
+
+test("the handler's thread is read by its id", async () => {
+  await mount(TalkAsks, props());
+  assert.equal(gateway.to("GET /api/sessions/id-1").length, 1);
 });
 
 test("with a conversation, the asks end its thread and the field is its footer", async () => {
@@ -70,7 +88,7 @@ test("the field answers the last ask that waits: a chip says so, and sending emi
 test("✕ answers nothing: the message goes to the agent as a tell and the draft is untouched", async () => {
   const { find, emitted } = await mount(TalkAsks, props({ message: "Brouillon." }));
   (find("[data-test=card-talk-chip-drop]") as HTMLButtonElement).click();
-  await Promise.resolve();
+  await settle();
   assert.equal(find("[data-test=card-talk-chip]"), null);
   assert.equal(find("[data-test=composer]")!.getAttribute("data-surface"), "card-handler");
   assert.equal((find("[data-test=card-tell]") as HTMLTextAreaElement).value, "Brouillon.");
@@ -84,7 +102,7 @@ test("« Répondre à celle-ci » moves the chip to that ask", async () => {
   const waiting = [WAITING, { ...WAITING, id: 20, text: "Et le tri ?" }];
   const { find, emitted } = await mount(TalkAsks, props({ detail: detail({ waiting, handler }), message: "Oui." }));
   (find("[data-test=card-ask-14] [data-test=card-ask-pick]") as HTMLButtonElement).click();
-  await Promise.resolve();
+  await settle();
   assert.match(find("[data-test=card-talk-chip]")!.textContent!, /Une page ou deux/);
   assert.equal(find("[data-test=card-ask-20] [data-test=card-ask-pick]") !== null, true);
   send(find);
@@ -116,16 +134,16 @@ test("« En attente » badge: not on a wide screen; on a narrow one only when no
   const waiting = [WAITING, { ...WAITING, id: 20 }];
   const { find } = await mount(TalkAsks, props({ detail: detail({ waiting, handler }) }));
   see(false);
-  await Promise.resolve();
+  await settle();
   assert.equal(find("[data-test=card-talk-badge]"), null, "wide screen");
   useState("nav-narrow", () => false).value = true;
-  await Promise.resolve();
+  await settle();
   assert.ok(find("[data-test=card-talk-badge]"), "narrow screen and out of sight");
   see(true);
-  await Promise.resolve();
+  await settle();
   assert.equal(find("[data-test=card-talk-badge]"), null, "one is on screen");
   see(false);
-  await Promise.resolve();
+  await settle();
   const scrolled: string[] = [];
   for (const el of document.querySelectorAll("[data-ask]")) (el as HTMLElement).scrollIntoView = () => { scrolled.push((el as HTMLElement).dataset.ask!); };
   (find("[data-test=card-talk-badge]") as HTMLButtonElement).click();
@@ -148,20 +166,20 @@ test("a refusal and the busy state are the reply's while there is a target, the 
 
 test("the thread follows its tail: a new ask, or one answered, asks it to stay at the bottom; nothing else does", async () => {
   const { set } = await mount(TalkAsks, props());
-  await Promise.resolve();
+  await settle();
   const before = follows;
   await set({ now: NOW + 60_000 });
-  await Promise.resolve();
+  await settle();
   assert.equal(follows, before, "the clock moving is not a new ask");
   await set({ detail: detail({ waiting: [WAITING, { ...WAITING, id: 20 }], handler }) });
-  await Promise.resolve();
+  await settle();
   assert.ok(follows > before, "a new ask");
 });
 
 // A questionnaire still open: its two questions, none answered yet (deposit 12).
 const OPEN = { ...QUESTIONS, versions: [{ ...QUESTIONS.versions[0]!, deposits: [{ ...QUESTIONS.versions[0]!.deposits[0]!, questions: QUESTIONS.versions[0]!.deposits[0]!.questions.map((q) => ({ ...q, answer: null })) }] }] };
 const withForm = (more = {}) => props({ detail: detail({ handler, groups: [{ ...GROUPS[0]!, types: [OPEN] }] }), ...more });
-const click = async (el: Element | null) => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)); };
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
 
 test("an open questionnaire is a bubble of the thread, filled there, its drafts the page's", async () => {
   const { find, emitted } = await mount(TalkAsks, withForm());
@@ -177,7 +195,7 @@ test("« Autre… » aims the field at the question; sending writes the draft (n
   await click(find("[data-test=card-answer-other-mobile]"));
   assert.match(find("[data-test=card-talk-chip]")!.textContent!, /Garder la colonne \?.*Autre/);
   send(find);
-  await new Promise((r) => setTimeout(r, 0));
+  await settle();
   assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "", other: true, free: "Ni l'un ni l'autre.", notes: {} } } }]);
   assert.equal(emitted.tell, undefined);
   assert.equal(emitted.reply, undefined);
@@ -191,4 +209,34 @@ test("« Envoyer les réponses » emits the answers with the deposit as their ar
   await click(find("[data-test=card-answer-tri-a]"));
   await click(find("[data-test=card-send]"));
   assert.deepEqual(emitted.answer, [[{ answers: [{ artifact: 12, question: "mobile", option: "keep", note: "" }, { artifact: 12, question: "tri", option: "a", note: "" }] }]]);
+});
+
+// What the card knows of its handler moves after a tell (its pending count, its status, its runs) or a reply (the journal): the thread is read again then.
+test("a new detail whose handler has a message more pending reads the thread again; the same detail does not", async () => {
+  const { set } = await mount(TalkAsks, props());
+  const reads = () => gateway.to("GET /api/sessions/id-1").length;
+  const first = reads();
+  await set({ detail: detail({ waiting: [WAITING], handler }), now: NOW + 1000 });
+  await settle();
+  assert.equal(reads(), first, "the same marks, no read");
+  await set({ detail: detail({ waiting: [WAITING], handler: { ...(handler as object), pending: 1 } as never }) });
+  await settle();
+  assert.equal(reads(), first + 1);
+});
+
+test("a longer journal (a reply was written) reads the thread again", async () => {
+  const { set } = await mount(TalkAsks, props());
+  const first = gateway.to("GET /api/sessions/id-1").length;
+  await set({ detail: detail({ waiting: [], journal: [journalLine(17, { kind: "answer", to: 14 })], handler }) });
+  await settle();
+  assert.equal(gateway.to("GET /api/sessions/id-1").length, first + 1);
+});
+
+test("an answered ask stays in the tail until a run of the thread has begun after the answer", async () => {
+  const answered = detail({ journal: [journalLine(14, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at: "2026-11-09T10:05:00Z" }), journalLine(17, { kind: "answer", label: "Réponse du Directeur", actor: "director", actor_name: "Directeur", text: "Une seule.", to: 14, at: "2026-11-09T10:09:00Z" })], handler });
+  const run = (start: string) => ({ ...IDLE, runs: [{ id: 1, started_at: start, ended_at: start, result: "ok", cost_usd: 0.1, input_tokens: 1, output_tokens: 1 }] });
+  session = run("2026-11-09T10:07:00Z");   // began before the answer: it does not carry it yet
+  assert.ok((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=thread] [data-test=card-ask-14]"));
+  session = run("2026-11-09T10:12:00Z");   // began after it: the run carries the answer, the ask leaves
+  assert.equal((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=card-ask-14]"), null);
 });
