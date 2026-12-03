@@ -34,7 +34,7 @@ def remote(world, tmp_path):
 
 
 def test_avatars_are_listed_and_pulled_and_the_refusals_have_their_codes(cli, world, remote):
-    assert cli("skills", "source", "add", "--source", "acme/templates").exit_code == 0
+    assert cli("library", "source", "add", "--source", "acme/templates").exit_code == 0
     r = cli("instance", "avatars", "list")
     assert [line.split()[:3] for line in r.output.splitlines()] == [["bach.png", "-", "offered"], ["logo.svg", "-", "offered"]]
     assert cli("instance", "avatars", "pull", "--avatar", "nope.png").exit_code == 1
@@ -51,7 +51,7 @@ def test_a_collection_is_listed_filtered_and_pulled_whole(cli, world, remote):
     for n in ("ravel.png", "chopin.png"):
         (remote / "avatars" / "musiciens" / n).write_bytes(b"png")
     commit(remote)
-    assert cli("skills", "source", "add", "--source", "acme/templates").exit_code == 0
+    assert cli("library", "source", "add", "--source", "acme/templates").exit_code == 0
     r = cli("instance", "avatars", "list", "--collection", "musiciens")
     assert [line.split()[:3] for line in r.output.splitlines()] == [
         ["chopin.png", "musiciens", "offered"],
@@ -66,12 +66,12 @@ def test_a_collection_is_listed_filtered_and_pulled_whole(cli, world, remote):
     (remote / "avatars" / "robots").mkdir()
     (remote / "avatars" / "robots" / "bach.png").write_bytes(b"png")
     commit(remote)
-    cli("skills", "source", "update")
+    cli("library", "source", "update")
     assert cli("instance", "avatars", "pull", "--collection", "musiciens").exit_code == 3  # ambiguous
 
 
 def test_a_session_may_not_pull_an_avatar(cli, world, remote, spawn):
-    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("library", "source", "add", "--source", "acme/templates")
     env = {"DEBUSSY_SESSION_ID": spawn("alpha").session}
     assert cli("instance", "avatars", "pull", "--avatar", "bach.png", env=env).exit_code == 3
     assert not (world.folder.parent / "avatars").exists()
@@ -91,7 +91,7 @@ def cli_update(world):
 
 def test_an_avatar_changed_upstream_is_shown_then_upgraded_or_kept(cli, world, remote):
     here = world.folder.parent / "avatars" / "bach.png"
-    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("library", "source", "add", "--source", "acme/templates")
     cli("instance", "avatars", "pull", "--avatar", "bach.png")
     assert cli("instance", "avatars", "keep", "--avatar", "bach.png").exit_code == 3  # nothing changed upstream
     moved(remote, world)
@@ -107,7 +107,7 @@ def test_an_avatar_changed_upstream_is_shown_then_upgraded_or_kept(cli, world, r
 
 
 def test_a_session_may_not_choose_an_avatars_update(cli, world, remote, spawn):
-    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("library", "source", "add", "--source", "acme/templates")
     cli("instance", "avatars", "pull", "--avatar", "bach.png")
     moved(remote, world)
     env = {"DEBUSSY_SESSION_ID": spawn("alpha").session}

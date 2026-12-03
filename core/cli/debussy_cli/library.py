@@ -85,15 +85,3 @@ def source_update(source: Annotated[str, typer.Option("--source", help="One sour
         )
         or "no library plugged in"
     )
-
-
-def _notice() -> None:
-    typer.echo("`debussy skills source` is deprecated: use `debussy library source`", err=True)
-
-
-def deprecated_source() -> typer.Typer:
-    """`skills source`: the commands of `library source`, announcing on stderr that they moved."""
-    alias = typer.Typer(callback=_notice, no_args_is_help=True)
-    for command in source.registered_commands:
-        alias.registered_commands.append(command)
-    return alias

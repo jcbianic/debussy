@@ -184,7 +184,7 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     st = kept.state()
     assert st.changed and st.defined is not None and st.defined.name == "Démo II" and not st.problem
     assert [(c.field, c.running, c.defined, c.reconfigured) for c in st.changes] == [("name", "Démo", "Démo II", False)]
-    (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'icon = "logo.svg"\ndev = true'))
+    (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'icon = "logo.svg"'))
     assert [(c.field, c.running, c.defined) for c in kept.state().changes] == [
         ("icon", None, "logo.svg"),
         ("product", "acme/app", None),
@@ -286,11 +286,11 @@ def test_verify_is_a_subject_of_the_steward_told_to_check_the_boards(world, kept
 # ---- its Instance Steward's post (ADR 0042)
 
 
-def defined(world, tmp_path, steward, key="steward"):
-    """An instance whose `[instance] steward` (or its former `master`, `key`) is `steward` (a TOML value), ravel and satie declared, faure too."""
+def defined(world, tmp_path, steward):
+    """An instance whose `[instance] steward` is `steward` (a TOML value), ravel and satie declared, faure too."""
     folder = tmp_path / "posted"
     folder.mkdir()
-    (folder / FILE).write_text(TOML + f"{key} = {steward}\n")
+    (folder / FILE).write_text(TOML + f"steward = {steward}\n")
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     for id in ("ravel", "satie"):
@@ -345,14 +345,11 @@ def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, steward, wh
     assert why in defined(world, tmp_path, steward).state().problem
 
 
-def test_the_former_master_key_of_the_instance_gives_the_same_post_and_names_itself_when_it_does_not_read(world, tmp_path):
-    for key, wanted in (("steward", ""), ("master", "")):
-        folder = tmp_path / key
-        folder.mkdir()
-        assert defined(world, folder, '"ravel"', key=key).state().problem == wanted
-    folder = tmp_path / "bad"
-    folder.mkdir()
-    assert "instance.master : l'agent 'nadia' n'est déclaré ni" in defined(world, folder, '"nadia"', key="master").state().problem
+def test_the_post_of_the_instance_steward_is_read_from_steward_and_names_itself_when_it_does_not_read(world, tmp_path):
+    ok, bad = tmp_path / "ok", tmp_path / "bad"
+    ok.mkdir(), bad.mkdir()
+    assert defined(world, ok, '"ravel"').state().problem == ""
+    assert "instance.steward : l'agent 'nadia' n'est déclaré ni" in defined(world, bad, '"nadia"').state().problem
 
 
 def archived(world, tmp_path, agent):

@@ -9,15 +9,14 @@ owns it, and its definition is a versioned file of its repository, not a table o
     channel = "nightly"         # optional: the tags of Debussy it takes, "stable" (default: its published versions) or "nightly"
                                 # (its nightlies too); what `update check` counts (ADR 0015, C1)
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
+    curtain = "…"               # optional: the console's curtain scene, read by `debussy.instance` (curtain.py), not here
     language = "fr"             # optional: the console's language for a browser that chose none, "fr" (default) or "en" (ADR 0069)
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
     steward = "ravel"           # optional: its Instance Steward's post, in the grammar of a board's (an agent;
                                 # ADR 0042): agents of the post instance-steward; without it, the core's agent, instance-steward
-                                # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0074)
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
-    posts     = ["instance-steward", "board-steward", "handler"]   # the post of the agent a session plays (ADR 0042, D4); `functions` and
-                                # the former words (`*-master`, `orchestrator`) are read for one more version and said (ADR 0074)
+    posts     = ["instance-steward", "board-steward", "handler"]   # the post of the agent a session plays (ADR 0042, D4)
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
@@ -84,16 +83,10 @@ from typing import Any, Literal, get_args
 from pydantic import Field
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy.kernel.views import Former, View
+from debussy.kernel.views import View
 
 FILE = "debussy.toml"
-FORMER_WORDS = {
-    "orchestrator": "handler",
-    "board-master": "board-steward",
-    "stage-master": "stage-steward",
-    "task-master": "task-steward",
-    "instance-master": "instance-steward",
-}  # the former words of a post, read as the new ones for a version (ADR 0073, 0074): the posts are the bricks', written here only to read `[priority] posts`
+INSTANCE_KEYS = ("id", "name", "version", "channel", "icon", "product", "language", "steward", "curtain")  # what `[instance]` may say
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -213,9 +206,6 @@ class Instance(View):
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
-    former: tuple[
-        Former, ...
-    ] = ()  # where its file still says a former form, read for a version (ADR 0073, 0074): `[instance] master`, `[priority] functions`
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     steward: Any = Field(
         default=None, exclude=True
@@ -285,6 +275,8 @@ def read(folder: Path) -> Instance:
 
     if not isinstance(section, dict):
         raise bad("pas de table [instance]")
+    if unknown := sorted(set(section) - {*INSTANCE_KEYS}):
+        raise bad(f"instance : clé inconnue {unknown[0]!r}, {', '.join(INSTANCE_KEYS)} sont attendues")
     fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product", "channel")}
     if not isinstance(fields["id"], str) or not ID.fullmatch(fields["id"]):
         raise bad("id : minuscules, chiffres et -, selon [a-z0-9][a-z0-9-]*")
@@ -307,11 +299,7 @@ def read(folder: Path) -> Instance:
     ports = _ports(data.get("ports", {}), bad)
     listen = _listen(data.get("listen", {}), bad)
     runners_listen, runners_port = _runners(data.get("runners", {}), bad)
-    priority, former = _priority(data.get("priority", {}), bad)
-    if "steward" in section and "master" in section:
-        raise bad("instance : `steward` et `master` à la fois : master est l'ancienne clé de steward, garde `steward`")
-    if "master" in section:
-        former = (Former("instance.master", "steward"), *former)
+    priority = _priority(data.get("priority", {}), bad)
     return Instance(
         folder=folder,
         id=fields["id"],
@@ -328,11 +316,10 @@ def read(folder: Path) -> Instance:
         runners_listen=runners_listen,
         runners_port=runners_port,
         priority=priority,
-        former=former,
         relief=_relief(data.get("relief", {}), bad),
         archive=_archive(data["archive"], bad) if "archive" in data else None,
         groups=_groups(data.get("groups", []), bad),
-        steward=section.get("steward", section.get("master")),
+        steward=section.get("steward"),
         extensions=data.get("extensions"),
     )
 
@@ -387,31 +374,18 @@ def _runners(table: object, bad: Callable[[str], DomainError]) -> tuple[str, int
     return address.strip(), table.get("port", RUNNERS_PORT)
 
 
-def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
-    """`[priority]` read, and where it still says a former form: the key `functions` reads as `posts`, a former word (`orchestrator`,
-    `board-master`…) as the one that replaces it (ADR 0073, 0074); both the new and the former, at once, are refused."""
+def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
+    """`[priority]` read: its lists of words, each without duplicate."""
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
     if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042
         raise bad('[priority] roles ne se lit plus : la priorité se dit par poste, [priority] posts = ["board-steward", …]')
-    if unknown := sorted(set(table) - {*Priority.model_fields, "functions"}):
+    if unknown := sorted(set(table) - set(Priority.model_fields)):
         raise bad(f"priority : clé inconnue {unknown[0]!r}, posts, boards ou states sont attendues")
-    if "posts" in table and "functions" in table:
-        raise bad("priority : `posts` et `functions` à la fois : functions est l'ancienne clé de posts, garde `posts`")
     for name, words in table.items():
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
-    former: list[Former] = [Former("priority.functions", "posts")] if "functions" in table else []
-    key = "functions" if "functions" in table else "posts"
-    words = table.get(key, [])
-    for i, word in enumerate(words):
-        if word in FORMER_WORDS:
-            now = FORMER_WORDS[word]
-            if now in words:
-                raise bad(f"priority.{key} : `{now}` et `{word}` à la fois : {word} est l'ancien mot de {now}, garde `{now}`")
-            former.append(Former(f"priority.{key}[{i}]", now))
-    read = {("posts" if name == "functions" else name): [FORMER_WORDS.get(w, w) for w in ws] for name, ws in table.items()}
-    return Priority(**{name: tuple(ws) for name, ws in read.items()}), tuple(former)
+    return Priority(**{name: tuple(ws) for name, ws in table.items()})
 
 
 def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, ...]:

@@ -482,11 +482,10 @@ class Upkeep:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
     def _post(self, i: Instance) -> Post:
-        """The Instance Steward's post of `i` (`[instance] steward`, or its former `master`; `instance-steward` when unwritten), in the grammar
-        of a board's post, its agents declared by the instance or the core; INVALID saying why, as a board, at the key the file says."""
-        key = "master" if any(f.place == "instance.master" for f in i.former) else "steward"
+        """The Instance Steward's post of `i` (`[instance] steward`; `instance-steward` when unwritten), in the grammar of a board's
+        post, its agents declared by the instance or the core; INVALID saying why, as a board, at the key the file says."""
         try:
-            return read_post(i.steward or STEWARD, f"instance.{key}", INSTANCE_STEWARD, [STEWARD, *self._agents.declared()])
+            return read_post(i.steward or STEWARD, "instance.steward", INSTANCE_STEWARD, [STEWARD, *self._agents.declared()])
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 

@@ -77,7 +77,7 @@ def remote(world, tmp_path):
 
 
 def test_personas_are_listed_and_pulled_with_their_avatar_and_the_refusals_have_their_codes(cli, world, remote):
-    assert cli("skills", "source", "add", "--source", "acme/templates").exit_code == 0
+    assert cli("library", "source", "add", "--source", "acme/templates").exit_code == 0
     r = cli("instance", "personas", "list")
     assert [line.split()[:2] for line in r.output.splitlines()] == [["faceless", "offered"], ["farrenc", "offered"]]
     assert cli("instance", "personas", "pull", "--persona", "ghost").exit_code == 1
@@ -91,7 +91,7 @@ def test_personas_are_listed_and_pulled_with_their_avatar_and_the_refusals_have_
 
 def test_a_persona_changed_upstream_is_upgraded_or_kept_and_a_session_may_not(cli, world, remote, spawn):
     here = world.folder.parent / "personas" / "farrenc.toml"
-    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("library", "source", "add", "--source", "acme/templates")
     cli("instance", "personas", "pull", "--persona", "farrenc")
     assert cli("instance", "personas", "keep", "--persona", "farrenc").exit_code == 3  # nothing changed upstream
     (remote / "personas" / "farrenc.toml").write_text(FARRENC.replace("Farrenc", "Farrenc II"))

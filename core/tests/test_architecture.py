@@ -2035,8 +2035,8 @@ def test_the_command_to_an_agent_guard_bites():
     assert commands_told_in(source) == {"debussy card state", "debussy run"}
 
 
-# The core says handler (ADR 0073). A card's post is its handler: the former word, `orchestrat…`, is kept only where the file still reads
-# it or says it in its ordinary sense, and each place is named here with its reason. The guard reads core/ and docs/, and the READMEs of
+# The core says handler (ADR 0073). A card's post is its handler: the former word, `orchestrat…`, is kept only where a file proves it is
+# refused, a migration or a removed route says it, or in its ordinary sense; each place is named in SAYS_ORCHESTRATOR with its reason. The guard reads core/ and docs/, and the READMEs of
 # the instances; it leaves out the ADRs, the dated notes (docs/research/, docs/operating/: what was written then stays as it was) and the
 # glossary's _Avoid_ line. Anything else that says it fails: the renaming holds against the branches still in flight.
 FORMER_WORD = re.compile(r"orchestrat", re.IGNORECASE)
@@ -2048,18 +2048,13 @@ AVOID_LINE = "_Avoid_: Orchestrator (the former word, ADR 0073), card session, w
 # on a line that also says page or presenter, or with the verb alone (a card's post is a noun: its orchestrator, in the console, is the
 # former word and fails).
 PAGE_SENSE = re.compile(r"\bpages?\b|presenters?|\borchestrates?\b", re.IGNORECASE)
-READ_FOR_A_VERSION: dict[str, str] = {
-    "core/domain/debussy/kernel/instance.py": '`[priority] functions = ["orchestrator"]` still reads as `handler`',
-    "core/domain/debussy/kernel/views.py": "the docstring of `Former`: its example is the former key",
+SAYS_ORCHESTRATOR: dict[str, str] = {
     # the migration rewrites the role the core composed, and the schema lists it
     "core/domain/debussy/card/store.py": "SCHEMA_V20: `card-orchestrator` becomes `card-handler`",
     "core/domain/debussy/schema.py": "the line of SCHEMA_V20 in MIGRATIONS",
     # the tests that feed the former forms to the code that reads them
     "core/domain/tests/test_board_model.py": "proves the former key of a card type, and the board-wide one, are refused",
     "core/domain/tests/test_card_handler_role.py": "seeds a ledger with the former role and migrates it",
-    "core/domain/tests/test_instance.py": "the former function of `[priority]`",
-    "core/domain/tests/test_settings_build.py": "the former word of a function, still classified",
-    "core/cli/tests/test_cli.py": "`instance show` says the former function",
     "core/gateway/tests/test_card_gateway.py": "the route `/cards/{id}/orchestrator` is gone, with no alias",
     # this file: the migration's comment above, and this guard
     "core/tests/test_architecture.py": "SCHEMA_V20 in the pins, and the guard itself",
@@ -2068,7 +2063,7 @@ READ_FOR_A_VERSION: dict[str, str] = {
 
 def the_former_word_in(path: str, text: str) -> list[str]:
     """The lines of `path` (relative to the repository root) that say the former word where nothing allows it."""
-    if path.startswith(TOLD_ELSEWHERE) or path in READ_FOR_A_VERSION:
+    if path.startswith(TOLD_ELSEWHERE) or path in SAYS_ORCHESTRATOR:
         return []
     return [
         f"{path}:{n}: {line.strip()[:120]}"
@@ -2077,8 +2072,8 @@ def the_former_word_in(path: str, text: str) -> list[str]:
     ]
 
 
-# The core says steward (ADR 0074): the four posts that were the "masters" are stewards. The former word is read for a version where the
-# file still reads the former forms (the grammar, `Former`, the migrations, the tests of the transition), and it is the stored id of a
+# The core says steward (ADR 0074): the four posts that were the "masters" are stewards. The former word stays where a test proves it is
+# refused or a migration and a removed route say it (SAYS_MASTER, each with its reason), and it is the stored id of a
 # post's board, `poste-master-<board>`, everywhere (a board's id names its file, its owner `board:<id>` and its rows: it keeps the word it
 # was born with, `poste.STORED`). Anything else that says it fails: the renaming holds against the branches still in flight. The ADRs, the
 # dated notes and the glossary's _Avoid_ lines are left out, as for the handler. Nothing in the core says `master` in its other senses (a
@@ -2088,21 +2083,15 @@ MASTER_WORD = re.compile(r"(?<![a-z0-9])masters?(?![a-z0-9])", re.IGNORECASE)
 # Said anywhere, and named: the stored id of a post's board and the function that composes it (`poste.master_of`, kept by the Director's
 # decision), and SQLite's own table, which the migrations' tests read.
 STORED_ID = re.compile(r"poste-master\b|\bmaster_of\b|\bsqlite_master\b")
-READ_MASTER_FOR_A_VERSION: dict[str, str] = {
-    # the readers of the former forms
-    "core/domain/debussy/kernel/instance.py": "reads `[instance] master` and the former words `*-master` of `[priority]` as the steward's",
-    "core/domain/debussy/instance/upkeep.py": "tells the former key `instance.master` from the new one when it reads the steward's post",
+SAYS_MASTER: dict[str, str] = {
     # the migration and the stored id
     "core/domain/debussy/board/store.py": "SCHEMA_V15 renames the roles and the names the core composed: the old ones are its subject",
     # the tests that feed the former forms to the code that reads them
     "core/domain/tests/test_steward_names_migration.py": "seeds a ledger with the former roles and names and migrates it",
     "core/domain/tests/test_agents.py": "a former ledger of the Session tests, whose agent is named `master`: the schema of its time",
     "core/domain/tests/test_board_model.py": "proves the former keys of a board are refused",
-    "core/domain/tests/test_instance.py": "the former key and the former words of `[priority]`",
-    "core/domain/tests/test_upkeep.py": "the post of the steward read from the former key",
-    "core/domain/tests/test_settings_build.py": "the former words of a post, still classified",
+    "core/domain/tests/test_instance.py": "proves `[instance] master` is refused",
     "core/cli/tests/test_board_cli.py": "`board check` of the former keys; the helps say the former word nowhere",
-    "core/cli/tests/test_cli.py": "`instance show` says the former key and the former words",
     "core/gateway/tests/test_gateway.py": "the former name `instance-master` no longer answers as an assignment: the route says nothing of it",
     "core/gateway/tests/test_board_gateway.py": "the route `/boards/{id}/master` is gone, with no alias",
     # this file: the migration's pin, and this guard
@@ -2112,7 +2101,7 @@ READ_MASTER_FOR_A_VERSION: dict[str, str] = {
 
 def the_master_word_in(path: str, text: str) -> list[str]:
     """The lines of `path` that say `master` where nothing allows it: the stored id of a post's board is not the word."""
-    if path.startswith(TOLD_ELSEWHERE) or path in READ_MASTER_FOR_A_VERSION:
+    if path.startswith(TOLD_ELSEWHERE) or path in SAYS_MASTER:
         return []
     return [
         f"{path}:{n}: {line.strip()[:120]}"
@@ -2148,11 +2137,11 @@ def test_the_core_says_handler():
     } <= names
     said = [line for p in files for line in the_former_word_in(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))]
     assert not said, (
-        "the core says handler, not the former word (ADR 0073; a place that must read it goes in READ_FOR_A_VERSION):\n" + "\n".join(said)
+        "the core says handler, not the former word (ADR 0073; a place that must say it goes in SAYS_ORCHESTRATOR):\n" + "\n".join(said)
     )
-    assert not [f for f in READ_FOR_A_VERSION if f not in names], "a place of READ_FOR_A_VERSION no longer exists"
-    assert not [f for f in READ_FOR_A_VERSION if not FORMER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
-        "a place of READ_FOR_A_VERSION no longer says the former word: remove it from the list"
+    assert not [f for f in SAYS_ORCHESTRATOR if f not in names], "a place of SAYS_ORCHESTRATOR no longer exists"
+    assert not [f for f in SAYS_ORCHESTRATOR if not FORMER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
+        "a place of SAYS_ORCHESTRATOR no longer says the former word: remove it from the list"
     )
 
 
@@ -2172,7 +2161,7 @@ def test_the_handler_guard_bites():
     assert the_former_word_in("docs/adr/0021-x.md", "the card's orchestrator\n") == []
     assert the_former_word_in("docs/research/x.md", "the card's orchestrator\n") == []
     assert the_former_word_in("docs/operating/x.md", "the card's orchestrator\n") == []
-    assert the_former_word_in("core/domain/debussy/kernel/instance.py", "the card orchestrator\n") == []
+    assert the_former_word_in("core/domain/debussy/card/store.py", "the card orchestrator\n") == []
     assert the_former_word_in("core/domain/debussy/card/model.py", "the card orchestrator\n") != []
 
 
@@ -2182,12 +2171,12 @@ def test_the_core_says_steward():
     assert {"AGENTS.md", "core/domain/debussy/board/grammar.py", "docs/GLOSSARY.md"} <= names
     said = [line for p in files for line in the_master_word_in(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))]
     assert not said, (
-        "the core says steward, not master (ADR 0074; a place that must read the former word goes in READ_MASTER_FOR_A_VERSION):\n"
+        "the core says steward, not master (ADR 0074; a place that must say the former word goes in SAYS_MASTER):\n"
         + "\n".join(said)
     )
-    assert not [f for f in READ_MASTER_FOR_A_VERSION if f not in names], "a place of READ_MASTER_FOR_A_VERSION no longer exists"
-    assert not [f for f in READ_MASTER_FOR_A_VERSION if not MASTER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
-        "a place of READ_MASTER_FOR_A_VERSION no longer says the former word: remove it from the list"
+    assert not [f for f in SAYS_MASTER if f not in names], "a place of SAYS_MASTER no longer exists"
+    assert not [f for f in SAYS_MASTER if not MASTER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
+        "a place of SAYS_MASTER no longer says the former word: remove it from the list"
     )
 
 

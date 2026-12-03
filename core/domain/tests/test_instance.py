@@ -11,7 +11,6 @@ from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
 from debussy.kernel.settings import Settings
-from debussy.kernel.views import Former
 
 TOML = """
 [instance]
@@ -31,11 +30,6 @@ def define(folder: Path, text: str = TOML) -> Path:
 def test_read_gives_the_definition(tmp_path):
     i = read(define(tmp_path))
     assert (i.folder, i.id, i.name, i.version, i.icon) == (tmp_path, "acme", "Acme", "0.1.0", "imagery/logo.svg")
-
-
-def test_whether_it_is_a_dev_instance_is_not_its_definition_s_to_say(tmp_path):
-    # the definition is the repository's, the same for everyone who runs it; the ledger is each machine's
-    assert "dev" not in read(define(tmp_path, TOML + "dev = true\n")).model_dump()
 
 
 def test_the_language_is_french_unless_the_definition_says_english_and_nothing_else_reads(tmp_path):
@@ -254,52 +248,35 @@ def test_the_priority_ranks_by_function_then_board_then_state_what_it_does_not_n
     assert p.rank("", "c", "build") == (2, 2, 1)  # an agent without a function comes after those the list names
 
 
-def test_the_priority_says_its_posts_and_no_former_form(tmp_path):
+def test_the_priority_says_its_posts(tmp_path):
     i = read(define(tmp_path, TOML + '[priority]\nposts = ["instance-steward", "board-steward", "handler"]\n'))
-    assert i.priority.posts == ("instance-steward", "board-steward", "handler") and i.former == ()
+    assert i.priority.posts == ("instance-steward", "board-steward", "handler")
 
 
-def test_the_former_functions_key_and_words_of_the_priority_rank_as_the_posts_and_are_said(tmp_path):
-    new = read(define(tmp_path / "new", TOML + '[priority]\nposts = ["board-steward", "handler", "stage-steward"]\n'))
-    old = read(define(tmp_path / "old", TOML + '[priority]\nfunctions = ["board-master", "orchestrator", "stage-master"]\n'))
-    assert old.priority == new.priority and old.priority.rank("handler", "", "") == (1, 0, 0)
-    assert new.former == ()
-    assert old.former == (
-        Former("priority.functions", "posts"),
-        Former("priority.functions[0]", "board-steward"),
-        Former("priority.functions[1]", "handler"),
-        Former("priority.functions[2]", "stage-steward"),
-    )
-
-
-def test_a_former_word_in_the_new_key_is_read_and_said_where_it_is(tmp_path):
-    i = read(define(tmp_path, TOML + '[priority]\nposts = ["handler", "task-master", "instance-master"]\n'))
-    assert i.priority.posts == ("handler", "task-steward", "instance-steward")
-    assert i.former == (Former("priority.posts[1]", "task-steward"), Former("priority.posts[2]", "instance-steward"))
+def test_a_word_that_is_no_post_is_read_as_written_and_ranks_as_a_typo(tmp_path):
+    i = read(define(tmp_path, TOML + '[priority]\nposts = ["handler", "ghost", "stage-steward"]\n'))
+    assert i.priority.posts == ("handler", "ghost", "stage-steward")
 
 
 @pytest.mark.parametrize(
-    ("table", "why"),
-    [
-        ('posts = ["handler"]\nfunctions = ["handler"]', "`posts` et `functions` à la fois"),
-        ('posts = ["board-steward", "board-master"]', "`board-steward` et `board-master` à la fois"),
-        ('functions = ["handler", "orchestrator"]', "`handler` et `orchestrator` à la fois"),
-    ],
+    "extra",
+    ['master = { ravel = 2 }\n', 'master = "x"\n', 'colour = "red"\n', "dev = true\n"]  # `dev` is each machine's, not the definition's,
 )
-def test_both_the_new_and_the_former_form_of_the_priority_are_refused_keeping_the_new_one(tmp_path, table, why):
+def test_an_unknown_key_of_the_instance_is_refused_master_among_them(tmp_path, extra):
     with pytest.raises(DomainError) as e:
-        read(define(tmp_path, TOML + f"[priority]\n{table}\n"))
-    assert e.value.code == "BAD_INSTANCE" and why in e.value.why and "garde" in e.value.why
+        read(define(tmp_path, TOML + extra))
+    key = extra.split(" ")[0]
+    assert e.value.code == "BAD_INSTANCE" and f"instance : clé inconnue '{key}'" in e.value.why and "sont attendues" in e.value.why
 
 
-def test_the_instance_says_its_steward_and_the_former_master_reads_as_it_and_is_said(tmp_path):
-    new = read(define(tmp_path / "new", TOML + "steward = { ravel = 2, satie = 1 }\n"))
-    assert new.steward == {"ravel": 2, "satie": 1} and new.former == ()
-    old = read(define(tmp_path / "old", TOML + "master = { ravel = 2, satie = 1 }\n"))
-    assert old.steward == new.steward and old.former == (Former("instance.master", "steward"),)
+def test_the_functions_key_of_the_priority_is_an_unknown_key(tmp_path):
     with pytest.raises(DomainError) as e:
-        read(define(tmp_path / "both", TOML + 'steward = "a"\nmaster = "a"\n'))
-    assert e.value.code == "BAD_INSTANCE" and "`steward` et `master` à la fois" in e.value.why and "garde `steward`" in e.value.why
+        read(define(tmp_path, TOML + '[priority]\nfunctions = ["handler"]\n'))
+    assert e.value.code == "BAD_INSTANCE" and "priority : clé inconnue 'functions'" in e.value.why
+
+
+def test_the_instance_says_its_steward(tmp_path):
+    assert read(define(tmp_path, TOML + "steward = { ravel = 2, satie = 1 }\n")).steward == {"ravel": 2, "satie": 1}
 
 
 def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
@@ -315,7 +292,6 @@ def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
         "[priority]\nteams = []",
         "[priority]\nposts = 'board-steward'",
         "[priority]\nfunctions = 'board-master'",
-        "[priority]\nfunctions = [1]",
         "[priority]\nboards = ['a', 'a']",
     ],
 )

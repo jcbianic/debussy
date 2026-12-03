@@ -872,26 +872,13 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     )
 
 
-def test_instance_show_says_the_former_forms_of_its_priority_and_its_steward(monkeypatch, tmp_path, cli):
-    head = '[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n{steward}\n'
+def test_instance_show_says_nothing_to_migrate(monkeypatch, tmp_path, cli):
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     (tmp_path / "debussy.toml").write_text(
-        head.format(steward='steward = "debussy"') + '[priority]\nposts = ["board-steward", "handler"]\n'
+        '[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nsteward = "debussy"\n[priority]\nposts = ["board-steward", "handler"]\n'
     )
     assert "to migrate" not in cli("instance", "show").output
-    assert json.loads(cli("instance", "show", "--json").output)["instance"]["former"] == []
-    (tmp_path / "debussy.toml").write_text(
-        head.format(steward='master = "debussy"') + '[priority]\nfunctions = ["board-master", "orchestrator"]\n'
-    )
-    shown = cli("instance", "show").output
-    assert "to migrate: instance.master is now `steward`" in shown and "to migrate: priority.functions is now `posts`" in shown
-    assert "to migrate: priority.functions[0] is now `board-steward`" in shown and "priority.functions[1] is now `handler`" in shown
-    assert [f["place"] for f in json.loads(cli("instance", "show", "--json").output)["instance"]["former"]] == [
-        "instance.master",
-        "priority.functions",
-        "priority.functions[0]",
-        "priority.functions[1]",
-    ]
+    assert "former" not in json.loads(cli("instance", "show", "--json").output)["instance"]
 
 
 def test_instance_show_says_why_a_declared_extension_is_not_loaded(monkeypatch, tmp_path, cli):

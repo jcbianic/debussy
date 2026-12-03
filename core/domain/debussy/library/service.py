@@ -184,9 +184,8 @@ class Declared:
     def _read(self) -> tuple[list[str], list[Line]]:
         if self._file is None:
             return [], []
-        for here in (self._file, self._file.with_name(lockfile.LEGACY)):  # library.toml wins over the old name
-            if here.is_file():
-                return lockfile.read(here.read_text(), self._kind, self._check, here.name)
+        if self._file.is_file():
+            return lockfile.read(self._file.read_text(), self._kind, self._check, self._file.name)
         return [], []
 
     def refs(self) -> list[str]:
@@ -204,14 +203,13 @@ class Declared:
         self._home.mkdir(parents=True, exist_ok=True)
         with (self._home / "library.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            before = next((h.read_text() for h in (file, file.with_name(lockfile.LEGACY)) if h.is_file()), "")
+            before = file.read_text() if file.is_file() else ""
             refs, lines = self._read()
             refs, lines = change(refs, lines)
             text = lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind), lockfile.foreign(before))  # the rest stays
             tmp = file.with_name(file.name + ".tmp")
             tmp.write_text(text)
             os.replace(tmp, file)
-            file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
 
     def record(self, *lines: Line) -> None:
         """The lines of what was just pulled, added to the lockfile: the last step of a pull, once its files are written."""
