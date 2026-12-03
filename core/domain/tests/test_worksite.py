@@ -585,7 +585,7 @@ def test_the_default_clone_at_a_runner_is_said_there_or_not(tmp_path):
 
 
 def test_the_keys_are_the_folders_and_benches_here(tmp_path):
-    root, benches = tmp_path / "cards", tmp_path / ".cards"
+    root, benches = tmp_path / "homes", tmp_path / ".benches"
     (root / "7").mkdir(parents=True), (root / "scratch").mkdir(), (root / "note.txt").write_text("x")
     (benches / "9").mkdir(parents=True), (benches / ".gitignore").write_text("*\n")
     assert Worksites(root, benches=benches).keys() == {"7", "scratch", "9"}  # keys are opaque; a file is not one

@@ -282,6 +282,17 @@ class CardStore:
         commit, and everything written is kept whole, or not at all."""
         return self._ledger.transaction()
 
+    def counter(self) -> int:
+        """The last number given to a card (0: none yet)."""
+        r = self._db.execute("SELECT seq FROM sqlite_sequence WHERE name = 'cards'").fetchone()
+        return int(r[0]) if r else 0
+
+    def floor(self, n: int) -> None:
+        """The counter of cards held at `n` at least: the next card is numbered above it, never below. Written only when the counter is
+        under `n` (a restored ledger remembers fewer cards than the machine holds folders for); a counter above is left as it is."""
+        self._db.execute("INSERT INTO sqlite_sequence (name, seq) SELECT 'cards', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'cards')")
+        self._db.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'cards' AND seq < ?", (n, n))
+
     def card(self, id: int) -> CardEntry | None:
         r = self._db.execute("SELECT * FROM cards WHERE id=?", (id,)).fetchone()
         return _card(r) if r else None
