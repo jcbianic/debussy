@@ -363,9 +363,8 @@ def test_media_keeps_a_file_under_a_folder_of_its_own_and_drops_it_there(tmp_pat
     assert name.startswith("framing/") and name.endswith("-f.md")
     assert media.path(12, name).parent == tmp_path / "media" / "12" / "framing"
     assert media.path(12, name).read_text() == "x"
-    written = media.write(12, "a.png", b"p", under="we ird/ty pe")  # sanitised like a file name
-    assert media.path(12, written).parent.parent == tmp_path / "media" / "12"
-    assert "/" not in written.split("/", 1)[0] and written.count("/") == 1
+    odd = media.keep(12, source, under="we ird/ty pe")  # sanitised like a file name
+    assert odd.split("/")[0] == "we-ird-ty-pe" and odd.count("/") == 1
     media.drop(12, name)
     assert not media.path(12, name).exists() and source.exists()
     for bad in ("..", "."):

@@ -36,14 +36,14 @@ class Media:
             raise not_found("FILE", f"pas de fichier {source}")
         return self._put(key, source.name, lambda to: shutil.copyfile(source, to), str(source), under)
 
-    def write(self, key: int | str, name: str, data: bytes, under: str = "") -> str:
+    def write(self, key: int | str, name: str, data: bytes) -> str:
         """`data` kept among the files of `key` as `name` would be by `keep`; the name it is kept under."""
-        return self._put(key, name, lambda to: to.write_bytes(data), name, under)
+        return self._put(key, name, lambda to: to.write_bytes(data), name, "")
 
     def _put(self, key: int | str, name: str, put: Callable[[Path], object], shown: str, under: str) -> str:
         folder = _UNSAFE.sub("-", under)[-NAME_MAX:]
         if under and folder.strip(".") == "":
-            raise invalid("FILE", f"un dossier de rangement sans point ni vide, pas {under!r}")
+            raise invalid("FILE", f"un dossier de rangement qui ne soit ni vide ni fait de points, pas {under!r}")
         kept = f"{uuid.uuid4().hex[:12]}-{_UNSAFE.sub('-', name)[-NAME_MAX:]}"
         if folder:
             kept = f"{folder}/{kept}"

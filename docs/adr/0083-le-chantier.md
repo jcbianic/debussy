@@ -92,8 +92,9 @@ L'établi quitte la racine de l'instance pour le runtime, hors de tout dépôt.
   `<runtime>/benches`). `CARDS_FOLDER` disparaît.
 - **Plus de `.gitignore`.** Le runtime n'est dans aucun dépôt : Chantier n'écrit plus rien dans `benches/` que le dossier de la carte, et un
   `.gitignore` posé à la main y est laissé tel quel. Sans instance, `<runtime>/benches` est couvert par le `runtime/` du `.gitignore` racine.
-- **La tension est levée.** Le brief (`bench_brief`) dit « hors de tout dépôt » : le chemin révélé au travail n'est plus celui d'un dossier
-  de l'instance, et `git add -f` n'a plus de sens.
+- **La tension est déplacée, pas levée.** Le brief (`bench_brief`) dit « hors de tout dépôt » : le chemin révélé au travail n'est plus
+  celui d'un dossier de l'instance, et `git add -f` n'a plus de sens. Mais c'est maintenant un chemin du runtime, où sont le ledger et la
+  clé (ADR 0015). Elle reste acceptable au même titre qu'avant : un pointeur, pas un accès (`IN_THE_WORK` tient).
 - **Pourquoi `.cards/` n'a jamais servi.** Il était à la racine de l'instance, où le hook bloque toute écriture : l'agent ne pouvait
   pas y déposer ses brouillons. Le runtime n'est pas sous le hook, et les sessions tournent en `bypassPermissions`.
 - Inchangé : un pointeur et jamais un cwd, `clear` supprime l'établi avec la carte, `Worksites.bench(key) -> str`. Le rangement par type

@@ -169,4 +169,6 @@ dossier d'un niveau puis un nom.
   dépôts restent à plat ; le schéma SQL ne change pas (`schema.lock` intact).
 - **La garde de `drop`** (la seule voie qui supprime) passe d'« un nom, jamais un chemin » à « un ou deux segments » : elle refuse un
   segment vide, `.` ou `..`, un `\`, un chemin absolu et trois segments ou plus.
+- **Dossier vide.** Un dépôt refusé après sa copie, ou élagué, laisse son dossier `<type>/` vide : `drop` ne retire que le fichier. Sans
+  effet, et `clear` emporte tout avec la carte.
 - **Inchangés** : le récap et les pièces jointes du propriétaire, qui restent à plat dans son dossier ; ils ne passent pas par `file`.

@@ -719,9 +719,10 @@ delegations work too (ADR 0083); its **bench** is beside it, not in it. French: 
 _Avoid_: Workspace, sandbox, worktree
 
 **Bench**:
-A card's own folder in the instance, `<instance>/.cards/<n>/` (bare: under the runtime), where its agent prepares the files it will
-deposit: made when the card wakes, with or without a repository, ignored by git by a `.gitignore` (`*`) in `.cards/`, given to the handler
-as data in its brief (never as its working folder), and gone with the card (ADR 0083, card 296). Not the copy Debussy keeps of a deposited
+A card's own folder in the instance's runtime, `<runtime>/benches/<n>/` (`~/.local/state/debussy/<instance>/benches/<n>/`), outside
+any repository, where its agent prepares the files it will deposit: made when the card wakes, with or without a repository, given to the
+handler as data in its brief (never as its working folder), and gone with the card (ADR 0083, cards 296 and 333; it was
+`<instance>/.cards/<n>/`, ignored by a `.gitignore`). Not the copy Debussy keeps of a deposited
 artifact (`<runtime>/media/`), and not a work folder. French: *établi*.
 _Avoid_: Scratch, drafts, tmp
 

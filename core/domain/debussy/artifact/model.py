@@ -193,7 +193,7 @@ class Shot:
 
 @dataclass(frozen=True)
 class Deposit:
-    """What one deposit holds: its type (one its declarant gives), the name of its file where Debussy keeps it (empty for a link),
+    """What one deposit holds: its type (one its declarant gives), its file, the path in its owner's folder of the media where Debussy keeps it (`<type>/<uid>-<name>`, or `<uid>-<name>` on a line from before; empty for a link),
     its address when its type is a link, its questions when its type is a questionnaire, the capture it is when it is captures (read at
     the deposit; `plan`: the manifest's plan, on the lines from before), the `commit` the capture is tied to and its date `commit_at`
     (empty on a line from before), `set`, the token the files of one deposit share (empty on a line from before: it joins the

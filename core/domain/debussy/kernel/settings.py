@@ -102,7 +102,7 @@ class Settings:
 
     @property
     def benches(self) -> Path:
-        """Where each card has its bench, `<runtime>/benches`, in the instance's runtime and so in no repository (card 333; it was
+        """Where each card has its bench, `<runtime>/benches`, in the instance's runtime, outside any repository (bare: `<home>/runtime`, in the checkout but ignored by git; card 333; it was
         `.cards/` at the instance's root, card 296). Not made here: the module Chantier makes a bench."""
         return self.runtime / "benches"
 
