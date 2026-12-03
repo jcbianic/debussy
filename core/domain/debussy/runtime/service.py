@@ -41,9 +41,14 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.views import View
 from debussy.runtime import backup
 from debussy.runtime.cycle import Cycle, Phase
-from debussy.runtime.pin import NOT_PINNED, pinned, repinned
+from debussy.runtime.pin import CLI, NOT_PINNED, pinned, pins, repinned
 from debussy.runtime.store import Engine, RuntimeStore
 from debussy.runtime.update import UpdateCheck, Updates, head
+
+
+def _discordant(text: str) -> list[str]:
+    found = pins(text)
+    return sorted(name for name, tag in found.items() if name != CLI and tag != found.get(CLI))
 
 
 class RuntimeView(View):
@@ -53,6 +58,7 @@ class RuntimeView(View):
     checkout: Path | None = None  # Debussy runs from this checkout (Debussy's own work: its tests); None: installed
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
+    discordant: list[str] = []  # the `debussy-*` sources whose tag differs from `debussy-cli`'s: a pin that did not move whole
     ledger: int = (
         0  # the schema version of the ledger's file now: above `reads`, a newer Debussy migrated it; below, an older copy replaced it
     )
@@ -99,6 +105,7 @@ class Runtime:
                 checkout=self._checkout,
                 commit=head(self._checkout),
                 pinned=pinned(self._pin_file()),
+                discordant=_discordant(self._pin_file()),
                 reads=self._ledger.latest,
             )
         return self._about.model_copy(update={"ledger": self._ledger.version})

@@ -363,30 +363,21 @@ def test_the_pin_is_committed_alone_and_pushed(pinned):
     assert sh(clone, "status", "--porcelain") == "M notes.md"  # what was not the pin is as it was
 
 
-def test_the_pin_s_commit_carries_the_files_the_ids_moved(pinned):
+@pytest.mark.proves("331:C8")
+def test_the_pin_s_commit_carries_nothing_but_the_pin_and_its_lock(pinned):
     clone, remote = pinned
     (clone / "boards").mkdir()
-    (clone / "agents").mkdir()
-    (clone / "debussy.toml").write_text('[instance]\nsteward = "ravel"\n')
-    (clone / "boards" / "livraison.toml").write_text("[board]\n")
-    (clone / "agents" / "ravel.toml").write_text("[persona]\n")
+    (clone / "boards" / "x.toml").write_text("[board]\n")
     sh(clone, "add", ".")
-    sh(clone, "commit", "--quiet", "-m", "files")
-    (clone / "boards" / "livraison.toml").rename(clone / "boards" / "b4n8vz.toml")  # what the ids' step did
-    (clone / "agents" / "ravel.toml").rename(clone / "agents" / "k7m2qx.toml")
-    (clone / "debussy.toml").write_text('[instance]\nsteward = "k7m2qx"\n')
+    sh(clone, "commit", "--quiet", "-m", "board")
+    sh(clone, "push", "--quiet")
+    (clone / "boards" / "x.toml").write_text("[board]\nname = 'edited'\n")  # an edit that is not the pin's
     (clone / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    (clone / "notes.md").write_text("an edit of the Director's, not the pin's\n")
+    (clone / "uv.lock").write_text("lock\n")
     assert publish_pin(clone, "0.2.0") == "pushed"
-    changed = sh(remote, "show", "--name-status", "--format=", "HEAD").splitlines()
-    assert sorted(line.split()[0] + " " + line.split()[-1] for line in changed) == [
-        "M debussy.toml",
-        "M pyproject.toml",
-        "R100 agents/k7m2qx.toml",
-        "R100 boards/b4n8vz.toml",
-    ]
-    assert sh(clone, "status", "--porcelain") == "M notes.md"
-    assert publish_pin(clone, "0.2.0") == "unchanged"
+    assert sh(remote, "show", "--name-only", "--format=", "HEAD").split() == ["pyproject.toml", "uv.lock"]
+    assert sh(clone, "status", "--porcelain") == "M boards/x.toml"
+    assert "ids" not in sh(remote, "log", "-1", "--format=%b")
 
 
 def test_a_pin_already_committed_pushes_nothing(pinned):

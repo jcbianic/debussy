@@ -16,13 +16,7 @@ from debussy.git._process import Done, git
 from debussy.kernel.errors import refused
 
 TIMEOUT = 60.0  # a push is the network: twice the launcher's default
-FILES = (
-    "pyproject.toml",
-    "uv.lock",
-    "debussy.toml",
-    "boards",
-    "agents",
-)  # the pin, the lock that follows it, and the files the ids' step moved
+FILES = ("pyproject.toml", "uv.lock")  # the pin and the lock that follows it: nothing else, whatever else the tree holds
 Published = Literal["pushed", "unchanged", "none"]
 
 
@@ -50,7 +44,7 @@ def publish_pin(folder: Path, version: str) -> Published:
         return "unchanged"
     subject, body = (
         f"Pin Debussy {version}",
-        "The runtime moved the pin when it updated (ADR 0064), and the ids of the boards and agents when they were emitted (ADR 0076).",
+        "The runtime moved the pin when it updated (ADR 0064).",
     )
     if not (r := _git(folder, "commit", "--quiet", "-m", subject, "-m", body, "--", *files, code="PIN_NOT_COMMITTED")).ok:
         raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {r.said or 'sans un mot'}")

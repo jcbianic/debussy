@@ -105,3 +105,44 @@ def test_a_pinned_instance_may_be_updated_from_the_console(world, tmp_path):
     s = Settings(home=None, runtime=tmp_path / "state", instance=read(file.parent))
     about = world.keeper(s).about()
     assert (about.pinned, about.checkout, about.updatable) == ("0.1.0", None, True)
+
+
+# ---- every `debussy-*` source of the instance moves with the pin (card 331)
+
+ALL = """[tool.uv.sources]
+debussy-cli = {{ git = "https://github.com/jcbianic/debussy.git", tag = "v{cli}", subdirectory = "core/cli" }}
+debussy-usage = {{ git = "https://github.com/jcbianic/debussy.git", tag = "v{usage}", subdirectory = "core/usage" }}
+other-lib = {{ git = "https://example.org/other.git", tag = "v1.0.0" }}
+debussy-fork = {{ git = "https://example.org/fork.git", tag = "v0.0.1" }}
+"""
+
+
+@pytest.mark.proves("331:C7")
+def test_every_debussy_source_moves_with_the_pin_and_nothing_else():
+    from debussy.runtime.pin import pinned, repinned
+
+    text = ALL.format(cli="0.2.0-nightly.17", usage="0.2.0-nightly.15")
+    moved = repinned(text, "0.2.0-nightly.18")
+    assert pinned(text) == "0.2.0-nightly.17"
+    assert pinned(moved) == "0.2.0-nightly.18"
+    assert moved.count("v0.2.0-nightly.18") == 2
+    assert 'tag = "v1.0.0"' in moved and 'tag = "v0.0.1"' in moved  # not Debussy's repository: left as it was
+
+
+@pytest.mark.proves("331:C7")
+def test_the_runtime_names_the_sources_that_disagree_with_the_cli(world, tmp_path):
+    from debussy import runtime
+    from debussy.kernel.instance import FILE, read
+    from debussy.kernel.settings import Settings
+
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / FILE).write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nchannel = "stable"\n')
+    pyproject = folder / "pyproject.toml"
+    pyproject.write_text(ALL.format(cli="0.2.0-nightly.17", usage="0.2.0-nightly.15"))
+    s = Settings(home=None, runtime=tmp_path / "state", instance=read(folder))
+    here = runtime.wire(world.ledger, s, tags=lambda url: [], running="0.1.0")
+    assert here.about().discordant == ["debussy-usage"]
+    pyproject.write_text(ALL.format(cli="0.2.0-nightly.18", usage="0.2.0-nightly.18"))
+    here = runtime.wire(world.ledger, s, tags=lambda url: [], running="0.1.0")
+    assert here.about().discordant == []

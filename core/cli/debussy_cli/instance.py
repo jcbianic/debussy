@@ -62,7 +62,8 @@ app.add_typer(instance_personas.app, name="personas")
 def show(as_json: Json = False) -> None:
     """Which Debussy runs, for which instance, in which mode, and where its state is."""
     s = wiring.settings()
-    a = wiring.debussy(s).instance.about()
+    d = wiring.debussy(s)
+    a = d.instance.about()
     i = a.instance
     lines = [f"debussy {a.debussy}" + (f" (commit {a.commit})" if a.commit else "")]
     if i is None:
@@ -77,6 +78,8 @@ def show(as_json: Json = False) -> None:
             _shortcuts(chosen_shortcuts(i)),
             *[f"to migrate: {f.text}" for f in i.former],
         ]
+    if discordant := d.runtime.about().discordant:
+        lines.append(f"discordant {', '.join(discordant)} (not on the tag of debussy-cli: `debussy update apply` moves them together)")
     lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")
     lines.append(f"claude {a.claude_dir or '-'}")
