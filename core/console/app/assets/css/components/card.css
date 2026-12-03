@@ -161,7 +161,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__bar { gap: 2px; min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; box-shadow: none; }   /* in a narrow panel the bar gives way at its tail, the list (outside the bar) stays whole */
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__ticks { display: none; }
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) :is(.chat__scroll, .chat__footer) { grid-column: 1 / -1; align-self: stretch; contain: inline-size; }   /* across both columns: its own min-content would widen them past the panel, and the foot under the rail; its width is the tracks', never its content's */
-.card-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
 .card-panel__description { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }

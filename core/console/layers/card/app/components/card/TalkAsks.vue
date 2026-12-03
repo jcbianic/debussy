@@ -1,24 +1,28 @@
 <script setup lang="ts">
-// The conversation column of a card: the thread of its handler when there is one (SessionChat), else its empty state (no handler, or the
-// thread still loading); in both, the questions the handler asked at the end (CardTalkAsk: waiting, or answered and not yet carried by a run)
-// and the field, which answers the ask it targets (`cardTalkTarget`: the last that waits, or the one chosen, none after ✕) or else tells the
+// The conversation column of a card: the thread of its handler when there is one, read by the Session layer's region (it knows the handler's id and the mark of what the card
+// saw move, `moved`: a message told, a reply written), else its empty state (no handler, or the thread still loading); in both, the questions the handler asked at the end
+// (CardTalkAsk: waiting, or answered and not yet carried by a run: the thread's last run says which) and the field, which answers the ask it targets (`cardTalkTarget`: the last that waits, or the one chosen, none after ✕) or else tells the
 // handler. On a narrow screen a badge « Question en attente ↓ » shows while no ask that waits is on screen and scrolls to the first.
 // A questionnaire ask draws its steps in its bubble; « Autre… » there aims the field at the question (`other`) and the field's send writes that
-// question's draft, nothing leaves. Presenter: it reads and writes nothing; the page holds the drafts, the reads and the acts (`tell`, `reply`, `answer`).
+// question's draft, nothing leaves. Presenter: it reads nothing but the thread, by the region, and writes nothing; the page holds the drafts and the acts (`tell`, `reply`, `answer`).
 import type { CardTalkAsk as Ask } from "../../utils/cardTalk";
 import type { CardAnswerDraft, CardAnswerDrafts } from "../../utils/cardDrafts";
 import type { CardAnswers, CardDetail, CardQuestion, CardReply } from "../../utils/cards";
 
 const { t } = useI18n();
 const { narrow } = useNav();
-const props = defineProps<{ detail: CardDetail; chat: Chat | null; now: number; telling: boolean; told: string; replying: boolean; replyFailure: string; answering?: boolean; answerFailure?: string }>();
+const props = defineProps<{ detail: CardDetail; now: number; telling: boolean; told: string; replying: boolean; replyFailure: string; answering?: boolean; answerFailure?: string }>();
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 const emit = defineEmits<{ tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
 
-const asks = computed(() => cardTalkAsks(props.detail, props.chat?.last?.start ?? null));
+// What the field answers depends on the asks that wait alone, which no run changes; the tail draws the others as the thread's last run says (`asksAfter`).
+const asks = computed(() => cardTalkAsks(props.detail, null));
+const asksAfter = (last: { start?: string | null } | null) => cardTalkAsks(props.detail, last?.start ?? null);
+// What the card saw move of its handler or of what was said to it: after a tell its `pending`, `status` or `runs`, after a reply the journal. The thread is read again then.
+const moved = computed(() => `${props.detail.journal.length}|${props.detail.handler ? `${props.detail.handler.id}:${props.detail.handler.status}:${props.detail.handler.runs}:${props.detail.handler.pending}` : ""}`);
 const waiting = computed(() => asks.value.filter((a) => a.state === "pending"));
 const chosen = ref<number | null>(null);
 const dismissed = ref(false);
@@ -47,7 +51,7 @@ const field = computed(() => ({ target: other.value ? null : target.value, other
 const reply = (kind: string) => { if (target.value) emit("reply", { kind, to: target.value.id }); };
 
 // The thread follows its tail: stuck to the bottom, an ask that comes or is answered stays in view.
-const thread = ref<{ follow: () => void }>();
+const thread = ref<{ follow: () => void } | null>(null);
 watch(() => asks.value.map((a) => `${a.id}:${a.state}`).join(), () => thread.value?.follow(), { flush: "post" });
 
 // The badge: shown on a narrow screen while the asks that wait are all known to be out of the viewport (or of the thread's scroll).
@@ -77,24 +81,23 @@ const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pen
 
 <template>
   <div ref="root" class="card-talk-asks" data-test="card-talk-asks">
-    <SessionChat v-if="detail.handler && chat" ref="thread" :chat="chat" :session="detail.handler.name" :now="now">
-      <template #tail>
+    <SessionConversationRegion ref="thread" :session="detail.handler?.id ?? ''" :moved="moved" :composer="{ surface: 'card-handler', dataTest: 'card-talk' }">
+      <template #empty="{ reading }">
+        <BaseEmpty v-if="reading">{{ t("card.talk.reading") }}</BaseEmpty>
+        <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>
         <div v-if="asks.length" class="card-talk-asks__tail">
-          <CardTalkAsk v-for="a in asks" :key="a.id" v-bind="bubble(a)" @update:drafts="(d) => keep(a.id, d)" @update:contexts="(c) => (contexts = c)" @pick="pick" @send="send" @other="aim" />
+          <CardTalkAsk v-for="a in asksAfter(null)" :key="a.id" v-bind="bubble(a)" @update:drafts="(d) => keep(a.id, d)" @update:contexts="(c) => (contexts = c)" @pick="pick" @send="send" @other="aim" />
         </div>
       </template>
-      <template #footer>
+      <template #tail="{ last }">
+        <div v-if="asksAfter(last).length" class="card-talk-asks__tail">
+          <CardTalkAsk v-for="a in asksAfter(last)" :key="a.id" v-bind="bubble(a)" @update:drafts="(d) => keep(a.id, d)" @update:contexts="(c) => (contexts = c)" @pick="pick" @send="send" @other="aim" />
+        </div>
+      </template>
+      <template #field>
         <UButton v-if="narrow && unseen" class="card-talk-asks__badge" size="sm" color="primary" icon="i-lucide-arrow-down" trailing :label="t('card.asks.badge')" data-test="card-talk-badge" @click="scrollToFirst" />
         <CardTalkField v-model:message="message" v-model:files="files" v-bind="field" @tell="emit('tell')" @reply="reply" @note="note" @dismiss="other ? (other = null) : (dismissed = true)" />
       </template>
-    </SessionChat>
-    <div v-else class="card-talk__start" data-test="card-talk-start">
-      <BaseEmpty v-if="detail.handler">{{ t("card.talk.reading") }}</BaseEmpty>
-      <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>
-      <div v-if="asks.length" class="card-talk-asks__tail">
-        <CardTalkAsk v-for="a in asks" :key="a.id" v-bind="bubble(a)" @update:drafts="(d) => keep(a.id, d)" @update:contexts="(c) => (contexts = c)" @pick="pick" @send="send" @other="aim" />
-      </div>
-      <CardTalkField v-model:message="message" v-model:files="files" v-bind="field" @tell="emit('tell')" @reply="reply" @note="note" @dismiss="other ? (other = null) : (dismissed = true)" />
-    </div>
+    </SessionConversationRegion>
   </div>
 </template>
