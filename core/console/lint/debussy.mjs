@@ -157,7 +157,7 @@ const layerCalls = {
     const script = {
       "Program:exit"() {   // every name the script uses and declares nowhere (a call, or a reference): left unresolved, or resolved to a global that Nuxt's config declares for its auto-imports
         const global = context.sourceCode.scopeManager.globalScope;
-        for (const ref of [...global.through, ...global.variables.filter((v) => v.defs.length === 0).flatMap((v) => v.references)]) value(ref.identifier, ref.identifier.name);
+        for (const ref of [...global.through, ...global.variables.filter((v) => v.defs.length === 0).flatMap((v) => v.references)]) if (!ref.isTypeReference || ref.isValueReference) value(ref.identifier, ref.identifier.name);   // a type is no call: the interface lists no type (ADR 0104 D2)
       },
       CallExpression(node) {
         const name = node.callee.type === "Identifier" ? node.callee.name : "";
@@ -197,6 +197,21 @@ export const WIDE = {
   AgentRail: 24,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 25,
   CardArtifactPage: 46, CardDashboard: 89, CardRail: 39, CardTalk: 27,
+};
+
+/** Why each debt of WIDE is there (a name per entry, the same keys): the rule that holds a list of exceptions says it (AGENTS.md). The first eight are the ones ADR 0104 D4
+ * counted when it set the bound (their counts have fallen since); the three marked « measured » were over it too when `narrow-interface` first ran, and ADR 0104 does not name them. */
+export const WHY = {
+  BaseCardTile: "measured, not named by ADR 0104 D4: 21 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  AgentRail: "ADR 0104 D4 (the agent's Rail, 24): a region per fold of the agent's rail cuts it",
+  BoardAgentPanel: "measured, not named by ADR 0104 D4: 23 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  BoardSteward: "ADR 0104 D4 (Steward, 27, now 31 with the evolution mode and the prefill): cut where the panel's head, side and conversation are separate presenters",
+  BoardStewardsPanel: "ADR 0104 D4 (StewardsPanel, 32, now 25): cut by a region of the activity",
+  CardArtifactPage: "ADR 0104 D4 (ArtifactPage, 46): cut by a region per form of artifact",
+  CardDashboard: "ADR 0104 D4 (Dashboard, 94): each region of T6-T10 lowers it",
+  CardRail: "ADR 0104 D4 (Rail, 39): cut by a region per fold",
+  CardTalk: "ADR 0104 D4 (Talk, 25, now 27 with the joined conversation's passage): kept until `CardTalkRegion` takes the tab's acts (T6)",
 };
 
 /** A component's name as Nuxt registers it: `layers/card/app/components/card/Rail.vue` is `CardRail`, `session/SessionLink.vue` is `SessionLink`. */

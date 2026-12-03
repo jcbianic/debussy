@@ -69,6 +69,7 @@ const views = computed(() => [
         </p>
         <BaseSegmented :model-value="view" :options="views" :label="t('board.panel.viewLabel')" data-test="steward-view" @update:model-value="pick" />
       </header>
+      <!-- Kept mounted behind the activity (`v-show`): the draft mark on the switch is the region's, and a conversation read when the panel opens shows at once (pinned by StewardsPanel.test). -->
       <BoardStewardTalk v-show="view === 'talk'" :entry="m" :target="target?.name ?? ''" :session="session" @choose="$emit('choose', $event)" @draft="drafted = $event" />
       <template v-if="view !== 'talk'">
         <section class="steward-sec">

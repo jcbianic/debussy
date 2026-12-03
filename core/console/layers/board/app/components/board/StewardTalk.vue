@@ -11,7 +11,12 @@ defineEmits<{ choose: [name: string]; draft: [writing: boolean] }>();
 
 <template>
   <div class="steward-talk" data-test="steward-talk">
-    <div v-if="!session" class="steward-talk__start"><BaseEmpty>{{ t('board.talkWith.nobody') }}</BaseEmpty></div>
+    <div v-if="!session" class="steward-talk__start">
+      <p v-if="entry.kind === 'task' && entry.keepers.length > 1" class="steward-talk__to" data-test="steward-talk-to">
+        {{ t('board.talkWith.with') }} <button v-for="k in entry.keepers" :key="k.name" type="button" :aria-pressed="k.name === target" @click="$emit('choose', k.name)">{{ k.name }}</button>
+      </p>
+      <BaseEmpty>{{ t('board.talkWith.nobody') }}</BaseEmpty>
+    </div>
     <SessionConversationRegion
       v-else class="steward-talk" :session="session.id"
       :composer="{ surface: 'steward', dataTest: 'steward-talk-composer', label: t('board.talkWith.say'), placeholder: t('board.talkWith.write'), files: true }" @draft="$emit('draft', $event)"

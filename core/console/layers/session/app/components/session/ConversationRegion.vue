@@ -23,7 +23,7 @@ const thread = ref<{ follow: () => void } | null>(null);
 defineExpose({ follow: () => thread.value?.follow() });
 const { data, chat, persona, live, text, files, sending, annotating, submit, retitle, refresh } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !props.composer || !!props.composer.files, retitled: () => emit("retitled"), owner: () => props.owner });
 watch(() => props.composer?.prefill, (v) => { if (v && !text.value) text.value = v; }, { immediate: true });
-watch(() => props.moved, (now, before) => { if (now !== before) void refresh(); });   // the owner knows the session moved (a message told, an ask answered)
+watch(() => props.moved, (next, before) => { if (next !== before) void refresh(); });   // the owner knows the session moved (a message told, an ask answered)
 watch(text, (v) => emit("draft", !!v.trim()), { immediate: true });
 onBeforeUnmount(() => emit("draft", false));   // the owner's tab says « message en cours » while one is written
 // The thread draws a field of its own where the start drew one: a field that had the focus when the read answered gives it to its successor.
@@ -46,8 +46,7 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
       <template #footer>
         <slot name="footer" />
         <slot name="field">
-          <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
-          <SessionComposer v-else v-model="text" :files="files ?? []" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @update:files="(v: File[]) => (files = v)" @submit="submit" />
+          <SessionConversationField v-model="text" v-model:files="files" :composer="composer" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
         </slot>
       </template>
     </SessionChat>
@@ -55,8 +54,7 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
       <slot name="empty" :reading="!!session" />
       <slot name="footer" />
       <slot name="field">
-        <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
-        <SessionComposer v-else v-model="text" :files="files ?? []" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @update:files="(v: File[]) => (files = v)" @submit="submit" />
+        <SessionConversationField v-model="text" v-model:files="files" :composer="composer" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
       </slot>
     </div>
   </div>

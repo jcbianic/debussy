@@ -245,3 +245,9 @@ test("« Maintenant » draws the run the Session layer's region reads for the ke
   assert.equal(text(find("[data-test=steward-now-run]")), "run 2 min 40 s");
   assert.match(text(find("[data-test=steward-now-step]")), /Read src\/export\.py/);
 });
+
+test("a task steward with several keepers keeps its keeper selector when the chosen one has no session yet, and says there is nobody to read", async () => {
+  const { find, findAll } = await mount(StewardsPanel, { ...base, view: "talk", session: null });
+  assert.deepEqual(findAll("[data-test=steward-talk-to] button").map((b) => text(b)), ["task-flux-1", "task-flux-2"]);
+  assert.ok(find("[data-test=steward-talk] .steward-talk__start"));
+});

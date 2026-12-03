@@ -29,7 +29,7 @@ test("the files outside app/ and a layer's utils and composables are users but e
   assert.deepEqual(deadExports({ "app/components/base/X.vue": "<script setup lang=\"ts\">\nexport const x = 1;\n</script>", "nuxt.config.ts": "export default {};\n" }), []);
 });
 
-const pinned = (list) => Object.entries(list).flatMap(([file, names]) => names.map((name) => ({ file, name })));
+const pinned = (list) => Object.entries(list).flatMap(([file, names]) => Object.keys(names).map((name) => ({ file, name })));
 
 test("the console has no export without a user but those UNUSED pins, and useActiveField, which only the probe uses, passes", () => {
   const sources = consoleSources();
@@ -43,6 +43,12 @@ test("the console has no export without a user but those UNUSED pins, and useAct
   assert.ok(!found.has("app/composables/useActiveField.ts#useActiveField"));
 });
 
-test("UNUSED does not grow: 94 names are pinned, and the count falls with each one that goes", () => {
-  assert.equal(pinned(UNUSED).length, 94);
+test("UNUSED does not grow: 97 names are pinned, and the count falls with each one that goes", () => {
+  assert.equal(pinned(UNUSED).length, 97);
+});
+
+test("a name said only in a comment has no user, and each pin says why", () => {
+  assert.deepEqual(deadExports({ "app/utils/a.ts": "export const a = 1;\nexport const b = 2;", "app/utils/c.ts": "// uses a\n/* and b */\nexport const c = 3;" }).map((d) => d.name), ["a", "b", "c"]);
+  assert.deepEqual(deadExports({ "app/utils/a.ts": "export const a = 1;", "app/utils/c.ts": "const u = \"http://x\"; const v = a;" }).map((d) => d.name), ["a"].slice(1));
+  for (const [file, names] of Object.entries(UNUSED)) for (const [name, why] of Object.entries(names)) assert.ok(typeof why === "string" && why.length > 8, `${file}#${name} has no reason`);
 });

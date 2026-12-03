@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
-import { NARROW, ROOT, WIDE } from "./debussy.mjs";
+import { NARROW, ROOT, WHY, WIDE } from "./debussy.mjs";
 import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
@@ -192,6 +192,11 @@ test("a layer names of another layer only what its interface lists: a call, a re
   assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue(`const a = ${composable}();`))).includes("debussy/layer-calls"), composable);
   for (const tag of [`<${unlisted("card", "component")} />`, "<CardDashboard />", "<LazyCardDashboard />", "<card-dashboard />"])
     assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue("", tag))).includes("debussy/layer-calls"), tag);
+});
+
+test("a type of another layer is no call: its name need not be in the interface (ADR 0104 D2: the types are not listed)", async () => {
+  assert.deepEqual(await eslintRules("layers/card/app/utils/goodType.ts", "export const view = (): PairView | null => null;\nexport const items: ItemView[] = [];\n"), []);
+  assert.ok((await eslintRules("layers/card/app/utils/badValue.ts", "export const view = pairView;\n")).includes("debussy/layer-calls"), "a value of the same file is still refused");
 });
 
 test("a layer's interface is drawn by the others, whatever the name's prefix says", async () => {
@@ -410,6 +415,11 @@ test("WIDE is a debt that only shrinks: its exact count passes, a bigger one fai
   assert.match(shrunk[0], /lower/i);
   const home = await narrowRules(THING, `defineProps<{ ${typed(20)} }>();`, wide);
   assert.match(home[0], /remove/i, "back under the bound: the debt leaves WIDE");
+});
+
+test("every debt of WIDE says why it is there", () => {
+  assert.deepEqual(Object.keys(WHY).sort(), Object.keys(WIDE).sort());
+  for (const [name, why] of Object.entries(WHY)) assert.ok(why.length > 20, name);
 });
 
 test("WIDE names components that exist, and neither Talk nor TalkPane", () => {
