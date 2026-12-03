@@ -194,7 +194,9 @@ def grid(
                 text=c.text,
                 cells=[
                     x
-                    for p in (p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test) or (p == "capture" and shot))
+                    for p in (
+                        p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test) or (p == "capture" and shot)
+                    )
                     if (x := test if p == "test" else shot if p == "capture" else _structure_cell(elements, measure, validating))
                 ],
                 tickets=[t.id for t in carrying],
