@@ -365,6 +365,45 @@ test("the waiting screen names the instance and the Debussy that runs it, in the
   } finally { await context.close(); }
 });
 
+// The waiting screen's mode (card 317, T5): Animated, Still, Bare, the reader's, kept by the browser alone.
+const chooseCurtain = async (page, name) => {
+  if (!(await page.locator("[data-test=appearance-curtain]").isVisible())) await page.locator("#rail [data-test=appearance]").click();
+  await page.locator("[data-test=appearance-curtain]").getByRole("button", { name }).click();
+  await page.keyboard.press("Escape");
+};
+
+test("Still survives a reload and applies to the curtain; another browser stays Animated", EACH, async () => {
+  const { context, page: visit } = await visitor();
+  const other = await visitor();
+  try {
+    await visit.goto(`${BASE}/observability/sessions`);
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await chooseCurtain(visit, "Fixe");
+    await visit.reload();
+    assert.equal(await visit.locator("html").getAttribute("data-curtain"), "still");
+    await loadThenCut(visit);
+    assert.equal(await visit.locator("[data-test=curtain] .curtain__layer--rise").first().evaluate((e) => getComputedStyle(e).animationName), "none", "nothing moves");
+    await other.page.goto(`${BASE}/observability/sessions`);
+    assert.equal(await other.page.locator("html").getAttribute("data-curtain"), "animated");
+  } finally { await context.close(); await other.context.close(); }
+});
+
+test("Bare, with the server cut, shows the cartouche and Retry without the world", EACH, async () => {
+  const { context, page: visit } = await visitor();
+  try {
+    await visit.goto(`${BASE}/observability/sessions`);
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await chooseCurtain(visit, "Sans décor");
+    await visit.reload();
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
+    await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
+    await visit.locator("[data-test=curtain] [role=status]").first().waitFor({ timeout: 30_000 });
+    assert.equal(await visit.locator("[data-test=curtain] .curtain__world").first().isVisible(), false, "no world");
+    assert.equal(await visit.locator("[data-test=curtain] .curtain__cartouche").first().isVisible(), true, "the cartouche stays");
+  } finally { await context.close(); }
+});
+
 test("the door in a browser that never signed in shows the lake", EACH, async () => {
   await withScene(sceneOf("moon"), async () => {
     const { context, page: fresh } = await visitor({ login: false });
