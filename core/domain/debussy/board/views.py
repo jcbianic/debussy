@@ -893,6 +893,15 @@ class Workflow(View):
         )
 
 
+class Orphan(View):
+    """A reference of a file of the instance that leads nowhere: the `file` (as the instance's repository names it), the `key` that holds
+    it (`for`, `posts.<post>`, `recruits`, `[[groups]] boards`…) and the `target` it names, which is not there."""
+
+    file: str
+    key: str
+    target: str
+
+
 class Checked(View):
     """A definition that reads as a board: its name, its states in order, and its workflow, the graph to draw."""
 
