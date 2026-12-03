@@ -127,7 +127,7 @@ class AtRunner:
     def transcript(self, ref: Ref) -> str:
         path = Local.transcript(self, ref)  # type: ignore[arg-type]
         return (
-            "runtime:" + path.split("runner/", 1)[1]
+            "runtime:" + path.split("/runner/", 1)[1]
         )  # under the runner's own root, so the key crosses the protocol as a key, never as a path
 
     def end(self, ref: Ref, result: str) -> None:

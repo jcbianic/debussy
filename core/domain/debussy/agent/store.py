@@ -434,7 +434,9 @@ class AssignmentStore:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as
         `(started_at, ended_at)`; an assignment without a session is left out. Two recursive queries, whatever their number."""
         tree = json.dumps(list(ids))
-        cost = self._db.execute(f"{_TREE} SELECT t.root, SUM(s.cost_usd) FROM t JOIN sessions s ON s.id = t.id GROUP BY t.root", (tree,))
+        cost = self._db.execute(
+            f"{_TREE} SELECT t.root, SUM(s.cost_usd) FROM t CROSS JOIN sessions s ON s.id = t.id GROUP BY t.root", (tree,)
+        )
         found: dict[int, tuple[float, list[tuple[str, str | None]]]] = {int(r[0]): (round(float(r[1]), 6), []) for r in cost}
         runs = f"{_TREE} SELECT t.root, r.started_at, r.ended_at FROM t JOIN runs r ON r.session_id = t.id"
         for r in self._db.execute(runs, (tree,)):
