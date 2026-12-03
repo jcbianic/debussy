@@ -25,6 +25,18 @@ fetches, fast-forwards and nothing else, then reloads the boards and agents, or,
 It never merges, rebases nor commits. French: *aligner*.
 _Avoid_: Sync (the boards' own pass), pull
 
+**Draft** (the instance's definition):
+A worktree of the instance's repository (`<runtime>/draft`, branch `debussy/draft`) where what Debussy writes of the definition (a board's
+file, for now) waits: one commit a gesture, the root left alone, so that the root has one writer, `align`. A folder that is no repository of
+its own keeps no draft: the definition is written in place (ADR 0063, D3 amended). French: *brouillon*.
+_Avoid_: Staging, pending changes, working copy
+
+**Publish** (the draft):
+Push the draft's branch, open its pull request (or take up the open one), merge it as a squash, then align the root: `debussy instance
+publish`, the Director's alone. It never rebases: a draft that conflicts is refused (`CONFLICT`) and stays, to be resolved by an agent.
+French: *publier*.
+_Avoid_: Deploy, release (a version of Debussy), push
+
 **Peer**:
 Another Director of the same instance: peers are equal, and each may take any decision, answer any question and transfer any card.
 French: *pair*.
