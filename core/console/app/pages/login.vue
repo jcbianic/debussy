@@ -46,6 +46,6 @@ onMounted(() => {
 
 <template>
   <AppCurtain :state="curtain" :kept="kept" starting @retry="retry">
-    <AppDoor :name="kept?.name" :asks="asks" :sending="sending" :failure="failure" @give="give" />
+    <AppDoor :name="kept?.name" :version="kept?.version" :asks="asks" :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>

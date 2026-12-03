@@ -3,7 +3,8 @@
 // exists (ADR 0107), else the key; handed over trimmed, the password as typed. Presenter: the login page gives it to the gateway.
 import type { Schemas } from "~/utils/gateway.gen";
 
-const props = defineProps<{ asks: Schemas["Director"]["asks"]; sending: boolean; failure: string; name?: string | null }>();
+const props = defineProps<{ asks: Schemas["Director"]["asks"]; sending: boolean; failure: string; name?: string | null; version?: string | null }>();   // `name`, `version`: the kept instance's, for the mention
+const { t } = useI18n();
 const emit = defineEmits<{ give: [opening: Schemas["Opening"]] }>();
 const START = "debussy start";   // a command: not text to translate
 const id = useId();
@@ -13,6 +14,8 @@ const password = ref("");
 const loginField = useTemplateRef<HTMLInputElement>("loginField");
 const passwordField = useTemplateRef<HTMLInputElement>("passwordField");
 const keyField = useTemplateRef<HTMLInputElement>("keyField");
+// The mention and, below 520 px, the name's text (curtain.css): the same line as the cartouche's.
+const by = computed(() => (props.version ? t('shell.curtain.poweredBy', { version: props.version.replace(/^v/i, "") }) : null));
 const login = computed(() => props.asks === "login");
 // The first field still empty, else the one that holds the secret: where the focus goes.
 function emptyField() {
@@ -57,6 +60,8 @@ watch(() => props.failure, async (failure) => {
       <label class="door__label" :for="`${id}-key`">{{ $t('shell.door.key') }}</label>
       <input :id="`${id}-key`" ref="keyField" v-model="key" :aria-invalid="failure ? true : undefined" :aria-describedby="failure ? `${id}-error` : undefined" class="door__input" name="key" type="password" autocomplete="off" data-test="director-key-input">
     </div>
+    <!-- eslint-disable-next-line vue/no-v-html -- byHtml escapes -->
+    <span class="curtain__head" v-html="byHtml(name, by)" />
     <UButton class="door__give" type="submit" :label="sending ? $t('shell.door.opening') : $t('shell.door.open')" :loading="sending" data-test="director-give" />
   </form>
 </template>

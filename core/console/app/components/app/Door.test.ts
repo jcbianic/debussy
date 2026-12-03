@@ -137,3 +137,14 @@ test("the door is headed by the kept instance's name; without one, by the word �
   const bare = await mount(Door, { asks: "key", sending: false, failure: "" });
   assert.ok(bare.find(".door .curtain__word use"));
 });
+
+test("with a kept instance, the door carries the mention and the name's text fallback, as the cartouche does", async () => {
+  const { find } = await mount(Door, { asks: "key", sending: false, failure: "", name: "Medicis", version: "v0.4.2" });
+  assert.match(find(".curtain__by")!.textContent!, /propulsé par Debussy v0\.4\.2/);
+  assert.equal(find(".curtain__by-name")!.textContent, "Medicis · ");   // shown alone below 520 px, where the drawn name goes
+});
+
+test("with no kept instance, the door carries no mention", async () => {
+  const { find } = await mount(Door, { asks: "key", sending: false, failure: "" });
+  assert.equal(find(".curtain__by"), null);
+});

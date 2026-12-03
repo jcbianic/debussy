@@ -73,3 +73,10 @@ test("localStorage that throws: the lake, no error", async () => {
     await fed.unmount();
   } finally { Object.defineProperty(globalThis, "localStorage", real); }
 });
+
+test("a fresh without name or version keeps the name and version kept, it does not blank them", async () => {
+  localStorage.clear(); nuxt.states.clear(); keep({});
+  await (await mountComposable(() => useCurtain({ language: "en" }))).unmount();
+  assert.equal(stored().name, "Medicis");
+  assert.equal(stored().version, "1.2.3");
+});
