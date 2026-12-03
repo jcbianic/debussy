@@ -56,3 +56,11 @@ test("an archived author says that a message wakes it", async () => {
   await open({}, { archived: true });
   assert.ok(document.querySelector("[data-test=artifact-talk-archived]"));
 });
+
+test("it tells the page the author is archived while it is open, so the rail can say a message wakes it, and no more once closed", async () => {
+  const { emitted, set } = await open({}, { archived: true });
+  assert.deepEqual(emitted.archived?.at(-1), [true]);
+  await set({ open: false });
+  await settle();
+  assert.deepEqual(emitted.archived?.at(-1), [false]);
+});

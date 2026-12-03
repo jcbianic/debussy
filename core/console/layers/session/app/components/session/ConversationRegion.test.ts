@@ -262,3 +262,12 @@ test("a run that ended before the conversation was first read still has its trac
   await settle();
   assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
 });
+
+test("it tells the owner whether the session read is archived, and that it is not any more when it goes away", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), session: { ...detail("s1").session, archived: true } });
+  const { emitted, unmount } = await region({ session: "s1" });
+  assert.deepEqual(emitted.archived?.at(-1), [true]);
+  unmount();
+  assert.deepEqual(emitted.archived?.at(-1), [false]);
+});

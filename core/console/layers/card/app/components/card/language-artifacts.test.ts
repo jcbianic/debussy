@@ -20,7 +20,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 test("the author of a version and the expected answer say their words in English", async () => {
   await inLanguage("en", async () => {
-    assert.equal(text((await mount(ArtifactAuthor, { name: "card-42", kind: "session" })).find, "[data-test=artifact-author]"), "card-42Talk to the author");
+    assert.equal(text((await mount(ArtifactAuthor, { name: "card-42", kind: "session", archived: true })).find, "[data-test=artifact-author]"), "card-42Archived session: sending wakes it.Talk to the author");
     assert.equal(text((await mount(ArtifactAuthor, { name: "engine", kind: "engine" })).find, "[data-test=artifact-author-none]"), "Deposited by the engine: no session to talk to.");
     assert.equal(text((await mount(ArtifactAuthor, { name: "me", kind: "director" })).find, "[data-test=artifact-author-none]"), "Deposited by the Director: no session to talk to.");
     const shelf = (open: number) => ({ type: "questions", label: "Questions", open });
