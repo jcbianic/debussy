@@ -1237,11 +1237,12 @@ class Cards:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
 
     def _branch(
-        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
+        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None, pull: int = 0
     ) -> tuple[list[bs.Want], Changes]:
         """What the card's diff is read on and what it read, now, in its worksite: for the board's clones, the default repository's, where
         its cards work (the instance's repository while it has no clone), then each connected repository's that is cloned (`only`: just that one), the `Want` of
-        each (`branches.wanted`, from what the card declared in `journal`) and what was read there. Its files are named by the repository's id (`api/src/x.py`)."""
+        each (`branches.wanted`, from what the card declared in `journal`) and what was read there. `pull` is the artifact of the pull request the
+        Director chose (0: none): one that is no pull request of a repository read here is refused, `PULL`, before git or GitHub is asked. Its files are named by the repository's id (`api/src/x.py`)."""
         if not c.board:
             return [], Changes()
         repositories = self._boards.repositories(c.board)
@@ -1253,18 +1254,26 @@ class Cards:
         ]
         clones = [x for x in clones if only is None or x[0] == only]
         declared = j.declared(journal)
-        urls = [a.deposit.url for _, a in sorted(held.items()) if is_pull(a.deposit.url)]
-        tied = bs.pulls_of(urls, {r.id: r.repository for r in repositories})
+        deposits = [(n, a.deposit.url) for n, a in sorted(held.items()) if is_pull(a.deposit.url)]
+        names = {r.id: r.repository for r in repositories}
+        tied = bs.pulls_of(deposits, names)
+        if pull:
+            pull = bs.pull_named(deposits, names, pull)
+            if not pull or not any(pull == n for repo, *_ in clones for n, _ in tied.get(repo, ())):
+                raise not_found("PULL", f"carte {c.id} : cette PR n'est pas l'une de celles que la carte a déposées dans un dépôt lu")
         pulls = {
-            repo: (url, self._worksite.pull(url) if not all(declared.get(repo, ("", ""))) else None)
+            repo: [
+                (n, url, self._worksite.pull(url) if len(tied[repo]) > 1 or not all(declared.get(repo, ("", ""))) else None)
+                for n, url in tied[repo]
+            ]
             for repo, *_ in clones
-            if (url := tied.get(repo))
+            if repo in tied
         }
         lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0109)
         if c.parent:
             with self._lock:  # `_branch` runs with the lock released
                 lent = j.declared(self._journals.of(d.owner(c.parent)))
-        wants = bs.wanted(c.id, clones, declared, pulls, lent)
+        wants = bs.wanted(c.id, clones, declared, pulls, lent, pull)
         found = self._worksite.changes(str(c.id), [(w.prefix, w.name, Path(w.clone), w.head, w.base) for w in wants])
         return wants, found
 
@@ -2013,16 +2022,20 @@ class Cards:
         done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
         return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
 
-    def diff(self, key: str) -> CardDiff:
-        """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
+    def diff(self, key: str, pull: int = 0) -> CardDiff:
+        """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released.
+        `pull` is the artifact of the pull request the Director chose for its repository (card 319; 0: the default read, the last pull request deposited
+        unless the card declares); one the card did not deposit is refused, `PULL`, before git or GitHub is asked."""
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
-        wants, changes = self._branch(c, journal, held)
+        wants, changes = self._branch(c, journal, held, pull=pull)
         at = self._runner_name(self._runner_at(str(c.id)))  # the runner the diff is read for: said by each source read on a copy
         branch, files = changes.branch, changes.files
         where = {
-            f"{w.prefix}/{f.path}" if w.prefix else f.path: w.repository for w, r in zip(wants, changes.reads, strict=True) for f in r.files
+            f"{w.prefix}/{f.path}" if w.prefix else f.path: (w.repository, w.artifact if w.chosen else 0)
+            for w, r in zip(wants, changes.reads, strict=True)
+            for f in r.files
         }
         with self._lock:
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
@@ -2031,7 +2044,7 @@ class Cards:
             branch=branch,
             files=[
                 CardChange.model_validate(
-                    {**vars(f), "comments": reviewed[f.path], "repository": where[f.path], "nature": ms.nature_of(f.path)}
+                    {**vars(f), "comments": reviewed[f.path], "repository": where[f.path][0], "pull": where[f.path][1], "nature": ms.nature_of(f.path)}
                 )
                 for f in files
             ],
@@ -2084,8 +2097,8 @@ class Cards:
         cards, heads = [], []
         for c, owner in zip(every, owners, strict=True):
             [w] = bs.wanted(c.id, [(repository, default, path, titles.get(repository, ""))], j.declared(declared[owner]))
-            urls = [a.deposit.url for _, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
-            pull = bs.pulls_of(urls, titles).get(repository, "")
+            held = [(n, a.deposit.url) for n, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
+            pull = (bs.pulls_of(held, titles).get(repository) or [(0, "")])[-1][1]
             cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull))
             heads.append(w.head)
         return cards, heads
