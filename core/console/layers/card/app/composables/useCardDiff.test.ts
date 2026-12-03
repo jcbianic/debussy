@@ -232,7 +232,7 @@ test("a range in the queue is kept, reloaded and sent as it was, with its end_li
   await tick(0);
   assert.deepEqual(again.result.queue.value, [{ ...R, pull: 0 }, { ...C1, pull: 0 }]);
   assert.equal(await again.result.send(), true);
-  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[R, C1]]);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ ...R, pull: 0 }, { ...C1, pull: 0 }]]);
   await again.unmount();
 });
 
