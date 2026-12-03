@@ -1,6 +1,8 @@
 """A card's number is never given twice (card 322): after a ledger put back to an older backup, the next card takes a number above every
 card folder and bench the machine still holds. Through `Cards`, wired again on the ledger as a restart would."""
 
+import pytest
+
 from debussy.card import Cards, NewCard
 
 BOARD = """
@@ -29,6 +31,7 @@ def rewired(world, folders, benches) -> Cards:
     )
 
 
+@pytest.mark.proves("322:C5")
 def test_a_card_born_on_a_restored_ledger_takes_a_number_above_every_card_folder(world, tmp_path):
     world.define("auto", BOARD)
     world.cards.create(NewCard(title="un", board="auto")), world.cards.create(NewCard(title="deux", board="auto"))
