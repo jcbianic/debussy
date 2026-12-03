@@ -1,8 +1,6 @@
 [
-  "Chat",
   "ItemView",
   "PairView",
-  "SessionChat",
   "SessionConversationRegion",
   "SessionLink",
   "SessionLinkPanel",
@@ -12,11 +10,9 @@
   "SessionTalkHead",
   "SessionTalkPane",
   "SessionTreeView",
-  "buildChat",
   "buildPairs",
   "isOngoing",
   "pairIndex",
   "sessionPath",
-  "sessionTalkHead",
-  "useChatWho"
+  "sessionTalkHead"
 ]
