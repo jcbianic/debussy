@@ -8,7 +8,7 @@ const { t } = useI18n();
 const { ago } = useFormat();
 const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean }>();
 const route = useRoute();
-const stateWord = (state: string) => (state ? t(`card.changes.pullState.${state}`) : "");
+const stateWord = (state: string) => (state === "open" ? t("card.changes.pullState.open") : state === "merged" ? t("card.changes.pullState.merged") : state === "closed" ? t("card.changes.pullState.closed") : "");
 /** An option's tooltip: its number, its title and its state in words. */
 const tip = (p: CardDiffSource["pulls"][number]) => [`#${p.number}`, p.title, stateWord(p.state)].filter(Boolean).join(" · ");
 const read = computed(() => props.source.pulls.find((p) => p.read));

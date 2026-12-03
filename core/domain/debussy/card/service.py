@@ -2044,7 +2044,13 @@ class Cards:
             branch=branch,
             files=[
                 CardChange.model_validate(
-                    {**vars(f), "comments": reviewed[f.path], "repository": where[f.path][0], "pull": where[f.path][1], "nature": ms.nature_of(f.path)}
+                    {
+                        **vars(f),
+                        "comments": reviewed[f.path],
+                        "repository": where[f.path][0],
+                        "pull": where[f.path][1],
+                        "nature": ms.nature_of(f.path),
+                    }
                 )
                 for f in files
             ],
