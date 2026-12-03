@@ -255,10 +255,12 @@ def grid(
     said = _findings(held, types, groups)
     known = {c.id for c in criteria}
     rows = []
+    promised_proofs = 0
     for c in criteria:
         carrying = [t for t in tickets if c.id in t.criteria]
         elements = _promised_elements(carrying)
         proofs = [*c.proofs, "structure"] if elements and "structure" not in c.proofs else c.proofs  # the plan may add a proof
+        promised_proofs += len(proofs)
         test = _test_cell(card, c.id, measure, "test" in proofs, validating)  # a test may prove what only a capture was promised
         shot = _capture_cell(card, c.id, groups, "capture" in proofs, validating)  # and a capture what only a test was
         cells = [
@@ -291,7 +293,7 @@ def grid(
     return ContractView(
         type=carrier.id,
         criteria=len(rows),
-        promised=sum(len(r.cells) for r in rows),
+        promised=promised_proofs,  # what the framing and the plan promise, not the boxes a test or a capture drew itself
         rows=rows,
         tickets=len(tickets),
         promise=promise,

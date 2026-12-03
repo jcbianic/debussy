@@ -894,7 +894,7 @@ class ContractFinding(View):
 
 
 class ContractRow(View):
-    """One criterion of the contract: its id (`C3`), its text, and its promised cells only, in the canonical order of the proofs."""
+    """One criterion of the contract: its id (`C3`), its text, and its cells in the canonical order of the proofs: the promised ones, and a box a test or a capture drew itself."""
 
     id: str
     text: str

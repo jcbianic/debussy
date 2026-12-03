@@ -114,6 +114,14 @@ def test_a_test_declaring_a_criterion_that_promised_no_test_draws_its_own_box(fr
     assert cell(framed, 1).state == "verified" and cell(framed, 1, "capture").state == "promised"
 
 
+@pytest.mark.proves("309:C5")
+def test_the_promised_count_is_the_framing_s_not_the_boxes_drawn(framed):
+    before = framed.cards.get("1").contract.promised
+    measured(framed, {"proof:1:C2:pytest:t.test_a": 1})  # a test draws a box C2 never promised
+    assert [c.proof for c in framed.cards.get("1").contract.rows[1].cells] == ["test", "capture"]
+    assert framed.cards.get("1").contract.promised == before
+
+
 # ----------------------------------------------------------------------------------------------------------------- the Capture box (C2)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
