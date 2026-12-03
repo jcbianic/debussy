@@ -24,6 +24,8 @@
   left: round(clamp(calc(100vw - var(--sk-sw)), calc(50vw - 240 * var(--sk-px)), 0px), 1px);
   top: round(clamp(calc(100vh - var(--sk-sw) * 432 / 480), calc(45vh - 255 * var(--sk-px)), 0px), 1px);
 }
+/* The name's wrapper (components/app/CurtainName.vue) takes no box: the word or the text is the grid item. */
+.curtain__head { display: contents; }
 .curtain__defs { position: absolute; width: 0; height: 0; }
 .curtain__layer {
   position: absolute; overflow: visible; shape-rendering: crispEdges;
@@ -89,13 +91,23 @@
   padding: calc(5 * var(--sk-px)) calc(9 * var(--sk-px)) calc(4 * var(--sk-px));
   background: var(--sk-curtain-night); border: var(--sk-px) solid var(--sk-curtain-haze); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night), 0 0 0 calc(2 * var(--sk-px)) var(--sk-curtain-haze);
 }
-.curtain__word { width: calc(34 * var(--sk-px)); height: calc(8 * var(--sk-px)); margin-bottom: calc(3 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-word); stroke-width: 1; }
+.curtain__word { width: calc(var(--sk-ww, 34) * var(--sk-px)); height: calc(8 * var(--sk-px)); margin-bottom: calc(3 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-word); stroke-width: 1; }
+/* Fallback: a name too long, or with a letter the pixel font lacks. Real text, larger than the status, never cut. */
+.curtain__name { margin: 0 0 calc(3 * var(--sk-px)); max-width: 22ch; font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--sk-curtain-word); overflow-wrap: anywhere; text-wrap: balance; }
 .curtain__status { margin: 0; font-size: 13px; color: var(--sk-curtain-status); }
 .curtain__slow { margin: calc(2 * var(--sk-px)) 0 0; overflow: hidden; font-size: 12px; color: var(--sk-curtain-status); animation: curtain-grow 400ms linear calc(var(--sk-curtain-lag) + 8s) backwards; }
+/* The mention under a rule: « powered by Debussy vX », read in the status colour (4.5:1 on the night, tested). */
+.curtain__by { justify-self: stretch; margin: calc(3 * var(--sk-px)) 0 0; padding-top: calc(2 * var(--sk-px)); border-top: var(--sk-px) solid var(--sk-curtain-haze); font-size: 11px; line-height: 1.4; color: var(--sk-curtain-status); text-align: center; }
+.curtain__by-name { display: none; }
 @keyframes curtain-in { from { opacity: 0; } }
 /* The slow line adds a line to the cartouche 8 s in: its height from 0, then it fades in; no room is kept for it before. */
 @keyframes curtain-grow { 0% { max-height: 0; margin-top: 0; opacity: 0; } 40% { max-height: 4em; margin-top: calc(2 * var(--sk-px)); opacity: 0; } 100% { max-height: 4em; opacity: 1; } }
-@media (max-height: 520px) { .curtain__cartouche { bottom: 4vh; padding: calc(3 * var(--sk-px)) calc(8 * var(--sk-px)); } }
+@media (max-height: 520px) {
+  .curtain__cartouche { bottom: 4vh; padding: calc(3 * var(--sk-px)) calc(8 * var(--sk-px)); }
+  /* A low window: the name stays as text, in the mention. */
+  .curtain__word, .curtain__name { display: none; }
+  .curtain__by-name { display: inline; }
+}
 
 /* Failed: nothing answered for 3 minutes; the scene stops and dims, and a cartouche drawn by Vue (Curtain.vue) takes the place of the waiting one. */
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
@@ -105,8 +117,8 @@
 .curtain-host[data-state="up"] .curtain { animation: none; --sk-curtain-lag: 0s; }
 .curtain-host[data-state="up"] .curtain .curtain__cartouche { display: none; }
 .curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px))); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
-.curtain-door .curtain__word { justify-self: center; }
-@media (max-height: 520px) { .curtain-door .curtain__word { display: none; } }
+.curtain-door .curtain__word, .curtain-door .curtain__name, .door .curtain__word, .door .curtain__name { justify-self: center; text-align: center; }
+@media (max-height: 520px) { .curtain-door .curtain__word, .door .curtain__word, .door .curtain__name { display: none; } .door .curtain__by-name { display: inline; } }
 /* The door's form (components/app/Door.vue): fields on the scene's grid, the title read by a screen and drawn by the word. */
 .door { display: grid; gap: calc(3 * var(--sk-px)); margin: 0; }
 .door__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
@@ -130,7 +142,8 @@
   background: linear-gradient(var(--sk-curtain-alert) 0 0) top / 100% 60% no-repeat, linear-gradient(var(--sk-curtain-alert) 0 0) bottom / 100% 20% no-repeat;
 }
 .curtain__cartouche.curtain-failed { position: fixed; z-index: 1001; gap: calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
-.curtain-failed .curtain__word { margin-bottom: 0; }
+.curtain-failed .curtain__word, .curtain-failed .curtain__name { margin-bottom: 0; }
+.curtain-failed .curtain__by { margin-top: 0; }
 .curtain-failed .curtain__retry { background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
 .door .door__give { justify-content: center; border-radius: 0; background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
 .curtain-failed p { margin: 0; font-size: 14px; }

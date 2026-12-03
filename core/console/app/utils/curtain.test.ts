@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carryAnimations, coldCurtain, curtainHtml, sceneOr } from "./curtain.ts";
+import { carryAnimations, coldCurtain, curtainHtml, pixelWord, sceneOr } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
 const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
@@ -198,8 +198,12 @@ test("sceneOr: a newline or a quote hidden in a value is refused", () => {
 });
 
 // The cold-start template, run as the browser runs it: the script is serialised with toString(), so it must live alone.
-function cold(kept: string | null | "throws") {
-  document.body.innerHTML = coldCurtain(scene, WORDS);
+const BOTH = {
+  fr: { status: "{name} démarre…", slow: "C'est plus long que d'habitude…", by: "propulsé par Debussy v{version}" },
+  en: { status: "{name} is starting…", slow: "It takes longer than usual…", by: "powered by Debussy v{version}" },
+};
+function cold(kept: string | null | "throws", words: Parameters<typeof coldCurtain>[1] = BOTH) {
+  document.body.innerHTML = coldCurtain(scene, words);
   const store = { getItem: (k: string) => { if (kept === "throws") throw new Error("denied"); return k === "debussy-curtain-kept" ? kept : null; } };
   const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
@@ -225,4 +229,75 @@ test("coldCurtain: a kept scene replaces the lake, a hostile one does not", () =
   assert.ok(drawn.includes("curtain__moon") && !drawn.includes("curtain-dhaze-1"));
   const lake = cold(null);
   assert.equal(cold(kept(layer("<script>alert(1)</script>"))), lake);
+});
+
+// --- the cartouche names the instance (card 317, T4) ---
+
+test("pixelWord: « Medicis » is a path on the scene's grid, sized to its letters", () => {
+  const svg = pixelWord("Medicis")!;
+  assert.match(svg, /^<svg class="curtain__word" viewBox="0 0 \d+ 8" style="--sk-ww:\d+" aria-hidden="true"><path d="M[Mh\d. ]+"\/><\/svg>$/);
+  assert.equal(pixelWord("medicis"), svg, "the name is lower-cased");
+});
+
+test("pixelWord: 12 signs fit, 13 do not, a letter the font lacks does not, nothing is nothing", () => {
+  assert.ok(pixelWord("abcdefghijkl"));
+  assert.equal(pixelWord("abcdefghijklm"), null);
+  assert.equal(pixelWord("Médicis"), null);
+  assert.equal(pixelWord("<b>"), null);
+  assert.ok(pixelWord("my-box x"));
+  assert.equal(pixelWord(""), null);
+});
+
+test("the cartouche names the instance: its word, then under a rule the mention, both escaped", () => {
+  const html = curtainHtml(scene, { ...WORDS, name: "Medicis", by: "propulsé par Debussy v0.4.2" });
+  const cartouche = /<div class="curtain__cartouche">[\s\S]*<\/div>\s*<\/div>/.exec(html)![0];
+  assert.ok(!cartouche.includes("#curtain-word"));
+  assert.match(cartouche, /<svg class="curtain__word" viewBox="0 0 \d+ 8" style="--sk-ww:\d+"/);
+  assert.match(cartouche, /<p class="curtain__by"><span class="curtain__by-name">Medicis · <\/span>propulsé par Debussy v0\.4\.2<\/p>/);
+  assert.ok(cartouche.indexOf("curtain__status") < cartouche.indexOf("curtain__by"));
+  const hostile = curtainHtml(scene, { ...WORDS, name: "<i>&x", by: "<b> & v" });
+  assert.match(hostile, /<p class="curtain__name" aria-hidden="true">&lt;i&gt;&amp;x<\/p>/);
+  assert.match(hostile, /&lt;b&gt; &amp; v<\/p>/);
+  assert.ok(!/<i>|<b>/.test(hostile));
+});
+
+test("a name too long for pixels falls back to text; without an instance, the word « debussy » and no mention", () => {
+  const long = curtainHtml(scene, { ...WORDS, name: "a-very-long-instance-name", by: "x" });
+  assert.match(long, /<p class="curtain__name" aria-hidden="true">a-very-long-instance-name<\/p>/);
+  const none = curtainHtml(scene, WORDS);
+  assert.ok(none.includes('<use href="#curtain-word"/>'));
+  assert.ok(!none.includes("curtain__by") && !none.includes("curtain__name"));
+});
+
+test("coldCurtain: a kept curtain names the instance, in the kept language, English included", () => {
+  cold(JSON.stringify({ v: 1, scene: null, name: "Medicis", version: "0.4.2", language: "en" }));
+  assert.equal(document.querySelector(".curtain__status")!.textContent, "Medicis is starting…");
+  assert.match(document.querySelector(".curtain__by")!.textContent!, /powered by Debussy v0\.4\.2/);
+  assert.equal(document.querySelector(".curtain__slow")!.textContent, "It takes longer than usual…");
+  assert.ok(document.querySelector(".curtain__word path"));
+  assert.ok(!document.querySelector("#curtain-word + *, .curtain__word use"));
+});
+
+test("coldCurtain: French by default, and a name that does not draw is text, set as text", () => {
+  cold(JSON.stringify({ v: 1, scene: null, name: "<img src=x onerror=alert(1)>", version: "1", language: "xx" }));
+  assert.equal(document.querySelector(".curtain__status")!.textContent, "<img src=x onerror=alert(1)> démarre…");
+  assert.equal(document.querySelector(".curtain__name")!.textContent, "<img src=x onerror=alert(1)>");
+  assert.equal(document.querySelector(".curtain img"), null);
+  assert.match(document.querySelector(".curtain__by")!.textContent!, /propulsé par Debussy v1/);
+});
+
+test("coldCurtain: no name kept, no mention and the word « debussy »; a corrupt name is ignored", () => {
+  cold(JSON.stringify({ v: 1, scene: null, name: null, version: "1", language: "en" }));
+  assert.equal(document.querySelector(".curtain__by"), null);
+  assert.equal(document.querySelector(".curtain__status")!.textContent, "Debussy is starting…");
+  cold(JSON.stringify({ v: 1, scene: null, name: { x: 1 }, version: 3, language: "fr" }));
+  assert.equal(document.querySelector(".curtain__by"), null);
+});
+
+test("the mention reads in the status colour, the rule is the haze, and the name is text alone on a low window", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(flat, /\.curtain__by\s*{[^}]*border-top:[^;}]*var\(--sk-curtain-haze\)/);
+  assert.match(flat, /\.curtain__by\s*{[^}]*color:\s*var\(--sk-curtain-status\)/);
+  assert.match(flat, /\.curtain__name\s*{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(flat, /@media \(max-height: 520px\)\s*{[^}]*\.curtain__word[^}]*display:\s*none/);
 });

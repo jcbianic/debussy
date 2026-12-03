@@ -21,7 +21,9 @@ function writeCurtainTemplate() {
   const scene = readFileSync(here("app/assets/brand/clair-de-lune.svg.txt"), "utf8");
   const script = `<script>(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}})()</script>`;
   mkdirSync(dirname(curtainTemplate), { recursive: true });
-  writeFileSync(curtainTemplate, script + coldCurtain(scene, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
+  // Both languages, from the catalogues: the template is drawn before any catalogue, in the language the browser kept (French when it kept none).
+  const words = (lang: "fr" | "en") => { const c = JSON.parse(readFileSync(here(`i18n/locales/${lang}.json`), "utf8")).shell.curtain; return { status: c.starting, slow: c.slow, by: c.poweredBy }; };
+  writeFileSync(curtainTemplate, script + coldCurtain(scene, { fr: words("fr"), en: words("en") }));
 }
 
 export default defineNuxtConfig({

@@ -3,7 +3,7 @@
 // exists (ADR 0107), else the key; handed over trimmed, the password as typed. Presenter: the login page gives it to the gateway.
 import type { Schemas } from "~/utils/gateway.gen";
 
-const props = defineProps<{ asks: Schemas["Director"]["asks"]; sending: boolean; failure: string }>();
+const props = defineProps<{ asks: Schemas["Director"]["asks"]; sending: boolean; failure: string; name?: string | null }>();
 const emit = defineEmits<{ give: [opening: Schemas["Opening"]] }>();
 const START = "debussy start";   // a command: not text to translate
 const id = useId();
@@ -37,7 +37,7 @@ watch(() => props.failure, async (failure) => {
 
 <template>
   <form class="door" data-test="director-door" @submit.prevent="give">
-    <svg class="curtain__word" viewBox="0 0 34 8" aria-hidden="true"><use href="#curtain-word" /></svg>
+    <AppCurtainName :name="name" />
     <h1 class="door__title">{{ $t('shell.door.title') }}</h1>
     <i18n-t v-if="asks !== 'login'" keypath="shell.door.hintKey" tag="p" class="door__hint">
       <template #start><code>{{ START }}</code></template>

@@ -761,11 +761,12 @@
       }
     },
     "curtain": {
-      "failed": "Debussy ne répond pas.",
+      "failed": "{name} ne répond pas.",
       "retry": "Réessayer",
-      "restarting": "Debussy redémarre…",
-      "starting": "Debussy démarre…",
-      "slow": "C'est plus long que d'habitude…"
+      "restarting": "{name} redémarre…",
+      "starting": "{name} démarre…",
+      "slow": "C'est plus long que d'habitude…",
+      "poweredBy": "propulsé par Debussy v{version}"
     },
     "owner": {
       "director": "Directeur"

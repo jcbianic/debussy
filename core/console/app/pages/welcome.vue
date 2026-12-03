@@ -34,7 +34,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppCurtain state="up" :kept="kept" :status="t('shell.curtain.starting')">
-    <AppWelcome :sending="sending" :failure="failure" @give="give" />
+  <AppCurtain state="up" :kept="kept" starting>
+    <AppWelcome :name="kept?.name" :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>

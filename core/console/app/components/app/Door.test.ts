@@ -128,3 +128,12 @@ test("while sending, the button says it is opening", async () => {
   await set({ sending: true });
   assert.equal(find("[data-test=director-give]")!.textContent!.trim(), "Ouverture…");
 });
+
+test("the door is headed by the kept instance's name; without one, by the word « debussy »", async () => {
+  const named = await mount(Door, { asks: "key", sending: false, failure: "", name: "Medicis" });
+  assert.ok(named.find(".door .curtain__word path"));
+  assert.equal(named.find(".door .curtain__word use"), null);
+  named.unmount();
+  const bare = await mount(Door, { asks: "key", sending: false, failure: "" });
+  assert.ok(bare.find(".door .curtain__word use"));
+});

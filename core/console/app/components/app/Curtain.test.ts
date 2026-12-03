@@ -59,8 +59,8 @@ test("down and failed: no door cartouche", async () => {
   }
 });
 
-test("down: a status of its own replaces the restart's, for whoever draws it", async () => {
-  const { find } = await mount(Curtain, { state: "down", status: "Debussy démarre…" });
+test("down: `starting` says a start in place of the restart, for whoever draws it", async () => {
+  const { find } = await mount(Curtain, { state: "down", starting: true });
   assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Debussy démarre…");
 });
 
@@ -86,4 +86,42 @@ test("a kept scene that is not wholly of the language is never drawn", async () 
   const { find } = await mount(Curtain, { state: "down", kept: kept("<script>alert(1)</script>") });
   assert.equal(find("script"), null);
   assert.ok(find(".curtain__world")!.innerHTML.includes("curtain-dhaze-1"));
+});
+
+const KEPT = { v: 1, scene: null, name: "Medicis", version: "0.4.2", language: "fr" };
+
+test("a kept instance: the status names it, the word is its name, and the mention sits under the rule", async () => {
+  const { find } = await mount(Curtain, { state: "down", kept: KEPT });
+  assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Medicis redémarre…");
+  assert.equal(find("[data-test=curtain] [role=status]")!.textContent, "Medicis redémarre…");
+  assert.ok(find("[data-test=curtain] .curtain__word path"));
+  assert.equal(find("[data-test=curtain] .curtain__word use"), null);
+  assert.match(find("[data-test=curtain] .curtain__by")!.textContent!, /propulsé par Debussy v0\.4\.2/);
+});
+
+test("a kept instance, starting: « Medicis démarre… »", async () => {
+  const { find } = await mount(Curtain, { state: "down", kept: KEPT, starting: true });
+  assert.equal(find("[data-test=curtain] [role=status]")!.textContent, "Medicis démarre…");
+});
+
+test("no instance: Debussy in the status, the word « debussy », neither mention nor name", async () => {
+  const { find } = await mount(Curtain, { state: "down", kept: null });
+  assert.equal(find("[role=status]")!.textContent, "Debussy redémarre…");
+  assert.ok(find(".curtain__word use"));
+  assert.equal(find(".curtain__by"), null);
+  assert.equal(find(".curtain__name"), null);
+});
+
+test("a name too long for pixels is text, escaped, by the Vue drawing too", async () => {
+  const { find } = await mount(Curtain, { state: "down", kept: { ...KEPT, name: "<i>a-very-long-instance-name" } });
+  assert.equal(find(".curtain__name")!.textContent, "<i>a-very-long-instance-name");
+  assert.equal(find(".curtain__name i"), null);
+});
+
+test("failed: the alert and the failed cartouche name the instance, with the mention", async () => {
+  const { find } = await mount(Curtain, { state: "failed", kept: KEPT });
+  const failed = find("[data-test=curtain-failed]")!;
+  assert.match(failed.querySelector("[role=alert]")!.textContent!, /^Medicis ne répond pas\.$/);
+  assert.ok(failed.querySelector(".curtain__word path"));
+  assert.match(failed.querySelector(".curtain__by")!.textContent!, /propulsé par Debussy v0\.4\.2/);
 });

@@ -761,11 +761,12 @@
       }
     },
     "curtain": {
-      "failed": "Debussy does not answer.",
+      "failed": "{name} does not answer.",
       "retry": "Try again",
-      "restarting": "Debussy is restarting…",
-      "starting": "Debussy is starting…",
-      "slow": "It takes longer than usual…"
+      "restarting": "{name} is restarting…",
+      "starting": "{name} is starting…",
+      "slow": "It takes longer than usual…",
+      "poweredBy": "powered by Debussy v{version}"
     },
     "owner": {
       "director": "Director"
