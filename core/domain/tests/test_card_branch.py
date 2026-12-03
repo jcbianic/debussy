@@ -622,3 +622,115 @@ def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_non
     [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
     [first, *_] = world.sessions.get(f"card-{a.id}").messages
     assert "Ta carte mère" in first.body and "Sa branche" not in first.body
+
+
+# Card 319, T2: every pull request of a repository can be read, the Director chooses which (ADR 0103, D1 and D3 amended).
+
+APP = "https://github.com/acme/app/pull/"
+
+
+def stacked_three(world, c, repo=None):
+    """`t1→main`, `t2→t1`, `t3→t2`, a file of its own each, a pull request deposited for each (the artifacts, oldest first, are returned)."""
+    if repo is None:
+        repo = world.folder.parent
+        based(repo)
+    commit(repo, "t1", {"one.py": "1\n"}, "main")
+    commit(repo, "t2", {"two.py": "2\n"}, "t1")
+    commit(repo, "t3", {"three.py": "3\n"}, "t2")
+    out = []
+    for n, (head, base) in enumerate((("t1", "main"), ("t2", "t1"), ("t3", "t2")), start=1):
+        [a] = world.cards.deposit(c, "pr", caller=HANDLER, url=f"{APP}{n}")
+        world.on_pulls[f"{APP}{n}"] = Pull("open" if n > 1 else "merged", f"Pull {n}", head, base)
+        out.append(a.id)
+    return out
+
+
+def test_every_pull_of_a_repository_is_listed_in_deposit_order_with_its_state(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    [s] = world.cards.diff(c).sources
+    assert [(p.artifact, p.number, p.state, p.title, p.read) for p in s.pulls] == [
+        (arts[0], 1, "merged", "Pull 1", False),
+        (arts[1], 2, "open", "Pull 2", False),
+        (arts[2], 3, "open", "Pull 3", True),
+    ]
+    assert s.pulls[0].url == f"{APP}1"
+
+
+def test_without_a_choice_the_last_pull_is_read_as_before(world):
+    c = card(world)
+    stacked_three(world, c)
+    d = world.cards.diff(c)
+    assert sorted(f.path for f in d.files) == ["three.py"]
+    assert (d.sources[0].chosen, d.sources[0].pull, {f.pull for f in d.files}) == (False, 3, {0})
+
+
+def test_a_chosen_pull_is_read_on_its_own_head_and_base(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    d = world.cards.diff(c, pull=arts[0])
+    [s] = d.sources
+    assert [f.path for f in d.files] == ["one.py"] and {f.pull for f in d.files} == {arts[0]}
+    assert (s.chosen, s.pull, s.head, s.base) == (True, 1, "t1", "origin/main")
+    assert [p.read for p in s.pulls] == [True, False, False]
+
+
+def test_a_chosen_pull_wins_over_the_declaration(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, Branch(head="t3", base="t2"))
+    d = world.cards.diff(c, pull=arts[1])
+    assert [f.path for f in d.files] == ["two.py"] and d.sources[0].source == "pull"
+
+
+def test_choosing_the_last_pull_is_choosing_nothing(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    assert world.cards.diff(c, pull=arts[2]) == world.cards.diff(c)
+
+
+def test_an_older_deposit_of_the_same_address_names_the_same_pull(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    [again] = world.cards.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")  # #1 deposited anew: it moves to the end of the list
+    assert world.cards.diff(c, pull=arts[0]) == world.cards.diff(c, pull=again.id)
+    assert [p.number for p in world.cards.diff(c).sources[0].pulls] == [2, 3, 1]
+
+
+def test_a_pull_that_is_not_one_of_the_card_s_is_refused_before_git_or_github(world):
+    c = card(world)
+    stacked_three(world, c)
+    other = card(world)
+    [foreign] = world.cards.deposit(other, "pr", caller=Caller("session", f"id-{int(other):04d}"), url=f"{APP}1")
+    world.pulls_read.clear()
+    for n in (foreign.id + 100, foreign.id, 0 - 1):
+        e = refusal(lambda n=n: world.cards.diff(c, pull=n))
+        assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
+    assert world.pulls_read == []
+
+
+def test_a_repository_with_one_pull_lists_no_option_and_asks_github_as_before(world):
+    c = card(world)
+    stacked(world.folder.parent)
+    deposit(world, c, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
+    [s] = world.cards.diff(c).sources
+    assert s.pulls == [] and s.chosen is False and world.pulls_read == [PR]
+
+
+def test_the_other_repositories_keep_their_default_read_when_a_pull_is_chosen(world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("act", BOARD + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n')
+    app, api = world.clone("act").path, world.clone("act", repository="api").path
+    c = str(world.cards.create(NewCard(title="T", board="act")).id)
+    for r in (app, api):
+        git(r, "branch", "-f", "main", "origin/HEAD")
+    arts = stacked_three(world, c, Path(app))
+    commit(Path(api), "x1", {"x.py": "x\n"}, "main"), commit(Path(api), "x2", {"y.py": "y\n"}, "x1")
+    for n, (head, base) in enumerate((("x1", "main"), ("x2", "x1")), start=7):
+        world.cards.deposit(c, "pr", caller=HANDLER, url=f"https://github.com/acme/api/pull/{n}")
+        world.on_pulls[f"https://github.com/acme/api/pull/{n}"] = Pull("open", "", head, base)
+    d = world.cards.diff(c, pull=arts[0])
+    assert sorted(f.path for f in d.files) == ["api/y.py", "one.py"]
+    assert [s.chosen for s in d.sources] == [True, False]
