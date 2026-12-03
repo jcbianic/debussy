@@ -117,3 +117,14 @@ Le Directeur a décidé que le CLI d'un agent n'ouvre plus jamais le ledger. Cet
 - **Limite inchangée** : même utilisateur du système, un agent hostile peut encore chercher le fichier du ledger ; l'ADR 0018 ne change pas.
   La séparation physique vient avec T4.
 - **Les mots** : *run token* / jeton de run, *Hub* / siège et *Runner* / atelier entrent au glossaire. Le code de T1 n'emploie ni Hub ni Runner.
+
+## Amendé (2026-12-03, carte 334) : la pompe d'un harnais cloud (ADR 0115)
+
+- **La pompe est un processus du siège, pas le travail de l'agent.** Le superviseur la lance comme le CLI d'un harnais local, avec
+  `Work.env` : le jeton du run, et rien d'autre de Debussy. Le travail de l'agent est la session de la plateforme : elle ne connaît ni
+  l'URL de la passerelle ni le jeton, et ne joint le siège que par l'outil `debussy`, que la pompe exécute.
+- **Elle parle `POST /cli` comme le lanceur** : le jeton du run en `Bearer`, les fichiers en `files` (ADR 0106 D12), à l'URL de la
+  passerelle que lui donne sa configuration (`Work.url`).
+- **La clé d'Anthropic n'est dans l'environnement de personne** : la variable du shell est retirée de celui de la pompe, qui lit la clé
+  dans le dossier du harnais et ne l'envoie qu'en en-tête.
+- Les gardes de D1 et D2 valent pour elle sans changement.

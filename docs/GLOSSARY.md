@@ -219,6 +219,12 @@ _Avoid_: Thread, agent, conversation thread
 One execution of a session, which handles a batch of messages, at the hub's runner or at a Director's; the runs of a session are numbered from one. Each run has its own **run token**. French: *run*.
 _Avoid_: Job, task, turn (an exchange inside a run)
 
+**Away** (a run):
+Said of a run whose work is not on the hub's machine: at a Director's runner, or on a **cloud** harness. Its run token says so at the
+door, which refuses it the commands that launch work on the hub's machine (`run`, `test`, `card artifact --run`) (ADR 0115). French:
+*ailleurs*.
+_Avoid_: Remote (`Remote` is the router's branch to the runners), offsite, external
+
 **Run token**:
 The secret a run is given at its launch, which its CLI presents to the hub with each command: the hub derives the caller from it, that
 run's session, for as long as the run goes on. A job it asked for carries it too, but a detached one that outlives its run is refused
@@ -292,8 +298,8 @@ runs as before and every other access to it stays open. Refused to the anonymous
 _Avoid_: Subscribe, unsubscribe, follow
 
 **Capacity**:
-How much may work at once: the runs at a runner (the Hub's own by default), the cards on a board or at a state. A full capacity is a soft barrier, and lowering it stops
-nothing. French: *capacité*.
+How much may work at once: the runs at a runner (the Hub's own by default), the runs of the cloud harnesses apart from any runner's
+(ADR 0115), the cards on a board or at a state. A full capacity is a soft barrier, and lowering it stops nothing. French: *capacité*.
 _Avoid_: Pool, slots, WIP, limit, quota
 
 **Budget**:
@@ -301,14 +307,33 @@ The dollars the runs of a runner (the Hub's by default) may cost over a sliding 
 budget is raised or the period empties (ADR 0049). French: *budget*.
 _Avoid_: Quota (the account's), spend cap
 
+**Session budget**:
+The dollars one session of a cloud harness may cost over its whole life, which its provider's platform enforces by stopping it there:
+set by the instance, required to launch one. Not the **budget**, which holds messages (ADR 0115). French: *budget de session*.
+_Avoid_: Quota, spend cap, max price
+
 **Priority**:
 The order in which the sessions waiting for a place are served, as the instance declares it: by kind of post, then board, then state,
 then age. It interrupts no run (ADR 0038). French: *priorité*.
 _Avoid_: Rank, preemption
 
 **Harness**:
-The agent CLI a session runs on (Claude Code, Mistral Vibe), fixed at its birth from its agent's file (ADR 0090). French: *harnais*.
-_Avoid_: Runtime, provider, engine
+The agent CLI or platform a session runs on (Claude Code, Mistral Vibe, Claude Managed Agents), fixed at its birth from its agent's file
+(ADR 0090). A **cloud** harness runs its sessions on its provider's platform, off every machine of the instance, each run driven by a
+**pump** at the hub (ADR 0115). French: *harnais*, *cloud*.
+_Avoid_: Runtime, provider, engine; for cloud: remote, hosted (the Host brick's word)
+
+**Pump**:
+The process the hub runs for a run of a cloud harness, in place of its CLI: it carries the run's text to the platform, writes the
+platform's events into the run's stream and runs the session's calls of the **Debussy tool**. The platform's session reaches the hub
+through it alone, and never holds the run token (ADR 0115). French: *pompe*.
+_Avoid_: Bridge, relay (the console's), proxy, daemon, worker
+
+**Debussy tool**:
+The one tool of Debussy a session of a cloud harness is given: a command's words, with its files and its input if it needs them, never
+an environment nor a folder. Its pump runs each call once at most, through the hub's door with the run's token, as the **launcher**
+would (ADR 0115). French: *outil debussy*.
+_Avoid_: Connector (an MCP server), remote CLI, function
 
 **Connector**:
 An MCP server the instance defines and an agent may be given (ADR 0098). French: *connecteur*.
@@ -719,7 +744,8 @@ _Avoid_: Import, sync
 
 **Repository**:
 A git repository a board's cards move forward, declared in its file with its role: its **default** one, the Product unless it names
-another, and the others, **connected** (ADR 0056). French: *dépôt*.
+another, and the others, **connected** (ADR 0056). One the file marks **outgoing** may leave with the sessions of a cloud harness, on its
+provider's platform; none does by default (ADR 0115). French: *dépôt*, *dépôt partant*.
 _Avoid_: Project, source
 
 **Clone**:

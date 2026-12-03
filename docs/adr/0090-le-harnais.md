@@ -205,3 +205,20 @@ son compte attendu ; la connexion Mistral par navigateur ; un troisième harnais
 
 La brique Agent ne connaît plus Claude Code ; `session/claude.py` porte ce qu'il en sait, mesures comprises. Les `args` déjà gardés
 (sessions, assignations) restent lus par l'adaptateur Claude pour les lignes d'avant et ne sont plus écrits.
+
+## Amendé (2026-12-03, carte 334) : un troisième harnais, `managed`, et le trait `cloud` (ADR 0115)
+
+- **D1.** Un harnais est le CLI **ou la plateforme** d'agent sur lequel une session tourne. Trois : `claude`, `vibe` et `managed` (Claude
+  Managed Agents) ; « un troisième harnais » sort du hors-périmètre.
+- **D2.** `session/managed.py`, son lecteur pur `session/managed_stream.py` et sa pompe `session/_pump.py`, que le superviseur lance comme
+  un CLI ; `account/managed.py` pour le compte. `Traits` gagne `cloud` : le harnais fait tourner ses sessions sur la plateforme de son
+  fournisseur, hors de toute machine de l'instance. Les règles qui en dépendent lisent ce trait (0115 D2).
+- **D3.** Le Kit devient un agent de la plateforme, un par contenu, gardé dans le dossier du harnais. Il gagne `outgoing`, les dépôts
+  partants de son propriétaire, qu'un harnais local ignore (0115 D9).
+- **D4.** La dette reste : la plateforme nomme ses outils presque comme Claude Code, et l'adaptateur les y ramène. Un vocabulaire propre à
+  Debussy ne paierait rien de plus aujourd'hui.
+- **D6, D7.** L'id natif est celui de la session de la plateforme, écrit par la pompe dans sa première ligne ; le coût est le `list_cost`,
+  cumulé sur la session (`per_run=False`) ; `unheld` vaut `pattern`, `connector`, `relief`, et les skills de l'instance ne sont pas portés.
+- **D8, D9.** Le dossier `.managed-instance/` (`DEBUSSY_MANAGED_DIR`), une clé collée, sans quota ; la clé d'Anthropic du shell est
+  retirée de l'environnement de la pompe et des commandes du compte.
+- **D10.** La plateforme est épinglée par sa mesure, comme Vibe : son API est en bêta.

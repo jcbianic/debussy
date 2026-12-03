@@ -56,3 +56,13 @@ Non mesuré : `capacity()`, `ceilings()` et l'état de l'instance refont la somm
 - Une clé/valeur générique : une ligne et des colonnes typées disent ce qui se règle, et une contrainte les borne.
 - Que `DEBUSSY_CAP` disparaisse : un terminal, un test, un e2e le posent, et il reste la valeur d'une instance neuve.
 - Le mot « limits » : `SessionLimits` nomme déjà ce qu'un appelant peut saisir ; ces réglages s'appellent `Ceilings`, « plafonds » à l'écran.
+
+## Complété (2026-12-03, carte 334) : le budget de session et le plafond cloud (ADR 0115, D8)
+
+- **Le budget de session** est ce qu'une session d'un harnais cloud peut coûter en tout, appliqué par la plateforme, qui l'arrête là.
+  Il est obligatoire pour lancer (`DEBUSSY_MANAGED_BUDGET`, sans défaut). Ce n'est pas le budget de D5, qui retient des messages ;
+  celui-là compte aussi le coût cloud, qui arrive par `Summary.cost` sur les runs du siège.
+- **Le plafond cloud** compte les runs des harnais cloud, à part (`DEBUSSY_CLOUD_CAP`, 1 par défaut, aux bornes de D4) ; un tel run ne
+  compte pas contre le plafond du siège. C'est une barrière souple, comme `CAPACITY`.
+- **Des variables de l'instance, contrairement à D1**, dans cette tranche : sans écran, une ligne du ledger n'aurait personne pour la
+  poser. Elles y passeront avec leur écran, avec la précédence de D2.

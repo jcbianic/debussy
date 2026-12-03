@@ -69,3 +69,12 @@ d'atelier (exit 3, « pas encore à l'atelier : T5 »).
 ## Ce qui la ferait revenir
 
 Un atelier joignable par le siège, ou une session qui change d'atelier.
+
+## Amendé (2026-12-03, carte 334) : D12, `files` et le refus des verbes de la machine (ADR 0115)
+
+- **`files` n'est plus propre au lanceur d'un atelier** : tout client de `/cli` qui ne partage pas le dossier du siège l'envoie, et la
+  pompe d'un harnais cloud en est un. Les bornes restent celles de la porte (`unfolded`, `check_files`) : une seule règle.
+- **Le refus des verbes de la machine ne lit plus `session.runner`** : il lit `Bearer.away`, que `Sessions.bearer` calcule (un runner non
+  vide, ou un harnais `cloud`). Un seul motif pour l'atelier et le cloud : « cette commande lance du travail sur la machine du siège ; un
+  run qui travaille ailleurs ne la demande pas ». Si T5 rend ces verbes à l'atelier, ils restent refusés à un run cloud.
+- **Une session cloud naît au siège** (0115 D10). La plateforme n'est pas un atelier : le registre ne la connaît pas.
