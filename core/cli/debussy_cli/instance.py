@@ -33,6 +33,9 @@ debussy instance reload [--json]
     `debussy.toml` applied at once (said, running and defined), and, last, what it says that only `debussy
     instance restart` applies (`id`, `product`, `channel`, `[ports]`, `steward`: the fields, running and defined; the definition
     itself unreadable is said). Breaks nothing, asks nothing of a running Debussy; 0 even when something is invalid, which it reports
+debussy instance orphans [--json]
+    the references that lead nowhere, one line each (`boards/<id>.toml  for = "steward:meta"`): in the boards' files, in `[[groups]]`,
+    `[instance] steward`, `[archive] agent`, `[priority] boards` and the cast. Says, corrects nothing; 0 even when it finds some
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -40,6 +43,7 @@ debussy instance restart
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -173,6 +177,19 @@ def reloaded(r: Reloaded) -> str:
     else:
         lines.append("restart: not needed, debussy.toml is the running definition")
     return "\n".join(lines)
+
+
+@app.command()
+@guarded
+def orphans(as_json: Json = False) -> None:
+    """List the references that lead nowhere: a board of post for a board that is gone, a post, a recruit, the steward or the archivist
+    naming an agent nobody declares, a group or the priority naming an absent board, a cast line whose agent is gone. It says, corrects
+    nothing, and exits 0 even when it finds some. An extension's own references are not checked: the core names none (ADR 0057)."""
+    found = wiring.debussy().instance.orphans()
+    if as_json:
+        typer.echo(json.dumps([o.model_dump() for o in found], indent=2))
+    else:
+        typer.echo("\n".join(f'{o.file}  {o.key} = "{o.target}"' for o in found) or "no orphan reference")
 
 
 @app.command()
