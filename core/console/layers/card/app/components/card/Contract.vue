@@ -45,6 +45,6 @@ const PROOFS = [
     </span>
   </p>
   <p v-if="contract.promise" class="card-contract__promise" data-test="card-contract-promise">
-    {{ t("card.contract.promise", { tickets: contract.tickets, bricks: contract.promise.bricks, edges: contract.promise.edges, interfaces: contract.promise.interfaces }) }}
+    {{ t("card.contract.promise", { tickets: t("card.contract.tickets", { n: contract.tickets }), bricks: t("card.contract.bricks", { n: contract.promise.bricks }), edges: t("card.contract.edges", { n: contract.promise.edges }), interfaces: t("card.contract.interfaces", { n: contract.promise.interfaces }) }) }}
   </p>
 </template>

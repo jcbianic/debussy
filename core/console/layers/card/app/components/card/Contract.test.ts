@@ -56,8 +56,9 @@ test("with a plan the Ticket column names the tickets of each row, and the size 
   assert.deepEqual(cells, ["T1, T2", "T1", "–"]);
   const size = find("[data-test=card-contract-promise]")!.textContent ?? "";
   assert.match(size, /3 briques/);
-  assert.match(size, /1 arête/);
-  assert.match(size, /0 interface/);
+  assert.match(size, /1 arête,/);  // singular, not "1 arêtes"
+  assert.match(size, /0 interface$/);
+  assert.match(size, /2 tickets ·/);
 });
 
 test("without a plan there is no Ticket column and no size", async () => {  // 311:C12
@@ -98,11 +99,12 @@ test("the outside row names the bricks and the edges, never a file, in a neutral
     { kind: "brick", name: "schema", files: 2, names: [] },
     { kind: "brick", name: "card", files: 0, names: ["+card:Cards.extra"] },
     { kind: "edge", name: "+cli→card", files: 0, names: [] },
+    { kind: "brick", name: "cli", files: 1, names: [] },
   ] };
   const { find, findAll, unmount } = await mount(Contract, { contract });
   const row = find("[data-test=card-contract-outside]")!;
   assert.equal(row.getAttribute("data-tone"), "neutral");
-  assert.deepEqual(findAll("[data-test=card-contract-outside-item]").map((i) => i.textContent?.replace(/\s+/g, " ").trim()), ["schema · 2 fichiers", "card · +card:Cards.extra", "+cli→card"]);
+  assert.deepEqual(findAll("[data-test=card-contract-outside-item]").map((i) => i.textContent?.replace(/\s+/g, " ").trim()), ["schema · 2 fichiers", "card · +card:Cards.extra", "+cli→card", "cli · 1 fichier"]);
   unmount();
 });
 

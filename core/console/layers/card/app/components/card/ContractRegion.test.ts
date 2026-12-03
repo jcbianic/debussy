@@ -51,6 +51,6 @@ test("a plan on the card's read gives the Ticket column and the size of the prom
   const { findAll, find, unmount } = await mount(ContractRegion, { card: "7" });
   await settle();
   assert.deepEqual(findAll("[data-test=card-contract-tickets]").map((c) => c.textContent?.trim()), ["T1", "T1, T2"]);
-  assert.match(find("[data-test=card-contract-promise]")!.textContent ?? "", /2 tickets · promesse : 3 briques, 0 arêtes, 0 interfaces/);
+  assert.match(find("[data-test=card-contract-promise]")!.textContent ?? "", /2 tickets · promesse : 3 briques, 0 arête, 0 interface/);
   unmount();
 });

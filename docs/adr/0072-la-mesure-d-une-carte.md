@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), et par la carte 310 (voir « Amendement (carte 310) » : D4), et par la carte 308 (le contrat promis), et par la carte 311 (le bloc du plan). Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), par la carte 310 (voir « Amendement (carte 310) » : D4), par la carte 308 (le contrat promis) et la carte 311 (le bloc du plan). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
