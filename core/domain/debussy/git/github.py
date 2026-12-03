@@ -4,6 +4,9 @@ this machine: Debussy keeps no token of it. The only file of the core that asks 
     Gh("gh").issues("acme/app", "open", "@me", "v5")   the issues of a repository by their state, their assignee (empty: anyone) and
                                           their milestone (empty: any), as `gh issue list` gives them: the newest first, `LIMIT` at most
     Gh("gh").merges(repository)           the merge commit of every merged pull request of a repository, `{number: commit}`, in one question
+    open_pull(gh, folder, head, base, title, body), merge_pull(gh, folder, url)
+                                          the pull request of a branch opened (the open one is taken up) and merged as a squash, asked from a
+                                          clone: the instance's draft is published through them (draft.py)
     Gh("gh").pull(url)                    the state, title, head and base of the pull request at `url`, or None when `url` is not one of
                                           GitHub's (nothing is asked then)
 
@@ -105,37 +108,6 @@ class Gh:
                 out[x["number"]] = oid
         return out
 
-    def open_pull(self, folder: Path, head: str, base: str, title: str, body: str) -> str:
-        """The address of the open pull request of `head`, taken up (its title is not touched) or, when there is none, opened on `base`.
-        Asked from `folder`, a clone of the repository: `gh` reads the repository from there. Never kept: it is a write."""
-        what = f"gh pr list --head {head}"
-        said = self._run(["pr", "list", "--head", head, "--state", "open", "--json", "number,url"], what, folder)
-        try:
-            found = json.loads(said or "[]")
-        except ValueError:
-            raise refused("GITHUB", f"{what} : une réponse illisible") from None
-        for x in found if isinstance(found, list) else ():
-            if isinstance(x, dict) and isinstance(x.get("url"), str) and x["url"]:
-                return x["url"]
-        args = ["pr", "create", "--head", head, "--base", base, "--title", title, "--body", body]
-        lines = self._run(args, f"gh pr create --head {head}", folder).strip().splitlines()
-        if not lines:
-            raise refused("GITHUB", f"gh pr create --head {head} : aucune adresse en réponse")
-        return lines[-1].strip()
-
-    def merge_pull(self, folder: Path, url: str) -> None:
-        """The pull request at `url` merged as a squash. REFUSED `CONFLICT` when GitHub says it cannot be merged cleanly (the branch stays
-        as it is, to be resolved by an agent); any other refusal is `GITHUB`'s, with what `gh` said."""
-        try:
-            self._run(["pr", "merge", url, "--squash"], f"gh pr merge {url}", folder)
-        except DomainError as e:
-            if e.code == "GITHUB" and ("not mergeable" in e.why or "conflict" in e.why.lower()):
-                raise refused(
-                    "CONFLICT",
-                    "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent",
-                ) from None
-            raise
-
     def _read(self, key: tuple[str, ...], fresh: bool, ask: Callable[[], Any]) -> Any:
         """What was kept for `key` if younger than the ttl and not `fresh`; else `ask()`, run unlocked, kept, the expired purged."""
         if not fresh:
@@ -154,7 +126,14 @@ class Gh:
         env = {**os.environ, "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1"}  # never waits on a question, never colours its words
         try:
             r = subprocess.run(
-                [self._gh, *args], capture_output=True, text=True, timeout=self._timeout, stdin=subprocess.DEVNULL, env=env, cwd=folder, check=False
+                [self._gh, *args],
+                capture_output=True,
+                text=True,
+                timeout=self._timeout,
+                stdin=subprocess.DEVNULL,
+                env=env,
+                cwd=folder,
+                check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise not_found("GITHUB", f"{what} : {e}") from None
@@ -162,6 +141,39 @@ class Gh:
             lines = (r.stderr.strip() or r.stdout.strip()).splitlines()
             raise refused("GITHUB", f"{what} : {lines[-1].strip() if lines else f'code {r.returncode}'}")
         return r.stdout
+
+
+def open_pull(gh: Gh, folder: Path, head: str, base: str, title: str, body: str) -> str:
+    """The address of the open pull request of `head`, taken up (its title is not touched) or, when there is none, opened on `base`.
+    Asked from `folder`, a clone of the repository: `gh` reads the repository from there. Never kept: it is a write."""
+    what = f"gh pr list -H {head}"
+    said = gh._run(["pr", "list", "-H", head, "--state", "open", "--json", "number,url"], what, folder)
+    try:
+        found = json.loads(said or "[]")
+    except ValueError:
+        raise refused("GITHUB", f"{what} : une réponse illisible") from None
+    for x in found if isinstance(found, list) else ():
+        if isinstance(x, dict) and isinstance(x.get("url"), str) and x["url"]:
+            return x["url"]
+    args = ["pr", "create", "-H", head, "-B", base, "--title", title, "--body", body]
+    lines = gh._run(args, f"gh pr create -H {head}", folder).strip().splitlines()
+    if not lines:
+        raise refused("GITHUB", f"gh pr create -H {head} : aucune adresse en réponse")
+    return lines[-1].strip()
+
+
+def merge_pull(gh: Gh, folder: Path, url: str) -> None:
+    """The pull request at `url` merged as a squash. REFUSED `CONFLICT` when GitHub says it cannot be merged cleanly (the branch stays
+    as it is, to be resolved by an agent); any other refusal is `GITHUB`'s, with what `gh` said."""
+    try:
+        gh._run(["pr", "merge", url, "--squash"], f"gh pr merge {url}", folder)
+    except DomainError as e:
+        if e.code == "GITHUB" and ("not mergeable" in e.why or "conflict" in e.why.lower()):
+            raise refused(
+                "CONFLICT",
+                "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent",
+            ) from None
+        raise
 
 
 def _issue(x: dict[str, Any]) -> Issue:

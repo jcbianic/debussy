@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from debussy.git._process import git
-from debussy.git.github import Gh
+from debussy.git.github import Gh, merge_pull, open_pull
 from debussy.kernel.errors import refused
 
 PUSH = 60.0  # a push is the network
@@ -89,8 +89,8 @@ def record(folder: Path, paths: list[str], message: str) -> None:
 def publish(root: Path, folder: Path, branch: str, title: str, body: str, gh: Gh) -> Published:
     base = _default(root).removeprefix("origin/")
     _must(folder, "push", "-q", "--force-with-lease", "origin", f"HEAD:refs/heads/{branch}", timeout=PUSH)
-    url = gh.open_pull(folder, branch, base, title, body)
-    gh.merge_pull(folder, url)
+    url = open_pull(gh, folder, branch, base, title, body)
+    merge_pull(gh, folder, url)
     git("push", "-q", "origin", "--delete", branch, folder=folder, timeout=PUSH)
     git("fetch", "-q", "--prune", "origin", folder=root, timeout=PUSH)
     _must(folder, "reset", "-q", "--hard", f"origin/{base}")

@@ -27,7 +27,7 @@ from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
-from debussy.git import Gh, Issue, Pull, Tree
+from debussy.git import Issue, Pull, Tree
 from debussy.git import committed as git_committed
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
@@ -1026,7 +1026,7 @@ class InstanceRepo:
             fake = Path(__file__).parent / "domain" / "tests" / "fixtures" / "fake-gh.py"
             self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
             self.gh.chmod(0o755)
-            self.drafting = instance.Worktree(self.root, self.state, Gh(str(self.gh)))
+            self.drafting = instance.drafting(self.settings)
             self.world = World(folder=self.root / "boards", ledger_at=None, draft=self.drafting)
             self.world.registry.adopt(["x"], "board")
             self.world.boards.sync()
@@ -1052,7 +1052,8 @@ class InstanceRepo:
 
     @property
     def settings(self) -> Settings:
-        return Settings(home=None, runtime=self.state, instance=read(self.root))
+        env = {"DEBUSSY_GH": str(self.gh)} if hasattr(self, "gh") else {}
+        return Settings(home=None, runtime=self.state, instance=read(self.root), env=env)
 
     def head(self) -> str:
         return git(self.root, "rev-parse", "HEAD").strip()

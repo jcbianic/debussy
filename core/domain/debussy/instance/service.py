@@ -73,7 +73,7 @@ from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
@@ -363,7 +363,7 @@ class Keeper:
     def publish(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Published:
         """What waits in the draft published, then the root aligned: the Director's alone (a session writes the draft, it does not publish what
         it wrote). The alignment's refusals come after a merge that stays: the pull request is merged, the root is not aligned."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
         if self._draft is None:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")

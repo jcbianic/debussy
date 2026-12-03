@@ -46,8 +46,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               is no worktree's root
 
     drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), publish(root, folder, branch, title, body, gh)
-                                              the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; `Gh(gh).open_pull` and `.merge_pull` are what
-                                              `publish` asks of GitHub
+                                              the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; what `publish` asks of GitHub is github.py's (`open_pull`, `merge_pull`)
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), pin.py (the instance's pin, committed and pushed), draft.py (the instance's draft: a worktree where the definition's writes wait, and their publication), align.py (the instance's root: what it stands on, and its fast-forward). Nothing else of the core runs `git` or `gh`, nor names a git command to
@@ -79,8 +78,8 @@ __all__ = [
     "Gh",
     "Issue",
     "IssueProject",
-    "Pull",
     "Published",
+    "Pull",
     "Ref",
     "Standing",
     "Topology",
@@ -88,8 +87,8 @@ __all__ = [
     "WorktreeState",
     "armed",
     "blob",
-    "busy",
     "branch_changes",
+    "busy",
     "changes",
     "clone",
     "clone_tree",
