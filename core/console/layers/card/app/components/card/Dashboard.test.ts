@@ -86,7 +86,7 @@ test("while an answer is awaited, the foot says so in one line and draws no deci
 
 const CONTRACT = { type: "framing", criteria: 2, promised: 2, rows: [], tickets: 0, promise: null, commit: "", off: [], outside: [], structure: {}, tally: { verified: 1, unproven: 1 }, judged: true };
 
-test("309:C5 the tally shows when the judging decision is awaited, and only then", async () => {
+test("309:C5 the tally shows as soon as the contract is judged, as the CLI does", async () => {
   const { find, set } = await mount(Dashboard, props({ detail: answered({ contract: CONTRACT }) }));
   assert.ok(find(".card-foot [data-test=card-tally]"), "awaited and judged: shown at the foot");
   assert.match(find("[data-test=card-tally]")!.textContent ?? "", /1 vérifié.*1 sans preuve/s);
@@ -95,7 +95,7 @@ test("309:C5 the tally shows when the judging decision is awaited, and only then
   await set({ detail: answered({ contract: null }) });
   assert.equal(find("[data-test=card-tally]"), null, "no contract, no tally");
   await set({ detail: answered({ contract: CONTRACT, awaited: [] }) });
-  assert.equal(find("[data-test=card-tally]"), null, "nothing awaited: the decision is not to take");
+  assert.ok(find("[data-test=card-tally]"), "judged, nothing awaited: counted all the same");
 });
 
 test("a questionnaire's tab draws its questions; the journal's tab, the journal, filtered by no state", async () => {

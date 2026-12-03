@@ -40,6 +40,15 @@ test("a promised proof is an empty cell with an icon and the word « promis »; 
   assert.doesNotMatch(none.textContent ?? "", /promis/);
 });
 
+test("309:C5 each state of a box has its own icon, so that « vérifié » and « sans preuve » differ by more than a word", async () => {
+  const states = ["verified", "unproven", "promised", "to_see", "unmeasured"] as const;
+  const rows = states.map((state, i) => ({ id: `C${i + 1}`, text: "x", cells: [{ ...cell("test"), state }], tickets: [], findings: [], state }));
+  const { findAll } = await mount(Contract, { card: "7", contract: { ...CONTRACT, criteria: rows.length, rows } });
+  const icons = findAll("[data-test=card-contract-cell-test]").map((c) => c.querySelector("[data-icon]")?.getAttribute("data-icon") ?? "");
+  assert.equal(new Set(icons).size, states.length);
+  assert.ok(icons.every((i) => i !== ""));
+});
+
 test("it draws the view it is given and nothing else: another view, another grid", async () => {
   const { findAll } = await mount(Contract, { card: "7", contract: { ...CONTRACT, criteria: 1, promised: 1, rows: [CONTRACT.rows[2]!] } });
   assert.deepEqual(findAll("[data-test=card-contract-row]").map((r) => r.getAttribute("data-criterion")), ["C3"]);
@@ -141,9 +150,9 @@ test("309:C1 a verified test box shows its icon, its word, the tests and the com
   unmount();
 });
 
-test("309:C1 a test box not run by the fast track reads « non mesuré : la suite rapide »", async () => {
+test("309:C1 a test box not run by the fast track reads « non mesuré : suite rapide »", async () => {
   const { find, unmount } = await mount(Contract, { card: "7", contract: testCell("unmeasured", { why: "fast" }) });
-  assert.match(find("[data-test=card-contract-cell-test]")!.textContent ?? "", /non mesuré : la suite rapide/);
+  assert.match(find("[data-test=card-contract-cell-test]")!.textContent ?? "", /non mesuré : suite rapide/);
   unmount();
 });
 
@@ -163,7 +172,7 @@ test("309:C2 a box to see leads to the captures at its step", async () => {
 const finding = (id: string, line: number, text: string, criteria: string[]) => ({ id, line, text, criteria, type: "review", version: 2, artifact: 41 });
 
 test("309:C3 a contested row says it in the alert tone and opens the finding at its line", async () => {
-  const contested: CardContract = { ...CONTRACT, rows: CONTRACT.rows.map((r) => (r.id === "C1" ? { ...r, findings: [finding("R1", 12, "le tri oublie les égalités", ["C1"])] } : r)) };
+  const contested: CardContract = { ...CONTRACT, rows: CONTRACT.rows.map((r) => (r.id === "C1" ? { ...r, state: "contested" as const, findings: [finding("R1", 12, "le tri oublie les égalités", ["C1"])] } : r)) };
   const { find, findAll } = await mount(Contract, { card: "7", contract: contested });
   assert.deepEqual(findAll("[data-test=card-contract-head]").map((h) => h.textContent?.trim()), ["Test", "Capture", "Structure", "Revue"]);
   const row = find("[data-criterion=C1]")!;

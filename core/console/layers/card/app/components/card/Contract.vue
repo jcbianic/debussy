@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // A card's contract as a matrix: a row per criterion (its identifier and its title, in the order of its framing), a column per proof (Test, Capture, Structure). A proof the framing
-// promises is an empty cell with an icon and the word « promis »; one it does not promise is a dash, no word. It draws the view it is given and computes nothing (card.contract did).
+// promises is an empty cell with the icon and the word of its state (« promis » before the verdict); one it does not promise is a dash, no word. It draws the view it is given and computes nothing (card.contract did).
 import type { CardContract } from "../../utils/cards";
 
 const props = defineProps<{ contract: CardContract; card: string }>();
 const cellOf = (row: CardContract["rows"][number], proof: string) => row.cells.find((c) => c.proof === proof);
 const planned = computed(() => props.contract.promise !== null);
-const reviewed = computed(() => props.contract.rows.some((r) => r.findings.length > 0));
+const reviewed = computed(() => props.contract.rows.some((r) => r.state === "contested"));
 const { t } = useI18n();
 const tongue = useTongue();
 const PROOFS = [
@@ -27,17 +27,16 @@ const PROOFS = [
       </tr>
     </thead>
     <tbody>
-      <tr v-for="r in contract.rows" :key="r.id" data-test="card-contract-row" :data-criterion="r.id" :data-contested="r.findings.length ? 'true' : undefined">
+      <tr v-for="r in contract.rows" :key="r.id" data-test="card-contract-row" :data-criterion="r.id" :data-contested="r.state === 'contested' ? 'true' : undefined">
         <th scope="row"><b class="num">{{ r.id }}</b> <span data-test="card-contract-text">{{ r.text }}</span></th>
         <template v-for="p in PROOFS" :key="p.proof">
           <td v-if="cellOf(r, p.proof)" class="card-contract__cell" :data-state="cellOf(r, p.proof)!.state" :data-tone="cellOf(r, p.proof)!.state === 'unproven' ? 'alert' : undefined" :data-test="`card-contract-cell-${p.proof}`">
-            <CardContractProof v-if="cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" :card="card" :commit="contract.commit" />
-            <template v-else><UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}</template>
+            <CardContractProof :cell="cellOf(r, p.proof)!" :card="card" :commit="contract.commit" />
           </td>
           <td v-else class="card-contract__cell" data-state="none" :data-test="`card-contract-cell-${p.proof}`" :aria-label="t('card.contract.notPromised')">–</td>
         </template>
         <template v-if="reviewed">
-          <td v-if="r.findings.length" class="card-contract__cell" data-state="contested" data-tone="alert" data-test="card-contract-cell-review">
+          <td v-if="r.state === 'contested'" class="card-contract__cell" data-state="contested" data-tone="alert" data-test="card-contract-cell-review">
             <UIcon name="i-lucide-message-square-warning" class="icon-s" /> <span data-test="card-contract-state">{{ t("card.contract.contested") }}</span>
             <ul class="card-contract__detail">
               <li v-for="f in r.findings" :key="f.id"><NuxtLink :to="cardFindingPath(Number(card), f)" data-test="card-contract-finding">{{ f.id }}</NuxtLink> {{ f.text }}</li>

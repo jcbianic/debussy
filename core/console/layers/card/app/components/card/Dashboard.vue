@@ -153,11 +153,11 @@ watch(() => props.detail.card.id, () => { early.value = false; });
         </template>
       </section>
     </div>
-    <div v-if="(detail.awaited.length || refer || expected.length || detail.ahead.length || stale) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
+    <div v-if="(detail.awaited.length || refer || expected.length || detail.ahead.length || stale || detail.contract?.judged) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
       <CardStale v-if="stale" :stale="stale" @close="emit('closeStale')" />
       <CardWaiting v-if="refer" :lines="detail.waiting" @open="talkView = 'chat'; emit('tab', CARD_TALK_TAB)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
-      <CardContractTally v-if="detail.contract?.judged && detail.awaited.length && !expected.length" :tally="detail.contract.tally" />
+      <CardContractTally v-if="detail.contract?.judged" :tally="detail.contract.tally" />
       <CardDecisions
         v-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
