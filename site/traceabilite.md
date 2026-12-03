@@ -37,7 +37,7 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
 | 6 | **288** Install / Installer (bouton principal du héros, de l'en-tête, du dock, de la fin de séquence, légende 8) ; View on GitHub / Voir sur GitHub ; GitHub (en-tête) ; See the console in eight shots / Voir la console en huit séquences | Navigation : ancre `#install`, lien du dépôt | sans objet ; liens GitHub après P2 |
 | 7 | Apache-2.0 · Debussy is the name of this project; the license doesn't grant it. / Apache-2.0 · Debussy est le nom de ce projet ; la licence ne le concède pas. (pied) | `LICENSE` §6 (Trademarks) ; README, « License » | tenue après P1 |
 | 8 | **288** Debussy lets one person direct a team of code agents and answer only the questions that need them. Open source, Apache-2.0. (meta description, `og:description`, `twitter:description` ; FR : description traduite par le script) | README ; `LICENSE` | tenue après P1 |
-| 9 | **288** Image de partage (`og.png`) : n° 1, n° 2, « jcbianic.github.io/debussy », « Open source · Apache-2.0 » ; texte alternatif « Debussy: direct a team of code agents. Answer only the questions that need you. » | n° 1, 2, 3 ; `BASE_URL` | tenue après P1 |
+| 9 | **288** Image de partage (`og.png`) : n° 1, n° 2, « debussy.sh », « Open source · Apache-2.0 » ; texte alternatif « Debussy: direct a team of code agents. Answer only the questions that need you. » | n° 1, 2, 3 ; `BASE_URL` | tenue après P1 |
 
 ## La séquence (aperçu simulé)
 

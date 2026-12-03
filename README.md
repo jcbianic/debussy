@@ -10,7 +10,7 @@
 The agents work on their own, in small steps you can review one by one. You are the **Director**: you set where a decision is
 required, and an agent can ask for it, never take it. Debussy runs on your machine; its console opens in your browser.
 
-**See it in action: [jcbianic.github.io/debussy](https://jcbianic.github.io/debussy/)**
+**See it in action: [debussy.sh](https://debussy.sh/)**
 
 <!-- SCREENSHOT (card 288): a real capture of the console, taken on a demo instance with no private data. Not produced yet.
      Do not put the page's simulated preview here: out of its player it would pass for a real capture. -->

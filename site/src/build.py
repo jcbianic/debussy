@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 # The one address of the site. Every absolute URL of the share tags, and the 404's way back, derive from it.
-BASE_URL = "https://jcbianic.github.io/debussy/"
+BASE_URL = "https://debussy.sh/"
 BASE_PATH = urlparse(BASE_URL).path
 REPO = "https://github.com/jcbianic/debussy"
 # The install command, the same as the product's README: shown as text to copy, never fetched by the page.
