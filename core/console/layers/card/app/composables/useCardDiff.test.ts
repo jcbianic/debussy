@@ -260,3 +260,33 @@ test("a comment move comes back as a toast, « Commentaire k/n » or « Aucun co
   assert.match(nuxt.toasts.at(-1)?.title ?? "", /Commentaire 1\/1/);
   await unmount();
 });
+
+test("the pull request in the address is the one read: ?pull=7 asks for 7, a change of address reads again, a bad value reads the default", async () => {
+  read(CHANGES);
+  nuxt.route.query = { pull: "7" };
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").at(-1)!.query?.pull, 7);
+  nuxt.route.query = { pull: "9" };
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").at(-1)!.query?.pull, 9);
+  nuxt.route.query = { pull: "abc" };
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").at(-1)!.query?.pull, undefined);
+  assert.ok(result.files.value);
+  await unmount();
+  nuxt.route.query = {};
+});
+
+test("a read that came back late does not replace the one asked last", async () => {
+  const late = Promise.withResolvers<unknown>();
+  gateway.on("GET /api/cards/42/diff", async (call: { query?: Record<string, unknown> }) => (call.query?.pull === 7 ? late.promise : { card: 42, branch: "card-42", files: [CHANGES[1]!], sources: [] }));
+  nuxt.route.query = { pull: "7" };
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  nuxt.route.query = {};
+  await tick(0);
+  late.resolve({ card: 42, branch: "card-42", files: [CHANGES[0]!], sources: [] });
+  await tick(0);
+  assert.deepEqual(result.files.value!.map((f) => f.path), ["notes.md"]);
+  await unmount();
+});
