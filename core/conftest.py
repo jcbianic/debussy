@@ -62,6 +62,10 @@ atexit.register(shutil.rmtree, _GIT, True)
     f"[user]\n\tname = t\n\temail = t@example.org\n[init]\n\ttemplateDir = {_GIT / 'templates'}\n"
     "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"
 )
+# Typer draws its help in colour, at a fixed width, when it sees one of these (GitHub Actions sets the first): the tests read the help as plain
+# text, so the suite never sees them. Typer reads them when it is imported, hence here, before the first test imports it.
+for _forcing in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
+    os.environ.pop(_forcing, None)
 os.environ.setdefault("DEBUSSY_MISTRAL_API", "http://127.0.0.1:9/v1")  # nothing answers there: no test reaches Mistral (ADR 0020 D12)
 os.environ.update(GIT_CONFIG_GLOBAL=str(_GIT / "config"), GIT_CONFIG_NOSYSTEM="1")
 
