@@ -15,12 +15,19 @@
 
 /* BaseSegmented: one choice among a few options, as joined buttons. Wider than its place, it scrolls along (the chosen option is brought into view). */
 .segmented { display: inline-flex; max-width: 100%; scrollbar-width: thin; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: auto hidden; }
-.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.segmented button, .segmented > a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .segmented__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sk-bad); vertical-align: 1px; }
 .segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
-.segmented button:disabled { cursor: progress; }
-.segmented button:disabled:not([aria-pressed="true"]) { opacity: .55; }
-.segmented button[data-busy] { animation: segmented-beat 1s ease-in-out 6;   /* a write lasts a moment: it beats a few times, not for ever */ }
+.segmented button:disabled, .segmented > a[aria-disabled="true"] { cursor: progress; }
+.segmented button:disabled:not([aria-pressed="true"]), .segmented > a[aria-disabled="true"]:not([aria-current]) { opacity: .55; }
+.segmented button[data-busy], .segmented > a[data-busy] { animation: segmented-beat 1s ease-in-out 6;   /* a write lasts a moment: it beats a few times, not for ever */ }
+.segmented > a { text-decoration: none; }
+/* A pull request's state on its option (card 319): the shape says it, the colour repeats it; the chosen option, on ink, keeps the shape alone. */
+.segmented__icon { width: 14px; height: 14px; }
+.segmented__icon[data-state="open"] { color: var(--sk-ok); }
+.segmented__icon[data-state="merged"] { color: var(--sk-tint-violet); }
+.segmented__icon[data-state="closed"] { color: var(--sk-bad); }
+.segmented [aria-current] .segmented__icon { color: inherit; }
 @keyframes segmented-beat { 50% { opacity: .55; } }
 /* The effort's gauge: five rising bars, `data-on` the full ones. */
 .segmented__gauge { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
@@ -31,15 +38,15 @@
 .segmented__gauge i:nth-child(4) { height: 11px; }
 .segmented__gauge i:nth-child(5) { height: 13px; }
 .segmented__gauge i[data-on] { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .segmented button[data-busy] { animation: none; opacity: .7; } }
-.segmented button + button { border-left: var(--sk-stroke) solid var(--sk-line2); }
-.segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .segmented button[data-busy], .segmented > a[data-busy] { animation: none; opacity: .7; } }
+.segmented button + button, .segmented > a + a { border-left: var(--sk-stroke) solid var(--sk-line2); }
+.segmented button[aria-pressed="true"], .segmented > a[aria-current] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
 
 /* A key: a button of Nuxt UI (the `key` class app.config.ts gives its solid, outline, soft and subtle variants), or a segmented
    control's. The style may give it a lip (--sk-key-depth, of the palette's --sk-key-edge laid over the key's own colour, so a shade of it), which
    sinks when the key is pressed, or held down (the chosen option). */
-.key, .segmented button { border-bottom: var(--sk-key-depth) solid var(--sk-key-edge); }
-.key:active:not(:disabled, [aria-disabled="true"]), .segmented button:active, .segmented button[aria-pressed="true"] {
+.key, .segmented button, .segmented > a { border-bottom: var(--sk-key-depth) solid var(--sk-key-edge); }
+.key:active:not(:disabled, [aria-disabled="true"]), .segmented button:active, .segmented > a:active, .segmented button[aria-pressed="true"], .segmented > a[aria-current] {
   margin-top: calc(var(--sk-key-depth) * .75); border-bottom-width: calc(var(--sk-key-depth) * .25);
 }
 

@@ -111,6 +111,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-repo__refs { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; color: var(--sk-ink2); }
 .card-repo__refs [data-missing] { text-decoration: line-through; color: var(--sk-warn); }
 .card-repo__pull { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-accent); font-size: 11.5px; }
+.card-repo__pulls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .card-repo__pull[data-unread] { color: var(--sk-warn); }
 .card-repo__copy { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--sk-ink3); font-size: 11px; }
 .card-repo__stale { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--sk-warn); font-family: inherit; font-size: 11px; }

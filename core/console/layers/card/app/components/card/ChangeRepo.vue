@@ -6,7 +6,12 @@ import type { CardDiffSource } from "../../utils/cards";
 
 const { t } = useI18n();
 const { ago } = useFormat();
-const props = defineProps<{ source: CardDiffSource; now: number }>();
+const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean }>();
+const route = useRoute();
+const stateWord = (state: string) => (state ? t(`card.changes.pullState.${state}`) : "");
+/** An option's tooltip: its number, its title and its state in words. */
+const tip = (p: CardDiffSource["pulls"][number]) => [`#${p.number}`, p.title, stateWord(p.state)].filter(Boolean).join(" · ");
+const read = computed(() => props.source.pulls.find((p) => p.read));
 const emit = defineEmits<{ reread: [] }>();
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
 const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default");
@@ -18,7 +23,15 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
     <header class="card-repo__head">
       <UIcon :name="mark.icon" class="icon-m" :data-muted="mark.muted || undefined" :data-source="source.source" data-test="card-repo-source" />
       <b :title="source.repository || undefined">{{ source.repository_name || t("card.changes.instance") }}</b>
-      <a v-if="source.pull && source.pull_state" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-test="card-repo-pull"><UIcon name="i-lucide-git-pull-request" class="icon-s" />{{ t("card.changes.pull", { n: source.pull }) }}</a>
+      <div v-if="source.pulls.length" class="card-repo__pulls" data-test="card-repo-pulls">
+        <div class="segmented" role="group" :aria-label="t('card.changes.pullsOf', { repo: source.repository_name || t('card.changes.instance') })">
+          <NuxtLink v-for="p in source.pulls" :key="p.artifact" :to="{ query: { ...route.query, pull: p.artifact } }" :title="tip(p)" :aria-current="p.read ? 'true' : undefined" :aria-disabled="busy ? 'true' : undefined" :data-busy="busy && p.read ? '' : undefined" :data-pull="p.artifact">
+            <UIcon :name="CARD_PULL_ICON[p.state] ?? CARD_PULL_ICON.open!" class="segmented__icon" :data-state="p.state || undefined" /><span v-if="p.state" class="sr-only">{{ stateWord(p.state) }}, </span>#{{ p.number }}
+          </NuxtLink>
+        </div>
+        <a v-if="read" :href="read.url" target="_blank" rel="noopener" class="card-repo__pull" :title="t('card.changes.pullOpen', { n: read.number })" :aria-label="t('card.changes.pullOpen', { n: read.number })" data-test="card-repo-pull"><UIcon name="i-lucide-external-link" class="icon-s" /></a>
+      </div>
+      <a v-else-if="source.pull && source.pull_state" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-test="card-repo-pull"><UIcon name="i-lucide-git-pull-request" class="icon-s" />{{ t("card.changes.pull", { n: source.pull }) }}</a>
       <a v-else-if="source.pull" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-unread="true" data-test="card-repo-pull">{{ t("card.changes.pullUnread", { n: source.pull }) }}</a>
       <code class="mono card-repo__refs">
         <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span><span v-if="source.stale" class="card-repo__stale" data-test="card-repo-stale"><UIcon name="i-lucide-clock-alert" class="icon-s" />{{ source.fetched_at ? t("card.changes.staleSince", { ago: ago(source.fetched_at, now) }) : t("card.changes.stale") }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>

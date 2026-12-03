@@ -383,6 +383,9 @@ export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-squar
 /** The repositories whose diff cannot be read for want of a base or of a clone: what the card's Diff tab warns of. A missing head is not one: the card has no branch yet. Nor is a read on a pull request the Director chose: the warning stays that of the default read. */
 export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => !s.chosen && (s.missing === "base" || s.missing === "clone")).length;
 
+/** The shape of a pull request's state (the colour repeats it, in the CSS); a state GitHub did not say has the plain pull request. */
+export const CARD_PULL_ICON: Record<string, string> = { open: "i-lucide-git-pull-request", merged: "i-lucide-git-merge", closed: "i-lucide-git-pull-request-closed" };
+
 /** The icon of where a source's refs came from, and whether it is muted: the default says the least. */
 export const CARD_SOURCE_ICON: Record<CardDiffSource["source"], { icon: string; muted: boolean }> = {
   pull: { icon: "i-lucide-git-pull-request", muted: false },

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { nuxt } from "../../../../../test/nuxt.ts";
 import { SOURCE } from "../../../test/fixtures.ts";
 import ChangeRepo from "./ChangeRepo.vue";
 
@@ -131,4 +132,40 @@ test("a source says how long ago it was read, copy or clone, and a stale one say
   const stale = await mount(ChangeRepo, { source: { ...clone, stale: true } });
   assert.equal(stale.find("[data-test=card-repo-read]"), null);
   assert.ok(stale.find("[data-test=card-repo-stale]"));
+});
+
+const PULLS = [
+  { artifact: 7, number: 412, url: "https://github.com/acme/app/pull/412", state: "merged", title: "Le tri", read: false },
+  { artifact: 9, number: 418, url: "https://github.com/acme/app/pull/418", state: "closed", title: "Le tri, bis", read: false },
+  { artifact: 12, number: 421, url: "https://github.com/acme/app/pull/421", state: "open", title: "Le tri, ter", read: true },
+];
+const MANY = { ...SOURCE, source: "pull" as const, pull: 421, pull_url: PULLS[2]!.url, pull_state: "open", pulls: PULLS };
+
+test("a repository with one pull request has no selector, only its « PR #n » link", async () => {
+  const { find } = await mount(ChangeRepo, { source: { ...MANY, pulls: [] } });
+  assert.equal(find("[data-test=card-repo-pulls]"), null);
+  assert.match(find("[data-test=card-repo-pull]")!.textContent!, /PR #421/);
+});
+
+test("with several pull requests each is a link that keeps the address's query and names its artifact, the one read is current", async () => {
+  nuxt.route.query = { vue: "diff", pull: "12" };
+  const { find, findAll } = await mount(ChangeRepo, { source: MANY });
+  const links = findAll("[data-test=card-repo-pulls] a[data-pull]");
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), ["?vue=diff&pull=7", "?vue=diff&pull=9", "?vue=diff&pull=12"]);
+  assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), [null, null, "true"]);
+  assert.match(links[0]!.textContent!, /fusionnée.*#412/);
+  assert.equal(links[0]!.getAttribute("title"), "#412 · Le tri · fusionnée");
+  assert.deepEqual(links.map((a) => a.querySelector("[data-state]")!.getAttribute("data-state")), ["merged", "closed", "open"]);
+  assert.equal(find("[data-test=card-repo-pulls] [role=group]")!.getAttribute("aria-label"), "PR lue dans acme/app");
+  const out = find("[data-test=card-repo-pull]")!;   // the link to GitHub is the one of the pull read
+  assert.equal(out.getAttribute("href"), PULLS[2]!.url);
+  assert.equal(out.getAttribute("aria-label"), "Ouvrir la PR #421 sur GitHub");
+  nuxt.route.query = {};
+});
+
+test("while the diff is read the options cannot be taken", async () => {
+  const idle = await mount(ChangeRepo, { source: MANY });
+  assert.deepEqual(idle.findAll("a[data-pull]").map((a) => a.getAttribute("aria-disabled")), [null, null, null]);
+  const { findAll } = await mount(ChangeRepo, { source: MANY, busy: true });
+  assert.deepEqual(findAll("a[data-pull]").map((a) => a.getAttribute("aria-disabled")), ["true", "true", "true"]);
 });

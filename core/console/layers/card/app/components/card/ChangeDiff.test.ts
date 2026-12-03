@@ -6,7 +6,7 @@ import ChangeDiff from "./ChangeDiff.vue";
 
 const row = (kind: "hunk" | "add" | "del" | "ctx", old: number | null, nw: number | null, text = `l${old ?? ""}${nw ?? ""}`) => ({ kind, old, new: nw, text });
 // rows: 0 hunk, 1 ctx 4, 2 del 5, 3 add 5, 4 add 6, 5 add 7, 6 ctx 8/9, 7 add 11 (the line 10 is not in the diff)
-const FILE: CardChange = { path: "core/tri.py", nature: "source", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", rows: [
+const FILE: CardChange = { path: "core/tri.py", nature: "source", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", pull: 0, rows: [
   row("hunk", null, null, "@@ -4,5 +4,8 @@"), row("ctx", 4, 4), row("del", 5, null), row("add", null, 5), row("add", null, 6), row("add", null, 7), row("ctx", 8, 9), row("add", null, 11),
 ] };
 // row i is line i (1 to 20), so that a row's index says its line
@@ -477,4 +477,14 @@ test("332:C1 Esc closes the field of the file", async () => {
   await tick();
   assert.equal(find("[data-test=card-composer]"), null);
   unmount();
+});
+||||||| parent of 712e877d (Card 319 T2: the pull selector of the Diff tab (ChangeRepo links), the guard on a chosen read)
+
+
+test("a file read on a pull request the Director chose has no « + » in its margin: its comment would be checked against the default read (T3 lifts this)", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: { ...FILE, pull: 7 } });
+  assert.equal(findAll("[data-test=card-comment-add]").length, 0);
+  assert.ok(rowsOf(findAll).length > 0, "its rows are still drawn");
+  unmount();
+  assert.ok(plus((await mount(ChangeDiff, { file: FILE })).findAll, 4), "the default read keeps them");
 });

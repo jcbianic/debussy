@@ -168,7 +168,7 @@ watch(() => props.file.path, () => { close(); filing.value = false; dragging.val
       <template v-for="(x, i) in rows" :key="i">
         <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked ?? undefined" :data-noted="x.noted ?? undefined" :data-flash="x.flash || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
           <span class="diff__gut">
-            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
+            <button v-if="x.spot && !file.pull" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
           <i class="diff__n" data-side="old" data-test="card-row-old" @pointerdown="x.spot && down(x.spot, $event)">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new" data-test="card-row-new" @pointerdown="x.spot && down(x.spot, $event)">{{ x.r.new ?? "" }}</i><code><BaseTokens v-if="x.r.text" :tokens="tokens[x.i]!" /><template v-else>{{ " " }}</template></code>
         </div>
