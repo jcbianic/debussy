@@ -33,6 +33,9 @@ owns it, and its definition is a versioned file of its repository, not a table o
     address = "192.168.1.20"    # a private IP address of this machine (never 0.0.0.0, a name or a public address); default 127.0.0.1;
                                 # `--listen` of `debussy start`, then DEBUSSY_LISTEN_ADDRESS, come first; `debussy start` judges it
 
+    [runners]                   # optional: the door where the Directors' machines join and take their orders, in TLS (ADR 0106 D6); without it, no door
+    listen = "192.168.1.20"     # a private IP address of this machine, judged as `[listen]` is; `port` (default 3152) is optional
+
     [relief]                    # optional: how full a session's context may get before its assignment is relieved or starts a new
     threshold = 70              # session (ADR 0042, D6): a share of its model's window, in percent (default: 70)
     models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
@@ -115,6 +118,7 @@ class Priority(View):
         )
 
 
+RUNNERS_PORT = 3152  # where the door of the runners listens when `[runners]` gives no port
 GATEWAY_PORT, CONSOLE_PORT = 3151, 3150  # where `debussy start` listens when nothing says otherwise: the only place they are written
 
 
@@ -200,6 +204,10 @@ class Instance(View):
     ports: Ports = Ports()
     listen: str = Field(default=LOOPBACK, exclude=True)  # `[listen] address` as written: `debussy start` judges it (stack.listen_refusal)
     listen_written: bool = Field(default=False, exclude=True)  # whether `[listen]` writes it: where the address came from
+    runners_listen: str = Field(
+        default="", exclude=True
+    )  # `[runners] listen` as written, "" when the door is not asked for (stack.runners_refusal)
+    runners_port: int = Field(default=RUNNERS_PORT, exclude=True)  # `[runners] port`
     channel: Channel = Field(default="stable", exclude=True)  # the console reads it in an update check, which it acts on
     ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
@@ -298,6 +306,7 @@ def read(folder: Path) -> Instance:
         raise bad("language : fr ou en est attendu")
     ports = _ports(data.get("ports", {}), bad)
     listen = _listen(data.get("listen", {}), bad)
+    runners_listen, runners_port = _runners(data.get("runners", {}), bad)
     priority, former = _priority(data.get("priority", {}), bad)
     if "steward" in section and "master" in section:
         raise bad("instance : `steward` et `master` à la fois : master est l'ancienne clé de steward, garde `steward`")
@@ -316,6 +325,8 @@ def read(folder: Path) -> Instance:
         ports_written=frozenset(data.get("ports", {})),
         listen=listen or LOOPBACK,
         listen_written=bool(listen),
+        runners_listen=runners_listen,
+        runners_port=runners_port,
         priority=priority,
         former=former,
         relief=_relief(data.get("relief", {}), bad),
@@ -357,6 +368,23 @@ def _listen(table: object, bad: Callable[[str], DomainError]) -> str:
     if not isinstance(address, str) or ("address" in table and not address.strip()):
         raise bad("listen.address : une adresse IP, un texte non vide")
     return address.strip()
+
+
+def _runners(table: object, bad: Callable[[str], DomainError]) -> tuple[str, int]:
+    """`[runners]` read: the address the door listens on ("" when the table is left out: no door) and its port. Whether the address
+    may be listened on is for `debussy start` to judge, as for `[listen]`."""
+    if not isinstance(table, dict):
+        raise bad("runners : une table est attendue, [runners]")
+    if unknown := sorted(set(table) - {"listen", "port"}):
+        raise bad(f"runners : clé inconnue {unknown[0]!r}, listen ou port sont attendues")
+    if table and "listen" not in table:
+        raise bad("runners.listen : une adresse IP est attendue, la porte n'écoute nulle part sans elle")
+    address = table.get("listen", "")
+    if not isinstance(address, str) or ("listen" in table and not address.strip()):
+        raise bad("runners.listen : une adresse IP, un texte non vide")
+    if "port" in table and not is_port(table["port"]):
+        raise bad("runners.port : un numéro de port, un entier de 1 à 65535")
+    return address.strip(), table.get("port", RUNNERS_PORT)
 
 
 def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:

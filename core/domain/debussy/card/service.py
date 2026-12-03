@@ -251,6 +251,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media, read_text
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
+from debussy.runners import Runners
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
 from debussy.worksite import Changes, Worksites
 
@@ -398,6 +399,7 @@ class Cards:
         env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
         copies: Path | None = None,
         where: Callable[[str], str] = lambda key: "",
+        runners: Runners | None = None,
         copy_url: Callable[[str], str] | None = None,
         merges: Callable[[str, bool], Mapping[int, str]] | None = None,
         benches: Path | None = None,
@@ -409,17 +411,20 @@ class Cards:
         (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
-        card 226), `where`: the atelier a card's key works at, empty for the seat (the composition root's), `copy_url`: where a copy comes from
+        card 226), `where`: the atelier a card's key works at, empty for the seat (a test's; else `runners`' say: its handler's, else its Director's: ADR 0106), `runners`: the register where a card's Director has its atelier (`Runners.of`) and the orders of its folder are written, `copy_url`: where a copy comes from
         (default: GitHub's); `merges`: the merge commit of each merged pull request of a repository, by number (default: `Gh().merges`, the `gh` of this machine; its second argument is `fresh`); `benches`: where each card has its bench (`<instance>/.cards`, card 296; None: none)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
+        self._runners = runners
         gh = Gh()
         self._github = github or issues_by(gh)
+        self._said_where = where
         self._worksite = Worksites(
             folders,
             pulls or gh.pull,
             env,
             copies=copies,
-            where=where,
+            where=self._runner_at,
+            runners=runners,
             copy_url=copy_url,
             merges=merges or (lambda repository, fresh: gh.merges(repository, fresh)),
             benches=benches,
@@ -470,6 +475,7 @@ class Cards:
             held=self._held,
             work=self._work_folder,
             at=self._at,
+            runner=lambda key: self._runner_name(self._runner_at(key)),
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -932,8 +938,8 @@ class Cards:
             s.busy for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
-        cwd, repositories = self._pass.workplace(c)
-        tell = self._pass.address(c, o, cwd, d.relieving(c), repositories)
+        cwd, repositories, runner = self._pass.workplace(c)
+        tell = self._pass.address(c, o, cwd, d.relieving(c), repositories, runner=runner)
         told = self._agents.relieve(old.key, tell, reason, caller)
         new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
@@ -1619,13 +1625,16 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([handler])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_HANDLER", f"carte {c.id} : pas de handler, {where}")
-        cwd, told = self._pass.workplace(c)
+        cwd, told, runner = self._pass.workplace(c)
         return self._agents.tell(
-            self._pass.address(c, o, cwd, text, told, self._pass.mother(c), self._pass.provisional(c)).model_copy(
-                update={"files": files or []}
-            ),
+            self._with_files(self._pass.address(c, o, cwd, text, told, self._pass.mother(c), self._pass.provisional(c), runner), files),
             caller,
         )
+
+    @staticmethod
+    def _with_files(tell: AssignmentTell, files: builtins.list[Attachment] | None) -> AssignmentTell:
+        """`tell` with the files sent along its message, after those its birth carries (a handler at a runner is sent its brief's)."""
+        return tell.model_copy(update={"files": [*tell.files, *(files or [])]})
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's handler asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
@@ -1900,6 +1909,7 @@ class Cards:
             c = self._need(key)
             journal, held = self._journal(c.id)
         wants, changes = self._branch(c, journal, held)
+        at = self._runner_name(self._runner_at(str(c.id)))  # the runner the diff is read for: said by each source read on a copy
         branch, files = changes.branch, changes.files
         where = {
             f"{w.prefix}/{f.path}" if w.prefix else f.path: w.repository for w, r in zip(wants, changes.reads, strict=True) for f in r.files
@@ -1916,7 +1926,7 @@ class Cards:
                 for f in files
             ],
             sources=[
-                bs.said(w, read, copied, fresh)
+                bs.said(w, read, copied, fresh).model_copy(update={"runner_name": at if copied else ""})
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
             ],
         )
@@ -4091,6 +4101,27 @@ class Cards:
         if is_director(caller) or (caller.kind == "session" and self.home(caller.ref).card == m.id):
             return
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
+
+    def _runner_of(self, key: str) -> str:
+        """The runner a card's key works at (empty: the Hub): the one its handler's session works at, else its Director's live one (`Runners.of`;
+        a shared card has none). The only thing Card reads of the register (ADR 0106, D8)."""
+        if self._runners is None or not key.isdigit():
+            return ""
+        if (handler := self._pass.handler(int(key))) is not None and handler.current is not None:
+            return str(handler.current.runner)
+        with self._lock:
+            c = self._store.card(int(key))
+        return self._runners.of(c.director) if c is not None else ""
+
+    def _runner_at(self, key: str) -> str:
+        """The runner a card's key works at, said once for the worksite and the diff: the one `where` says, else `_runner_of`'s."""
+        return self._said_where(key) or self._runner_of(key)
+
+    def _runner_name(self, runner: str) -> str:
+        """The name of a runner as a person reads it (its id when the register does not know it); empty for the Hub's."""
+        if not runner or self._runners is None:
+            return runner
+        return next((r.name for r in self._runners.list() if r.id == runner), runner)
 
     def _live(self, key: str) -> CardEntry:
         return self._unarchived(self._need(key))

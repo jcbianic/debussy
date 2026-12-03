@@ -206,6 +206,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
+from debussy.runners import Runners
 from debussy.session import Sessions
 
 
@@ -220,6 +221,7 @@ def wire(
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
     jobs: Callable[[], Sequence[Job]] = lambda: (),
     history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
+    runners: Runners | None = None,
 ) -> Cards:
     """The brick on the ledger, its handler an agent of the Agent brick, its boards read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
@@ -244,7 +246,7 @@ def wire(
         benches=settings.benches,
         env=lambda: Work.of(settings).apart(os.environ),
         copies=settings.runtime / "copies",
-        where=lambda key: "",  # every card works at the seat until the atelier of a handler is known (card 226, T4)
+        runners=runners,  # a card works where its handler was born, else at its Director's atelier (ADR 0106, D8)
     )
 
 

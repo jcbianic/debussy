@@ -17,6 +17,8 @@ export type MessageView = Schemas["MessageView"];
 export type AttachmentView = Schemas["AttachmentView"];
 export type ChangeView = Schemas["ChangeView"];
 export type SkillView = Schemas["SkillView"];
+/** A place where runs happen (`GET /runners`): the Hub's own, whose id is `''`, or a Director's machine. */
+export type RunnerView = Schemas["RunnerView"];
 export type ConnectorView = Schemas["ConnectorView"];
 export type AccessView = Schemas["AccessView"];
 export type ContextView = Schemas["ContextView"];

@@ -84,7 +84,7 @@ class ClaudeLocal:
     def send(self, session: str, launch: Launch) -> Ref:
         return self._run(launch, ["--resume", session])
 
-    def ready(self, harness: str) -> str:
+    def ready(self, harness: str, runner: str = "") -> str:
         """Always ready: `debussy start` checks Claude Code in its preflight."""
         return ""
 
@@ -105,6 +105,10 @@ class ClaudeLocal:
 
     def kill(self, ref: Ref) -> None:
         self._runs.stop(ref)
+
+    def stream(self, run: str) -> Path:
+        """The file a run's stream is written to: what a runner pushes to its Hub."""
+        return self._runs.file(run, "jsonl")
 
     # --------------------------------------------------------------- internal
 

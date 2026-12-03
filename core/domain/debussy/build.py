@@ -123,6 +123,7 @@ class Debussy:
         return {
             # Account's pass comes first: the PACE barrier of Session's pass judges the reading the probe has just made fresh (card 109)
             "quota": step("quota", self.account.sample),
+            "runners": step("runners", self.runners.sweep),
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
             "assignments": step("assignments", self.assignments.report),
             "boards": step("boards", self.boards.sync),
@@ -343,6 +344,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         wake=lambda b, state: waking(boards, keeper.start, b, state),
         jobs=lambda: card_jobs(line)(),
         history=lambda owners: card_history(line)(owners),
+        runners=register,
     )  # a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)

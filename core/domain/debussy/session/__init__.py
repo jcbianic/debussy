@@ -35,6 +35,7 @@ another brick, an extension):
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
+    performer(folder, env, work)    the runs of a runner, at the runner (ADR 0106): what `runners.serve` is given as the family `run`
     wire(ledger, settings, runners=…)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`;
                               a new harness is a new adapter given here, and nothing else: each says what it is (`runner.Traits`), which the rules ask instead of its name
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
@@ -43,7 +44,7 @@ another brick, an extension):
 Behind it, the brick's own files: model.py and barriers.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
 into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure) and
-harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness) with local.py (what a run on this machine is whatever its harness: its supervised process, its files, its skill set) and _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
+harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness, and a run of a session at a runner to `Remote`) and remote.py (`Remote`: what writes the orders a runner takes, ADR 0106), performer.py (`RunPerformer`: what a runner does of those orders, `performer(folder, env, work)` wires it) with local.py (what a run on this machine is whatever its harness: its supervised process, its files, its skill set) and _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure), places.py (the keys of a place: a run's folder crosses the seam as `runtime:work/224`, never an absolute path, pure).
 Refusals are `kernel.errors.DomainError`s.
@@ -60,17 +61,21 @@ DEBUSSY_VIBE_DIR          Mistral Vibe's folder of the instance, its key in `.en
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from pathlib import Path
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.runners import Runners
-from debussy.session.claude import ClaudeLocal
+from debussy.session.claude import TRAITS as CLAUDE
+from debussy.session.claude import ClaudeLocal, read_stream
 from debussy.session.fake import FakeAgent
 from debussy.session.harnesses import Harnesses
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
+from debussy.session.performer import RunPerformer
+from debussy.session.remote import Remote
 from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
 from debussy.session.store import (
     SCHEMA_V1,
@@ -162,7 +167,8 @@ def wire(
     vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir, roots=roots)
     return Sessions(
         ledger,
-        Harnesses([claude, vibe]),  # the first is the harness of a session that names none
+        # the first is the harness of a session that names none; a session at a runner goes to `Remote`, which reads a stream as Claude Code's
+        Harnesses([claude, vibe], remote=Remote(runners, {CLAUDE.harness: read_stream}) if runners is not None else None),
         media=settings.runtime / "media" / "sessions",
         roots=roots,
         model=env.get("DEBUSSY_MODEL", "sonnet"),
@@ -174,6 +180,23 @@ def wire(
         pace=pace,
         runners=runners,
     )
+
+
+def performer(folder: Path, env: Mapping[str, str], work: Work | None = None) -> RunPerformer:
+    """The runs of a runner, at the runner (ADR 0106): Claude Code on this machine, everything under `folder`, its variables read from `env`.
+    `work`: the environment its runs get; that of a runner joined to a Hub is `Work.pinned`, whose launcher reaches the Hub's door
+    (default: the work of a gateway on this machine, which a test of the seam uses). Given to `runners.serve` as the family `run`."""
+    settings = Settings(home=None, runtime=folder, env=env)
+    roots = {"runtime": settings.runtime, "instance": settings.runtime / "instance"}
+    claude = ClaudeLocal(
+        settings.logs,
+        work=work or Work.of(settings),
+        claude=env.get("DEBUSSY_CLAUDE", "claude"),
+        claude_dir=settings.claude_dir,
+        permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
+        roots=roots,
+    )
+    return RunPerformer(folder, claude)
 
 
 __all__ = [
@@ -233,6 +256,7 @@ __all__ = [
     "Tree",
     "TreeNode",
     "check_files",
+    "performer",
     "rate_windows_of",
     "wire",
     "with_files",

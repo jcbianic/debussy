@@ -448,6 +448,13 @@ def test_before_the_push_a_card_at_an_atelier_reads_card_without_branch(world, t
     assert (s.missing, s.copied, s.clone, s.stale) == ("head", True, "acme/app", False) and s.fetched_at
 
 
+def test_the_diff_of_a_card_at_a_runner_is_read_on_the_hub_s_copy_and_says_where(world, tmp_path):
+    c, _ = at_an_atelier(world, tmp_path)
+    assert settled(world, c).sources[0].runner_name == "A"  # read on the copy, as before; and where the card works
+    here = card(world)  # a card at the Hub says no runner
+    assert world.cards.diff(here).sources[0].runner_name == ""
+
+
 def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_and_not_stale(world, tmp_path):
     c, remote = at_an_atelier(world, tmp_path)
     assert settled(world, c).sources[0].missing == "head"

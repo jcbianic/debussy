@@ -458,8 +458,10 @@
         "base": "Base {name} not found",
         "head": "Head {name} not found",
         "clone": "Clone unreadable",
-        "noBranch": "Card without a branch"
+        "noBranch": "Card without a branch",
+        "nothingPushed": "At runner {name}: nothing pushed"
       },
+      "atRunner": "at runner {name}",
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} unreadable",
       "stale": "Base read on origin, no recent fetch",

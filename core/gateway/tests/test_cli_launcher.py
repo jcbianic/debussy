@@ -1,17 +1,22 @@
 """The launcher of the work (card 221, 221-5): the script `Work` writes, run for real against a real gateway on a free port. It knows a URL
 and reads a run token; the `debussy` the gateway runs for it is a stand-in whose behaviour the argument chooses."""
 
+import base64
 import contextlib
+import hashlib
 import http.server
+import json
 import os
 import signal
 import socket
+import ssl
 import subprocess
 import sys
 import threading
 import time
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, ClassVar
 
 import pytest
 import uvicorn
@@ -280,3 +285,88 @@ def test_the_launcher_ignores_an_http_proxy(gate):
     finally:
         proxy.shutdown()
     assert code == 7 and not seen, err
+
+
+class Recorder(http.server.BaseHTTPRequestHandler):
+    """A door that answers every command with an exit 0 and keeps what it was sent: `seen`, the (headers, body) of each request."""
+
+    seen: ClassVar[list[tuple[dict[str, str], dict[str, Any]]]] = []
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        self.seen.append((dict(self.headers), body))
+        self.send_response(200)
+        self.send_header("content-type", "application/x-ndjson")
+        self.end_headers()
+        self.wfile.write(b'{"exit": 0}\n')
+
+    def log_message(self, *a):
+        pass
+
+
+def a_door(tmp_path, tls: bool):
+    """A recording door on a free port, in TLS with a self-signed certificate when `tls`: (the server, its url, its fingerprint)."""
+    handler = type("Seen", (Recorder,), {"seen": []})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    fingerprint = ""
+    if tls:
+        cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+        argv = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-subj", "/CN=door"]
+        subprocess.run([*argv, "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"{'https' if tls else 'http'}://127.0.0.1:{server.server_address[1]}", fingerprint
+
+
+def runner_launcher(tmp_path, url, fingerprint) -> Launcher:
+    launcher = Launcher.__new__(Launcher)
+    launcher.work = Work.pinned(url, fingerprint, tmp=tmp_path / "tmp")
+    launcher.path = launcher.work.bin / "debussy"
+    launcher.work.env({})  # written
+    return launcher
+
+
+def test_the_launcher_refuses_a_hub_whose_fingerprint_changed(tmp_path):
+    server, url, fingerprint = a_door(tmp_path, tls=True)
+    try:
+        (tmp_path / "brief.md").write_text("from the runner")
+        right = runner_launcher(tmp_path, url, fingerprint)
+        assert right.run("card", "show", "brief.md", token="secret", cwd=tmp_path)[0] == 0
+        wrong = runner_launcher(tmp_path, url, "0" * 64)
+        code, out, err = wrong.run("card", "show", "brief.md", token="secret", cwd=tmp_path)
+    finally:
+        server.shutdown()
+    assert code == 1 and not out and "fingerprint" in err  # refused, and said why
+    assert len(server.RequestHandlerClass.seen) == 1  # only the pinned one reached the door: the token never left for the other
+
+
+def test_a_runner_launcher_sends_the_files_its_words_name_and_nothing_else(tmp_path):
+    server, url, fingerprint = a_door(tmp_path, tls=True)
+    try:
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "sub" / "brief.md").write_text("from the runner")
+        (tmp_path / "outside.txt").write_text("not under the cwd")
+        launcher = runner_launcher(tmp_path, url, fingerprint)
+        cwd = tmp_path / "sub"
+        launcher.run("x", "brief.md", "missing.md", "../outside.txt", str(tmp_path / "outside.txt"), "--flag", token="secret", cwd=cwd)
+    finally:
+        server.shutdown()
+    ((headers, body),) = server.RequestHandlerClass.seen
+    assert headers["Authorization"] == "Bearer secret"
+    assert body["files"] == {"brief.md": base64.b64encode(b"from the runner").decode()}  # a regular file, relative, under the cwd
+
+
+def test_a_run_at_the_hub_sends_no_files(tmp_path):
+    server, _, _ = a_door(tmp_path, tls=False)
+    try:
+        port = server.server_address[1]
+        launcher = Launcher(tmp_path, port)
+        (tmp_path / "brief.md").write_text("here")
+        assert launcher.run("x", "brief.md", token="tok", cwd=tmp_path)[0] == 0
+    finally:
+        server.shutdown()
+    ((_, body),) = server.RequestHandlerClass.seen
+    assert "files" not in body and body["cwd"] == str(tmp_path)  # the Hub's launcher is as it was

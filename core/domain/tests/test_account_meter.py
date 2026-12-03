@@ -82,9 +82,8 @@ def test_two_harnesses_do_not_see_each_other():
 # -------------------------------------------------------------------------------------------------------------------- migration
 
 
-def test_the_migration_is_the_last_and_hands_the_old_rows_to_claude(tmp_path):
-    assert MIGRATIONS[-1] is SCHEMA_V5
-    old = Ledger(tmp_path / "old.sqlite", MIGRATIONS[:-1], migrate=True)
+def test_the_migration_hands_the_old_rows_to_claude(tmp_path):
+    old = Ledger(tmp_path / "old.sqlite", MIGRATIONS[: MIGRATIONS.index(SCHEMA_V5)], migrate=True)
     old.db.execute("INSERT INTO quota_probe (id, reading, probed_at, problem) VALUES (1, ?, ?, 'late')", (READING, NOW))
     old.db.executemany(
         "INSERT INTO quota_samples (at, kind, used, resets_at) VALUES (?, ?, ?, ?)",

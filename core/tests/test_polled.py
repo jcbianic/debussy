@@ -29,6 +29,7 @@ TOUCHING = {
     "/agents/{}/instructions": "the agent's file read, and what git says of it (clean or not, its last commit): every 2 s while the Instance Steward commits it, then no more",
     "/cards/board/{}/clone": "the shape of a board's clone: git read from its refs, without a fetch, 3 + D processes (D: the branches drawn, at most 16): every 60 s while the page is shown",
     "/cards/board/{}/releases": "the first tag of each delivered card: GitHub's merged pull requests (one `gh pr list`) and the clone's tags (a process a tag), read on demand once the lens opens, then every 5 minutes while it stays open",
+    "/runners": "each runner's last beat, read from its small file under <runtime>/runners (a beat is kept in a file and moves no mark: ADR 0106): every 10 s while the Observabilité page is shown",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 

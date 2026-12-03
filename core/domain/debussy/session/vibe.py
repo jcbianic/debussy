@@ -131,7 +131,7 @@ class VibeLocal:
         """The work's environment as Vibe gets it: neither the shell's key nor any `VIBE_*` of it, and the instance's folder as its home."""
         return {**{k: v for k, v in work.items() if k != KEY and not k.startswith("VIBE_")}, "VIBE_HOME": str(self._home)}
 
-    def ready(self, harness: str) -> str:
+    def ready(self, harness: str, runner: str = "") -> str:
         """Why Vibe cannot launch, or "": no executable, or no key in `<vibe_dir>/.env` (with none, Vibe would look in the macOS keychain).
         The words are the Director's and never name the key; a launch refused says them too."""
         if shutil.which(self._vibe) is None:

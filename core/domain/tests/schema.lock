@@ -120,3 +120,5 @@ bca612348bdfe538 plan.SCHEMA_V1
 0da0e58ab8f7f7d6 plan.SCHEMA_V2
 58a8fde00242cff4 plan.SCHEMA_V3
 40bbb42791cfa303 account.SCHEMA_V5
+659fe1bae5db1847 runners.SCHEMA_V2
+2dd5c779edabce96 agent.SCHEMA_V15

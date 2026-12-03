@@ -13,6 +13,7 @@ Adding a brick: its router module here, its line in `app.ROUTERS`.
 `changes.py`: the stream that tells the console the ledger changed (ADR 0087), so that it reads again what it shows when there
     is something new rather than every 2 s.
 `cli.py`: the CLI of a run's work, run by the gateway as the session its run token proves, `POST /cli` (card 221, ADR 0075).
+`door.py`: the door of the runners as a service of its own, in TLS: `/runners/*`, `/cli` and `/health`, nothing else (card 300, ADR 0106 D6).
 `extension.py`: the routes the instance's extensions add to the gateway, found by entry point (ADR 0057, D7).
 `plan.py`: the Plan brick over HTTP.
 `host.py`: the Host brick over HTTP.
@@ -22,4 +23,5 @@ Adding a brick: its router module here, its line in `app.ROUTERS`.
     them.
 `openapi.py`: the gateway's contract, its OpenAPI document as JSON, printed.
 `queue.py`: the Queue brick over HTTP.
+`runners.py`: the door of the runners, `/runners/*`: their join, their orders, their streams and the files they fetch, a runner's token its key (card 300, ADR 0106).
 """

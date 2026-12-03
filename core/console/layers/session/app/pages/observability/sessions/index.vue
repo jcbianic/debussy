@@ -60,6 +60,7 @@ async function create() {
       <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" name="session-page-ceilings" :title="t('session.page.ceilings')" icon="i-lucide-gauge">
         <SessionCeilings :ceilings="ceilings.ceilings.value" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" @budget="ceilings.setBudget" @no-budget="ceilings.clearBudget" />
       </BaseFold>
+      <SessionRunnersRegion />
       <SessionPeek v-if="selected" :session="selected" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"
                    @close="table.select(selected.id)" @copy="copy" @select="table.select" @toggle="table.toggle" />
       <SessionState v-else-if="listing" :summary="listing.summary" :capacity="listing.capacity" :status="state.status" @filter="table.setStatus" />

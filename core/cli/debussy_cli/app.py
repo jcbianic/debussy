@@ -16,6 +16,7 @@
     debussy journal …     the module Journal: the lines at a scope, a card's, a board's, the instance's (journal.py, ADR 0070)
     debussy run …         the Queue brick: the line of long commands (run.py)
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
+    debussy runner …      a Director's machine as a runner: join a Hub, serve its orders, list the runners (runner.py, ADR 0106)
     debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
@@ -109,6 +110,7 @@ TABLE: dict[str, Entry] = {
     ),
     "instance": _noun("instance", "app", "The instance Debussy runs for: its definition (debussy.toml) and the versions."),
     "account": _noun("account", "app", "The Claude Code account the sessions run under: see it, log in, log out, expect one."),
+    "runner": _noun("runner", "app", "This machine as a runner of a Hub: join it, serve its orders; on the Hub, list the runners."),
     "director": _noun("director", "app", "The Directors' logins: who enters the console, and under which name."),
     "timing": _noun("timing", "app", "Where the time of the instance goes: the gateway's routes, read by the agent that optimises."),
 }

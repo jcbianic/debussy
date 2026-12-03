@@ -58,6 +58,7 @@ OPEN = (
     "/director/welcome",
     "/cli",
 )  # what answers without a badge: whether the gateway is up, where one is given, and the CLI of a run, which keeps its own door (a run token)
+OPEN_UNDER = "/runners/"  # what is under it answers a runner's token, or a Director's login at its `join` (runners.py); `GET /runners` is the Director's
 AGE = 24 * 3600  # a badge or a session of the key lasts a day: then the Director opens the door again
 PAUSE = 1.0  # after a wrong try, so that passwords are not tried by the thousand
 SCRYPTS = 2  # password checks at once, at most: each takes 32 MiB
@@ -157,7 +158,7 @@ def _who(request: Request, directors: Directors) -> str | None:
 def opens(request: Request, directors: Directors | None) -> bool:
     """The door: whether the request may go on. It also says who is asking (`request.state.caller`), read once, by the badge."""
     request.state.caller = _called(request, directors)
-    return request.url.path in OPEN or presents(request, directors)
+    return request.url.path in OPEN or request.url.path.startswith(OPEN_UNDER) or presents(request, directors)
 
 
 def _called(request: Request, directors: Directors | None) -> Caller:

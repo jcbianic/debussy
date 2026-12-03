@@ -277,7 +277,8 @@
       "gateway": "La passerelle ne répond pas.",
       "noMatch": "Aucune session ne correspond.",
       "none": "Aucune session.",
-      "ceilings": "Plafonds"
+      "ceilings": "Plafonds",
+      "runners": "Ateliers"
     },
     "tabs": {
       "chat": "Conversation",
@@ -342,6 +343,16 @@
       "hide": "Fermer le panneau",
       "failed": "La conversation n'a pas pu être lue.",
       "reading": "La conversation se lit…"
+    },
+    "runners": {
+      "hub": "siège",
+      "shared": "travail partagé",
+      "protocol": "protocole {n}",
+      "heard": "entendu {when}",
+      "never": "jamais entendu",
+      "silent": "silencieux depuis {when}",
+      "retired": "retiré depuis {when}",
+      "present": "présent"
     }
   }
 }

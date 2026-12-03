@@ -150,7 +150,7 @@ How a place is named across the hub and a runner, by a root and a relative path 
 _Avoid_: Path, URL, address
 
 **Order**:
-What the hub writes for a runner to do (`run.launch`, `site.open`…): a kind `<family>.<verb>`, an opaque body, and the key by which its writer finds it again. It is given in order, taken once and ended once. The runner always calls the hub, never the reverse. French: *ordre*.
+What the hub writes for a runner to do (`run.launch`, `site.open`…): a kind `<family>.<verb>`, an opaque body, and the key by which its writer finds it again. It is given in order, taken once and ended once, and its output stream is pushed by offset. The runner always calls the hub, never the reverse. French: *ordre*.
 _Avoid_: Channel, canal, job (the queue's), task, command
 
 **Runner token**:
@@ -161,8 +161,16 @@ _Avoid_: Token alone, key, credential
 The number a runner and its hub must share to talk (`PROTOCOL`); a join at another one is refused with both numbers. French: *numéro de protocole*.
 _Avoid_: Version (the runtime's), API level
 
+**Take**:
+An order taken by its runner: the moment the **run token** of a runner's run is made, only its SHA-256 being kept. A retake makes a new secret. French: *prise*.
+_Avoid_: Claim, pick up, lease
+
+**Fingerprint**:
+The SHA-256 of the certificate of the runners' door, pinned at join and checked before any byte is sent. French: *empreinte*.
+_Avoid_: Hash alone, thumbprint, key
+
 **Absent** (a runner):
-Said of a runner the hub has heard nothing from for longer than it allows: its work waits, and past that delay its runs that were
+Said of a runner the hub has heard nothing from for longer than it allows: the `ABSENT` barrier holds its messages and says « silent since… », and past that delay its runs that were
 going are lost, for good. French: *absent*.
 _Avoid_: Offline, down, dead
 

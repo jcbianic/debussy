@@ -12,6 +12,7 @@
     /queue…         the Queue brick: the line of long commands (queue.py)
     GET  /limits    the most a person may type where the console asks it, each brick's and each extension's (limits.py)
     POST /cli       the CLI of a run's work, run for the session its run token proves; a run's token alone opens it (cli.py, card 221)
+    /runners…       the door of the runners: their join, their orders, their streams and the files they fetch (runners.py, ADR 0106)
     GET  /changes   a stream that tells the console the ledger changed, so that it reads again what it shows (changes.py, ADR 0087)
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
@@ -59,6 +60,7 @@ from debussy_gateway import (
     limits,
     plan,
     queue,
+    runners,
     session,
 )
 
@@ -81,6 +83,32 @@ ROUTERS = (
 )  # one per brick, the instance's and the account's: a function of `() -> Debussy` that returns an APIRouter
 
 
+def lazily(debussy: Debussy | None) -> Callable[[], Debussy]:
+    """The bricks an app serves: `debussy`, else those `build` opens on first use, so that importing an app opens no file."""
+    holder: dict[str, Debussy] = {}
+
+    def bricks() -> Debussy:
+        if "d" not in holder:
+            holder["d"] = debussy or build()
+        return holder["d"]
+
+    return bricks
+
+
+def translate(app: FastAPI) -> None:
+    """What every app of the gateway answers to a refusal: a `DomainError` by its kind's status, a request a brick built itself and
+    pydantic refused as INVALID (422)."""
+
+    @app.exception_handler(DomainError)
+    async def refusal(_: Request, e: DomainError) -> JSONResponse:
+        return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
+
+    @app.exception_handler(pydantic.ValidationError)
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
+        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
+
+
 def create_app(
     debussy: Debussy | None = None,
     *,
@@ -94,12 +122,7 @@ def create_app(
     """The gateway. `directors`: the Directors' key and logins, which it asks of whoever reaches it (`main` reads them in the
     runtime); None, it asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
     edges = extension.Edges(found)
-    holder: dict[str, Debussy] = {}
-
-    def bricks() -> Debussy:  # built on first use, so importing the app opens no file
-        if "d" not in holder:
-            holder["d"] = debussy or build()
-        return holder["d"]
+    bricks = lazily(debussy)
 
     watch = changes.Watch(lambda: bricks().mark())
     version, commit = debussy_build()
@@ -175,14 +198,7 @@ def create_app(
         )
         return response
 
-    @app.exception_handler(DomainError)
-    async def refusal(_: Request, e: DomainError) -> JSONResponse:
-        return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
-
-    @app.exception_handler(pydantic.ValidationError)
-    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
-        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
-        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
+    translate(app)
 
     @app.get("/health")
     def health() -> dict[str, bool]:
@@ -194,6 +210,7 @@ def create_app(
     app.include_router(limits.router(bricks, edges))
     app.include_router(changes.router(watch))
     app.include_router(cli.router(bricks))
+    app.include_router(runners.router(bricks, directors, watch))
     edges.mount(app, bricks)
     return app
 

@@ -1,7 +1,10 @@
 """cli: the CLI of a run's work, run by the gateway (card 221, ADR 0075 amended). The work knows a URL and a run token; the gateway runs
 the real `debussy` for it, as the session the token proves.
 
-    POST /cli   {argv, cwd, env, stdin}   `Authorization: Bearer <run token>`; `stdin` base64 or null
+    POST /cli   {argv, cwd, env, stdin, files}   `Authorization: Bearer <run token>`; `stdin` base64 or null; `files` (a run at a runner,
+                ADR 0106 D12): the content, base64, of each word of the argv that names a regular file under the client's cwd, by its
+                relative path. The command then runs in a folder of the Hub's, thrown away after it, where those files are at those paths:
+                the client's cwd is a place of its machine, which the Hub has not. Bounded as the files of a message (`check_files`)
                 200 application/x-ndjson, in the order they happen: {"out": b64} and {"err": b64} chunks of what the command wrote,
                 then {"exit": n}, the command's own code. The bytes are base64's so that they arrive exact.
                 401 NO_RUN: no token, a token that is unknown, or of a run that is over. The Director's session is no token: it
@@ -20,8 +23,11 @@ import base64
 import contextlib
 import json
 import os
+import shutil
 import signal
+import tempfile
 from collections.abc import AsyncGenerator, Callable
+from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -32,10 +38,13 @@ from debussy.kernel.caller import Bearer
 from debussy.kernel.errors import invalid
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
+from debussy.session import check_files
 from debussy_gateway import director
 
 GRACE = 2.0  # seconds a command has to end on SIGTERM when its client is gone, before SIGKILL
 CHUNK = 65536
+AT_RUNNER = "pas encore à l'atelier : T5. Cette commande lance du travail sur la machine du siège ; un run d'atelier ne la demande pas"
+MACHINE = ("run", "test")  # the nouns whose every verb runs work on the Hub's machine (the queue's), and `card artifact --run`
 NO_RUN = "ce jeton n'est pas celui d'un run vivant"
 _reaping: set[asyncio.Task[None]] = set()  # the kills in progress: a task kept by no one may be collected before it ends
 
@@ -45,6 +54,9 @@ class Command(BaseModel):
     cwd: str
     env: dict[str, str] = {}
     stdin: str | None = None  # base64
+    files: dict[str, str] | None = (
+        None  # relative path -> base64: sent by a runner's launcher only (None: the Hub's, which runs where it was)
+    )
 
 
 def work_of(settings: Settings) -> Work:
@@ -61,6 +73,17 @@ def code_of(returncode: int) -> int:
     return returncode if returncode >= 0 else 128 - returncode
 
 
+def of_the_machine(argv: list[str]) -> bool:
+    """Whether `argv` asks the Hub's machine to run something: `run`, `test`, or `card artifact --run`."""
+    return bool(argv) and (argv[0] in MACHINE or (argv[:2] == ["card", "artifact"] and "--run" in argv))
+
+
+async def refusal(why: str) -> AsyncGenerator[bytes]:
+    """The stream of a command that is not run: its reason on stderr, then exit 3 (refused by the state or the caller's rights)."""
+    yield line(err=base64.b64encode((why + "\n").encode()).decode())
+    yield line(exit=3)
+
+
 def line(**kv: str | int) -> bytes:
     return (json.dumps(kv) + "\n").encode()
 
@@ -75,8 +98,8 @@ async def reap(proc: asyncio.subprocess.Process) -> None:
         await proc.wait()
 
 
-async def stream(proc: asyncio.subprocess.Process, stdin: bytes | None) -> AsyncGenerator[bytes]:
-    """The command's output as it comes, then its exit; its group killed if the client is gone before."""
+async def stream(proc: asyncio.subprocess.Process, stdin: bytes | None, folder: Path | None = None) -> AsyncGenerator[bytes]:
+    """The command's output as it comes, then its exit; its group killed if the client is gone before; its `folder` removed at the end."""
     chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
 
     async def pump(reader: asyncio.StreamReader | None, key: str) -> None:
@@ -101,12 +124,37 @@ async def stream(proc: asyncio.subprocess.Process, stdin: bytes | None) -> Async
     finally:
         for t in tasks:
             t.cancel()
+        if folder:
+            task = asyncio.create_task(asyncio.to_thread(shutil.rmtree, folder, True))
+            _reaping.add(task)
+            task.add_done_callback(_reaping.discard)
         if proc.returncode is None:  # the client is gone: the group goes with it
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(proc.pid, signal.SIGTERM)
             task = asyncio.create_task(reap(proc))  # not awaited here: this generator is cancelled, and a wait would be too
             _reaping.add(task)
             task.add_done_callback(_reaping.discard)
+
+
+def unfolded(files: dict[str, str]) -> Path:
+    """The `files` of a command written, at their relative paths, in a new folder; the folder. A path that is absolute or climbs is invalid."""
+    folder = Path(tempfile.mkdtemp(prefix="debussy-cli-"))
+    try:
+        datas = {name: base64.b64decode(data, validate=True) for name, data in files.items()}
+        check_files([len(d) for d in datas.values()])
+        for name, data in datas.items():
+            path = (folder / name).resolve()
+            if name.startswith("/") or not path.is_relative_to(folder.resolve()) or path == folder.resolve():
+                raise invalid("CLI", f"fichier {name!r} : un chemin relatif qui ne remonte nulle part est attendu")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    except ValueError:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise invalid("CLI", "fichiers : du base64 est attendu") from None
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return folder
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -118,14 +166,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         bearer: Bearer | None = await asyncio.to_thread(lambda: d.sessions.bearer(token_of(request)))
         if bearer is None:
             return director.refused("NO_RUN", NO_RUN)
+        at = await asyncio.to_thread(lambda: d.sessions.get(bearer.session).session.runner) if of_the_machine(command.argv) else ""
+        if at:
+            return StreamingResponse(refusal(AT_RUNNER), media_type="application/x-ndjson")
         work = work_of(d.settings)
         env = work.relayed(command.env, os.environ, bearer)
+        folder = await asyncio.to_thread(unfolded, command.files) if command.files is not None else None
         try:
             stdin = base64.b64decode(command.stdin) if command.stdin is not None else None
             proc = await asyncio.create_subprocess_exec(
                 work.debussy,
                 *command.argv,
-                cwd=command.cwd,
+                cwd=folder or command.cwd,
                 env=env,
                 stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
@@ -133,7 +185,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
                 start_new_session=True,
             )
         except (OSError, ValueError) as e:
+            if folder:
+                shutil.rmtree(folder, ignore_errors=True)
             raise invalid("CLI", f"la commande ne peut pas partir : {e}") from None
-        return StreamingResponse(stream(proc, stdin), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
+        return StreamingResponse(stream(proc, stdin, folder), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
 
     return r

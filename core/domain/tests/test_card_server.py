@@ -129,6 +129,17 @@ def test_a_type_that_is_no_server_a_missing_deposit_or_a_missing_folder_are_refu
     assert card.cards.servers.read("1", "app").state == "off"
 
 
+def test_a_server_of_a_card_at_a_runner_is_refused_and_says_where(card, tmp_path):
+    worktree(card, tmp_path)
+    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    card.atelier["1"] = "A"
+    with pytest.raises(DomainError) as e:
+        card.cards.servers.switch("1", "app", True)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "AT_RUNNER") and "atelier A" in e.value.why
+    assert card.cards.servers.read("1", "app").state == "off"
+    assert card.cards.servers.switch("1", "app", False).state == "off"  # ending one is never refused
+
+
 def test_with_no_worksite_there_is_no_server(world):
     world.define("self", BOARD)
     world.cards.create(NewCard(title="Le tri", board="self"))

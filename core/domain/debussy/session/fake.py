@@ -81,7 +81,7 @@ class FakeAgent:
             trace=trace,
         )
 
-    def ready(self, harness: str) -> str:
+    def ready(self, harness: str, runner: str = "") -> str:
         return self._unready.get(harness, "")
 
     def traits(self) -> Sequence[Traits]:

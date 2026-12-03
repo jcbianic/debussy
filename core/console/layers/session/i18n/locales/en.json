@@ -277,7 +277,8 @@
       "gateway": "The gateway does not answer.",
       "noMatch": "No session matches.",
       "none": "No session.",
-      "ceilings": "Ceilings"
+      "ceilings": "Ceilings",
+      "runners": "Runners"
     },
     "tabs": {
       "chat": "Conversation",
@@ -342,6 +343,16 @@
       "hide": "Hide the panel",
       "failed": "The conversation could not be read.",
       "reading": "Reading the conversation…"
+    },
+    "runners": {
+      "hub": "hub",
+      "shared": "shared work",
+      "protocol": "protocol {n}",
+      "heard": "heard {when}",
+      "never": "never heard",
+      "silent": "silent since {when}",
+      "retired": "retired since {when}",
+      "present": "present"
     }
   }
 }

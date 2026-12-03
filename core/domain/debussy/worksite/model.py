@@ -27,10 +27,15 @@ GRACE = 5.0  # the seconds a group gets, once told to end, before it is killed
 Act = Literal["none", "write", "stop"]  # what a transition asks: nothing, the record written, the group ended then the record written
 
 
+SITE_OPEN, SITE_CLEAR, SITE_CLONE = "site.open", "site.clear", "site.clone"  # the orders of the family `site` (ADR 0106)
+SITE_ROOT, SITE_DIR = "runtime", "sites"  # a key at an atelier: `runtime:sites/<owner>[/<work>]`; its clones are `runtime:clones/<name>`
+
+
 @dataclass(frozen=True)
 class Place:
     home: str  # the owner's folder, out of any repository
     works: tuple[str, ...]  # a work folder per repository, in the order they were given, empty at its birth
+    runner: str = ""  # the runner the folder is opened at, by an order (ADR 0106); empty: here, at the Hub
 
 
 @dataclass(frozen=True)

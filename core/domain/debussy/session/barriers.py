@@ -15,7 +15,8 @@ from debussy.session.model import PERIODS
 @dataclass(frozen=True)
 class Facts:
     """What the machine says: PAUSE is set, how many runs are live, the cap on live runs, and the budget (none: no barrier) with what the
-    runs of its sliding `period` cost so far; `pace`, what the quota's pace holds back ("" nothing), said by a brick above."""
+    runs of its sliding `period` cost so far; `pace`, what the quota's pace holds back ("" nothing), said by a brick above; `absent`, why
+    the runner the run is for takes no work now ("" it does: the hub's always), said by the register of runners."""
 
     paused: bool = False
     running: int = 0
@@ -24,6 +25,7 @@ class Facts:
     period: str = "day"
     spent: float = 0.0
     pace: str = ""
+    absent: str = ""
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,10 @@ def _paused(f: Facts) -> Refused | None:
     return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)") if f.paused else None
 
 
+def _absent(f: Facts) -> Held | None:
+    return Held("ABSENT", f.absent) if f.absent else None
+
+
 def _capacity(f: Facts) -> Held | None:
     return Held("CAPACITY", f"{f.running} sessions en cours sur {f.cap} : en attente d'une place") if f.running >= f.cap else None
 
@@ -74,9 +80,9 @@ def _pace(f: Facts) -> Held | None:
     return Held("PACE", f.pace) if f.pace else None
 
 
-CODES = ("CAPACITY", "BUDGET", "PACE")  # what a soft barrier says it is, as a session keeps it (`Sessions` rows)
+CODES = ("ABSENT", "CAPACITY", "BUDGET", "PACE")  # what a soft barrier says it is, as a session keeps it (`Sessions` rows)
 HARD: tuple[Callable[[Facts], Refused | None], ...] = (_paused,)
-SOFT: tuple[Callable[[Facts], Held | None], ...] = (_capacity, _budget, _pace)
+SOFT: tuple[Callable[[Facts], Held | None], ...] = (_absent, _capacity, _budget, _pace)
 
 
 def admit(f: Facts) -> Admission:

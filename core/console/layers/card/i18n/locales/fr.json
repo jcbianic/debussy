@@ -458,8 +458,10 @@
         "base": "Base {name} introuvable",
         "head": "Tête {name} introuvable",
         "clone": "Clone illisible",
-        "noBranch": "Carte sans branche"
+        "noBranch": "Carte sans branche",
+        "nothingPushed": "À l'atelier {name} : rien de poussé"
       },
+      "atRunner": "à l'atelier {name}",
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} illisible",
       "stale": "Base lue sur origin, sans fetch récent",

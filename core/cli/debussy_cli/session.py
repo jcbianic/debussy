@@ -1,11 +1,11 @@
 """session: the noun of the Session brick. Each verb parses its options, calls `Sessions`, prints the view.
 
     debussy session tell [--name N] [--create] [--cwd D] [--model M] [--effort E] [--role R] [--title T] [--thread T]
-                         [--owner O] [--file F]…
+                         [--owner O] [--runner R] [--file F]…
                          (--prompt-file F | TEXT…)
         say TEXT to a session: it starts (a new name, with a start option or --create; no name: one is generated), resumes (at
         rest, archived or not), is queued behind a running run, or is held by a soft barrier. Prints `<outcome> <name> <run n>`; held
-        is exit 0, the pass delivers it. --file attaches a file (repeat it): the session reads it at its path. The owner defaults to the calling session, or the Director.
+        is exit 0, the pass delivers it. --runner R: START at the runner named R (`debussy runner list`), the Hub's when none. --file attaches a file (repeat it): the session reads it at its path. The owner defaults to the calling session, or the Director.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
         a session: its owner, requester, role, thread, runs, how full its context was at its last run's end, messages, latest
         steps; without --name, the declared one (like whoami)
@@ -72,6 +72,16 @@ def _bytes_of(path: Path) -> bytes:
     return path.read_bytes()
 
 
+def _runner_named(debussy: Any, name: str) -> str:
+    """The id of the live runner called `name`: not found when none, invalid when two Directors each have one."""
+    ids = [r.id for r in debussy.runners.list() if r.name == name and r.id and not r.retired_at]
+    if not ids:
+        raise not_found("RUNNER", f"pas d'atelier nommé {name!r} (`debussy runner list`)")
+    if len(ids) > 1:
+        raise invalid("RUNNER", f"plusieurs ateliers se nomment {name!r} : le nom d'un atelier doit être unique")
+    return str(ids[0])
+
+
 @app.command()
 @guarded
 def tell(
@@ -92,6 +102,7 @@ def tell(
     title: Annotated[str, typer.Option(help="START: what the session is for, in a few words.")] = "",
     thread: Annotated[str, typer.Option(help="START: the thread (fil) the session belongs to.")] = "",
     owner: Annotated[str, typer.Option(help=f"START: who it works for: {OWNER} (default: the calling session).")] = "",
+    runner: Annotated[str, typer.Option("--runner", help="START: the runner it works at, by its name (default: the Hub).")] = "",
     file: Annotated[
         list[Path] | None, typer.Option("--file", help="Attach a file (repeat for several); the session reads it at its path.")
     ] = None,
@@ -99,9 +110,18 @@ def tell(
 ) -> None:
     """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a barrier)."""
     body = read_text(prompt_file) if prompt_file is not None else " ".join(text or [])
-    fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "title": title, "thread": thread, "owner": owner}
-    start = Start.model_validate(fields) if create or any(fields.values()) else None
     debussy = wiring.debussy()
+    fields = {
+        "cwd": cwd,
+        "model": model,
+        "effort": effort,
+        "role": role,
+        "title": title,
+        "thread": thread,
+        "owner": owner,
+        "runner": _runner_named(debussy, runner) if runner else "",
+    }
+    start = Start.model_validate(fields) if create or any(fields.values()) else None
     files = [Attachment(name=f.name, data=_bytes_of(f)) for f in file or []]
     told = debussy.sessions.tell(Tell(name=name, text=body, start=start, files=files), caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))

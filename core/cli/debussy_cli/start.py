@@ -8,7 +8,7 @@ and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`),
 and exits 1. It shows the brand first (a terminal only), makes sure of what it needs (`preflight.ensure`: Claude Code reachable from the
 shell, the Director's login set, asked for on a terminal; else it refuses, 1), makes the Director's key the gateway asks for (ADR 0027) before
 starting it, refuses to serve the console where it must not (`stack.listen_refusal`: `--listen`, DEBUSSY_LISTEN_ADDRESS or `[listen]`
-off loopback, ADR 0107; 1, before anything is launched), and ends on a block: the version, the instance, the login and the one address to open, the console's. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
+off loopback, ADR 0107; 1, before anything is launched, the same for the door of the runners, `[runners] listen`, which also gets its certificate here and says its fingerprint), and ends on a block: the version, the instance, the login and the one address to open, the console's. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
 terminal only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
 instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
@@ -136,7 +136,8 @@ def _ports_line(s: stack.Site) -> str:
 def _listen_ok(s: stack.Site, dev: bool, logins: list[Login], *, counted: bool = True) -> None:
     """Refuse (1) to start where the console must not listen (`stack.listen_refusal`), before anything is launched; `counted`: the
     logins' count is known (the first one may still be asked for, so the address alone is judged first)."""
-    if why := stack.listen_refusal(s, dev=dev, logins=sum(x.state == "active" for x in logins) if counted else None):
+    active = sum(x.state == "active" for x in logins) if counted else None
+    if why := stack.listen_refusal(s, dev=dev, logins=active) or stack.runners_refusal(s, logins=active):
         typer.echo(f"START: {why}", err=True)
         raise typer.Exit(1)
 
@@ -147,7 +148,8 @@ def _restarted(
     """For a restart: the definition read again and the site it gives (the options of the launch over it); one that asks the console to
     listen where it must not (`stack.listen_refusal`) is said, and the former one kept."""
     site = _site(again, *fixed)
-    if why := stack.listen_refusal(site, dev=dev, logins=sum(x.state == "active" for x in again.directors.logins())):
+    active = sum(x.state == "active" for x in again.directors.logins())
+    if why := stack.listen_refusal(site, dev=dev, logins=active) or stack.runners_refusal(site, logins=active):
         typer.echo(f"RESTART: {why}; restarting with the former definition", err=True)
         Cycle(s.runtime).fail(why)
         return settings, s
@@ -293,6 +295,8 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
             if not dev and not rebuild and stack.reuse_console(s):
                 typer.echo(f"console: the build of these sources set aside serves again ({s.console_dir / stack.SERVED})")
             st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
+        if s.runners_listen:  # the door's certificate: made the first time, read after; a runner pins its fingerprint
+            typer.echo(f"runners: the door listens on {s.runners_host}:{s.runners_port}, fingerprint {stack.certificate(s.runtime)}")
         st.up(stack.commands(s, dev=dev, console=console))
     except stack.StartError as e:
         typer.echo(f"START: {e}", err=True)
