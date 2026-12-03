@@ -391,6 +391,7 @@ test("Still survives a reload and applies to the curtain; another browser stays 
 test("Bare, with the server cut, shows the cartouche and « Réessayer » without the world", EACH, async () => {
   const { context, page: visit } = await visitor();
   try {
+    await visit.clock.install();   // time runs; it is moved on below, past the 3 minutes after which the wait turns into a failure
     await visit.goto(`${BASE}/observability/sessions`);
     await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
     await chooseCurtain(visit, "Sans décor");
@@ -399,9 +400,11 @@ test("Bare, with the server cut, shows the cartouche and « Réessayer » withou
     await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
     await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
     await visit.locator("[data-test=curtain] [role=status]").first().waitFor({ timeout: 30_000 });
+    await visit.clock.fastForward(181_000);   // « Réessayer » is the failure's, not the wait's
+    await visit.locator("[data-test=curtain-failed]").waitFor({ timeout: 30_000 });
     assert.equal(await visit.locator("[data-test=curtain] .curtain__world").first().isVisible(), false, "no world");
-    assert.equal(await visit.locator("[data-test=curtain] .curtain__cartouche").first().isVisible(), true, "the cartouche stays");
-    assert.equal(await visit.locator("[data-test=curtain] [data-test=curtain-retry]").first().isVisible(), true, "Réessayer is offered");
+    assert.equal(await visit.locator("[data-test=curtain-failed]").isVisible(), true, "the cartouche stays");
+    assert.equal(await visit.locator("[data-test=curtain-failed] [data-test=curtain-retry]").isVisible(), true, "Réessayer is offered");
   } finally { await context.close(); }
 });
 
@@ -3632,7 +3635,7 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   assert.equal(asked.status, 0, asked.stderr);
   await blackout(5_000);
   await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });
-  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Debussy redémarre…");
+  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Démo II redémarre…");   // the instance's name, kept by the browser (card 317)
   await page.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 90_000 });   // back by itself
   assert.equal(await page.evaluate(() => window.__curtainMark), "still here");
   assert.equal(await draft.inputValue(), "un brouillon du Directeur");
