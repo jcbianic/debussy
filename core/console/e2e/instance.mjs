@@ -69,7 +69,7 @@ export async function throwaway({ core = OWN_CORE, consolePort } = {}) {
   })());
   try {
     // `debussy start` refuses without the Director's login (typed on a terminal): here, the same credentials set through the domain, as the e2e does.
-    const login = python(`from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('${LOGIN}', '${PASSWORD}')`);
+    const login = python(`from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', 'Aperçu', '${PASSWORD}')`);
     if (login.status !== 0) throw new Error(login.stderr);
     const gateway = await freePort();
     const port = consolePort ?? await freePort();
