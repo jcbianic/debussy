@@ -5015,7 +5015,6 @@ label = "Les captures"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }, { id = "drop", label = "Abandonner", note = true }]
 [[states]]
 id = "framing"
