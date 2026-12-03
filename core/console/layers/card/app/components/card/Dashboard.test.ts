@@ -84,6 +84,20 @@ test("while an answer is awaited, the foot says so in one line and draws no deci
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
 });
 
+const CONTRACT = { type: "framing", criteria: 2, promised: 2, rows: [], tickets: 0, promise: null, commit: "", off: [], outside: [], structure: {}, tally: { verified: 1, unproven: 1 }, judged: true };
+
+test("309:C5 the tally shows when the judging decision is awaited, and only then", async () => {
+  const { find, set } = await mount(Dashboard, props({ detail: answered({ contract: CONTRACT }) }));
+  assert.ok(find(".card-foot [data-test=card-tally]"), "awaited and judged: shown at the foot");
+  assert.match(find("[data-test=card-tally]")!.textContent ?? "", /1 vérifié.*1 sans preuve/s);
+  await set({ detail: answered({ contract: { ...CONTRACT, judged: false } }) });
+  assert.equal(find("[data-test=card-tally]"), null, "not at the validation: nothing to count yet");
+  await set({ detail: answered({ contract: null }) });
+  assert.equal(find("[data-test=card-tally]"), null, "no contract, no tally");
+  await set({ detail: answered({ contract: CONTRACT, awaited: [] }) });
+  assert.equal(find("[data-test=card-tally]"), null, "nothing awaited: the decision is not to take");
+});
+
 test("a questionnaire's tab draws its questions; the journal's tab, the journal, filtered by no state", async () => {
   const { find, set } = await mount(Dashboard, props({ tab: "questions", detail: detail() }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /Questions\s*1 version · 1 fichier · 1 question ouverte/);

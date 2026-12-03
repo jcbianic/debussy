@@ -257,12 +257,14 @@ def test_at_validation_an_empty_promised_box_reads_without_proof(framed):
     judge(framed)
     assert [(c.proof, c.state) for c in contract(framed).rows[0].cells] == [("test", "unproven")]
     assert [(c.proof, c.state) for c in contract(framed).rows[1].cells] == [("capture", "unproven")]
+    assert contract(framed).judged is True
 
 
 @pytest.mark.proves("309:C5")
 def test_before_validation_it_still_reads_promised(framed):
     assert all(c.state == "promised" for r in contract(framed).rows for c in r.cells)
     assert [r.state for r in contract(framed).rows] == ["promised"] * 3
+    assert contract(framed).judged is False
 
 
 @pytest.mark.proves("309:C5")

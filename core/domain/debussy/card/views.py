@@ -942,6 +942,9 @@ class ContractView(View):
     tally: dict[
         str, int
     ] = {}  # the rows by state (`verified`, `to_see`, `contested`, `unproven`, `unmeasured`, `promised`) and the findings `off` contract, a zero left out (card 309)
+    judged: bool = (
+        False  # the card is at its validation: a promise nothing proved is `unproven` and the console shows the tally (card 309, D6)
+    )
     off: list[ContractFinding] = []  # the findings of the review that name no criterion of the contract (« Hors contrat »)
     outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
     structure: dict[

@@ -595,3 +595,8 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-contract__outside[data-tone="neutral"] { font-weight: 400; }
 .card-contract__outside b { margin-right: 6px; font-weight: 600; }
 .card-contract__outside-item + .card-contract__outside-item::before { content: " · "; }
+.card-tally { margin: 0 0 8px; font-size: 13px; color: var(--sk-ink); }
+.card-tally b { margin-right: 6px; font-weight: 600; }
+.card-tally__item + .card-tally__item::before { content: " · "; color: var(--sk-ink2); }
+.card-tally__item[data-tone="alert"] { color: var(--sk-bad); font-weight: 600; }
+.card-tally__item[data-tone="neutral"] { color: var(--sk-ink2); }

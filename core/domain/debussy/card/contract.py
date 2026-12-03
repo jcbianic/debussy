@@ -288,6 +288,7 @@ def grid(
         promise=promise,
         commit=measure.commit[:7] if measure else "",
         tally=_tally(rows, off),
+        judged=validating,
         off=off,
         outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
         structure={x: states.count(x) for x in ("verified", "promised", "unproven", "unmeasured") if x in states}
