@@ -2200,7 +2200,7 @@ def test_the_steward_guard_bites():
     assert the_master_word_in("docs/adr/0042-x.md", "its master\n") == []
     assert the_master_word_in("docs/research/x.md", "its master\n") == []
     assert the_master_word_in("docs/operating/x.md", "its master\n") == []
-    assert the_master_word_in("core/domain/debussy/kernel/instance.py", 'the_master = "master"\n') == []
+    assert the_master_word_in("core/domain/debussy/board/store.py", 'the_master = "master"\n') == []
     assert the_master_word_in("core/domain/debussy/card/model.py", "mastery, a grandmaster\n") == []  # not the word
 
 

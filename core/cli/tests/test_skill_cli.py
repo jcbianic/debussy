@@ -55,7 +55,7 @@ def test_a_library_is_plugged_listed_checked_and_unplugged_and_a_folder_is_refus
 
 
 def test_a_library_said_with_its_problem(cli, world, remote, tmp_path):
-    (world.folder.parent / "skills.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
+    (world.folder.parent / "library.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
     listed = cli("library", "source", "list").output
     assert "un dossier" in listed and "available -  pulled 0" in listed
 
