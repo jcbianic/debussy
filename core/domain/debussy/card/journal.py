@@ -698,7 +698,11 @@ def anchor(texts: Iterable[str]) -> str:
 
 
 def reviews(
-    lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str], on: Mapping[str, int] = {}, named: Callable[[int], int] = int
+    lines: Iterable[Entry],
+    files: Sequence[FilePatch],
+    names: Mapping[str, str],
+    on: Mapping[str, int] = {},
+    named: Callable[[int], int] = int,
 ) -> dict[str, list[DiffComment]]:
     """The comments made on lines of the diff, by file, in the journal's order. One whose line is no longer in the diff (the branch
     moved) is `outdated`; one whose file is no longer in it is not shown here (it stays in the journal). One that says the pull request

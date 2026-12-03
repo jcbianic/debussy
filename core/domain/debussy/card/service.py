@@ -2001,9 +2001,7 @@ class Cards:
             for f in r.files
         }
         with self._lock:
-            reviewed = j.reviews(
-                journal, files, self._names(e.actor for e in journal), self._read_on(wants, changes), self._named(c, held)
-            )
+            reviewed = j.reviews(journal, files, self._names(e.actor for e in journal), self._read_on(wants, changes), self._named(c, held))
         return CardDiff(
             card=c.id,
             branch=branch,
