@@ -51,7 +51,7 @@ export function useCardDiff(card: () => string) {
   watch(queue, keep, { deep: true });
   onMounted(load);
   // Opened after the card moved, or moving while it is open: read again.
-  onMounted(() => { if (read.stale.value) void read.refresh(); });
+  onMounted(() => { if (read.stale.value && !read.busy.value) void read.refresh(); });
   watch(read.moved, () => { if (read.stale.value) void read.refresh(); });
   const walk = () => (files.value?.length ? { step: files.value.length > 1 ? reader.step : undefined, seen: seenNext, hunk, note } : undefined);
   useCommands(() => cardDiffActs(walk()));

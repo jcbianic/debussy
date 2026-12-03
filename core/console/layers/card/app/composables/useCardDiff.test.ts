@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { gateway, mountComposable, nuxt, tick, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE } from "../../test/fixtures.ts";
 import { cardChangeKey } from "../utils/cardReview.ts";
+import { useCard } from "./useCard.ts";
 import { useCardDiff } from "./useCardDiff.ts";
 
 startEach(import.meta.url);
@@ -77,16 +78,15 @@ test("the diff is read once when the tab opens, again when the card moves while 
   await tick(2000);
   assert.equal(reads(), 2, "nothing moved: no read");
   await first.unmount();
+  const page = await mountComposable(() => useCard(ref("42")));   // the page goes on reading the card while the tab is shut
   now = card({ journal: [{}] });
-  await tick(0);
+  await tick(2000);
+  assert.equal(reads(), 2, "the tab is shut: a move reads nothing");
   const second = await mountComposable(() => useCardDiff(() => "42"));
   await tick(0);
-  assert.equal(reads(), 3, "opened after a move: read again");
-  const third = await mountComposable(() => useCardDiff(() => "42"));
-  await tick(0);
-  assert.equal(reads(), 3, "nothing moved: opening reads nothing");
-  await third.unmount();
+  assert.equal(reads(), 3, "opened after a move: read again, once");
   await second.unmount();
+  await page.unmount();
 });
 
 test("what each repository was read on is kept", async () => {

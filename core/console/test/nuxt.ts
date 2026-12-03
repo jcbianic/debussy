@@ -103,15 +103,16 @@ export function useAsyncData<T, D = undefined>(
   async function refresh() {
     const own = entry();
     status.value = "pending";
-    const run = (async () => { try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; } })();
-    own.reading = run;
-    await run;
+    let done!: () => void;
+    own.reading = new Promise<void>((r) => { done = r; });   // what another component reading this key at first waits for
+    try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; }
     own.reading = undefined;
+    done();
     sync();
   }
-  // As Nuxt does at first, for a read of the browser's (`server: false`): a key already read, or being read, by another component is not read again by this one.
+  // As Nuxt does at first, for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
   const held = entry();
-  const first = o.immediate === false ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : o.server === false && held.data.value !== undefined ? Promise.resolve() : refresh();
+  const first = o.immediate === false ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : refresh();
   watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
   return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }

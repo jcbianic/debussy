@@ -44,8 +44,7 @@ test("no warning when every repository has its base", async () => {
 
 test("mounted with the tab's region, the two read the diff once", async () => {
   serve();
-  const tab = await mount(DiffRegion, { card: "42" });
-  const tally = await mount(DiffTallyRegion, { card: "42" });
+  const [tab, tally] = await Promise.all([mount(DiffRegion, { card: "42" }), mount(DiffTallyRegion, { card: "42" })]);
   await settle();
   assert.equal(gateway.to("GET /api/cards/42/diff").length, 1);
   assert.equal(tally.find("[data-test=card-diff-tally]")!.textContent!.trim(), "2");
