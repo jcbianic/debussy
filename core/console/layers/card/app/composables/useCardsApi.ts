@@ -87,9 +87,4 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/handler`, { method: "POST", body: { text, files } }),
   /** A message to the agent `agent`, in a conversation with it (ADR 0050) that opens on this card: its address is given first. */
   talkAbout: (id: string, agent: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/agents/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
-  /** A message to a session by its id, archived or not (an archived one is woken): what the Director tells the author of a version. */
-  /** Its handler, by its session's id: its runs and its messages (light, read again while its tab is open). */
-  cardHandler: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
-  /** What its handler's runs did (dearer: read while a run goes, and when one starts or ends). */
-  cardHandlerTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
 });

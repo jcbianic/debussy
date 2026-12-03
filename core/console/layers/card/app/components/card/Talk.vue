@@ -9,7 +9,7 @@ import type { CardAnswers, CardDetail, CardReply } from "../../utils/cards";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; now: number; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; chat?: Chat | null;
+  detail: CardDetail; now: number; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string; replying?: boolean; replyFailure?: string; answering?: boolean; answerFailure?: string;
 }>();
 const emit = defineEmits<{ want: [parties: string[]]; session: [key: string]; tab: [id: string]; tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
@@ -134,5 +134,5 @@ const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && 
     <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline @enter="enterSession" />
     <BaseEmpty v-else>{{ t("card.talk.readingTree") }}</BaseEmpty>
   </template>
-  <CardTalkAsks v-else v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" :detail="detail" :chat="chat ?? null" :now="now" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" :answering="answering ?? false" :answer-failure="answerFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" @answer="(a) => emit('answer', a)" />
+  <CardTalkAsks v-else v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" :detail="detail" :now="now" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" :answering="answering ?? false" :answer-failure="answerFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" @answer="(a) => emit('answer', a)" />
 </template>

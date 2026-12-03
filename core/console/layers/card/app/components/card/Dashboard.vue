@@ -20,7 +20,7 @@ import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -107,7 +107,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
         </template>
         <CardTalk
           v-else-if="tab === CARD_TALK_TAB" v-model:lecture="talkView" v-model:pair="pair" v-model:centre="centreName" v-model:joined="joined"
-          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :now="now" :relations="relations" :instruments="instruments" :chat="chat"
+          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :now="now" :relations="relations" :instruments="instruments"
           :telling="telling" :told="told" :replying="replying" :reply-failure="replyFailure" :answering="answering" :answer-failure="answerFailure" @answer="(a) => emit('answer', a)" @reply="(r) => emit('reply', r)" @want="(p) => emit('want', p)" @session="(k) => emit('session', k)" @tab="(to) => emit('tab', to)" @tell="emit('tell')"
         />
         <template v-else-if="tab === CARD_DIFF_TAB">
