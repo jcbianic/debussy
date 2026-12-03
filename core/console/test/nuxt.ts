@@ -58,7 +58,7 @@ export const nuxt = {
   navigations: [] as unknown[],
   toasts: [] as { id?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
-  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
+  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void> }>(),
   refreshed: [] as string[][],
   reloads: 0,
   /** What `useRuntimeConfig().app` says: the build this page was loaded from. */
@@ -89,7 +89,7 @@ export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: 
  * key changes. It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
 export function useAsyncData<T, D = undefined>(
   key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
-  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean } = {},
+  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean; server?: boolean } = {},
 ) {
   const entry = () => {
     const k = toValue(key);
@@ -103,10 +103,15 @@ export function useAsyncData<T, D = undefined>(
   async function refresh() {
     const own = entry();
     status.value = "pending";
-    try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; }
+    const run = (async () => { try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; } })();
+    own.reading = run;
+    await run;
+    own.reading = undefined;
     sync();
   }
-  const first = o.immediate === false ? Promise.resolve() : refresh();
+  // As Nuxt does at first, for a read of the browser's (`server: false`): a key already read, or being read, by another component is not read again by this one.
+  const held = entry();
+  const first = o.immediate === false ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : o.server === false && held.data.value !== undefined ? Promise.resolve() : refresh();
   watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
   return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }
