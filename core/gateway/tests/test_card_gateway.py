@@ -1276,7 +1276,9 @@ def test_the_diff_reads_the_pull_chosen_and_refuses_a_foreign_one_without_asking
     for u in urls:
         world.on_pulls[u] = Pull("open", "T", "card-1", "main")
     plain = client.get("/cards/1/diff").json()
-    assert [(p["number"], p["read"]) for p in plain["sources"][0]["pulls"]] == [(4, False), (5, True)] and plain["sources"][0]["chosen"] is False
+    assert [(p["number"], p["read"]) for p in plain["sources"][0]["pulls"]] == [(4, False), (5, True)] and plain["sources"][0][
+        "chosen"
+    ] is False
     chosen = client.get("/cards/1/diff", params={"pull": arts[0]}).json()
     assert chosen["sources"][0]["chosen"] is True and chosen["sources"][0]["pull"] == 4
     world.pulls_read.clear()

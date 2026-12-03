@@ -38,7 +38,9 @@ class Want:
     pull_state: str = ""  # what GitHub said of it (open, merged, closed); empty: nothing
     artifact: int = 0  # the deposit of the pull request read, 0 when none
     chosen: bool = False  # read on a pull request the Director chose, not on the last one
-    options: tuple[tuple[int, str, Pull | None], ...] = ()  # every pull request of the repository, `(artifact, address, what GitHub said)`, when it has two or more
+    options: tuple[
+        tuple[int, str, Pull | None], ...
+    ] = ()  # every pull request of the repository, `(artifact, address, what GitHub said)`, when it has two or more
 
 
 def pulls_of(deposits: Sequence[tuple[int, str]], repositories: Mapping[str, str]) -> dict[str, list[tuple[int, str]]]:
