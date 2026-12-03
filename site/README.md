@@ -1,6 +1,6 @@
 # site/
 
-The public page of Debussy, served by GitHub Pages at <https://jcbianic.github.io/debussy/> (workflow `.github/workflows/pages.yml`, on a
+The public page of Debussy, served by GitHub Pages at <https://debussy.sh/> (workflow `.github/workflows/pages.yml`, on a
 push to `main` or by hand). English and French on one page.
 
 - **Build**: `python3 -I site/src/build.py` from the repository root (Python 3 alone, no dependency) writes `site/_site/`:
@@ -10,7 +10,7 @@ push to `main` or by hand). English and French on one page.
   `og.html`). The logo is `brand/logo/` (v6a, *Le Fuseau*), its only copy: the build turns its SVGs into the page's symbols and favicon,
   and the product's README shows its lockups.
 - **One address**: `BASE_URL` in `build.py`. The share tags (canonical, `og:*`, `twitter:*`) are absolute on it; the 404's way back is
-  its path (`/debussy/`); everything else is a fragment or inlined, so the page holds under a sub-path.
+  its path (`/`); everything else is a fragment or inlined, so the page holds under a sub-path.
 - **Guards**: the build refuses any request the page would make (script, style sheet, font, image, frame, `fetch`, import), any URL
   outside its list (links to `github.com/jcbianic/debussy`, the install command, the share tags on `BASE_URL`), the agent's name
   outside the requirements, the retired words, and a page over 200 KB.
