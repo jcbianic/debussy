@@ -5,7 +5,7 @@
   --font-display: var(--sk-font-display);
 }
 
-/* The grain a style may lay on the ground (estampe's, and a pulled style's `texture = "grain"`): neutral, it darkens a light ground and
+/* The grain a style may lay on the ground (a pulled style's `texture = "grain"`): neutral, it darkens a light ground and
    lightens a dark one, whatever the palette. The band of a range (a track's usual range or target) and its edge, from the palette's accent so
    every palette and both modes have one: `rangeScale.ts` places it, whoever draws a range paints it with these. */
 :root {

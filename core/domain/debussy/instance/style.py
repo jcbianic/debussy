@@ -1,8 +1,6 @@
 """style: a style a library offers, as data (ADR 0093, D12), pure. A style is a TOML file, `styles/<word>.toml`, with a `base`, one of the
-console's styles (`BASES`), and values taken from a white list (`KEYS`), each typed and bounded: the fonts, named among those the console
-knows (`FONTS`), the radii, the size, weight and case of the titles, the tracking of titles and labels, the labels' font (`ui` or `mono`), the stroke, the round of the pills, the density, the elevation, the
-glass, the texture and its size. No
-CSS string is admitted: an unknown key, a type or a value out of its bounds or its list is refused (`BAD_STYLE`), naming the key. The
+console's styles (`BASES`) and values taken from a white list (`KEYS`), each typed and bounded. No CSS string is admitted: an
+unknown key, a type or a value out of its bounds or its list is refused (`BAD_STYLE`), naming the key. The
 console checks each value again before it writes it on `<html>`.
 
     parse(text)     (name, base, values) read from a file, INVALID `BAD_STYLE` for what is not a style
