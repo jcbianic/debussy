@@ -346,6 +346,25 @@ test("the waiting screen draws the instance's scene when the server is cut, the 
   });
 });
 
+test("the waiting screen names the instance and the Debussy that runs it, in the reader's language", EACH, async () => {
+  const { context, page: visit } = await visitor();
+  try {
+    await loadThenCut(visit);
+    const cartouche = visit.locator("[data-test=curtain] .curtain__cartouche").first();
+    assert.equal(await visit.locator("[data-test=curtain] [role=status]").first().textContent(), "Démo redémarre…");
+    assert.equal(await cartouche.locator(".curtain__name").first().textContent(), "Démo", "an accent is not in the pixel font: the text fallback");
+    assert.match(await cartouche.locator(".curtain__by").first().textContent(), /propulsé par Debussy v\S+/);
+    await visit.unroute("**/api/**");
+    await context.addCookies([{ name: "debussy-lang-demo", value: "en", url: BASE }]);   // the reader's own choice
+    await visit.reload();
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await visit.waitForFunction(() => JSON.parse(localStorage.getItem("debussy-curtain-kept") ?? "{}").language === "en");
+    await loadThenCut(visit);
+    assert.equal(await visit.locator("[data-test=curtain] [role=status]").first().textContent(), "Démo is restarting…");
+    assert.match(await visit.locator("[data-test=curtain] .curtain__by").first().textContent(), /powered by Debussy v\S+/);
+  } finally { await context.close(); }
+});
+
 test("the door in a browser that never signed in shows the lake", EACH, async () => {
   await withScene(sceneOf("moon"), async () => {
     const { context, page: fresh } = await visitor({ login: false });
