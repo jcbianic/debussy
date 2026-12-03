@@ -467,6 +467,8 @@
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} illisible",
       "pullsOf": "PR lue dans {repo}",
+      "pullMenu": "PR lue dans {repo} : #{n}, {state}. Choisir une autre PR",
+      "pullFold": "PR lue dans {repo} : #{n}, {state}. Afficher la liste des fichiers pour en choisir une autre",
       "pullOpen": "Ouvrir la PR #{n} sur GitHub",
       "pullState": { "open": "ouverte", "merged": "fusionnée", "closed": "fermée" },
       "stale": "Base lue sur origin, sans fetch récent",
