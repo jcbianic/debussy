@@ -44,6 +44,10 @@ class Ids:
         carries. False for a word or an id another kind holds, and nothing is written. Asked only of an id something carries (a file
         present, a role the ledger cites), never of a typed value that names nothing: that would inscribe it (`known` is strict)."""
         self._kind(kind)
+        with self._lock:
+            held = self._store.has(id)
+        if held is not None or not is_issued(id):  # a read: no transaction opened for an id already inscribed, nor for a word
+            return held == kind
         return self._inscribed(lambda: self._admits(id, kind))
 
     def _inscribed[T](self, inscribe: Callable[[], T]) -> T:

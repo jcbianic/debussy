@@ -994,6 +994,7 @@ def test_a_file_written_by_hand_at_the_form_of_an_id_is_adopted(world):
     assert not [u for u in world.boards.list().unloaded if u.id == "k7m2qx"]
 
 
+@pytest.mark.proves("322:C3")
 def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refused_with_its_reason(world):
     world.registry.lenient = False  # nothing adopts the word: it is a file written by hand
     emitted = world.boards.create(NewBoard(name="Essai")).board
@@ -1006,6 +1007,7 @@ def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refu
     assert kind_of(lambda: world.boards.get("medicis")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
+@pytest.mark.proves("322:C2")
 def test_the_boards_listed_are_the_files_committed_on_a_new_ledger_and_on_one_that_knows_some_of_them(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     settings = Settings(home=None, runtime=tmp_path / "r", instance=inst)
@@ -1022,6 +1024,7 @@ def test_the_boards_listed_are_the_files_committed_on_a_new_ledger_and_on_one_th
     assert {b.id for b in again.list().boards if not b.model} == {"k7m2qx", "m2k7qx"} and not again.list().unloaded
 
 
+@pytest.mark.proves("322:C1")
 def test_a_board_and_an_agent_committed_after_the_ledger_s_backup_are_read_after_its_restoration(world):
     from debussy import agent as agent_brick
     from debussy.agent import NewAgent
@@ -1030,14 +1033,17 @@ def test_a_board_and_an_agent_committed_after_the_ledger_s_backup_are_read_after
     world.written(board, TWO)
     agent = world.assignments.create(NewAgent(name="Venue après"), DIRECTOR).id
     world.boards.sync()
-    # the ledger goes back to a backup older than both: its registry knows neither (the files stay, they are committed)
+    # the ledger goes back to a backup older than both: it knows neither in its registry, nor the board in its table, nor the agent
+    # in its assignments (the files stay, they are committed)
     world.ledger.db.execute("DELETE FROM ids WHERE id IN (?, ?)", (board, agent))
+    world.ledger.db.execute("DELETE FROM boards WHERE id = ?", (board,))
+    world.ledger.db.execute("DELETE FROM assignments WHERE agent = ?", (agent,))
     world.ledger.db.commit()
+    assert kind_of(lambda: world.boards.get(board)) == (Kind.NOT_FOUND, "UNKNOWN")  # nothing yet reads the file
     fresh = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
     world.boards.sync()
-    listed = world.boards.list()
-    assert board in {b.id for b in listed.boards} and not [u for u in listed.unloaded if "NOT_EMITTED" in str(u)]
-    assert world.boards.get(board).board.id == board
+    assert world.boards.get(board).board.id == board  # `board show --id` answers the object
+    assert board in {b.id for b in world.boards.list().boards} and not [u for u in world.boards.list().unloaded if u.id == board]
     assert fresh.agent(agent).agent.id == agent and not [a for a in fresh.agents().agents if a.error]
 
 

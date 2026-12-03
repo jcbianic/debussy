@@ -800,7 +800,7 @@ class Assignments:
         )
 
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
-        """What the instance has of the words `agents` and the skills `skills` (read only, nothing written): each agent by the rule of
+        """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
         its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Library.needs` (those asked, and those an agent to pull
         brings, with the sources it says to plug), and the face of each agent to pull. One rule for the screen of a brick above and an agent's."""
         found = [self._agent_answer(w) for w in dict.fromkeys(agents)]

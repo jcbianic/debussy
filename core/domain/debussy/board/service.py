@@ -1649,7 +1649,7 @@ class Boards:
         return found
 
 
-NOT_EMITTED = "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
+NOT_EMITTED = "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at a word, not at the form of an emitted id, is left aside
 
 
 def _moved(source: str, shown: str, now: str) -> DomainError:

@@ -102,6 +102,7 @@ def test_the_emissions_of_one_instance_never_meet_on_the_ledger(ledger):
     assert all(row["kind"] == "thing" and row["at"] for row in ledger.db.execute("SELECT * FROM ids"))
 
 
+@pytest.mark.proves("322:C4")
 def test_an_id_admitted_is_never_emitted(ledger):
     ids = Ids(ledger, draw=forced("k7m2qx", "m2k7qx"))
     assert ids.admits("k7m2qx", "thing")  # a file carries it: inscribed now
