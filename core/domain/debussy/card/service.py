@@ -491,7 +491,7 @@ class Cards:
         """Wired, the counter of cards is put above the biggest card folder or bench this machine holds: a ledger restored from an older
         backup remembers fewer cards than there are folders, and would give a number again. Read from the disk with the lock released,
         written under it only when the counter is under (ADR 0064, D6 bis)."""
-        held = [int(k) for k in self._worksite.keys() if k.isdecimal()]
+        held = [int(k) for k in self._worksite.keys() if k.isdecimal()]  # noqa: SIM118 (Worksites.keys is not a dict's)
         if not held:
             return
         with self._lock:
