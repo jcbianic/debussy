@@ -114,6 +114,10 @@ class Runtime:
             )
         return self._about.model_copy(update={"ledger": self._ledger.version})
 
+    def pin(self) -> str | None:
+        """The version the instance's `pyproject.toml` pins now (`about().pinned` is read once, for what runs): None when it pins no tag."""
+        return pinned(self._pin_file())
+
     def serve(self) -> None:
         """Inscribe this Debussy as the ledger's engine: its code's root (the checkout, or the environment it is installed in), its
         version and commit. A restart or an update writes it again; the root of an update in place does not move."""

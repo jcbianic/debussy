@@ -11,6 +11,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # the instance's subjects (assignments of role `instance`, under its steward); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
+    keeper.align(caller, follow)              # the root brought up to its remote: checked, fetched, fast-forwarded, then reloaded (or the pin followed by `follow`); align.py
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
     keeper.conversations()                    # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
@@ -40,7 +41,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
 Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
-(the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
+(the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), align.py (the root brought up to its remote: the rule that stops it, the order), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`).
 
 `rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).
@@ -54,6 +55,7 @@ from pathlib import Path
 from debussy.account import Closed
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.instance.align import Aligned
 from debussy.instance.curtain import CurtainView
 from debussy.instance.palette import PaletteView
 from debussy.instance.scaffold import Created
@@ -138,6 +140,7 @@ def entries(folder: Path) -> int:
 __all__ = [
     "FUNCTIONS",
     "About",
+    "Aligned",
     "ConsoleCommand",
     "Conversations",
     "Created",

@@ -34,6 +34,9 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         a message to the instance's steward about an agent, in one of its threads (`agent-<id>`, `agent-<id>.2`…): a new
                         thread is told the agent's fiche; the steward edits nothing, an evolution is a card. The Director's alone
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
+    align(caller, follow)
+                        the root brought up to its remote (a fast-forward alone, after a check), then the definition taken up: reloaded,
+                        or, when the pin moved, `follow(version)` the caller's (align.py)
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
@@ -45,12 +48,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import computed_field
 
 from debussy.agent import AgentPost, Attachment
+from debussy.instance import align as aligning
 from debussy.instance import curtain, palette, rename, style
+from debussy.instance.align import Aligned
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -315,6 +320,15 @@ class Keeper:
 
     def reload(self) -> Reloaded:
         return self._upkeep.reload()
+
+    def align(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Aligned:
+        """The instance's root brought up to its remote and what the new definition says taken up (ADR 0064 D5, card 331): open to the Director
+        and to a session (the lander). REFUSED `ALIGN_BLOCKED` (the root is not in a state to be aligned, each cause named), `ALIGN_BUSY`,
+        `ALIGN_FETCH`, `NO_REPOSITORY`. When the pin moved, `follow(version)` is the caller's: it asks the `debussy start` that runs for the update, or
+        does it here; nothing is reloaded then, the restart does it."""
+        i = self._need()
+        assert caller.kind in ("director", "session")
+        return aligning.align(i.folder, self._folder or i.folder, self._runtime.pin, self._upkeep.reload, follow)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

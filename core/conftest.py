@@ -36,7 +36,7 @@ from debussy.journal import Journal
 from debussy.kernel import director
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
-from debussy.kernel.instance import Archive
+from debussy.kernel.instance import Archive, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.plan import Plan
@@ -985,3 +985,55 @@ def file_world(tmp_path):
     w = World(folder=tmp_path / "boards", ledger_at=tmp_path / "runtime" / "debussy.sqlite")
     yield w
     w.close()
+
+
+TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/produit"\n'
+BOARD = '[board]\nname = "{name}"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
+PYPROJECT = 'debussy-cli = {{ git = "https://x/d.git", tag = "v{pin}" }}\n'
+
+
+class InstanceRepo:
+    """An instance that is a repository of its own (card 331): `remote` a bare repository with `master`, `root` a clone of it (the instance's
+    folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`), `seed` another clone that plays what lands on the remote (`land`). `world` runs
+    on the root's `boards/`, and its board `x` is adopted."""
+
+    def __init__(self, tmp_path: Path, pin: str = "0.0.1"):
+        self.remote, self.root, self.seed, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "seed", tmp_path / "state"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(self.remote)], check=True)
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.seed)], check=True, capture_output=True)
+        self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
+        self.world = World(folder=self.root / "boards", ledger_at=None)
+        self.world.registry.adopt(["x"], "board")
+        self.world.boards.sync()
+        git(self.root, "add", "--all", "boards")  # the posts the pass wrote (the engine writes them, T3): the instance had committed them
+        git(self.root, "commit", "-qm", "posts", "--allow-empty")
+        git(self.root, "push", "-q", "origin", "HEAD:master")
+
+    def land(self, files: dict[str, str], message: str) -> None:
+        """A commit of `files` on the remote's `master`, from somewhere else."""
+        if (self.seed / ".git" / "refs" / "heads" / "master").exists():
+            git(self.seed, "pull", "-q", "--ff-only", "origin", "master")
+        for name, text in files.items():
+            (self.seed / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.seed / name).write_text(text)
+        git(self.seed, "add", "-A")
+        git(self.seed, "commit", "-qm", message)
+        git(self.seed, "push", "-q", "origin", "HEAD:master")
+
+    @property
+    def settings(self) -> Settings:
+        return Settings(home=None, runtime=self.state, instance=read(self.root))
+
+    def head(self) -> str:
+        return git(self.root, "rev-parse", "HEAD").strip()
+
+    def origin(self) -> str:
+        return git(self.remote, "rev-parse", "master").strip()
+
+
+@pytest.fixture
+def instance_repo(tmp_path):
+    made = InstanceRepo(tmp_path)
+    yield made
+    made.world.close()
