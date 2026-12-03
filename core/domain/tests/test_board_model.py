@@ -1965,8 +1965,6 @@ def test_findings_are_refused_outside_a_file_twice_in_a_type_or_with_another_val
 
 # ---- the former forms (ADR 0056, 0073, 0074, 0097, 0065) are read no more: each is an unknown key, at its place
 
-SAYS_FORMER = "prouve que l'ancienne clé est refusée"  # the test names the word it proves refused
-
 
 @pytest.mark.parametrize(
     ("text", "place"),

@@ -2049,23 +2049,16 @@ AVOID_LINE = "_Avoid_: Orchestrator (the former word, ADR 0073), card session, w
 # former word and fails).
 PAGE_SENSE = re.compile(r"\bpages?\b|presenters?|\borchestrates?\b", re.IGNORECASE)
 READ_FOR_A_VERSION: dict[str, str] = {
-    # the grammar reads the former key of a card type and the board-wide one of ADR 0021, and refuses both at once
-    "core/domain/debussy/board/grammar.py": "reads `orchestrator` as `handler` and says it",
-    "core/domain/debussy/board/model.py": "FORMER_ORCHESTRATOR, the word the grammar and `[priority] functions` still read",
-    "core/domain/debussy/board/definition.py": "the comment of `former`: the places a file still says a former form",
     "core/domain/debussy/kernel/instance.py": '`[priority] functions = ["orchestrator"]` still reads as `handler`',
     "core/domain/debussy/kernel/views.py": "the docstring of `Former`: its example is the former key",
-    "core/console/layers/board/i18n/locales/en.json": "its grammar hint tells the Director that the former key is read for one more version",
-    "core/console/layers/board/i18n/locales/fr.json": "its grammar hint tells the Director that the former key is read for one more version",
     # the migration rewrites the role the core composed, and the schema lists it
     "core/domain/debussy/card/store.py": "SCHEMA_V20: `card-orchestrator` becomes `card-handler`",
     "core/domain/debussy/schema.py": "the line of SCHEMA_V20 in MIGRATIONS",
     # the tests that feed the former forms to the code that reads them
-    "core/domain/tests/test_board_model.py": "the former key, both keys at once, the board-wide key, the former forms of a board",
+    "core/domain/tests/test_board_model.py": "proves the former key of a card type, and the board-wide one, are refused",
     "core/domain/tests/test_card_handler_role.py": "seeds a ledger with the former role and migrates it",
     "core/domain/tests/test_instance.py": "the former function of `[priority]`",
     "core/domain/tests/test_settings_build.py": "the former word of a function, still classified",
-    "core/cli/tests/test_board_cli.py": "`board check` of the former key, text and JSON",
     "core/cli/tests/test_cli.py": "`instance show` says the former function",
     "core/gateway/tests/test_card_gateway.py": "the route `/cards/{id}/orchestrator` is gone, with no alias",
     # this file: the migration's comment above, and this guard
@@ -2097,18 +2090,14 @@ FORMER_MASTER_WORD = re.compile(r"(?<![a-z0-9])masters?(?![a-z0-9])", re.IGNOREC
 STORED_ID = re.compile(r"poste-master\b|\bmaster_of\b|\bsqlite_master\b")
 READ_MASTER_FOR_A_VERSION: dict[str, str] = {
     # the readers of the former forms
-    "core/domain/debussy/board/grammar.py": "reads the former keys `master` and `master_after` as the steward's and says it",
-    "core/domain/debussy/board/model.py": "FORMER_MASTER, FORMER_MASTER_AFTER: the former keys, read for a version",
     "core/domain/debussy/kernel/instance.py": "reads `[instance] master` and the former words `*-master` of `[priority]` as the steward's",
     "core/domain/debussy/instance/upkeep.py": "tells the former key `instance.master` from the new one when it reads the steward's post",
-    "core/console/layers/board/i18n/locales/en.json": "its grammar hint tells the Director that the former key is read for one more version",
-    "core/console/layers/board/i18n/locales/fr.json": "its grammar hint tells the Director that the former key is read for one more version",
     # the migration and the stored id
     "core/domain/debussy/board/store.py": "SCHEMA_V15 renames the roles and the names the core composed: the old ones are its subject",
     # the tests that feed the former forms to the code that reads them
     "core/domain/tests/test_steward_names_migration.py": "seeds a ledger with the former roles and names and migrates it",
     "core/domain/tests/test_agents.py": "a former ledger of the Session tests, whose agent is named `master`: the schema of its time",
-    "core/domain/tests/test_board_model.py": "the former keys, both at once, their messages, the former forms of a board",
+    "core/domain/tests/test_board_model.py": "proves the former keys of a board are refused",
     "core/domain/tests/test_instance.py": "the former key and the former words of `[priority]`",
     "core/domain/tests/test_upkeep.py": "the post of the steward read from the former key",
     "core/domain/tests/test_settings_build.py": "the former words of a post, still classified",
@@ -2183,7 +2172,7 @@ def test_the_handler_guard_bites():
     assert the_former_word_in("docs/adr/0021-x.md", "the card's orchestrator\n") == []
     assert the_former_word_in("docs/research/x.md", "the card's orchestrator\n") == []
     assert the_former_word_in("docs/operating/x.md", "the card's orchestrator\n") == []
-    assert the_former_word_in("core/domain/debussy/board/grammar.py", "FORMER_ORCHESTRATOR\n") == []
+    assert the_former_word_in("core/domain/debussy/kernel/instance.py", "FORMER_ORCHESTRATOR\n") == []
     assert the_former_word_in("core/domain/debussy/card/model.py", "FORMER_ORCHESTRATOR\n") != []
 
 
@@ -2223,7 +2212,7 @@ def test_the_steward_guard_bites():
     assert the_master_word_in("docs/adr/0042-x.md", "its master\n") == []
     assert the_master_word_in("docs/research/x.md", "its master\n") == []
     assert the_master_word_in("docs/operating/x.md", "its master\n") == []
-    assert the_master_word_in("core/domain/debussy/board/grammar.py", 'FORMER_MASTER = "master"\n') == []
+    assert the_master_word_in("core/domain/debussy/kernel/instance.py", 'FORMER_MASTER = "master"\n') == []
     assert the_master_word_in("core/domain/debussy/card/model.py", "mastery, a grandmaster\n") == []  # not the word
 
 

@@ -9,21 +9,20 @@ import Settings from "./Settings.vue";
 import SettingsHealth from "./SettingsHealth.vue";
 
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
-const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, migration: "", former: [], ...more });
+const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, ...more });
 
-test("the banner says the file's state, the draft and the former forms in English", async () => {
+test("the banner says the file's state and the draft in English", async () => {
   await inLanguage("en", async () => {
     const ok = await mount(SettingsHealth, { health: health(), updated: "2026-11-08T13:05:00Z", busy: false });
     assert.match(text(ok.find, "[data-test=board-health]"), /^The file reads: the active definition is its own\. Active definition of 08\/11/);
-    const warn = await mount(SettingsHealth, { health: health({ tone: "warn", draft: true, former: [{ place: "types[0].legacy", now: "handler" }] }), updated: "", busy: false });
+    const warn = await mount(SettingsHealth, { health: health({ tone: "warn", draft: true }), updated: "", busy: false });
     assert.match(text(warn.find, "[data-test=board-health-draft]"), /^Draft not saved: the view shows the active definition, not the draft\.\s*Save\s*Back to the file$/);
-    assert.equal(text(warn.find, "[data-test=board-health-former]"), "types[0].legacy — former form, to write: handler");
   });
 });
 
 test("the tiles, the contents and the sections say their labels, statuses and defaults in English", async () => {
   await inLanguage("en", async () => {
-    const board = { post: false, problem: "", migration: "", former: [], states: [{ id: "a", label: "A", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null };
+    const board = { post: false, problem: "", states: [{ id: "a", label: "A", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null };
     const families = boardSettings({ board, clones: [] } as never, { board: 1, "states[0]": 3 }, [], []);
     const { find } = await mount(Settings, { detail: { board, clones: [] }, families, places: { board: 1, "states[0]": 3 }, linked: true, recruits: [] });
     assert.equal(find("[data-test=board-tile-states]")!.getAttribute("aria-label"), "States: 1 state, set");

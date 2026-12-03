@@ -19,7 +19,6 @@ const screen = {
   routines: [{ id: "nightly", label: "Nightly", every: 1440, title: "Audit" }],
   recipes: [{ id: "apercu", label: "Aperçu", argv: ["node", "preview.mjs", "--console-port", "{port}"], cwd: "core/console", repository: "", ready: 180,
     cited_by: [{ type: "feature", type_label: "Feature", artifact: "app", artifact_label: "L'application" }, { type: "quick", type_label: "Quick", artifact: "app", artifact_label: "L'application" }] }],
-  servers: [{ type: "feature", artifact: "app", label: "L'application", argv: ["pnpm", "dev", "--port", "{port}"], cwd: "web", repository: "" }],
 } as BoardPreview;
 const developer = node({ word: "developer", answer: "à tirer", source: "acme/s", version: "abc1234", needed_by: ["board.recruits"], grants } as Partial<BoardDependency>);
 const tree = [
@@ -31,22 +30,11 @@ const tree = [
 
 const mounted = (more: Partial<BoardPreview> = {}) => mount(Screen, { open: true, screen: { ...screen, ...more }, error: "" });
 
-test("each server is drawn as type/artifact : command with its folder, and none says so", async () => {
-  const { findAll } = await mounted();
-  const lines = findAll("[data-test=screen-server]");
-  assert.equal(lines.length, 1);
-  assert.match(lines[0]!.textContent!, /feature\/app : pnpm dev --port \{port\}[\s\S]*web/);
-  const none = await mounted({ servers: [] });
-  assert.equal(none.findAll("[data-test=screen-server]").length, 0);
-  assert.match(none.find("[data-test=screen-grants]")!.textContent!, /Serveurs[\s\S]*aucun/);
-});
-
-test("each recipe is drawn with its command, folder, delay and who cites it, and a server of the former form stays under Serveurs", async () => {
+test("each recipe is drawn with its command, folder, delay and who cites it", async () => {
   const { find, findAll } = await mounted();
   const lines = findAll("[data-test=screen-recipe]");
   assert.equal(lines.length, 1);
   assert.match(lines[0]!.textContent!, /apercu : node preview\.mjs --console-port \{port\}[\s\S]*core\/console[\s\S]*180[\s\S]*feature\/app, quick\/app/);
-  assert.equal(findAll("[data-test=screen-server]").length, 1);
   assert.match(find("[data-test=screen-grants]")!.textContent!, /Recettes/);
   const none = await mounted({ recipes: [] });
   assert.equal(none.findAll("[data-test=screen-recipe]").length, 0);

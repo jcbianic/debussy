@@ -7,7 +7,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD, state } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
+const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], problem: "decisions : se déclare dans un type de carte" };
 
 test("a new-board form starts empty, and a name is all it needs: the system emits the id", () => {
   assert.deepEqual(emptyNewBoard(), { name: "", brief: "", repository: "", clone: "", files: [] });
