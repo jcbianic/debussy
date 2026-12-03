@@ -292,7 +292,7 @@ def _ran(ran: str, test: str, path: Path, suite: str) -> bool:
     return re.search(rf"(?:^|\.){re.escape(path.stem)}\.(?:\w+\.)?{re.escape(test)}$", ran.split("[")[0]) is not None
 
 
-def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] | None = None, fast: bool = False) -> dict[str, int]:
+def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] | None = None) -> dict[str, int]:
     """The proofs of each of `suites`: 1 for each test its JUnit file says ran, and 0 for each declaration of its sources that no test ran
     (in the fast track, the JUnit of a suite it does not run is not read). The test of a 0 is the file."""
     found: dict[str, int] = {}
@@ -525,7 +525,7 @@ def report(
         if "data" in holder:
             take("patch coverage", lambda: patch_figures(runner, core, holder["data"]))
     found.update(junit_figures(core, say, ("pytest", "console") if fast else None))  # one file missing leaves its own suite out
-    found.update(proof_figures(core, say, ("pytest", "console") if fast else None, fast))
+    found.update(proof_figures(core, say, ("pytest", "console") if fast else None))
     take("python complexity", lambda: complexity_python(runner, core))
     if not fast:
         take("console complexity", lambda: complexity_console(runner, core / "console"))

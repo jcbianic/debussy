@@ -541,7 +541,7 @@ def test_in_the_fast_track_a_declaration_not_run_is_said_not_measured(tmp_path):
     path = tmp_path / rp.JUNIT["pytest"]
     path.parent.mkdir(parents=True)
     path.write_text(raw_junit(pytest_case("test_ran", "tests.test_slow", "309:C1")))
-    found = rp.proof_figures(tmp_path, print, ("pytest", "console"), fast=True)
+    found = rp.proof_figures(tmp_path, print, ("pytest", "console"))
     assert found == {
         "proof:309:C1:pytest:tests.test_slow.test_ran": 1,
         "proof:309:C1:pytest:tests/test_slow.py": 0,
@@ -596,7 +596,7 @@ def test_a_declared_test_is_not_taken_for_run_by_a_namesake_of_another_file(tmp_
     path = tmp_path / rp.JUNIT["pytest"]
     path.parent.mkdir(parents=True)
     path.write_text(raw_junit(pytest_case("test_waits", "tests.test_b")))  # the namesake ran, the declared one did not
-    found = rp.proof_figures(tmp_path, print, ("pytest",), fast=True)
+    found = rp.proof_figures(tmp_path, print, ("pytest",))
     assert found == {"proof:309:C1:pytest:tests/test_a.py": 0}
 
 
@@ -610,7 +610,7 @@ def test_a_declared_method_of_a_class_that_ran_is_found_by_its_file(tmp_path):
     path = tmp_path / rp.JUNIT["pytest"]
     path.parent.mkdir(parents=True)
     path.write_text(raw_junit(pytest_case("test_m[x]", "tests.test_a.TestX", "309:C1")))
-    assert rp.proof_figures(tmp_path, print, ("pytest",), fast=True) == {"proof:309:C1:pytest:tests.test_a.TestX.test_m[x]": 1}
+    assert rp.proof_figures(tmp_path, print, ("pytest",)) == {"proof:309:C1:pytest:tests.test_a.TestX.test_m[x]": 1}
 
 
 @pytest.mark.proves("309:C1")
