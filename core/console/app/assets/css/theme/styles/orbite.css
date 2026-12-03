@@ -1,6 +1,8 @@
-/* Style « orbite »: futuristic. Panels of glass (translucent, blurred) over a ground lit by two glows and ruled by a grid, which
+/* Style « orbite »: futuristic. Panels of glass (translucent) over a ground lit by two glows and ruled by a grid, which
    the palette's glows and texture colour; what is active glows; wide titles (Unbounded), labels spaced out like a HUD.
-   A style is shape, depth and texture, the same in both modes: it writes no colour, and draws with the palette's tokens. */
+   A style is shape, depth and texture, the same in both modes: it writes no colour, and draws with the palette's tokens.
+   The glass is not blurred (--sk-glass: none): a blur behind a panel is drawn again on every frame the window changes, by the window
+   server on macOS, and the faint grid and the smooth glows it would soften barely show through a panel. A pulled style opts in (`glass`). */
 html[data-style="orbite"] {
   --sk-font-ui: "Space Grotesk", system-ui, sans-serif;
   --sk-font-display: "Unbounded", "Space Grotesk", system-ui, sans-serif;
@@ -18,6 +20,6 @@ html[data-style="orbite"] {
     linear-gradient(90deg, var(--sk-texture) 1px, transparent 1px) 0 0 / 28px 28px,
     var(--sk-ground);
   --sk-elevation: inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast);
-  --sk-glass: blur(18px) saturate(160%);
+  --sk-glass: none;
   --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px;
 }

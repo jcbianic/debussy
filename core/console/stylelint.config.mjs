@@ -27,8 +27,12 @@ export default {
     "no-descending-specificity": null,
     // No animation that loops forever: the console stays open all day, and a loop draws every frame of it (under a style of glass, it
     // blurs again what lies behind on every frame: a whole core for a board whose cards run). A state that lasts is shown still.
-    "declaration-property-value-disallowed-list": [{ "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"] }, {
-      message: "no animation that loops forever: a state that lasts (a run, a card at work) is shown still, it would draw every frame",
+    // No blur written out behind a panel: on macOS the window server draws it again on every frame the window changes (a scroll, a
+    // polled read), up to 40 % of a core with the console open. A panel is translucent through --sk-glass, `none` unless a pulled style opts in.
+    "declaration-property-value-disallowed-list": [{ "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"], "/^(-webkit-)?backdrop-filter$/": ["/\\bblur\\(/"] }, {
+      message: (property) => (/backdrop-filter$/.test(property)
+        ? "no blur behind a panel: it is drawn again on every frame the window changes; write var(--sk-glass), which a style opts into"
+        : "no animation that loops forever: a state that lasts (a run, a card at work) is shown still, it would draw every frame"),
     }],
     // No `:has()` whose subject's every child or descendant is styled (`.a:has(.b) > *`): with it, Chrome restyles the whole page on any
     // text the console changes (a tile's « depuis 12 min »), 4 000 elements and 20 ms every second on a board of 80 cards. Put an
