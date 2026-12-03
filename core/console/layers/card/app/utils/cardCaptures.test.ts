@@ -109,5 +109,5 @@ test("309:C2 a step of the walk has an address that names its version, key and c
   assert.equal(path, "/cards/7?vue=screens#shot=2:la%20carte:device%3Dmobile%2Ctheme%3Ddark");
   assert.deepEqual(cardShotAt(path.slice(path.indexOf("#"))), { version: 2, key: "la carte", config: "device=mobile,theme=dark" });
   assert.deepEqual(cardShotAt("#shot=1:home:"), { version: 1, key: "home", config: "" });
-  for (const bad of ["", "#L12", "#shot=x:home:", "#shot=1:home"]) assert.equal(cardShotAt(bad), null);
+  for (const bad of ["", "#L12", "#shot=x:home:", "#shot=1:home", "#shot=1:%E0%A4%A:", "#shot=1:home:%E0"]) assert.equal(cardShotAt(bad), null);
 });

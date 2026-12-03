@@ -121,7 +121,7 @@ def _test_cell(card: int, criterion: str, measure: ms.Measure | None, promised: 
 
 def _cites(expect: str, card: int, criterion: str) -> bool:
     """Whether a capture's `expect` names `criterion` of this card: `Cn` as a whole word, or `<card>:Cn`; `<other card>:Cn` never."""
-    return any(c == criterion and n in ("", str(card)) for n, c in re.findall(r"\b(?:(\d+):)?(C\d+)\b", expect))
+    return any(c == criterion and n in ("", str(card)) for n, c in re.findall(r"(?<![\w:])(?:(\d+):)?(C\d+)\b", expect))
 
 
 def _capture_cell(card: int, criterion: str, groups: Sequence[ArtifactGroup], promised: bool) -> ContractCell | None:

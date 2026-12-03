@@ -145,7 +145,20 @@ def test_a_capture_is_never_verified(framed, tmp_path):
 @pytest.mark.proves("309:C2")
 @pytest.mark.parametrize(
     ("expect", "counts"),
-    [("1:C2 tient", True), ("voir C2.", True), ("2:C2 tient", False), ("C20", False), ("ABC2", False), ("C2x", False), ("", False)],
+    [
+        ("1:C2 tient", True),
+        ("voir C2.", True),
+        ("2:C2 tient", False),
+        ("C20", False),
+        ("ABC2", False),
+        ("C2x", False),
+        ("", False),
+        ("abc1:C2", False),
+        ("v1:C2", False),
+        ("x:C2", False),
+        ("(C2)", True),
+        ("1:C2:", True),
+    ],
 )
 def test_an_expect_cites_a_criterion_of_this_card_as_a_whole_word_only(framed, tmp_path, expect, counts):
     capture(framed, tmp_path, ("home", expect, "after"))
