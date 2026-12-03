@@ -3,6 +3,8 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from conftest import card_branch, git, tree_of
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
@@ -14,7 +16,7 @@ from debussy.kernel.director import Directors
 from debussy.kernel.text import duration
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
-from debussy_cli.card import measure_lines, party_cost, party_post, row_text, split_text
+from debussy_cli.card import contract_line, measure_lines, party_cost, party_post, row_text, split_text
 
 
 def first(world, card="1"):
@@ -1872,7 +1874,24 @@ def test_card_show_prints_the_contract_count_at_each_state(world, tmp_path, cli)
     for state in ("framing", "building", "done"):
         if state != "framing":
             assert cli("card", "state", "--id", "1", "--to", state).exit_code == 0
-        assert line in cli("card", "show", "--id", "1").output.splitlines()
+        assert any(x.startswith(line) for x in cli("card", "show", "--id", "1").output.splitlines())
+
+
+@pytest.mark.proves("309:C5")
+def test_card_show_prints_the_contract_tally(world, tmp_path, cli):
+    framed(world, cli, tmp_path)
+    assert "contract: 2 criteria · 4 proofs promised" in cli("card", "show", "--id", "1").output.splitlines()  # nothing judged: no tally
+    assert cli("card", "state", "--id", "1", "--to", "done").exit_code == 0
+    assert "contract: 2 criteria · 4 proofs promised · rows: 2 without proof" in cli("card", "show", "--id", "1").output.splitlines()
+
+
+@pytest.mark.proves("309:C5")
+def test_the_tally_line_says_each_state_and_the_findings_off_contract():
+    tally = {"verified": 5, "to_see": 1, "contested": 1, "unproven": 1, "unmeasured": 2, "promised": 3, "off": 2}
+    line = contract_line(
+        SimpleNamespace(contract=SimpleNamespace(criteria=1, promised=1, promise=None, tickets=0, structure={}, tally=tally))
+    )
+    assert line[0].endswith(" · rows: 5 verified, 1 to see, 1 contested, 1 without proof, 2 not measured, 3 promised · 2 off contract")
 
 
 def test_card_show_says_one_criterion_and_one_proof_in_the_singular(world, tmp_path, cli):
