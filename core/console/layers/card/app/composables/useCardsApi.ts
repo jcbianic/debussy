@@ -20,8 +20,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** The shape of a board's clone (the default repository unless `repository`), read from its refs, never fetched: outside the ledger, read again by the page's period. */
   clone: (board: string, repository = "") => gateway<Schemas["CloneTree"]>(`/api/cards/board/${encodeURIComponent(board)}/clone`, { query: { repository: repository || undefined } }),
   detail: (id: string) => gateway<CardDetail>(at(id)),
-  /** What its sessions changed: dearer than the detail (their streams are read), asked apart. */
-  diff: (id: string) => gateway<CardDiff>(`${at(id)}/diff`),
+  /** What its sessions changed: dearer than the detail (their streams are read), asked apart; `pull`, the artifact of the pull request chosen (0: the default read). */
+  diff: (id: string, pull = 0) => gateway<CardDiff>(`${at(id)}/diff`, { query: { pull: pull > 0 ? pull : undefined } }),
   /** The card and the board a session belongs to (up through its owners; ledger and agents only). */
   home: (session: string) => gateway<SessionHome>("/api/cards/home", { query: { session } }),
   /** Its journal told as time: a phase per state it went through, its time as work, the Director's wait and the system (dearer than

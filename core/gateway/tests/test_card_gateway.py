@@ -1266,3 +1266,19 @@ def test_the_card_s_detail_carries_the_contract_get_computes(client, world, tmp_
     got = client.get("/cards/1").json()["contract"]
     assert got == world.cards.get("1").contract.model_dump(mode="json")
     assert (got["criteria"], got["promised"]) == (1, 2)
+
+
+def test_the_diff_reads_the_pull_chosen_and_refuses_a_foreign_one_without_asking_github(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    urls = [f"https://github.com/acme/produit/pull/{n}" for n in (4, 5)]
+    arts = [world.cards.deposit("1", "pr", url=u)[0].id for u in urls]
+    for u in urls:
+        world.on_pulls[u] = Pull("open", "T", "card-1", "main")
+    plain = client.get("/cards/1/diff").json()
+    assert [(p["number"], p["read"]) for p in plain["sources"][0]["pulls"]] == [(4, False), (5, True)] and plain["sources"][0]["chosen"] is False
+    chosen = client.get("/cards/1/diff", params={"pull": arts[0]}).json()
+    assert chosen["sources"][0]["chosen"] is True and chosen["sources"][0]["pull"] == 4
+    world.pulls_read.clear()
+    foreign = client.get("/cards/1/diff", params={"pull": 999})
+    assert foreign.status_code == 404 and foreign.json()["code"] == "PULL" and world.pulls_read == []
