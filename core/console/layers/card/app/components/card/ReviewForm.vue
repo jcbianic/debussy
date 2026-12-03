@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The field a code review opens in line, under what it comments: what it is on in its head (`head`: « Commenter les lignes 7 à 9 »), the text
-// (BaseComposer, which arrives with `seed`), then « Annuler » and « Ajouter à la revue »: the comment joins the card's buffer (`add`), nothing is
+// (BaseComposer, which arrives with `seed`), then « Annuler » and « Ajouter à la revue » (with its shortcut, ⌘↵): the comment joins the card's buffer (`add`), nothing is
 // sent. On lines, the − and + of its foot (`span`, `canShrink`, `canGrow`, `step`) shorten or lengthen the range by one unit, the way a touch
 // screen marks several lines. With `marks`, 👍 and 👎 join the foot: 👍 adds the mark at once (with the text written), 👎 arms it (a pill, « Pourquoi ? »):
 // `armed` opens the field with it already armed. Échap then keeps the mark alone, adding sends the reason with it; with none armed Échap cancels. Presenter.
@@ -42,7 +42,7 @@ const escape = () => (armed.value ? add() : emit("cancel"));
         </span>
         <span class="card-review-form__acts">
           <UButton type="button" size="sm" color="neutral" variant="outline" :label="t('card.cancel')" data-test="review-form-cancel" @click="emit('cancel')" />
-          <UButton type="submit" size="sm" color="success" :label="t('card.review.add')" :disabled="!draft.trim() && !armed" data-test="review-form-add" />
+          <UButton type="submit" size="sm" color="success" :disabled="!draft.trim() && !armed" data-test="review-form-add">{{ t("card.review.add") }}<span class="card-review-form__keys" aria-hidden="true" data-test="review-form-keys"><UKbd v-for="(k, i) in kbds('meta+enter')" :key="i" :value="k" /></span></UButton>
         </span>
       </div>
     </div>
