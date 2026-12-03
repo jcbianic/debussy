@@ -61,7 +61,7 @@ def test_a_persona_file_changed_is_read_at_the_next_read(world):
     assert world.assignments.agent_names([id]) == {id: "Clara"}
 
 
-def test_an_agent_without_persona_is_named_by_its_title_then_its_template_then_unnamed(world):
+def test_an_agent_with_no_cast_line_is_named_by_its_title_then_its_template_then_unnamed(world):
     titled = agent(world, 'title = "Chef"\ntemplate = "hr"\n')
     templated = agent(world, 'template = "hr"\n')
     bare = agent(world, "")

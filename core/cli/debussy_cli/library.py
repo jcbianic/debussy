@@ -6,8 +6,7 @@
                                                 folder of this machine, or a source offering nothing, is refused (2)
     debussy library source list|remove|update [--source REF]    the sources, one unplugged, their copies read again
 
-`debussy skills source …` is the same commands, hidden, with a notice on stderr: an alias for one version. Adding is the Director's
-(3 from a session)."""
+Adding is the Director's (3 from a session)."""
 
 from __future__ import annotations
 

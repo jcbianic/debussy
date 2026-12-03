@@ -26,7 +26,7 @@ def test_an_assignment_names_the_agent_it_plays_and_renaming_the_persona_changes
     assert [x.role_name for x in world.assignments.list().assignments] == ["Léa"]
 
 
-def test_an_agent_without_persona_is_named_by_its_id(world):
+def test_an_agent_with_no_cast_line_is_named_by_its_id(world):
     persona(world, "lead", "")
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     assert world.assignments.get("lead-7").assignment.role_name == "lead"

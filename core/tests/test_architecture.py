@@ -2091,7 +2091,7 @@ SAYS_MASTER: dict[str, str] = {
     "core/domain/tests/test_agents.py": "a former ledger of the Session tests, whose agent is named `master`: the schema of its time",
     "core/domain/tests/test_board_model.py": "proves the former keys of a board are refused",
     "core/domain/tests/test_instance.py": "proves `[instance] master` is refused",
-    "core/cli/tests/test_board_cli.py": "`board check` of the former keys; the helps say the former word nowhere",
+    "core/cli/tests/test_board_cli.py": "the helps say the former word nowhere",
     "core/gateway/tests/test_gateway.py": "the former name `instance-master` no longer answers as an assignment: the route says nothing of it",
     "core/gateway/tests/test_board_gateway.py": "the route `/boards/{id}/master` is gone, with no alias",
     # this file: the migration's pin, and this guard
