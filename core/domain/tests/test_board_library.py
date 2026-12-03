@@ -137,6 +137,9 @@ def remote(tmp_path):
     (root / "agents" / "developer.toml").write_text(DEVELOPER)
     (root / "skills" / "manage-card").mkdir(parents=True)
     (root / "skills" / "manage-card" / "SKILL.md").write_text("---\nname: manage-card\ndescription: Tenir sa carte.\n---\n")
+    (root / "personas").mkdir()
+    (root / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/vivaldi.png"\n')
+    (root / "cast.toml").write_text('developer = "vivaldi"\n')  # the source says who plays its template
     (root / "avatars").mkdir()
     (root / "avatars" / "vivaldi.png").write_bytes(b"png")
     commit_all(root)
@@ -271,7 +274,7 @@ def test_the_library_tree_pulls_a_state_recruit(lab):
     assert developer.needed_by == ["states[0].recruits", "board.recruits"]
 
 
-def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills(lab):
+def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills_and_its_avatar(lab):
     p = lab.boards.preview("equipe", "acme/boards")
     nodes = [(n.kind, n.word, n.answer) for n in p.dependencies]
     assert nodes == [
@@ -281,6 +284,7 @@ def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills(lab):
         ("skill", "planning", "inconnu"),
         ("skill", "manage-card", "à tirer"),
         ("skill", "tdd", "inconnu"),
+        ("avatar", "vivaldi.png", "à tirer"),
     ]
     developer = next(n for n in p.dependencies if n.word == "developer")
     assert (developer.source, developer.version, developer.needed_by) == ("acme/boards", p.version, ["board.recruits"])
@@ -289,7 +293,8 @@ def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills(lab):
     assert [(c.command, c.wrong) for c in developer.grants.commands] == [("debussy card show", "")]
     card = next(n for n in p.dependencies if n.word == "manage-card")
     assert (card.source, card.version, card.needed_by) == ("acme/boards", p.version, ["agent:developer"])
-    assert not [n for n in p.dependencies if n.kind == "avatar"]  # a template carries no face: who plays an agent is `cast.toml`'s
+    face = next(n for n in p.dependencies if n.kind == "avatar")
+    assert (face.source, face.needed_by) == ("acme/boards", ["agent:developer"])
     tdd = next(n for n in p.dependencies if n.word == "tdd")
     assert tdd.problem and tdd.grants is None
     assert [(a.agent, a.answer) for a in p.posts if a.agent == "card-handler"] == [("card-handler", "générique")]
@@ -303,6 +308,18 @@ def test_the_board_and_the_agent_screen_agree_on_a_skill_that_waits_for_a_source
     assert (tdd_on_agent.state, tdd_on_agent.sources) == ("to_plug", ["c/z"])
     (tdd,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "tdd"]
     assert tdd.answer == "inconnu" and "c/z" in tdd.problem
+
+
+def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, remote):
+    [face] = lab.assignments.answers(["developer"]).faces
+    assert (face.name, face.state, face.source) == ("vivaldi.png", "to_pull", "acme/boards")
+    lab.assignments.avatars.pull(["vivaldi.png"], DIRECTOR)
+    assert [f.state for f in lab.assignments.answers(["developer"]).faces] == ["here"]
+    (remote / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/ghost.png"\n')
+    commit_all(remote)
+    lab.lib.refresh("acme/boards", DIRECTOR)
+    [face] = lab.assignments.answers(["developer"]).faces
+    assert (face.name, face.state, face.source) == ("ghost.png", "unknown", "")
 
 
 def test_an_agent_the_instance_has_is_not_developed(lab):
@@ -361,7 +378,7 @@ def recorded(lab, monkeypatch) -> list[str]:
 
         return called
 
-    for name, owner in (("skills", lab.assignments.skills), ("agent", lab.assignments.templates)):
+    for name, owner in (("skills", lab.assignments.skills), ("avatars", lab.assignments.avatars), ("agent", lab.assignments.templates)):
         monkeypatch.setattr(owner, "pull", spy(name, owner.pull))
     monkeypatch.setattr(BoardFiles, "write", spy("board", BoardFiles.write))
     return calls
@@ -371,10 +388,11 @@ def test_a_pull_writes_the_tree_from_the_bottom_up_through_the_verbs_of_agent(la
     shown = lab.boards.preview("equipe", "acme/boards")
     calls = recorded(lab, monkeypatch)
     made = lab.boards.pull("equipe", DIRECTOR, "acme/boards", shown.version, versions(shown))
-    assert calls == ["skills", "agent", "board"]
+    assert calls == ["skills", "avatars", "agent", "board"]
     root = lab.folder.parent
     lines = tomllib.loads((root / "library.toml").read_text())
     assert [s["name"] for s in lines["skill"]] == ["manage-card"]  # tdd: unknown, reported, not pulled
+    assert (root / "avatars" / "vivaldi.png").read_bytes() == b"png"
     (agent,) = lines["agent"]
     assert (agent["source"], agent["path"]) == ("acme/boards", "agents/developer.toml")
     assert (root / "agents" / f"{agent['name']}.toml").read_text() == DEVELOPER
@@ -450,7 +468,7 @@ def test_a_pull_broken_at_the_board_writes_only_the_board_the_second_time(lab, m
         with pytest.raises(OSError, match="disque plein"):
             lab.boards.pull("equipe", DIRECTOR, "acme/boards")
     after = written(lab)
-    assert any(p.startswith("agents/") and p != "agents/ravel.toml" for p in after)
+    assert {"avatars/vivaldi.png"} <= set(after) and any(p.startswith("agents/") and p != "agents/ravel.toml" for p in after)
     calls = recorded(lab, monkeypatch)
     made = lab.boards.pull("equipe", DIRECTOR, "acme/boards")
     assert calls == ["board"]

@@ -114,6 +114,9 @@ def remote(world, tmp_path):
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "ravel.toml").write_text(RAVEL)
+    (root / "personas").mkdir()
+    (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
+    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"png")
     (root / "skills" / "tdd").mkdir(parents=True)
@@ -136,8 +139,9 @@ def remote(world, tmp_path):
 def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_yes(world, monkeypatch, remote):
     r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
     assert r.exit_code == 2 and "--yes" in r.output  # no terminal to ask: the screen is shown, nothing is written
-    for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "tu es ravel"):
+    for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "avatars/ravel.png", "tu es ravel"):
         assert shown in r.output.lower()
+    assert "instance avatars pull --avatar ravel.png" in r.output
     assert "skills: tdd (to pin @" in r.output  # the skill a plugged source offers: its state and the version a pull pins
     assert not list((world.folder.parent / "agents").glob("*.toml"))
     done = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")

@@ -480,6 +480,9 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "ravel.toml").write_text(text)
     (root / "agents" / "bad.toml").write_text(text.replace("agent show", "agent shw"))
+    (root / "personas").mkdir()
+    (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
+    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"\x89PNG\r\n\x1a\nravel")
     (root / "skills" / "tdd").mkdir(parents=True)
@@ -503,7 +506,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     offered = [t for t in client.get("/templates").json() if t["source"]]
     assert [(t["id"], t["state"], t["update"]) for t in offered] == [("bad", "to_pull", ""), ("ravel", "to_pull", "")]
     shown = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
-    assert shown["text"] == text and shown["model"] == "opus" and shown["commands"][0]["wrong"] == ""
+    assert shown["text"] == text and shown["model"] == "opus" and shown["face_offer"] == "ravel.png" and shown["commands"][0]["wrong"] == ""
     assert client.get("/templates/nope/preview", params={"source": "acme/templates"}).status_code == 404
     assert client.get("/templates/ravel/preview", params={"source": "acme/none"}).status_code == 404
     assert not list(agents.glob("*.toml"))  # a preview writes nothing
