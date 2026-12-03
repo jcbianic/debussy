@@ -114,3 +114,21 @@ test("a region that goes away says there is no draft any more, so the owner's ta
   unmount();
   assert.deepEqual(emitted.draft?.at(-1), [false]);
 });
+
+test("the owner's footer is drawn above the field, in the thread and while nothing is read", async () => {
+  serve();
+  const footer = () => h("p", { "data-test": "owner-footer" }, "à propos de");
+  const thread = await region({ session: "s1" }, { footer });
+  assert.ok(thread.find("[data-test=owner-footer]"));
+  const start = await region({ session: "" }, { footer });
+  assert.ok(start.find("[data-test=talk-start] [data-test=owner-footer]"));
+});
+
+test("the composer's prefill starts an empty draft and never replaces what is written", async () => {
+  serve();
+  const { find, set } = await region({ session: "s1", composer: { ...COMPOSER, prefill: "Ajoute une garde." } });
+  assert.equal(field(find).value, "Ajoute une garde.");
+  await write(find, "mon propre mot");
+  await set({ composer: { ...COMPOSER, prefill: "Autre départ." } });
+  assert.equal(field(find).value, "mon propre mot");
+});

@@ -4,19 +4,20 @@
 // written and reads the session again, and renames it. What varies is `send(text, files)`, the route of the owner (whoever the conversation is with); without it, the
 // message goes to the session's own. The owner keeps the choice of the thread (take one, begin one, close it) and draws its head in the slot `head` (who is spoken to,
 // the session read, `retitle`, `busy`, `failure`); `retitled` tells it to read its own list again, `draft` whether a message is being written. The default slot is what the owner puts above the thread (its bar, its
-// context); `empty` is what is drawn while nothing is read (`reading`: a session is, but its read has not answered). `composer` is the field's words: its `surface`, its
-// `dataTest` (the start has `<dataTest>-start`), its `label` and `placeholder`, whether it offers files. Attributes fall on the body, below the head.
+// context); `footer` is what it puts above the field (a note about what is written), in the thread and while nothing is read; `empty` is what is drawn while nothing is read (`reading`: a session is, but its read has not answered). `composer` is the field's words: its `surface`, its
+// `dataTest` (the start has `<dataTest>-start`), its `label` and `placeholder`, whether it offers files, and `prefill`, the text an empty draft starts with (never over what is written). Attributes fall on the body, below the head.
 import type { ComposerSurface } from "~/utils/reword";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   session: string;
   send?: (text: string, files: File[]) => Promise<unknown>;
-  composer: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean };
+  composer: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean; prefill?: string };
 }>();
 const emit = defineEmits<{ retitled: []; draft: [writing: boolean] }>();
 const now = useNow();
 const { data, chat, persona, text, files, sending, annotating, submit, retitle } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !!props.composer.files, retitled: () => emit("retitled") });
+watch(() => props.composer.prefill, (v) => { if (v && !text.value) text.value = v; }, { immediate: true });
 watch(text, (v) => emit("draft", !!v.trim()), { immediate: true });
 onBeforeUnmount(() => emit("draft", false));   // the owner's tab says « message en cours » while one is written
 const who = computed(() => chat.value?.persona ?? persona.value);
@@ -29,11 +30,13 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
     <slot />
     <SessionChat v-if="session && chat" :chat="chat" :session="session" :now="now">
       <template #footer>
+        <slot name="footer" />
         <BaseComposer v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
       </template>
     </SessionChat>
     <div v-else class="conversation__start" :data-test="`${composer.dataTest}-start`">
       <slot name="empty" :reading="!!session" />
+      <slot name="footer" />
       <BaseComposer v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
     </div>
   </div>
