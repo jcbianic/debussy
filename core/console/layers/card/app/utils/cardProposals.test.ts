@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardProposalsStanding, cardProposalsTally } from "./cardProposals.ts";
+import { cardLineMarks, cardProposalsStanding, cardProposalsTally } from "./cardProposals.ts";
 
 const P = [
   { id: "P1", line: 3, text: "une seule liste", mark: null, version: 0, was: null, note: "" },
@@ -47,4 +47,26 @@ test("a reworded proposal is to be judged again: it counts as open, and a mark w
 test("a proposal that keeps its mark from an earlier version is settled and says which", () => {
   const [kept] = cardProposalsStanding([{ id: "P1", line: 3, text: "un", mark: "conform", version: 1, was: null, note: "" }], [], 7);
   assert.deepEqual([kept!.rejudge, kept!.settled, kept!.version], [false, true, 1]);
+});
+
+const sentOn = (line: number, mark: "conform" | "adjust" | null, anchor = "x") => ({ line, mark, anchor });
+
+test("329:C1 cardLineMarks gives, by line, the last mark sent and the last one waiting, bare or not", () => {
+  const marks = cardLineMarks(
+    [sentOn(2, "conform"), sentOn(2, "adjust"), sentOn(3, null), sentOn(4, "conform")],
+    [wait(0, 2, "conform"), wait(1, 2, "adjust"), wait(2, 4, "conform"), wait(3, 4), wait(4, 6, "conform", 8)],
+    7,
+  );
+  assert.deepEqual(marks.get(2), { mark: "adjust", pending: "adjust", queued: 1, bare: true });
+  assert.deepEqual(marks.get(4), { mark: "conform", pending: "conform", queued: 2, bare: true });
+  assert.equal(marks.get(3), undefined, "a comment with no mark stands for nothing");
+  assert.equal(marks.get(6), undefined, "another artifact's mark does not count");
+});
+
+test("329:C1 a waiting mark with words or a file is not bare, so a second ✓ leaves it alone", () => {
+  const talk = { index: 0, artifact: 7, line: 2, text: "Pourquoi ?", mark: "conform" as const };
+  const photo = { index: 1, artifact: 7, line: 3, text: "", mark: "conform" as const, files: [new File(["x"], "a.png")] };
+  const marks = cardLineMarks([], [talk, photo], 7);
+  assert.equal(marks.get(2)!.bare, false);
+  assert.equal(marks.get(3)!.bare, false);
 });
