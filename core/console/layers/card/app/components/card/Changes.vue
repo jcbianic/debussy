@@ -45,7 +45,7 @@ const lacking = computed(() => contents.value.sections.some((x) => x.source.miss
         <div class="card-summary__list" :data-shut="shut || undefined">
           <p v-if="nothing" class="card-summary__none" data-test="card-summary-none">{{ t("card.changes.filterNone") }} <button type="button" class="card-repo__reread" data-test="card-summary-clear" @click="emit('act', { filter: '' })">{{ t("card.changes.filterClear") }}</button></p>
           <template v-for="x in contents.sections" :key="x.source.repository">
-            <CardChangeRepo :source="x.source" :now="now" @reread="emit('reread')" />
+            <CardChangeRepo :source="x.source" :now="now" :busy="busy" @reread="emit('reread')" />
             <CardChangeFiles v-if="x.groups.length" :groups="x.groups" :by="by" :selected="open" @select="(k) => emit('select', k)" @act="(a) => emit('act', a)" />
           </template>
         </div>
