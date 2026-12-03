@@ -2821,6 +2821,38 @@ test("a card's Échange loaded by its address draws the handler's thread, and sa
   assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "no hydration mismatch on the Échange");
 });
 
+test("the conversation of a board's steward, of an agent and a session page open with no hydration mismatch, and a draft survives its panel (card 312)", EACH, async () => {
+  const before = errors.length;
+  const hydra = agentNamed("Hydra");
+  const board = await boardNamed("Veille", () => `[board]\nname = "Veille"\nsteward = "${hydra}"\n`);
+  // The steward's panel, from its pill: a draft written in it is still there when the panel opens again.
+  await page.goto(`${BASE}/boards/${board}`);
+  await hydrated();
+  const pill = page.locator(".page-head [data-test=board-steward-pill]");
+  await pill.click();
+  const field = page.locator("[data-test=board-talk]");
+  await field.fill("un début de message");
+  await page.keyboard.press("Escape");
+  await field.waitFor({ state: "detached" });
+  await pill.click();
+  assert.equal(await page.locator("[data-test=board-talk]").inputValue(), "un début de message", "the steward's draft outlives its panel");
+  await page.keyboard.press("Escape");
+  // An agent's discussion, opened from its page, and the session it began, read on its own page.
+  const told = await gateway(`/agents/${hydra}/discuss`, { method: "POST", headers: json, body: JSON.stringify({ text: "Que fais-tu ?" }) });
+  assert.equal(told.status, 201);
+  await page.goto(`${BASE}/agents/${hydra}`);
+  await hydrated();
+  await page.locator("[data-test=agent-discussions] [data-test=discussion-open]").first().click();
+  await page.locator("[role=dialog] [data-test=chat]").waitFor();
+  await page.keyboard.press("Escape");
+  const sessions = (await (await gateway("/sessions?size=100")).json()).sessions ?? [];
+  assert.ok(sessions.length > 0, "a session exists");
+  await page.goto(`${BASE}/observability/sessions/${sessions[0].id}`);
+  await hydrated();
+  await page.locator("[data-test=message]").waitFor();
+  assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "no hydration mismatch on the steward's, the agent's and the session's conversation");
+});
+
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", EACH, async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
