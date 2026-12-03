@@ -454,7 +454,9 @@ def test_the_view_counts_what_the_measure_verified(framed, tmp_path):  # 311:C12
 
 
 def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_row(framed, tmp_path):  # 311:C12
-    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→board"])))], HANDLER)
+    framed.cards.deposit(
+        "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→board"])))], HANDLER
+    )
     measured(framed, WORDS)
     view = framed.cards.get("1").contract
     cell = next(c for c in view.rows[0].cells if c.proof == "structure")  # C1 promised `test` only
@@ -463,7 +465,12 @@ def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_r
 
 
 def test_a_brick_named_by_a_ticket_without_structure_is_not_left_unjudged(framed, tmp_path):  # 311:C12
-    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1"], bricks=["schema"]), ticket("T2", ["C2"], bricks=["card"])))], HANDLER)
+    framed.cards.deposit(
+        "1",
+        "build-plan",
+        [planned(tmp_path, plan(ticket("T1", ["C1"], bricks=["schema"]), ticket("T2", ["C2"], bricks=["card"])))],
+        HANDLER,
+    )
     measured(framed, WORDS)
     row = framed.cards.get("1").contract.rows[0]
     assert [c.proof for c in row.cells] == ["test", "structure"]
@@ -509,7 +516,9 @@ def test_a_promise_written_in_the_measure_s_words_is_kept(framed, tmp_path):  # 
     assert structure_cell(framed).state == "verified"
 
 
-def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(tmp_path):  # 311:C13 (the reading only: that `schema.lock` stays untouched is the diff's, not this test's)
+def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(
+    tmp_path,
+):  # 311:C13 (the reading only: that `schema.lock` stays untouched is the diff's, not this test's)
     from conftest import World  # the same migrations, a new process
 
     folder, at = tmp_path / "boards", tmp_path / "runtime" / "debussy.sqlite"

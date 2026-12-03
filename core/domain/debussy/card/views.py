@@ -904,7 +904,9 @@ class ContractView(View):
     tickets: int = 0  # the tickets of the plan deposited; 0 before it
     promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
     outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
-    structure: dict[str, int] = {}  # the structure cells by state (`verified`, `promised`, `unproven`, `unmeasured`); empty while all are `promised` and none was judged
+    structure: dict[
+        str, int
+    ] = {}  # the structure cells by state (`verified`, `promised`, `unproven`, `unmeasured`); empty while all are `promised` and none was judged
 
 
 class CardMeasure(View):

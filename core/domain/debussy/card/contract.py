@@ -148,9 +148,7 @@ def grid(
                 id=c.id,
                 text=c.text,
                 cells=[
-                    _structure_cell(elements, measure, validating)
-                    if p == "structure"
-                    else ContractCell.model_validate({"proof": p})
+                    _structure_cell(elements, measure, validating) if p == "structure" else ContractCell.model_validate({"proof": p})
                     for p in proofs
                 ],
                 tickets=[t.id for t in carrying],
