@@ -114,7 +114,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <AgentConnectorsRegion :agent="id" :now="now" />
     </template>
     <template v-else-if="tab === 'documents'">
-      <AgentDocuments v-if="documents.list.value" v-model:draft="documents.draft.value" :list="documents.list.value" :doc="documents.doc.value" :editing="documents.editing.value" :busy="documents.busy.value || talk.telling.busy.value"
+      <AgentDocuments v-if="documents.list.value" v-model:draft="documents.draft.value" :list="documents.list.value" :doc="documents.doc.value" :editing="documents.editing.value" :busy="documents.busy.value || asking.busy.value"
                       :error="documents.failure.value || asking.failure.value" :can-ask="true" @open="documents.open" @edit="documents.edit" @save="documents.save" @ask="ask" />
     </template>
     <template v-else-if="tab === 'costs'">
