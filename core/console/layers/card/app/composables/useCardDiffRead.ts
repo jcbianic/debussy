@@ -6,10 +6,10 @@ import type { CardDiff } from "../utils/cards";
 
 export function useCardDiffRead(card: () => string) {
   const api = useCardsApi();
-  const { data: detail } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
+  const { data: detail, ready } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
   /** What the card is now, as far as the Diff is concerned: a run that ended, a cost that came in, a journal that grew move it. Empty until the card is read. */
   const moved = computed(() => (detail.value ? JSON.stringify([detail.value.activity.word, detail.value.activity.active, detail.value.activity.cost_usd, detail.value.journal.length]) : ""));
-  const { data, error, status, refresh } = useRead(() => `card-diff-${card()}`, async () => ({ diff: await api.diff(card()), at: moved.value }), { server: false, watch: [] });
+  const { data, error, status, refresh } = useRead(() => `card-diff-${card()}`, async () => { await ready; const at = moved.value; return { diff: await api.diff(card()), at }; }, { server: false });
   const diff = computed<CardDiff | null>(() => data.value?.diff ?? null);
   /** The card moved since the diff was read: both are known, and they differ. */
   const stale = computed(() => !!data.value?.at && !!moved.value && data.value.at !== moved.value);
