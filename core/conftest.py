@@ -985,3 +985,18 @@ def file_world(tmp_path):
     w = World(folder=tmp_path / "boards", ledger_at=tmp_path / "runtime" / "debussy.sqlite")
     yield w
     w.close()
+
+
+def write_agent(folder: Path, id: str, text: str = "", persona: str | None = None) -> None:
+    """The agent's file `folder/<id>.toml`; with `persona` (the lines of its file), `personas/<id>.toml` beside `folder`, and the agent's
+    line of `cast.toml` that says the persona plays it (ADR 0096). Without `persona`, who plays it is left as it was."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{id}.toml").write_text(text)
+    if persona is None:
+        return
+    root = folder.parent
+    (root / "personas").mkdir(exist_ok=True)
+    (root / "personas" / f"{id}.toml").write_text(persona)
+    cast = root / "cast.toml"
+    lines = [x for x in (cast.read_text().splitlines(True) if cast.exists() else []) if not x.startswith(f'{id} = "')]
+    cast.write_text("".join(lines) + f'{id} = "{id}"\n')

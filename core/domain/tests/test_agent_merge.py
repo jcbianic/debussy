@@ -3,6 +3,7 @@ transaction, and the source's file goes. Through `Assignments`, on the world's l
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -14,7 +15,7 @@ def files(world, *ids):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     for id in ids:
-        (folder / f"{id}.toml").write_text(f'allowed_tools = ["Read"]\n[persona]\nname = "Agent {id}"\n')
+        write_agent(folder, id, f'allowed_tools = ["Read"]\n', persona=f'name = "Agent {id}"\n')
     world.registry.adopt(list(ids), "agent")
     return folder
 
@@ -267,14 +268,14 @@ def test_a_post_src_holds_is_refused_and_listed(world):
 
 def test_documents_src_keeps_are_refused_and_listed(world):
     folder = files(world, SRC, DST)
-    (folder / f"{SRC}.toml").write_text('owns = ["repo:docs/architecture/"]\n[persona]\nname = "A"\n')
+    write_agent(folder, SRC, 'owns = ["repo:docs/architecture/"]\n', persona='name = "A"\n')
     kind, code, why = refused(world)
     assert (kind, code) == (Kind.REFUSED, "OWNS") and "repo:docs/architecture" in why
 
 
 def test_several_obstacles_give_one_refusal_with_the_code_of_the_first(world):
     folder = files(world, SRC, DST)
-    (folder / f"{SRC}.toml").write_text('owns = ["repo:docs/architecture/"]\n[persona]\nname = "A"\n')
+    write_agent(folder, SRC, 'owns = ["repo:docs/architecture/"]\n', persona='name = "A"\n')
     born(world, "w-1")
     kind, code, why = refused(world)
     assert (kind, code) == (Kind.REFUSED, "BUSY") and "repo:docs/architecture" in why and "run" in why

@@ -3,6 +3,7 @@ with it, the agent goes under the other; the Director's alone."""
 
 import json
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.session import Start, Tell
 
@@ -13,7 +14,7 @@ def files(world, *ids):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     for id in ids:
-        (folder / f"{id}.toml").write_text(f'allowed_tools = ["Read"]\n[persona]\nname = "Agent {id}"\n')
+        write_agent(folder, id, f'allowed_tools = ["Read"]\n', persona=f'name = "Agent {id}"\n')
     world.registry.adopt(list(ids), "agent")
     return folder
 

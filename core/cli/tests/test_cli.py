@@ -6,6 +6,7 @@ import sys
 import pytest
 import typer
 
+from conftest import write_agent
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Directors
@@ -323,7 +324,7 @@ def test_start_refuses_a_ledger_whose_files_never_got_their_ids_and_says_the_way
     ledger.db.execute("INSERT INTO ids (id, kind, at) VALUES ('k7m2qx', 'agent', '2026-11-01T00:00:00Z')")
     ledger.db.execute("INSERT INTO id_rekey (kind, old, new) VALUES ('agent', 'ravel', 'k7m2qx')")
     (tmp_path / "demo" / "agents").mkdir(parents=True)
-    (tmp_path / "demo" / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
+    write_agent(tmp_path / "demo" / "agents", "ravel", persona='name = "Ravel"\n')
     ledger.db.close()
     before = hashlib.sha256(path.read_bytes()).hexdigest()
     fake = FakeStack()

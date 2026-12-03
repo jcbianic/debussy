@@ -3,7 +3,7 @@ through a file of its state that `debussy start` watches."""
 
 import pytest
 
-from conftest import statted
+from conftest import statted, write_agent
 from debussy import instance
 from debussy.agent import AssignmentTell, Birth, NewAgent
 from debussy.instance.upkeep import STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
@@ -425,7 +425,7 @@ def lead(world, kept, tmp_path):
     """`kept`, an agent `lead` declared in the instance's `agents/`, played once."""
     for folder in (tmp_path / "demo" / "agents", world.folder.parent / "agents"):  # the same folder in a real instance
         folder.mkdir(exist_ok=True)
-        (folder / "lead.toml").write_text('instructions = "Tu mènes."\n[persona]\nname = "Léa"\n')
+        write_agent(folder, "lead", 'instructions = "Tu mènes."\n', persona='name = "Léa"\n')
     world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
     return kept
 

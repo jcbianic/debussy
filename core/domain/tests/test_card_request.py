@@ -4,6 +4,7 @@ the world's ledger (a FakeAgent runs nothing)."""
 
 import pytest
 
+from conftest import write_agent
 from debussy.board import HANDLER_ROLE, SetCapacity
 from debussy.card import Change, NewCard, NewRequest
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -167,7 +168,7 @@ def test_a_request_is_shown_where_it_was_asked_from_by_name(instance):
     w = instance
     mine = w.cards.create(NewCard(title="Un travail", board="other"))
     (w.folder.parent / "agents").mkdir(exist_ok=True)
-    (w.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
+    write_agent(w.folder.parent / "agents", "lead", 'instructions = "Tu mènes."\n', persona='name = "Ravel"\n')
     w.registry.adopt(["lead"], "agent")
     names = {}
     for origin in ("instance", "board:other", f"card:{mine.id}", "agent:lead"):

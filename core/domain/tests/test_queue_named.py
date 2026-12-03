@@ -3,6 +3,7 @@ read once when the job is deposited and kept on it. The queue names no brick: `n
 
 import json
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.build import queue_named
 from debussy.kernel.caller import DIRECTOR, Caller, director, key
@@ -70,7 +71,7 @@ def test_a_session_of_no_board_shows_its_name_alone(world):
 def test_a_session_played_by_an_agent_is_named_by_the_agent_first(world):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
+    write_agent(folder, "lead", persona='name = "Ravel"\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7")), DIRECTOR)
     session = world.sessions.get("lead-7").session
     named = queue_named(world.sessions, world.assignments, world.cards)(session.id)

@@ -8,7 +8,7 @@ import threading
 import pytest
 from pydantic import ValidationError
 
-from conftest import statted
+from conftest import statted, write_agent
 from debussy import board as board_brick
 from debussy import ids
 from debussy.board import (
@@ -457,7 +457,7 @@ def test_a_steward_no_file_names_is_the_agent_that_comes_from_the_board_steward_
 def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_and_its_post_brief_is_told_first(world):
     roles = world.folder.parent / "agents"
     roles.mkdir()
-    (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
+    write_agent(roles, "chef", 'model = "haiku"\ninstructions = "Tu diriges."\n', persona='name = "Ravel"\n')
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "chef", brief = "Regarde les cartes." }\n'))
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("steward-b")

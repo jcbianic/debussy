@@ -3,6 +3,7 @@ recruit of the team (ADR 0079), none and `recruit` set. The posts stay what they
 
 import pytest
 
+from conftest import write_agent
 from debussy import agent as agent_brick
 from debussy.agent import AgentPost, AgentRecruit
 
@@ -53,7 +54,7 @@ def test_a_post_in_a_place_says_its_function_by_its_name_and_where_its_requests_
 
 def test_a_recruit_is_no_post_the_posts_stay_as_they_were_and_the_page_of_an_agent_holds_none_for_it(world):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "cage.toml").write_text('[persona]\nname = "Cage"\n')
+    write_agent(world.folder.parent / "agents", "cage", persona='name = "Cage"\n')
     a = brick(world, [post("ravel", "Poste B", "b:1", "Un")], [recruit("cage", "b:2", "Deux")])
     assert "posts" not in a.agents().model_dump()  # no box of posts: the places say it
     assert a.agent("cage").posts == []

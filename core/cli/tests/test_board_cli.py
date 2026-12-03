@@ -3,6 +3,7 @@
 import json
 import re
 
+from conftest import write_agent
 from debussy.board import CloneView
 from debussy.card import NewCard
 from debussy.ids import is_issued
@@ -108,7 +109,7 @@ def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(wor
     agents = world.folder.parent / "agents"
     agents.mkdir()
     for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
-        (agents / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+        write_agent(agents, id, persona=f'name = "{name}"\n')
     world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "ravel"\nrecruits = ["farrenc", "chopin"]'))
     world.served = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
     shown = cli("board", "show", "--id", "livraison").output

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import write_agent
 from debussy import git
 from debussy.agent import Avatars, Library
 from debussy.agent.templates import Templates
@@ -151,7 +152,7 @@ def lab(world, tmp_path, remote):
     """The world's boards over an upstream that plays `acme/boards` with the local repository; `ravel` is an agent of the instance."""
     instance = world.folder.parent
     (instance / "agents").mkdir(exist_ok=True)
-    (instance / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
+    write_agent(instance / "agents", "ravel", persona='name = "Ravel"\n')
     world.remotes = {}  # another source than `acme/boards`, by its address: a repository of its own
     up = Upstream(
         instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{world.remotes.get(url, remote)}", here)
@@ -340,7 +341,7 @@ def test_the_skill_of_an_artifact_is_a_skill_node_needed_by_that_artifact(lab):
 def test_a_word_two_agents_of_the_instance_come_from_is_unknown_and_says_both(lab):
     agents = lab.folder.parent / "agents"
     for id in ("k7m2qx", "p3n8wd"):
-        (agents / f"{id}.toml").write_text('template = "card-handler"\n[persona]\nname = "Main"\n')
+        write_agent(agents, id, 'template = "card-handler"\n', persona='name = "Main"\n')
     lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
     (node,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "card-handler"]
     assert node.answer == "inconnu" and "k7m2qx" in node.problem and "p3n8wd" in node.problem
@@ -419,7 +420,7 @@ def test_an_unknown_agent_is_refused_by_its_word_and_nothing_is_written(lab):
 def test_a_word_two_agents_come_from_is_refused_and_nothing_is_written(lab):
     agents = lab.folder.parent / "agents"
     for id in ("k7m2qx", "p3n8wd"):
-        (agents / f"{id}.toml").write_text('template = "card-handler"\n[persona]\nname = "Main"\n')
+        write_agent(agents, id, 'template = "card-handler"\n', persona='name = "Main"\n')
     lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
     before = written(lab)
     assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_AGENT")

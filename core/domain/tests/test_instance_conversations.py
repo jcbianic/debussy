@@ -4,6 +4,7 @@ those closed for less than 7 days."""
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.instance import FILE, read
@@ -22,7 +23,7 @@ NOW = "2026-11-27T12:00:00Z"
 def keeper(world, tmp_path):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "lead.toml").write_text('instructions = "Tu mènes."\n[persona]\nname = "Léa"\n')
+    write_agent(agents, "lead", 'instructions = "Tu mènes."\n', persona='name = "Léa"\n')
     (agents / "dev.toml").write_text('instructions = "Tu codes."\n')
     folder = tmp_path / "demo"
     folder.mkdir()
