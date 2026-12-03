@@ -15,7 +15,7 @@
 // head (`useReading`, no listener on `window`), lit in the margin and told to the reading (`act`, `{ here }`), which `J` and `K` start from; `focus` is what
 // they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes; its `flash`, the lines of a comment reached, are lit with the notes on them (`data-flash`, an animation that plays once, played again at each `seq`).
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
-import type { CardChange, CardReviewComment } from "../../utils/cards";
+import { cardSamePull, type CardChange, type CardReviewComment } from "../../utils/cards";
 const { t } = useI18n();
 
 const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button
@@ -35,7 +35,7 @@ const covers = (c: { line: number; end_line?: number | null; side: string }) => 
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
-const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path === props.file.path && (c.pull ?? 0) === (props.file.pull ?? 0) ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue, which `amend` and `discard` name
+const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path === props.file.path && cardSamePull(c, props.file) ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue, which `amend` and `discard` name
 const onFile = computed(() => props.file.comments.filter(cardReviewOnFile));   // sent on the whole file: they never go with the lines, nor into the old ones
 const queuedOnFile = computed(() => mine.value.filter(cardReviewOnFile));
 const director = directorVoice(null);

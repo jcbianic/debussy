@@ -2,14 +2,14 @@
 // The head of one repository's diff: where it was read from (the source's icon), `base ← head` as compared, and its counts. What stops the diff
 // is said under it: a missing base or clone as a warning, a missing head (a card with no branch yet) as a plain notice, each with where it was
 // looked for and what to fix; and « Relire », which only asks the page to read the diff again. Nothing is deduced here: the brick says it all.
-import type { CardDiffSource } from "../../utils/cards";
+import { cardPullWord, type CardDiffSource } from "../../utils/cards";
 
 const { t } = useI18n();
 const { ago } = useFormat();
 const MENU_FROM = 4;
 const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean }>();
 const route = useRoute();
-const stateWord = (state: string) => (state === "open" ? t("card.changes.pullState.open") : state === "merged" ? t("card.changes.pullState.merged") : state === "closed" ? t("card.changes.pullState.closed") : "");
+const stateWord = (state: string) => cardPullWord(state, t);
 /** An option's tooltip: its number, its title and its state in words. */
 const tip = (p: CardDiffSource["pulls"][number]) => [`#${p.number}`, p.title, stateWord(p.state)].filter(Boolean).join(" · ");
 const read = computed(() => props.source.pulls.find((p) => p.read));

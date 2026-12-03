@@ -738,17 +738,17 @@ def anchor(texts: Iterable[str]) -> str:
 
 
 def reviews(
-    lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str], on: Mapping[str, int] = {}
+    lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str], on: Mapping[str, int] = {}, named: Callable[[int], int] = int
 ) -> dict[str, list[DiffComment]]:
     """The comments made on lines of the diff, by file, in the journal's order. One whose line is no longer in the diff (the branch
     moved) is `outdated`; one whose file is no longer in it is not shown here (it stays in the journal). One that says the pull request
-    it was written on (`on_pull`) is shown only when `on` says that file was read on it; one that says none (written before card 319) is shown as it was."""
+    it was written on (`on_pull`, an artifact, named through `named` to the last deposit of its address: a pull request deposited again is the same one) is shown only when `on` says that file was read on it; one that says none (written before card 319) is shown as it was."""
     found: dict[str, list[DiffComment]] = {f.path: [] for f in files}
     for e in lines:
         if e.kind != "comment" or "path" not in e.data or e.data["path"] not in found:
             continue
         x = e.data
-        if "on_pull" in x and on.get(x["path"], 0) != int(x["on_pull"]):
+        if "on_pull" in x and on.get(x["path"], 0) != named(int(x["on_pull"])):
             continue
         if "line" not in x:  # a comment on the file: whole while the file is in the diff
             found[x["path"]].append(

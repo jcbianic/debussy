@@ -83,8 +83,10 @@ def wanted(
     for repo, default, path, name in clones:
         head, base = (declared or {}).get(repo, ("", ""))
         every = list((pulls or {}).get(repo, ()))
-        art, url, p = next((x for x in every if x[0] == chosen), every[-1]) if every else (0, "", None)
-        picked = bool(every) and art == chosen and art != every[-1][0]
+        found = next((x for x in every if chosen and x[0] == chosen), None)
+        # a pull request GitHub could not read is not read: the default read stands; the last one is chosen only against a declaration (else it is the default)
+        picked = bool(found and found[2] and found[2].head and (found is not every[-1] or head or base))
+        art, url, p = found if picked and found else every[-1] if every else (0, "", None)
         if picked:
             head, base = "", ""
         lent = (parent or {}).get(repo, ("", ""))[0]
