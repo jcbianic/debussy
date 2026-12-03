@@ -135,7 +135,8 @@ test("stop kills the run at the runner", EACH, async () => {
   assert.equal(stopped.status, 0, stopped.stderr + stopped.stdout);
   await until("the run's death", () => { try { process.kill(pid, 0); return false; } catch { return true; } }, { tries: 100 });
   const shown = JSON.parse(hub("session", "show", "--name", "aleph", "--json").stdout);
-  assert.equal(shown.session.status, "stopped");
+  // the run's own status, not the session's: the sub-session of the test above reports to `aleph` when it ends, which may wake it with a run of its own
+  assert.equal(shown.runs.find((r) => r.stop_reason === "e2e")?.status, "stopped");
 });
 
 test("Observabilité draws the runner's line, the same as `debussy runner list`", EACH, async () => {
