@@ -156,3 +156,17 @@ n'aurait pas de rangée n'est pas un cas prévu : le test de la migration le tie
   la stocker demanderait à la carte de dire, à chaque dépôt, si la dernière version est close.
 - **Lire les anciens dépôts dans le journal, à côté de la table** : un second chemin de lecture pour toujours ; la reprise (D9) coûte une
   migration.
+
+## Amendement (carte 333) : le sens de la colonne `file`
+
+`file` ne dit plus « son nom dans les médias » mais **le chemin du fichier dans le dossier du propriétaire** (`<média>/<ref>/`) : un nom, ou un
+dossier d'un niveau puis un nom.
+
+- **Avant la carte 333** : `<uid>-<nom>`, à plat dans le dossier du propriétaire. **Après** : `<type>/<uid>-<nom>`, `<type>` étant le `type.id`
+  assaini comme un nom de fichier. Artefact passe seulement le type à `Media` (`keep(…, under=type.id)`) ; il stocke ce que `Media` rend,
+  sans le lire, et `file` reste opaque pour lui comme pour ses lecteurs.
+- **Aucune migration.** Les deux formes se lisent par le même `path`, et `prune` puis `drop` retirent l'une comme l'autre. Les anciens
+  dépôts restent à plat ; le schéma SQL ne change pas (`schema.lock` intact).
+- **La garde de `drop`** (la seule voie qui supprime) passe d'« un nom, jamais un chemin » à « un ou deux segments » : elle refuse un
+  segment vide, `.` ou `..`, un `\`, un chemin absolu et trois segments ou plus.
+- **Inchangés** : le récap et les pièces jointes du propriétaire, qui restent à plat dans son dossier ; ils ne passent pas par `file`.

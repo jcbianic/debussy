@@ -105,7 +105,7 @@ class Artifacts:
         kept: list[str] = []
         try:
             for r in found:
-                kept.append(self._media.keep(ref, r.file))
+                kept.append(self._media.keep(ref, r.file, under=type.id))
             yield [
                 (
                     r.file.name,
