@@ -125,3 +125,18 @@ def test_a_draft_that_conflicts_with_main_is_refused_and_stays_and_a_second_publ
         assert e.value.code == "CONFLICT" and "git" not in e.value.why.lower()
     assert r.drafted() == ["board edit x"] and r.head() == head and git(r.root, "status", "--porcelain") == ""
     assert len(json.loads((r.remote.parent / "gh-state" / "prs.json").read_text())) == 1  # the second publish took the open pull request up
+
+
+def test_a_post_board_the_pass_writes_waits_in_the_draft_and_is_not_written_again_at_each_pass(drafted_repo, monkeypatch):
+    from debussy.board import poste
+
+    r = drafted_repo
+    [stub] = [p for p in (r.root / "boards").glob("*.toml") if poste.addressee_of(p.read_text()) == ("instance", "")]
+    git(r.root, "rm", "-q", f"boards/{stub.name}")
+    git(r.root, "commit", "-qm", "the post's board goes")
+    monkeypatch.setenv("FAKE_GH_MERGE", "1")  # as a merged pull request lands it
+    git(r.root, "push", "-q", "origin", "HEAD:main")
+    r.world.boards.sync()
+    r.world.boards.sync()
+    assert r.drafted() == [f"board stub {stub.stem}"]
+    assert not stub.exists() and git(r.root, "status", "--porcelain") == ""
