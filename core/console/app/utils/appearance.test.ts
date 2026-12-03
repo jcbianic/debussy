@@ -610,6 +610,6 @@ test("the cold-start script puts the cookie's mode on <html data-curtain>, Anima
   assert.equal(run("debussy-curtain=still"), "still");
   assert.equal(run("debussy-curtain=evil"), "animated");
   assert.equal(run(""), "animated");
-  assert.equal(run("debussy-palette=estampe"), "animated");
-  assert.equal(document.documentElement.dataset.palette, "estampe");
+  assert.equal(run("debussy-palette=contraste"), "animated");
+  assert.equal(document.documentElement.dataset.palette, "contraste");
 });
