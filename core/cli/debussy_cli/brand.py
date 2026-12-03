@@ -3,7 +3,8 @@
     banner()    the drawing, then the word, centred; the word alone when the terminal is narrow or the drawing is out of reach
 
 The drawing is `clair-de-lune.72.txt` in the console's assets (`app/assets/brand`): a file is a run of images, each a line `@<name>` and its
-rows; the terminal reads `still`. It writes no escape code, so `NO_COLOR` and `TERM=dumb` have nothing to strip, and nothing at all
+rows; the terminal reads `still`. The moon opens to the left (lit on the right) like the sign, with a wake that narrows under the
+horizon: see `site/brand/logo/README.md`. It writes no escape code, so `NO_COLOR` and `TERM=dumb` have nothing to strip, and nothing at all
 when stdout is not a terminal (a script reads the CLI's output). A drawing never fails a start."""
 
 from __future__ import annotations
