@@ -23,8 +23,6 @@ debussy instance agents list|pull|diff|check
 debussy instance personas list|pull|upgrade|keep
     the personas a plugged library offers, pulled with their avatar, replaced or kept when their source moved; `cast.toml` is never touched
     (instance_personas.py)
-debussy instance personas migrate [--json]
-    the agents written before the distribution moved to `personas/` and `cast.toml`, without loss and run again with no change (instance_personas.py)
 debussy instance reload [--json]
     what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
     pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version

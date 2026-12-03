@@ -1,7 +1,6 @@
 """A declared role (ADR 0032), pure: its grammar, how one completes another, and what it hands a session (its kit)."""
 
 import json
-from dataclasses import replace
 
 import pytest
 
@@ -16,7 +15,6 @@ FULL = {
     "disallowed_tools": ["WebFetch"],
     "model": "opus",
     "effort": "high",
-    "persona": {"name": "Ravel", "face": "imagery/ravel.png", "personality": "Précis, bref."},
 }
 
 
@@ -27,7 +25,7 @@ def why(table, id="lead"):
     return e.value.why
 
 
-def test_a_role_declares_its_instructions_skills_tools_model_effort_and_persona():
+def test_a_role_declares_its_instructions_skills_tools_model_and_effort():
     r = parse_agent("lead", FULL, "agents/lead.toml")
     assert r == Agent(
         "lead",
@@ -37,7 +35,6 @@ def test_a_role_declares_its_instructions_skills_tools_model_effort_and_persona(
         disallowed_tools=("WebFetch",),
         model="opus",
         effort="high",
-        persona=Persona(name="Ravel", face="imagery/ravel.png", personality="Précis, bref."),
     )
     assert parse_agent("lead", {}, "x") == Agent("lead")  # nothing written: the role below says it all
 
@@ -51,12 +48,11 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
     assert why({"skills": "tdd"}).startswith("agents/lead.toml.skills : une liste")
     assert why({"allowed_tools": ["Read", ""]}).startswith("agents/lead.toml.allowed_tools")
     assert why({"effort": "enormous"}).startswith("agents/lead.toml.effort : parmi low")
-    assert why({"persona": "Ravel"}).startswith("agents/lead.toml.persona : une table")
-    assert why({"persona": {"age": 3}}).startswith("agents/lead.toml.persona.age : clé inconnue")
-    assert why({"persona": {"name": "R" * 61}}).startswith("agents/lead.toml.persona.name")
-    for face in ("/etc/ravel.png", "../ravel.png", 3):
-        assert why({"persona": {"face": face}}).startswith("agents/lead.toml.persona.face : le chemin relatif")
-    assert why({"persona": {"personality": ""}}).startswith("agents/lead.toml.persona.personality")
+
+
+def test_the_former_persona_block_is_refused_like_any_unknown_key():
+    message = why({"persona": {"name": "Ravel"}})
+    assert message.startswith("agents/lead.toml.persona : clé inconnue ; un agent connaît")  # who plays an agent is `cast.toml`'s alone
 
 
 def test_an_agent_says_its_department_and_it_does_not_change_its_version():
@@ -185,7 +181,7 @@ def test_the_tools_an_agent_expects_at_launch_are_those_it_names_less_those_it_n
 def test_an_agent_kept_reads_back_whole():
     owning = parse_agent("lead", {"owns": ["docs/a/", {"path": "instance:b", "mode": "strict"}]}, "x")
     for a in (Agent("lead"), parse_agent("lead", FULL, "agents/lead.toml"), Agent("x", brief="Bonjour", skills=()), owning):
-        assert Agent.from_kept(a.kept()) == replace(a, persona=None)  # who plays it is not kept (ADR 0096)
+        assert Agent.from_kept(a.kept()) == a  # who plays it is not kept (ADR 0096)
 
 
 def test_an_agent_kept_by_an_earlier_version_reads_with_defaults_and_drops_the_keys_since_removed():
@@ -235,43 +231,27 @@ def test_an_agent_kept_before_the_harness_reads_back_with_none():
     assert Agent.from_kept(json.dumps(kept)).harness is None
 
 
-def test_a_title_may_be_written_at_the_first_level_or_in_the_former_persona_and_is_not_for_claude_code():
-    for table in ({"title": "  Designer UX/UI "}, {"persona": {"name": "Ravel", "title": "  Designer UX/UI "}}):
-        r = parse_agent("lead", table, "agents/lead.toml")
-        assert r.title == "Designer UX/UI" and r.kit() == Agent("lead").kit()  # a title says nothing to the session
-    assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").title is None
+def test_a_title_is_written_at_the_first_level_and_is_not_for_claude_code():
+    r = parse_agent("lead", {"title": "  Designer UX/UI "}, "agents/lead.toml")
+    assert r.title == "Designer UX/UI" and r.kit() == Agent("lead").kit()  # a title says nothing to the session
+    assert parse_agent("lead", {}, "x").title is None
     for bad in ("", "  ", "deux\nlignes", "T" * 61, 3):
         assert why({"title": bad}).startswith("agents/lead.toml.title : un titre d'une ligne")
-        assert why({"persona": {"title": bad}}).startswith("agents/lead.toml.persona.title : un titre d'une ligne")
 
 
-def test_a_description_may_be_written_at_the_first_level_or_in_the_former_persona_over_several_lines():
-    for table in ({"description": "  Une ligne.\nUne autre. "}, {"persona": {"name": "Ravel", "description": "  Une ligne.\nUne autre. "}}):
-        assert parse_agent("lead", table, "x").description == "Une ligne.\nUne autre."
+def test_a_description_is_written_at_the_first_level_over_several_lines():
+    assert parse_agent("lead", {"description": "  Une ligne.\nUne autre. "}, "x").description == "Une ligne.\nUne autre."
     assert parse_agent("lead", {"description": "d" * 280}, "x").description == "d" * 280
     for bad in ("", "  ", "d" * 281, 3):
         assert why({"description": bad}).startswith("agents/lead.toml.description : un texte non vide")
-        assert why({"persona": {"description": bad}}).startswith("agents/lead.toml.persona.description : un texte non vide")
-
-
-def test_a_title_written_at_both_places_is_refused_keeping_the_first_level_s():
-    for key in ("title", "description"):
-        message = why({key: "A", "persona": {"name": "Ravel", key: "B"}})
-        assert message.startswith(f"agents/lead.toml.{key} : deux ") and "gardez celui du premier niveau" in message
 
 
 def test_a_kept_agent_has_no_persona_no_title_and_drops_those_an_older_line_kept():
-    b = parse_agent("lead", {"title": "Lead", "description": "Mène.", "model": "opus", "persona": {"name": "Ravel"}}, "x")
+    b = parse_agent("lead", {"title": "Lead", "description": "Mène.", "model": "opus"}, "x")
     kept = json.loads(b.kept())
     assert not {"persona", "title", "description"} & kept.keys()
     older = json.dumps({**kept, "persona": {"name": "Ravel", "face": "x.png"}, "title": "T"})
     assert Agent.from_kept(older) == Agent("lead", model="opus")
-
-
-def test_an_unknown_persona_key_is_refused_naming_the_known_ones():
-    message = why({"persona": {"surnom": "x"}})
-    assert message.startswith("agents/lead.toml.persona.surnom : clé inconnue")
-    assert "description" in message
 
 
 def test_title_and_description_make_neither_prompt_nor_kit_nor_version():
@@ -284,7 +264,7 @@ def test_title_and_description_make_neither_prompt_nor_kit_nor_version():
     assert changed(base.kept(), other.kept()) == []
 
 
-def test_the_former_block_names_no_word_and_a_persona_of_the_day_says_its_prompt():
+def test_a_persona_of_the_day_says_its_prompt():
     ravel = Persona("ravel", "Ravel", None, "Précis.")
     assert Agent("lead", instructions="Tu mènes.").kit(persona=ravel).prompt() == "Tu t'appelles Ravel.\nPrécis.\n\nTu mènes."
     assert Agent("lead", instructions="Tu mènes.").kit().prompt() == "Tu mènes."

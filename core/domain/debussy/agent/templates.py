@@ -144,9 +144,6 @@ class Templates:
         offer, _, text, agent = self._load(word, source)
         if offer.pulled:
             raise self._exists(offer.pulled)
-        face = (agent.persona.face if agent.persona is not None else "") or ""
-        missing = bool(face) and not self._has(face)
-        name = face.removeprefix("avatars/")
         return AgentPreview(
             word=word,
             source=source,
@@ -162,9 +159,6 @@ class Templates:
             if self._library
             else [SkillNeed(name=n, state="unknown") for n in agent.skills or ()],
             commands=self._marked([(word, w, o) for w, o in cited(text)]),
-            face=face,
-            face_missing=missing,
-            face_offer=name if missing and face.startswith("avatars/") and name in self._faces() else "",
         )
 
     def pull(self, id: str, caller: Caller, source: str = "", version: str = "", pins: Mapping[str, str] | None = None) -> TemplateView:

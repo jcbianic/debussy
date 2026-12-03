@@ -22,11 +22,6 @@ refused:
     title = "Designer UX/UI"                 # a short line for the Director, never for the session (60 characters at most)
     description = "…"                        # a few lines for the Director, never for the session (280 at most)
 
-    [persona]                                # the former block, read for one more version (ADR 0096): only where `cast.toml` has no line for the agent
-    name = "Ravel"
-    face = "imagery/ravel.png"               # an image of the instance's repository, by a relative path
-    personality = "…"
-
 Who plays an agent is not in its file: a persona is the instance's `personas/<word>.toml` and `cast.toml` says which (ADR 0096).
 
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
@@ -42,8 +37,6 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
     with_instructions(text, instructions)  the file `text` with the value of `instructions` set (empty: removed), nothing else touched
     with_keys(text, keys)      the file `text` with `keys` set in one pass (a text or a list; `None` or empty: removed), nothing else touched
-    without_persona(text)      the file `text` without its former `[persona]` table, `title` and `description` raised to the first level (the
-                               migration, ADR 0096); INVALID when it cannot be done without touching anything else
     shown_names(agents, personas, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
@@ -77,7 +70,6 @@ FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what
 }
 NAME_MAX = 60
 DESCRIPTION_MAX = 280  # the persona's description, a few lines for the Director
-PERSONA_KEYS = ("name", "face", "personality", "title", "description")  # the keys of the former `[persona]`, said once
 GONE = (
     "requires",
     "persona",
@@ -112,8 +104,7 @@ class Kept:
 
 @dataclass(frozen=True)
 class Persona:
-    """Who plays an agent (ADR 0096): a name, a face, a personality. `word` is its identity, the name of its file `personas/<word>.toml`;
-    empty for the former block `[persona]` of an agent's file, which has none and may write no name."""
+    """Who plays an agent (ADR 0096): a name, a face, a personality. `word` is its identity, the name of its file `personas/<word>.toml`."""
 
     word: str = ""
     name: str = ""
@@ -149,9 +140,6 @@ class Agent:
     brief: str | None = None  # what its session is told first, before the data of its birth
     title: str | None = None  # a short line for the Director, never for the session (not in the kit, not in the version)
     description: str | None = None  # a few lines for the Director, never for the session
-    persona: Persona | None = (
-        None  # the former block `[persona]` alone, None when the file has none: who plays it is `cast.toml`'s (ADR 0096)
-    )
 
     def persona_text(self, persona: Persona | None = None) -> str:
         """Who plays the agent at this launch (`persona`, the persona of the day, which the file never says): « Tu t'appelles … » then its
@@ -336,7 +324,6 @@ def parse(id: str, table: Any, where: str) -> Agent:
         "effort",
         "harness",
         "owns",
-        "persona",
         "template",
         "title",
         "description",
@@ -374,7 +361,6 @@ def parse(id: str, table: Any, where: str) -> Agent:
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
     requires = _requires(table["requires"], bad) if "requires" in table else None
-    block = _persona(table.get("persona", {}), bad)
     title, description = _lines(table, bad)
     return Agent(
         id=id,
@@ -392,13 +378,11 @@ def parse(id: str, table: Any, where: str) -> Agent:
         requires=requires,
         title=title,
         description=description,
-        persona=block if any((block.name, block.face, block.personality)) else None,
     )
 
 
 def _lines(table: dict[str, Any], bad: Callable[[str, str], DomainError]) -> tuple[str | None, str | None]:
-    """The title and the description of an agent: written at the first level, or in the former `[persona]`, never in both (BAD_AGENT)."""
-    old = table.get("persona", {}) if isinstance(table.get("persona", {}), dict) else {}
+    """The title and the description of an agent: written at the first level (BAD_AGENT when it does not read)."""
     found: list[str | None] = []
     for key, limit, one in (("title", NAME_MAX, True), ("description", DESCRIPTION_MAX, False)):
         value = table.get(key)
@@ -411,10 +395,7 @@ def _lines(table: dict[str, Any], bad: Callable[[str, str], DomainError]) -> tup
                 if one
                 else f"un texte non vide est attendu ({limit} caractères au plus)",
             )
-        if value is not None and key in old:
-            raise bad(f".{key}", f"deux {'titres' if one else 'descriptions'} : gardez celui du premier niveau, retirez-le de [persona]")
-        kept = value if value is not None else old.get(key)
-        found.append(kept.strip() if isinstance(kept, str) and kept.strip() else None)
+        found.append(value.strip() if isinstance(value, str) and value.strip() else None)
     return found[0], found[1]
 
 
@@ -623,8 +604,7 @@ def unheld(agent: Agent, kinds: Collection[str], relief: bool = False) -> list[U
 def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
     """The file `text` of an agent with `keys` set at the first level, in one pass: a text or a list of texts, `None` or an empty text
     removing the key. A line is replaced whole where it is written (its trailing comment goes), else written after the last line before
-    the first table. A file whose `[persona]` already carries a `title` or a `description` is changed there, where they are (no doubled
-    title before the migration moves them). INVALID (`BAD_AGENT`) when a value does not read, or when the result is not the same file
+    the first table. INVALID (`BAD_AGENT`) when a value does not read, or when the result is not the same file
     with those keys changed (an inline table, dotted keys, a multiline value): the Director edits it by hand then."""
     values: dict[str, str | list[str]] = {}
     for key, value in keys.items():
@@ -635,19 +615,10 @@ def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
         before = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         raise invalid("BAD_AGENT", hand) from None
-    former = before.get("persona", {})
-    if not isinstance(former, dict):
-        raise invalid("BAD_AGENT", hand)
     lines = text.splitlines()
-    held = {k for k in ("title", "description") if k in values and k in former}  # the keys the former `[persona]` carries
-    if held and not any(re.fullmatch(r"\[persona\][ \t]*(#.*)?", x) for x in lines):
-        raise invalid("BAD_AGENT", hand)
     for key, value in values.items():
-        inside = key in held
-        head = next(i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)) if inside else -1
-        start = head + 1
-        end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-        found = next((i for i in range(start, end) if re.match(rf"{key}[ \t]*=", lines[i])), None)
+        end = next((i for i, x in enumerate(lines) if x.lstrip().startswith("[")), len(lines))
+        found = next((i for i in range(end) if re.match(rf"{key}[ \t]*=", lines[i])), None)
         line = f"{key} = " + (_array(value) if isinstance(value, list) else json.dumps(value, ensure_ascii=False))
         stop = found
         if found is not None and isinstance(value, list):  # an array written over several lines goes whole
@@ -657,15 +628,8 @@ def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
         elif found is not None and stop is not None:
             del lines[found : stop + 1]
         elif value or value == []:
-            last = max((i for i in range(start, end) if lines[i].strip()), default=start - 1)
+            last = max((i for i in range(end) if lines[i].strip()), default=-1)
             lines.insert(last + 1, line)
-    if held:  # nothing left in the table: it goes, with the blank line before it
-        start = next(i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)) + 1
-        end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-        if all(not x.strip() for x in lines[start:end]):
-            del lines[start - 1 : end]
-            if start > 1 and not lines[start - 2].strip():
-                del lines[start - 2]
     new = "\n".join(lines) + ("\n" if lines else "")
     try:
         after = tomllib.loads(new)
@@ -677,13 +641,7 @@ def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
 
     wanted = {k: v for k, v in values.items() if v or v == []}
     _lines({k: v for k, v in wanted.items() if k in ("title", "description")}, bad)
-    top = {k: v for k, v in values.items() if k not in held}
-    expected = {**{k: v for k, v in before.items() if k not in top}, **{k: v for k, v in wanted.items() if k not in held}}
-    if held:
-        kept = {k: v for k, v in former.items() if k not in held}
-        expected["persona"] = {**kept, **{k: v for k, v in wanted.items() if k in held}}
-        if not expected["persona"]:
-            del expected["persona"]
+    expected = {**{k: v for k, v in before.items() if k not in values}, **wanted}
     if after != expected:
         raise invalid("BAD_AGENT", hand)
     return new
@@ -693,83 +651,20 @@ def _array(names: Sequence[str]) -> str:
     return "[" + ", ".join(json.dumps(n, ensure_ascii=False) for n in names) + "]"
 
 
-def without_persona(text: str) -> str:
-    """The file `text` of an agent without its former `[persona]` table (ADR 0096, the migration), its `title` and `description` raised to the
-    first level, before the first table; the rest byte for byte, the file unchanged when it has no such table. INVALID (`BAD_AGENT`) when
-    it cannot be done without touching anything else (an inline table, dotted keys, a title written at both levels, a multiline description,
-    a line of a value that looks like a table): the Director migrates that agent by hand."""
-    hand = "le fichier de l'agent ne se migre pas sans toucher à autre chose : éditez-le à la main"
-    try:
-        before = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        raise invalid("BAD_AGENT", hand) from None
-    if "persona" not in before:
-        return text
-    former = before["persona"]
-    lines = text.splitlines()
-    head = next((i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)), None)
-    if not isinstance(former, dict) or head is None:
-        raise invalid("BAD_AGENT", hand)
-    end = next((i for i in range(head + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-    raised: dict[str, Any] = {}
-    for key in ("title", "description"):
-        if key not in former:
-            continue
-        line = next((x for x in lines[head + 1 : end] if re.match(rf"{key}[ \t]*=", x)), None)
-        try:
-            alone = tomllib.loads(line) if line is not None and key not in before else None
-        except tomllib.TOMLDecodeError:
-            alone = None
-        if alone != {key: former[key]} or line is None:
-            raise invalid("BAD_AGENT", hand)
-        raised[key] = line
-    kept = lines[:head] + lines[end:]
-    if end == len(lines):
-        while kept and not kept[-1].strip():
-            kept.pop()
-    if raised:
-        table = next((i for i, x in enumerate(kept) if x.lstrip().startswith("[")), len(kept))
-        last = max((i for i in range(table) if kept[i].strip()), default=-1)
-        kept[last + 1 : last + 1] = [*raised.values(), *([""] if table < len(kept) and last + 1 == table else [])]
-    new = "\n".join(kept) + ("\n" if kept else "")
-    try:
-        after = tomllib.loads(new)
-    except tomllib.TOMLDecodeError:
-        raise invalid("BAD_AGENT", hand) from None
-    if after != {**{k: v for k, v in before.items() if k != "persona"}, **{k: former[k] for k in raised}}:
-        raise invalid("BAD_AGENT", hand)
-    return new
-
-
 def persona_of(word: str, table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
     """The persona a file `personas/<word>.toml` declares (ADR 0096): a name, required, a face and a personality; any other key is refused."""
     if not isinstance(table, dict) or "name" not in table:
         raise bad("", 'une persona a un nom (name = "Ravel") : une table avec au moins cette clé est attendue')
-    return _persona(table, bad, word=word, at="", keys=("name", "face", "personality"))
-
-
-def _persona(
-    table: Any, bad: Callable[[str, str], DomainError], *, word: str = "", at: str = ".persona", keys: Sequence[str] = PERSONA_KEYS
-) -> Persona:
-    if not isinstance(table, dict):
-        raise bad(at, "une table est attendue")
-    if unknown := sorted(set(table) - set(keys)):
-        raise bad(f"{at}.{unknown[0]}", f"clé inconnue ; un persona connaît {', '.join(sorted(keys))}")
-    name, face, personality, title = table.get("name"), table.get("face"), table.get("personality"), table.get("title")
-    if name is not None and (not isinstance(name, str) or not name.strip() or "\n" in name or len(name.strip()) > NAME_MAX):
-        raise bad(f"{at}.name", f"un nom d'une ligne est attendu ({NAME_MAX} caractères au plus)")
+    if unknown := sorted(set(table) - {"name", "face", "personality"}):
+        raise bad(f".{unknown[0]}", "clé inconnue ; un persona connaît face, name, personality")
+    name, face, personality = table["name"], table.get("face"), table.get("personality")
+    if not isinstance(name, str) or not name.strip() or "\n" in name or len(name.strip()) > NAME_MAX:
+        raise bad(".name", f"un nom d'une ligne est attendu ({NAME_MAX} caractères au plus)")
     if face is not None and (not isinstance(face, str) or not face.strip() or face.startswith("/") or ".." in face.split("/")):
-        raise bad(f"{at}.face", "le chemin relatif d'une image, dans le dépôt de l'instance")
+        raise bad(".face", "le chemin relatif d'une image, dans le dépôt de l'instance")
     if personality is not None and (not isinstance(personality, str) or not personality.strip()):
-        raise bad(f"{at}.personality", "un texte non vide est attendu")
-    if title is not None and (not isinstance(title, str) or not title.strip() or "\n" in title or len(title.strip()) > NAME_MAX):
-        raise bad(".persona.title", f"un titre d'une ligne est attendu ({NAME_MAX} caractères au plus)")
-    description = table.get("description")
-    if description is not None and (
-        not isinstance(description, str) or not description.strip() or len(description.strip()) > DESCRIPTION_MAX
-    ):
-        raise bad(".persona.description", f"un texte non vide est attendu ({DESCRIPTION_MAX} caractères au plus)")
-    return Persona(word, name.strip() if name else "", face, personality)
+        raise bad(".personality", "un texte non vide est attendu")
+    return Persona(word, name.strip(), face, personality)
 
 
 def mcp_of(text: str) -> list[str] | None:

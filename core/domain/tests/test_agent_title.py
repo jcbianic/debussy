@@ -1,5 +1,5 @@
 """The Director writes an agent's title and description from its fiche (`Assignments.edit`, `identity.with_title`): only
-`title` and `description` move (at the first level; in the former `[persona]` when it already carries one), the rest of the file stays byte for byte, and no version of the agent is made by it."""
+`title` and `description` move (at the first level), the rest of the file stays byte for byte, and no version of the agent is made by it."""
 
 import pytest
 
@@ -7,7 +7,7 @@ from debussy.agent import AgentEdit, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
-FILE = '# Lead, the one who leads\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\n\n[persona]\n# its name\nname = "Léa"\n'
+FILE = '# Lead, the one who leads\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\n\n[[requires]]\n# where\nsources = ["a/b"]\n'
 SESSION = Caller("session", "s1")
 
 
@@ -28,8 +28,8 @@ def lead(world):
 def test_writing_a_title_and_a_description_then_clearing_them_leaves_the_file_as_it_was(world, lead):
     view = world.assignments.edit("lead", AgentEdit(title="Cheffe de projet", description="Elle mène.\nElle tranche."), DIRECTOR).agent
     assert (view.title, view.description) == ("Cheffe de projet", "Elle mène.\nElle tranche.")
-    top, table = lead.read_text().split("[persona]")  # written at the first level, before the first table
-    assert 'title = "Cheffe de projet"' in top and table == '\n# its name\nname = "Léa"\n'
+    top, table = lead.read_text().split("[[requires]]")  # written at the first level, before the first table
+    assert 'title = "Cheffe de projet"' in top and table == '\n# where\nsources = ["a/b"]\n'
     cleared = world.assignments.edit("lead", AgentEdit(title="", description=""), DIRECTOR).agent
     assert (cleared.title, cleared.description) == ("", "") and lead.read_text() == FILE
 
@@ -42,17 +42,10 @@ def test_with_no_table_the_lines_are_written_at_the_first_level_and_go_when_empt
     assert lead.read_text() == 'instructions = "x"\n'
 
 
-def test_a_file_whose_persona_already_carries_a_title_is_changed_there_not_doubled(world, lead):
-    text = 'model = "opus"\n\n[persona]\nname = "Léa"\ntitle = "Ancien"  # old\n'
-    lead.write_text(text)
-    view = world.assignments.edit("lead", AgentEdit(title="Nouveau", description=""), DIRECTOR).agent
-    assert view.title == "Nouveau" and lead.read_text() == 'model = "opus"\n\n[persona]\nname = "Léa"\ntitle = "Nouveau"\n'
-
-
 @pytest.mark.parametrize(
     "text",
     [
-        '[persona]\ntitle = """\nun\ndeux"""\nname = "Léa"\n',
+        'title = """\nun\ndeux"""\nmodel = "opus"\n',
     ],
 )
 def test_a_file_written_in_a_form_the_edit_cannot_follow_is_refused_for_the_hand(world, lead, text):

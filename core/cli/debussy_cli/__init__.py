@@ -25,8 +25,7 @@ Adding a brick: its noun module here, its `add_typer` line in app.py.
 `instance_agents.py`: the agent templates Debussy carries, which the instance pulls (ADR 0032, D6 bis; `debussy instance
     agents`).
 `instance_avatars.py`: the avatars a library offers, which the instance pulls (ADR 0088; `debussy instance avatars`).
-`instance_personas.py`: the personas of the instance (ADR 0096; `debussy instance personas`): its migration to the distribution,
-    and the personas a plugged library offers (the kind `persona`, ADR 0093; `cast.toml` is never opened by these).
+`instance_personas.py`: the personas of the instance (ADR 0096; `debussy instance personas`): the personas a plugged library offers (the kind `persona`, ADR 0093; `cast.toml` is never opened by these).
 `journal.py`: the module Journal in the CLI, `debussy journal` (ADR 0070).
 `learning.py`: `debussy agent learn`, the one command of the noun `agent` that the Card brick serves (ADR 0042, D8, amended by
     card 168).
