@@ -201,3 +201,11 @@ test("329:C9 a blank line between an item and its indented fence leaves the code
   assert.deepEqual(list.items.map((i) => [i.from, i.to]), [[1, 5], [6, 6]]);
   assert.deepEqual(list.items[0]!.code, [{ lang: "sh", text: "make" }]);
 });
+
+test("329:C13 a line that only begins with the fence's marks does not close it: the close is the marks alone, as long as the opening", () => {
+  const [list, after] = parseMarkdown("- a\n  ```\n  ```py\n  x\n  ```\n- b\n\n````\n```\n````\nFin");
+  assert.ok(list?.kind === "list");
+  assert.deepEqual(list.items.map((i) => [i.from, i.to]), [[1, 5], [6, 6]]);
+  assert.deepEqual(list.items[0]!.code, [{ lang: "", text: "```py\nx" }]);
+  assert.deepEqual([after?.kind, (after as { text?: string }).text], ["code", "```"]);
+});

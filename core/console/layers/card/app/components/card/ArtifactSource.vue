@@ -2,7 +2,7 @@
 // The text of a file deposited on a card, numbered as the brick numbers it (nothing is counted here), drawn as a code review draws a file: a head
 // with its name, then a table of « units », each carrying the lines it takes in the source: a line in the Source view, a block or a list item of
 // the markdown in the Formatted view (`formatted`, drawn by BaseMarkdown from `lines.join("\n")`, the same lines the brick counts, never from
-// another text, each unit around a BaseMarkdownBlock; it has no gutter: it reads as a document, the range and the passages commented are tinted and ruled on the block itself, and only the selection comments). The Source view draws its lines as a code review does (CardTextUnit: its gutter says the line), with its gestures: hovering a unit shows a blue « + » on its number; a click on it opens the comment
+// another text, each unit around a BaseMarkdownBlock; it has no gutter: it reads as a document, the range and the passages commented are tinted and ruled on the block itself, and a selection comments; a bullet also has its own ✓ ✗ 💬). The Source view draws its lines as a code review does (CardTextUnit: its gutter says the line), with its gestures: hovering a unit shows a blue « + » on its number; a click on it opens the comment
 // field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
 // number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
@@ -62,7 +62,7 @@ const hasItems = computed(() => !!props.formatted && marks.value && cardTextHasI
 const markOf = (u: CardUnit) => { if (proposalAt.value.has(u.from)) return undefined; const m = lineMarks.value.get(u.from); return m ? (m.pending ?? m.mark ?? undefined) : undefined; };
 const stateOf = (u: CardUnit) => { const s = proposalAt.value.get(u.from); return s ? (s.pending ?? s.mark ?? "open") : undefined; };
 const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
-const armed = ref(false);   // the field was opened by a proposal's ✗: its mark is armed
+const armed = ref(false);   // the field was opened by the ✗ of a bullet or a proposal: its mark is armed
 const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 const queuedAt = computed(() => cardNotesByUnit(units.value, queuedHere.value));
 const lost = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && !whole({ line: c.line!, end_line: c.end_line })));
@@ -109,6 +109,7 @@ function judge(u: CardUnit, mark: "conform" | "adjust") {
     const m = lineMarks.value.get(u.from);
     if (armed.value && composing.value && range.value?.line === u.from) close();
     if (m?.pending === "conform" && m.queued !== null && m.bare) emit("discard", m.queued);
+    else if (m && !m.pending && m.mark === "conform") return;   // already sent: nothing to take out, nothing to add
     else emit("comment", { artifact: props.deposit.id, line: u.from, ...(u.to > u.from ? { end_line: u.to } : {}), quote: props.lines[u.from - 1] ?? "", text: "", mark });
     return;
   }
@@ -209,7 +210,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.from)" #notes>
-            <CardArtifactNotes :key="`${x.from}-${armed}`" v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+            <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
           </template>
         </CardTextUnit>
       </template>

@@ -584,3 +584,50 @@ test("329:C1 the hint names the bullets only when the text has some", async () =
   const bare = await mount(ArtifactSource, bulleted(["# T", "", "Un para."]));
   assert.equal(bare.find("[data-test=source-hint]")!.textContent, "Sélectionnez un passage pour le commenter");
 });
+
+test("329:C11 ✗ pressed on the bullet whose field holds a draft arms it and keeps the draft, in the same field", async () => {
+  const { find, findAll, hit, escape, emitted } = await page(bulleted(BULLETS));
+  await hit(gesture(group(findAll, 2), "talk"));
+  const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
+  field.value = "Pourquoi deux ?";
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  await hit(gesture(group(findAll, 2), "adjust"));
+  assert.ok(find("[data-test=review-form-armed]"), "the mark is armed");
+  assert.ok(find("[data-test=source-composer] textarea") === field, "the field is not made again");
+  assert.equal((find("[data-test=source-composer] textarea") as HTMLTextAreaElement).value, "Pourquoi deux ?");
+  await escape();
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, quote: "- b", text: "Pourquoi deux ?", mark: "adjust" }]]);
+});
+
+test("329:C11 a gesture on another bullet leaves the field open elsewhere as it is", async () => {
+  const { find, findAll, hit } = await page(bulleted(BULLETS, { queued: [{ artifact: 5, line: 3, text: "À corriger." }] }));
+  await hit(gesture(group(findAll, 1), "talk"));
+  const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
+  field.value = "En cours.";
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  const note = find("[data-test=source-note-queued]");
+  await hit(gesture(group(findAll, 1), "adjust"));
+  assert.ok(find("[data-test=source-note-queued]") === note, "the waiting note under another bullet is not made again");
+});
+
+test("329:C12 ✓ on a bullet whose ✓ is already sent adds nothing; over a waiting ✗ it still replaces it", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "conform", line: 2, anchor: "- b" }] };
+  const held = await page(bulleted(BULLETS, { deposit }));
+  await held.hit(gesture(group(held.findAll, 2), "conform"));
+  assert.equal(held.emitted.comment, undefined);
+  assert.equal(held.emitted.discard, undefined);
+  assert.equal(pressed(group(held.findAll, 2), "conform"), "true");
+  const over = await page(bulleted(BULLETS, { deposit, queued: [{ artifact: 5, line: 2, text: "", mark: "adjust" }] }));
+  await over.hit(gesture(group(over.findAll, 2), "conform"));
+  assert.equal(over.emitted.comment?.length, 1, "a ✓ over a waiting ✗ is a new mark");
+});
+
+test("329:C10 the group of a proposal that recalls an earlier mark is beside the text, not in its cell", async () => {
+  const again = bulleted(["- [P1] x"], { deposit: { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ id: "P1", line: 1, text: "x", mark: null, was: "adjust", version: 1, note: "pas de courriel" }] } });
+  const { findAll } = await mount(ArtifactSource, again);
+  const row = group(findAll, 1);
+  assert.ok(row.querySelector(":scope > .source__judge [data-test=proposal-carry]"), "the label is in the group, a child of the row");
+  assert.equal(row.querySelector(".source__cell [data-test=proposal-carry]"), null);
+});
