@@ -128,3 +128,23 @@ test("while sending, the button says it is opening", async () => {
   await set({ sending: true });
   assert.equal(find("[data-test=director-give]")!.textContent!.trim(), "Ouverture…");
 });
+
+test("the door is headed by the kept instance's name; without one, by the word « debussy »", async () => {
+  const named = await mount(Door, { asks: "key", sending: false, failure: "", name: "Medicis" });
+  assert.ok(named.find(".door .curtain__word path"));
+  assert.equal(named.find(".door .curtain__word use"), null);
+  named.unmount();
+  const bare = await mount(Door, { asks: "key", sending: false, failure: "" });
+  assert.ok(bare.find(".door .curtain__word use"));
+});
+
+test("with a kept instance, the door carries the mention and the name's text fallback, as the cartouche does", async () => {
+  const { find } = await mount(Door, { asks: "key", sending: false, failure: "", name: "Medicis", version: "v0.4.2" });
+  assert.match(find(".curtain__by")!.textContent!, /propulsé par Debussy v0\.4\.2/);
+  assert.equal(find(".curtain__by-name")!.textContent, "Medicis · ");   // shown alone below 520 px, where the drawn name goes
+});
+
+test("with no kept instance, the door carries no mention", async () => {
+  const { find } = await mount(Door, { asks: "key", sending: false, failure: "" });
+  assert.equal(find(".curtain__by"), null);
+});

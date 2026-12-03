@@ -301,6 +301,127 @@ const watchFrames = (target) => target.addInitScript(() => {
   };
 });
 
+// The instance's scene (card 317, T3): a file of its repository, named by `[instance] curtain`, read at each ask; the browser keeps what it read.
+const SCENE_FILE = 'curtain.svg';
+const sceneOf = (role) => `<svg class="curtain__layer" viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true"><path class="curtain__${role}" d="M1 1h4"/></svg>\n`;
+async function withScene(text, body) {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  writeFileSync(join(instance, SCENE_FILE), text);
+  writeFileSync(file, written.replace('version = "0.3.0"', `version = "0.3.0"\ncurtain = "${SCENE_FILE}"`));
+  try { await body(); } finally { writeFileSync(file, written); rmSync(join(instance, SCENE_FILE), { force: true }); }
+}
+/** The page loaded, then the server cut: reads fail until the curtain stands. */
+async function loadThenCut(visit) {
+  await visit.goto(`${BASE}/observability/sessions`);
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.waitForFunction(() => localStorage.getItem("debussy-curtain-kept"));
+  await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
+  await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
+  await visit.locator("[data-test=curtain] .curtain__world").waitFor({ timeout: 30_000 });
+}
+
+test("the waiting screen draws the instance's scene when the server is cut, the file read again at each load, the lake when it is refused", EACH, async () => {
+  await withScene(sceneOf("moon"), async () => {
+    const { context, page: visit } = await visitor();
+    try {
+      await loadThenCut(visit);
+      assert.equal(await visit.locator(".curtain__world .curtain__moon").count(), 1, "the instance's scene");
+      assert.equal(await visit.locator(".curtain__world .curtain__haze").count(), 0, "not the lake");
+      await visit.unroute("**/api/**");
+      writeFileSync(join(instance, SCENE_FILE), sceneOf("star"));   // no restart, no rebuild
+      await visit.reload();
+      await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await visit.waitForFunction(() => (localStorage.getItem("debussy-curtain-kept") ?? "").includes("curtain__star"));
+      await loadThenCut(visit);
+      assert.equal(await visit.locator(".curtain__world .curtain__star").count(), 1, "the new scene");
+      await visit.unroute("**/api/**");
+      writeFileSync(join(instance, SCENE_FILE), '<script>alert(1)</script>\n');   // refused whole by the core: the lake
+      await visit.reload();
+      await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await visit.waitForFunction(() => JSON.parse(localStorage.getItem("debussy-curtain-kept") ?? "{}").scene === null);
+      await loadThenCut(visit);
+      assert.equal(await visit.locator(".curtain__world .curtain__haze").count() > 0, true, "the lake");
+    } finally { await context.close(); }
+  });
+});
+
+test("the waiting screen names the instance and the Debussy that runs it, in the reader's language", EACH, async () => {
+  const { context, page: visit } = await visitor();
+  try {
+    await loadThenCut(visit);
+    const cartouche = visit.locator("[data-test=curtain] .curtain__cartouche").first();
+    assert.equal(await visit.locator("[data-test=curtain] [role=status]").first().textContent(), "Démo redémarre…");
+    assert.equal(await cartouche.locator(".curtain__name").first().textContent(), "Démo", "an accent is not in the pixel font: the text fallback");
+    assert.match(await cartouche.locator(".curtain__by").first().textContent(), /propulsé par Debussy v\S+/);
+    await visit.unroute("**/api/**");
+    await context.addCookies([{ name: "debussy-lang-demo", value: "en", url: BASE }]);   // the reader's own choice
+    await visit.reload();
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await visit.waitForFunction(() => JSON.parse(localStorage.getItem("debussy-curtain-kept") ?? "{}").language === "en");
+    await loadThenCut(visit);
+    assert.equal(await visit.locator("[data-test=curtain] [role=status]").first().textContent(), "Démo is restarting…");
+    assert.match(await visit.locator("[data-test=curtain] .curtain__by").first().textContent(), /powered by Debussy v\S+/);
+  } finally { await context.close(); }
+});
+
+// The waiting screen's mode (card 317, T5): Animated, Still, Bare, the reader's, kept by the browser alone.
+const chooseCurtain = async (page, name) => {
+  if (!(await page.locator("[data-test=appearance-curtain]").isVisible())) await page.locator("#rail [data-test=appearance]").click();
+  await page.locator("[data-test=appearance-curtain]").getByRole("button", { name }).click();
+  await page.keyboard.press("Escape");
+};
+
+test("Still survives a reload and applies to the curtain; another browser stays Animated", EACH, async () => {
+  const { context, page: visit } = await visitor();
+  const other = await visitor();
+  try {
+    await visit.goto(`${BASE}/observability/sessions`);
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await chooseCurtain(visit, "Fixe");
+    await visit.reload();
+    assert.equal(await visit.locator("html").getAttribute("data-curtain"), "still");
+    await loadThenCut(visit);
+    assert.equal(await visit.locator("[data-test=curtain] .curtain__layer--rise").first().evaluate((e) => getComputedStyle(e).animationName), "none", "nothing moves");
+    await other.page.goto(`${BASE}/observability/sessions`);
+    assert.equal(await other.page.locator("html").getAttribute("data-curtain"), "animated");
+  } finally { await context.close(); await other.context.close(); }
+});
+
+test("Bare, with the server cut, shows the cartouche and « Réessayer » without the world", EACH, async () => {
+  const { context, page: visit } = await visitor();
+  try {
+    await visit.clock.install();   // time runs; it is moved on below, past the 3 minutes after which the wait turns into a failure
+    await visit.goto(`${BASE}/observability/sessions`);
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await chooseCurtain(visit, "Sans décor");
+    await visit.reload();
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
+    await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
+    await visit.locator("[data-test=curtain] [role=status]").first().waitFor({ timeout: 30_000 });
+    await visit.clock.fastForward(181_000);   // « Réessayer » is the failure's, not the wait's
+    await visit.locator("[data-test=curtain-failed]").waitFor({ timeout: 30_000 });
+    assert.equal(await visit.locator("[data-test=curtain] .curtain__world").first().isVisible(), false, "no world");
+    assert.equal(await visit.locator("[data-test=curtain-failed]").isVisible(), true, "the cartouche stays");
+    assert.equal(await visit.locator("[data-test=curtain-failed] [data-test=curtain-retry]").isVisible(), true, "Réessayer is offered");
+  } finally { await context.close(); }
+});
+
+test("the door in a browser that never signed in shows the lake", EACH, async () => {
+  await withScene(sceneOf("moon"), async () => {
+    const { context, page: fresh } = await visitor({ login: false });
+    try {
+      await fresh.goto(`${BASE}/login`);
+      await fresh.locator("[data-test=director-door]").waitFor();
+      await fresh.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      assert.equal(await fresh.locator('.curtain__world path[d="M1 1h4"]').count(), 0, "not the instance's scene");
+      assert.equal(await fresh.locator(".curtain__world .curtain__haze").count() > 0, true);
+      assert.equal((await fetch(`http://127.0.0.1:${GATEWAY}/instance/curtain`)).status, 401, "the route is behind the door");
+    } finally { await context.close(); }
+  });
+});
+
 test("the door gives way to the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const door = await context.newPage();
@@ -3514,7 +3635,7 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   assert.equal(asked.status, 0, asked.stderr);
   await blackout(5_000);
   await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });
-  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Debussy redémarre…");
+  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Démo II redémarre…");   // the instance's name, kept by the browser (card 317)
   await page.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 90_000 });   // back by itself
   assert.equal(await page.evaluate(() => window.__curtainMark), "still here");
   assert.equal(await draft.inputValue(), "un brouillon du Directeur");
@@ -3577,7 +3698,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
     assert.equal(await curtain.isVisible(), true);
     assert.equal(Number(await curtain.evaluate((el) => getComputedStyle(el).opacity)) > 0, true, "faded in");
     const motion = (selector) => bare.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
-    assert.notEqual(await motion(".curtain__layer--moon"), "none");
+    assert.notEqual(await motion(".curtain__layer--rise"), "none");
     assert.notEqual(await motion(".curtain__layer--frame"), "none");
     assert.equal(await bare.locator("[data-test=curtain] .curtain__word use[href='#curtain-word']").count(), 1, "the word, drawn from the scene's defs");
     assert.equal(await bare.locator("[data-test=curtain] [role=status]").innerText(), "Debussy démarre…", "a start, not a restart");
@@ -3660,7 +3781,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
       assert.ok(world.left <= 0 && world.top <= 0 && world.right >= vw && world.bottom >= vh, `${at}: the world covers the window ${JSON.stringify(world)}`);
       assert.equal(world.width, 480 * k, `${at}: a whole scale`);
       assert.ok(Number.isInteger(world.left) && Number.isInteger(world.top), `${at}: on whole pixels ${JSON.stringify(world)}`);
-      const moon = await box(".curtain__layer--moon");
+      const moon = await box(".curtain__layer--rise");
       assert.ok(moon.left >= 0 && moon.top >= 0 && moon.right <= vw && moon.bottom <= vh, `${at}: the moon is in sight ${JSON.stringify(moon)}`);
       const rest = await box(".curtain__layer--rest");
       assert.ok(rest.top < vh, `${at}: the reflection begins in sight ${JSON.stringify(rest)}`);
@@ -3700,7 +3821,7 @@ test("cold start without a session: the scene stands from the template to the do
       window.__frames = [];
       const look = () => {
         const scene = !!document.querySelector("[data-test=curtain]"), form = !!document.querySelector("[data-test=director-door]");
-        const moons = [...document.querySelectorAll(".curtain__layer--moon")].flatMap((m) => m.getAnimations()).map((a) => Number(a.currentTime));
+        const moons = [...document.querySelectorAll(".curtain__layer--rise")].flatMap((m) => m.getAnimations()).map((a) => Number(a.currentTime));
         window.__frames.push({ scene, form, moon: moons.length ? Math.max(...moons) : null });
         requestAnimationFrame(look);
       };

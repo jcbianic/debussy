@@ -8,6 +8,7 @@ definePageMeta({ layout: "door" });
 const { t } = useI18n();
 useHead({ title: () => t("shell.door.tab") });
 useAppearance();   // the palette and the style remembered, as the shell would set them
+const kept = useCurtain();   // the scene this browser kept, read only: a browser that never signed in has none, and sees the lake
 const route = useRoute();
 const tongue = useTongue();
 const gateway = useGateway();
@@ -44,7 +45,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppCurtain :state="curtain" :status="t('shell.curtain.starting')" @retry="retry">
-    <AppDoor :asks="asks" :sending="sending" :failure="failure" @give="give" />
+  <AppCurtain :state="curtain" :kept="kept" starting @retry="retry">
+    <AppDoor :name="kept?.name" :version="kept?.version" :asks="asks" :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carryAnimations, curtainHtml } from "./curtain.ts";
+import { carryAnimations, coldCurtain, curtainHtml, pixelWord, sceneOr } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
 const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
@@ -19,6 +19,37 @@ test("one status, in the cartouche, with the word drawn from the scene's own sym
   assert.match(cartouche, /<p class="curtain__status" role="status">Debussy redémarre…<\/p>/);
   assert.match(cartouche, /<p class="curtain__slow">C'est plus long que d'habitude…<\/p>/);
   assert.ok(html.indexOf("curtain__world") < html.indexOf("curtain__cartouche"));
+});
+
+test("the shell draws the 120 patterns (8 roles, 15 levels) and the word, not the scene", () => {
+  const html = curtainHtml(scene, WORDS);
+  const ids = [...html.matchAll(/<pattern id="(curtain-d[a-z]+-\d+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, 120);
+  assert.equal(new Set(ids).size, 120);
+  for (const role of ["night", "haze", "ink", "shine", "moon", "accent", "star", "sea"]) {
+    for (let level = 1; level <= 15; level++) assert.ok(ids.includes(`curtain-d${role}-${level}`), `${role} ${level}`);
+  }
+  assert.equal((html.match(/<symbol id="curtain-word" viewBox="0 0 34 8">/g) ?? []).length, 1);
+  assert.ok(html.indexOf("curtain__defs") < html.indexOf("curtain__world"));
+});
+
+test("every pattern the scene fills is drawn by the shell", () => {
+  const html = curtainHtml(scene, WORDS);
+  const used = new Set([...scene.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]));
+  assert.ok(used.size > 5);
+  for (const id of used) assert.ok(html.includes(`<pattern id="${id}"`), id);
+});
+
+test("a pattern lights the cells of the 8x8 Bayer matrix under 4 x its level", () => {
+  const html = curtainHtml("", WORDS);
+  // level 1 of 16 lights 4 cells of 64 (thresholds 0..3); level 15 lights 60. Each lit cell is a 1-pixel run on the row's middle.
+  const cells = (id: string) => {
+    const d = new RegExp(`<pattern id="${id}"[^>]*><path class="[^"]*" d="([^"]*)"`).exec(html)![1]!;
+    return [...d.matchAll(/M\d+ \d+\.5h(\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
+  };
+  assert.equal(cells("curtain-dnight-1"), 4);
+  assert.equal(cells("curtain-dnight-8"), 32);
+  assert.equal(cells("curtain-dsea-15"), 60);
 });
 
 test("the status says what is going on: what the caller names, and nothing of the other words", () => {
@@ -76,10 +107,10 @@ test("every animation of a layer steps: never a position between two pixels", ()
   }
 });
 
-test("outside the no-preference block, no layer and no reflection animates: reduced motion shows the still image with no rule to undo", () => {
+test("outside the no-preference block, no layer animates: reduced motion shows the still image with no rule to undo", () => {
   const { rest } = split(css);
   for (const r of rules(rest)) {
-    if (/curtain__layer|curtain__reflection/.test(r.selector)) {
+    if (/curtain__layer/.test(r.selector)) {
       assert.ok(!/animation/.test(r.body), `${r.selector} animates outside the no-preference block`);
     }
   }
@@ -87,11 +118,11 @@ test("outside the no-preference block, no layer and no reflection animates: redu
 
 test("only the layers that move are promoted to a layer of their own", () => {
   const promoted = rules(css).filter((r) => /will-change/.test(r.body)).map((r) => r.selector).join(" ");
-  assert.match(promoted, /--moon/);
-  assert.match(promoted, /--clouds/);
-  assert.match(promoted, /--boat/);
+  assert.match(promoted, /--rise/);
+  assert.match(promoted, /--drift/);
+  assert.match(promoted, /--bob/);
   assert.match(promoted, /--shoot/);
-  assert.ok(!/--frame|--twinkle|--back|--mid|--front/.test(promoted));
+  assert.ok(!/--frame|--twinkle|--fade/.test(promoted));
 });
 
 test("the slow line grows the cartouche by a line, 8 s after the delay, and the failed state swaps the cartouches", async () => {
@@ -129,4 +160,144 @@ test("a template with no animation started, or none at all, changes nothing", ()
   carryAnimations([], scene);
   carryAnimations([{ startTime: null }], scene);
   assert.equal(scene[0]!.startTime, 900);
+});
+
+// --- the kept scene (card 317, T3) ---
+
+const layer = (inner: string, attrs = 'class="curtain__layer"') =>
+  `<svg ${attrs} viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true">${inner}</svg>`;
+const ok = layer('<path class="curtain__moon" d="M1 1h4"/>');
+
+test("sceneOr: the lake is a scene, as it is", () => {
+  assert.equal(sceneOr(scene), scene);
+});
+
+test("sceneOr: five hostile cases give nothing (the lake)", () => {
+  for (const bad of [
+    layer("<script>alert(1)</script>"),
+    layer('<path class="curtain__moon" onload="x()" d="M1 1"/>'),
+    layer('<path style="fill:url(https://evil/x)" d="M1 1"/>'),
+    layer('<path class="curtain__moon" d="M1 1&#x3c;"/>'),
+    "not a layer at all",
+  ]) assert.equal(sceneOr(bad), null, bad);
+  assert.equal(sceneOr(`${ok}\n${layer("<script/>")}`), null, "one bad line refuses the whole scene");
+});
+
+test("sceneOr: nothing, too heavy, too many layers, non-ASCII: the lake", () => {
+  assert.equal(sceneOr(""), null);
+  assert.equal(sceneOr(Array(33).fill(ok).join("\n")), null);
+  assert.equal(sceneOr(Array(32).fill(ok).join("\n")) === null, false);
+  assert.equal(sceneOr(ok.replace("M1 1h4", "M1 1h4é")), null);
+  assert.equal(sceneOr(layer(`<path class="curtain__moon" d="M${"1".repeat(600 * 1024)}"/>`)), null);
+});
+
+test("sceneOr: a newline or a quote hidden in a value is refused", () => {
+  assert.equal(sceneOr(ok.replace('d="M1 1h4"', 'd="M1\n1"')), null);
+  assert.equal(sceneOr(layer("", 'class="curtain__layer" onclick="x"')), null);
+  assert.equal(sceneOr(layer("", 'class="curtain__layer curtain__layer--evil"')), null);
+});
+
+// The cold-start template, run as the browser runs it: the script is serialised with toString(), so it must live alone.
+const BOTH = {
+  fr: { status: "{name} démarre…", slow: "C'est plus long que d'habitude…", by: "propulsé par Debussy v{version}" },
+  en: { status: "{name} is starting…", slow: "It takes longer than usual…", by: "powered by Debussy v{version}" },
+};
+function cold(kept: string | null | "throws", words: Parameters<typeof coldCurtain>[1] = BOTH) {
+  document.body.innerHTML = coldCurtain(scene, words);
+  const store = { getItem: (k: string) => { if (kept === "throws") throw new Error("denied"); return k === "debussy-curtain-kept" ? kept : null; } };
+  const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+  try {
+    for (const s of document.body.querySelectorAll("script")) new Function(s.textContent!)();
+  } finally {
+    if (real) Object.defineProperty(globalThis, "localStorage", real); else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+  return document.querySelector(".curtain__world")!.innerHTML;
+}
+const kept = (s: string) => JSON.stringify({ v: 1, scene: s, name: "Medicis", version: "1.0", language: "fr" });
+
+test("coldCurtain: without a kept curtain, or with an unreadable one, the lake stays", () => {
+  const lake = cold(null);
+  assert.ok(lake.includes("curtain-dhaze-1"));
+  assert.equal(cold("{not json"), lake);
+  assert.equal(cold("throws"), lake);
+  assert.equal(cold(JSON.stringify({ v: 2, scene: ok })), lake);
+});
+
+test("coldCurtain: a kept scene replaces the lake, a hostile one does not", () => {
+  const drawn = cold(kept(ok));
+  assert.ok(drawn.includes("curtain__moon") && !drawn.includes("curtain-dhaze-1"));
+  const lake = cold(null);
+  assert.equal(cold(kept(layer("<script>alert(1)</script>"))), lake);
+});
+
+// --- the cartouche names the instance (card 317, T4) ---
+
+test("pixelWord: « Medicis » is a path on the scene's grid, sized to its letters", () => {
+  const svg = pixelWord("Medicis")!;
+  assert.match(svg, /^<svg class="curtain__word" viewBox="0 0 \d+ 8" style="--sk-ww:\d+" aria-hidden="true"><path d="M[Mh\d. ]+"\/><\/svg>$/);
+  assert.equal(pixelWord("medicis"), svg, "the name is lower-cased");
+});
+
+test("pixelWord: 12 signs fit, 13 do not, a letter the font lacks does not, nothing is nothing", () => {
+  assert.ok(pixelWord("abcdefghijkl"));
+  assert.equal(pixelWord("abcdefghijklm"), null);
+  assert.equal(pixelWord("Médicis"), null);
+  assert.equal(pixelWord("<b>"), null);
+  assert.ok(pixelWord("my-box x"));
+  assert.equal(pixelWord(""), null);
+});
+
+test("the cartouche names the instance: its word, then under a rule the mention, both escaped", () => {
+  const html = curtainHtml(scene, { ...WORDS, name: "Medicis", by: "propulsé par Debussy v0.4.2" });
+  const cartouche = /<div class="curtain__cartouche">[\s\S]*<\/div>\s*<\/div>/.exec(html)![0];
+  assert.ok(!cartouche.includes("#curtain-word"));
+  assert.match(cartouche, /<svg class="curtain__word" viewBox="0 0 \d+ 8" style="--sk-ww:\d+"/);
+  assert.match(cartouche, /<p class="curtain__by"><span class="curtain__by-name">Medicis · <\/span>propulsé par Debussy v0\.4\.2<\/p>/);
+  assert.ok(cartouche.indexOf("curtain__status") < cartouche.indexOf("curtain__by"));
+  const hostile = curtainHtml(scene, { ...WORDS, name: "<i>&x", by: "<b> & v" });
+  assert.match(hostile, /<p class="curtain__name" aria-hidden="true">&lt;i&gt;&amp;x<\/p>/);
+  assert.match(hostile, /&lt;b&gt; &amp; v<\/p>/);
+  assert.ok(!/<i>|<b>/.test(hostile));
+});
+
+test("a name too long for pixels falls back to text; without an instance, the word « debussy » and no mention", () => {
+  const long = curtainHtml(scene, { ...WORDS, name: "a-very-long-instance-name", by: "x" });
+  assert.match(long, /<p class="curtain__name" aria-hidden="true">a-very-long-instance-name<\/p>/);
+  const none = curtainHtml(scene, WORDS);
+  assert.ok(none.includes('<use href="#curtain-word"/>'));
+  assert.ok(!none.includes("curtain__by") && !none.includes("curtain__name"));
+});
+
+test("coldCurtain: a kept curtain names the instance, in the kept language, English included", () => {
+  cold(JSON.stringify({ v: 1, scene: null, name: "Medicis", version: "0.4.2", language: "en" }));
+  assert.equal(document.querySelector(".curtain__status")!.textContent, "Medicis is starting…");
+  assert.match(document.querySelector(".curtain__by")!.textContent!, /powered by Debussy v0\.4\.2/);
+  assert.equal(document.querySelector(".curtain__slow")!.textContent, "It takes longer than usual…");
+  assert.ok(document.querySelector(".curtain__word path"));
+  assert.ok(!document.querySelector("#curtain-word + *, .curtain__word use"));
+});
+
+test("coldCurtain: French by default, and a name that does not draw is text, set as text", () => {
+  cold(JSON.stringify({ v: 1, scene: null, name: "<img src=x onerror=alert(1)>", version: "1", language: "xx" }));
+  assert.equal(document.querySelector(".curtain__status")!.textContent, "<img src=x onerror=alert(1)> démarre…");
+  assert.equal(document.querySelector(".curtain__name")!.textContent, "<img src=x onerror=alert(1)>");
+  assert.equal(document.querySelector(".curtain img"), null);
+  assert.match(document.querySelector(".curtain__by")!.textContent!, /propulsé par Debussy v1/);
+});
+
+test("coldCurtain: no name kept, no mention and the word « debussy »; a corrupt name is ignored", () => {
+  cold(JSON.stringify({ v: 1, scene: null, name: null, version: "1", language: "en" }));
+  assert.equal(document.querySelector(".curtain__by"), null);
+  assert.equal(document.querySelector(".curtain__status")!.textContent, "Debussy is starting…");
+  cold(JSON.stringify({ v: 1, scene: null, name: { x: 1 }, version: 3, language: "fr" }));
+  assert.equal(document.querySelector(".curtain__by"), null);
+});
+
+test("the mention reads in the status colour, the rule is the haze, and the name is text alone on a low window", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(flat, /\.curtain__by\s*{[^}]*border-top:[^;}]*var\(--sk-curtain-haze\)/);
+  assert.match(flat, /\.curtain__by\s*{[^}]*color:\s*var\(--sk-curtain-status\)/);
+  assert.match(flat, /\.curtain__name\s*{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(flat, /@media \(max-height: 520px\)\s*{[^}]*\.curtain__word[^}]*display:\s*none/);
 });

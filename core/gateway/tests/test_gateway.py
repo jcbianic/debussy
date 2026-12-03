@@ -539,3 +539,18 @@ def test_every_get_but_changes_reads_apart(file_world, tmp_path, path):
     finally:
         release.set()
         t.join()
+
+
+def test_the_console_reads_the_scene_of_the_waiting_screen_and_the_reason_it_is_refused(demo, demo_folder):
+    layer = (
+        '<svg class="curtain__layer" viewBox="0 0 4 4" style="--sk-x:0;--sk-y:0;--sk-w:4;--sk-h:4" aria-hidden="true">'
+        '<path class="curtain__ink" d="M0 0h4v1h-4z"/></svg>\n'
+    )
+    assert demo.get("/instance/curtain").json() == {"file": None, "scene": None, "layers": 0, "bytes": 0}  # none declared: the lake
+    toml = (demo_folder / "debussy.toml").read_text()
+    (demo_folder / "debussy.toml").write_text(toml.replace("[instance]\n", '[instance]\ncurtain = "curtain.svg"\n', 1))
+    (demo_folder / "curtain.svg").write_text(layer)
+    assert demo.get("/instance/curtain").json() == {"file": "curtain.svg", "scene": layer, "layers": 1, "bytes": len(layer)}
+    (demo_folder / "curtain.svg").write_text("<script>x</script>\n")
+    bad = demo.get("/instance/curtain")
+    assert bad.status_code == 422 and bad.json()["code"] == "BAD_CURTAIN" and "<script> n'est pas un calque" in bad.text

@@ -8,6 +8,9 @@ GET  /instance/icon     the file of the instance's icon (`icon` in its definitio
 PUT  /instance/icon     the image as the body: the Director's new icon, written in the instance's folder and named in its
                         `debussy.toml` (a restart applies it when its name changed); the definition as the file says it now; 422 for
                         what is no image (PNG, JPEG, GIF, WebP, ICO, SVG) or weighs more than 512 Kio, 404 when Debussy runs bare
+GET  /instance/curtain  {file, scene, layers, bytes}: the scene of the waiting screen the instance declares (`[instance] curtain`), read at each
+                        ask (no restart), checked and rewritten (ADR 0114): `scene` null when it declares none (the lake); 422
+                        `BAD_CURTAIN`, with the line and the reason, for a file that is absent, outside the folder or refused
 GET  /instance/favicon  the console's favicon, drawn from that icon (an SVG); 404 as the icon
 GET  /instance/update?fresh=
                         {running, latest, behind: [versions above the running one], up_to_date, source, checked_at}: the last
@@ -70,7 +73,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Conversations, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
+from debussy.instance import About, ConsoleCommand, Conversations, CurtainView, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -121,6 +124,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/icon", response_model=Instance)
     def set_icon(content: bytes = Body(media_type="image/*")) -> Instance:
         return bricks().instance.set_icon(content)
+
+    @r.get("/curtain", response_model=CurtainView)
+    def curtain() -> CurtainView:
+        return bricks().instance.curtain()
 
     @r.get("/favicon", response_class=Response, responses={200: {"content": {"image/svg+xml": {}}}})
     def favicon() -> Response:

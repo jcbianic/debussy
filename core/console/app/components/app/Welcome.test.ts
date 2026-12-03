@@ -52,3 +52,12 @@ test("every field has a visible label", async () => {
     assert.ok(input.id && find(`label[for="${input.id}"]`)?.textContent!.trim(), `${field} has no label`);
   }
 });
+
+test("the invitation is headed by the kept instance's name; without one, by the word « debussy »", async () => {
+  const named = await mount(Welcome, { sending: false, failure: "", name: "Medicis" });
+  assert.ok(named.find(".door .curtain__word path"));
+  assert.equal(named.find(".door .curtain__word use"), null);
+  named.unmount();
+  const bare = await mount(Welcome, { sending: false, failure: "" });
+  assert.ok(bare.find(".door .curtain__word use"));
+});

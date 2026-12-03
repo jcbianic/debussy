@@ -17,6 +17,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   steward: () => gateway<InstanceSteward>("/api/assignments/instance-steward"),
   /** Who speaks for an assignment (its `key`, `assignment:<id>`): its agent's name, face and function. */
   assignmentPersona: (key: string) => gateway<Persona | null>(`/api/assignments/${encodeURIComponent(key)}/persona`),
+  /** The scene of the waiting screen the instance declares, checked and rewritten by the core; `scene: null`: it declares none (the lake); 422 `BAD_CURTAIN`: refused (the lake too). */
+  curtain: () => gateway<Schemas["CurtainView"]>("/api/instance/curtain"),
   /** Does the Product answer? Checked now (a few seconds): read as the page opens and on demand, never on a tick. */
   /** A new session of the instance: its brief, then the text (which may be empty). */
   start: (text: string, files: Upload[] = []) => gateway<InstanceTold>("/api/instance/sessions", { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),

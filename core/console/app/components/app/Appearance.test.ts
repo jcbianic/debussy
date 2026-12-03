@@ -7,6 +7,7 @@ import Appearance from "./Appearance.vue";
 const props = {
   palette: "strip", style: "strip", mode: "dark", language: "fr", collapsed: false,
   palettes: [{ id: "strip", label: "Strip" }], styles: [{ id: "strip", label: "Strip" }], modes: [{ id: "dark", label: "Sombre" }],
+  curtain: "animated", curtains: [{ id: "animated", label: "Animé" }, { id: "still", label: "Fixe" }, { id: "bare", label: "Sans décor" }],
   languages: [{ id: "fr", label: "Français" }, { id: "en", label: "English" }],
 };
 
@@ -26,4 +27,18 @@ test("choosing a language emits it, and the group is named in the reader's langu
     assert.equal(en.find("[data-test=appearance-language]")!.getAttribute("aria-label"), "Language");
   });
   assert.ok(find("[data-test=appearance-palette]"));
+});
+
+test("the waiting screen is a fifth choice: Animated, Still, Bare, and choosing one emits it", async () => {
+  const { find, findAll, emitted } = await mount(Appearance, props);
+  assert.equal(find("[data-test=appearance-curtain]")!.getAttribute("aria-label"), "Écran d'attente");
+  assert.deepEqual(findAll("[data-test=appearance-curtain] button").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Animé", "true"], ["Fixe", "false"], ["Sans décor", "false"]]);
+  (findAll("[data-test=appearance-curtain] button")[2] as HTMLElement).click();
+  assert.deepEqual(emitted["update:curtain"], [["bare"]]);
+});
+
+test("the sentence on reduced motion appears only when the system asks for less motion", async () => {
+  assert.equal((await mount(Appearance, props)).find("[data-test=appearance-reduced]"), null);
+  const reduced = await mount(Appearance, { ...props, reduced: true });
+  assert.match(reduced.find("[data-test=appearance-reduced]")!.textContent!, /moins de mouvement/);
 });

@@ -57,6 +57,15 @@
       "style": "Style",
       "mode": "Mode",
       "language": "Language",
+      "curtain": {
+        "title": "Waiting screen",
+        "reduced": "Animated stays still when the system asks for less motion."
+      },
+      "curtains": {
+        "animated": "Animated",
+        "still": "Still",
+        "bare": "Bare"
+      },
       "languages": {
         "fr": "Français",
         "en": "English"
@@ -761,11 +770,12 @@
       }
     },
     "curtain": {
-      "failed": "Debussy does not answer.",
+      "failed": "{name} does not answer.",
       "retry": "Try again",
-      "restarting": "Debussy is restarting…",
-      "starting": "Debussy is starting…",
-      "slow": "It takes longer than usual…"
+      "restarting": "{name} is restarting…",
+      "starting": "{name} is starting…",
+      "slow": "It takes longer than usual…",
+      "poweredBy": "powered by Debussy v{version}"
     },
     "owner": {
       "director": "Director"

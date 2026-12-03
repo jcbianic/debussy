@@ -35,8 +35,9 @@ const tongue = useTongue();
 const here = computed(() => navPath(route.path, trail.value));   // where the sidebar reads the page: a card is in its board
 const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value, tongue.value), tongue.value));
 
-const { palette: colours, palettes, style, styles, loadPulled } = useAppearance();   // not `palette`: that is the commands' (⌘K)
+const { palette: colours, palettes, style, styles, curtain, curtains, loadPulled } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
+const reducedMotion = useReducedMotion();
 const { language, languages } = useLanguage();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
@@ -136,6 +137,9 @@ const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: n
 const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
+// The curtain draws the scene the browser kept: fed here on each load (the instance's scene, read in the browser; its name and Debussy), read by the door too.
+const { scene: curtainScene } = useInstanceCurtain();
+const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -150,7 +154,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
@@ -183,7 +187,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
       </template>
     </SessionThread>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
-    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
+    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" :kept="kept" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>

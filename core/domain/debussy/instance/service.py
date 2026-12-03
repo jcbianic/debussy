@@ -8,6 +8,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     state()             the instance's sessions, the definition as its file says it now and what a restart would
                         change, a restart asked and how the last one went, the pause, and what waits for the
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
+    curtain()           the scene of the waiting screen the instance declares (`curtain`), read at each ask, checked and rewritten (curtain.py)
     icon()              the file of the instance's icon (`icon` in its definition), inside its folder
     favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
@@ -49,12 +50,13 @@ from typing import Any
 from pydantic import computed_field
 
 from debussy.agent import AgentPost, Attachment
+from debussy.instance import curtain, palette, rename, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
-from debussy.instance import palette, rename, style
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
+from debussy.instance.curtain import CurtainView
 from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
@@ -179,6 +181,30 @@ class Keeper:
 
     def favicon(self) -> str:
         return icons.favicon(self.icon().read_bytes())
+
+    def curtain(self) -> CurtainView:
+        """The scene the instance's waiting screen draws (`[instance] curtain`, read at each ask: no restart), checked and rewritten;
+        `scene=None` when it declares none or Debussy runs bare (the lake, not an error). INVALID `BAD_CURTAIN` when the file is
+        absent, outside the folder, unreadable or refused: the console draws the lake for all of them."""
+        if self.definition is None:
+            return CurtainView()
+        folder = self.definition.folder.resolve()
+        try:
+            name = curtain.declared((folder / FILE).read_text())
+        except OSError:
+            name = None
+        if name is None:
+            return CurtainView()
+        path = (folder / name).resolve()
+        if not path.is_relative_to(folder) or not path.is_file():
+            raise invalid("BAD_CURTAIN", f"{name} : aucun fichier de ce nom dans le dossier de l'instance")
+        try:
+            curtain.fits(path.stat().st_size)  # before the read: a huge file is refused unread
+            text = path.read_bytes().decode()  # not read_text: a carriage return is not turned into a line end
+        except (OSError, UnicodeDecodeError) as e:
+            raise invalid("BAD_CURTAIN", f"{name} : illisible ({e.__class__.__name__})") from None
+        scene = curtain.read(text)
+        return CurtainView(file=name, scene=scene.text, layers=scene.layers, bytes=scene.bytes)
 
     def set_icon(self, content: bytes) -> Instance:
         """The definition as its file says it once the icon is written; INVALID for what is no image, or while the file does not read."""

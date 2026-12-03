@@ -1303,3 +1303,23 @@ def test_an_installed_update_with_nowhere_to_go_moves_nothing_and_stops_nothing(
     r = installed_verb(fake, "start")
     assert r.exit_code == 0 and "UPDATE: UP_TO_DATE: " in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
     assert [c for c in fake.calls if c[0] == "run, to the terminal"] == [] and Cycle(tmp_path / "state").phase().state == "failed"
+
+
+LAYER = (
+    '<svg class="curtain__layer" viewBox="0 0 4 4" style="--sk-x:0;--sk-y:0;--sk-w:4;--sk-h:4" aria-hidden="true">'
+    '<path class="curtain__ink" d="M0 0h4v1h-4z"/></svg>\n'
+)
+
+
+def test_instance_curtain_accepts_a_scene_says_its_weight_and_refuses_with_the_reason(tmp_path, verb, FakeStack):
+    said = verb(FakeStack(), "instance", "curtain")
+    assert said.exit_code == 0 and "no curtain: the lake" in said.output
+    declared = 'curtain = "curtain.svg"\n'
+    (tmp_path / "demo").mkdir(exist_ok=True)
+    (tmp_path / "demo" / "curtain.svg").write_text(LAYER * 2)
+    r = verb(FakeStack(), "instance", "curtain", toml=declared)
+    assert r.exit_code == 0 and "curtain.svg: 2 layers" in r.output and f"{len(LAYER) * 2} bytes" in r.output
+    assert '"layers": 2' in verb(FakeStack(), "instance", "curtain", "--json", toml=declared).output
+    (tmp_path / "demo" / "curtain.svg").write_text(LAYER + "<script>x</script>\n")
+    bad = verb(FakeStack(), "instance", "curtain", toml=declared)
+    assert bad.exit_code == 2 and "BAD_CURTAIN" in bad.output and "ligne 2 : <script> n'est pas un calque" in bad.output

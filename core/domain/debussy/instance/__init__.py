@@ -21,6 +21,8 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.styles(); keeper.preview_style(word, source); keeper.pull_style(word, source, version)
                                               # the kind `style` (ADR 0093, D12), the same way under `styles/<word>.toml`: a base and
                                               # typed, bounded values, no CSS
+    keeper.curtain()                          # the scene of the waiting screen the instance declares (`[instance] curtain`, read at each ask,
+                                              # checked and rewritten by curtain.py: a file refused is refused whole), or none: the lake
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
@@ -37,7 +39,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
-Behind it: palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
+Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`).
 
@@ -52,6 +54,7 @@ from pathlib import Path
 from debussy.account import Closed
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.instance.curtain import CurtainView
 from debussy.instance.palette import PaletteView
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
@@ -138,6 +141,7 @@ __all__ = [
     "ConsoleCommand",
     "Conversations",
     "Created",
+    "CurtainView",
     "Keeper",
     "PaletteView",
     "Reloaded",

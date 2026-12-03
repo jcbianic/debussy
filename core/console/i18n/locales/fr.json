@@ -57,6 +57,15 @@
       "style": "Style",
       "mode": "Mode",
       "language": "Langue",
+      "curtain": {
+        "title": "Écran d'attente",
+        "reduced": "Animé reste fixe quand le système demande moins de mouvement."
+      },
+      "curtains": {
+        "animated": "Animé",
+        "still": "Fixe",
+        "bare": "Sans décor"
+      },
       "languages": {
         "fr": "Français",
         "en": "English"
@@ -761,11 +770,12 @@
       }
     },
     "curtain": {
-      "failed": "Debussy ne répond pas.",
+      "failed": "{name} ne répond pas.",
       "retry": "Réessayer",
-      "restarting": "Debussy redémarre…",
-      "starting": "Debussy démarre…",
-      "slow": "C'est plus long que d'habitude…"
+      "restarting": "{name} redémarre…",
+      "starting": "{name} démarre…",
+      "slow": "C'est plus long que d'habitude…",
+      "poweredBy": "propulsé par Debussy v{version}"
     },
     "owner": {
       "director": "Directeur"
