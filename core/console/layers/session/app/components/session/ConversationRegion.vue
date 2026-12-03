@@ -21,13 +21,20 @@ const { data, chat, persona, live, text, files, sending, annotating, submit, ret
 watch(() => props.composer?.prefill, (v) => { if (v && !text.value) text.value = v; }, { immediate: true });
 watch(text, (v) => emit("draft", !!v.trim()), { immediate: true });
 onBeforeUnmount(() => emit("draft", false));   // the owner's tab says « message en cours » while one is written
+// The thread draws a field of its own where the start drew one: a field that had the focus when the read answered gives it to its successor.
+const body = ref<HTMLElement | null>(null);
+watch(() => !!chat.value, async () => {
+  const had = !!body.value?.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement;
+  await nextTick();
+  if (had) body.value?.querySelector("textarea")?.focus({ preventScroll: true });
+}, { flush: "pre" });
 const who = computed(() => chat.value?.persona ?? persona.value);
 const busy = computed(() => sending.busy.value || annotating.busy.value);
 </script>
 
 <template>
   <slot name="head" :persona="who" :session="data?.session ?? null" :retitle="retitle" :busy="busy" :failure="annotating.failure.value" />
-  <div v-bind="$attrs">
+  <div ref="body" v-bind="$attrs">
     <slot />
     <SessionChat v-if="session && chat" :chat="chat" :session="session" :now="now">
       <template #footer>

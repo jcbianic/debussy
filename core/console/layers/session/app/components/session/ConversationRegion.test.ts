@@ -178,3 +178,18 @@ test("without a composer, what is written goes to the session's messages and the
   await submit(second.find);
   assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[0]!.body, { text: "mot", files: [] });
 });
+
+test("the field keeps the focus when the read answers and the thread replaces the start", async () => {
+  serve();
+  let answer!: (v: unknown) => void;
+  gateway.on("GET /api/sessions/s1", () => new Promise((r) => { answer = r; }));
+  const m = await mount(ConversationRegion, { session: "s1", composer: undefined });
+  await nextTick();
+  const before = m.find("textarea[data-test=message]") as HTMLTextAreaElement;
+  before.focus();
+  answer(detail("s1"));
+  await settle();
+  const after = m.find("textarea[data-test=message]");
+  assert.notEqual(after, before, "the thread drew its own field");
+  assert.ok(document.activeElement === after, "and it has the focus");
+});

@@ -1,42 +1,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import RelationsJoin from "./RelationsJoin.vue";
 
-// The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
-(globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
+startEach(import.meta.url);
 
-const chat = { runs: [], queue: [] };
-const props = (more = {}) => ({ name: "d1", session: "s2", chat, now: Date.parse("2026-11-19T10:30:00Z"), live: false, busy: false, failure: "", message: "", files: [], ...more });
+// The panel reads its party's session through the Session layer's region, on the fake gateway.
+const serve = (session: Record<string, unknown> = {}) => {
+  gateway.on("GET /api/sessions/s2", { session: { id: "s2", name: "d1", status: "idle", owner: "director", ...session }, runs: [], messages: [] });
+  gateway.on("GET /api/sessions/s2/trace", { runs: [] });
+  gateway.on("POST /api/sessions/s2/messages", { ok: true });
+};
+const props = (more = {}) => ({ name: "d1", session: "s2", replay: false, ...more });
+const open = async (more = {}, session = {}) => { serve(session); const m = await mount(RelationsJoin, props(more)); await settle(); return m; };
 
-test("the panel says whose conversation it is, links to its session's page, draws the conversation and its composer", async () => {
-  const { find } = await mount(RelationsJoin, props());
+test("the panel says whose conversation it is, links to its session's page, reads the session, draws its composer", async () => {
+  const { find } = await open();
   assert.equal(find("[data-test=join-name]")!.textContent, "d1");
   assert.equal(find("[data-test=join-page]")!.getAttribute("href"), "/observability/sessions/s2");
-  assert.ok(find("[data-test=message]"), "the composer");
+  assert.equal(gateway.to("GET /api/sessions/s2").length, 1);
+  assert.ok(find("textarea[data-test=message]"), "the composer");
   assert.equal(find("[data-test=join-archived]"), null);
   assert.equal(find("[data-test=join-reading]"), null);
 });
 
-test("an archived session says that a message wakes it; a run under way changes the composer's help; with no chat it says it is read", async () => {
-  assert.ok((await mount(RelationsJoin, props({ archived: true }))).find("[data-test=join-archived]"));
-  const idle = (await mount(RelationsJoin, props())).find("textarea")!.getAttribute("placeholder");
-  const live = (await mount(RelationsJoin, props({ live: true }))).find("textarea")!.getAttribute("placeholder");
-  assert.notEqual(idle, live);
-  assert.ok((await mount(RelationsJoin, props({ chat: null }))).find("[data-test=join-reading]"));
+test("what is written goes to the session's messages", async () => {
+  const { find } = await open();
+  const f = find("textarea") as HTMLTextAreaElement;
+  f.value = "salut";
+  f.dispatchEvent(new Event("input"));
+  await nextTick();
+  find("form[data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/sessions/s2/messages")[0]!.body, { text: "salut", files: [] });
 });
 
-test("× asks to close and a send asks to tell", async () => {
-  const { find, emitted } = await mount(RelationsJoin, props({ message: "salut" }));
+test("an archived session says that a message wakes it; a run under way changes the composer's help", async () => {
+  assert.ok((await open({}, { archived: true })).find("[data-test=join-archived]"));
+  const idle = (await open()).find("textarea")!.getAttribute("placeholder");
+  const live = (await open({}, { status: "running" })).find("textarea")!.getAttribute("placeholder");
+  assert.notEqual(idle, live);
+});
+
+test("× asks to close", async () => {
+  const { find, emitted } = await open();
   find("[data-test=join-close]")!.dispatchEvent(new Event("click", { bubbles: true }));
   assert.equal(emitted.close!.length, 1);
-  find("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
-  assert.equal(emitted.tell?.length, 1);
 });
 
 test("Escape closes the panel and goes no further, unless a field already took it", async () => {
-  const { find, emitted } = await mount(RelationsJoin, props());
+  const { find, emitted } = await open();
   let reached = 0;
   document.body.addEventListener("keydown", () => { reached += 1; });
   find("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
@@ -49,18 +64,18 @@ test("Escape closes the panel and goes no further, unless a field already took i
 });
 
 test("the composer takes the focus on opening, but not on a touch screen", async () => {
-  const { find } = await mount(RelationsJoin, props());
-  assert.equal(document.activeElement, find("textarea"));
-  (document.activeElement as HTMLElement).blur();
+  const first = await open();
+  assert.equal(document.activeElement, first.find("textarea"));
+  first.unmount();
   const was = globalThis.matchMedia;
-  globalThis.matchMedia = ((q: string) => ({ matches: q.includes("coarse") })) as never;
+  globalThis.matchMedia = ((q: string) => ({ matches: q.includes("coarse"), addEventListener() {}, removeEventListener() {} })) as never;
   try {
-    const touch = await mount(RelationsJoin, props());
+    const touch = await open();
     assert.notEqual(document.activeElement, touch.find("textarea"));
   } finally { globalThis.matchMedia = was; }
 });
 
 test("it says now only in a replay", async () => {
-  assert.equal((await mount(RelationsJoin, props())).find("[data-test=join-now]"), null);
-  assert.ok((await mount(RelationsJoin, props({ replay: true }))).find("[data-test=join-now]"));
+  assert.equal((await open()).find("[data-test=join-now]"), null);
+  assert.ok((await open({ replay: true })).find("[data-test=join-now]"));
 });
