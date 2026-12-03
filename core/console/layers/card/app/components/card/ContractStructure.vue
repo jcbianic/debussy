@@ -6,7 +6,14 @@ import type { CardContract } from "../../utils/cards";
 type Cell = CardContract["rows"][number]["cells"][number];
 const props = defineProps<{ cell: Cell }>();
 const { t } = useI18n();
-const word = computed(() => (props.cell.state === "unmeasured" && props.cell.why ? t("card.contract.unmeasuredWhy", { why: props.cell.why }) : t(`card.contract.${props.cell.state}`)));
+const word = computed(() => {
+  const { state, why } = props.cell;
+  if (state === "unmeasured" && why) return t("card.contract.unmeasuredWhy", { why });
+  if (state === "verified") return t("card.contract.verified");
+  if (state === "unproven") return t("card.contract.unproven");
+  if (state === "unmeasured") return t("card.contract.unmeasured");
+  return t("card.contract.promised");
+});
 </script>
 
 <template>
