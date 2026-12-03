@@ -109,6 +109,8 @@ says why for each entry, and only shrinks.
   Write the test first when you can (`/tdd`). A console presenter's test sits beside it (`Columns.test.ts`) and mounts it with
   `console/test/mount.ts`; a composable's test opens with `startEach(import.meta.url)` and awaits the `unmount()` of what it mounts
   (`console/test/composable.ts`). `pytest --cov` fails under 95 % of lines and branches.
+  A test that proves a criterion of its card declares it (`@pytest.mark.proves("309:C1")`; node: the title opens with `309:C1`), so that
+  `tools/report.py` carries it to the measure (ADR 0072, card 309); never a criterion of another card (nothing can hold it: the measure only drops the proofs of other cards, the review holds the rule).
 - **A new brick lives in four places** (ADR 0014): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py` and `console/layers/<brick>/`, and its name is in the import contracts (`[tool.importlinter]`). It may enter as
   a skeleton in the four and grow slice by slice. `test_every_brick_is_wired_served_spoken_and_shown`,

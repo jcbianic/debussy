@@ -188,6 +188,8 @@ export const cardRedirectPath = (params: { id?: string | string[]; type?: string
 /** A version of an artifact type has a page of its own: `/cards/<id>/artifacts/<type>/<n>`, `n`
  *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
 export const cardArtifactPath = (c: Pick<CardView, "id">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
+/** Where a finding of the review opens (card 309): the page of its version, on its file, at its line (`#L<n>`, the anchor of the source's row). */
+export const cardFindingPath = (card: number, f: { type: string; version: number; artifact: number; line: number }) => `${cardArtifactPath({ id: card }, f.type, f.version)}?f=${f.artifact}#L${f.line}`;
 
 /** Whether a type's versions have a page that reads them: every form but a link, which is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";

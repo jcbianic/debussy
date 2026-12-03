@@ -228,6 +228,16 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
     ]
 
 
+TALLY = {
+    "verified": "verified",
+    "to_see": "to see",
+    "contested": "contested",
+    "unproven": "without proof",
+    "unmeasured": "not measured",
+    "promised": "promised",
+}
+
+
 WHY = {"fast": "fast suite", "unreadable": "unreadable report", "baseless": "no reference", "no_patch": "no patch line"}
 
 
@@ -246,6 +256,10 @@ def contract_line(d: CardDetail) -> list[str]:
         )
     if c.structure:
         line += " · structure: " + ", ".join(f"{n} {x}" for x, n in c.structure.items())
+    if c.judged and c.tally:  # the contract is judged at the validation: no count before
+        line += " · rows: " + ", ".join(f"{c.tally[k]} {w}" for k, w in TALLY.items() if k in c.tally)
+        if "off" in c.tally:
+            line += f" · {c.tally['off']} off contract"
     return [line]
 
 

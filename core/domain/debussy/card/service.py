@@ -1378,6 +1378,7 @@ class Cards:
             line.timings,
             [j.measurement(e) for _, e in ended],
             suite=line.suite,
+            card=c.id,
             reference=ended[0][0].id if ended else None,
             usual=self._cycle_for(c.board).cards.targets.learn(figures) if c.board else None,
         )
@@ -1731,10 +1732,13 @@ class Cards:
         last = _last_measured(journal)
         measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
+        groups = j.groups(journal, held, w, names, awaited, working)
         return CardDetail(
             contract=ct.grid(
+                c.id,
                 held,
                 w.types,
+                groups,
                 j.measurement(last) if last else None,
                 cycles is not None and cycles.cards.validating(facts),
             ),
@@ -1762,7 +1766,7 @@ class Cards:
             waiting=j.waiting(asked, journal, names),
             course=j.course(journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited]),
             since=j.since(journal),
-            groups=j.groups(journal, held, w, names, awaited, working),
+            groups=groups,
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal, doing.handler_agent),
             recapped_at=last.at if (last := _last_recap(journal)) else "",

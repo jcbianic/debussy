@@ -851,21 +851,50 @@ class MeasureRow(View):
     state: Literal["in", "out", "short", "absent", "plain"] = "plain"
 
 
+class ContractShot(View):
+    """Where a capture that cites a criterion stands: its type, the version of that type and the key and config the captures tab opens on."""
+
+    type: str
+    version: int
+    key: str
+    config: str = ""
+    label: str = ""
+
+
 class ContractCell(View):
     """One proof a criterion promises; `state` is what it stands at: `promised` (nothing said yet, or the plan's promise not yet judged),
-    `verified`, `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
+    `verified`, `to_see` (a capture cites the criterion: a capture is never verified), `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
     promised that the measure found (`found`) and did not (`missing`), each as the plan writes it (`card`, `+a→b`, `+brick:Name`), and
-    `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all)."""
+    `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all). The `test` cell is `verified`
+    with the `tests` that ran, or `unmeasured` (`why` `fast`: the fast track does not run the suite that holds it) when they only exist
+    in the sources."""
 
     proof: Literal["test", "capture", "structure"]
-    state: Literal["promised", "verified", "unproven", "unmeasured"] = "promised"
+    state: Literal["promised", "verified", "to_see", "unproven", "unmeasured"] = "promised"
     found: list[str] = []
     missing: list[str] = []
-    why: Literal["", "console", "tool"] = ""
+    why: Literal["", "console", "tool", "fast"] = ""
+    shots: list[
+        ContractShot
+    ] = []  # the `capture` cell, `to_see`: the proofs of the last version whose `expect` cites the criterion (card 309)
+    tests: list[str] = []  # the `test` cell: the tests that declared the criterion and ran, each `suite:name` (card 309)
+
+
+class ContractFinding(View):
+    """A finding of the review (`[Rn: C3]`): its id, the line it stands on, what it says, the criteria it names and where to open it: the
+    type, the version and the artifact (its id) of the review's last deposit (card 309)."""
+
+    id: str
+    line: int
+    text: str
+    criteria: list[str] = []
+    type: str
+    version: int
+    artifact: int
 
 
 class ContractRow(View):
-    """One criterion of the contract: its id (`C3`), its text, and its promised cells only, in the canonical order of the proofs."""
+    """One criterion of the contract: its id (`C3`), its text, and its cells in the canonical order of the proofs: the promised ones, and a box a test or a capture drew itself."""
 
     id: str
     text: str
@@ -873,6 +902,12 @@ class ContractRow(View):
     tickets: list[
         str
     ] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
+    state: Literal["verified", "to_see", "promised", "unmeasured", "unproven", "contested"] = (
+        "promised"  # its worst box, a finding on it making it contested first (card 309): the order is contract.WORST
+    )
+    findings: list[
+        ContractFinding
+    ] = []  # the findings of the review's last deposit that name it: the row is contested (card 309); its boxes keep their state
 
 
 class ContractPromise(View):
@@ -903,6 +938,14 @@ class ContractView(View):
     rows: list[ContractRow]
     tickets: int = 0  # the tickets of the plan deposited; 0 before it
     promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
+    commit: str = ""  # the commit the last measure was taken at (short): what a verified test box was verified on; empty before a measure
+    tally: dict[
+        str, int
+    ] = {}  # the rows by state (`verified`, `to_see`, `contested`, `unproven`, `unmeasured`, `promised`) and the findings `off` contract, a zero left out (card 309)
+    judged: bool = (
+        False  # the card is at its validation: a promise nothing proved is `unproven` and the console shows the tally (card 309, D6)
+    )
+    off: list[ContractFinding] = []  # the findings of the review that name no criterion of the contract (« Hors contrat »)
     outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
     structure: dict[
         str, int

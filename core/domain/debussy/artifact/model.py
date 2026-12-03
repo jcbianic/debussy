@@ -65,6 +65,7 @@ class ArtifactType:
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
     plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
+    findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
 
     @property
     def answered(self) -> bool:
@@ -120,6 +121,17 @@ class Proposal:
 
     id: str
     line: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Finding:
+    """A finding of a review: the bullet or heading that opens with `[Rn]` or `[Rn: C3, C5]` (`id`, the line it stands on, from 1,
+    the criteria it names, and what it says after the marker)."""
+
+    id: str
+    line: int
+    criteria: tuple[str, ...]
     text: str
 
 
@@ -204,6 +216,7 @@ class Deposit:
     criteria: tuple[
         Criterion, ...
     ] = ()  # a file whose type declares a contract: the criteria of its section, read at the deposit and kept in `content`
+    findings: tuple[Finding, ...] = ()  # a file whose type marks a review: its `[Rn]` findings, read at the deposit and kept in `content`
     tickets: tuple[Ticket, ...] = ()  # a file whose type declares a plan: the tickets of its `toml contract` block, kept in `content`
 
     @property
@@ -339,6 +352,8 @@ def content(d: Deposit) -> str:
         found["proposals"] = [{"id": p.id, "line": p.line, "text": p.text} for p in d.proposals]
     if d.criteria:
         found["criteria"] = [{"id": c.id, "line": c.line, "proofs": list(c.proofs), "text": c.text} for c in d.criteria]
+    if d.findings:
+        found["findings"] = [{"id": f.id, "line": f.line, "criteria": list(f.criteria), "text": f.text} for f in d.findings]
     if d.tickets:
         found["tickets"] = [
             {"id": t.id, "criteria": list(t.criteria), "bricks": list(t.bricks), "edges": list(t.edges), "interfaces": list(t.interfaces)}
@@ -384,6 +399,7 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
         path=x.get("path", ""),
         proposals=tuple(Proposal(p["id"], p["line"], p["text"]) for p in x.get("proposals", ())),
         criteria=tuple(Criterion(c["id"], c["line"], tuple(c["proofs"]), c["text"]) for c in x.get("criteria", ())),
+        findings=tuple(Finding(f["id"], f["line"], tuple(f["criteria"]), f["text"]) for f in x.get("findings", ())),
         tickets=tuple(
             Ticket(t["id"], tuple(t["criteria"]), tuple(t["bricks"]), tuple(t["edges"]), tuple(t["interfaces"]))
             for t in x.get("tickets", ())
@@ -418,6 +434,25 @@ def proposals(text: str) -> tuple[Proposal, ...]:
                     f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un repère ne se réemploie pas",
                 )
             found[m.group(1)] = Proposal(m.group(1), n, m.group(2))
+    return tuple(found.values())
+
+
+_FINDING = re.compile(r"(?:[-*]|#{1,6})[ \t]+\[(R\d+)(?::\s*(C\d+(?:\s*,\s*C\d+)*))?\]\s+(.*\S)\s*")
+
+
+def findings(text: str) -> tuple[Finding, ...]:
+    """The findings of a markdown text: its bullets (`-` or `*`) and headings whose first word is `[R<n>]` or `[R<n>: C<m>, …]`, outside a
+    fenced block, in the order of the file. An `Rn` that stands twice is refused (`FINDING`) with both lines."""
+    found: dict[str, Finding] = {}
+    for n, line in _unfenced(text):
+        if m := _FINDING.fullmatch(line.strip()):
+            if m.group(1) in found:
+                raise invalid(
+                    "FINDING",
+                    f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un constat ne se réemploie pas",
+                )
+            named = tuple(c.strip() for c in m.group(2).split(",")) if m.group(2) else ()
+            found[m.group(1)] = Finding(m.group(1), n, named, m.group(3))
     return tuple(found.values())
 
 

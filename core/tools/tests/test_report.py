@@ -489,3 +489,140 @@ def test_an_architecture_test_that_exits_leaves_the_edges_measured(tmp_path):
     found = rp.structure_figures(rp.run, root / "core", print)
     assert found["structure"]["unmeasured"] == {"console": "console", "names": "tool"} and "edges" in found["structure"]
     assert found["structure.edges"] == 0
+
+
+# --- the proofs of a criterion: a test that declares `<card>:Cn` is a name of the report, `proof:<card>:Cn:<suite>:<test>` (ADR 0072 D1, card 309)
+
+
+def pytest_case(name, classname, *proves, skipped=False):
+    props = "".join(f'<property name="proves" value="{p}"/>' for p in proves)
+    return f'<testcase classname="{classname}" name="{name}" time="0.1"><properties>{props}</properties>{"<skipped/>" if skipped else ""}</testcase>'
+
+
+def raw_junit(*cases):
+    return f"<testsuites><testsuite>{''.join(cases)}</testsuite></testsuites>"
+
+
+@pytest.mark.proves("309:C1")
+def test_a_passing_declared_test_is_a_proof_name(tmp_path):
+    path = tmp_path / rp.JUNIT["pytest"]
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        raw_junit(
+            pytest_case("test_a", "tests.test_x", "309:C1", "309:C2"),  # one test, two criteria
+            pytest_case("test_skipped", "tests.test_x", "309:C1", skipped=True),  # a skipped test proves nothing
+            pytest_case("test_plain", "tests.test_x"),
+        )
+    )
+    node = tmp_path / rp.JUNIT["console"]
+    node.parent.mkdir(parents=True)
+    node.write_text(raw_junit('<testcase name="309:C2 a box opens" time="0.1"/>', '<testcase name="a plain test" time="0.1"/>'))
+    found = rp.proof_figures(tmp_path, print, ("pytest", "console"))
+    assert found == {
+        "proof:309:C1:pytest:tests.test_x.test_a": 1,
+        "proof:309:C2:pytest:tests.test_x.test_a": 1,
+        "proof:309:C2:console:309:C2 a box opens": 1,
+    }
+
+
+@pytest.mark.proves("309:C1")
+def test_in_the_fast_track_a_declaration_not_run_is_said_not_measured(tmp_path):
+    e2e = tmp_path / "console" / "e2e"
+    e2e.mkdir(parents=True)
+    (e2e / "contract.e2e.test.mjs").write_text(
+        'test("309:C3 a contested box opens the review", async () => {});\ntest("no declaration", () => {});\n'
+    )
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_slow.py").write_text(
+        'import pytest\n\n@pytest.mark.slow\n@pytest.mark.proves("309:C1", "309:C2")\ndef test_waits():\n    pass\n\n'
+        '@pytest.mark.proves("309:C1")\ndef test_ran():\n    pass\n'
+    )
+    path = tmp_path / rp.JUNIT["pytest"]
+    path.parent.mkdir(parents=True)
+    path.write_text(raw_junit(pytest_case("test_ran", "tests.test_slow", "309:C1")))
+    found = rp.proof_figures(tmp_path, print, ("pytest", "console"))
+    assert found == {
+        "proof:309:C1:pytest:tests.test_slow.test_ran": 1,
+        "proof:309:C1:pytest:tests/test_slow.py": 0,
+        "proof:309:C2:pytest:tests/test_slow.py": 0,
+        "proof:309:C3:e2e:console/e2e/contract.e2e.test.mjs": 0,
+    }
+
+
+@pytest.mark.proves("309:C1")
+def test_the_report_holds_the_proofs_beside_the_other_numbers(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    path = tmp_path / rp.JUNIT["pytest"]
+    path.parent.mkdir(parents=True)
+    path.write_text(raw_junit(pytest_case("test_a", "t", "309:C1")))
+    found = rp.report(says({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None)
+    assert found["proof:309:C1:pytest:t.test_a"] == 1
+
+
+@pytest.mark.proves("309:C1")
+def test_the_proves_marker_lands_in_the_junit(pytester):
+    pytester.makeini("[pytest]\nmarkers = proves(*criteria): the criteria a test proves\n")
+    pytester.makepyfile(
+        test_m='import pytest\n\n@pytest.mark.proves("309:C1", "309:C4")\ndef test_a():\n    pass\n\ndef test_b():\n    pass\n'
+    )
+    pytester.runpytest("-p", "proves_plugin", "--junitxml=out.xml")
+    cases = rp.ET.fromstring((pytester.path / "out.xml").read_text()).iter("testcase")
+    props = {c.get("name"): [p.get("value") for p in c.iter("property") if p.get("name") == "proves"] for c in cases}
+    assert props == {"test_a": ["309:C1", "309:C4"], "test_b": []}
+
+
+@pytest.mark.proves("309:C1")
+def test_a_node_test_declaring_several_criteria_proves_each_of_them(tmp_path):
+    node = tmp_path / rp.JUNIT["console"]
+    node.parent.mkdir(parents=True)
+    node.write_text(raw_junit('<testcase name="309:C1, 309:C2 opens the review" time="0.1"/>'))
+    found = rp.proof_figures(tmp_path, print, ("console",))
+    assert found == {"proof:309:C1:console:309:C1, 309:C2 opens the review": 1, "proof:309:C2:console:309:C1, 309:C2 opens the review": 1}
+    unit = tmp_path / "console" / "a.test.ts"
+    unit.write_text('test("309:C1, 309:C3 reads both", () => {});\n')
+    assert rp.declarations(unit.read_text(), "console") == [
+        ("309", "1", "309:C1, 309:C3 reads both"),
+        ("309", "3", "309:C1, 309:C3 reads both"),
+    ]
+
+
+@pytest.mark.proves("309:C1")
+def test_a_declared_test_is_not_taken_for_run_by_a_namesake_of_another_file(tmp_path):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_a.py").write_text('import pytest\n\n@pytest.mark.slow\n@pytest.mark.proves("309:C1")\ndef test_waits():\n    pass\n')
+    (tests / "test_b.py").write_text("def test_waits():\n    pass\n")
+    path = tmp_path / rp.JUNIT["pytest"]
+    path.parent.mkdir(parents=True)
+    path.write_text(raw_junit(pytest_case("test_waits", "tests.test_b")))  # the namesake ran, the declared one did not
+    found = rp.proof_figures(tmp_path, print, ("pytest",))
+    assert found == {"proof:309:C1:pytest:tests/test_a.py": 0}
+
+
+@pytest.mark.proves("309:C1")
+def test_a_declared_method_of_a_class_that_ran_is_found_by_its_file(tmp_path):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_a.py").write_text(
+        'import pytest\n\nclass TestX:\n    @pytest.mark.proves("309:C1")\n    def test_m(self):\n        pass\n'
+    )
+    path = tmp_path / rp.JUNIT["pytest"]
+    path.parent.mkdir(parents=True)
+    path.write_text(raw_junit(pytest_case("test_m[x]", "tests.test_a.TestX", "309:C1")))
+    assert rp.proof_figures(tmp_path, print, ("pytest",)) == {"proof:309:C1:pytest:tests.test_a.TestX.test_m[x]": 1}
+
+
+@pytest.mark.proves("309:C1")
+def test_an_async_test_is_declared_in_the_sources_too():
+    text = 'import pytest\n\n@pytest.mark.proves("309:C1")\nasync def test_waits():\n    pass\n'
+    assert rp.declarations(text, "pytest") == [("309", "1", "test_waits")]
+
+
+@pytest.mark.proves("309:C1")
+def test_a_declared_test_under_a_decorator_over_several_lines_is_declared_too():
+    text = (
+        'import pytest\n\n@pytest.mark.proves("309:C1")\n@pytest.mark.parametrize(\n    "x",\n    [1, (2, 3)],\n)\n'
+        "@pytest.mark.slow\ndef test_waits(x):\n    pass\n"
+    )
+    assert rp.declarations(text, "pytest") == [("309", "1", "test_waits")]

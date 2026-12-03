@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), par la carte 310 (voir « Amendement (carte 310) » : D4), par la carte 308 (le contrat promis) et la carte 311 (le bloc du plan). Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), par la carte 310 (voir « Amendement (carte 310) » : D4), par la carte 308 (le contrat promis), la carte 311 (le bloc du plan) et la carte 309 (les preuves d'un critère). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -153,6 +153,19 @@ noms, le chiffre de tête et la ligne Structure de l'onglet Métriques les compt
 - Ne changent pas : le chiffre de tête de `structure`, la ligne Structure de l'onglet Métriques, `schema.lock`. La carte 311 lit
   `measurement(e).structure`.
 
+## Amendement (carte 309) : la preuve d'un test voyage jusqu'à la mesure
+
+- **D1** : une preuve de test est un **nom du rapport**, pas un format nouveau : `proof:<carte>:<Cn>:<suite>:<test>`. Le rapport reste un
+  objet plat `nom → nombre` et le cœur ne lit toujours pas JUnit : c'est `tools/report.py` qui le lit. Le nom vaut `1` quand la suite a
+  lancé le test (une mesure ne s'écrit que si `debussy test` passe : un test présent et non ignoré a passé), `0` quand les sources le
+  déclarent et que la suite ne l'a pas lancé (voie rapide : l'e2e et les tests `slow`). Ces noms sont hors de `REPORTED` : ils ne font ni
+  écart à la référence ni chiffre de tête.
+- **D2** : « seule la carte courante compte » s'écrit une fois, à l'écriture : `measure(…, card=n)` ne garde que les noms `proof:<n>:`.
+  Les déclarations des cartes passées, qui restent dans le code, n'alourdissent pas la ligne `measured`.
+- **Déclarer** : pytest, `@pytest.mark.proves("309:C1")` (le marqueur est déclaré, `--strict-markers`) ; le crochet de `proves_plugin`
+  le recopie dans `user_properties`, donc dans le JUnit. node:test, le titre du test s'ouvre par la déclaration (`test("309:C2 …")`),
+  pour la suite de la console comme pour l'e2e. Un test peut déclarer plusieurs critères.
+
 ## Amendement à l'ADR 0063, D3
 
 Une puce de plus, ce que Debussy lit lui-même de git parce qu'un chiffre déposé par un agent ne serait qu'une affirmation :
@@ -229,3 +242,30 @@ La 311 donne au plan de construction de quoi répondre au cadrage : quel ticket 
   promesse, jamais sur l'état des preuves.
 - **Une limite.** Une promesse de structure dit ce que la carte fait bouger, jamais ce qu'elle laisse en place : un critère négatif
   (« schema.lock ne bouge pas ») se prouve par un test.
+
+## Amendement (carte 309, suite) : les cases se remplissent, la revue conteste, le relevé compte
+
+La 309 remplit la grille de la 308. Une seule règle la calcule (`card/contract.py`, `grid`), et la console ne calcule rien.
+
+- **D4 : une capture cite son critère dans `expect`.** On lit le `expect` de la capture, ou à défaut celui de sa clé dans le plan (la règle
+  de l'onglet Captures, `artifact.proofs`) : `C2` comme mot entier, ou `309:C2` ; `308:C2` ne compte pas. Seule la dernière version de chaque
+  type de forme `captures` compte, et seule une clé dont la capture « après » existe. La case Capture passe à `to_see`, jamais à
+  `verified` : seul l'œil du Directeur prouve une capture. La case Test suit D1 : `verified` avec ses tests et le commit mesuré, `unmeasured`
+  (raison `fast`) quand les sources déclarent un test que la suite rapide n'a pas lancé.
+- **D5 : un constat est un repère `[Rn]` ou `[Rn: C3, C5]`**, le premier mot d'une puce ou d'un titre Markdown, hors bloc de code. Le board
+  marque l'artefact qui porte la revue par `findings = true` (forme `file`, un seul par type de carte ; le cœur ne nomme pas la revue). Le
+  repère est lu au dépôt et gardé dans `content` comme `[Pn]` (ADR 0113) : ni colonne ni migration. Un même `Rn` posé deux fois refuse le
+  dépôt (`FINDING`, avec les deux lignes). Seul le dernier dépôt du type compte. Un constat qui nomme un critère du contrat **conteste** sa
+  ligne, quel que soit l'état de ses cases ; un constat qui n'en nomme aucun (ou seulement des inconnus) va **hors contrat**. La gravité
+  n'est pas lue. Ce que l'agent affirme ailleurs (« C1 tenu », un test dont le nom cite C1 sans le déclarer) ne colore aucune case.
+- **D6 : le relevé.** Une fois la carte à sa validation (`Cycle.validating`, déjà celle de la structure : la décision de clôture est attendue
+  ou prise depuis le dernier dépôt de ses pièces, ou la carte a fini en succès), une case promise qu'aucune preuve n'a jugée est `unproven`
+  (« sans preuve »). Après un « Corriger », la carte repasse en `promised`. Aucune condition de Cycle ne lit le contrat : aucune transition
+  n'est refusée.
+- **D7 : l'état d'une ligne est celui de sa pire case**, dans l'ordre `contested`, `unproven`, `unmeasured`, `promised`, `to_see`,
+  `verified` : un trou ne se cache jamais derrière une case verte. Le décompte (`ContractView.tally`) compte des lignes par état, puis les
+  constats hors contrat (`off`), un zéro omis. `ContractView.judged` dit que la carte est à sa validation : la console montre alors le
+  bandeau du verdict (`Contrat : 5 vérifiés · 1 à voir · 1 contesté · 1 sans preuve · 2 hors contrat`), et `debussy card show` ajoute la même
+  chose à sa ligne de contrat.
+- **D8 : le vocabulaire.** Chez Artefact, `Proof` désigne une clé de capture : la preuve du contrat reste une *case* (`ContractCell`).
+  Mots nouveaux au glossaire : constat, relevé, hors contrat.

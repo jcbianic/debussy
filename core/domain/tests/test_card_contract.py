@@ -537,3 +537,15 @@ def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(
         assert kept.rows[1].cells[1].state == "verified"
     finally:
         second.close()
+
+
+@pytest.mark.proves("309:C4")
+def test_a_plan_that_says_a_criterion_holds_changes_no_box(framed, tmp_path):
+    before = framed.cards.get("1").contract.rows
+    claim = "- C1 tenu, vérifié par test_x\n- C2 vérifié\n"
+    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=claim))], HANDLER)
+    after = framed.cards.get("1").contract.rows
+    assert [[c.model_dump() for c in r.cells if c.proof != "structure"] for r in after] == [
+        [c.model_dump() for c in r.cells if c.proof != "structure"] for r in before
+    ]
+    assert {c.state for r in after for c in r.cells} == {"promised"}
