@@ -265,8 +265,6 @@ class Boards:
             start=x.cards.start,
             states=[s.id for s in x.cards.states],
             workflow=Workflow.of(x, found, known),
-            migration=x.migration,
-            former=list(x.former),
             places=found,
         )
 

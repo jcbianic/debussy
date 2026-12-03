@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Targets, Watch
-from debussy.kernel.views import Former
 
 
 @dataclass(frozen=True)
@@ -113,10 +112,6 @@ class Definition:
     watch: Watch | None = None  # its task stewards' post, its pool and its threshold (ADR 0046); None: no task steward
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
-    legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
-    former: tuple[
-        Former, ...
-    ] = ()  # where its file still says a former form, read for a version (ADR 0073): `orchestrator`, a decision's `by`
     requests_for: str = (
         ""  # a post's board: whose requests it holds, `for` ("instance" or "steward:<board>", card 58); empty: it says nothing
     )
@@ -138,14 +133,6 @@ class Definition:
     def default_repository(self) -> str:
         """The default repository's owner/name; empty when the file names none (the instance's Product is it)."""
         return next((r.repository for r in self.repositories if r.default), "")
-
-    @property
-    def migration(self) -> str:
-        """What a file that says `[board] repository` is to say instead: its `[[repositories]]`; empty when it says it the new way."""
-        if not self.legacy_repository:
-            return ""
-        r = self.repositories[0]
-        return f'[[repositories]]\nid = "{r.id}"\nrepository = "{r.repository}"\ndefault = true\n'
 
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""

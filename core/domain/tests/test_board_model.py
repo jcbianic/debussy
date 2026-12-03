@@ -2111,3 +2111,30 @@ def test_findings_are_refused_outside_a_file_twice_in_a_type_or_with_another_val
     assert "file" in refused(minimal(body + 'form = "link"\n'))
     assert "findings" in refused(minimal(body + '[[types.artifacts]]\nid = "other"\nfindings = true\n'))
     assert "findings" in refused(minimal(body.replace("true", "3")))
+
+
+# ---- the former forms (ADR 0056, 0073, 0074, 0097, 0065) are read no more: each is an unknown key, at its place
+
+SAYS_FORMER = "prouve que l'ancienne clé est refusée"  # the test names the word it proves refused
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (minimal(TYPE + 'orchestrator = "a"\n'), "types[0].orchestrator"),
+        ('[board]\nname = "B"\nmaster = "a"\n[[states]]\nid = "todo"\n', "board.master"),
+        (minimal(states='[[states]]\nid = "todo"\nmaster = "a"\n'), "states[0].master"),
+        (minimal(states='[[states]]\nid = "todo"\nmaster_after = "1d"\n'), "states[0].master_after"),
+        (minimal('[watch]\nmaster = "a"\nstalled = "1h"\n'), "watch.master"),
+        (minimal(DECISION.format(options='{ id = "ok", label = "Ok" }') + 'by = "director"\n'), "types[0].decisions[0].by"),
+        ('[board]\nname = "B"\nrepository = "acme/site"\n[[states]]\nid = "todo"\n', "board.repository"),
+        (minimal(SERVER + 'run = "make serve"\n'), "types[0].artifacts[0].run"),
+        (minimal(SERVER + 'cwd = "web"\n'), "types[0].artifacts[0].cwd"),
+        (minimal(SERVER + 'repository = "api"\n'), "types[0].artifacts[0].repository"),
+        ('orchestrator = "x"\n' + minimal(), "orchestrator"),
+        ('master = "x"\n' + minimal(), "master"),
+    ],
+)
+def test_a_former_form_is_an_unknown_key_at_its_place(text, place):
+    why = refused(text)
+    assert why.startswith(f"{place} : clé inconnue"), why
