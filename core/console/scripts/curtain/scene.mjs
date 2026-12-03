@@ -1,6 +1,6 @@
-// The scene of the curtain: « Clair de lune », a 480×432 world drawn from fixed seeds, one <svg> per line. The roles of colour are those of
+// The scene of the curtain: « Clair de lune », a 480×432 world drawn from fixed seeds, one <svg> per line, in the vocabulary of ADR 0114 (a still layer has no modifier). The roles of colour are those of
 // grid.mjs (1 night, 2 haze, 3 ink, 4 shine, 5 moon, 6 accent, 7 star, 8 sea). Interface: `curtainScene()`.
-import { W, H, Layer, rim, svgOf, defs, reset, clamp, hyp, sstep, rng, fbm1, noise2 } from "./grid.mjs";
+import { W, H, Layer, rim, svgOf, clamp, hyp, sstep, rng, fbm1, noise2 } from "./grid.mjs";
 
 
 const HY = 300, MX = 262, MY = 200, MR = 24;
@@ -10,14 +10,14 @@ let layers = [];
 const put = (mods, ls, extra) => layers.push(svgOf(mods, Array.isArray(ls) ? ls : [ls], extra));
 const sec = (n) => `${+n.toFixed(3)}s`;
 /** A flip-book: one layer per image, each shown for one slot of the period by the shared keyframe `curtain-frame`; slots left over are empty. */
-function frames(images, slot, rest = -1, slots = images.length) {
+function frames(images, slot, rest = -1, slots = images.length, mods = "") {
   const period = slots * slot;
-  images.forEach((l, f) => put(`frame${f === rest ? " rest" : ""}`, l, `;--sk-period:${sec(period)};--sk-at:${sec(f * slot)}`));
+  images.forEach((l, f) => put(`frame${f === rest ? " rest" : ""}${mods}`, l, `;--sk-period:${sec(period)};--sk-at:${sec(f * slot)}`));
 }
 
-/** The whole drawing: the defs, then the layers from the back to the front, one <svg> per line. */
+/** The whole drawing: the layers from the back to the front, one <svg> per line. */
 export function curtainScene() {
-  layers = []; reset();
+  layers = [];
   const R = rng(1890);
 
   /* ── sky: night to haze, the halo, the milky way ── */
@@ -55,7 +55,7 @@ export function curtainScene() {
     stars.set(x, y, 4);
     return [a, p];
   });
-  put("back", [sky, stars]);
+  put("", [sky, stars]);
   flashes.forEach(([a, p]) => put("twinkle", a, `;--sk-period:${sec(p)}`));
 
   /* ── the moon: the ashen disc, the crescent, a soft terminator, seas and craters ── */
@@ -70,7 +70,7 @@ export function curtainScene() {
     const sea = seas(x, y) > 0.6 ? (seas(x, y) - 0.6) * 1.6 : 0;
     mB.dset(x, y, 8, Math.max(term * 0.7, sea * 0.8, limb));
   }
-  put("moon", [mA, mB]);
+  put("rise", [mA, mB]);
 
   /* ── thin clouds, drifting a pixel every 1.5 s, veiling the moon in passing ── */
   const clouds = new Layer(W * 2, H), cn = noise2(77, 5);
@@ -84,7 +84,7 @@ export function curtainScene() {
       }
     }
   });
-  put("clouds", clouds);
+  put("drift", clouds);
 
   /* ── a shooting star, rare ── */
   const sh = new Layer();
@@ -138,7 +138,7 @@ export function curtainScene() {
   mirror(land, 6, () => 20, 2, 99);
   const sr = rng(62);
   for (let y = HY + 2; y < HY + 50; y++) for (let x = (sr() * 9) | 0; x < 330;) { const len = 2 + ((sr() * 14) | 0); if (lake.get(x, y) === 3 && sr() < 0.32) for (let i = 0; i < len; i++) if (lake.get(x + i, y) === 3) lake.set(x + i, y, 2); x += len + 3 + ((sr() * 10) | 0); }
-  put("mid", [mtn, mist, land, lake]);
+  put("", [mtn, mist, land, lake]);
 
   /* ── the moon's path on the water, four frames, with glitter ── */
   const paths = [0, 1, 2, 3].map((f) => {
@@ -152,7 +152,7 @@ export function curtainScene() {
     }
     return l;
   });
-  layers.push('<div class="curtain__reflection">'); frames(paths, 0.7, 0); layers.push("</div>");
+  frames(paths, 0.7, 0, paths.length, " fade");
 
   /* ── the fisherman's boat, rocking, his line catching the moon ── */
   const boat = new Layer(), B0 = 342, BX = 194;
@@ -166,7 +166,7 @@ export function curtainScene() {
   for (let k = 0; k < 6; k++) { const y = B0 + 5 + k; if (k % 2) continue; boat.hline(BX + 3 + k + ((k / 2) % 2), BX + 25 - k, y, 3); }
   boat.hline(BX + 12, BX + 17, B0 + 12, 3);
   for (let x = BX - 8; x < BX + 38; x++) if ((x * 7) % 5 < 2) boat.set(x, B0 + 4, 2);
-  put("boat", boat);
+  put("bob", boat);
   // rings where the line meets the water
   const rings = [3, 6].map((r) => { const l = new Layer(); for (let a = 0; a < 6.3; a += 0.25) l.set(BX + 43 + Math.cos(a) * r, B0 + 2 + Math.sin(a) * r * 0.35, r > 4 ? 2 : 4); return l; });
   frames(rings, 0.6, -1, 4);
@@ -192,6 +192,6 @@ export function curtainScene() {
   rim(heron, 3, 2, MX, MY);
   for (let x = 96; x < 116; x += 2) front.set(x, hy + 19, 2);
   for (let i = 0; i < 14; i++) { const x0 = 446 + R() * 34, h = 10 + R() * 24, lean = -(0.4 + R()); let px = x0, py = H - 1; for (let k = 0; k < h; k++) { const nx = x0 + lean * (k / h) ** 2 * h * 0.4, ny = H - 1 - k; front.line(px, py, nx, ny, 3); px = nx; py = ny; } }
-  put("front", [front, heron]);
-  return `${defs()}\n${layers.join("\n")}\n`;
+  put("", [front, heron]);
+  return `${layers.join("\n")}\n`;
 }

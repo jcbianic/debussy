@@ -21,6 +21,37 @@ test("one status, in the cartouche, with the word drawn from the scene's own sym
   assert.ok(html.indexOf("curtain__world") < html.indexOf("curtain__cartouche"));
 });
 
+test("the shell draws the 120 patterns (8 roles, 15 levels) and the word, not the scene", () => {
+  const html = curtainHtml(scene, WORDS);
+  const ids = [...html.matchAll(/<pattern id="(curtain-d[a-z]+-\d+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, 120);
+  assert.equal(new Set(ids).size, 120);
+  for (const role of ["night", "haze", "ink", "shine", "moon", "accent", "star", "sea"]) {
+    for (let level = 1; level <= 15; level++) assert.ok(ids.includes(`curtain-d${role}-${level}`), `${role} ${level}`);
+  }
+  assert.equal((html.match(/<symbol id="curtain-word" viewBox="0 0 34 8">/g) ?? []).length, 1);
+  assert.ok(html.indexOf("curtain__defs") < html.indexOf("curtain__world"));
+});
+
+test("every pattern the scene fills is drawn by the shell", () => {
+  const html = curtainHtml(scene, WORDS);
+  const used = new Set([...scene.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]));
+  assert.ok(used.size > 5);
+  for (const id of used) assert.ok(html.includes(`<pattern id="${id}"`), id);
+});
+
+test("a pattern lights the cells of the 8x8 Bayer matrix under 4 x its level", () => {
+  const html = curtainHtml("", WORDS);
+  // level 1 of 16 lights 4 cells of 64 (thresholds 0..3); level 15 lights 60. Each lit cell is a 1-pixel run on the row's middle.
+  const cells = (id: string) => {
+    const d = new RegExp(`<pattern id="${id}"[^>]*><path class="[^"]*" d="([^"]*)"`).exec(html)![1]!;
+    return [...d.matchAll(/M\d+ \d+\.5h(\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
+  };
+  assert.equal(cells("curtain-dnight-1"), 4);
+  assert.equal(cells("curtain-dnight-8"), 32);
+  assert.equal(cells("curtain-dsea-15"), 60);
+});
+
 test("the status says what is going on: what the caller names, and nothing of the other words", () => {
   const html = curtainHtml(scene, { ...WORDS, status: "Debussy démarre…" });
   assert.match(html, /role="status">Debussy démarre…</);
@@ -76,10 +107,10 @@ test("every animation of a layer steps: never a position between two pixels", ()
   }
 });
 
-test("outside the no-preference block, no layer and no reflection animates: reduced motion shows the still image with no rule to undo", () => {
+test("outside the no-preference block, no layer animates: reduced motion shows the still image with no rule to undo", () => {
   const { rest } = split(css);
   for (const r of rules(rest)) {
-    if (/curtain__layer|curtain__reflection/.test(r.selector)) {
+    if (/curtain__layer/.test(r.selector)) {
       assert.ok(!/animation/.test(r.body), `${r.selector} animates outside the no-preference block`);
     }
   }
@@ -87,11 +118,11 @@ test("outside the no-preference block, no layer and no reflection animates: redu
 
 test("only the layers that move are promoted to a layer of their own", () => {
   const promoted = rules(css).filter((r) => /will-change/.test(r.body)).map((r) => r.selector).join(" ");
-  assert.match(promoted, /--moon/);
-  assert.match(promoted, /--clouds/);
-  assert.match(promoted, /--boat/);
+  assert.match(promoted, /--rise/);
+  assert.match(promoted, /--drift/);
+  assert.match(promoted, /--bob/);
   assert.match(promoted, /--shoot/);
-  assert.ok(!/--frame|--twinkle|--back|--mid|--front/.test(promoted));
+  assert.ok(!/--frame|--twinkle|--fade/.test(promoted));
 });
 
 test("the slow line grows the cartouche by a line, 8 s after the delay, and the failed state swaps the cartouches", async () => {

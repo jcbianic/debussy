@@ -1,5 +1,5 @@
 // The curtain's world primitives: a 480×432 world of logical pixels, drawn once and written as stacked SVG layers. Solid runs are
-// 1-unit strokes, dithered fields rectangles filled with 8×8 Bayer patterns (one pattern per role and level). The drawing knows
+// 1-unit strokes, dithered fields rectangles filled with the shell's 8×8 Bayer patterns (one per role and level: `curtain-d<role>-<level>`). The drawing knows
 // colour roles by class name (`curtain__night`…) and nothing of the colours: curtain.css gives them.
 
 export const W = 480, H = 432;
@@ -14,10 +14,6 @@ export function noise2(seed, period) {
   const at = (i, j) => v[(((j % 64) + 64) % 64) * 64 + (((i % 64) + 64) % 64)];
   return (x, y) => { x /= period; y /= period; const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); const a = at(i, j) + (at(i + 1, j) - at(i, j)) * sx, b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx; return a + (b - a) * sy; };
 }
-
-// Bayer 8×8: level L (1..15) of 16 lights the cells whose threshold is under 4L.
-const B8 = (() => { let m = [[0]]; for (let s = 0; s < 3; s++) { const n = m.length, r = []; for (let y = 0; y < 2 * n; y++) { r.push([]); for (let x = 0; x < 2 * n; x++) r[y].push(m[y % n][x % n] * 4 + [[0, 2], [3, 1]][(y / n) | 0][(x / n) | 0]); } m = r; } return m; })();
-export const lit = (x, y, L) => B8[y & 7][x & 7] < L * 4;
 
 export class Layer {
   constructor(w = W, h = H) { this.w = w; this.h = h; this.p = new Uint16Array(w * h); }
@@ -46,7 +42,6 @@ export function rim(l, sil, rimC, lx, ly) {
 
 /** The roles a pixel's colour number stands for (1..8); the stylesheet decides what each looks like. */
 export const ROLE = ["", "night", "haze", "ink", "shine", "moon", "accent", "star", "sea"];
-const usedPatterns = new Set();
 /** The inner SVG of a layer: solid colours as strokes, each dithered (colour, level) as merged rectangles filled with its pattern. */
 export function enc(l) {
   const solids = {}, dith = {};
@@ -62,7 +57,7 @@ export function enc(l) {
   }
   let out = Object.keys(solids).map((c) => `<path class="curtain__${ROLE[c]}" d="${solids[c].d.replace(/ -/g, "-")}"/>`).join("");
   for (const v of Object.keys(dith)) {
-    const c = (v / 32) | 0, L = v % 32; usedPatterns.add(`${c}-${L}`);
+    const c = (v / 32) | 0, L = v % 32;
     // merge identical runs of consecutive rows into rectangles
     const rects = [], active = new Map();
     const byRow = new Map(); for (const r of dith[v]) (byRow.get(r[2]) ?? byRow.set(r[2], []).get(r[2])).push(r);
@@ -91,27 +86,6 @@ export function svgOf(mods, layers, extra = "") {
   for (const l of layers) { const b = l.bbox(); if (!b) continue; bb = bb ? [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])] : b; }
   if (!bb) return "";
   const [x0, y0, x1, y1] = bb, w = x1 - x0 + 1, h = y1 - y0 + 1;
-  const cls = ["curtain__layer", ...mods.split(" ").map((m) => `curtain__layer--${m}`)].join(" ");
+  const cls = ["curtain__layer", ...mods.split(" ").filter(Boolean).map((m) => `curtain__layer--${m}`)].join(" ");
   return `<svg class="${cls}" viewBox="${x0} ${y0} ${w} ${h}" style="--sk-x:${x0};--sk-y:${y0};--sk-w:${w};--sk-h:${h}${extra}" aria-hidden="true">${layers.map(enc).join("")}</svg>`;
 }
-
-/** The patterns the layers used so far, and « debussy » (4×8 glyphs on the scene's own grid) as a symbol the cartouche draws. */
-export function defs() {
-  let s = "";
-  for (const key of [...usedPatterns].sort()) {
-    const [c, L] = key.split("-").map(Number); let d = "";
-    for (let y = 0; y < 8; y++) { let x = 0; while (x < 8) { if (!lit(x, y, L)) { x++; continue; } let n = 1; while (x + n < 8 && lit(x + n, y, L)) n++; d += `M${x} ${y}.5h${n}`; x += n; } }
-    s += `<pattern id="curtain-d${ROLE[c]}-${L}" width="8" height="8" patternUnits="userSpaceOnUse"><path class="curtain__${ROLE[c]}" d="${d}"/></pattern>`;
-  }
-  return `<svg class="curtain__defs" aria-hidden="true"><defs>${s}<symbol id="curtain-word" viewBox="0 0 34 8"><path d="${word()}"/></symbol></defs></svg>`;
-}
-
-const GLYPH = { d: ["...#", "...#", ".###", "#..#", "#..#", "#..#", ".###", "...."], e: ["....", "....", ".##.", "#..#", "####", "#...", ".###", "...."], b: ["#...", "#...", "###.", "#..#", "#..#", "#..#", "###.", "...."], u: ["....", "....", "#..#", "#..#", "#..#", "#..#", ".###", "...."], s: ["....", "....", ".###", "#...", ".##.", "...#", "###.", "...."], y: ["....", "....", "#..#", "#..#", "#..#", ".###", "...#", ".##."] };
-function word() {
-  let d = "";
-  [..."debussy"].forEach((ch, i) => GLYPH[ch].forEach((row, y) => { let x = 0; while (x < 4) { if (row[x] !== "#") { x++; continue; } let n = 1; while (x + n < 4 && row[x + n] === "#") n++; d += `M${i * 5 + x} ${y}.5h${n}`; x += n; } }));
-  return d;
-}
-
-/** Forget the patterns used: a scene starts from none. */
-export const reset = () => usedPatterns.clear();

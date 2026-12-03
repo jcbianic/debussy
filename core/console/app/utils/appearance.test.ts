@@ -294,7 +294,7 @@ test("the curtain's palette is its own, the same over every palette: the mode al
   assert.match(written, /\.curtain-failed \.curtain__retry \{[^}]*var\(--sk-curtain-word\)/);
   assert.match(written, /\.curtain__cartouche \{[^}]*box-shadow:[^;]*var\(--sk-curtain-night\)[^;]*var\(--sk-curtain-haze\)/);
   assert.doesNotMatch(written, /outline-offset/);
-  assert.match(written, /@keyframes curtain-reflection \{ 0% \{ opacity: 0; \} 40% \{ opacity: 0\.35; \} 70% \{ opacity: 0\.7; \} \}/);
+  assert.match(written, /@keyframes curtain-fade \{ 0% \{ opacity: 0; \} 40% \{ opacity: 0\.35; \} 70% \{ opacity: 0\.7; \} \}/);
 });
 
 test("the curtain's roles read on its night, in both modes: moon, shine and accent at 3:1, the word and the status at 4.5:1", () => {

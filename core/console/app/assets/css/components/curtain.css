@@ -48,13 +48,14 @@
 @media (prefers-reduced-motion: no-preference) {
   /* The scene loops: it is shown only while the server is out of reach and behind the Director's door (/login), and it is the one place the console loops (AGENTS.md). */
   /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach and behind the Director's door */
-  .curtain__layer--moon { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
-  .curtain__reflection { animation: curtain-reflection 2.5s step-end var(--sk-curtain-lag) backwards; }
+  .curtain__layer--rise { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
   .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
+  /* The reflection's images fade in together: `fade` joins `frame`, which then lists two animations. */
+  .curtain__layer--frame.curtain__layer--fade { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite, curtain-fade 2.5s step-end var(--sk-curtain-lag) backwards; }
   .curtain__layer--twinkle { animation: curtain-twinkle var(--sk-period) step-end infinite; }
-  .curtain__layer--clouds { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
+  .curtain__layer--drift { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
   .curtain__layer--shoot { will-change: transform; visibility: visible; opacity: 0; animation: curtain-shoot 17s steps(42) calc(var(--sk-curtain-lag) + 5s) infinite; }
-  .curtain__layer--boat { will-change: transform; animation: curtain-bob 3.2s step-end infinite; }
+  .curtain__layer--bob { will-change: transform; animation: curtain-bob 3.2s step-end infinite; }
   /* stylelint-enable declaration-property-value-disallowed-list */
 
   @keyframes curtain-rise {
@@ -66,8 +67,8 @@
     80% { transform: translateY(calc(0 * var(--sk-px))); }
     100% { transform: translateY(0); }
   }
-  /* The reflection grows in four steps. */
-  @keyframes curtain-reflection { 0% { opacity: 0; } 40% { opacity: 0.35; } 70% { opacity: 0.7; } }
+  /* The reflection (`fade`) grows in four steps. */
+  @keyframes curtain-fade { 0% { opacity: 0; } 40% { opacity: 0.35; } 70% { opacity: 0.7; } }
   /* A flip-book of four slots: its image shows in the first quarter of its period, from its own start (--sk-at = rank x slot). */
   @keyframes curtain-frame { 0% { visibility: visible; } 25% { visibility: hidden; } 100% { visibility: hidden; } }
   /* A star flashes on the 3rd and the 5th slot of 8. */
