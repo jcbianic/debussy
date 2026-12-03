@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from debussy.kernel.process import runs
 from debussy.kernel.work import Work
 from debussy.queue.model import JOB_ENV
 
@@ -145,12 +146,8 @@ class Local:
         while True:
             if (proc := self._procs.get(pgid)) is not None:
                 proc.poll()  # reaps the supervisor, which the group would otherwise keep as a zombie
-            try:
-                os.killpg(pgid, 0)
-            except ProcessLookupError:
+            if not runs(pgid):
                 return True
-            except PermissionError:
-                pass
             if time.monotonic() >= deadline:
                 return False
             time.sleep(0.02)

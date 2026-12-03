@@ -363,7 +363,7 @@ def cli_options(module: str) -> set[str]:
 
 
 def options_named(source: str, options: set[str]) -> list[str]:
-    return sorted({o for o in options if re.search(rf"(?<![\w-]){re.escape(o)}(?![\w-])", source)})
+    return sorted({o for o in options if o in source and re.search(rf"(?<![\w-]){re.escape(o)}(?![\w-])", source)})
 
 
 def test_a_brick_names_no_option_that_only_a_brick_above_it_takes():
@@ -498,7 +498,8 @@ def interface_unused(
     names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
     found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
     found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
-    idle = {v for v in verbs if not re.search(rf"\.{v}\b" if v in properties else rf"\.{v}\(", called)}
+    calls, reads = set(re.findall(r"\.(\w+)\(", called)), set(re.findall(r"\.(\w+)", called))  # `\.v\(` and `\.v\b`, each once
+    idle = {v for v in verbs if v not in (reads if v in properties else calls)}
     found += [f"{v}(): a verb nothing outside calls" for v in sorted(idle - kept_verbs)]
     return found + [f"{v}(): kept for the tests, but called outside or gone" for v in sorted(kept_verbs - idle)]
 
@@ -722,6 +723,16 @@ def size_moved(sizes: dict[str, tuple[int, int]], pinned: dict[str, tuple[int, i
     return found
 
 
+@functools.cache
+def expression_nodes(text: str) -> tuple[ast.AST, ...]:
+    """Every node of the expression `text`, parsed once for a worker: the same annotations come back for every class; none when it is no
+    expression."""
+    try:
+        return tuple(ast.walk(ast.parse(text, mode="eval")))
+    except SyntaxError:
+        return ()
+
+
 def classes_named(text: str, scope: dict[str, Any]) -> list[type]:
     """The classes an annotation or an expression names, read in the names of its module (what does not resolve there names none)."""
 
@@ -730,10 +741,7 @@ def classes_named(text: str, scope: dict[str, Any]) -> list[type]:
             return getattr(value(node.value), node.attr, None)
         return scope.get(node.id) if isinstance(node, ast.Name) else None
 
-    try:
-        nodes = list(ast.walk(ast.parse(text.strip(), mode="eval")))
-    except SyntaxError:
-        return []
+    nodes = expression_nodes(text.strip())
     quoted = [c for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str) for c in classes_named(n.value, scope)]
     return [v for v in map(value, nodes) if isinstance(v, type)] + quoted
 
@@ -750,6 +758,7 @@ def public_methods(cls: type) -> dict[str, Any]:
     return found
 
 
+@functools.cache
 def held(cls: type) -> list[type]:
     """The classes a class holds in its public attributes: those its body annotates, and for each `self.x = …` of its methods, those the
     value names, those the annotations of the parameters it reads name, and those its own annotation names."""
@@ -1686,7 +1695,8 @@ SKIPPED_FILES = {"uv.lock", "pnpm-lock.yaml"}
 
 def names_of_instances_in(text: str, names: list[str]) -> list[str]:
     """The instances' names that `text` says, as words, in any case."""
-    return [n for n in names if re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
+    low = text.lower()
+    return [n for n in names if n.lower() in low and re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
 
 
 def files_of_the_core() -> list[Path]:
@@ -1741,9 +1751,11 @@ def harness_keys() -> set[str]:
 
 def harnesses_named_in(source: str, keys: set[str]) -> list[int]:
     """The lines of `source` that write a harness's key as a text of its own (a docstring aside)."""
-    tree = ast.parse(source)
-    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
-    return sorted(n.lineno for n in ast.walk(tree) if isinstance(n, ast.Constant) and n.value in keys and id(n) not in docs)
+    if not any(k in source for k in keys):
+        return []
+    nodes = walked(source)
+    docs = {id(n.value) for n in nodes if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+    return sorted(n.lineno for n in nodes if isinstance(n, ast.Constant) and n.value in keys and id(n) not in docs)
 
 
 def test_a_harness_is_named_by_its_adapters_alone():
@@ -1780,7 +1792,12 @@ def extension_names() -> list[str]:
 
 def names_of_extensions_in(text: str, names: list[str]) -> list[str]:
     """What `text` says of the extensions `names`: their package, their table or folder, and their engines' names."""
-    said = [n for n in names if re.search(rf"debussy[_-]{re.escape(n)}\b|\bextensions[./]{re.escape(n)}\b", text, re.IGNORECASE)]
+    low = text.lower()
+    said = [
+        n
+        for n in names
+        if n.lower() in low and re.search(rf"debussy[_-]{re.escape(n)}\b|\bextensions[./]{re.escape(n)}\b", text, re.IGNORECASE)
+    ]
     return said + [e for e in ENGINES if re.search(rf"\b{e}\b", text, re.IGNORECASE)]
 
 
@@ -2075,7 +2092,7 @@ READ_FOR_A_VERSION: dict[str, str] = {
 
 def the_former_word_in(path: str, text: str) -> list[str]:
     """The lines of `path` (relative to the repository root) that say the former word where nothing allows it."""
-    if path.startswith(TOLD_ELSEWHERE) or path in READ_FOR_A_VERSION:
+    if path.startswith(TOLD_ELSEWHERE) or path in READ_FOR_A_VERSION or not FORMER_WORD.search(text):
         return []
     return [
         f"{path}:{n}: {line.strip()[:120]}"
@@ -2123,8 +2140,8 @@ READ_MASTER_FOR_A_VERSION: dict[str, str] = {
 
 def the_master_word_in(path: str, text: str) -> list[str]:
     """The lines of `path` that say `master` where nothing allows it: the stored id of a post's board is not the word."""
-    if path.startswith(TOLD_ELSEWHERE) or path in READ_MASTER_FOR_A_VERSION:
-        return []
+    if path.startswith(TOLD_ELSEWHERE) or path in READ_MASTER_FOR_A_VERSION or not FORMER_MASTER_WORD.search(text.replace("\\n", " ")):
+        return []  # the stored id says the word itself: a file that says it is read line by line
     return [
         f"{path}:{n}: {line.strip()[:120]}"
         for n, line in enumerate(text.splitlines(), 1)

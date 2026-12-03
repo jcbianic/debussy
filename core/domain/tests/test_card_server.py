@@ -9,6 +9,7 @@ from conftest import seen_of
 from debussy.card import Change, Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.process import runs
 
 HANDLER = Caller("session", "id-0001")
 COMMIT = "0123456789abcdef"
@@ -206,13 +207,8 @@ def pid_of(tmp_path) -> int:
 
 
 def gone(pid: int) -> bool:
-    import os
-
-    try:
-        os.killpg(pid, 0)
-    except ProcessLookupError:
-        return True
-    return False
+    """The group runs nothing: gone, or zombies an init has not reaped yet (`runs`)."""
+    return not runs(pid)
 
 
 def test_a_decision_on_the_card_stops_its_servers(card, tmp_path):

@@ -3,6 +3,7 @@ last measure of the last card of its board that ended in success (the card measu
 cards are weighed. What is computed is kept in the line, frozen: it says `next` as it was then. Through the interface, on an in-memory
 ledger and a real repository."""
 
+import functools
 import json
 import subprocess
 from typing import Literal
@@ -77,14 +78,21 @@ def touch(repo, *names):
             f.write("x\n")
 
 
+@functools.cache
+def touched_tree(repo, *names):
+    """The tree of `repo` once the card's work touched `names` (`touch`), read once for a test: the same names on the same commit give the
+    same tree, and a history of fifty cards read it fifty times, each a handful of git processes."""
+    touch(repo, *names)
+    return tree_of(repo)
+
+
 def finish(w, n, at, to="done"):
     w.at = at
     w.cards.set(n, Change.to_state(to))
 
 
 def take(w, repo, n, report=None, *touching):
-    touch(repo, *touching)
-    w.cards.write(n, Measure(tree_of(repo), report=report))
+    w.cards.write(n, Measure(touched_tree(repo, *touching), report=report))
 
 
 def last(w, n):
@@ -337,12 +345,12 @@ def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
     made: list[tuple[Literal["fast", "full"], int]] = [("fast", size)] * fast + [("full", other)] * full
     for i, (suite, files) in enumerate(made):
         c = card(w)
-        touch(repo, *"abcdefg"[:files])
-        w.cards.write(c, Measure(tree_of(repo), suite=suite))
+        w.cards.write(c, Measure(touched_tree(repo, *"abcdefg"[:files]), suite=suite))
         finish(w, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z")
+    tree = tree_of(repo)  # as the last card left it
     for i in range(bare):  # a line written before suites were kept: no `suite` key
         c = card(w)
-        w.cards.write(c, Measure(tree_of(repo), suite="fast"))
+        w.cards.write(c, Measure(tree, suite="fast"))
         w.at = f"2026-12-{1 + i // 24:02d}T{i % 24:02d}:00:00Z"
         w.cards.set(c, Change.to_state("done"))
         [e] = [x for x in Journal(w.ledger).of(f"card:{c}") if x.kind == "measured"]
@@ -353,8 +361,7 @@ def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
 
 
 def take_fast(w, repo, n, *touching):
-    touch(repo, *touching)
-    w.cards.write(n, Measure(tree_of(repo), suite="fast"))
+    w.cards.write(n, Measure(touched_tree(repo, *touching), suite="fast"))
 
 
 def usual_of(w, n, metric="lines"):
