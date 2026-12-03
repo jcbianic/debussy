@@ -1579,6 +1579,10 @@ id = "card"
 id = "app"
 label = "L'application"
 form = "server"
+recipe = "serve"
+
+[[recipes]]
+id = "serve"
 run = "python3 -m http.server {port} --bind 127.0.0.1"
 
 [[types.artifacts]]

@@ -2084,7 +2084,7 @@ def the_former_word_in(path: str, text: str) -> list[str]:
 # dated notes and the glossary's _Avoid_ lines are left out, as for the handler. Nothing in the core says `master` in its other senses (a
 # git branch, a recording): a foreign use would be named here with its reason, as the others are.
 # `the_master_x` and `\nmaster = ` too, not `taskmaster`
-FORMER_MASTER_WORD = re.compile(r"(?<![a-z0-9])masters?(?![a-z0-9])", re.IGNORECASE)
+MASTER_WORD = re.compile(r"(?<![a-z0-9])masters?(?![a-z0-9])", re.IGNORECASE)
 # Said anywhere, and named: the stored id of a post's board and the function that composes it (`poste.master_of`, kept by the Director's
 # decision), and SQLite's own table, which the migrations' tests read.
 STORED_ID = re.compile(r"poste-master\b|\bmaster_of\b|\bsqlite_master\b")
@@ -2117,7 +2117,7 @@ def the_master_word_in(path: str, text: str) -> list[str]:
     return [
         f"{path}:{n}: {line.strip()[:120]}"
         for n, line in enumerate(text.splitlines(), 1)
-        if FORMER_MASTER_WORD.search(STORED_ID.sub("", line).replace("\\n", " "))
+        if MASTER_WORD.search(STORED_ID.sub("", line).replace("\\n", " "))
         and not (path == "docs/GLOSSARY.md" and line.startswith("_Avoid_:"))
     ]
 
@@ -2172,8 +2172,8 @@ def test_the_handler_guard_bites():
     assert the_former_word_in("docs/adr/0021-x.md", "the card's orchestrator\n") == []
     assert the_former_word_in("docs/research/x.md", "the card's orchestrator\n") == []
     assert the_former_word_in("docs/operating/x.md", "the card's orchestrator\n") == []
-    assert the_former_word_in("core/domain/debussy/kernel/instance.py", "FORMER_ORCHESTRATOR\n") == []
-    assert the_former_word_in("core/domain/debussy/card/model.py", "FORMER_ORCHESTRATOR\n") != []
+    assert the_former_word_in("core/domain/debussy/kernel/instance.py", "the card orchestrator\n") == []
+    assert the_former_word_in("core/domain/debussy/card/model.py", "the card orchestrator\n") != []
 
 
 def test_the_core_says_steward():
@@ -2186,7 +2186,7 @@ def test_the_core_says_steward():
         + "\n".join(said)
     )
     assert not [f for f in READ_MASTER_FOR_A_VERSION if f not in names], "a place of READ_MASTER_FOR_A_VERSION no longer exists"
-    assert not [f for f in READ_MASTER_FOR_A_VERSION if not FORMER_MASTER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
+    assert not [f for f in READ_MASTER_FOR_A_VERSION if not MASTER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
         "a place of READ_MASTER_FOR_A_VERSION no longer says the former word: remove it from the list"
     )
 
@@ -2212,7 +2212,7 @@ def test_the_steward_guard_bites():
     assert the_master_word_in("docs/adr/0042-x.md", "its master\n") == []
     assert the_master_word_in("docs/research/x.md", "its master\n") == []
     assert the_master_word_in("docs/operating/x.md", "its master\n") == []
-    assert the_master_word_in("core/domain/debussy/kernel/instance.py", 'FORMER_MASTER = "master"\n') == []
+    assert the_master_word_in("core/domain/debussy/kernel/instance.py", 'the_master = "master"\n') == []
     assert the_master_word_in("core/domain/debussy/card/model.py", "mastery, a grandmaster\n") == []  # not the word
 
 

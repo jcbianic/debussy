@@ -277,7 +277,7 @@ def test_the_tracked_figures_of_a_board_are_served_with_its_trend(client, world)
 
 
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
-    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.get("/cards/awaiting").json() == {"cards": [], "boards": {}, "answered": []}
     f = tmp_path / "demo.gif"
@@ -859,7 +859,7 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
 
 
 def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_board_refuses(client, world):
-    world.define("ms", '[board]\nname = "ms"\n[[types]]\nid = "work"\norchestrator = "bach"\n[[states]]\nid = "build"\n')
+    world.define("ms", '[board]\nname = "ms"\n[[types]]\nid = "work"\nhandler = "bach"\n[[states]]\nid = "build"\n')
     n = client.post("/cards", json={"title": "Une", "board": "ms"}).json()["id"]
     client.post("/cards", json={"title": "Deux", "board": "ms"})
     own = client.get("/cards", params={"board": "ms", "agent": "bach", "limit": 1}).json()
@@ -1027,6 +1027,9 @@ id = "work"
 id = "app"
 label = "L'application"
 form = "server"
+recipe = "serve"
+[[recipes]]
+id = "serve"
 run = "python3 -m http.server {port} --bind 127.0.0.1"
 [[types.artifacts]]
 id = "notes"

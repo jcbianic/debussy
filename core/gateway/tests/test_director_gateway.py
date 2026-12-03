@@ -252,7 +252,7 @@ def test_the_door_says_who_is_asking_and_the_journal_signs_each_director(world, 
 
 
 def test_what_awaits_the_director_is_read_for_the_login_the_badge_opens(door, directors, world, tmp_path):
-    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    world.define("auto", AUTO)
     for who in (named("alice"), named("bob"), DIRECTOR):  # cards 1, 2 and 3: alice's, bob's and a shared one
         world.cards.create(NewCard(title="T", board="auto"), who)
     demo = tmp_path / "demo.gif"
@@ -292,7 +292,7 @@ def test_a_board_hidden_behind_one_badge_stays_in_the_other_s_list(door, directo
 
 
 def test_hiding_a_board_leaves_what_awaits_its_director_as_it_was(door, directors, world, tmp_path):
-    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    world.define("auto", AUTO)
     world.cards.create(NewCard(title="T", board="auto"), named("alice"))
     demo = tmp_path / "demo.gif"
     demo.write_bytes(b"GIF89a")

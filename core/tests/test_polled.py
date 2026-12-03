@@ -104,8 +104,8 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     world.define(  # its cards have an handler: a card's tree is read from it
         "b",
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n'
-        '[[types.artifacts]]\nid = "app"\nform = "server"\nrun = "true"\n'  # a card's server: its state is read from a file, a process and a port
-        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n',
+        '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "serve"\n'  # a card's server: its state is read from a file, a process and a port
+        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[[recipes]]\nid = "serve"\nrun = "true"\n',
     )
     world.clone("b")
     world.with_servers(tmp_path / "servers")

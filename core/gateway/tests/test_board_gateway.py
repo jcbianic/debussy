@@ -134,14 +134,8 @@ def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client
 
 def test_a_board_says_its_repositories(client, world):
     world.define("b", FLOW + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
-    world.define("c", FLOW.replace('name = "Flux"', 'name = "Flux"\nrepository = "acme/site"', 1))
     b = client.get("/boards/b").json()["board"]
-    assert (
-        b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}]
-        and b["migration"] == ""
-    )
-    c = client.get("/boards/c").json()["board"]
-    assert c["repositories"][0]["repository"] == "acme/site" and "[[repositories]]" in c["migration"]
+    assert b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}]
 
 
 def test_a_boards_repositories_are_designated_each_through_the_same_route(client, world, tmp_path):
