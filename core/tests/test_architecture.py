@@ -961,7 +961,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "vibe",
     },  # `claude auth` and `vibe -p` played; the port and the quota's rules reached past the package; quota, store: a harness's quota on a meter made up, and its tables (card 286)
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "curtain", "icon", "palette", "rename", "scaffold", "shortcuts", "style", "upkeep"},
+    "instance": {"attention", "icon", "palette", "rename", "scaffold", "shortcuts", "style", "upkeep"},
     "runtime": {"update"},  # the versions of Debussy's repository, played by tags (`releases`)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},

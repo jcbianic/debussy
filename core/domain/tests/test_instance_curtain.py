@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from debussy.instance.curtain import declared, read
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE
 from debussy.kernel.instance import read as definition
@@ -23,58 +22,79 @@ LAYER = (
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n'
 
 
-def refused(text: str) -> str:
-    with pytest.raises(DomainError) as e:
-        read(text)
-    assert e.value.kind is Kind.INVALID and e.value.code == "BAD_CURTAIN"
-    return e.value.why
+@pytest.fixture
+def scene(world, tmp_path):
+    """What the instance's waiting screen is given for a file's content: `scene(text)` writes it in a folder and asks `Keeper.curtain`."""
+    folder = tmp_path / "demo"
+    folder.mkdir()
+
+    def ask(content: str | bytes, toml: str = TOML + 'curtain = "curtain.svg"\n'):
+        (folder / FILE).write_text(toml)
+        (folder / "curtain.svg").write_bytes(content if isinstance(content, bytes) else content.encode())
+        return world.keeper(Settings(home=None, runtime=tmp_path / "state", instance=definition(folder))).curtain()
+
+    return ask
 
 
-def test_the_lake_reads_as_a_scene_and_is_rewritten_as_it_is():
-    scene = read(LAKE.read_text())
-    assert scene.text == LAKE.read_text()  # the same format in JS and in Python
-    assert scene.layers == 19 and scene.bytes == len(LAKE.read_bytes())
+@pytest.fixture
+def refused(scene):
+    def ask(text: str | bytes) -> str:
+        with pytest.raises(DomainError) as e:
+            scene(text)
+        assert e.value.kind is Kind.INVALID and e.value.code == "BAD_CURTAIN"
+        return e.value.why
+
+    return ask
 
 
-def test_a_blank_line_is_ignored_and_a_scene_is_rewritten_from_what_was_read():
-    assert read("\n" + LAYER + "\n").text == LAYER
+def test_the_lake_reads_as_a_scene_and_is_rewritten_as_it_is(scene):
+    view = scene(LAKE.read_text())
+    assert view.scene == LAKE.read_text()  # the same format in JS and in Python
+    assert view.layers == 19 and view.bytes == len(LAKE.read_bytes())
+
+
+def test_a_blank_line_is_ignored_and_a_scene_is_rewritten_from_what_was_read(scene):
+    assert scene("\n" + LAYER + "\n").scene == LAYER
 
 
 @pytest.mark.parametrize("name", sorted(HOSTILE))
-def test_a_hostile_file_is_refused_whole_and_the_reason_names_the_fault(name):
+def test_a_hostile_file_is_refused_whole_and_the_reason_names_the_fault(name, refused):
     why = refused((HERE / "curtain" / name).read_text())
     assert HOSTILE[name] in why, why
     assert "ligne" in why
 
 
-def test_the_reason_gives_the_line():
+def test_the_reason_gives_the_line(refused):
     assert refused(LAYER + LAYER + "<script>x</script>\n").startswith("ligne 3 : <script> n'est pas un calque")
 
 
-def test_a_scene_too_heavy_or_with_too_many_layers_is_refused():
+def test_a_scene_too_heavy_or_with_too_many_layers_is_refused(scene, refused):
     heavy = LAYER.replace('d="M0 0h4v1h-4z"', 'd="' + "M0 0h4 " * (513 * 1024 // 7) + '"')
     assert re.fullmatch(r"51[3-5] Kio : 512 Kio au plus", refused(heavy))
     assert refused(LAYER * 33) == "33 calques : 32 au plus"
-    assert read(LAYER * 32).layers == 32
+    assert scene(LAYER * 32).layers == 32
 
 
-def test_the_scene_is_ascii_and_a_carriage_return_is_not_a_line_end():
+def test_the_scene_is_ascii_and_a_carriage_return_is_not_a_line_end(refused):
     assert "ASCII" in refused(LAYER.replace("curtain__ink", "curtain__ïnk"))
     refused(LAYER.replace("\n", "\r\n"))
 
 
-def test_motions_combine_as_the_lake_does():
+def test_motions_combine_as_the_lake_does(scene, refused):
     frame = LAYER.replace('curtain__layer"', 'curtain__layer curtain__layer--frame curtain__layer--fade"')
     frame = frame.replace("--sk-h:4", "--sk-h:4;--sk-period:2.8s;--sk-at:0.7s")
-    assert read(frame).text == frame
+    assert scene(frame).scene == frame
     refused(frame.replace("--fade", "--rise"))  # frame takes no other entry than fade
 
 
-def test_the_declared_line_is_read_from_the_instance_table():
-    assert declared(TOML) is None
-    assert declared(TOML + 'curtain = "curtain.svg"\n') == "curtain.svg"
-    assert declared('[tools]\ncurtain = "x"\n' + TOML) is None
-    assert declared("[instance") is None
+def test_the_declared_line_is_read_from_the_instance_table(scene):
+    assert scene(LAYER, TOML).file is None
+    assert scene(LAYER).file == "curtain.svg"
+    assert scene(LAYER, '[tools]\ncurtain = "x"\n' + TOML).file is None
+
+
+def test_a_file_too_big_is_refused_by_its_size_before_it_is_read(refused):
+    assert re.fullmatch(r"\d+ Kio : 512 Kio au plus", refused(b"\xff" * (600 * 1024)))  # unreadable as text: only its size can be the reason
 
 
 @pytest.fixture

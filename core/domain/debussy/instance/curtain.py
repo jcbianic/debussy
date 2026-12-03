@@ -31,11 +31,10 @@ ENTRIES = ("rise", "fade")
 LOOPS = ("frame", "rest", "twinkle", "drift", "shoot", "bob")
 
 _ROLE = "|".join(ROLES)
-_PATH = rf'<path (?:class="curtain__(?:{_ROLE})"|style="fill:url\(#curtain-d(?:{_ROLE})-(?:[1-9]|1[0-5])\)") d="[Mmhvz0-9 .-]+"/>'
-_LINE = re.compile(rf'<svg class="([^"<>&]*)" viewBox="([^"<>&]*)" style="([^"<>&]*)" aria-hidden="true">((?:{_PATH})*)</svg>')
-_PATH_PARTS = re.compile(
-    r'<path (?:class="curtain__(?P<role>\w+)"|style="fill:url\(#curtain-d(?P<drole>\w+)-(?P<level>\d+)\)") d="(?P<d>[^"]*)"/>'
+_PATH = (
+    rf'<path (?:class="curtain__(?P<role>{_ROLE})"|style="fill:url\(#curtain-d(?P<drole>{_ROLE})-(?P<level>[1-9]|1[0-5])\)") d="(?P<d>[Mmhvz0-9 .-]+)"/>'
 )
+_LINE = re.compile(rf'<svg class="([^"<>&]*)" viewBox="([^"<>&]*)" style="([^"<>&]*)" aria-hidden="true">((?:{_PATH})*)</svg>')
 _INT = re.compile(r"\d{1,4}")
 _SECONDS = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)s")
 
@@ -66,10 +65,13 @@ def declared(toml_text: str) -> str | None:
     return line if isinstance(line, str) else None
 
 
-def read(text: str) -> Scene:
-    size = len(text.encode())
+def fits(size: int) -> None:
     if size > MOST_BYTES:
         raise _refused(f"{-(-size // 1024)} Kio : {MOST_BYTES // 1024} Kio au plus")
+
+
+def read(text: str) -> Scene:
+    fits(len(text.encode()))
     if not text.isascii():
         raise _refused("ligne 1 : le rideau est de l'ASCII")
     layers = [_layer(n, line) for n, line in enumerate(text.split("\n"), 1) if line]
@@ -89,7 +91,7 @@ def _layer(n: int, line: str) -> str:
     found = _LINE.fullmatch(line)
     if found is None:
         raise no(_fault(line))
-    classes, view_box, style, paths = found.groups()
+    classes, view_box, style, paths = (found[i] for i in (1, 2, 3, 4))
     mods = _modifiers(classes, no)
     x, y, w, h = _box(view_box, no)
     sk = _style(style, no)
@@ -104,16 +106,14 @@ def _layer(n: int, line: str) -> str:
     given = tuple(k for k in ("period", "at") if k in sk)
     if given != needs:
         raise no(f"{loop or 'un calque sans boucle'} demande {' et '.join('--sk-' + k for k in needs) or 'aucune durée'}")
-    parts = "".join(_path(p.group(0)) for p in re.finditer(_PATH, paths))
+    parts = "".join(_path(p) for p in re.finditer(_PATH, paths))
     cls = " ".join(["curtain__layer", *(f"curtain__layer--{m}" for m in mods)])
     props = [f"--sk-x:{x}", f"--sk-y:{y}", f"--sk-w:{w}", f"--sk-h:{h}"]
     props += [f"--sk-{k}:{sk[k]}s" for k in ("period", "at") if k in sk]
     return f'<svg class="{cls}" viewBox="{x} {y} {w} {h}" style="{";".join(props)}" aria-hidden="true">{parts}</svg>'
 
 
-def _path(text: str) -> str:
-    p = _PATH_PARTS.fullmatch(text)
-    assert p is not None  # the line matched `_PATH` whole
+def _path(p: re.Match[str]) -> str:
     if p["role"]:
         return f'<path class="curtain__{p["role"]}" d="{p["d"]}"/>'
     return f'<path style="fill:url(#curtain-d{p["drole"]}-{p["level"]})" d="{p["d"]}"/>'

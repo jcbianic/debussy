@@ -199,7 +199,8 @@ class Keeper:
         if not path.is_relative_to(folder) or not path.is_file():
             raise invalid("BAD_CURTAIN", f"{name} : aucun fichier de ce nom dans le dossier de l'instance")
         try:
-            text = path.read_text()
+            curtain.fits(path.stat().st_size)   # before the read: a huge file is refused unread
+            text = path.read_bytes().decode()   # not read_text: a carriage return is not turned into a line end
         except (OSError, UnicodeDecodeError) as e:
             raise invalid("BAD_CURTAIN", f"{name} : illisible ({e.__class__.__name__})") from None
         scene = curtain.read(text)
