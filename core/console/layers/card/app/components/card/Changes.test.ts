@@ -58,7 +58,7 @@ test("the margin's plus opens a field under its row, and Ctrl+Enter emits the co
   ta.value = "  Pourquoi ?  ";
   ta.dispatchEvent(new Event("input"));
   await set({});
-  (find("[data-test=card-comment-queue]") as HTMLButtonElement).click();
+  (find("[data-test=review-form-add]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, side: "old", text: "Pourquoi ?" }]]);
   await Promise.resolve();
   assert.equal(find("[data-test=card-composer]"), null);
@@ -68,28 +68,44 @@ test("an empty field emits nothing", async () => {
   const { findAll, find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   (findAll("[data-test=card-comment-add]")[0] as HTMLButtonElement).click();
   await Promise.resolve();
-  assert.equal((find("[data-test=card-comment-queue]") as HTMLButtonElement).disabled, true);
+  assert.equal((find("[data-test=review-form-add]") as HTMLButtonElement).disabled, true);
   (find("[data-test=card-composer]") as HTMLFormElement).dispatchEvent(new Event("submit", { cancelable: true }));
   assert.equal(emitted.comment, undefined);
 });
 
-test("the composer's buttons are in a row that `.diff span` (block, no gap) cannot reach, so the CSS' gap spaces them", async () => {
+test("332:C6 the field's buttons are the review's: « Annuler » and « Ajouter à la revue », no « Mettre en file » and no help text", async () => {
   const { find } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   (find("[data-test=card-comment-add]") as HTMLButtonElement).click();
   await Promise.resolve();
-  const row = find("[data-test=card-composer] .card-composer__row")!;
-  assert.ok(row.closest(".diff"), "the row is inside the diff, whose `span` rule would flatten it");
-  assert.notEqual(row.tagName, "SPAN");
-  assert.deepEqual([...row.querySelectorAll("button")].map((b) => b.textContent), ["Mettre en file", "Annuler"]);
+  const form = find("[data-test=card-composer]")!;
+  assert.ok(form.closest(".diff"));
+  const names = [...form.querySelectorAll("button")].map((b) => b.textContent!.trim().split(/\s/)[0]);
+  assert.deepEqual(names.filter((n) => /^[A-Za-zÀ-ÿ]/.test(n)), ["Annuler", "Ajouter"]);
+  assert.doesNotMatch(form.textContent!, /Mettre en file|Ctrl\+Entrée met en file/);
+});
+
+test("332:C6 a discard or an amend from the note in the diff goes up as the queue's own do", async () => {
+  const queue = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "À revoir" }];
+  const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue });
+  (find("[data-test=card-note-queued] [data-test=review-note-delete]") as HTMLElement).click();
+  assert.deepEqual(emitted.discard, [[0]]);
+  (find("[data-test=card-note-queued] [data-test=review-note-edit]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const ta = find("[data-test=review-note-editing] textarea") as HTMLTextAreaElement;
+  ta.value = "Mieux";
+  ta.dispatchEvent(new Event("input"));
+  await new Promise((r) => setTimeout(r, 0));
+  (find("[data-test=review-note-save]") as HTMLElement).click();
+  assert.deepEqual(emitted.amend, [[0, "Mieux", undefined]]);
 });
 
 test("sent comments sit under their line, queued ones too, and a file's badge counts its queue", async () => {
   const queue = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "À revoir" }, { path: "notes.md", line: 1, side: "new" as const, text: "ok" }];
   const { findAll, find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [SENT] }, CHANGES[1]!], sources: [SOURCE], queue });
   assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur.*Pourquoi trier \?/);
-  assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur · 10\/11 11:00/);   // the date as the console writes one, not the ledger's stamp
+  assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur.*10\/11 11:00/);   // the date as the console writes one, not the ledger's stamp
   assert.doesNotMatch(find("[data-test=card-note-sent]")!.textContent!, /2026-11-10T/);
-  assert.match(find("[data-test=card-note-queued]")!.textContent!, /En file.*À revoir/);
+  assert.match(find("[data-test=card-note-queued]")!.textContent!, /En attente.*À revoir/);
   assert.equal(findAll("[data-test=card-change-pending]").map((b) => b.textContent).join(), "1,1");
   const rows = findAll("[data-test=card-row]");
   assert.equal(rows[3]!.nextElementSibling!.getAttribute("data-test"), "card-notes");   // under the added line 5
@@ -147,7 +163,7 @@ test("a file dropped on the field of a row goes up with the comment, and the que
   ta.value = "Voir.";
   ta.dispatchEvent(new Event("input"));
   await set({});
-  (find("[data-test=card-comment-queue]") as HTMLButtonElement).click();
+  (find("[data-test=review-form-add]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, side: "old", text: "Voir.", files: [photo] }]]);
   await set({ queue: [{ path: "core/tri.py", line: 5, side: "old" as const, text: "Voir.", files: [photo] }] });
   assert.match(find("[data-test=card-queued-files]")!.textContent!, /photo\.png/);
