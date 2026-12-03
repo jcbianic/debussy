@@ -617,3 +617,12 @@ def test_a_declared_method_of_a_class_that_ran_is_found_by_its_file(tmp_path):
 def test_an_async_test_is_declared_in_the_sources_too():
     text = 'import pytest\n\n@pytest.mark.proves("309:C1")\nasync def test_waits():\n    pass\n'
     assert rp.declarations(text, "pytest") == [("309", "1", "test_waits")]
+
+
+@pytest.mark.proves("309:C1")
+def test_a_declared_test_under_a_decorator_over_several_lines_is_declared_too():
+    text = (
+        'import pytest\n\n@pytest.mark.proves("309:C1")\n@pytest.mark.parametrize(\n    "x",\n    [1, (2, 3)],\n)\n'
+        "@pytest.mark.slow\ndef test_waits(x):\n    pass\n"
+    )
+    assert rp.declarations(text, "pytest") == [("309", "1", "test_waits")]

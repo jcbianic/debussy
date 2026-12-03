@@ -242,7 +242,7 @@ SOURCES = {  # the test sources of each suite, from `core/` (a glob each; the to
     "e2e": ("console/e2e/*.e2e.test.mjs",),
 }
 LEFT_OUT = ("/.venv/", "/node_modules/")
-PYTEST_DECLARED = re.compile(r"@pytest\.mark\.proves\(([^)]*)\)(?:\s*@[^\n]*)*\s*(?:async\s+)?def\s+(\w+)")
+PYTEST_DECLARED = re.compile(r"@pytest\.mark\.proves\(([^)]*)\)(?:\s*@[\w.]+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?)*\s*(?:async\s+)?def\s+(\w+)")
 NODE_DECLARED = re.compile(r"""\b(?:test|it)\(\s*(["'`])((?:\d+:C\d+[ ,]+)*\d+:C\d+\b[^\n]*?)\1""")
 
 
