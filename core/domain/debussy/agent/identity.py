@@ -26,6 +26,7 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
 
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
     template_of(table, where)  the template a file says it was copied from (`template = "archivist"`), None when it says none
+    flat(face)                 where the instance holds the avatar a face names: a library writes them flat, `avatars/<name>`
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.kit(denied, reads, persona)  what a session of it is given (`Kit`, in no harness's words), with the tools no agent has (`denied`),
                                told who plays it (`persona`: the persona of the day, never the file's)
@@ -285,6 +286,13 @@ def shown_names(
     return {
         id: f"{n} ({extra})" if count[n] > 1 and (extra := agents[id].department or templates.get(id)) else n for id, n in names.items()
     }
+
+
+def flat(face: str) -> str:
+    """Where the instance holds the avatar a face names: a library's avatars are written flat, `avatars/<name>`, whatever folder the source
+    keeps them in (`avatars/musiciens/vivaldi.png` is `avatars/vivaldi.png` here); any other path is unchanged."""
+    head, _, rest = face.partition("/")
+    return f"{head}/{rest.rsplit('/', 1)[-1]}" if head == "avatars" and "/" in rest else face
 
 
 def an_image(face: str) -> bool:

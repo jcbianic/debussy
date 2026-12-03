@@ -39,7 +39,7 @@ from typing import Protocol
 
 from debussy.agent import learning
 from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
+from debussy.agent.identity import AGENTS, Agent, cited, flat, parse, template_of, wrong
 from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids
@@ -147,7 +147,7 @@ class Templates:
             raise self._exists(offer.pulled)
         face = self._face_of(offer)
         missing = bool(face) and not self._has(face)
-        name = face.removeprefix("avatars/")
+        name = flat(face).removeprefix("avatars/")
         return AgentPreview(
             word=word,
             source=source,
@@ -329,7 +329,7 @@ class Templates:
         """Whether the instance's repository holds the image `face` names (a path out of it holds none)."""
         if self._agents is None or face.startswith("/") or ".." in face.split("/"):
             return False
-        return (self._agents.parent / face).is_file()
+        return (self._agents.parent / face).is_file() or (self._agents.parent / flat(face)).is_file()
 
     def _words(self) -> builtins.list[str]:
         """The words the agents pulled from a source answer to."""
