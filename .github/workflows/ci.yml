@@ -50,6 +50,7 @@ jobs:
         run: uv run debussy test --fast
 
   full:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
