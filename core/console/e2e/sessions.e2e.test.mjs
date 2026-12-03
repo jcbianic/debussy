@@ -5575,7 +5575,10 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
   // last of the file: the agent it plays stays listed on the Agents page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
+  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n');
+  mkdirSync(join(instance, "personas"), { recursive: true });
+  writeFileSync(join(instance, "personas", "air.toml"), 'name = "AIR"\n');
+  writeFileSync(join(instance, "cast.toml"), 'air = "air"\n');   // who plays it: the cast's line, never the agent's file (ADR 0096)
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/agents/air`);
   const open = page.locator("[data-test=talk-open]");
@@ -7251,11 +7254,10 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
   }
 });
 
-test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill and its avatar, its repository named", EACH, async () => {
+test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill, its repository named", EACH, async () => {
   // A source acme/templates, a repository of its own that git finds in place of github.com/acme/ (as acme/demo), plugged as the Director does it.
   const templates = join(aside, "github", "acme", "templates");
-  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
-  const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n\n[persona]\nname = "Developer"\nface = "avatars/vivaldi.png"\n';
+  const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n';
   for (const [path, text] of [
     // the board of the templates, cut to what this test reads: generic, its team named by words, its steward and its handler the package's
     ["boards/tailles.toml", '[board]\nname = "Tailles"\ndescription = "Trois tailles de carte."\nrecruits = ["developer"]\nsteward = { agents = "board-steward", brief = "Tu es le steward de ce board." }\n\n'
@@ -7268,8 +7270,6 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
     mkdirSync(dirname(join(templates, path)), { recursive: true });
     writeFileSync(join(templates, path), text);
   }
-  mkdirSync(join(templates, "avatars"));
-  writeFileSync(join(templates, "avatars", "vivaldi.png"), PNG);
   execFileSync("git", ["init", "-q", "-b", "main", templates]);
   execFileSync("git", ["add", "."], { cwd: templates });
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: templates });
@@ -7283,7 +7283,7 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
   await agent.waitFor();
   assert.deepEqual(await agent.locator("[data-test=dependency-tool]").allInnerTexts(), ["Bash", "Read"]);   // every grant in clear
   const pull = page.locator("[role=dialog] button[type=submit]");
-  assert.equal((await pull.innerText()).trim(), "Tirer le board et ses 3 dépendances");   // developer, manage-card, vivaldi.png; tdd is only reported
+  assert.equal((await pull.innerText()).trim(), "Tirer le board et ses 2 dépendances");   // developer, manage-card; tdd is only reported
   const slot = page.locator("[data-test=screen-slot]", { hasText: "le dépôt du produit" }).locator("input");
   assert.equal(await pull.isDisabled(), true, "closed while its slot is empty");
   await slot.fill("acme");
@@ -7297,7 +7297,6 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
   assert.equal(agents.length, 1, "agents/ holds the agent, at the text of its source");
   const board = readdirSync(join(instance, "boards")).map((f) => readFileSync(join(instance, "boards", f), "utf8")).find((t) => t.includes('name = "Tailles"'));
   assert.match(board, /\[\[repositories\]\]\nid = "produit"\nrepository = "acme\/app"\n/);   // the slot named, the rest as the source wrote it
-  assert.deepEqual(readFileSync(join(instance, "avatars", "vivaldi.png")), PNG);
   await page.goto(`${BASE}/library/skills`);
   await hydrated();
   assert.match(await page.locator("[data-test=skills-row]", { hasText: "manage-card" }).innerText(), /tiré · \w{7}/);
