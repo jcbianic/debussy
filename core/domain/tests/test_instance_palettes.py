@@ -94,7 +94,7 @@ def test_a_composed_token_given_as_a_colour_is_kept_in_its_mode_only_and_a_palet
         (made(docked="#12345680"), "docked", "light"),
         (made(float="rgb(0 0 0 / 0)"), "float", "light"),  # what floats hides what it covers
         (made(float="#12345680"), "float", "light"),
-        (made().replace('[dark]\n', '[dark]\nfloat = "#00000000"\n', 1), "float", "dark"),
+        (made().replace("[dark]\n", '[dark]\nfloat = "#00000000"\n', 1), "float", "dark"),
         (made().replace('\nink = "#112233"', "", 1), "ink", "dark"),  # a token absent
     ],
 )
