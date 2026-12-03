@@ -6,6 +6,7 @@ import sys
 import pytest
 import typer
 
+from debussy.board import poste
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Directors
@@ -1323,3 +1324,15 @@ def test_instance_curtain_accepts_a_scene_says_its_weight_and_refuses_with_the_r
     (tmp_path / "demo" / "curtain.svg").write_text(LAYER + "<script>x</script>\n")
     bad = verb(FakeStack(), "instance", "curtain", toml=declared)
     assert bad.exit_code == 2 and "BAD_CURTAIN" in bad.output and "ligne 2 : <script> n'est pas un calque" in bad.output
+
+
+def test_instance_orphans_says_each_reference_that_leads_nowhere_and_exits_0(world, monkeypatch, tmp_path, verb, FakeStack):
+    env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
+    sound = verb(FakeStack(), "instance", "orphans")
+    assert sound.exit_code == 0 and "no orphan reference" in sound.output
+    world.define("zz9", poste.stub("Requêtes", "steward:meta"))
+    r = verb(FakeStack(), "instance", "orphans")
+    assert r.exit_code == 0 and 'boards/zz9.toml  for = "steward:meta"' in r.output and "no orphan" not in r.output
+    listed = json.loads(verb(FakeStack(), "instance", "orphans", "--json").output)
+    assert listed == [{"file": "boards/zz9.toml", "key": "for", "target": "steward:meta"}]

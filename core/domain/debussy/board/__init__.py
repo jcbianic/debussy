@@ -58,6 +58,7 @@ another brick, an extension):
     cycles.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
+    boards.orphans()                             # (`Orphan`) the references of the files and of `[[groups]]` that lead nowhere (card 322): a `for`, a post, a recruit, a group; it says, corrects nothing
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length (a card's board)
 
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
@@ -150,6 +151,7 @@ from debussy.board.views import (
     NewRecruit,
     NewType,
     Opened,
+    Orphan,
     PauseView,
     PresetView,
     QueueShareView,
@@ -290,6 +292,7 @@ __all__ = [
     "NewRecruit",
     "NewType",
     "Opened",
+    "Orphan",
     "PauseView",
     "PresetView",
     "QueueShareView",

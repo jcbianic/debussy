@@ -118,6 +118,7 @@ from debussy.board.views import (
     NewRecruit,
     NewType,
     Opened,
+    Orphan,
     PauseView,
     Pending,
     QueueShareView,
@@ -1573,6 +1574,36 @@ class Boards:
         if own := self.own():
             return own
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("steward", board)), "")
+
+    def orphans(self) -> builtins.list[Orphan]:
+        """The references of the boards' files (and of `[[groups]]`) that lead nowhere: a board of post `for` a board that is not there, a
+        post or `recruits` that name an agent nobody declares, a group that names an absent board. A board is there by its file,
+        admitted (ADR 0076); a file that does not read, or is refused, is `list`'s to say, not an orphan. Says, corrects nothing."""
+        if self._files is None:
+            return []
+        files = [(id, self._parsed_file(id)) for id in self._files.ids() if not self._not_emitted(id)]
+        there, agents = {id for id, _ in files}, set(self._agents.declared())
+        found: builtins.list[Orphan] = []
+        for id, x in files:
+            if x is None:
+                continue
+            at = f"{FOLDER}/{id}{SUFFIX}"
+            if x.addressee and x.addressee[0] == "steward" and x.addressee[1] not in there:
+                found.append(Orphan(file=at, key="for", target=x.requests_for))
+            found += [Orphan(file=at, key=f"posts.{label}", target=p.agent) for label, p in x.posts() if p.agent not in agents]
+            found += [Orphan(file=at, key="recruits", target=r) for r in dict.fromkeys(x.recruits or ()) if r not in agents]
+        found += [
+            Orphan(file="debussy.toml", key="[[groups]] boards", target=id) for _, ids in self._groups() for id in ids if id not in there
+        ]
+        return found
+
+    def _parsed_file(self, id: str) -> definition.Definition | None:
+        """The board's file read, None when there is none or it does not read."""
+        text = self._readable(id)
+        try:
+            return None if text is None else _parsed(text)
+        except DomainError:
+            return None
 
     def _not_emitted(self, id: str) -> bool:
         """Whether a file's id is refused (ADR 0076, D1 amended by card 322): a word (`livraison`). A file at the form of an emitted id is
