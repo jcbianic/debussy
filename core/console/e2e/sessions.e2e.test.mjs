@@ -7184,7 +7184,6 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
   // A source acme/templates, a repository git finds in place of github.com/acme/ (as acme/demo), offering a palette and a style, plugged as the
   // Director does it. The palette gives the colours of Contraste (every token, both modes); the style is Orbite's, its corners and its depth changed.
   const templates = join(aside, "github", "acme", "templates");
-  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
   const TOKENS = JSON.parse(execFileSync("uv", ["run", "python", "-c", "import json; from debussy.instance.palette import TOKENS; print(json.dumps(TOKENS))"], { cwd: core, encoding: "utf8" }));
   const contraste = readFileSync(join(consoleDir, "app/assets/css/theme/palettes/contraste.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const tokens = (dark) => Object.fromEntries([...(new RegExp(`^html${dark ? "\\.dark" : ""}\\[data-palette="contraste"\\]\\s*\\{([^}]*)\\}`, "m").exec(contraste)?.[1] ?? "").matchAll(/--sk-([a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
@@ -7196,8 +7195,6 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
     mkdirSync(dirname(join(templates, path)), { recursive: true });
     writeFileSync(join(templates, path), text);
   }
-  mkdirSync(join(templates, "avatars"));
-  writeFileSync(join(templates, "avatars", "vivaldi.png"), PNG);
   execFileSync("git", ["init", "-q", "-b", "main", templates]);
   execFileSync("git", ["add", "."], { cwd: templates });
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "skins"], { cwd: templates });
@@ -7260,6 +7257,7 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
 test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill and its avatar, its repository named", EACH, async () => {
   // A source acme/templates, a repository of its own that git finds in place of github.com/acme/ (as acme/demo), plugged as the Director does it.
   const templates = join(aside, "github", "acme", "templates");
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
   const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n';
   for (const [path, text] of [
     // the board of the templates, cut to what this test reads: generic, its team named by words, its steward and its handler the package's
@@ -7275,6 +7273,8 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
     mkdirSync(dirname(join(templates, path)), { recursive: true });
     writeFileSync(join(templates, path), text);
   }
+  mkdirSync(join(templates, "avatars"));
+  writeFileSync(join(templates, "avatars", "vivaldi.png"), PNG);
   execFileSync("git", ["init", "-q", "-b", "main", templates]);
   execFileSync("git", ["add", "."], { cwd: templates });
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: templates });
