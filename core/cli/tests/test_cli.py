@@ -877,10 +877,10 @@ def test_instance_show_names_the_debussy_sources_that_disagree_with_the_cli(monk
     (tmp_path / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
     git = 'git = "https://github.com/jcbianic/debussy.git"'
     (tmp_path / "pyproject.toml").write_text(
-        f'[tool.uv.sources]\ndebussy-cli = {{ {git}, tag = "v0.2.0-nightly.17" }}\ndebussy-usage = {{ {git}, tag = "v0.2.0-nightly.15" }}\n'
+        f'[tool.uv.sources]\ndebussy-cli = {{ {git}, tag = "v0.2.0-nightly.17" }}\ndebussy-extra = {{ {git}, tag = "v0.2.0-nightly.15" }}\n'
     )
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
-    assert "discordant debussy-usage" in cli("instance", "show").output
+    assert "discordant debussy-extra" in cli("instance", "show").output
 
 
 def test_instance_show_says_the_former_forms_of_its_priority_and_its_steward(monkeypatch, tmp_path, cli):
