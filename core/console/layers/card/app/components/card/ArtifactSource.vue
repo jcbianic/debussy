@@ -201,7 +201,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
-      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted">{{ t(hasItems ? "card.source.hintItems" : "card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
+      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
