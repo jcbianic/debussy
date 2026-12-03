@@ -52,8 +52,5 @@ class IdStore:
         row = self._db.execute("SELECT kind FROM ids WHERE id = ?", (id,)).fetchone()
         return None if row is None else str(row["kind"])
 
-    def holds(self, kind: str) -> bool:
-        return self._db.execute("SELECT 1 FROM ids WHERE kind = ? LIMIT 1", (kind,)).fetchone() is not None
-
     def add(self, id: str, kind: str, at: str) -> None:
         self._db.execute("INSERT INTO ids (id, kind, at) VALUES (?, ?, ?)", (id, kind, at))

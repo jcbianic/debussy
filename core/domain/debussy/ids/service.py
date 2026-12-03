@@ -1,6 +1,6 @@
 """service: `Ids`, the registry of the ids the system emitted (ADR 0076). `emit` draws one, checks it against the registry and what the
 caller says to avoid, and inscribes it, in one transaction: it is in the registry from its birth. `known` says whether an id was
-inscribed for a kind; `seed` adopts the ids of a kind while the registry has none of it (a ledger new on this machine); `adopt` inscribes the ids a caller says it holds (a fixture, a machine's files, a migration: the paths the ADR
+inscribed for a kind; `admits` adopts a file's id at the form of an emitted one, when it is read (card 322); `adopt` inscribes the ids a caller says it holds (a fixture, a machine's files, a migration: the paths the ADR
 names), whatever their form."""
 
 from __future__ import annotations
@@ -46,13 +46,6 @@ class Ids:
         self._kind(kind)
         return self._inscribed(lambda: self._admits(id, kind))
 
-    def seed(self, ids: Iterable[str], kind: str) -> None:
-        """These ids adopted, but only while the registry holds none of `kind`: a ledger new on this machine takes the files its
-        repository carries once, and a file written by hand on a registry in service stays refused. The test and the inscription are
-        one transaction (the CLI and the gateway wire at the same time)."""
-        self._kind(kind)
-        return self._inscribed(lambda: self._seed(ids, kind))
-
     def _inscribed[T](self, inscribe: Callable[[], T]) -> T:
         """What `inscribe` writes, kept whole: in the caller's transaction when one is open, else in one of its own."""
         with self._lock:
@@ -84,10 +77,6 @@ class Ids:
             self._store.add(id, kind, self._clock())
             return True
         return held == kind
-
-    def _seed(self, ids: Iterable[str], kind: str) -> None:
-        if not self._store.holds(kind):
-            self._adopt(ids, kind)
 
     @staticmethod
     def _kind(kind: str) -> None:

@@ -143,7 +143,7 @@ from debussy.board.views import (
 )
 from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state, post_of
 from debussy.cycle import Cycles
-from debussy.ids import Ids, is_issued
+from debussy.ids import Ids
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.caller import key as party_key
@@ -224,7 +224,7 @@ class Boards:
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
         (default: it has none); `entered`: how many cards of a board entered a state since an instant, handed likewise, what a stage steward's
         relief by the count reads (`steward_relieve_after`, default: none counted); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
-        The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
+        A file at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended by card 322)."""
         self._held, self._purge, self._served, self._entered = held, purge, served, entered
         self._cards_of, self._paused, self._quota = cards, paused, quota
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
@@ -233,8 +233,6 @@ class Boards:
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._lock = ledger.lock
         self._ids = ids or Ids(ledger)
-        if files is not None:
-            self._ids.seed([id for id in files.ids() if is_issued(id)], "board")  # listed before the ledger's lock is taken
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -1577,10 +1575,10 @@ class Boards:
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("steward", board)), "")
 
     def _not_emitted(self, id: str) -> bool:
-        """Whether a file's id is one Debussy never emitted (ADR 0076, D1): a word (`livraison`) or the form of an id that a hand imitated.
-        The registry alone adopts."""
+        """Whether a file's id is refused (ADR 0076, D1 amended by card 322): a word (`livraison`). A file at the form of an emitted id is
+        adopted by the first read. Asked only of a file present."""
         with self._lock:
-            return not self._ids.known(id, "board")
+            return not self._ids.admits(id, "board")
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
