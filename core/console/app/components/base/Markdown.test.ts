@@ -101,3 +101,10 @@ test("a fence in a language the shell knows is drawn in colour, any other as pla
     assert.equal(plain.find("pre code")?.textContent, fence.split("\n")[1]);
   }
 });
+
+test("329:C7 a fenced block in a list item is drawn as code inside its li, and the text after the list is a paragraph", async () => {
+  const { find, findAll } = await mount(Markdown, { text: "1. Lancer :\n   ```bash\n   pnpm test\n\n   pnpm lint\n   ```\n2. Vérifier\n\nFin." });
+  assert.equal(find("ol > li pre code")?.textContent, "pnpm test\n\npnpm lint");
+  assert.deepEqual(findAll("ol > li").map((li) => li.querySelectorAll("pre").length), [1, 0]);
+  assert.equal(find("p")?.textContent, "Fin.");
+});
