@@ -320,9 +320,11 @@ def test_the_drain_of_a_hundred_cards_with_ten_sessions_and_twenty_runs_each_ans
                 "INSERT INTO runs (id, session_id, n, status, started_at, ended_at, by_kind) VALUES (?, ?, ?, 'done', ?, ?, 'director')",
                 [(f"{sid}-r{r}", sid, r + 1, at(day, r), f"2026-11-{day:02d}T{r:02d}:30:00Z") for r in range(20)],
             )
-    started = time.perf_counter()
+    started = (
+        time.process_time()
+    )  # the work done, not the wall clock: a shared runner under `-n auto` took 2.02 s for what takes 0.33 s alone
     got = drains(w)["build"]
-    took = time.perf_counter() - started
+    took = time.process_time() - started
     print(f"stays of 100 cards, 10 sessions, 20 runs each: {took:.2f} s, median {got.median}")
     assert (got.exits, got.median) == (100, 10 * 3600)  # twenty half-hours of work: the sessions overlap, the work does not add up
     assert took < 2
