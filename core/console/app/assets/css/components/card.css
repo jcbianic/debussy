@@ -429,7 +429,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 
 /* The questions of the handler at the end of the conversation (CardTalkAsks): a bubble of the agent, in the human accent while it waits, quiet once answered.
    The root draws no box: the thread, its footer and the panel's grid stay as they are (the `.chat` is `display: contents` in the card's panel). */
-.card-talk-asks { display: contents; }
+.card-talk-asks, .card-talk-asks__region { display: contents; }
 .card-talk-asks__tail { display: flex; flex-direction: column; gap: 14px; margin: 6px 0 0 6px; padding-left: 22px; }
 .card-talk-ask { scroll-margin: 24px; }
 .card-talk-ask .bubble[data-side="in"] { width: 100%; gap: 10px; }
