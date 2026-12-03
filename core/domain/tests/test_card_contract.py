@@ -438,6 +438,21 @@ def test_a_missing_promise_stays_unproven_after_the_go_whatever_the_decision_is_
     assert structure_cell(landed).state == "unproven"
 
 
+def test_the_view_counts_the_structure_cells_by_state_only_once_something_is_judged(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["card"], edges=["+card→board"])
+    assert framed.cards.get("1").contract.structure == {}  # nothing measured: all promised, no count
+    measured(framed, WORDS)
+    assert framed.cards.get("1").contract.structure == {}  # measured, something missing, not at validation: still all promised
+    framed.cards.set("1", Change.to_state("done"))
+    assert framed.cards.get("1").contract.structure == {"unproven": 2}
+
+
+def test_the_view_counts_what_the_measure_verified(framed, tmp_path):  # 311:C12
+    promising(framed, tmp_path, bricks=["card"])
+    measured(framed, WORDS)
+    assert framed.cards.get("1").contract.structure == {"verified": 2}
+
+
 def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_row(framed, tmp_path):  # 311:C12
     framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→board"])))], HANDLER)
     measured(framed, WORDS)

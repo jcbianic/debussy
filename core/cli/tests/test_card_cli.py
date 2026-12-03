@@ -1932,7 +1932,7 @@ def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):  # 
         '[[tickets]]\nid = "T2"\ncriteria = ["C2"]\nedges = ["+cli→card"]\n```\n'
     )
     assert cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(plan)).exit_code == 0
-    line = "contract: 2 criteria · 4 proofs promised · 2 tickets · promise: 2 bricks, 1 edge, 0 interfaces"
+    line = "contract: 2 criteria · 5 proofs promised · 2 tickets · promise: 2 bricks, 1 edge, 0 interfaces"
     assert line in cli("card", "show", "--id", "1").output.splitlines()
     shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
     assert shown["tickets"] == 2 and shown["promise"] == {"bricks": 2, "edges": 1, "interfaces": 0}
@@ -1963,4 +1963,4 @@ def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_
     m = ms.Measure(commit="abc", dirty=False, base="main", files=(), lines=zeros, added=zeros, removed=zeros, structure=structure)
     with world.ledger.lock, world.ledger.transaction():
         Journal(world.ledger).write(j.measured(1, "2026-12-02T10:00:00Z", Caller("director", "x"), m, "framing"))
-    assert "· structure: 1 verified" in cli("card", "show", "--id", "1").output
+    assert "· structure: 2 verified" in cli("card", "show", "--id", "1").output

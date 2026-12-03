@@ -165,6 +165,7 @@ def grid(
         if tickets
         else None
     )
+    states = [cell.state for r in rows for cell in r.cells if cell.proof == "structure"]
     return ContractView(
         type=carrier.id,
         criteria=len(rows),
@@ -173,13 +174,16 @@ def grid(
         tickets=len(tickets),
         promise=promise,
         outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
+        structure={x: states.count(x) for x in ("verified", "promised", "unproven", "unmeasured") if x in states}
+        if any(x != "promised" for x in states)  # nothing measured, nothing judged: no count
+        else {},
     )
 
 
 def crossed(criteria: Sequence[Any], tickets: Sequence[Any]) -> None:
     """The plan's `tickets` (`Ticket`s) against the `criteria` (`Criterion`s) the framing promises, refused `CONTRACT` in the first of four cases: no ticket at all, a
     ticket that cites a criterion the framing does not promise, a criterion no ticket carries, a criterion promised `structure` whose
-    tickets promise no brick, edge nor interface. The plan lists no proof: it can only drop `structure`, or add it. The form of the promise
+    tickets promise no brick, edge nor interface. The plan lists no proof: it can add `structure` to a criterion, never drop it (a criterion promised `structure` whose tickets promise nothing is refused). The form of the promise
     is checked, never the state of a proof."""
     ids = ", ".join(c.id for c in criteria)
     if not tickets:

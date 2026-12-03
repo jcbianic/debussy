@@ -491,7 +491,7 @@ def _contract_blocks(text: str) -> list[str]:
 def tickets(text: str) -> tuple[Ticket, ...]:
     """The tickets of a plan's `toml contract` block (ADR 0072): `[[tickets]]` with `id` (one word, once), `criteria` (`Cn`, at least one) and,
     optionally, `bricks`, `edges` (`±a→b`) and `interfaces` (`±brick:Name`). The form is closed: another key, the table's too, is refused.
-    None when the text has no such block; refused `CONTRACT`, naming the ticket, when the block is malformed, or twice."""
+    Empty when the text has no such block; refused `CONTRACT`, naming the ticket, when the block is malformed, or twice."""
     blocks = _contract_blocks(text)
     if not blocks:
         return ()

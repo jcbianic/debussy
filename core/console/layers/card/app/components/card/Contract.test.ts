@@ -90,8 +90,11 @@ test("a verified cell says « vérifié », and an unmeasured one says why", asy
   assert.equal(ok.find("[data-test=card-contract-missing]"), null);
   ok.unmount();
   const un = await mount(Contract, { contract: judged("unmeasured", { found: [], missing: [], why: "console" }) });
-  assert.match(un.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /non mesuré : console/);
+  assert.match(un.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /non mesuré : la console/);
   un.unmount();
+  const tool = await mount(Contract, { contract: judged("unmeasured", { found: [], missing: [], why: "tool" }) });
+  assert.match(tool.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /non mesuré : l'outil/);  // the token is worded, never shown raw
+  tool.unmount();
 });
 
 test("the outside row names the bricks and the edges, never a file, in a neutral tone", async () => {  // 311:C12
