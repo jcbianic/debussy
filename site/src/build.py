@@ -134,10 +134,21 @@ def pixel_titles(html: str) -> str:
     return re.sub(r'<span class="pxt"([^>]*)>([^<]*)</span>', draw, html)
 
 
+# A colour written in a symbol: a hex, a function, or a fill/stroke that is neither none nor a variable.
+LITERAL_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(|\b(?:fill|stroke)\s*[=:]\s*[\"']?(?!none|var\()")
+
+
 def symbol(svg: str, id_: str) -> str:
-    """An SVG file of the logo as a <symbol>: same viewBox, same drawing, no <title>."""
+    """An SVG file of the logo as a <symbol>: same viewBox, same drawing, coloured by the page.
+    The file's <title> and <style> go; the moon (class "moon") takes var(--moon), the horizon and the word (class "ink") var(--ink).
+    A colour still written in the result would ignore the theme, so it fails the build."""
     view = re.search(r'viewBox="([^"]+)"', svg).group(1)
-    inner = re.sub(r"<title>.*?</title>", "", svg[svg.index(">", svg.index("<svg")) + 1: svg.rindex("</svg>")], flags=re.S)
+    inner = svg[svg.index(">", svg.index("<svg")) + 1: svg.rindex("</svg>")]
+    inner = re.sub(r"<(title|style)>.*?</\1>", "", inner, flags=re.S)
+    for name, var in (("moon", "--moon"), ("ink", "--ink")):
+        inner = inner.replace(f'class="{name}"', f'style="fill:var({var})"')
+    literal = LITERAL_COLOUR.findall(inner)
+    assert not literal, f"{id_}: a literal colour is left in the symbol ({literal[0]!r}); use class moon or ink"
     return f'<symbol id="{id_}" viewBox="{view}">{" ".join(inner.split())}</symbol>'
 
 
@@ -148,11 +159,9 @@ def logo_symbols() -> str:
 
 
 def favicon() -> str:
-    """The 16 px mark, in the accent of each scheme, as a data: URI."""
+    """The 16 px mark as a data: URI, as the file is: its own <style> follows the system's scheme."""
     svg = (logo / "debussy-mark-16.svg").read_text(encoding="utf-8")
-    svg = re.sub(r"<title>.*?</title>", "", svg).replace(
-        '<g fill="currentColor">',
-        "<style>g{fill:#2a3470}@media (prefers-color-scheme:dark){g{fill:#ffc96b}}</style><g>")
+    svg = re.sub(r"<title>.*?</title>", "", svg)
     return "data:image/svg+xml," + quote(" ".join(svg.replace('"', "'").split()), safe=" =:/'<>(),.;{}-")
 
 
