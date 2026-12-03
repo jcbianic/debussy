@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from debussy.card import Branch, Change, NewCard, Review, ReviewComment, Split, SubCard
-from debussy.git import Pull
+from debussy.git import FilePatch, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -782,6 +782,7 @@ def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(
 
 def test_a_comment_written_before_card_319_is_shown_as_before():
     from types import SimpleNamespace as Is
+    from typing import cast
 
     from debussy.card import journal as j
 
@@ -789,9 +790,10 @@ def test_a_comment_written_before_card_319_is_shown_as_before():
         1, "t", DIRECTOR, "Ancien", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing"
     )  # no `on_pull`: a line of the ledger before 319
     assert "on_pull" not in old.data
-    files = [
-        Is(path="a.py", rows=[Is(kind="hunk", old=None, new=None, text="@@ -0,0 +1 @@"), Is(kind="add", old=None, new=1, text="x")])
-    ]  # what `locate` reads of a file
+    files = cast(
+        "list[FilePatch]",
+        [Is(path="a.py", rows=[Is(kind="hunk", old=None, new=None, text="@@ -0,0 +1 @@"), Is(kind="add", old=None, new=1, text="x")])],
+    )  # what `locate` reads of a file
     for read in (0, 7):
         assert [x.text for x in j.reviews([old], files, {}, {"a.py": read})["a.py"]] == ["Ancien"]
     new = j.diff_commented(1, "t", DIRECTOR, "Neuf", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing", on_pull=7)
