@@ -10,19 +10,16 @@ const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
   detail: CardDetail; now: number; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; chat?: Chat | null;
-  join?: { chat: Chat | null; session: { status: Parameters<typeof isOngoing>[0]; archived: boolean } | null; busy: boolean; failure: string };
   telling?: boolean; told?: string; replying?: boolean; replyFailure?: string; answering?: boolean; answerFailure?: string;
 }>();
-const emit = defineEmits<{ want: [parties: string[]]; session: [key: string]; tab: [id: string]; joinTell: []; tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
+const emit = defineEmits<{ want: [parties: string[]]; session: [key: string]; tab: [id: string]; tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
 const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-// The party whose conversation is joined from the star (its key; null: none), and the draft written to it: the page holds both.
+// The party whose conversation is joined from the star (its key; null: none): the page holds it, the panel's region keeps the draft written to it.
 const joined = defineModel<string | null>("joined", { default: null });
-const joinMessage = defineModel<string>("joinMessage", { default: "" });
-const joinFiles = defineModel<File[]>("joinFiles", { default: () => [] });
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = computed(() => [
@@ -113,10 +110,7 @@ const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && 
       >
         <template #frieze><CardRelationsReplay v-model:at="at" :relations="relations" :end="end" /></template>
       </CardRelations>
-      <CardRelationsJoin
-        v-if="joined && join" v-model:message="joinMessage" v-model:files="joinFiles" :name="centreParty(joined)?.name ?? ''" :session="cardPartySession(relations, joined) ?? ''" :chat="join.chat" :now="now"
-        :live="!!join.session && isOngoing(join.session.status)" :archived="join.session?.archived" :replay="at !== null" :busy="join.busy" :failure="join.failure" @close="joined = null" @tell="emit('joinTell')"
-      />
+      <CardRelationsJoin v-if="joined" :name="centreParty(joined)?.name ?? ''" :session="cardPartySession(relations, joined) ?? ''" :replay="at !== null" @close="joined = null" />
       <CardRelationsInstruments v-else-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
       <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
         <template #actions>

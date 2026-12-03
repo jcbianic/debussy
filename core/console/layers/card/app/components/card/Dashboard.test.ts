@@ -665,7 +665,7 @@ test("« À toi » heads the column, above the course: a click on an entry opens
 });
 
 const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
-const joining = (more = {}) => relating({ relations: withRun(), join: { chat: { runs: [], queue: [] }, session: { status: "idle", archived: false }, busy: false, failure: "" }, ...more });
+const joining = (more = {}) => relating({ relations: withRun(), ...more });
 const shifted = (el: Element | null) => el!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
 
 test("a shift-click on a delegation joins its conversation: the page learns the party and the pair is its own", async () => {
