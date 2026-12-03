@@ -4,6 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { FRAMING } from "../../../test/fixtures.ts";
 import ArtifactSource from "./ArtifactSource.vue";
 import { select, textIn, unselect } from "../../../../../test/selection.ts";
+import { cardFeedbackAdded } from "../../utils/cardFeedback.ts";
 
 const LINES = ["# Cadrage", "", "- un", "- deux"];
 const sent = { id: 1, text: "Pourquoi deux ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", mark: null, line: 4, anchor: "- deux" };
@@ -197,7 +198,7 @@ test("the Formatted view has no gutter and its own hint; the Source view keeps i
   assert.equal(doc.find(".source__n"), null);
   assert.deepEqual(blocks(doc.findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
   assert.match(lines.find("[data-test=source-hint]")!.textContent!, /cliquez sur \+/);
-  assert.equal(doc.find("[data-test=source-hint]")!.textContent, "Sélectionnez un passage pour le commenter");
+  assert.equal(doc.find("[data-test=source-hint]")!.textContent, "Survolez une puce : ✓ ✗ 💬 · ou sélectionnez un passage");
   assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");
   assert.equal(doc.findAll("[data-test=source-row] ul li").length, 2);
   assert.equal((lines.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "3");
@@ -460,4 +461,126 @@ test("a reworded proposal is to be judged again and recalls the earlier mark and
   const carry = rows(findAll)[2]!.querySelector("[data-test=proposal-carry]")!;
   assert.match(carry.textContent!, /à rejuger/);
   assert.match(carry.textContent!, /v1.*invalidée.*pas de courriel/);
+});
+
+// 329: a ✓ ✗ 💬 on every bullet of the Formatted view. `page` plays the card's page: what the source emits goes through the real buffer rule.
+const BULLETS = ["- a", "- b", "  - c"];
+const group = (findAll: (s: string) => Element[], from: number) => rows(findAll).find((r) => r.getAttribute("data-from") === String(from))!;
+const gesture = (el: Element, which: "conform" | "adjust" | "talk") => el.querySelector(`[data-test=${which === "talk" ? "source-talk" : `proposal-${which}`}]`);
+const pressed = (el: Element, which: "conform" | "adjust") => gesture(el, which)!.getAttribute("aria-pressed");
+const bulleted = (lines: string[], more = {}) => of({ lines, formatted: true, ...more });
+async function page(props: Record<string, unknown>) {
+  const m = await mount(ArtifactSource, props);
+  let queued = [...((props.queued as never[]) ?? [])] as Parameters<typeof cardFeedbackAdded>[0];
+  let comments = 0, discards = 0;
+  const sync = async () => {
+    for (const [c] of (m.emitted.comment ?? []).slice(comments)) queued = cardFeedbackAdded(queued, { type: "framing", version: 1, ...(c as object) } as never);
+    for (const [i] of (m.emitted.discard ?? []).slice(discards)) queued = queued.filter((_, at) => at !== i);
+    comments = m.emitted.comment?.length ?? 0;
+    discards = m.emitted.discard?.length ?? 0;
+    await m.set({ queued });
+  };
+  const hit = async (el: Element | null) => { await click(el); await sync(); };
+  const escape = async () => { m.find("[data-test=source-composer] textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick(); await sync(); };
+  return { ...m, hit, escape, buffer: () => queued };
+}
+
+test("329:C1 every bullet, sub-items too, carries ✓ ✗ 💬; ✓ puts its mark in the buffer, and a second ✓ takes it out", async () => {
+  const { findAll, hit, emitted } = await page(bulleted(BULLETS));
+  assert.deepEqual(rows(findAll).map((r) => [r.getAttribute("data-from"), !!gesture(r, "conform"), !!gesture(r, "adjust"), !!gesture(r, "talk")]), [["1", true, true, true], ["2", true, true, true], ["3", true, true, true]]);
+  await hit(gesture(group(findAll, 3), "conform"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "  - c", text: "", mark: "conform" }]]);
+  assert.equal(pressed(group(findAll, 3), "conform"), "true");
+  await hit(gesture(group(findAll, 3), "conform"));
+  assert.deepEqual(emitted.discard, [[0]]);
+  assert.equal(pressed(group(findAll, 3), "conform"), "false");
+});
+
+test("329:C1 an item on several lines emits its whole span", async () => {
+  const { findAll, hit, emitted } = await page(bulleted(["- a", "  suite", "- b"]));
+  await hit(gesture(group(findAll, 1), "conform"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 1, end_line: 2, quote: "- a", text: "", mark: "conform" }]]);
+});
+
+test("329:C2 ✓ then ✗ leaves one mark, ✗ ; ✗ then ✓ leaves ✓ ; a comment with no mark stays, and nothing is discarded", async () => {
+  const talk = { artifact: 5, line: 2, text: "Pourquoi ?", type: "framing", version: 1 };
+  const one = await page(bulleted(BULLETS, { queued: [talk] }));
+  await one.hit(gesture(group(one.findAll, 2), "conform"));
+  await one.hit(gesture(group(one.findAll, 2), "adjust"));
+  await one.escape();
+  assert.deepEqual(one.buffer().map((i) => [i.text, i.mark ?? null]), [["Pourquoi ?", null], ["", "adjust"]]);
+  assert.equal(one.emitted.discard, undefined);
+  assert.deepEqual([pressed(group(one.findAll, 2), "conform"), pressed(group(one.findAll, 2), "adjust")], ["false", "true"]);
+  const two = await page(bulleted(BULLETS, { queued: [talk] }));
+  await two.hit(gesture(group(two.findAll, 2), "adjust"));
+  await two.escape();
+  await two.hit(gesture(group(two.findAll, 2), "conform"));
+  assert.deepEqual(two.buffer().map((i) => [i.text, i.mark ?? null]), [["Pourquoi ?", null], ["", "conform"]]);
+  assert.equal(two.emitted.discard, undefined);
+  assert.deepEqual([pressed(group(two.findAll, 2), "conform"), pressed(group(two.findAll, 2), "adjust")], ["true", "false"]);
+});
+
+test("329:C2 ✗ over a mark already sent replaces it on screen: red, ✗ alone pressed", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "conform", line: 2, anchor: "- b" }] };
+  const { findAll, hit, escape } = await page(bulleted(BULLETS, { deposit }));
+  assert.equal(group(findAll, 2).getAttribute("data-mark"), "conform");
+  await hit(gesture(group(findAll, 2), "adjust"));
+  await escape();
+  assert.equal(group(findAll, 2).getAttribute("data-mark"), "adjust");
+  assert.deepEqual([pressed(group(findAll, 2), "conform"), pressed(group(findAll, 2), "adjust")], ["false", "true"]);
+});
+
+test("329:C3 ✗ opens the field with « invalidée » armed and Échap emits the mark alone; 💬 opens it with no mark, even right after ✗", async () => {
+  const { find, findAll, hit, escape, emitted } = await page(bulleted(BULLETS));
+  await hit(gesture(group(findAll, 2), "adjust"));
+  assert.ok(find("[data-test=review-form-armed]"), "the mark is armed");
+  await hit(gesture(group(findAll, 2), "talk"));
+  assert.equal(find("[data-test=review-form-armed]"), null, "💬 after ✗ does not leave the field armed");
+  assert.match(find("[data-test=source-span]")!.textContent!, /ligne 2/);
+  assert.equal(emitted.comment, undefined, "nothing is emitted by 💬");
+  await hit(gesture(group(findAll, 2), "adjust"));
+  await escape();
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, quote: "- b", text: "", mark: "adjust" }]]);
+});
+
+test("329:C4 a mark already sent tints its line, and without a [Pn] there is no tally", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "adjust", line: 2, anchor: "- b" }] };
+  const { find, findAll } = await mount(ArtifactSource, bulleted(BULLETS, { deposit }));
+  assert.deepEqual(rows(findAll).map((r) => r.getAttribute("data-mark")), [null, "adjust", null]);
+  assert.equal(rows(findAll).filter((r) => r.hasAttribute("data-proposal")).length, 0, "data-proposal stays for [Pn]");
+  assert.equal(find("[data-test=source-tally]"), null);
+});
+
+test("329:C5 only [Pn] is counted: ✓ on a plain bullet leaves the tally, ✓ on the proposal settles it", async () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ id: "P1", line: 1, text: "x", mark: null }] };
+  const { find, findAll, hit } = await page(bulleted(["- [P1] x", "- y"], { deposit }));
+  assert.equal(find("[data-test=source-tally]")!.textContent, "1 proposition · 1 à trancher");
+  await hit(gesture(group(findAll, 2), "conform"));
+  assert.equal(find("[data-test=source-tally]")!.textContent, "1 proposition · 1 à trancher");
+  await hit(gesture(group(findAll, 1), "conform"));
+  assert.equal(find("[data-test=source-tally]")!.textContent, "1 proposition · 0 à trancher");
+});
+
+test("329:C6 the gestures sit outside the text, reachable by Tab, and a selection of the whole line still says its line", async () => {
+  const { find, findAll } = await mount(ArtifactSource, bulleted(["# T", "", "- un", "- deux"]));
+  const row = group(findAll, 4);
+  assert.equal(row.querySelector(".source__cell .source__judge"), null, "the group is not in the selection's cell");
+  assert.ok(row.querySelector(":scope > .source__judge"));
+  assert.equal(row.querySelectorAll(".source__judge button[tabindex]").length, 0, "no button leaves the tab order");
+  await select(textIn(row, "deux"), 0, row, row.childNodes.length);
+  assert.equal(ask(find)!.getAttribute("aria-label"), "Commenter la ligne 4");
+});
+
+test("329:C7 the item that follows a fenced block is still a bullet with its gestures", async () => {
+  const V1 = ["# Plan", "", "- un", "  suite de un", "  - sous", "- deux", "", "1. Lancer :", "   ```bash", "   pnpm test", "", "   pnpm lint", "   ```", "2. Vérifier", "", "Fin."];
+  const { findAll } = await mount(ArtifactSource, bulleted(V1));
+  const ends = rows(findAll).map((r) => [r.getAttribute("data-from"), r.getAttribute("data-to")]);
+  assert.deepEqual(ends.slice(-3), [["8", "13"], ["14", "14"], ["16", "16"]]);
+  for (const from of [8, 14]) assert.ok(gesture(group(findAll, from), "talk"), `the item at ${from} has its group`);
+  assert.equal(gesture(group(findAll, 16), "talk"), null, "a paragraph has none");
+});
+
+test("329:C1 the hint names the bullets only when the text has some", async () => {
+  const bare = await mount(ArtifactSource, bulleted(["# T", "", "Un para."]));
+  assert.equal(bare.find("[data-test=source-hint]")!.textContent, "Sélectionnez un passage pour le commenter");
 });
