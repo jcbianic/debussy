@@ -102,9 +102,11 @@ def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_t
 def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_its_versions(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "lead.toml").write_text(
-        'instructions = "Tu mènes.\\nLa suite."\nmodel = "opus"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n'
-        '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\npersonality = "Précis."\n'
+    write_agent(
+        agents,
+        "lead",
+        'instructions = "Tu mènes.\\nLa suite."\nmodel = "opus"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n',
+        persona='name = "Ravel"\nface = "imagery/ravel.png"\npersonality = "Précis."\n',
     )
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()

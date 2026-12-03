@@ -14,7 +14,7 @@ def files(world, *ids):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     for id in ids:
-        write_agent(folder, id, f'allowed_tools = ["Read"]\n', persona=f'name = "Agent {id}"\n')
+        write_agent(folder, id, 'allowed_tools = ["Read"]\n', persona=f'name = "Agent {id}"\n')
     world.registry.adopt(list(ids), "agent")
     return folder
 

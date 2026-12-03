@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from conftest import write_agent
 from debussy import git
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Library, parse_agent
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -68,9 +69,8 @@ def library(world, tmp_path, remote):
     return Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
 
 
-def agent_file(world, text='instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n', id="lead"):
-    (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / f"{id}.toml").write_text(text)
+def agent_file(world, text='instructions = "Tu mènes."\n', id="lead"):
+    write_agent(world.folder.parent / "agents", id, text, 'name = "Ravel"\n')
 
 
 def toml(world) -> dict[str, Any]:
@@ -548,9 +548,7 @@ def test_skills_are_installed_in_the_agents_file_a_librarys_pulled_first_an_unkn
     assert library._install("lead", ["tdd"], DIRECTOR) == ["tdd"]
     assert by_name(library, "lead")["tdd"].state == "pulled" and by_name(library, "lead")["tdd"].installed
     assert library._install("lead", ["pr", "tdd"], DIRECTOR) == ["tdd", "pr"]
-    assert library._installed("lead") == ["tdd", "pr"] and file.read_text() == before.replace(
-        "\n[persona]", '\nskills = ["tdd", "pr"]\n[persona]'
-    )
+    assert library._installed("lead") == ["tdd", "pr"] and file.read_text() == before + 'skills = ["tdd", "pr"]\n'
     assert library._uninstall("lead", ["tdd"], DIRECTOR) == ["pr"]
     assert refusal(lambda: library._uninstall("lead", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NOT_INSTALLED")
     assert refusal(lambda: library._install("lead", ["tdd"], SESSION)) == (Kind.REFUSED, "DIRECTOR")

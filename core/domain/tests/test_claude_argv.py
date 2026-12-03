@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import Assignments, AssignmentTell, Birth, Library
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
@@ -72,8 +73,8 @@ class Wired:
             world.ledger, self.sessions, agents=agents, ids=world.registry, denied=DENIED, reads=READS, skills=self.library
         )
 
-    def agent(self, text: str, id: str = "lead") -> None:
-        (self.world.folder.parent / "agents" / f"{id}.toml").write_text(text)
+    def agent(self, text: str, id: str = "lead", persona: str | None = None) -> None:
+        write_agent(self.world.folder.parent / "agents", id, text, persona)
 
     def settle(self, runs: int) -> None:
         """Wait until `runs` runs wrote their argv, then let the pass settle them: a run ends for the pass once its supervisor, which
@@ -185,7 +186,7 @@ def test_an_agent_declares_its_model_and_effort_and_they_are_in_its_definition_a
 
 
 def test_the_persona_and_the_instructions_are_appended_to_the_system_prompt(wired):
-    wired.agent('instructions = "Tu mènes."\n[persona]\nname = "Ravel"\npersonality = "Précis, bref."\n')
+    wired.agent('instructions = "Tu mènes."\n', persona='name = "Ravel"\npersonality = "Précis, bref."\n')
     argv = wired.born()
     assert flags(argv, "--append-system-prompt") == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
     assert agents_of(argv)["lead"]["prompt"] == ""  # a definition's prompt would replace Claude Code's whole system prompt

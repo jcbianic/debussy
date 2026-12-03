@@ -3,6 +3,7 @@
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Progress
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -23,10 +24,8 @@ id = "build"
 """
 
 
-def declare(world, id, text):
-    folder = world.folder.parent / "agents"
-    folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text(text)
+def declare(world, id, text, persona=None):
+    write_agent(world.folder.parent / "agents", id, text, persona)
 
 
 @pytest.fixture
@@ -62,7 +61,8 @@ def test_an_agent_is_read_by_its_persona(card, world):
     declare(
         world,
         "card-handler",
-        'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\nface = "imagery/r.png"\n',
+        'instructions = "Tu mènes."\n',
+        persona='name = "Ravel"\nface = "imagery/r.png"\n',
     )
     [a] = world.cards.get(card).agents
     assert (a.name, a.has_face) == ("Ravel", True)

@@ -84,7 +84,7 @@ def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_departm
     agents = world.folder.parent / "agents"
     agents.mkdir()
     for id, name, department in [("ravel", "Ravel", ""), ("farrenc", "Farrenc", "Tech"), ("chopin", "Chopin", "")]:
-        (agents / f"{id}.toml").write_text((f'department = "{department}"\n' if department else "") + f'[persona]\nname = "{name}"\n')
+        write_agent(agents, id, f'department = "{department}"\n' if department else "", persona=f'name = "{name}"\n')
     world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "ravel"\nrecruits = ["farrenc", "chopin"]'))
     shown = cli("board", "show", "--id", "livraison").output
     assert "recruits:\n  Ravel (ravel): Board Steward\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown

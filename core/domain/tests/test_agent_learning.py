@@ -7,14 +7,13 @@ from typing import Literal
 import pytest
 from pydantic import ValidationError
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth, Learning, model
 from debussy.kernel.errors import DomainError, Kind
 
 
 def declare(world, id, text):
-    folder = world.folder.parent / "agents"
-    folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text(text)
+    write_agent(world.folder.parent / "agents", id, text, 'name = "Ravel"\n')
 
 
 def play(world, n, owner=None, title=""):
@@ -38,7 +37,7 @@ def brief_of(world, req, id="lead"):
 
 SHOWN = 100  # the assignments a brief lists at most
 
-FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"\n'
+FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n'
 
 
 # ---- what a learning is told

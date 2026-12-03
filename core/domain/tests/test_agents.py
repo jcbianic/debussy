@@ -84,8 +84,8 @@ def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launc
     declare(
         world,
         "lead",
-        'instructions = "Tu mènes le ticket."\nmodel = "sonnet"\neffort = "low"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n'
-        '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
+        'instructions = "Tu mènes le ticket."\nmodel = "sonnet"\neffort = "low"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n',
+        persona='name = "Ravel"\nface = "imagery/ravel.png"\n',
     )
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     s = world.sessions.get("lead-7").session
@@ -107,7 +107,8 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
     declare(
         world,
         "lead",
-        'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
+        'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n',
+        persona='name = "Ravel"\nface = "imagery/ravel.png"\n',
     )
     declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0076)
     declare(world, "scribe", 'effort = "low"\n')
@@ -540,8 +541,8 @@ def test_a_version_is_not_made_by_its_persona_its_face_its_model_its_effort_nor_
     declare(
         world,
         "lead",
-        '# Ravel, en somme\nmodel = "opus"\neffort = "max"\ninstructions = """\nTu mènes.\n"""\n'
-        '[persona]\nface = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
+        '# Ravel, en somme\nmodel = "opus"\neffort = "max"\ninstructions = """\nTu mènes.\n"""\n',
+        persona='face = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
     )
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
