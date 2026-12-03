@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
-import { ROOT, WIDE } from "./debussy.mjs";
+import { NARROW, ROOT, WIDE } from "./debussy.mjs";
 import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
@@ -361,7 +361,6 @@ test("the board's layer names nothing of the plan's: not its composables, not it
 });
 
 // narrow-interface (ADR 0104): a component has at most NARROW entries, counting props, each defineModel and each event; a wide one is a debt in WIDE.
-const NARROW = 20;
 const names = (n, from = 0) => Array.from({ length: n }, (_, i) => `p${from + i}`);
 const typed = (n) => names(n).map((p) => `${p}: string;`).join(" ");
 const THING = "layers/session/app/components/session/Thing.vue";
@@ -374,6 +373,7 @@ async function narrowRules(path, script, wide = {}) {
 }
 
 test("a component takes 20 entries at most: 21 are refused, 20 accepted, whatever the way they are declared", async () => {
+  assert.equal(NARROW, 20);
   assert.deepEqual(await narrowRules(THING, `defineProps<{ ${typed(20)} }>();`), []);
   assert.equal((await narrowRules(THING, `defineProps<{ ${typed(21)} }>();`)).length, 1);
   assert.deepEqual(await narrowRules(THING, `withDefaults(defineProps<{ ${typed(20)} }>(), { p0: "a" });`), []);
