@@ -290,7 +290,9 @@ class CardStore:
     def floor(self, n: int) -> None:
         """The counter of cards held at `n` at least: the next card is numbered above it, never below. Written only when the counter is
         under `n` (a restored ledger remembers fewer cards than the machine holds folders for); a counter above is left as it is."""
-        self._db.execute("INSERT INTO sqlite_sequence (name, seq) SELECT 'cards', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'cards')")
+        self._db.execute(
+            "INSERT INTO sqlite_sequence (name, seq) SELECT 'cards', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'cards')"
+        )
         self._db.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'cards' AND seq < ?", (n, n))
 
     def card(self, id: int) -> CardEntry | None:
