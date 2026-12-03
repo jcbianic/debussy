@@ -868,3 +868,22 @@ test("a thumbnail in the list of a capture zooms on its zone without leaving the
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0");
   assert.equal(find("[data-test=card-captures]")!.getAttribute("data-zoom"), "150");
 });
+
+test("309:C2 opens the walk at the step its address names", async () => {
+  const hash = location.hash;
+  location.hash = "#shot=1:board:device%3Ddesktop%2Ctheme%3Dlight";
+  const { find, unmount } = await mount(Captures, props);
+  location.hash = hash;
+  assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1");
+  unmount();
+});
+
+test("309:C2 an address that names the second version opens that one, on its key", async () => {
+  const hash = location.hash;
+  location.hash = "#shot=1:card:";
+  const { find, unmount } = await mount(Captures, { ...props, shelf: CAPTURES_AT_COMMITS });
+  location.hash = hash;
+  assert.match(find("[data-test=card-expect]")!.textContent!, /Le bandeau|La page/);
+  assert.match(find("[data-test=card-captures]")!.textContent!, /Version 1/);
+  unmount();
+});

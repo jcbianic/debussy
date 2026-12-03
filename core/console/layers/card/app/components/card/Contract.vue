@@ -3,7 +3,7 @@
 // promises is an empty cell with an icon and the word « promis »; one it does not promise is a dash, no word. It draws the view it is given and computes nothing (card.contract did).
 import type { CardContract } from "../../utils/cards";
 
-const props = defineProps<{ contract: CardContract }>();
+const props = defineProps<{ contract: CardContract; card: string }>();
 const cellOf = (row: CardContract["rows"][number], proof: string) => row.cells.find((c) => c.proof === proof);
 const planned = computed(() => props.contract.promise !== null);
 const { t } = useI18n();
@@ -29,7 +29,7 @@ const PROOFS = [
         <th scope="row"><b class="num">{{ r.id }}</b> <span data-test="card-contract-text">{{ r.text }}</span></th>
         <template v-for="p in PROOFS" :key="p.proof">
           <td v-if="cellOf(r, p.proof)" class="card-contract__cell" :data-state="cellOf(r, p.proof)!.state" :data-test="`card-contract-cell-${p.proof}`">
-            <CardContractProof v-if="cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" :commit="contract.commit" />
+            <CardContractProof v-if="cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" :card="card" :commit="contract.commit" />
             <template v-else><UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}</template>
           </td>
           <td v-else class="card-contract__cell" data-state="none" :data-test="`card-contract-cell-${p.proof}`" :aria-label="t('card.contract.notPromised')">–</td>

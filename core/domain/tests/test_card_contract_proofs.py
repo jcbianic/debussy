@@ -22,6 +22,12 @@ id = "framing"
 label = "Cadrage"
 contract = "Critères d'acceptation"
 
+[[types.artifacts]]
+id = "screens"
+label = "Les écrans"
+form = "captures"
+axes = { x = ["y", "z"] }
+
 [[states]]
 id = "framing"
 label = "Cadrage"
@@ -96,3 +102,62 @@ def test_a_test_declaring_a_criterion_that_promised_no_test_draws_its_own_box(fr
     measured(framed, {"proof:1:C2:pytest:t.test_a": 1})
     assert [c.proof for c in framed.cards.get("1").contract.rows[1].cells] == ["test", "capture"]
     assert cell(framed, 1).state == "verified" and cell(framed, 1, "capture").state == "promised"
+
+
+# ----------------------------------------------------------------------------------------------------------------- the Capture box (C2)
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
+
+
+def capture(world, tmp_path, *shots, commit="aaaaaaa"):
+    """One captures deposit at `commit`: each shot is (key, expect, side, config)."""
+    body = f'commit = "{commit}"\n'
+    names = []
+    for i, (key, expect, side, *config) in enumerate(shots):
+        name = f"{key}{i}.png"
+        (tmp_path / name).write_bytes(PNG)
+        names.append(tmp_path / name)
+        body += f'\n[[shots]]\nfile = "{name}"\nkey = "{key}"\ndescription = "Écran {key}"\nside = "{side}"\nexpect = "{expect}"\n'
+        body += f'config = "{config[0] if config else "x=y"}"\n'  # the type declares the axis x: a capture is in a config of it
+    manifest = tmp_path / f"m{commit}{len(shots)}.toml"
+    manifest.write_text(body)
+    world.cards.deposit("1", "screens", [manifest, *names], HANDLER)
+
+
+@pytest.mark.proves("309:C2")
+def test_a_capture_whose_expect_cites_cn_makes_its_box_to_see_and_says_where(framed, tmp_path):
+    capture(framed, tmp_path, ("home", "C2 : l'accueil tient", "after"))
+    c = cell(framed, 1, "capture")
+    assert c.state == "to_see"
+    [s] = c.shots
+    assert (s.type, s.version, s.key, s.config, s.label) == ("screens", 1, "home", "x=y", "Écran home")
+    assert cell(framed, 2, "capture").state == "promised"  # C3 is cited by none
+
+
+@pytest.mark.proves("309:C2")
+def test_a_capture_is_never_verified(framed, tmp_path):
+    capture(framed, tmp_path, ("home", "C2", "after"), ("home", "C2", "before"))
+    measured(framed, {"proof:1:C2:pytest:t.test_a": 1})
+    assert cell(framed, 1, "capture").state == "to_see"
+    assert {c.state for r in framed.cards.get("1").contract.rows for c in r.cells if c.proof == "capture"} <= {"promised", "to_see"}
+
+
+@pytest.mark.proves("309:C2")
+@pytest.mark.parametrize(
+    ("expect", "counts"),
+    [("1:C2 tient", True), ("voir C2.", True), ("2:C2 tient", False), ("C20", False), ("ABC2", False), ("C2x", False), ("", False)],
+)
+def test_an_expect_cites_a_criterion_of_this_card_as_a_whole_word_only(framed, tmp_path, expect, counts):
+    capture(framed, tmp_path, ("home", expect, "after"))
+    assert (cell(framed, 1, "capture").state == "to_see") is counts
+
+
+@pytest.mark.proves("309:C2")
+def test_only_the_last_version_and_a_key_with_an_after_capture_count(framed, tmp_path):
+    capture(framed, tmp_path, ("home", "C2", "after"), commit="aaaaaaa")
+    capture(framed, tmp_path, ("home", "rien", "after"), commit="bbbbbbb")  # the last version cites nothing
+    assert cell(framed, 1, "capture").state == "promised"
+    capture(framed, tmp_path, ("home", "C2", "before"), commit="ccccccc")  # a before alone proves nothing
+    assert cell(framed, 1, "capture").state == "promised"
+    capture(framed, tmp_path, ("home", "C2", "after", "x=z"), commit="ccccccc")
+    assert [(s.version, s.config) for s in cell(framed, 1, "capture").shots] == [(3, "x=z")]

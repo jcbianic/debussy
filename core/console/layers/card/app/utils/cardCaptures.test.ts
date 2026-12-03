@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired } from "./cardCaptures.ts";
+import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardShotPath, cardShotAt } from "./cardCaptures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -101,4 +101,13 @@ test("past six configs the rest goes behind +n and the current one stays shown",
   assert.deepEqual(far.shown, [...ps.slice(0, 5), ps[8]!], "the current takes the last visible place");
   assert.deepEqual(far.rest, ps.slice(5, 8));
   assert.deepEqual(cardConfigsShown(ps, ps[5]!, 6).shown, ps.slice(0, 6), "the sixth is already in");
+});
+
+test("309:C2 a step of the walk has an address that names its version, key and config, and reads back", () => {
+  const shot = { type: "screens", version: 2, key: "la carte", config: "device=mobile,theme=dark", label: "" };
+  const path = cardShotPath(7, shot);
+  assert.equal(path, "/cards/7?vue=screens#shot=2:la%20carte:device%3Dmobile%2Ctheme%3Ddark");
+  assert.deepEqual(cardShotAt(path.slice(path.indexOf("#"))), { version: 2, key: "la carte", config: "device=mobile,theme=dark" });
+  assert.deepEqual(cardShotAt("#shot=1:home:"), { version: 1, key: "home", config: "" });
+  for (const bad of ["", "#L12", "#shot=x:home:", "#shot=1:home"]) assert.equal(cardShotAt(bad), null);
 });

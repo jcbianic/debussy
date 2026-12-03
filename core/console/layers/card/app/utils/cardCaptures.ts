@@ -3,6 +3,7 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { CardProof, CardMark } from "./cards.ts";
 import type { CardFeedbackItem } from "./cardFeedback.ts";
+import { cardTabPath } from "./cards.ts";
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -108,3 +109,13 @@ export function cardConfigsShown<T>(proofs: readonly T[], current: T | undefined
 
 /** How many of a version's proofs have both sides. */
 export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
+
+/** The address of a step of the captures' walk (card 309): the card's page on the type's tab, the hash naming the version, the key and the config. */
+export const cardShotPath = (card: number, s: { type: string; version: number; key: string; config: string }) =>
+  `${cardTabPath({ id: card }, s.type)}#shot=${s.version}:${encodeURIComponent(s.key)}:${encodeURIComponent(s.config)}`;
+
+/** The step a hash names (`#shot=<version>:<key>:<config>`, read back as `cardShotPath` wrote it), or null when it names none. */
+export function cardShotAt(hash: string): { version: number; key: string; config: string } | null {
+  const m = /^#shot=(\d+):([^:]+):([^:]*)$/.exec(hash);
+  return m ? { version: Number(m[1]), key: decodeURIComponent(m[2]!), config: decodeURIComponent(m[3]!) } : null;
+}
