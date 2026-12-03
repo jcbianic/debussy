@@ -15,7 +15,7 @@
 // head (`useReading`, no listener on `window`), lit in the margin and told to the reading (`act`, `{ here }`), which `J` and `K` start from; `focus` is what
 // they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes; its `flash`, the lines of a comment reached, are lit with the notes on them (`data-flash`, an animation that plays once, played again at each `seq`).
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
-import { cardSamePull, type CardChange, type CardReviewComment } from "../../utils/cards";
+import { cardSamePull, type CardChange, type CardReviewComment } from "../../utils/cards.ts";
 const { t } = useI18n();
 
 const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button

@@ -2,7 +2,7 @@
 // The head of one repository's diff: where it was read from (the source's icon), `base ← head` as compared, and its counts. What stops the diff
 // is said under it: a missing base or clone as a warning, a missing head (a card with no branch yet) as a plain notice, each with where it was
 // looked for and what to fix; and « Relire », which only asks the page to read the diff again. Nothing is deduced here: the brick says it all.
-import { cardPullWord, type CardDiffSource } from "../../utils/cards";
+import { cardPullWord, type CardDiffSource } from "../../utils/cards.ts";
 
 const { t } = useI18n();
 const { ago } = useFormat();
