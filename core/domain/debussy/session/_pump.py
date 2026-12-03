@@ -244,7 +244,12 @@ class Pump:
             self._mark(journal, "start", ident)
             text, failed = self._execute(ev)
         self._send(
-            {"type": "user.custom_tool_result", "custom_tool_use_id": ident, "content": [{"type": "text", "text": text}], "is_error": failed}
+            {
+                "type": "user.custom_tool_result",
+                "custom_tool_use_id": ident,
+                "content": [{"type": "text", "text": text}],
+                "is_error": failed,
+            }
         )
         self._mark(journal, "done", ident)
 
@@ -260,7 +265,7 @@ class Pump:
         given = ev.get("input")
         if ev.get("name") != "debussy":
             return f"outil inconnu : {ev.get('name')}", True
-        if not isinstance(given, dict) or not TOOL_KEYS >= set(given):
+        if not isinstance(given, dict) or not set(given) <= TOOL_KEYS:
             return "entrée refusée : seuls argv, files et stdin sont permis (ni env ni cwd)", True
         argv, files, stdin = given.get("argv"), given.get("files", {}), given.get("stdin")
         if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
@@ -285,7 +290,9 @@ class Pump:
         )
         out, err, code = b"", b"", None
         try:
-            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=self.cfg.get("tool_timeout", 900.0)) as r:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                request, timeout=self.cfg.get("tool_timeout", 900.0)
+            ) as r:
                 for raw in r:
                     got = json.loads(raw)
                     out += base64.b64decode(got.get("out", ""))

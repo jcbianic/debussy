@@ -462,7 +462,6 @@ def door():
 
 
 def tooled(tmp_path, api: Anthropic, hq: Door) -> ManagedCloud:
-    c = cloud(tmp_path, api)
     work = dataclasses.replace(a_work(tmp_path), url=hq.url)
     return ManagedCloud(tmp_path / "logs", work=work, managed_dir=tmp_path / "managed-home", api=api.url, budget=5.0, watchdog=2.0)
 
@@ -475,13 +474,18 @@ def call(n: int, **given: Any) -> list[dict[str, Any]]:
     ]
 
 
-AFTER = [event("agent.message", 301, content=[{"type": "text", "text": "Fait."}]), event("session.status_idle", 302, stop_reason={"type": "end_turn"})]
+AFTER = [
+    event("agent.message", 301, content=[{"type": "text", "text": "Fait."}]),
+    event("session.status_idle", 302, stop_reason={"type": "end_turn"}),
+]
 
 
 @pytest.mark.proves("334:C1")
 def test_a_call_of_the_tool_runs_through_cli_with_the_run_token_and_its_result_goes_back(tmp_path, anthropic, door):
     hq = door(lambda body: (200, "déposé", "avertissement", 0))
-    api = anthropic([call(1, argv=["card", "artifact", "--id", "7", "--file", "avis.md"], files={"avis.md": "Bon travail"})], after_result=AFTER)
+    api = anthropic(
+        [call(1, argv=["card", "artifact", "--id", "7", "--file", "avis.md"], files={"avis.md": "Bon travail"})], after_result=AFTER
+    )
     c = tooled(tmp_path, api, hq)
     ev = wait_ended(c, c.launch(launch(tmp_path)))
     assert ev.exit_code == 0
