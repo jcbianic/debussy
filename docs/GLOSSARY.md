@@ -526,6 +526,19 @@ Its `Cn` stands once in a file and does not restart in a sub-card. French: *crit
 One of `test`, `capture` or `structure` that a **criterion** announces, in that canonical order; review is not promised, it contests.
 Its cell reads *promised* until a measure fills it. French: *preuve promise*. _Avoid_: Check, evidence
 
+**Finding** (*constat*):
+A bullet or a heading of the review that opens with `[Rn]` or `[Rn: C3, C5]`, read when the review is deposited (ADR 0072, card 309). One that
+names a criterion of the **contract** contests its row; one that names none is **off contract**. An `Rn` stands once in a file. French:
+*constat*. _Avoid_: Issue, remark, defect
+
+**Relevé** (*statement*):
+What the contract reads at the card's validation: a promised proof nothing judged is *without proof*, and the rows are counted for the
+verdict's banner. It judges, never blocks: no transition is refused. French: *relevé*. _Avoid_: Audit, gate
+
+**Off contract** (*hors contrat*):
+A **finding** that names no criterion of the contract; counted apart from the rows, in a neutral tone. (The structure that moved and no
+ticket promised is outside the plan, not off contract.) French: *hors contrat*. _Avoid_: Out of scope, extra
+
 **Review comment**:
 A comment of the Director on lines of a card's branch diff, sent to the handler in a batch, a **review**; it is no verdict.
 French: *commentaire de revue*, *revue*.
