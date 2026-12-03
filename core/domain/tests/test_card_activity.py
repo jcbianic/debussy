@@ -1378,8 +1378,9 @@ def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_num
             "get": lambda: w.cards.get("1"),
         }
         seen = {}
-        for name, read in reads.items():
+        for minute, (name, read) in enumerate(reads.items()):
             read()  # the cache of the names is warm: a read `stat`s, it opens nothing
+            w.at = f"2026-11-08T11:{minute:02d}:00Z"  # `awaiting` says again what it said a moment ago: let the moment pass
             with statted(w.folder.parent / "agents") as stats:
                 read()
             seen[name] = len(stats)

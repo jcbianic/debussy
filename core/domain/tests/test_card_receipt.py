@@ -3,7 +3,7 @@ of whoever it was told to starts (`read`), taken up when that one writes on the 
 neither, the recipient being out of a run. The recipient is the holder of the post now, after a relief. A question of the handler has no
 receipt. Through `Cards`, on an in-memory ledger."""
 
-from debussy.card import Change, NewCard, Write
+from debussy.card import Cards, Change, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.session import Start, Tell
@@ -158,3 +158,15 @@ def test_what_awaits_the_director_lists_the_receipt_until_it_ends_or_its_card_is
     assert len(world.cards.awaiting("ac").answered) == 1
     world.cards.set(card, Change.archived())
     assert world.cards.awaiting("ac").answered == []
+
+
+def test_awaiting_says_again_what_it_said_while_the_ledger_has_not_moved_and_the_clock_is_near(world):
+    card, _, line = asked(world)
+    world.at = "2026-11-08T10:00:00Z"
+    first = world.cards.awaiting("ac")
+    assert world.cards.awaiting("ac") is first
+    world.at = shifted(world.at, Cards.AWAITING_AGE_S + 1)
+    assert world.cards.awaiting("ac") is not first
+    again = world.cards.awaiting("ac")
+    answer(world, card, line)
+    assert world.cards.awaiting("ac") is not again
