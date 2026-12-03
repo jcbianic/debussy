@@ -120,3 +120,13 @@ test("the Director is drawn with their name and image in the chat", async () => 
   assert.equal(directorVoice(result.chat.value?.who?.director).face, "/api/director/avatar");
   await unmount();
 });
+
+test("with `first: false` (the session's own page) the first read that finds runs over does not ask the trace again", async () => {
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { unmount } = await mountComposable(() => useSessionConversation(ref("s1"), { first: false }));
+  await tick(0);
+  await tick(0);
+  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 1);
+  await unmount();
+});
