@@ -170,7 +170,7 @@ test("the Diff row warns with the number of repositories without a base, and not
 });
 
 test("a card with a contract has a Contrat line after its framing, with its count of criteria, which opens its view; without one there is none", async () => {
-  const contract = { type: "framing", criteria: 4, promised: 6, rows: [] };
+  const contract = { type: "framing", criteria: 4, promised: 6, tickets: 0, promise: null, rows: [] };
   const { find, emitted, set } = await mount(Course, PROPS({ contract }));
   const line = find("[data-test=card-tab-contract]") as HTMLButtonElement;
   assert.match(line.textContent!, /Contrat/);

@@ -117,6 +117,11 @@ class CycleRules:
         t = self._cycle.type_of(facts)
         return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
 
+    def validating(self, facts: d.Facts) -> bool:
+        """Whether the card is at its validation: the decision its board takes last is awaited or taken, or the card ended in success
+        (`judge.Cycle._validating`)."""
+        return self._cycle._validating(facts)
+
     def ahead(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the Director may take before he is asked (`judge.Cycle.ahead`), each on its pieces."""
         t = self._cycle.type_of(facts)

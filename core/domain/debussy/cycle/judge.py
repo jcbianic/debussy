@@ -480,6 +480,36 @@ class Cycle:
                 found.append((t, ""))
         return tuple(found)
 
+    def _closing(self, t: CardType) -> frozenset[str]:
+        """The decisions the board takes last before an end `success`, as the gates say it: walking back from each success state of `t`'s
+        path along `sources`, the decisions asked by the first state that asks any (the success state itself, else what leads to it). A
+        board that declares no such gate has none. Read on the graph, never on a name."""
+        path = [s for s in self.states if self.on_path(t, s.id)]
+        found: set[str] = set()
+        seen: set[str] = set()
+        queue = [s for s in path if s.end == "success"]
+        while queue:
+            s = queue.pop()
+            if s.id in seen:
+                continue
+            seen.add(s.id)
+            if asked := {c.decision for c in s.when if isinstance(c, Decided)}:
+                found |= asked
+            elif (src := self.sources(t, s)) is not None:
+                queue.extend(p for p in path if p.id in src)
+        return frozenset(found)
+
+    def _validating(self, f: Facts) -> bool:
+        """Whether the card is at its validation: a closing decision (`closing`) is awaited or was taken since the last deposit of its pieces
+        (so it stays true once the Go is given, at the state that follows), or the card ended in success."""
+        t = self.type_of(f)
+        closing = self._closing(t)
+        return (
+            self.outcome(f.state) == "success"
+            or any(x.id in closing for x in self.awaited(f))
+            or any(self._taken(t, x, f) for x in closing)
+        )
+
     def outcome(self, state: str) -> str:
         """How a card at `state` has finished, as its board says: "success", "failure", or "" (in progress)."""
         s = self.state(state)

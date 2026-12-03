@@ -64,6 +64,7 @@ class ArtifactType:
     recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none, or a server's former flat keys
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
+    plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
 
     @property
     def answered(self) -> bool:
@@ -134,6 +135,18 @@ class Criterion:
 
 
 @dataclass(frozen=True)
+class Ticket:
+    """A ticket of the plan's `toml contract` block (ADR 0072): its `id`, the criteria it carries (`Cn`), and the structure it promises, each
+    optional: its `bricks`, its `edges` (`+a→b`, `-a→b`: `a` imports `b`) and its `interfaces` (`+brick:Name`, `-brick:Name`)."""
+
+    id: str
+    criteria: tuple[str, ...]
+    bricks: tuple[str, ...] = ()
+    edges: tuple[str, ...] = ()
+    interfaces: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Proof:
     """A key of a proof plan: what a capture proves (a screen), what to expect of it, and the configs it is asked in (each canonical,
     `axis=value,…` by axis name; empty: the plan has no axes)."""
@@ -191,6 +204,7 @@ class Deposit:
     criteria: tuple[
         Criterion, ...
     ] = ()  # a file whose type declares a contract: the criteria of its section, read at the deposit and kept in `content`
+    tickets: tuple[Ticket, ...] = ()  # a file whose type declares a plan: the tickets of its `toml contract` block, kept in `content`
 
     @property
     def every_question(self) -> tuple[Question, ...]:
@@ -325,6 +339,11 @@ def content(d: Deposit) -> str:
         found["proposals"] = [{"id": p.id, "line": p.line, "text": p.text} for p in d.proposals]
     if d.criteria:
         found["criteria"] = [{"id": c.id, "line": c.line, "proofs": list(c.proofs), "text": c.text} for c in d.criteria]
+    if d.tickets:
+        found["tickets"] = [
+            {"id": t.id, "criteria": list(t.criteria), "bricks": list(t.bricks), "edges": list(t.edges), "interfaces": list(t.interfaces)}
+            for t in d.tickets
+        ]
     if d.plan:
         found["plan"] = {
             "axes": {a: list(v) for a, v in d.plan.axes},
@@ -365,6 +384,10 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
         path=x.get("path", ""),
         proposals=tuple(Proposal(p["id"], p["line"], p["text"]) for p in x.get("proposals", ())),
         criteria=tuple(Criterion(c["id"], c["line"], tuple(c["proofs"]), c["text"]) for c in x.get("criteria", ())),
+        tickets=tuple(
+            Ticket(t["id"], tuple(t["criteria"]), tuple(t["bricks"]), tuple(t["edges"]), tuple(t["interfaces"]))
+            for t in x.get("tickets", ())
+        ),
     )
 
 
@@ -437,6 +460,90 @@ def criteria(text: str, section: str) -> tuple[Criterion, ...]:
     if not found:
         raise invalid("CONTRACT", f"la section « {section} » est absente : chaque critère s'y écrit en puce")
     return tuple(found.values())
+
+
+_BLOCK = "toml contract"
+_TICKET_KEYS = ("id", "criteria", "bricks", "edges", "interfaces")
+_TICKET_ID = re.compile(r"[\w.-]+")
+_CRITERION_ID = re.compile(r"C\d+")
+_EDGE = re.compile(r"([+-])([\w.-]+)→([\w.-]+)")
+_INTERFACE = re.compile(r"([+-])([\w.-]+):(\S+)")
+
+
+def _contract_blocks(text: str) -> list[str]:
+    """The bodies of the fenced blocks of a markdown text whose info string is exactly `toml contract`; a block of any other kind, and what
+    stands inside it, is left alone."""
+    blocks: list[list[str]] = []
+    fence = ""
+    for line in text.splitlines():
+        s = line.strip()
+        if not fence:
+            if m := re.match(r"(```+|~~~+)[ \t]*(.*)", s):
+                fence = m.group(1)
+                blocks.append([] if m.group(2).strip() == _BLOCK else None)  # type: ignore[arg-type]
+        elif s.startswith(fence) and s.strip(fence[0]) == "":
+            fence = ""
+        elif blocks[-1] is not None:
+            blocks[-1].append(line)
+    return ["\n".join(b) for b in blocks if b is not None]
+
+
+def tickets(text: str) -> tuple[Ticket, ...]:
+    """The tickets of a plan's `toml contract` block (ADR 0072): `[[tickets]]` with `id` (one word, once), `criteria` (`Cn`, at least one) and,
+    optionally, `bricks`, `edges` (`±a→b`) and `interfaces` (`±brick:Name`). The form is closed: another key, the table's too, is refused.
+    Empty when the text has no such block; refused `CONTRACT`, naming the ticket, when the block is malformed, or twice."""
+    blocks = _contract_blocks(text)
+    if not blocks:
+        return ()
+    if len(blocks) > 1:
+        raise invalid("CONTRACT", f"le plan a {len(blocks)} blocs ```{_BLOCK} : un seul porte les tickets")
+    try:
+        data = tomllib.loads(blocks[0])
+    except tomllib.TOMLDecodeError as e:
+        raise invalid("CONTRACT", f"le bloc ```{_BLOCK} n'est pas du TOML : {e}") from None
+    if set(data) - {"tickets"}:
+        raise invalid("CONTRACT", f"le bloc ```{_BLOCK} ne contient que [[tickets]] (pas « {sorted(set(data) - {'tickets'})[0]} »)")
+    rows = data.get("tickets")
+    if not isinstance(rows, list) or not rows:
+        raise invalid("CONTRACT", f"le bloc ```{_BLOCK} ne porte aucun [[tickets]]")
+    found: dict[str, Ticket] = {}
+    for n, row in enumerate(rows, 1):
+        name = row.get("id") if isinstance(row, dict) else None
+        where = name if isinstance(name, str) and _TICKET_ID.fullmatch(name) else f"le ticket n°{n}"
+
+        def bad(why: str, where: str = where) -> DomainError:
+            return invalid("CONTRACT", f"{where} : {why}")
+
+        if not isinstance(row, dict):
+            raise bad("un ticket est une table [[tickets]]")
+        if unknown := [k for k in row if k not in _TICKET_KEYS]:
+            raise bad(
+                f"la clé « {unknown[0]} » n'existe pas (clés : {', '.join(_TICKET_KEYS)}) ; un ticket ne cite jamais de test, la preuve déclare son critère"
+            )
+        if where != name:
+            raise bad("`id` est un mot, écrit une fois")
+        if name in found:
+            raise bad("`id` est déjà celui d'un autre ticket")
+        lists = {k: _words(row.get(k, []), k, bad) for k in _TICKET_KEYS[1:]}
+        if not lists["criteria"]:
+            raise bad("`criteria` cite au moins un critère du cadrage")
+        for c in lists["criteria"]:
+            if not _CRITERION_ID.fullmatch(c):
+                raise bad(f"« {c} » n'est pas un critère (`Cn`, par exemple C1)")
+        for edge in lists["edges"]:
+            if not _EDGE.fullmatch(edge):
+                raise bad(f"l'arête « {edge} » s'écrit `+a→b` ou `-a→b` (a importe b)")
+        for i in lists["interfaces"]:
+            if not _INTERFACE.fullmatch(i):
+                raise bad(f"l'interface « {i} » s'écrit `+brique:Nom` ou `-brique:Nom`")
+        found[name] = Ticket(name, *(tuple(lists[k]) for k in _TICKET_KEYS[1:]))
+    return tuple(found.values())
+
+
+def _words(value: Any, key: str, bad: Any) -> list[str]:
+    if not isinstance(value, list) or not all(isinstance(x, str) and x.strip() for x in value):
+        raise bad(f"`{key}` est une liste de textes")
+    return value
 
 
 def _question_data(q: Question) -> dict[str, Any]:

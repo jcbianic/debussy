@@ -236,9 +236,17 @@ def contract_line(d: CardDetail) -> list[str]:
     c = d.contract
     if c is None:
         return []
-    return [
-        f"contract: {c.criteria} {'criterion' if c.criteria == 1 else 'criteria'} · {c.promised} {'proof' if c.promised == 1 else 'proofs'} promised"
-    ]
+    line = f"contract: {c.criteria} {'criterion' if c.criteria == 1 else 'criteria'} · {c.promised} {'proof' if c.promised == 1 else 'proofs'} promised"
+    if c.promise is not None:
+        p = c.promise
+        line += (
+            f" · {c.tickets} {'ticket' if c.tickets == 1 else 'tickets'}"
+            f" · promise: {p.bricks} {'brick' if p.bricks == 1 else 'bricks'}, {p.edges} {'edge' if p.edges == 1 else 'edges'}, "
+            f"{p.interfaces} {'interface' if p.interfaces == 1 else 'interfaces'}"
+        )
+    if c.structure:
+        line += " · structure: " + ", ".join(f"{n} {x}" for x, n in c.structure.items())
+    return [line]
 
 
 def measure_lines(d: CardDetail) -> list[str]:

@@ -1055,7 +1055,18 @@ class Cards:
         with self._artifacts.prepare(
             f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
         ) as ready:
+            if a.plan:
+                self._cross(c, ready)
             return self._put(key, a, ready, caller)
+
+    def _cross(self, c: CardEntry, ready: Sequence[tuple[str, Any]]) -> None:
+        """A plan prepared for deposit, crossed with the criteria the card's last framing promises (card 311); a framing that promises none
+        (none yet, or deposited before the contract) leaves nothing to cross. Refused `CONTRACT`, nothing written."""
+        with self._lock:
+            held = self._held(c.id)
+        found = ct.promised(held, self._cycle_for(c.board).cards.type_of(Facts(type=c.type)).artifacts)
+        if found is not None:
+            ct.crossed(found[1], [t for _, deposit in ready for t in deposit.tickets])
 
     def _put(
         self, key: str, a: ArtifactTypeView, ready: Sequence[tuple[str, Any]], caller: Caller, made: Mapping[str, str] = {}
@@ -1717,10 +1728,16 @@ class Cards:
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
         figures = self._figures(c, cycles, doing.cost_usd, now)  # read once: the page's targets and its signal are these
-        measure = j.card_measure(m, cycles.cards.targets if cycles else None) if (m := _last_measured(journal)) else None
+        last = _last_measured(journal)
+        measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         return CardDetail(
-            contract=ct.grid(held, w.types),
+            contract=ct.grid(
+                held,
+                w.types,
+                j.measurement(last) if last else None,
+                cycles is not None and cycles.cards.validating(facts),
+            ),
             card=self._card(c, names),
             title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",

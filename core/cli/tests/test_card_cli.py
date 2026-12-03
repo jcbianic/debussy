@@ -1894,3 +1894,73 @@ def test_card_show_json_carries_the_grid_get_computes(world, tmp_path, cli):
     shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
     assert shown == world.cards.get("1").contract.model_dump(mode="json")
     assert shown["promised"] == 4 and [r["id"] for r in shown["rows"]] == ["C1", "C2"]
+
+
+def test_a_plan_that_leaves_a_criterion_with_no_ticket_exits_2_and_names_it(world, tmp_path, cli):  # 311:C11
+    world.define(
+        "auto",
+        CONTRACT_BOARD.replace(
+            'contract = "Critères d\'acceptation"',
+            'contract = "Critères d\'acceptation"\n[[types.artifacts]]\nid = "build-plan"\nplan = true',
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "cadrage.md"
+    f.write_text(PROMISE)
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(f)).exit_code == 0
+    p = tmp_path / "plan.md"
+    p.write_text('```toml contract\n[[tickets]]\nid = "T1"\ncriteria = ["C1"]\n```\n')
+    r = cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(p))
+    assert r.exit_code == 2
+    assert "CONTRACT" in r.output and "C2 n'est porté par aucun ticket" in r.output
+
+
+def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):  # 311:C12
+    world.define(
+        "auto",
+        CONTRACT_BOARD.replace(
+            'contract = "Critères d\'acceptation"',
+            'contract = "Critères d\'acceptation"\n[[types.artifacts]]\nid = "build-plan"\nplan = true',
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    (tmp_path / "cadrage.md").write_text(PROMISE)
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(tmp_path / "cadrage.md")).exit_code == 0
+    plan = tmp_path / "plan.md"
+    plan.write_text(
+        '```toml contract\n[[tickets]]\nid = "T1"\ncriteria = ["C1", "C2"]\nbricks = ["card", "cli"]\n\n'
+        '[[tickets]]\nid = "T2"\ncriteria = ["C2"]\nedges = ["+cli→card"]\n```\n'
+    )
+    assert cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(plan)).exit_code == 0
+    line = "contract: 2 criteria · 5 proofs promised · 2 tickets · promise: 2 bricks, 1 edge, 0 interfaces"
+    assert line in cli("card", "show", "--id", "1").output.splitlines()
+    shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
+    assert shown["tickets"] == 2 and shown["promise"] == {"bricks": 2, "edges": 1, "interfaces": 0}
+    assert [r["tickets"] for r in shown["rows"]] == [["T1"], ["T1", "T2"]]
+
+
+def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_path, cli):  # 311:C12
+    from debussy.card import journal as j
+    from debussy.card import measure as ms
+    from debussy.journal import Journal
+    from debussy.kernel.caller import Caller
+
+    world.define(
+        "auto",
+        CONTRACT_BOARD.replace(
+            'contract = "Critères d\'acceptation"',
+            'contract = "Critères d\'acceptation"\n[[types.artifacts]]\nid = "build-plan"\nplan = true',
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    (tmp_path / "cadrage.md").write_text(PROMISE)
+    cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(tmp_path / "cadrage.md"))
+    (tmp_path / "plan.md").write_text('```toml contract\n[[tickets]]\nid = "T1"\ncriteria = ["C1", "C2"]\nbricks = ["card"]\n```\n')
+    cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(tmp_path / "plan.md"))
+    assert "structure:" not in cli("card", "show", "--id", "1").output  # nothing measured: nothing judged
+    zeros = dict.fromkeys(ms.KINDS, 0)
+    structure = ms.Structure(unmeasured={}, bricks={"card": ("a.py",)}, edges=ms.Moved(), names=ms.Moved())
+    m = ms.Measure(commit="abc", dirty=False, base="main", files=(), lines=zeros, added=zeros, removed=zeros, structure=structure)
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(j.measured(1, "2026-12-02T10:00:00Z", Caller("director", "x"), m, "framing"))
+    assert "· structure: 2 verified" in cli("card", "show", "--id", "1").output

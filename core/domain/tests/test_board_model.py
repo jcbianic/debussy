@@ -1532,6 +1532,31 @@ def test_a_contract_is_refused_outside_a_file_and_when_it_is_not_a_title_on_one_
     assert "contract" in refused(minimal(FRAMING + "contract = 3\n"))
 
 
+PLAN = 'id = "build-plan"\nplan = true\n'
+
+
+def test_a_file_artifact_declares_it_carries_the_plan_block_of_a_card_type_with_a_contract():  # 311:C11
+    both = minimal(FRAMING + 'contract = "Critères"\n[[types.artifacts]]\n' + PLAN)
+    d = grammar.parse(both)
+    assert [a.plan for a in d.cards.types[0].artifacts] == [False, True]
+    from debussy.cycle import ArtifactTypeView
+
+    assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).plan is True
+
+
+def test_a_plan_is_refused_outside_a_file_twice_in_a_type_or_without_a_contract_beside_it():  # 311:C11
+    contract = FRAMING + 'contract = "Critères"\n[[types.artifacts]]\n'
+    assert "file" in refused(minimal(contract + PLAN + 'form = "link"\n'))
+    assert "plan" in refused(minimal(contract + PLAN + '[[types.artifacts]]\nid = "other"\nplan = true\n'))
+    assert "contrat" in refused(minimal(FRAMING + "\n[[types.artifacts]]\n" + PLAN))
+    assert "plan" in refused(minimal(contract + PLAN.replace("true", "3")))
+
+
+def test_the_plan_is_another_artifact_than_the_one_that_carries_the_contract():  # 311:C11
+    both = minimal(FRAMING + 'contract = "Critères"\nplan = true\n')
+    assert "contrat" in refused(both)
+
+
 # ---- the handler: the key of a card type's post (ADR 0073), its former key read for a version and said
 
 

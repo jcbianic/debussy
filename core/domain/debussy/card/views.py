@@ -852,10 +852,16 @@ class MeasureRow(View):
 
 
 class ContractCell(View):
-    """One proof a criterion promises; `state` is what it stands at (the promise alone, for now: the measure will fill it)."""
+    """One proof a criterion promises; `state` is what it stands at: `promised` (nothing said yet, or the plan's promise not yet judged),
+    `verified`, `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
+    promised that the measure found (`found`) and did not (`missing`), each as the plan writes it (`card`, `+a→b`, `+brick:Name`), and
+    `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all)."""
 
     proof: Literal["test", "capture", "structure"]
-    state: Literal["promised"] = "promised"
+    state: Literal["promised", "verified", "unproven", "unmeasured"] = "promised"
+    found: list[str] = []
+    missing: list[str] = []
+    why: Literal["", "console", "tool"] = ""
 
 
 class ContractRow(View):
@@ -864,6 +870,27 @@ class ContractRow(View):
     id: str
     text: str
     cells: list[ContractCell]
+    tickets: list[
+        str
+    ] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
+
+
+class ContractPromise(View):
+    """The size of what a plan promises: the distinct bricks, edges and interfaces its tickets name together."""
+
+    bricks: int
+    edges: int
+    interfaces: int
+
+
+class ContractOutside(View):
+    """Structure the measure found that no ticket promises, by brick or by edge, never by file: a `brick` (`files` it touched, and the
+    interface names moved under it, `names`, signed) or an `edge` (`+a→b`, `-a→b`)."""
+
+    kind: Literal["brick", "edge"]
+    name: str
+    files: int = 0
+    names: list[str] = []
 
 
 class ContractView(View):
@@ -874,6 +901,12 @@ class ContractView(View):
     criteria: int
     promised: int
     rows: list[ContractRow]
+    tickets: int = 0  # the tickets of the plan deposited; 0 before it
+    promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
+    outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
+    structure: dict[
+        str, int
+    ] = {}  # the structure cells by state (`verified`, `promised`, `unproven`, `unmeasured`); empty while all are `promised` and none was judged
 
 
 class CardMeasure(View):

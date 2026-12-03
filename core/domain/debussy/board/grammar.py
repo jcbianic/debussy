@@ -103,6 +103,10 @@ whose grammar is this module's:
     contract = "Critères d'acceptation" # optional, and only with form = "file": the title of the section of its markdown where the criteria of the card's
                                         # contract are written, one bullet each, `- [Cn: test, capture] text` (ADR 0072, card 308); a deposit
                                         # of it is one .md file, refused when that section is absent or a criterion is ill formed
+    plan = true                         # optional (default: false), and only with form = "file", in a card type that has an artifact with a `contract`: this
+                                        # artifact is the plan whose one ```toml contract block gives each ticket the criteria it carries (ADR 0072, card 311);
+                                        # a deposit of it is crossed with the contract's last deposit, and refused when it leaves a criterion with no ticket,
+                                        # cites one the contract does not promise, or drops a promised `structure`; at most one per card type
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
                                         # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
@@ -712,7 +716,7 @@ KEYS: dict[
     "columns": frozenset({"id", "label", "states", "drain"}),
     "types": frozenset({"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, "states", "from"}),
     "types.artifacts": frozenset(
-        {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", "recipe", "contract"}
+        {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", "recipe", "contract", "plan"}
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
     "types.decisions.options": frozenset({"id", "label", "green", "note"}),  # written in a line, in a list
@@ -1021,6 +1025,14 @@ class _Reader:
             self.artifact(a, f"{at}.artifacts[{i}]") for i, a in enumerate(self.tables(x.get("artifacts", []), f"{at}.artifacts"))
         )
         self.unique([a.id for a in artifacts], f"{at}.artifacts")
+        planned = [i for i, a in enumerate(artifacts) if a.plan]
+        if len(planned) > 1:
+            raise self.bad(f"{at}.artifacts[{planned[1]}].plan", "un seul plan par type de carte")
+        if planned and not any(a.contract and not a.plan for a in artifacts):
+            raise self.bad(
+                f"{at}.artifacts[{planned[0]}].plan",
+                "un plan recoupe un contrat : le type de carte n'a aucun autre artefact avec `contract`",
+            )
         own = {a.id for a in artifacts}
         decisions = tuple(
             self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
@@ -1551,6 +1563,9 @@ class _Reader:
             if form != "file":
                 raise self.bad(f"{at}.contract", "un contrat ne se déclare que sur un artefact de forme file")
             contract = self.text(a["contract"], f"{at}.contract", required=True)
+        plan = self.flag(a, "plan", at)
+        if plan and form != "file":
+            raise self.bad(f"{at}.plan", "un plan ne se déclare que sur un artefact de forme file")
         skill = self.word(a["skill"], f"{at}.skill") if "skill" in a else self.recipes[recipe][1].skill if recipe else ""
         return ArtifactType(
             id,
@@ -1569,6 +1584,7 @@ class _Reader:
             recipe=recipe,
             ready=ready,
             contract=contract,
+            plan=plan,
         )
 
     def server(self, a: dict[str, Any], at: str) -> tuple[tuple[str, ...], str, str, int, str]:
