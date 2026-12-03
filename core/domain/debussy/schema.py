@@ -209,6 +209,7 @@ MIGRATIONS: tuple[str, ...] = (
     account.SCHEMA_V5,  # 119. quota_probe, quota_samples rebuilt with a harness: the rows they held are `claude`'s (card 286)
     runners.SCHEMA_V2,  # 120. orders: what a runner is told to do, given in order, taken once under a secret kept as a hash, ended once (ADR 0106, card 300)
     agent.SCHEMA_V15,  # 121. assignments.runner: the runner an agent is born at, kept for its sessions and its delegations, `''` the Hub's (ADR 0106, card 300)
+    session.SCHEMA_V26,  # 122. runs.tools, run_tools: what each run called of each MCP server's tools, kept with its end, and whether it kept the detail (ADR 0098, D11, card 307)
 )
 
 

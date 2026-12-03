@@ -18,6 +18,10 @@ GET  /agents/{id}/costs?since=&until=&version=              what a session of it
                                                             empty: from the first session); the console reads it when its window changes
 GET  /agents/{id}/skills/usage                              what it did with its skills over all its sessions: calls, last use, never used
                                                             (reads their streams: the console reads it when its tab is shown, never polled)
+GET  /connectors                                            the instance's MCP connectors (ADR 0098): each server's state, its uses by agent, its variables by
+                                                            name (never a value) and the connectors the runs saw; GET /connectors/{name} one server with its
+                                                            definition (404 NO_SERVER, 422 SERVER). They read files: read when shown and after an act,
+                                                            never polled
 GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
                                                             folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
                                                             installs one of its skills), POST /skills/sources/update reads their copies again;
@@ -109,6 +113,8 @@ from debussy.agent import (
     AssignmentListing,
     AssignmentView,
     AvatarView,
+    ConnectorCatalogue,
+    ConnectorPage,
     DocumentList,
     DocumentRead,
     Instructions,
@@ -120,6 +126,7 @@ from debussy.agent import (
     SkillDetail,
     SkillSource,
     SkillUsage,
+    StrictPlan,
     TemplateView,
 )
 from debussy.build import Debussy
@@ -216,6 +223,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def get_agent(id: str) -> AgentDetail:
         return bricks().assignments.agent(id)
 
+    @r.get("/agents/{id}/strict", response_model=StrictPlan | None)
+    def agent_strict_plan(id: str, keep: list[str] = Query([])) -> StrictPlan | None:
+        return bricks().assignments.strict_plan(id, keep)
+
     @r.get("/agents/{id}/assignments", response_model=AgentAssignments)
     def agent_assignments(
         id: str,
@@ -238,6 +249,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}/skills/usage", response_model=list[SkillUsage])
     def agent_skill_usage(id: str) -> list[SkillUsage]:
         return bricks().assignments.skill_usage(id)
+
+    @r.get("/connectors", response_model=ConnectorCatalogue)
+    def connectors() -> ConnectorCatalogue:
+        return bricks().assignments.connectors()
+
+    @r.get("/connectors/{name}", response_model=ConnectorPage)
+    def connector(name: str) -> ConnectorPage:
+        return bricks().assignments.connector(name)
 
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:

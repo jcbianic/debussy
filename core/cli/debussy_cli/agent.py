@@ -17,6 +17,10 @@
         the personas of the instance: the word `--persona` takes, the name, and the agent that plays it
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
+    debussy agent connectors [--name SERVER] [--json]
+        the MCP servers of the instance: state, the agents that name them, calls (ok/ko over 30 days), last run, variables absent (by
+        name, never a value) and, apart, the connectors the runs saw; with --name, one server's definition, a line per agent and one per tool (the runs
+        before the detail on one line)
     debussy agent assignments --name ID [--among own|given|received] [--limit N] [--offset N] [--json]
         a page of an agent's assignments (own), of the delegations they gave (given) or of its own that are delegations (received),
         newest first, each with the version of the agent it was born of (0 for given: another agent's); the total
@@ -64,11 +68,13 @@ from debussy.agent import (
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
+    ConnectorCatalogue,
+    ConnectorPage,
     Delegation,
     DocumentList,
     NewAgent,
 )
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import DomainError, invalid
 from debussy_cli import learning, skill, wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output
 
@@ -220,32 +226,71 @@ def edit_agent(
     no_persona: Annotated[bool, typer.Option("--no-persona", help="No persona: the agent is shown by its title.")] = False,
     add: Annotated[list[str], typer.Option("--add-skill", help="A skill to install on it; repeat it for several.")] = [],  # noqa: B006
     remove: Annotated[list[str], typer.Option("--remove-skill", help="A skill to uninstall; repeat it for several.")] = [],  # noqa: B006
+    connect: Annotated[
+        list[str], typer.Option("--connect", help="An MCP server to attach (`agent connectors`); repeat it for several.")
+    ] = [],  # noqa: B006
+    disconnect: Annotated[list[str], typer.Option("--disconnect", help="An MCP server to detach.")] = [],  # noqa: B006
+    strict: Annotated[
+        bool, typer.Option("--strict", help="Confirm that an agent with no key mcp goes strict: it loses the account's connectors.")
+    ] = False,
+    account: Annotated[
+        bool, typer.Option("--account", help="Remove its key mcp: its sessions get the account's connectors again.")
+    ] = False,
     as_json: Json = False,
 ) -> None:
     """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
-    `skills`; one a library offers is pulled first). The next launch and every display take it. Refused (3) when another agent plays that
-    persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
+    `skills`), its MCP servers (`mcp`: attach, detach, `--account` for the account's again). An agent with no key goes strict on its first
+    `--connect`, which is refused (3) with what it keeps and loses until `--strict` confirms. A server `mcp.toml` does not define, or one
+    the key does not hold, is 1; a combination that makes no sense is 2. The next mission takes it, one under way keeps its own.
+    Refused (3) when another agent plays that persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
     debussy = wiring.debussy()
     if persona and no_persona:
         raise invalid("PERSONA", "une persona (--persona <mot>) ou aucune (--no-persona), pas les deux")
-    if not id.strip() or not (persona or no_persona or add or remove):
-        raise invalid("EDIT", "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill")
-    req = AgentEdit(install=add, uninstall=remove)
+    if not id.strip() or not (persona or no_persona or add or remove or connect or disconnect or strict or account):
+        raise invalid(
+            "EDIT",
+            "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill, --connect, --disconnect, --account",
+        )
+    req = AgentEdit(install=add, uninstall=remove, connect=connect, disconnect=disconnect, strict=strict, account=account)
     if persona or no_persona:
         req.persona = persona
-    done = debussy.assignments.edit(id, req, caller_of(debussy))
-    output(done, as_json, lambda e: edit_text(e, req.persona is not None))
+    try:
+        done = debussy.assignments.edit(id, req, caller_of(debussy))
+    except DomainError as e:
+        if e.code == "STRICT":
+            typer.echo(strict_text(id, debussy.assignments.strict_plan(id, connect)), err=True)
+        raise
+    output(done, as_json, lambda e: edit_text(e, req.persona is not None, bool(req.connect or req.disconnect or req.account)))
     for name, why in done.uncallable.items():
         typer.echo(f"{id}: {name} not callable: {skill.REASONS[why].format(name=name)}", err=True)
 
 
-def edit_text(e: AgentEdited, cast: bool) -> str:
-    """What an edit says: who plays the agent when it was cast, its skills when they changed."""
+def edit_text(e: AgentEdited, cast: bool, servers: bool = False) -> str:
+    """What an edit says: who plays the agent when it was cast, its skills when they changed, its MCP key when it was touched."""
     v = e.agent
     lines = [f"{v.id} « {v.shown} »" + (f" plays {v.persona}" if v.persona else " has no persona")] if cast else []
     if e.skills is not None:
         lines.append(f"{v.id}: " + (", ".join(e.skills) or "no skill"))
+    if servers:
+        key = "no key, the account's connectors" if v.mcp is None else f"mcp {', '.join(v.mcp) or 'none'}"
+        lines += [f"{v.id}: {key}", "takes effect at the next mission"]
     return "\n".join(lines)
+
+
+def strict_text(id: str, plan: Any) -> str:
+    """What the passage to strict of `id` keeps and loses, and how to confirm it."""
+    if plan is None:
+        return f"{id} goes strict: confirm with --strict"
+    kept = [f"{k.server} ({k.ok + k.ko} calls{', called' if k.called else ''})" for k in plan.keeps if k.kept]
+    lost = [f"{x.server} ({x.ok + x.ko} calls{', to define in mcp.toml' if x.to_define else ''})" for x in plan.loses]
+    return "\n".join(
+        [
+            f"{id} has no key mcp: its sessions get the account's {plan.account} connectors. Attaching one makes it strict.",
+            "keeps: " + (", ".join(kept) or "none"),
+            f"loses: {', '.join(lost) or 'none called'}" + (f"; {plan.never_called} never called" if plan.never_called else ""),
+            "confirm with --strict",
+        ]
+    )
 
 
 @agents.command("personas")
@@ -258,6 +303,59 @@ def personas_agent(as_json: Json = False) -> None:
         return
     lines = [f"{p.word}  « {p.name} »" + (f"  played by {p.agent_name} ({p.agent})" if p.agent else "") for p in found]
     typer.echo("\n".join(lines) or "no persona")
+
+
+@agents.command("connectors")
+@guarded
+def connectors(name: Annotated[str, typer.Option("--name", help="A server: the one to detail.")] = "", as_json: Json = False) -> None:
+    """The instance's MCP servers with their state, the agents that name them and their absent variables (names only); with --name, one server."""
+
+    def row(e: Any) -> str:
+        names = ", ".join(sorted({u.agent for u in e.uses})) or "-"
+        lost = [v.name for v in e.variables if not v.present]
+        last = f"  last {e.session_name} #{e.n} {e.at}" if e.n else ""
+        mark = "! " if e.fix else "  "
+        return f"{mark}{e.server}  {e.state}  {names}  {e.ok} ok {e.ko} ko{last}" + (f"  missing: {', '.join(lost)}" if lost else "")
+
+    def text(c: ConnectorCatalogue) -> str:
+        lines = [f"Connectors: {c.to_fix} to fix" if c.to_fix else "Connectors:", *(row(e) for e in c.entries)]
+        if c.unreadable:
+            lines.append(f"! {c.unreadable}")
+        if c.seen:
+            lines.append("Seen in the runs:")
+            lines += [f"  {s.server}  {s.source}  {s.ok} ok {s.ko} ko  {', '.join(a.id for a in s.agents)}" for s in c.seen]
+        return "\n".join(lines)
+
+    def page(p: ConnectorPage) -> str:
+        e = p.entry
+        lines = [f"{e.server}  {e.state}" + ("" if e.defined else "  (not defined)")]
+        if e.defined:
+            lines.append(f"command {' '.join([p.command, *p.args])}")
+        lines += [f"{v.name}  {'present' if v.present else 'absent'}" for v in e.variables]
+        for u in e.uses:
+            last = f"  last {u.session_name} #{u.n} {u.at}" if u.n else ""
+            lines.append(f"agent {u.agent}  {u.mode}  {u.state}{f' ({u.status})' if u.status else ''}  {u.ok} ok {u.ko} ko{last}")
+        use = p.usage
+        if use.since:
+            lines.append(f"tools since {use.since[:10]}")
+        lines += [
+            f"tool {t.tool}  {t.ok} ok {t.ko} ko  {', '.join(a.id for a in t.agents)}" + (f"  last {t.last}" if t.last else "")
+            for t in use.tools
+        ]
+        if use.before_ok or use.before_ko:
+            lines.append(
+                f"before {use.since[:10]}, no detail: {use.before_ok} ok {use.before_ko} ko"
+                if use.since
+                else f"no detail yet: {use.before_ok} ok {use.before_ko} ko"
+            )
+        if p.unreadable:
+            lines.append(f"! {p.unreadable}")
+        return "\n".join(lines)
+
+    if name.strip():
+        output(wiring.debussy().assignments.connector(name.strip()), as_json, page)
+    else:
+        output(wiring.debussy().assignments.connectors(), as_json, text)
 
 
 @agents.command("show")

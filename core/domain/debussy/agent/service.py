@@ -59,6 +59,7 @@ import contextlib
 import contextvars
 import hashlib
 import json
+import re
 import threading
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -113,8 +114,18 @@ from debussy.agent.views import (
     AssignmentView,
     Birth,
     Commit,
+    ConnectorCatalogue,
+    ConnectorDay,
+    ConnectorEntry,
+    ConnectorPage,
+    ConnectorSeen,
+    ConnectorTally,
+    ConnectorTool,
     ConnectorTrouble,
     ConnectorTroubles,
+    ConnectorUsage,
+    ConnectorUse,
+    ConnectorVariable,
     CostDay,
     CostPoint,
     DelegatedCosts,
@@ -138,6 +149,7 @@ from debussy.agent.views import (
     SkillNeed,
     SkillSource,
     SkillUsage,
+    StrictPlan,
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
@@ -157,6 +169,7 @@ from debussy.session import (
     Kit,
     LaunchTerms,
     McpServer,
+    ServerUsage,
     Sessions,
     SessionState,
     SessionView,
@@ -165,6 +178,9 @@ from debussy.session import (
     Told,
 )
 
+CONNECTOR_NAME = re.compile(
+    r"[A-Za-z0-9_-]{1,64}"
+)  # a server's name as a view asks it: a defined one, or a key the runs saw (`claude_ai_Gmail`)
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
 TALK_TITLE_BRIEF = (
@@ -934,7 +950,7 @@ class Assignments:
         `fingerprint` no longer names the file, and the refusals of the harness (`_settings`). Then each part is written in this order,
         each refused before it writes (a refusal stops the parts after it): its instructions (`_write_instructions`), its harness, model,
         effort, title and description (`Folder.write`, one key each, the rest of the file as it was: INVALID `BAD_AGENT` when it cannot be
-        done so), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
+        done so), its MCP servers (`_mcp_key`: `connect`, `disconnect`, `strict`, `account`; the key `mcp` alone, in the same write), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
         persona that plays it (`Personas.cast`: one line of `cast.toml`, HELD, NO_PERSONA). No version is made but by the instructions:
         the next assignment is born of the new one, one under way keeps its own. Files are written with the lock released."""
         if not is_director(caller):
@@ -945,6 +961,7 @@ class Assignments:
             raise refused("CHANGED", f"{AGENTS}/{id}.toml a changé depuis que vous l'avez ouvert : rien n'a été écrit")
         keys, dropped = self._settings(id, req)
         keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
+        keys.update(self._mcp_key(id, raw, req))
         instructions = None
         if req.instructions is not None:
             instructions = self._write_instructions(id, path, raw, req.instructions, req.message, caller)
@@ -969,6 +986,55 @@ class Assignments:
             uncallable=uncallable,
         )
 
+    def _mcp_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None] | None]:
+        """The key `mcp` `req` writes, none when it leaves it as it is. Refused before anything is written, in this order: INVALID `MCP`
+        (`account` with a `connect` or a `disconnect`, `strict` with no `connect`), NOT_FOUND `NO_SERVER` (a `connect` that `mcp.toml` does
+        not define: it says those it does, or why it reads none), NOT_FOUND `NOT_CONNECTED` (a `disconnect` the key does not hold), REFUSED
+        `STRICT` (a `connect` on an agent with no key, without `strict`: it says what the agent would lose). The write is a function of the
+        text read under the lock, so two attaches lose none."""
+        if not (req.connect or req.disconnect or req.strict or req.account):
+            return {}
+        if req.account and (req.connect or req.disconnect):
+            raise invalid("MCP", "retirer la clé mcp (account) ne se combine ni avec connect, ni avec disconnect")
+        if req.strict and not req.connect:
+            raise invalid("MCP", "strict confirme un connect : donnez le serveur à attacher")
+        try:
+            held = identity.mcp_of(raw.decode())
+        except tomllib.TOMLDecodeError:
+            raise invalid("BAD_AGENT", f"{AGENTS}/{id}.toml ne se lit pas : éditez-le à la main") from None
+        if req.account:
+            return {} if held is None else {"mcp": None}
+        defined, unreadable = self._connectors.read()
+        if unknown := [n for n in req.connect if n not in defined]:
+            known = f"il définit : {', '.join(sorted(defined))}" if defined else "il ne définit aucun serveur"
+            raise not_found("NO_SERVER", f"{', '.join(unknown)} : mcp.toml n'en définit pas ({unreadable or known})")
+        if gone := [n for n in req.disconnect if n not in (held or ())]:
+            raise not_found(
+                "NOT_CONNECTED", f"{', '.join(gone)} n'est pas dans la clé mcp de {id} : {', '.join(held or ()) or 'aucune clé'}"
+            )
+        if held is None and req.connect and not req.strict:
+            raise refused("STRICT", self._loss(id, req.connect))
+        made = list(dict.fromkeys([*(n for n in held or () if n not in req.disconnect), *req.connect]))
+        if held is not None and made == held:
+            return {}
+
+        def servers(text: str) -> list[str]:
+            current = identity.mcp_of(text) or []
+            return list(dict.fromkeys([*(n for n in current if n not in req.disconnect), *req.connect]))
+
+        return {"mcp": servers}
+
+    def _loss(self, id: str, asked: Sequence[str]) -> str:
+        """What `id` would lose if `asked` were attached: the account's connectors its runs saw, those it called first."""
+        plan = self.strict_plan(id, asked)
+        lost = list(plan.loses) if plan is not None else []
+        said = ", ".join(f"{x.server} ({x.ok + x.ko} appels)" for x in lost) or "aucun connecteur appelé"
+        never = f", et {plan.never_called} jamais appelés" if plan is not None and plan.never_called else ""
+        return (
+            f"{id} n'a pas de clé mcp : ses sessions reçoivent les connecteurs du compte. Attacher {', '.join(asked)} la passe en mode "
+            f"strict, et elle ne recevrait plus que ses serveurs. Elle perd : {said}{never}. Confirmez avec strict."
+        )
+
     def _write_instructions(self, id: str, path: Path, raw: bytes, text: str, message: str, caller: Caller) -> Instructions:
         """The instructions of `id` written in its file, the key alone (`identity.with_instructions`: INVALID `BAD_AGENT` when it cannot be
         done so), then the Instance Steward asked to commit it (`commit`: the file's path and `message`, `agent(<id>) : instructions` by
@@ -991,12 +1057,12 @@ class Assignments:
                 self._refused[id] = e.why
         return self._instructions(id, path, raw)
 
-    def _settings(self, id: str, req: AgentEdit) -> tuple[dict[str, str | None], list[AgentKey]]:
+    def _settings(self, id: str, req: AgentEdit) -> tuple[dict[str, Any], list[AgentKey]]:
         """The keys of the harness, the model and the effort `req` writes, and what a switch of harness removes (`dropped`): a switch
         removes the model and the effort in the same write, unless the request gives one; asking the harness in place writes nothing.
         INVALID `BAD_AGENT` for a harness the grammar refuses, REFUSED `HARNESS` for one that cannot launch (Session's words), or for a model
         or an effort given to an agent that is to run on Vibe: it has no list of models yet."""
-        keys: dict[str, str | None] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
+        keys: dict[str, Any] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
         try:
             mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
         except DomainError, tomllib.TOMLDecodeError:
@@ -1118,19 +1184,46 @@ class Assignments:
         return next(h.model for h in self._sessions.harnesses() if h.harness == on)
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
-        """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of
-        the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now, and the
+        plan of its passage to strict for the servers it called (the variables `.env.local` gives, by name). A read of the ledger and of
+        the stat of `mcp.toml` and `.env.local`, the lock released for the files."""
         seen = self._sessions.servers_seen(role=id)
         names = self._sessions.names({x.session for x in seen})
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
         on = self._on(mine if not error else None)
-        return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld), names)
+        found = d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
+        plan = self._plan(found, defined, [n for n in found.suggested if n in defined])
+        return AgentConnectors.of(found, names, plan).model_copy(update={"attachable": d.attachable(declared, set(defined))})
 
-    def connector_troubles(self) -> ConnectorTroubles:
-        """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
-        what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
-        known = self._organisation(set())
+    def _plan(self, found: d.Connectors, defined: Mapping[str, McpServer], keep: Sequence[str]) -> d.StrictPlan | None:
+        """`model.strict_plan` of `found` for a key naming `keep`, with the variables `.env.local` gives."""
+        return d.strict_plan(
+            found, {n: s.env for n, s in defined.items()}, self._connectors.present({v for s in defined.values() for v in s.env}), keep
+        )
+
+    def strict_plan(self, id: str, keep: Sequence[str]) -> StrictPlan | None:
+        """What the passage to strict of `id` does with a key naming `keep`: its servers kept and the account's connectors it loses,
+        with their calls. None for an agent that has a key, or whose harness reads nothing of the connectors. A read of the ledger and of `mcp.toml`'s `stat`."""
+        d.checked_agent(id)
+        known = self._organisation({id})
+        mine, error = known.declared[id]
+        seen = self._sessions.servers_seen(role=id)
+        defined, _ = self._connectors.read()
+        on = self._on(mine if not error else None)
+        found = d.connectors(
+            mine.mcp if mine is not None and not error else None,
+            set(defined),
+            known.mcp_problem,
+            on.harness,
+            seen,
+            "connector" in on.unheld,
+        )
+        plan = self._plan(found, defined, keep)
+        return None if plan is None else StrictPlan.model_validate(plan)
+
+    def _states(self, known: _Organisation) -> tuple[dict[str, McpServer], str, dict[str, d.Connectors]]:
+        """The servers `mcp.toml` defines, why it is unreadable, and `model.connectors` of each agent `known` declares, by id."""
         defined, unreadable = self._connectors.read()
         states = {}
         for id, (mine, error) in known.declared.items():
@@ -1138,7 +1231,113 @@ class Assignments:
                 seen = self._sessions.servers_seen(role=id)
                 on = self._on(mine)
                 states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
-        found = d.troubles(states, unreadable)
+        return defined, unreadable, states
+
+    def connectors(self) -> ConnectorCatalogue:
+        """The instance's connectors (`model.catalogue`): each server's worst state, its uses by agent, its variables by name (present or
+        not, never a value) and what the runs saw of the others. A read of the ledger, of `mcp.toml`'s `stat` and of `.env.local`'s."""
+        known = self._organisation(set())
+        defined, unreadable, states = self._states(known)
+        found = d.catalogue(states, set(defined), unreadable)
+        return self._catalogue_view(found, defined)
+
+    def connector(self, name: str) -> ConnectorPage:
+        """One server of `connectors()` with its definition: NOT_FOUND `NO_SERVER` for a name neither defined, nor named, nor seen; INVALID
+        `SERVER` for a name that cannot be one."""
+        if not CONNECTOR_NAME.fullmatch(name):
+            raise invalid("SERVER", f"Un nom de serveur tient en lettres, chiffres, _ et -, 64 caractères au plus : {name!r}.")
+        known = self._organisation(set())
+        defined, unreadable, states = self._states(known)
+        found = d.catalogue(states, set(defined), unreadable)
+        view = self._catalogue_view(found, defined)
+        entry = next((e for e in view.entries if e.server == name), None)
+        if entry is None:
+            if not any(x.server == name for x in view.seen):
+                raise not_found("NO_SERVER", f"Aucun serveur « {name} » : ni défini, ni nommé par un agent, ni vu dans les runs.")
+            entry = ConnectorEntry(server=name, state="unknown", defined=False)
+        server = defined.get(name)
+        usage = self._connector_usage(name)
+        # one count for the page: the head says what the bars add up to (every run that called the server, by its day), while the rows
+        # by agent keep each agent's own, by the mode of its key
+        entry = entry.model_copy(update={"ok": sum(x.ok for x in usage.days), "ko": sum(x.ko for x in usage.days)})
+        return ConnectorPage(
+            entry=entry,
+            command=server.command if server else "",
+            args=list(server.args) if server else [],
+            unreadable=unreadable,
+            usage=usage,
+        )
+
+    def _connector_usage(self, name: str) -> ConnectorUsage:
+        """What the runs of the last 30 days called of the server `name`, Session's `server_usage` with the roles that called each tool as links."""
+        got: ServerUsage = self._sessions.server_usage(name)
+        names = self.agent_names({r for t in got.tools for r in t.roles})
+        return ConnectorUsage(
+            days=[ConnectorDay(day=x.day, ok=x.ok, ko=x.ko) for x in got.days],
+            tools=[
+                ConnectorTool(tool=t.tool, ok=t.ok, ko=t.ko, agents=[AgentLink(id=r, name=names.get(r, r)) for r in t.roles], last=t.last)
+                for t in got.tools
+            ],
+            since=got.since,
+            before_ok=got.before.ok,
+            before_ko=got.before.ko,
+        )
+
+    def _catalogue_view(self, found: d.Catalogue, defined: Mapping[str, McpServer]) -> ConnectorCatalogue:
+        """`found` shown: agents and sessions by name, each defined server's variables checked against `.env.local` by name."""
+        present = self._connectors.present({n for s in defined.values() for n in s.env})
+        sessions = {u.session for e in found.entries for u in e.uses if u.session} | {e.session for e in found.entries if e.session}
+        session_names = self._sessions.names(sessions)
+        agents = self.agent_names({u.agent for e in found.entries for u in e.uses} | {a for s in found.seen for a in s.agents})
+        absent: dict[str, list[str]] = {}
+        entries = []
+        for e in found.entries:
+            env = defined[e.server].env if e.server in defined else ()
+            variables = d.variables(env, present)
+            absent[e.server] = [v.name for v in variables if not v.present]
+            uses = [
+                ConnectorUse.model_validate(u).model_copy(
+                    update={"agent_name": agents.get(u.agent, u.agent), "session_name": session_names.get(u.session, u.session)}
+                )
+                for u in e.uses
+            ]
+            entries.append(
+                ConnectorEntry.model_validate(e).model_copy(
+                    update={
+                        "uses": uses,
+                        "variables": [ConnectorVariable.model_validate(v) for v in variables],
+                        "session_name": session_names.get(e.session, e.session),
+                        "fix": d.needs_fix(e.state, absent[e.server]),
+                    }
+                )
+            )
+        seen = [
+            ConnectorSeen(
+                server=x.server,
+                source=x.source,
+                ok=x.ok,
+                ko=x.ko,
+                agents=[AgentLink(id=a, name=agents.get(a, a)) for a in x.agents],
+                at=x.at,
+            )
+            for x in found.seen
+        ]
+        return ConnectorCatalogue(
+            entries=entries,
+            seen=seen,
+            to_fix=d.to_fix(found.entries, absent),
+            unreadable=found.unreadable,
+            tally=[ConnectorTally(state=s, n=n) for s, n in d.tally(found.entries)],
+            using=d.agents_using(found.entries),
+            absent=sum(len(v) for v in absent.values()),
+        )
+
+    def connector_troubles(self) -> ConnectorTroubles:
+        """What is wrong with the connectors of the instance's agents, `model.troubles` of the catalogue:
+        what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        known = self._organisation(set())
+        defined, unreadable, states = self._states(known)
+        found = d.troubles(d.catalogue(states, set(defined), unreadable))
 
         def links(ids: Iterable[str]) -> list[AgentLink]:
             return [AgentLink(id=i, name=known.names[i]) for i in ids]
@@ -1617,7 +1816,14 @@ class Assignments:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids, keepers = sorted({*self._files(), *played}), self._keepers()
         declared = {id: self._declarations(id, keepers) for id in ids}
-        return _Organisation(declared, self.agent_names(ids), self._personas(), self._connectors.read()[1], self._runs_on()[0].harness)
+        return _Organisation(
+            declared,
+            self.agent_names(ids),
+            self._personas(),
+            self._connectors.read()[1],
+            self._runs_on()[0].harness,
+            lambda a: "connector" in self._on(a).unheld,
+        )
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
@@ -1951,7 +2157,9 @@ class _Organisation:
         personas: _Personas | None = None,
         mcp_problem: str = "",
         harness: str = "",
+        unread: Callable[[Agent | None], bool] = lambda a: False,
     ):
+        self.unread = unread  # whether the harness an agent runs on reads none of the connectors
         self.declared = declared
         self.harness = harness  # the one of an agent whose file names none
         self.mcp_problem = mcp_problem  # why `mcp.toml` defines nothing, shown on the agents that name servers
@@ -1975,6 +2183,7 @@ class _Organisation:
             self.personas.persona.get(id),
             self.personas.cast.get(id, ""),
             self.harness,
+            self.unread(mine),
         )
 
 

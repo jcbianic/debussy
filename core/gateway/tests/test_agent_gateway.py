@@ -777,3 +777,38 @@ def test_an_assignment_says_whose_turn_it_is_and_what_its_session_heard_said_and
     got = client.get("/assignments", params={"owner": "ticket:7"}).json()["assignments"][0]
     assert got["hand"]["who"] == "agent" and got["hand"]["since"]
     assert (got["current"]["heard"], got["current"]["said"], got["current"]["archived_at"]) == ("director", "", None)
+
+
+def test_the_connectors_are_served_as_a_catalogue_and_a_page_without_any_value_of_a_variable(world, client):
+    secret = "s3cr3t-307-VALUE"
+    root = world.folder.parent
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\nargs = ["-y", "srv"]\nenv = ["GITHUB_TOKEN", "NOTES_KEY"]\n')
+    (root / ".env.local").write_text(f"GITHUB_TOKEN={secret}\n")
+    catalogue = client.get("/connectors")
+    page = client.get("/connectors/github")
+    assert catalogue.status_code == 200 and page.status_code == 200
+    entry = catalogue.json()["entries"][0]
+    assert (entry["server"], entry["defined"], catalogue.json()["to_fix"]) == ("github", True, 1)
+    assert [(v["name"], v["present"]) for v in entry["variables"]] == [("GITHUB_TOKEN", True), ("NOTES_KEY", False)]
+    assert (page.json()["command"], page.json()["args"]) == ("npx", ["-y", "srv"])
+    assert secret not in catalogue.text and secret not in page.text
+    assert client.get("/connectors/ghost").status_code == 404
+    assert client.get("/connectors/a b").status_code == 422
+
+
+def test_an_attach_over_http_writes_the_same_file_as_the_domain_and_strict_is_a_409(world, client):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n')
+    path = root / "agents" / "lead.toml"
+    path.write_text('instructions = "Tu mènes."\n')
+    raw = path.read_bytes()
+    plan = client.get("/agents/lead/strict", params={"keep": ["github"]})
+    assert plan.status_code == 200 and [(k["server"], k["kept"]) for k in plan.json()["keeps"]] == [("github", True)]
+    assert client.patch("/agents/lead", json={"connect": ["github"]}).status_code == 409
+    assert path.read_bytes() == raw
+    assert client.patch("/agents/lead", json={"connect": ["github"], "strict": True}).status_code == 200
+    over_http = path.read_bytes()
+    path.write_bytes(raw)
+    world.assignments.edit("lead", AgentEdit(connect=["github"], strict=True), DIRECTOR)
+    assert path.read_bytes() == over_http

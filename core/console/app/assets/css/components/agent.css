@@ -302,15 +302,28 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .mcp-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 14px; }
 .mcp-cmd code { min-width: 0; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
 .mcp-cmd .mcp-why { flex-basis: 100%; }
+.mcp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.strict { display: grid; gap: 14px; }
+.strict__figures { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.strict__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.strict__cols .holders-pop__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strict__cols .check { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.strict__cols .check .pill { white-space: normal; overflow-wrap: anywhere; }
+.strict__acts { display: flex; justify-content: flex-end; gap: 8px; }
+@media (width <= 640px) { .strict__cols { grid-template-columns: minmax(0, 1fr); } }
 .mcp-table tr[data-dim] { opacity: .62; }
+.mcp-table tr[data-gone] { opacity: .55; }
+.mcp-table tr[data-gone] .mcp-name { text-decoration: line-through; }
+.mcp-version { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .mcp-table tr.mcp-leak td:first-child { box-shadow: inset 3px 0 0 var(--sk-bad); }
 @container mcp (max-width: 620px) {
   .mcp-table thead { display: none; }
-  .mcp-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "server calls" "state run"; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
+  .mcp-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "server calls" "state run" "act act"; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
   .mcp-table tbody tr:last-child { border-bottom: 0; }
   .mcp-table td { padding: 0; border: 0; }
   .mcp-table td:nth-child(1) { grid-area: server; } .mcp-table td:nth-child(2) { grid-area: state; }
   .mcp-table td:nth-child(3) { grid-area: run; text-align: right; } .mcp-table td:nth-child(4) { grid-area: calls; }
+  .mcp-table td:nth-child(5) { grid-area: act; justify-self: end; }
   .mcp-table tr.mcp-leak td:first-child { box-shadow: none; } .mcp-table tr.mcp-leak { box-shadow: inset 3px 0 0 var(--sk-bad); }
   .mcp-cmd { padding-left: 0; }
 }
@@ -444,3 +457,45 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 
 /* The view Updates: a group a kind, 28 px apart (card 214, T10). */
 .updates-groups { gap: 28px; }
+
+/* The Library's Connectors: a row is five columns (server, state, agents, calls, last run) and the act « Ajouter à un agent »; under 640px two floors (server, then state · agents · calls · run). */
+.connector-row, .mcp-head { grid-template-columns: minmax(0, 1fr) 150px 110px 120px 110px 36px; }
+.mcp-head { padding-block: 6px; color: var(--sk-ink2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: var(--sk-sunk, none); }
+.mcp-head:first-child { border-top: 0; }
+.connector-row .skills-row__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.mcp-vars { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.mcp-vars .pill { font: 11.5px var(--sk-font-mono); }
+.mcp-catalogue { display: grid; gap: 12px; }
+@media (width <= 900px) { .connector-row, .mcp-head { grid-template-columns: minmax(0, 1fr) 130px 90px 100px 90px 36px; } }
+@media (width <= 640px) {
+  .mcp-head { display: none; }
+  .connector-row { grid-template-columns: auto auto auto minmax(0, 1fr); grid-template-areas: "main main main add" "state agents calls run"; row-gap: 6px; }
+  .connector-row .mcp-add { grid-area: add; }
+  .connector-row .skills-row__main { grid-area: main; }
+  .connector-row .skills-row__state { grid-area: state; }
+  .connector-row .skills-row__agents { grid-area: agents; }
+  .connector-row .mcp-calls { grid-area: calls; }
+  .connector-row .mcp-run { grid-area: run; text-align: right; }
+}
+.mcp-command { display: block; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
+
+/* A server's page, « Par jour »: stacked bars, the successes (accent) under the failures (bad); `--sk-ok` and `--sk-ko` are shares (0 to 1) of the plot. */
+.days { display: grid; gap: 6px; min-width: 0; }
+.days__plot { display: flex; align-items: stretch; gap: 2px; height: 120px; margin: 0; padding: 8px; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.days__bar { position: relative; flex: 1; min-width: 0; display: flex; }
+.days__stack { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.days__ok, .days__ko { display: block; width: 100%; }
+.days__ok { height: calc(var(--sk-ok) * 100%); background: var(--sk-accent); border-radius: 0 0 3px 3px; }
+.days__ko { height: calc(var(--sk-ko) * 100%); background: var(--sk-bad); border-radius: 3px 3px 0 0; }
+.days__bar[data-since]::before { content: ""; position: absolute; inset: -4px auto -4px -1px; border-left: 1px dashed var(--sk-ink3); }
+.days__axis { display: flex; justify-content: space-between; gap: 8px; color: var(--sk-ink3); font-size: 11px; }
+.days__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--sk-ink2); font-size: 11.5px; }
+.days__key { display: inline-flex; align-items: center; gap: 4px; }
+.days__key[data-kind="ok"] { color: var(--sk-accent); }
+.days__key[data-kind="ko"] { color: var(--sk-bad); }
+.days__dash { display: inline-block; height: 12px; border-left: 1px dashed var(--sk-ink3); }
+/* « Par outil » */
+.agent-tools__since { margin: 0 0 6px; color: var(--sk-ink2); font-size: 12.5px; }
+.agent-tools__share { display: block; width: 64px; height: 4px; border-radius: 2px; background: var(--sk-sunk); }
+.agent-tools__share i { display: block; width: calc(var(--sk-share) * 100%); height: 100%; border-radius: 2px; background: var(--sk-bad); }
+.agent-tools__before { margin: 0; padding: 8px 10px; color: var(--sk-ink3); font-size: 12.5px; opacity: .8; }

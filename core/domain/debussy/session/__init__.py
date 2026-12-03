@@ -27,6 +27,7 @@ another brick, an extension):
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.by_model(["ticket:12"])   # what the sessions it holds cost with theirs below, by model and family (CostByModel)
     sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a brick above shows of the contacts its sessions had outside its own
+    sessions.server_usage(server, days)  # what the runs of the last `days` called of one MCP server: its days, its tools, where the detail starts (`run_tools`, V26; ADR 0098, D11)
     sessions.servers_seen(role, days)  # what the runs that ended in the last `days` said of each MCP server, kept at the end of each run (`run_servers`, V20; ADR 0098); a read of the ledger alone
     sessions.skill_calls(role)   # the skills the runs of all sessions (or of a role) called, archived ones too, each read once after its run's end and kept (`run_skills`, V19); a live run read at each call
     sessions.harnesses()       # the harnesses a session may run on, as its adapter says it (HarnessView): its name, the default one, the model it gets when none is named, what it does not hold, why it cannot launch
@@ -39,7 +40,7 @@ another brick, an extension):
     wire(ledger, settings, runners=…)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`;
                               a new harness is a new adapter given here, and nothing else: each says what it is (`runner.Traits`), which the rules ask instead of its name
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
-    SCHEMA_V1…SCHEMA_V25     its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V26     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and barriers.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
@@ -103,6 +104,7 @@ from debussy.session.store import (
     SCHEMA_V23,
     SCHEMA_V24,
     SCHEMA_V25,
+    SCHEMA_V26,
 )
 from debussy.session.stream import parse_stream
 from debussy.session.vibe import VibeLocal
@@ -119,6 +121,7 @@ from debussy.session.views import (
     McpServer,
     RateWindowView,
     ServerSeen,
+    ServerUsage,
     SessionLimits,
     SessionState,
     SessionView,
@@ -225,6 +228,7 @@ __all__ = [
     "SCHEMA_V23",
     "SCHEMA_V24",
     "SCHEMA_V25",
+    "SCHEMA_V26",
     "STATUSES",
     "Archived",
     "Attachment",
@@ -241,6 +245,7 @@ __all__ = [
     "Rank",
     "RateWindowView",
     "ServerSeen",
+    "ServerUsage",
     "SessionLimits",
     "SessionState",
     "SessionView",

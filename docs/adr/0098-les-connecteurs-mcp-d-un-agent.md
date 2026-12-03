@@ -69,6 +69,53 @@ ne disait rien) sous une clé unique : `server_key`, tout caractère hors `[A-Za
 rien. **D13.** Le nom affiché d'un connecteur est sa clé normalisée (`claude_ai_Gmail`). **D14.** La lecture ne touche que le ledger, et
 `mcp.toml` quand son `stat` a bougé : aucune trace, aucun processus.
 
+## Catalogue (T1, carte 307)
+
+Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connectors` juge pour chaque agent.
+
+- **Section de l'instance** = serveurs définis ∪ nommés. Un serveur nommé sans être défini est `undefined`. Sinon son état est le pire
+  de ceux des agents qui le nomment ; nommé par personne, le pire des lignes « compte » (agents sans clé) qui l'ont vu, et `unknown` à
+  défaut. Ordre `WORST_FIRST`, puis le nom.
+- **« Vus dans les runs »** : les clés ni définies ni nommées, tirées des lignes des agents sans clé et des fuites, triées par appels.
+  Leur `source` est `claude.ai` (préfixe `claude_ai_`) ou `account`.
+- **Usages par agent** : mode (`strict`, `account`, `unread`), état, appels, dernier run. Les appels d'un serveur sont la somme de ses
+  usages, son dernier run le plus récent.
+- **Variables** : un serveur dit ses variables (`env`) présentes ou absentes, par leur nom. `.env.local` est lu par
+  `Connectors.present(names)`, qui ne rend que des noms (`kernel.dotenv.present`) : aucune valeur ne sort de l'adaptateur, donc aucune
+  vue ne peut la porter. **Amende D14** : la lecture touche le ledger, le `stat` de `mcp.toml` et les noms de `.env.local`.
+- `to_fix` compte une fois chaque serveur de l'instance en échec, non défini ou dont une variable est absente.
+
+## Attache (T2, carte 307)
+
+- **`edit` est la seule écriture** de la clé `mcp` : `connect`, `disconnect`, `strict`, `account`, une écriture (`Folder.write`) calculée
+  sur le texte relu sous le verrou des agents, donc deux attaches n'en perdent aucune. La même clé n'écrit rien.
+- **Le passage en strict est gardé par le domaine.** Un `connect` sur un agent sans clé est refusé (REFUSED `STRICT`) sans `strict`, et
+  le refus dit ce que l'agent perdrait : ni la CLI, ni l'API, ni un agent ne le font sans le vouloir. `model.strict_plan` (pure) en
+  dit le détail (`AgentConnectors.strict`) : ce qu'il garde (les serveurs définis, préremplis s'ils sont appelés), ce qu'il perd.
+- **`strict_plan(id, keep)` se calcule pour une clé donnée** : ce que la clé `keep` garde, ce qu'elle perd (les connecteurs du compte qu'elle
+  ne nomme pas, appelés ou en échec) et combien jamais appelés. Ce qu'on attache n'est jamais perdu. La CLI (refus, exit 3) et la console
+  (la boîte de dialogue, à chaque case cochée, par `GET /agents/{id}/strict?keep=…`) montrent ce plan sans le recalculer. Le mode d'une clé
+  (`strict`, `none`, `account`, `unread`), les décomptes du catalogue et les serveurs attachables sont de même dits par la brique.
+- **Détacher le dernier serveur écrit `mcp = []`** : l'agent reste strict, sans aucun serveur ; il ne revient pas aux connecteurs du
+  compte. Pour y revenir, `account` retire la clé. La console le dit (le mode « aucun », la note de l'onglet) et le toast d'un détachement
+  n'offre pas « Annuler » : seul le passage en strict a un retour.
+- **`account` retire la clé** : le retour aux connecteurs du compte, le fichier rendu octet pour octet. Refusé (INVALID `MCP`) avec
+  `connect` ou `disconnect`, comme `strict` sans `connect`.
+- L'effet vient à la prochaine mission (D6) : `mcp` est dans `VERSIONED`, une mission née avant garde sa version.
+
+## Mesure par outil (T3, carte 307)
+
+D11 s'étend : le détail par outil commence avec les runs qui se terminent après la migration 120 (`session.SCHEMA_V26`), sans rattrapage.
+
+- `run_tools(run_id, server, tool, ok, ko)` garde, à la fin du run et au même appel que `run_servers`, les appels par outil
+  (`mcp__<serveur>__<outil>`, `trace.MCP_TOOL` en lit les deux). `runs.tools` vaut 1 pour un run qui a gardé ce détail, NULL pour un run
+  terminé avant : c'est le patron de `runs.instructions` (V21), et il dit d'où part le détail sans lire d'horloge de migration.
+- `Sessions.server_usage(server, days=30)` rend les jours (zéros compris, pris de `run_servers`, donc valables aussi avant la migration),
+  les outils (avec les rôles qui les ont appelés et le départ du dernier run), `since` (la fin du premier run à `tools = 1`) et `before`
+  (les appels des runs sans détail). Le jour est celui du départ du run, comme la série de `agent costs`.
+- `debussy agent connectors --name <serveur>` imprime une ligne par outil, `tools since <jour>` et une ligne « before <jour>, no detail »
+  pour les runs d'avant.
+
 ## Risques
 
 - Un connecteur qui fuit malgré le mode strict (plugin, `.mcp.json`) : mesuré absent avec cette ligne de lancement ; l'état

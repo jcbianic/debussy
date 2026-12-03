@@ -530,7 +530,7 @@ class ServerSeen(View):
     (None: those whose Kit said nothing of servers; False: those whose Kit did not give it). `ok` and `ko`: the calls that worked and
     failed. `session` and `n`: the last run that said anything of it (`at`, its start). `verdict`: that of the last run that has one,
     `connected` or `failed` (empty: none); `status`: what `init` said in that run. `latest`: seen, not given, in the role's last
-    strict run (the run whose Kit named its servers)."""
+    strict run (the run whose Kit named its servers). `last_given`: the role's last ended run was given it."""
 
     server: str
     given: bool | None
@@ -542,6 +542,43 @@ class ServerSeen(View):
     verdict: str
     status: str
     latest: bool
+    last_given: bool = False
+
+
+class ServerDay(View):
+    """The calls of an MCP server on one day (`YYYY-MM-DD`, the day its run started): `ok` worked, `ko` failed."""
+
+    day: str
+    ok: int
+    ko: int
+
+
+class ServerCalls(View):
+    """Calls that worked (`ok`) and failed (`ko`)."""
+
+    ok: int
+    ko: int
+
+
+class ServerTool(View):
+    """A tool of an MCP server, by its name without the prefix: its calls, the roles of the sessions that called it, and the start of the
+    run of the last call."""
+
+    tool: str
+    ok: int
+    ko: int
+    roles: list[str]
+    last: str
+
+
+class ServerUsage(View):
+    """What the ended runs of a window called of an MCP server (ADR 0098, D11): `days`, one entry a day with the zeros; `tools`, from the runs
+    that kept the detail; `since`, the end of the first run that did (empty: none yet); `before`, the calls of the runs that did not."""
+
+    days: list[ServerDay]
+    tools: list[ServerTool]
+    since: str
+    before: ServerCalls
 
 
 class ConnectorView(View):

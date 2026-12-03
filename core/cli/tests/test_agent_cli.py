@@ -485,3 +485,116 @@ def test_edit_has_a_persona_play_an_agent_and_personas_lists_who_holds_what(worl
     assert none.exit_code == 0 and "no persona" in none.output
     assert agent(world, monkeypatch, "edit", "--id", b, "--persona", "ghost", noun="agent").exit_code == 1
     assert agent(world, monkeypatch, "edit", "--id", b, noun="agent").exit_code == 2
+
+
+SECRET = "s3cr3t-307-VALUE"
+
+
+def catalogue_instance(world):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text('mcp = ["github", "ghost"]\n')
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN", "NOTES_KEY"]\n')
+    (root / ".env.local").write_text(f"GITHUB_TOKEN={SECRET}\n")
+
+
+def test_connectors_lists_the_servers_with_their_state_and_absent_variables_and_no_value(world, monkeypatch):
+    catalogue_instance(world)
+    out = agent(world, monkeypatch, "connectors", noun="agent")
+    assert out.exit_code == 0
+    assert SECRET not in out.output
+    lines = out.output.splitlines()
+    assert lines[0] == "Connectors: 2 to fix"
+    assert lines[1].split()[:2] == ["!", "ghost"] and "undefined" in lines[1]
+    assert "github" in lines[2] and "unknown" in lines[2] and "lead" in lines[2] and "missing: NOTES_KEY" in lines[2]
+    j = agent(world, monkeypatch, "connectors", "--json", noun="agent")
+    assert SECRET not in j.output
+    assert json.loads(j.output)["to_fix"] == 2
+
+
+def test_connectors_name_details_a_server_and_never_a_value(world, monkeypatch):
+    catalogue_instance(world)
+    out = agent(world, monkeypatch, "connectors", "--name", "github", noun="agent")
+    assert out.exit_code == 0 and SECRET not in out.output
+    assert "npx" in out.output and "GITHUB_TOKEN  present" in out.output and "NOTES_KEY  absent" in out.output
+    assert "lead" in out.output
+    assert SECRET not in agent(world, monkeypatch, "connectors", "--name", "github", "--json", noun="agent").output
+
+
+def test_connectors_name_says_each_tool_and_the_line_of_before_the_detail(world, monkeypatch):
+    catalogue_instance(world)
+    with world.ledger.lock:
+        world.ledger.db.execute(
+            "INSERT INTO sessions(id, name, role, started_at, owner_kind, requester_kind, status) VALUES ('s', 'old-s', 'lead', '2026-06-01T00:00:00Z', 'ticket', 'director', 'done')"
+        )
+        world.ledger.db.execute(
+            "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('old', 's', 1, 'done', ?, 'director')",
+            (world.sessions._clock(),),
+        )
+        world.ledger.db.execute("INSERT INTO run_servers VALUES ('old', 'github', 'connected', 3, 1, NULL)")
+        world.ledger.db.execute(
+            "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('older', 's', 2, 'done', ?, 'director')",
+            (world.sessions._clock(),),
+        )
+        world.ledger.db.execute("INSERT INTO run_servers VALUES ('older', 'github', 'connected', 4, 1, NULL)")
+        world.ledger.db.execute("INSERT INTO run_tools VALUES ('old', 'github', 'list_pull_requests', 3, 1)")
+        world.ledger.db.execute("UPDATE runs SET tools = 1, ended_at = '2026-06-01T00:00:00Z' WHERE id = 'old'")
+    out = agent(world, monkeypatch, "connectors", "--name", "github", noun="agent").output
+    assert "tools since 2026-06-01" in out
+    assert "before 2026-06-01, no detail: 4 ok 1 ko" in out
+    assert any(ln.split()[:4] == ["tool", "list_pull_requests", "3", "ok"] for ln in out.splitlines())
+
+
+def test_connectors_name_without_detail_says_the_runs_have_none(world, monkeypatch):
+    catalogue_instance(world)
+    with world.ledger.lock:
+        world.ledger.db.execute(
+            "INSERT INTO sessions(id, name, role, started_at, owner_kind, requester_kind, status) VALUES ('s', 'old-s', 'lead', '2026-06-01T00:00:00Z', 'ticket', 'director', 'done')"
+        )
+        world.ledger.db.execute(
+            "INSERT INTO runs(id, session_id, n, status, started_at, by_kind) VALUES ('old', 's', 1, 'done', ?, 'director')",
+            (world.sessions._clock(),),
+        )
+        world.ledger.db.execute("INSERT INTO run_servers VALUES ('old', 'github', 'connected', 4, 1, NULL)")
+    out = agent(world, monkeypatch, "connectors", "--name", "github", noun="agent").output
+    assert "no detail yet: 4 ok 1 ko" in out and "tools since" not in out
+
+
+def test_connectors_name_exits_1_for_an_unknown_server_and_2_for_a_bad_name(world, monkeypatch):
+    catalogue_instance(world)
+    assert agent(world, monkeypatch, "connectors", "--name", "inconnu", noun="agent").exit_code == 1
+    assert agent(world, monkeypatch, "connectors", "--name", "a b", noun="agent").exit_code == 2
+
+
+def attach_instance(world, key=""):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text(f'instructions = "Tu mènes."\n{key}')
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n\n[linear]\ncommand = "linear"\n')
+    return root / "agents" / "lead.toml"
+
+
+def test_edit_connect_prints_the_key_and_says_it_takes_effect_at_the_next_mission(world, monkeypatch):
+    path = attach_instance(world, 'mcp = ["github"]\n')
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--connect", "linear", noun="agent")
+    assert r.exit_code == 0, r.output
+    assert "lead: mcp github, linear" in r.output and "takes effect at the next mission" in r.output
+    assert 'mcp = ["github", "linear"]' in path.read_text()
+
+
+def test_edit_connect_on_an_agent_without_a_key_exits_3_with_the_plan_and_strict_writes(world, monkeypatch):
+    path = attach_instance(world)
+    raw = path.read_bytes()
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--connect", "github", noun="agent")
+    assert r.exit_code == 3
+    assert "keeps" in r.output and "github" in r.output and "--strict" in r.output
+    assert path.read_bytes() == raw
+    assert agent(world, monkeypatch, "edit", "--id", "lead", "--connect", "github", "--strict", noun="agent").exit_code == 0
+    assert 'mcp = ["github"]' in path.read_text()
+
+
+def test_edit_account_removes_the_key(world, monkeypatch):
+    path = attach_instance(world, 'mcp = ["github"]\n')
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--account", noun="agent")
+    assert r.exit_code == 0 and "mcp" not in path.read_text() and "account's connectors" in r.output
+    assert agent(world, monkeypatch, "edit", "--id", "lead", "--account", "--connect", "github", noun="agent").exit_code == 2

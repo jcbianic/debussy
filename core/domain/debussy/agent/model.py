@@ -17,7 +17,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from math import isqrt
 from typing import Any, NamedTuple, Protocol
@@ -580,13 +580,15 @@ class Connector:
     session: str = ""
     n: int = 0
     at: str = ""
+    pending: str = ""  # `next`: the key names it and the last run was not given it; `gone`: the last run was, the key dropped it
 
 
 @dataclass(frozen=True)
 class Connectors:
     """What the rule says of an agent: the servers it `declared` (None: it names none, its sessions get the account's), the `harness`, the
     `lines` shown worst first, the `leaks` (strict agent only), how many servers its runs `seen` and how many of them `idle` (no key only),
-    the `suggested` servers to name (those called) and which of them `to_define`, the `problems` and why `mcp.toml` is `unreadable`."""
+    the `suggested` servers to name (those called) and which of them `to_define`, the `problems` and why `mcp.toml` is `unreadable`, and
+    the `detached` servers the last run was given that the key no longer names (`pending` is `gone`), until a run goes without them."""
 
     declared: list[str] | None
     harness: str
@@ -599,10 +601,27 @@ class Connectors:
     problems: int
     unreadable: str
     unread: bool = False  # its harness reads nothing of the connectors: nothing is judged, and it has not the account's either
+    detached: list[Connector] = field(default_factory=list)
+
+    @property
+    def mode(self) -> str:
+        """The key's mode (`model.mode`)."""
+        return mode(self.declared, self.unread)
 
 
-def _line(x: ServerSeen, state: str) -> Connector:
-    return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at)
+def mode(declared: Sequence[str] | None, unread: bool) -> str:
+    """What an agent's key makes of its connectors: `unread` (its harness reads none of them), `account` (no key: its sessions get the
+    account's), `none` (`mcp = []`: strict, no server) or `strict`."""
+    return "unread" if unread else "account" if declared is None else "strict" if declared else "none"
+
+
+def attachable(declared: Sequence[str] | None, defined: set[str]) -> list[str]:
+    """The servers `mcp.toml` defines that a key `declared` does not name yet, sorted: what an attach offers."""
+    return sorted(defined - set(declared or ()))
+
+
+def _line(x: ServerSeen, state: str, pending: str = "") -> Connector:
+    return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at, pending)
 
 
 def connectors(
@@ -625,12 +644,14 @@ def connectors(
         lines = []
         for n in names:
             x = given.get(n)
+            soon = "" if x is not None and x.last_given else "next"
             if n not in defined:
                 lines.append(Connector(n, "undefined"))
             elif x is None:
-                lines.append(Connector(n, "unknown"))
+                lines.append(Connector(n, "unknown", pending=soon))
             else:
-                lines.append(_line(x, x.verdict or "unknown"))
+                lines.append(_line(x, x.verdict or "unknown", soon))
+        detached = [_line(x, x.verdict or "unknown", "gone") for x in given.values() if x.last_given and x.server not in names]
         leaks = [_line(x, "undeclared") for x in seen if x.given is False and x.latest]
         problems = sum(c.state in ("failed", "undefined") for c in lines) + len(leaks)
         return Connectors(
@@ -644,6 +665,7 @@ def connectors(
             [],
             problems,
             unreadable if names else "",
+            detached=sorted(detached, key=lambda c: c.server),
         )
     account = [x for x in seen if x.given is None]
     shown = [x for x in account if x.ok or x.verdict == "failed"]
@@ -661,6 +683,75 @@ def connectors(
         sum(c.state == "failed" for c in lines),
         "",
     )
+
+
+@dataclass(frozen=True)
+class Keep:
+    """A server `mcp.toml` defines, which a key would let the agent keep: its calls, whether it `called` it (the prefilled ones), the
+    variables of its definition that `.env.local` does not give (`absent`, names)."""
+
+    server: str
+    ok: int
+    ko: int
+    called: bool
+    absent: tuple[str, ...]
+    kept: bool = False
+
+
+@dataclass(frozen=True)
+class Loss:
+    """A connector of the account that the agent called or saw fail, which a key would take away: its calls, and whether it would
+    have to be defined (`to_define`: called, `mcp.toml` does not define it)."""
+
+    server: str
+    ok: int
+    ko: int
+    to_define: bool
+
+
+@dataclass(frozen=True)
+class StrictPlan:
+    """What the passage to strict does to an agent without a key: the `account`'s connectors its runs saw, what it `keeps`, what it
+    `loses`, and how many of the account's it `never_called`."""
+
+    account: int
+    keeps: tuple[Keep, ...]
+    loses: tuple[Loss, ...]
+    never_called: int
+
+    @property
+    def lost(self) -> int:
+        """How many of the account's connectors the key takes away: those called or failed that it does not name, and those never called."""
+        return len(self.loses) + self.never_called
+
+    @property
+    def used(self) -> int:
+        """Of those lost, how many were called in the window."""
+        return sum(x.ok + x.ko > 0 for x in self.loses)
+
+
+def strict_plan(found: Connectors, defined: Mapping[str, Sequence[str]], present: set[str], keep: Sequence[str] = ()) -> StrictPlan | None:
+    """The plan of the passage to strict of an agent `found` judges, with `keep` as its key: None for one that has a key or whose harness
+    reads nothing of the connectors. Every server `mcp.toml` defines is offered (`keeps`, `kept` for those of `keep`); `loses` is what
+    the account's connectors the agent called or saw fail and `keep` does not name. `defined`: each server with the names of its
+    variables; `present`: those `.env.local` gives."""
+    if found.declared is not None or found.unread:
+        return None
+    calls = {c.server: c for c in found.lines}
+    called = set(found.suggested)
+    keeps = tuple(
+        Keep(
+            n,
+            calls[n].ok if n in calls else 0,
+            calls[n].ko if n in calls else 0,
+            n in called,
+            tuple(v for v in env if v not in present),
+            n in keep,
+        )
+        for n, env in sorted(defined.items())
+    )
+    loses = tuple(Loss(c.server, c.ok, c.ko, c.server not in defined) for c in found.lines if c.server not in keep)
+    return StrictPlan(found.seen, keeps, loses, found.idle)
 
 
 def _worst(lines: Sequence[Connector]) -> list[Connector]:
@@ -689,25 +780,179 @@ class Troubles:
     unreadable: str
 
 
-def troubles(states: Mapping[str, Connectors], unreadable: str) -> Troubles:
-    """The problems of `states`, the connectors of each agent by id. One trouble per server and kind; Vibe reads nothing, so it has none."""
-    found: dict[str, dict[str, list[str]]] = {"failed": {}, "undeclared": {}, "undefined": {}}
-    said: dict[str, str] = {}  # what `init` said of a server, `needs-auth` first: it is the one that asks the Director for a login
+@dataclass(frozen=True)
+class Use:
+    """One agent's use of a server: its `mode` (`strict`: it names the server; `account`: no key, its runs saw it; `unread`: its harness
+    reads nothing of it; `leak`, a server its strict run was given without naming it), what the rule judged (`state`, `status`), its calls and
+    the last run that said anything of it. `server` is set on `Catalogue.rows`, where the uses are not under their server."""
+
+    agent: str
+    mode: str
+    state: str
+    status: str = ""
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    n: int = 0
+    at: str = ""
+    server: str = ""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A server of the instance (defined or named): its worst `state`, its `uses` by agent, and its calls (their sum) and last run (the
+    latest of its uses)."""
+
+    server: str
+    state: str
+    defined: bool
+    uses: tuple[Use, ...]
+    ok: int
+    ko: int
+    session: str
+    n: int
+    at: str
+
+
+@dataclass(frozen=True)
+class Seen:
+    """A connector the runs saw that the instance neither defines nor names: its `source` (`claude.ai` or `account`), its calls and the
+    `agents` whose runs saw it."""
+
+    server: str
+    source: str
+    ok: int
+    ko: int
+    agents: tuple[str, ...]
+    at: str
+
+
+@dataclass(frozen=True)
+class Catalogue:
+    """The instance's connectors: its `entries` (defined or named, worst first), what the runs `seen` of the others (most called first),
+    and why `mcp.toml` is `unreadable`. `modes` (each agent's mode, by id) and `rows` (every line and leak of every agent, in agent
+    order, a leak in the mode `leak`) are what `troubles` projects: the attention reads the catalogue, not the agents again."""
+
+    entries: list[Entry]
+    seen: list[Seen]
+    unreadable: str
+    modes: Mapping[str, str] = field(default_factory=dict)
+    rows: tuple[Use, ...] = ()
+
+
+@dataclass(frozen=True)
+class Variable:
+    name: str
+    present: bool
+
+
+def _source(server: str) -> str:
+    return "claude.ai" if server.startswith("claude_ai_") else "account"
+
+
+def _use(agent: str, mode: str, x: Connector) -> Use:
+    return Use(agent, mode, x.state, x.status, x.ok, x.ko, x.session, x.n, x.at, x.server)
+
+
+def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: str) -> Catalogue:
+    """The connectors of the instance, `connectors` of each agent (`states`, by id) gathered by server. The instance's section is the
+    servers defined or named. A server named but not defined is `undefined`; else its state is the worst of the agents that name it, and,
+    when none does, of the no-key agents' lines that saw it, `unknown` by default. The others (neither defined nor named), seen in a
+    no-key agent's lines or leaked, are listed apart by calls, with their source."""
+    named = {n for c in states.values() for n in c.declared or ()}
+    modes = {id: mode(c.declared, c.unread) for id, c in states.items()}
+    by_server: dict[str, list[Use]] = {}
+    rows: list[Use] = []
     for id in sorted(states):
         c = states[id]
-        for x in (*c.lines, *c.leaks):
-            if x.state in found:
-                found[x.state].setdefault(x.server, []).append(id)
-                if x.status and said.get(x.server) != "needs-auth":
-                    said[x.server] = x.status
-    out = {k: [Trouble(s, said.get(s, k) if k == "failed" else k, tuple(a)) for s, a in sorted(v.items())] for k, v in found.items()}
+        for x in c.lines:
+            by_server.setdefault(x.server, []).append(_use(id, modes[id], x))
+        rows += [_use(id, modes[id], x) for x in c.lines]
+        rows += [_use(id, "leak", x) for x in c.leaks]
+    entries = []
+    for server in sorted(defined | named):
+        # named: the agents that name it; named by none: the no-key agents that saw it
+        uses = [u for u in by_server.get(server, ()) if (u.mode != "account") == (server in named)]
+        state = "undefined" if server not in defined else min((u.state for u in uses), key=WORST_FIRST.index, default="unknown")
+        last = max(uses, key=lambda u: u.at, default=None)
+        entries.append(
+            Entry(
+                server,
+                state,
+                server in defined,
+                tuple(uses),
+                sum(u.ok for u in uses),
+                sum(u.ko for u in uses),
+                last.session if last else "",
+                last.n if last else 0,
+                last.at if last else "",
+            )
+        )
+    entries.sort(key=lambda e: (WORST_FIRST.index(e.state), e.server))
+    others: dict[str, list[tuple[str, Connector]]] = {}
+    for id in sorted(states):
+        c = states[id]
+        for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.leaks):
+            if x.server not in defined and x.server not in named and x.ok + x.ko > 0:  # only those a run called
+                others.setdefault(x.server, []).append((id, x))
+    seen = [
+        Seen(
+            server,
+            _source(server),
+            sum(x.ok for _, x in rows),
+            sum(x.ko for _, x in rows),
+            tuple(sorted({id for id, _ in rows})),
+            max(x.at for _, x in rows),
+        )
+        for server, rows in others.items()
+    ]
+    seen.sort(key=lambda s: (-(s.ok + s.ko), s.server))
+    return Catalogue(entries, seen, unreadable, modes, tuple(rows))
+
+
+def troubles(found: Catalogue) -> Troubles:
+    """The problems of the catalogue `found`. One trouble per server and kind, over every agent's lines and leaks (not only the ones the
+    catalogue's states keep); Vibe reads nothing, so it has none. The agents `unrestricted` are those in the mode `account`."""
+    kinds: dict[str, dict[str, list[str]]] = {"failed": {}, "undeclared": {}, "undefined": {}}
+    said: dict[str, str] = {}  # what `init` said of a server, `needs-auth` first: it is the one that asks the Director for a login
+    for u in found.rows:
+        if u.state in kinds:
+            kinds[u.state].setdefault(u.server, []).append(u.agent)
+            if u.status and said.get(u.server) != "needs-auth":
+                said[u.server] = u.status
+    out = {k: [Trouble(s, said.get(s, k) if k == "failed" else k, tuple(a)) for s, a in sorted(v.items())] for k, v in kinds.items()}
     return Troubles(
         out["failed"],
         out["undeclared"],
         out["undefined"],
-        [id for id in sorted(states) if states[id].declared is None and not states[id].unread],
-        unreadable if out["undefined"] else "",
+        [id for id in sorted(found.modes) if found.modes[id] == "account"],
+        found.unreadable if out["undefined"] else "",
     )
+
+
+def variables(env: Sequence[str], present: set[str]) -> list[Variable]:
+    """The variables a server's definition names (`env`), each with whether `.env.local` gives it a value. Names only, never a value."""
+    return [Variable(n, n in present) for n in env]
+
+
+def needs_fix(state: str, absent: Sequence[str]) -> bool:
+    """Whether a server is to fix: failed, undefined, or with a variable absent from `.env.local`."""
+    return state in ("failed", "undefined") or bool(absent)
+
+
+def to_fix(entries: Sequence[Entry], absent: Mapping[str, Sequence[str]]) -> int:
+    """The servers of the instance to fix, each counted once (`needs_fix`; `absent`: the variables absent, by server)."""
+    return sum(needs_fix(e.state, absent.get(e.server, ())) for e in entries)
+
+
+def tally(entries: Sequence[Entry]) -> tuple[tuple[str, int], ...]:
+    """How many servers are in each state, in the order the states are told (`WORST_FIRST`), the empty ones left out."""
+    return tuple((s, n) for s in WORST_FIRST if (n := sum(e.state == s for e in entries)))
+
+
+def agents_using(entries: Sequence[Entry]) -> int:
+    """How many distinct agents use a server of the catalogue."""
+    return len({u.agent for e in entries for u in e.uses})
 
 
 UNCOMMITTED_BEFORE = "Ce fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit."  # the line the core adds when the file was not clean before the Director wrote

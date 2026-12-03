@@ -29,7 +29,7 @@ from debussy.session.views import (
     TraceStep,
 )
 
-MCP_TOOL = re.compile(r"mcp__(.*?)__")  # a tool of an MCP server, as the runtime names it: `mcp__<server>__<tool>`
+MCP_TOOL = re.compile(r"mcp__(.*?)__(.*)")  # a tool of an MCP server, as the runtime names it: `mcp__<server>__<tool>`
 NOT_A_KEY = re.compile(r"[^A-Za-z0-9_-]")  # what Claude Code replaces by `_` in a server's name when it names its tools (M4)
 STATUSES = ("connected", "failed", "needs-auth", "pending")  # what an `init` says of a server (M6); any other word reads as `pending`
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
@@ -78,6 +78,7 @@ class SeenServer:
     ok: int
     ko: int
     given: bool | None
+    tools: tuple[tuple[str, int, int], ...] = ()  # (tool, ok, ko): the server's tools this run called, by their name without the prefix
 
 
 @dataclass(frozen=True)
@@ -132,11 +133,21 @@ def seen_servers(t: RunTrace, given: Sequence[str] | None) -> list[SeenServer]:
     status = {server_key(n): s if s in STATUSES else "pending" for n, s in t.init.servers}
     ok: Counter[str] = Counter()
     ko: Counter[str] = Counter()
+    per: dict[tuple[str, str], list[int]] = {}
     for c in t.calls:
         if m := MCP_TOOL.match(c.name):
             (ok if c.ok else ko)[m[1]] += 1
+            per.setdefault((m[1], m[2]), [0, 0])[0 if c.ok else 1] += 1
     return [
-        SeenServer(k, status.get(k, ""), ok[k], ko[k], None if given is None else k in given) for k in dict.fromkeys([*status, *ok, *ko])
+        SeenServer(
+            k,
+            status.get(k, ""),
+            ok[k],
+            ko[k],
+            None if given is None else k in given,
+            tuple((tool, n[0], n[1]) for (sv, tool), n in per.items() if sv == k),
+        )
+        for k in dict.fromkeys([*status, *ok, *ko])
     ]
 
 
@@ -192,9 +203,7 @@ def _steps(t: RunTrace) -> list[TraceStep]:
 def _tool(c: Call) -> ToolView:
     """A call as the view shows it: the one place that reads a tool's name for its MCP server (`MCP_TOOL`)."""
     m = MCP_TOOL.match(c.name)
-    return ToolView(
-        name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=c.name[m.end() :] if m else ""
-    )
+    return ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=m[2] if m else "")
 
 
 def _cut(lines: list[str]) -> list[str]:

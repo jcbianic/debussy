@@ -8,8 +8,22 @@ from debussy.session import ServerSeen
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes.")
 
 
-def seen(server, *, given=True, verdict="", status="", ok=0, ko=0, at="2026-11-08T10:00:00Z", latest=False, session="s1", n=1):
-    return ServerSeen(server=server, given=given, ok=ok, ko=ko, session=session, n=n, at=at, verdict=verdict, status=status, latest=latest)
+def seen(
+    server, *, given=True, verdict="", status="", ok=0, ko=0, at="2026-11-08T10:00:00Z", latest=False, session="s1", n=1, last_given=True
+):
+    return ServerSeen(
+        server=server,
+        given=given,
+        ok=ok,
+        ko=ko,
+        session=session,
+        n=n,
+        at=at,
+        verdict=verdict,
+        status=status,
+        latest=latest,
+        last_given=last_given,
+    )
 
 
 def lines(c):
@@ -97,6 +111,21 @@ def test_the_worst_comes_first():
         ("c-ok", "connected"),
     ]
     assert c.problems == 2
+
+
+def test_a_server_the_last_run_was_not_given_is_for_the_next_mission():
+    c = strict(["github", "linear"], seen("github", verdict="connected"), seen("linear", verdict="connected", last_given=False))
+    assert [(x.server, x.pending) for x in c.lines] == [("github", ""), ("linear", "next")]
+    new = strict(["github"])  # never run: the next mission is its first
+    assert [x.pending for x in new.lines] == ["next"] and new.detached == []
+
+
+def test_a_server_the_last_run_was_given_and_the_key_dropped_stays_for_one_run():
+    c = strict(["github"], seen("github", verdict="connected"), seen("linear", ok=2, verdict="connected"))
+    assert [(x.server, x.pending) for x in c.detached] == [("linear", "gone")]
+    clean = strict(["github"], seen("github"), seen("linear", last_given=False))
+    assert clean.detached == []
+    assert d.connectors(None, set(), "", "claude", [seen("linear")]).detached == []  # no key: nothing to detach
 
 
 def test_an_empty_key_is_strict_with_no_server():
@@ -196,3 +225,117 @@ def test_vibe_has_no_trouble(world):
     _, a = team(world, {"poet": 'harness = "vibe"\nmcp = ["ghost"]\n'}, "")
     t = a.connector_troubles()
     assert (t.failed, t.undeclared, t.undefined, t.unrestricted) == ([], [], [], [])
+
+
+def test_a_mixed_instance_is_told_whole(world):
+    """Characterisation: the whole `connector_troubles()` of a ledger that mixes every kind, frozen before the attention became a
+    projection of the catalogue."""
+    _, a = team(
+        world,
+        {
+            "lead": 'mcp = ["github", "ghost"]\n',
+            "scout": 'mcp = ["github", "linear"]\n',
+            "open": "",
+            "poet": 'harness = "vibe"\nmcp = ["ghost"]\n',
+            "tight": "mcp = []\n",
+        },
+        '[github]\ncommand = "npx"\n[linear]\ncommand = "uvx"\n',
+    )
+    run_of(world, a, "lead", (("github", "needs-auth"), ("claude.ai Gmail", "connected")))
+    run_of(world, a, "scout", (("github", "failed"), ("linear", "failed")))
+    run_of(world, a, "open", (("github", "failed"),))
+    assert a.connector_troubles().model_dump() == {
+        "failed": [
+            {
+                "server": "github",
+                "status": "needs-auth",
+                "remote": False,
+                "agents": [{"id": "lead", "name": "lead"}, {"id": "open", "name": "open"}, {"id": "scout", "name": "scout"}],
+            },
+            {"server": "linear", "status": "failed", "remote": False, "agents": [{"id": "scout", "name": "scout"}]},
+        ],
+        "undeclared": [{"server": "claude_ai_Gmail", "status": "undeclared", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "undefined": [{"server": "ghost", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "unrestricted": [{"id": "open", "name": "open"}],
+        "unreadable": "",
+    }
+
+
+def test_an_unreadable_file_is_told_whole(world):
+    """Characterisation: the same, with `mcp.toml` unreadable."""
+    _, a = team(world, {"lead": 'mcp = ["github"]\n', "open": "", "poet": 'harness = "vibe"\n'}, "[github\n")
+    assert a.connector_troubles().model_dump() == {
+        "failed": [],
+        "undeclared": [],
+        "undefined": [{"server": "github", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "unrestricted": [{"id": "open", "name": "open"}],
+        "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
+    }
+
+
+def test_an_absent_variable_is_no_trouble_of_the_attention(world):
+    root, a = team(world, {"lead": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN"]\n')
+    before = a.connector_troubles().model_dump()
+    assert not (root / ".env.local").exists()
+    assert (before["failed"], before["undefined"]) == ([], [])
+    (root / ".env.local").write_text("GITHUB_TOKEN=x\n")
+    assert a.connector_troubles().model_dump() == before
+
+
+# what an agent without a key loses when a key is written: the plan of the passage to strict
+
+
+def test_the_strict_plan_keeps_the_servers_defined_and_loses_the_account_s_that_were_called():
+    rows = [
+        seen("github", given=None, verdict="connected", ok=4, ko=1),
+        seen("claude_ai_Gmail", given=None, verdict="connected", ok=5),
+        seen("claude_ai_Stripe", given=None, verdict="failed", status="failed", ko=2),
+        seen("claude_ai_Docs", given=None, verdict="connected", status="connected"),  # never called
+    ]
+    c = d.connectors(None, {"github", "linear"}, "", "claude", rows)
+    plan = d.strict_plan(c, {"github": ("GITHUB_TOKEN",), "linear": ()}, {"LINEAR_KEY"})
+    assert plan is not None
+    assert plan.account == 4 and plan.never_called == 1
+    assert [(k.server, k.ok, k.ko, k.called, k.absent) for k in plan.keeps] == [
+        ("github", 4, 1, True, ("GITHUB_TOKEN",)),
+        ("linear", 0, 0, False, ()),
+    ]
+    assert [(x.server, x.ok, x.ko, x.to_define) for x in plan.loses] == [
+        ("claude_ai_Stripe", 0, 2, True),
+        ("claude_ai_Gmail", 5, 0, True),
+        ("github", 4, 1, False),
+    ]
+
+
+def test_the_strict_plan_loses_only_what_the_key_does_not_name():
+    rows = [seen("github", given=None, verdict="connected", ok=4), seen("claude_ai_Gmail", given=None, verdict="connected", ok=5)]
+    c = d.connectors(None, {"github", "linear"}, "", "claude", rows)
+    plan = d.strict_plan(c, {"github": (), "linear": ()}, set(), ["github"])
+    assert plan is not None
+    assert [(k.server, k.kept) for k in plan.keeps] == [("github", True), ("linear", False)]
+    assert [x.server for x in plan.loses] == ["claude_ai_Gmail"]  # what is attached is not lost
+    assert (plan.lost, plan.used) == (1, 1)
+    none = d.strict_plan(c, {"github": ()}, set())
+    assert none is not None and [x.server for x in none.loses] == ["claude_ai_Gmail", "github"]
+
+
+def test_a_strict_agent_or_one_that_reads_nothing_has_no_plan():
+    assert d.strict_plan(strict(["github"]), {"github": ()}, set()) is None
+    assert d.strict_plan(d.connectors(None, set(), "", "vibe", [], True), {}, set()) is None
+
+
+def test_the_mode_of_a_key_is_the_brick_s_word_in_every_view(world):
+    _, a = team(
+        world,
+        {"free": "", "locked": "mcp = []\n", "named": 'mcp = ["github"]\n', "vibe": 'harness = "vibe"\n'},
+        '[github]\ncommand = "npx"\n',
+    )
+    assert [(x.id, x.mcp_mode) for x in a.agents().agents] == [
+        ("free", "account"),
+        ("locked", "none"),
+        ("named", "strict"),
+        ("vibe", "unread"),
+    ]
+    assert a.agent("locked").connectors.mode == "none" and a.agent("free").connectors.mode == "account"
+    assert a.agent("named").connectors.attachable == [] and a.agent("free").connectors.attachable == ["github"]
+    assert d.mode(None, False) == "account" and d.mode([], False) == "none" and d.mode(["a"], True) == "unread"

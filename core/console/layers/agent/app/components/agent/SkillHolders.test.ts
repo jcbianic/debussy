@@ -41,3 +41,11 @@ test("no agent says so, quietly, with no trigger", async () => {
   assert.match(find("[data-test=holders-none]")!.textContent!, /aucun agent/);
   assert.equal(find("[data-test=holders-trigger]"), null);
 });
+
+test("for a connector (tab connectors) the links lead to the Connectors tab, the words are the connector's, and there is no Gérer", async () => {
+  const { find, findAll } = await mount(SkillHolders, { ids: ["b", "a"], listing, tab: "connectors" });
+  assert.deepEqual(findAll("[data-test=holders-agent]").map((l) => l.getAttribute("href")), ["/agents/a?view=connectors", "/agents/b?view=connectors"]);
+  assert.match(find("[data-test=holders-trigger]")!.getAttribute("aria-label")!, /2 agents/);
+  assert.equal(find("[data-test=holders-manage]"), null);
+  assert.match((await mount(SkillHolders, { ids: [], listing, tab: "connectors" })).find("[data-test=holders-none]")!.textContent!, /^\s*aucun\s*$/);
+});

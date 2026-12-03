@@ -348,6 +348,7 @@ class AgentView(View):
     ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
     mcp: list[str] | None = None  # its MCP servers by name; None: it names none, its sessions get the account's connectors (ADR 0097)
     mcp_problem: str = ""  # why `mcp.toml` defines nothing, when the agent names servers and the file is unreadable
+    mcp_mode: str = "account"  # what its key makes of its connectors (`model.mode`)
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -370,6 +371,7 @@ class AgentView(View):
         persona: Persona | None = None,
         cast: str = "",
         harness: str = "",
+        unread: bool = False,
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word);
         `harness`: the one of an agent whose file names none."""
@@ -394,6 +396,7 @@ class AgentView(View):
             skills_missing=list(skills_missing),
             mcp=None if r.mcp is None else list(r.mcp),
             mcp_problem=mcp_problem if r.mcp is not None else "",
+            mcp_mode=d.mode(r.mcp, unread),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
@@ -707,13 +710,47 @@ class ConnectorLine(View):
     session_name: str = ""
     n: int = 0
     at: str = ""
+    pending: str = ""  # `next` (named, not yet given to a run) or `gone` (dropped, its last run was given it)
+
+
+class StrictKeep(View):
+    """A server `mcp.toml` defines that a key would let the agent keep (`model.Keep`): its calls, whether it `called` it, its `absent` variables."""
+
+    server: str
+    ok: int = 0
+    ko: int = 0
+    called: bool = False
+    absent: list[str] = []
+    kept: bool = False  # named by the key the plan was drawn for
+
+
+class StrictLoss(View):
+    """A connector of the account that a key would take away (`model.Loss`): its calls, and whether it `to_define` in `mcp.toml`."""
+
+    server: str
+    ok: int = 0
+    ko: int = 0
+    to_define: bool = False
+
+
+class StrictPlan(View):
+    """What the passage to strict does to an agent without a key (`model.StrictPlan`): the `account`'s connectors its runs saw, what it
+    `keeps`, what it `loses`, and how many of the account's it `never_called`."""
+
+    account: int = 0
+    keeps: list[StrictKeep] = []
+    loses: list[StrictLoss] = []
+    never_called: int = 0
+    lost: int = 0  # of the account's, those the key takes away (`model.StrictPlan.lost`)
+    used: int = 0  # of those lost, how many served in the window
 
 
 class AgentConnectors(View):
     """The state of an agent's connectors: the servers it names (`declared`, None for none: its sessions get the account's) and its
     `harness`, which may read nothing of them (`unread`); `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and how many were
     `idle` (no key); `suggested`, the servers called, which a key `mcp` could name, and those of them that `to_define` in `mcp.toml`;
-    `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing."""
+    `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing; `strict`, what a key would keep and lose
+    (None for an agent that has one, or whose harness reads nothing of them)."""
 
     declared: list[str] | None = None
     harness: str = ""
@@ -726,15 +763,141 @@ class AgentConnectors(View):
     to_define: list[str] = []
     problems: int = 0
     unreadable: str = ""
+    strict: StrictPlan | None = None
+    detached: list[ConnectorLine] = []  # dropped from the key, still given to the last run
+    attachable: list[str] = []  # the servers `mcp.toml` defines that the key does not name (`model.attachable`)
+    mode: str = "account"  # what the key makes of them: `strict`, `none` (`mcp = []`), `account` or `unread` (`model.mode`)
 
     @classmethod
-    def of(cls, c: d.Connectors, names: Mapping[str, str]) -> AgentConnectors:
-        """`c` shown, each line's session read by what a person reads of it (`names`, by session id; the id itself when unknown)."""
+    def of(cls, c: d.Connectors, names: Mapping[str, str], plan: d.StrictPlan | None = None) -> AgentConnectors:
+        """`c` shown, each line's session read by what a person reads of it (`names`, by session id; the id itself when unknown), with the
+        `plan` of its passage to strict."""
 
         def line(x: d.Connector) -> ConnectorLine:
             return ConnectorLine.model_validate(x).model_copy(update={"session_name": names.get(x.session, x.session)})
 
-        return cls.model_validate(c).model_copy(update={"lines": [line(x) for x in c.lines], "leaks": [line(x) for x in c.leaks]})
+        return cls.model_validate(c).model_copy(
+            update={
+                "lines": [line(x) for x in c.lines],
+                "leaks": [line(x) for x in c.leaks],
+                "detached": [line(x) for x in c.detached],
+                "strict": None if plan is None else StrictPlan.model_validate(plan),
+            }
+        )
+
+
+class ConnectorVariable(View):
+    """A variable a server's definition names, and whether `.env.local` gives it a value. Its name only: the value never reaches a view."""
+
+    name: str
+    present: bool
+
+
+class ConnectorUse(View):
+    """One agent's use of a server (`model.Use`): its `agent` (the key) and `agent_name`, its `mode` (`strict`, `account`, `unread`), the
+    `state` and `status` the rule judged, its calls and the last run that said anything (`session`, `session_name`, `n`, `at`)."""
+
+    agent: str
+    agent_name: str = ""
+    mode: str
+    state: str
+    status: str = ""
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    session_name: str = ""
+    n: int = 0
+    at: str = ""
+
+
+class ConnectorEntry(View):
+    """A server of the instance (`model.Entry`): its worst `state`, whether `mcp.toml` `defined` it, its `uses` by agent, its `variables`
+    (by name), its calls and its last run."""
+
+    server: str
+    state: str
+    defined: bool
+    uses: list[ConnectorUse] = []
+    variables: list[ConnectorVariable] = []
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    session_name: str = ""
+    n: int = 0
+    at: str = ""
+    fix: bool = False  # failed, undefined or lacking a variable (`model.needs_fix`)
+
+
+class ConnectorSeen(View):
+    """A connector the runs saw that the instance neither defines nor names (`model.Seen`): its `source` (`claude.ai` or `account`), its
+    calls and the `agents` whose runs saw it."""
+
+    server: str
+    source: str
+    ok: int = 0
+    ko: int = 0
+    agents: list[AgentLink] = []
+    at: str = ""
+
+
+class ConnectorTally(View):
+    """How many servers are in a `state`."""
+
+    state: str
+    n: int
+
+
+class ConnectorCatalogue(View):
+    """The instance's connectors (`model.Catalogue`): `entries`, worst first; `seen`, those the runs saw and the instance does not hold;
+    `to_fix`, the servers failed, undefined or lacking a variable, each counted once; `unreadable`, why `mcp.toml` defines nothing."""
+
+    entries: list[ConnectorEntry] = []
+    seen: list[ConnectorSeen] = []
+    to_fix: int = 0
+    unreadable: str = ""
+    tally: list[ConnectorTally] = []  # the servers per state, worst first
+    using: int = 0  # the distinct agents that use one
+    absent: int = 0  # the variables `.env.local` does not give, over all the servers
+
+
+class ConnectorDay(View):
+    """The calls of a server on one day (`YYYY-MM-DD`), `ok` that worked and `ko` that failed."""
+
+    day: str
+    ok: int
+    ko: int
+
+
+class ConnectorTool(View):
+    """A tool of a server, by its name without the prefix: its calls over the window, the agents that called it, and the start of the run of
+    the last call."""
+
+    tool: str
+    ok: int
+    ko: int
+    agents: list[AgentLink] = []
+    last: str = ""
+
+
+class ConnectorUsage(View):
+    """What the runs of the last 30 days called of a server: `days` (a day each, zeros too), `tools`, from the runs that kept the detail,
+    `since`, the end of the first run that did (empty: none yet) and `before`, the calls `ok`/`ko` of the runs that kept none."""
+
+    days: list[ConnectorDay] = []
+    tools: list[ConnectorTool] = []
+    since: str = ""
+    before_ok: int = 0
+    before_ko: int = 0
+
+
+class ConnectorPage(View):
+    """One server: its `entry` and its definition in `mcp.toml` (`command` and `args`, empty when it is not defined), `unreadable`, why the file defines nothing."""
+
+    entry: ConnectorEntry
+    command: str = ""
+    args: list[str] = []
+    unreadable: str = ""
+    usage: ConnectorUsage = ConnectorUsage()
 
 
 class ConnectorTrouble(View):
@@ -776,6 +939,10 @@ class AgentEdit(BaseModel):
     message: str = ""  # the commit's message of the instructions; empty: `agent(<id>) : instructions`
     install: list[str] = []  # skills installed on it; one a library offers is pulled first
     uninstall: list[str] = []  # skills uninstalled from it
+    connect: list[str] = []  # MCP servers attached to it (`mcp.toml` defines them); on an agent with no key, only with `strict`
+    disconnect: list[str] = []  # MCP servers detached from it (they are in its key)
+    strict: bool = False  # confirms the passage of an agent with no key to strict: its sessions no longer get the account's connectors
+    account: bool = False  # removes its key `mcp`: its sessions get the account's connectors again (alone: no connect, no disconnect)
 
 
 class AgentKey(View):

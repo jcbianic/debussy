@@ -8,16 +8,20 @@ instance's `.env.local`). It is read again only when its `stat` moves, so a serv
     env = ["GITHUB_TOKEN"]
 
     Connectors(root).read()   (the servers by name, why the file is unreadable): a file that is unreadable defines nothing, as a whole,
-                              and says why; no file defines nothing and says nothing"""
+                              and says why; no file defines nothing and says nothing
+    Connectors(root).present(names)   among `names`, those `.env.local` gives a value: names only, no value leaves this file"""
 
 from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 from debussy.agent.identity import SERVER
+from debussy.kernel import dotenv
+from debussy.kernel.instance import LOCAL
 from debussy.kernel.work import CONTEXT
 from debussy.session import McpServer
 
@@ -31,6 +35,8 @@ class Connectors:
 
     def __init__(self, root: Path | None):
         self._path = root / FILE if root is not None else None
+        self._local = root / LOCAL if root is not None else None
+        self._present: tuple[tuple[int, int] | None, tuple[str, ...], set[str]] = (None, (), set())
         self._read: tuple[tuple[int, int] | None, tuple[dict[str, McpServer], str]] = (None, ({}, ""))
 
     def read(self) -> tuple[dict[str, McpServer], str]:
@@ -45,6 +51,21 @@ class Connectors:
         if self._read[0] != seen:
             self._read = (seen, _parse(self._path))
         return self._read[1]
+
+    def present(self, names: Iterable[str]) -> set[str]:
+        """The names among `names` that `.env.local` gives a value, read again only when its `stat` or `names` move. Never a value."""
+        asked = tuple(sorted(set(names)))
+        if self._local is None or not asked:
+            return set()
+        try:
+            st = self._local.stat()
+        except OSError:
+            self._present = (None, (), set())
+            return set()
+        seen = (st.st_mtime_ns, st.st_size)
+        if self._present[:2] != (seen, asked):
+            self._present = (seen, asked, dotenv.present(self._local, asked))
+        return set(self._present[2])
 
 
 def _parse(path: Path) -> tuple[dict[str, McpServer], str]:
