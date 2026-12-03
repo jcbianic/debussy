@@ -5,12 +5,13 @@ artifact: the board declares which one carries the contract, and which the plan.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from debussy.artifact import Artifact
 from debussy.card import measure as ms
-from debussy.card.views import ContractCell, ContractOutside, ContractPromise, ContractRow, ContractView
+from debussy.card.views import ArtifactGroup, ContractCell, ContractShot, ContractOutside, ContractPromise, ContractRow, ContractView
 from debussy.cycle import ArtifactTypeView
 from debussy.kernel.errors import invalid
 
@@ -118,6 +119,28 @@ def _test_cell(card: int, criterion: str, measure: ms.Measure | None, promised: 
     return ContractCell(proof="test") if promised else None
 
 
+def _cites(expect: str, card: int, criterion: str) -> bool:
+    """Whether a capture's `expect` names `criterion` of this card: `Cn` as a whole word, or `<card>:Cn`; `<other card>:Cn` never."""
+    return any(c == criterion and n in ("", str(card)) for n, c in re.findall(r"\b(?:(\d+):)?(C\d+)\b", expect))
+
+
+def _capture_cell(card: int, criterion: str, groups: Sequence[ArtifactGroup], promised: bool) -> ContractCell | None:
+    """The Capture cell of `criterion`: `to_see` with the proofs of the last version of each captures type whose `after` capture exists
+    and whose `expect` cites it (the rule of the Captures tab, `artifact.proofs`), else `promised` (None when nothing was promised and
+    none cites it). Never `verified`: only the Director's eye proves a capture."""
+    shots = [
+        ContractShot(type=t.type, version=t.versions[-1].n, key=p.key, config=p.config, label=p.label)
+        for g in groups
+        for t in g.types
+        if t.form == "captures" and t.versions
+        for p in t.versions[-1].proofs
+        if p.after and _cites(p.expect or p.after.expect, card, criterion)
+    ]
+    if shots:
+        return ContractCell(proof="capture", state="to_see", shots=shots)
+    return ContractCell(proof="capture") if promised else None
+
+
 def _outside(tickets: Sequence[Any], s: ms.Structure) -> list[ContractOutside]:
     """The structure `s` moved that no ticket promises, by brick (its files counted, never named; the interface names moved under it) and
     by edge. A family the measure did not give adds nothing. A brick counts as promised when any ticket names it, in `bricks`, an edge or an interface."""
@@ -147,12 +170,13 @@ def grid(
     card: int,
     held: Mapping[int, Artifact],
     types: Sequence[ArtifactTypeView],
+    groups: Sequence[ArtifactGroup] = (),
     measure: ms.Measure | None = None,
     validating: bool = False,
 ) -> ContractView | None:
     """The grid of a card's contract: from the last deposit of the type that declares one among `types`, a row per criterion, its promised
-    cells only, and the tickets of the plan that carry it. The Structure cell is judged against the card's last `measure` (None: none
-    taken yet), `validating` saying the card is at its validation (where a promise not found is `unproven`). None when `promised` finds none."""
+    cells only, and the tickets of the plan that carry it. The Test and Structure cells are judged against the card's last `measure` (None: none
+    taken yet), the Capture cell against the captures of `groups` (the card's artifacts by type), `validating` saying the card is at its validation (where a promise not found is `unproven`). None when `promised` finds none."""
     if (found := promised(held, types)) is None:
         return None
     carrier, criteria = found
@@ -163,20 +187,15 @@ def grid(
         elements = _promised_elements(carrying)
         proofs = [*c.proofs, "structure"] if elements and "structure" not in c.proofs else c.proofs  # the plan may add a proof
         test = _test_cell(card, c.id, measure, "test" in proofs)  # a test may prove what only a capture was promised
+        shot = _capture_cell(card, c.id, groups, "capture" in proofs)  # and a capture what only a test was
         rows.append(
             ContractRow(
                 id=c.id,
                 text=c.text,
                 cells=[
                     x
-                    for p in (p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test))
-                    if (
-                        x := test
-                        if p == "test"
-                        else _structure_cell(elements, measure, validating)
-                        if p == "structure"
-                        else ContractCell.model_validate({"proof": p})
-                    )
+                    for p in (p for p in ("test", "capture", "structure") if p in proofs or (p == "test" and test) or (p == "capture" and shot))
+                    if (x := test if p == "test" else shot if p == "capture" else _structure_cell(elements, measure, validating))
                 ],
                 tickets=[t.id for t in carrying],
             )

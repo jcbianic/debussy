@@ -6,5 +6,5 @@ const { contract } = useCardContract(toRef(props, "card"));
 </script>
 
 <template>
-  <CardContract v-if="contract" :contract="contract" />
+  <CardContract v-if="contract" :contract="contract" :card="card" />
 </template>

@@ -851,19 +851,30 @@ class MeasureRow(View):
     state: Literal["in", "out", "short", "absent", "plain"] = "plain"
 
 
+class ContractShot(View):
+    """Where a capture that cites a criterion stands: its type, the version of that type and the key and config the captures tab opens on."""
+
+    type: str
+    version: int
+    key: str
+    config: str = ""
+    label: str = ""
+
+
 class ContractCell(View):
     """One proof a criterion promises; `state` is what it stands at: `promised` (nothing said yet, or the plan's promise not yet judged),
-    `verified`, `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
+    `verified`, `to_see` (a capture cites the criterion: a capture is never verified), `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
     promised that the measure found (`found`) and did not (`missing`), each as the plan writes it (`card`, `+a→b`, `+brick:Name`), and
     `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all). The `test` cell is `verified`
     with the `tests` that ran, or `unmeasured` (`why` `fast`: the fast track does not run the suite that holds it) when they only exist
     in the sources."""
 
     proof: Literal["test", "capture", "structure"]
-    state: Literal["promised", "verified", "unproven", "unmeasured"] = "promised"
+    state: Literal["promised", "verified", "to_see", "unproven", "unmeasured"] = "promised"
     found: list[str] = []
     missing: list[str] = []
     why: Literal["", "console", "tool", "fast"] = ""
+    shots: list[ContractShot] = []  # the `capture` cell, `to_see`: the proofs of the last version whose `expect` cites the criterion (card 309)
     tests: list[str] = []  # the `test` cell: the tests that declared the criterion and ran, each `suite:name` (card 309)
 
 

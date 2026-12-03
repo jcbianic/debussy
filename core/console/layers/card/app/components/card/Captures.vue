@@ -87,6 +87,14 @@ function go(at: number) {
   if (next) { key.value = next.key.key; config.value = next.proof.config; }
 }
 const step = (by: 1 | -1) => go(pos.value + by);
+/** The address names a step (`#shot=…`, from the contract's grid): the version, key and config it says are opened, when they exist. */
+onMounted(() => {
+  const at = cardShotAt(globalThis.location?.hash ?? "");
+  if (!at || !versions.value.some((v) => v.n === at.version)) return;
+  version.value = at.version;
+  key.value = at.key;
+  config.value = at.config;
+});
 const draftId = (p: CardProof) => `${p.key}|${p.config}`;
 const target = (p?: CardProof) => (p?.after ?? p?.before)?.id;
 const draft = computed(() => (proof.value && queue.value[draftId(proof.value)]) || { artifact: 0, text: "" });
