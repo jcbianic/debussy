@@ -359,6 +359,17 @@ test("a file read on a pull request the Director chose has its margin: the comme
   unmount();
 });
 
+test("a field left open on a file is closed when the same file is read on another pull request: a comment never leaves for a pull it was not written on (card 319)", async () => {
+  const { find, findAll, emitted, set, unmount } = await mount(ChangeDiff, { file: { ...FILE, pull: 7 } });
+  await click(plus(findAll, 3));
+  assert.ok(find("[data-test=card-composer]"), "the field is open on the pull 7");
+  await set({ file: { ...FILE, pull: 8 } });
+  assert.equal(find("[data-test=card-composer]"), null, "the field is closed on the pull 8");
+  assert.deepEqual(marked(findAll), []);
+  assert.equal(emitted.comment, undefined);
+  unmount();
+});
+
 test("the queued comments drawn under a file are those of its pull: a comment of the pull 7 is not drawn on the default read", async () => {
   const queued = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "sept", pull: 7 }, { path: "core/tri.py", line: 5, side: "new" as const, text: "défaut", pull: 0 }];
   const a = await mount(ChangeDiff, { file: FILE, queued });

@@ -51,8 +51,17 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
   /** The pull request chosen, in the address (`?pull=<artifact>`): an integer above 0, else 0, the default read. */
   const pull = () => { const n = Number(route.query.pull); return Number.isInteger(n) && n > 0 ? n : 0; };
   let reads = 0;   // a read that comes back after a later one was asked is dropped
+  /** The tab's mark when the page opened on a chosen pull request: the default read, asked for the mark alone. */
+  async function markDefault() {
+    const id = card();
+    try {
+      const d = await api.diff(id, 0);
+      if (id === card() && !mark.value) mark.value = { count: d.files.length, warn: cardDiffWarned(d.sources) };
+    } catch { /* the mark stays as it was: the chosen read tells its own failure */ }
+  }
   async function read() {
     const mine = ++reads;
+    if (pull() && !mark.value) void markDefault();
     busy.value = true;
     try {
       const d = await api.diff(card(), pull());
@@ -68,7 +77,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       if (mine === reads) busy.value = false;
     }
   }
-  watch(card, () => { files.value = null; branch.value = null; sources.value = []; load(); void read(); });
+  watch(card, () => { mark.value = null; files.value = null; branch.value = null; sources.value = []; load(); void read(); });
   watch(() => route.query.pull, () => { void read(); });
   watch(queue, keep, { deep: true });
   onMounted(load);

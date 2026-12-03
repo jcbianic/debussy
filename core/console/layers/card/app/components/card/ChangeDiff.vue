@@ -126,7 +126,7 @@ function add() {
   emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(props.file.pull ? { pull: props.file.pull } : {}), ...(attached.value.length ? { files: attached.value } : {}) });
   close();
 }
-watch(() => props.file.path, () => { close(); dragging.value = false; before = null; });
+watch(() => [props.file.path, props.file.pull], () => { close(); dragging.value = false; before = null; });
 </script>
 
 <template>
