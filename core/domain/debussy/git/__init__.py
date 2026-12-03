@@ -53,7 +53,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
     read a repository, GitHub and Debussy, and none that writes.
 """
 
-from debussy.git.align import Forwarded, Standing, forward, standing
+from debussy.git.align import Standing, forward, standing
 from debussy.git.branch import BranchChanges, Ref, branch_changes
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
@@ -71,7 +71,6 @@ __all__ = [
     "Branched",
     "Drift",
     "FilePatch",
-    "Forwarded",
     "Gh",
     "Issue",
     "IssueProject",
@@ -89,8 +88,8 @@ __all__ = [
     "committed",
     "drift",
     "export",
-    "forward",
     "fetch",
+    "forward",
     "head",
     "is_pull",
     "is_repository",
@@ -99,8 +98,8 @@ __all__ = [
     "pulled",
     "refresh",
     "revision",
-    "standing",
     "root",
+    "standing",
     "tagged",
     "tags",
     "tree",

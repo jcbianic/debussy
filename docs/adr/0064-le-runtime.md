@@ -37,6 +37,13 @@ consulte les tags de Debussy ; quand le distant a avancé (une épingle poussée
 ne fusionne jamais : un arbre modifié ou des commits divergents arrêtent l'alignement, que l'attention signale. Un host B qui tire une
 épingle à 0.4.0 en tournant en 0.3.0 se met à jour sans recommiter.
 
+> *Amendement du 2026-12 (carte 331) : D5 est réalisé par `debussy instance align`, un verbe du module de l'instance, qui recharge
+> boards et agents ; le runtime n'y fait que la bascule. Ce verbe est appelé par le Directeur ou par une session (le lander), pas
+> encore périodiquement. Il refuse une racine qui n'est pas sur la branche par défaut, qui a des commits absents du distant, un fichier
+> suivi modifié, ou un fichier non suivi dans la définition ; puis il fetche, avance en avance rapide seulement, et si l'épingle ou le
+> verrou ont bougé, prend le chemin de la mise à jour vers la version épinglée, sans ré-épingler ni commiter. Une fusion vaut accord
+> de mise à jour, redémarrage compris (décision 3 de la carte). L'attention qui signalerait un alignement arrêté n'est pas construite.*
+
 **D6. Revenir en arrière est une mise à jour vers un tag plus ancien du canal, et le registre revient avec.** Avant chaque mise à jour,
 le runtime copie le registre ; revenir le restaure. Ce qui s'est passé sur la version quittée est perdu : une perte bornée au temps
 passé sur le nightly cassé, et la seule façon de revenir sur un code plus ancien que les migrations du registre.

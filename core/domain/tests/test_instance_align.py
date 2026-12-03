@@ -97,7 +97,12 @@ def test_the_pin_the_remote_moved_is_followed_by_the_caller_and_the_root_is_not_
     r = instance_repo
     r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "pin")
     asked = []
-    done = align(r, lambda version: asked.append(version) or "asked")
+
+    def follow(version):
+        asked.append(version)
+        return "asked"
+
+    done = align(r, follow)
     assert asked == ["0.0.2"] and (done.pin_before, done.pin_after, done.following) == ("0.0.1", "0.0.2", "asked")
     assert done.reloaded is None and r.head() == r.origin()
 

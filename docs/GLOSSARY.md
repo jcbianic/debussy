@@ -18,6 +18,13 @@ A secret kept in the instance's runtime, one per hub, which signs the **badges**
 console's door too, by the link `debussy start` prints; it never opens it when the hub is exposed. French: *clé du Directeur*.
 _Avoid_: Token, password, authentication (it proves nothing)
 
+**Align** (the instance's root):
+Bring the root of the instance's repository up to its remote and take up what the new definition says: `debussy instance align` checks the
+root (on the default branch, nothing the remote lacks, no tracked file modified, no untracked file in `boards/`, `agents/` or a `*.toml`),
+fetches, fast-forwards and nothing else, then reloads the boards and agents, or, when the pin moved, follows it by an update (ADR 0064, D5).
+It never merges, rebases nor commits. French: *aligner*.
+_Avoid_: Sync (the boards' own pass), pull
+
 **Peer**:
 Another Director of the same instance: peers are equal, and each may take any decision, answer any question and transfer any card.
 French: *pair*.

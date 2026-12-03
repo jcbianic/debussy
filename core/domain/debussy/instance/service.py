@@ -56,10 +56,10 @@ from pydantic import computed_field
 from debussy.agent import AgentPost, Attachment
 from debussy.instance import align as aligning
 from debussy.instance import curtain, palette, rename, style
-from debussy.instance.align import Aligned
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
+from debussy.instance.align import Aligned
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
@@ -328,8 +328,7 @@ class Keeper:
         `ALIGN_FETCH`, `NO_REPOSITORY`. When the pin moved, `follow(version)` is the caller's: it asks the `debussy start` that runs for the update, or
         does it here; nothing is reloaded then, the restart does it."""
         i = self._need()
-        assert caller.kind in ("director", "session")
-        return aligning.align(i.folder, self._folder or i.folder, self._runtime.pin, self._upkeep.reload, follow)
+        return aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

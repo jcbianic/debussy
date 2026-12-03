@@ -33,6 +33,13 @@ debussy instance reload [--json]
     `debussy.toml` applied at once (said, running and defined), and, last, what it says that only `debussy
     instance restart` applies (`id`, `product`, `channel`, `[ports]`, `steward`: the fields, running and defined; the definition
     itself unreadable is said). Breaks nothing, asks nothing of a running Debussy; 0 even when something is invalid, which it reports
+debussy instance align [--json]
+    the instance's root brought up to its remote, then what it says taken up (ADR 0064 D5, card 331): refused (3, `ALIGN_BLOCKED`, each cause
+    named) when the root is not on the default branch, holds a commit the remote lacks, a tracked file modified or an untracked file in
+    `boards/`, `agents/` or a `*.toml` of the root; else fetched and fast-forwarded, never merged. Then what `reload` does and says; the files
+    that do not read are named with why, left as they were (2). When the pin moved: with a `debussy start` that runs, the update is asked of
+    it and followed to `switching` (the switch runs the gateway again, so never beyond), exit 1 if a step fails; with none, the ledger is kept
+    and the packages synced here. Open to the Director and to a session (the lander)
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -217,18 +224,20 @@ def _follow_to_the_switch(d) -> None:  # type: ignore[no-untyped-def]
         if phase.stage == "switching" or phase.state == "done":
             return
         if monotonic() > deadline:
-            typer.echo(f"ALIGN: the update to {phase.target} is still {phase.stage or phase.state} after {WAIT:.0f} s: it goes on, look at `debussy instance show`", err=True)
+            typer.echo(
+                f"ALIGN: the update to {phase.target} is still {phase.stage or phase.state} after {WAIT:.0f} s: it goes on, look at `debussy instance show`",
+                err=True,
+            )
             raise typer.Exit(1)
         sleep(POLL)
 
 
 def aligned(a: Aligned) -> str:
     """What an alignment did, one line each."""
-    short = lambda c: c[:9]  # noqa: E731
     lines = [
-        f"root already on {short(a.end)}, the remote's"
+        f"root already on {a.end[:9]}, the remote's"
         if a.start == a.end
-        else f"root {short(a.start)} -> {short(a.end)}: {len(a.changed)} file(s) changed"
+        else f"root {a.start[:9]} -> {a.end[:9]}: {len(a.changed)} file(s) changed"
     ]
     lines += [f"untracked, not the definition's: {f}" for f in a.left]
     if a.following:

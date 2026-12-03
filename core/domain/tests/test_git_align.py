@@ -11,16 +11,16 @@ from debussy.kernel.errors import DomainError, Kind
 
 @pytest.fixture
 def pair(tmp_path):
-    """A bare remote and a clone of it, the root: `master` with one commit, `boards/x.toml`."""
+    """A bare remote and a clone of it, the root: `main` with one commit, `boards/x.toml`."""
     remote, root = tmp_path / "remote.git", tmp_path / "root"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(remote)], check=True)
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
     seed = tmp_path / "seed"
     subprocess.run(["git", "clone", "-q", str(remote), str(seed)], check=True, capture_output=True)
     (seed / "boards").mkdir()
     (seed / "boards" / "x.toml").write_text("one\n")
     run(seed, "add", "-A")
     run(seed, "commit", "-qm", "one")
-    run(seed, "push", "-q", "origin", "HEAD:master")
+    run(seed, "push", "-q", "origin", "HEAD:main")
     subprocess.run(["git", "clone", "-q", str(remote), str(root)], check=True, capture_output=True)
     return root, seed
 
@@ -28,10 +28,10 @@ def pair(tmp_path):
 def test_a_clean_root_on_the_default_branch_is_standing_even_with_the_remote_ahead(pair):
     root, seed = pair
     s = standing(root)
-    assert (s.branch, s.default, s.ahead, s.behind, s.modified, s.untracked) == ("master", "master", 0, 0, (), ())
+    assert (s.branch, s.default, s.ahead, s.behind, s.modified, s.untracked) == ("main", "main", 0, 0, (), ())
     (seed / "boards" / "x.toml").write_text("two\n")
     run(seed, "commit", "-qam", "two")
-    run(seed, "push", "-q", "origin", "HEAD:master")
+    run(seed, "push", "-q", "origin", "HEAD:main")
     run(root, "fetch", "-q")
     assert (standing(root).ahead, standing(root).behind) == (0, 1)
 
@@ -52,7 +52,7 @@ def test_forward_moves_to_the_remote_and_says_what_changed(pair):
     before = run(root, "rev-parse", "HEAD").strip()
     (seed / "boards" / "x.toml").write_text("two\n")
     run(seed, "commit", "-qam", "two")
-    run(seed, "push", "-q", "origin", "HEAD:master")
+    run(seed, "push", "-q", "origin", "HEAD:main")
     run(root, "fetch", "-q")
     moved = forward(root)
     assert (moved.start, moved.end) == (before, run(root, "rev-parse", "HEAD").strip()) and moved.start != moved.end
@@ -63,7 +63,7 @@ def test_forward_never_merges(pair):
     root, seed = pair
     (seed / "boards" / "x.toml").write_text("two\n")
     run(seed, "commit", "-qam", "two")
-    run(seed, "push", "-q", "origin", "HEAD:master")
+    run(seed, "push", "-q", "origin", "HEAD:main")
     (root / "boards" / "x.toml").write_text("local\n")
     run(root, "commit", "-qam", "local")
     run(root, "fetch", "-q")

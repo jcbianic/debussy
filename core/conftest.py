@@ -993,13 +993,13 @@ PYPROJECT = 'debussy-cli = {{ git = "https://x/d.git", tag = "v{pin}" }}\n'
 
 
 class InstanceRepo:
-    """An instance that is a repository of its own (card 331): `remote` a bare repository with `master`, `root` a clone of it (the instance's
+    """An instance that is a repository of its own (card 331): `remote` a bare repository with `main`, `root` a clone of it (the instance's
     folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`), `seed` another clone that plays what lands on the remote (`land`). `world` runs
     on the root's `boards/`, and its board `x` is adopted."""
 
     def __init__(self, tmp_path: Path, pin: str = "0.0.1"):
         self.remote, self.root, self.seed, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "seed", tmp_path / "state"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(self.remote)], check=True)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.seed)], check=True, capture_output=True)
         self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
@@ -1008,18 +1008,18 @@ class InstanceRepo:
         self.world.boards.sync()
         git(self.root, "add", "--all", "boards")  # the posts the pass wrote (the engine writes them, T3): the instance had committed them
         git(self.root, "commit", "-qm", "posts", "--allow-empty")
-        git(self.root, "push", "-q", "origin", "HEAD:master")
+        git(self.root, "push", "-q", "origin", "HEAD:main")
 
     def land(self, files: dict[str, str], message: str) -> None:
-        """A commit of `files` on the remote's `master`, from somewhere else."""
-        if (self.seed / ".git" / "refs" / "heads" / "master").exists():
-            git(self.seed, "pull", "-q", "--ff-only", "origin", "master")
+        """A commit of `files` on the remote's `main`, from somewhere else."""
+        if (self.seed / ".git" / "refs" / "heads" / "main").exists():
+            git(self.seed, "pull", "-q", "--ff-only", "origin", "main")
         for name, text in files.items():
             (self.seed / name).parent.mkdir(parents=True, exist_ok=True)
             (self.seed / name).write_text(text)
         git(self.seed, "add", "-A")
         git(self.seed, "commit", "-qm", message)
-        git(self.seed, "push", "-q", "origin", "HEAD:master")
+        git(self.seed, "push", "-q", "origin", "HEAD:main")
 
     @property
     def settings(self) -> Settings:
@@ -1029,7 +1029,7 @@ class InstanceRepo:
         return git(self.root, "rev-parse", "HEAD").strip()
 
     def origin(self) -> str:
-        return git(self.remote, "rev-parse", "master").strip()
+        return git(self.remote, "rev-parse", "main").strip()
 
 
 @pytest.fixture

@@ -34,7 +34,9 @@ class Aligned(View):
     changed: list[str] = Field(default_factory=list)
     pin_before: str | None = None
     pin_after: str | None = None
-    following: Literal["", "asked", "moved"] = ""  # the pin moved: the update the caller asked or did (`follow`); then nothing is reloaded here
+    following: Literal["", "asked", "moved"] = (
+        ""  # the pin moved: the update the caller asked or did (`follow`); then nothing is reloaded here
+    )
     reloaded: Reloaded | None = None  # the pin did not move: what the reload did and found
     invalid: list[str] = Field(default_factory=list)  # the files of the definition that do not read, each with why: they stay as they were
     left: list[str] = Field(default_factory=list)  # untracked files outside the definition, which stopped nothing
@@ -92,9 +94,7 @@ def align(
             raise refused("ALIGN_FETCH", "le distant ne répond pas : la racine reste où elle est")
         moved = git.forward(root)
         after = pin()
-        done = Aligned(
-            start=moved.start, end=moved.end, changed=list(moved.paths), pin_before=before, pin_after=after, left=left(stands)
-        )
+        done = Aligned(start=moved.start, end=moved.end, changed=list(moved.paths), pin_before=before, pin_after=after, left=left(stands))
         if after is not None and after != before:
             return done.model_copy(update={"following": follow(after)})
         reloaded = reload()
