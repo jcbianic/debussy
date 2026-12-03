@@ -413,3 +413,52 @@ test("332:C6 a queued note says « En attente » with its menu: Modifier and Sup
   assert.ok(find("[data-test=review-form-keys]"));
   unmount();
 });
+
+const onFile = (more: Partial<CardDiffComment> = {}) => sent({ line: 0, end_line: 0, side: "new", anchor: "", ...more });
+const fileButton = (find: (s: string) => Element | null) => find("[data-test=card-diff-head] [data-test=card-file-comment]") as HTMLElement | null;
+
+test("332:C1 the head offers « Commenter le fichier »; a click opens the field just after the head, outside it, and the comment is a line 0", async () => {
+  const { find, emitted, unmount } = await mount(ChangeDiff, { file: FILE });
+  const button = fileButton(find)!;
+  assert.match(button.textContent!, /Commenter le fichier/);
+  await click(button);
+  const head = find("[data-test=card-diff-head]")!;
+  assert.ok(!head.querySelector("[data-test=card-composer]"), "the field is not in the head, whose height J and K read");
+  assert.equal(head.nextElementSibling!.querySelector("[data-test=card-composer]") !== null, true, "it is the next sibling of the head");
+  assert.match(find("[data-test=review-form-head]")!.textContent!, /fichier/);
+  assert.equal(find("[data-test=source-shrink]"), null, "no − nor + on a whole file");
+  await type(find, "Trop long");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 0, side: "new", text: "Trop long" }]]);
+  assert.equal(find("[data-test=card-composer]"), null, "the field closes once queued");
+  unmount();
+});
+
+test("332:C1 a queued comment on the file shows « En attente » under the head, and the button counts the file's notes", async () => {
+  const queued = [{ path: "core/tri.py", line: 0, side: "new" as const, text: "À revoir" }, { path: "autre.py", line: 0, side: "new" as const, text: "ailleurs" }];
+  const { find, findAll, unmount } = await mount(ChangeDiff, { file: FILE, queued });
+  const band = find("[data-test=card-diff-head]")!.nextElementSibling!;
+  assert.match(band.querySelector("[data-test=card-note-queued]")!.textContent!, /En attente.*À revoir/);
+  assert.equal(findAll("[data-test=card-note-queued]").length, 1, "the other file's note is not drawn");
+  assert.equal(find("[data-test=card-file-count]")!.textContent!.trim(), "1");
+  unmount();
+});
+
+test("332:C2 a comment sent on the file is drawn under the head, neither lost nor from an earlier version", async () => {
+  const { find, findAll, unmount } = await mount(ChangeDiff, { file: { ...FILE, comments: [onFile({ text: "Le fichier entier" })] } });
+  const note = find("[data-test=card-diff-head]")!.nextElementSibling!.querySelector("[data-test=card-note-sent]")!;
+  assert.match(note.textContent!, /director.*09\/11 11:00/, "who and when, as every sent note");
+  assert.match(note.textContent!, /Le fichier entier/);
+  assert.equal(findAll("[data-test=card-note-old]").length, 0);
+  assert.equal(find("[data-test=card-notes-old]"), null);
+  assert.equal(find("[data-test=card-file-count]")!.textContent!.trim(), "1");
+  unmount();
+});
+
+test("332:C1 Esc closes the field of the file", async () => {
+  const { find, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(fileButton(find)!);
+  (find("[data-test=card-composer] textarea") as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await tick();
+  assert.equal(find("[data-test=card-composer]"), null);
+  unmount();
+});

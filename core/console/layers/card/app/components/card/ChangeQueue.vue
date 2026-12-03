@@ -22,7 +22,7 @@ function save(i: number) {
     <p v-if="!queue.length" class="card-review-queue__none">{{ t("card.queue.none") }}</p>
     <ul v-else role="list">
       <li v-for="(c, i) in queue" :key="i" data-test="card-queued">
-        <button type="button" class="card-review-queue__goto mono" :disabled="present && !present(c.path)" :title="present && !present(c.path) ? t('card.queue.absent') : t('card.queue.goto')" data-test="card-queued-goto" @click="emit('goto', i)">{{ c.path }}:{{ cardSpanText(c, "-") }}</button>
+        <button type="button" class="card-review-queue__goto mono" :disabled="present && !present(c.path)" :title="present && !present(c.path) ? t('card.queue.absent') : t('card.queue.goto')" data-test="card-queued-goto" @click="emit('goto', i)">{{ cardReviewOnFile(c) ? c.path : `${c.path}:${cardSpanText(c, "-")}` }}</button>
         <template v-if="editing === i">
           <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="t('card.queue.edit')" @keydown.esc="editing = null" @submit="save(i)" />
           <span class="card-review-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">{{ t("card.queue.save") }}</button><button type="button" @click="editing = null">{{ t("card.cancel") }}</button></span>

@@ -498,7 +498,11 @@
       "manyLines": "lines {span}",
       "yourCommentOn": "Your comment on {label}",
       "placeholderRange": "Comment on these lines…",
-      "oldLine": "Sent on an earlier version · line {line}: {anchor}"
+      "oldLine": "Sent on an earlier version · line {line}: {anchor}",
+      "commentFile": "Comment on the file",
+      "commentFileCount": "{n} note on the file | {n} notes on the file",
+      "fileNotes": "Comments on the whole file",
+      "placeholderFile": "Comment on this file…"
     },
     "queue": {
       "label": "Pending comments",

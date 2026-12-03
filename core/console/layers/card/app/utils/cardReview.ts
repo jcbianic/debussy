@@ -41,6 +41,9 @@ export function cardRangeEdges(rows: readonly CardDiffRow[], r: { line: number; 
   return rows.map((_, i) => (i < first || i > last || first < 0 ? null : first === last ? "only" : i === first ? "first" : i === last ? "last" : "inside"));
 }
 
+/** A comment on a whole file, not on its lines: `line` 0, the one convention of the brick and of the artifacts' review. */
+export const cardReviewOnFile = (c: { line: number }) => c.line === 0;
+
 /** The lines a comment covers, as a person reads them: `10`, or `10–14` (`sep` changes the dash). */
 export const cardSpanText = (c: { line: number; end_line?: number | null }, sep = "–") => (c.end_line && c.end_line > c.line ? `${c.line}${sep}${c.end_line}` : `${c.line}`);
 

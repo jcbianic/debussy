@@ -31,3 +31,12 @@ test("the field says its lines, and its − + and « Ajouter à la revue » are 
   find("[data-test=card-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.add, [["Mot", []]]);
 });
+
+test("332:C1 the field of a whole file says the file, has no − nor +, and adds with no range", async () => {
+  const { find, emitted } = await mount(ChangeNotes, { ...props, sent: [], queued: [], file: true });
+  assert.match(find("[data-test=review-form-head]")!.textContent!, /fichier/);
+  assert.equal(find("[data-test=source-shrink]"), null);
+  assert.equal(find("[data-test=source-grow]"), null);
+  (find("[data-test=review-form-cancel]") as HTMLElement).click();
+  assert.equal(emitted.cancel!.length, 1);
+});

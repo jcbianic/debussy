@@ -498,7 +498,11 @@
       "manyLines": "lignes {span}",
       "yourCommentOn": "Votre commentaire sur {label}",
       "placeholderRange": "Commentaire sur ces lignes…",
-      "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}"
+      "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}",
+      "commentFile": "Commenter le fichier",
+      "commentFileCount": "{n} note sur le fichier | {n} notes sur le fichier",
+      "fileNotes": "Commentaires sur le fichier entier",
+      "placeholderFile": "Commenter ce fichier…"
     },
     "queue": {
       "label": "Commentaires en attente",

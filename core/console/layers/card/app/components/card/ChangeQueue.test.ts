@@ -43,3 +43,9 @@ test("modifying and removing still work beside the button", async () => {
   (find("[data-test=card-queued-save]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.amend?.[0]?.slice(0, 2), [0, "uno"]);
 });
+
+test("332:C1 the entry of a comment on a whole file shows its path alone, with no line", async () => {
+  const { findAll } = await mount(ChangeQueue, { queue: [{ path: "a.py", line: 0, side: "new" as const, text: "le fichier" }, QUEUE[0]!] });
+  const goto = findAll("[data-test=card-queued-goto]").map((b) => b.textContent!.trim());
+  assert.deepEqual(goto, ["a.py", "a.py:3"]);
+});

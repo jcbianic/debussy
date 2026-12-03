@@ -286,3 +286,12 @@ test("a click on the queue's entry asks to go to its comment; the entry of a fil
   goto[0]!.click();
   assert.deepEqual(emitted.act, [[{ move: { queued: 0 } }]]);
 });
+
+test("332:C1 a comment on a file and a comment on lines wait in one queue and go in one batch", async () => {
+  const queue = [{ path: "core/tri.py", line: 0, side: "new" as const, text: "le fichier" }, { path: "core/tri.py", line: 5, side: "new" as const, text: "la ligne" }];
+  const { findAll, find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue });
+  assert.deepEqual(findAll("[data-test=card-queued-goto]").map((b) => b.textContent!.trim()), ["core/tri.py", "core/tri.py:5"]);
+  assert.match(find("[data-test=card-diff] [data-test=card-file-notes]")!.textContent!, /le fichier/);
+  (find("[data-test=card-queue-send]") as HTMLButtonElement).click();
+  assert.equal(emitted.send!.length, 1);
+});

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLineCommentable, cardRangeEdges, cardReviewQueue, cardSpanText, cardSpotRange, cardSpotStep, cardWholeCommentable } from "./cardReview.ts";
+import { cardLineCommentable, cardRangeEdges, cardReviewOnFile, cardReviewQueue, cardSpanText, cardSpotRange, cardSpotStep, cardWholeCommentable } from "./cardReview.ts";
 import type { CardDiffRow } from "./cards.ts";
 test("only a file has a margin", () => {
   assert.ok(cardLineCommentable("file"));
@@ -71,4 +71,11 @@ test("332:C4 each row of a block says its place in it: first, inside, last, or o
 test("332:C4 the rows of the other side caught between the ends belong to the block", () => {
   const rows = [drow("hunk", null, null), drow("ctx", 4, 4), drow("del", 5, null), drow("del", 6, null), drow("add", null, 5), drow("add", null, 6), drow("ctx", 7, 7)];
   assert.deepEqual(cardRangeEdges(rows, { line: 4, end_line: 6, side: "new" }), [null, "first", "inside", "inside", "inside", "last", null]);
+});
+
+test("332:C1 a comment on a file is the one of line 0, and a queue read back keeps it", () => {
+  assert.ok(cardReviewOnFile({ line: 0 }));
+  assert.ok(!cardReviewOnFile({ line: 3 }));
+  const kept = cardReviewQueue(JSON.stringify([{ path: "a.py", line: 0, side: "new", text: "x" }, { path: "a.py", line: 3, side: "new", text: "y" }]));
+  assert.deepEqual(kept.map((c) => c.line), [0, 3]);
 });
