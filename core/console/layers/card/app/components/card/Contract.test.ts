@@ -4,9 +4,9 @@ import { mount } from "../../../../../test/mount.ts";
 import Contract from "./Contract.vue";
 import type { CardContract } from "../../utils/cards";
 
-const cell = (proof: "test" | "capture" | "structure") => ({ proof, state: "promised" as const, found: [], missing: [], why: "" as const });
+const cell = (proof: "test" | "capture" | "structure") => ({ proof, state: "promised" as const, found: [], missing: [], why: "" as const, tests: [] as string[] });
 const CONTRACT: CardContract = {
-  type: "framing", criteria: 3, promised: 4, tickets: 0, promise: null, outside: [], structure: {},
+  type: "framing", criteria: 3, promised: 4, commit: "", tickets: 0, promise: null, outside: [], structure: {},
   rows: [
     { id: "C2", text: "La clé se lit au dépôt", cells: [cell("test"), cell("capture")], tickets: [] },
     { id: "C1", text: "Rien n'est écrit sur refus", cells: [cell("test")], tickets: [] },
@@ -70,7 +70,7 @@ test("without a plan there is no Ticket column and no size", async () => {  // 3
 
 const judged = (state: "verified" | "unproven" | "unmeasured", more = {}): CardContract => ({
   ...CONTRACT, outside: [],
-  rows: [{ id: "C3", text: "La structure tient", tickets: ["T1"], cells: [{ proof: "structure", state, found: ["card"], missing: ["+card→board"], why: "", ...more }] }],
+  rows: [{ id: "C3", text: "La structure tient", tickets: ["T1"], cells: [{ proof: "structure", state, found: ["card"], missing: ["+card→board"], why: "", tests: [], ...more }] }],
 });
 
 test("a Structure cell says its state, with what was found and what is missing", async () => {  // 311:C12
@@ -114,5 +114,26 @@ test("the outside row names the bricks and the edges, never a file, in a neutral
 test("with nothing outside the plan there is no outside row", async () => {  // 311:C12
   const { find, unmount } = await mount(Contract, { contract: judged("verified") });
   assert.equal(find("[data-test=card-contract-outside]"), null);
+  unmount();
+});
+
+const testCell = (state: "verified" | "unmeasured", more = {}): CardContract => ({
+  ...CONTRACT, commit: "abcdef0",
+  rows: [{ id: "C1", text: "Rien n'est écrit sur refus", tickets: [], cells: [{ proof: "test", state, found: [], missing: [], why: "", tests: [], ...more }] }],
+});
+
+test("309:C1 a verified test box shows its icon, its word, the tests and the commit", async () => {
+  const { find, unmount } = await mount(Contract, { contract: testCell("verified", { tests: ["pytest:t.test_a", "e2e:x.mjs"] }) });
+  const c = find("[data-test=card-contract-cell-test]")!;
+  assert.equal(c.getAttribute("data-state"), "verified");
+  assert.match(c.textContent ?? "", /vérifié/);
+  assert.ok(c.querySelector("svg, [class*=i-lucide], .iconify, span[class]"), "an icon");
+  assert.match(find("[data-test=card-contract-tests]")!.textContent ?? "", /pytest:t\.test_a, e2e:x\.mjs · au commit abcdef0/);
+  unmount();
+});
+
+test("309:C1 a test box not run by the fast track reads « non mesuré : la suite rapide »", async () => {
+  const { find, unmount } = await mount(Contract, { contract: testCell("unmeasured", { why: "fast" }) });
+  assert.match(find("[data-test=card-contract-cell-test]")!.textContent ?? "", /non mesuré : la suite rapide/);
   unmount();
 });

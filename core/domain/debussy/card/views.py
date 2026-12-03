@@ -855,13 +855,16 @@ class ContractCell(View):
     """One proof a criterion promises; `state` is what it stands at: `promised` (nothing said yet, or the plan's promise not yet judged),
     `verified`, `unproven` (at validation, something promised was not found) or `unmeasured`. The `structure` cell says what the plan
     promised that the measure found (`found`) and did not (`missing`), each as the plan writes it (`card`, `+a→b`, `+brick:Name`), and
-    `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all)."""
+    `why` the measure could not say (`console` or `tool`; empty when the measure has no structure at all). The `test` cell is `verified`
+    with the `tests` that ran, or `unmeasured` (`why` `fast`: the fast track does not run the suite that holds it) when they only exist
+    in the sources."""
 
     proof: Literal["test", "capture", "structure"]
     state: Literal["promised", "verified", "unproven", "unmeasured"] = "promised"
     found: list[str] = []
     missing: list[str] = []
-    why: Literal["", "console", "tool"] = ""
+    why: Literal["", "console", "tool", "fast"] = ""
+    tests: list[str] = []  # the `test` cell: the tests that declared the criterion and ran, each `suite:name` (card 309)
 
 
 class ContractRow(View):
@@ -903,6 +906,7 @@ class ContractView(View):
     rows: list[ContractRow]
     tickets: int = 0  # the tickets of the plan deposited; 0 before it
     promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
+    commit: str = ""  # the commit the last measure was taken at (short): what a verified test box was verified on; empty before a measure
     outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
     structure: dict[
         str, int
