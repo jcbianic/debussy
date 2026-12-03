@@ -302,13 +302,23 @@ class Spotted:
     files: Sequence[Attachment]
 
 
-def spotted(card: int, batch: Sequence[ReviewComment], branch: str, files: Sequence[FilePatch], commit: str, gap: str) -> list[Spotted]:
+def spotted(
+    card: int,
+    batch: Sequence[ReviewComment],
+    branch: str,
+    files: Sequence[FilePatch],
+    commit: str,
+    gap: str,
+    ranks: Sequence[int] = (),
+) -> list[Spotted]:
     """Each comment of a review checked against the diff of the card's branch as it was just read (`branch`, `files`, `commit`;
-    `gap`: what stopped the read, in words): a text, a file of the diff, lines the side holds (none for a comment on the file: `line` 0)."""
+    `gap`: what stopped the read, in words): a text, a file of the diff, lines the side holds (none for a comment on the file: `line` 0).
+    `ranks`: the place of each comment in the whole send when `batch` is only the part read on one pull request (card 319): a refusal says
+    « commentaire n » by it."""
     if not branch:
         raise invalid("DIFF_FILE", f"carte {card} : {gap or 'pas de branche'}, rien à relire")
     found = []
-    for n, x in enumerate(batch, 1):
+    for n, x in zip(ranks or range(1, len(batch) + 1), batch, strict=True):
         text = x.text.strip()
         if not text or len(text) > TEXT_MAX:
             raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {TEXT_MAX} caractères")

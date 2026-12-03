@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Branch, Change, NewCard, ReviewComment, Split, SubCard
+from debussy.card import Branch, Change, NewCard, Review, ReviewComment, Split, SubCard
 from debussy.git import Pull
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
 ACT = """
@@ -734,3 +734,72 @@ def test_the_other_repositories_keep_their_default_read_when_a_pull_is_chosen(wo
     d = world.cards.diff(c, pull=arts[0])
     assert sorted(f.path for f in d.files) == ["api/y.py", "one.py"]
     assert [s.chosen for s in d.sources] == [True, False]
+
+
+# Card 319, T3: a review is read once on each pull request its comments were written on, and shown under that one only.
+
+
+def on_one(arts, **kw):
+    return ReviewComment(path="one.py", line=1, text="Pourquoi ?", pull=arts[0], **kw)
+
+
+def test_a_comment_on_a_line_only_a_chosen_pull_has_is_accepted_on_it_and_refused_on_the_default_read(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="Pourquoi ?"), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.INVALID, "DIFF_FILE")
+    assert world.cards.write(c, on_one(arts), DIRECTOR).count == 1
+
+
+def test_a_review_over_two_pulls_is_one_send_all_or_none(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    good = [on_one(arts), ReviewComment(path="three.py", line=1, text="Et là ?")]
+    bad = ReviewComment(path="three.py", line=9, text="Hors diff")
+    e = refusal(lambda: world.cards.write(c, Review(comments=[*good, bad]), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.INVALID, "DIFF_LINE") and "commentaire 3" in str(e)
+    assert [x for x in world.cards.get(c).journal if x.kind == "comment"] == []
+    assert world.cards.write(c, Review(comments=good), DIRECTOR).count == 2
+
+
+def test_a_comment_is_shown_under_the_pull_it_was_written_on_only(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, on_one(arts), DIRECTOR)
+    assert [x.text for f in world.cards.diff(c, pull=arts[0]).files for x in f.comments] == ["Pourquoi ?"]
+    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == []
+    assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
+
+
+def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, ReviewComment(path="three.py", line=1, text="Défaut"), DIRECTOR)
+    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Défaut"]
+    assert [x.text for f in world.cards.diff(c, pull=arts[2]).files for x in f.comments] == ["Défaut"]  # the last pull is the default
+    assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
+
+
+def test_a_comment_written_before_card_319_is_shown_as_before():
+    from debussy.card import journal as j
+    from debussy.git.patch import parse
+
+    old = j.diff_commented(
+        1, "t", DIRECTOR, "Ancien", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing"
+    )  # no `on_pull`: a line of the ledger before 319
+    assert "on_pull" not in old.data
+    files = parse("diff --git a/a.py b/a.py\nnew file mode 100644\n--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+x\n")
+    for read in (0, 7):
+        assert [x.text for x in j.reviews([old], files, {}, {"a.py": read})["a.py"]] == ["Ancien"]
+    new = j.diff_commented(1, "t", DIRECTOR, "Neuf", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing", on_pull=7)
+    assert new.data["on_pull"] == "7"
+    assert [x.text for x in j.reviews([old, new], files, {}, {"a.py": 7})["a.py"]] == ["Ancien", "Neuf"]
+    assert [x.text for x in j.reviews([old, new], files, {}, {"a.py": 0})["a.py"]] == ["Ancien"]
+
+
+def test_a_review_naming_a_pull_that_is_not_the_card_s_is_refused_before_git(world):
+    c = card(world)
+    stacked_three(world, c)
+    world.pulls_read.clear()
+    e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="x", pull=9999), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL") and world.pulls_read == []

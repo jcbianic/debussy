@@ -698,16 +698,23 @@ def declared(lines: Iterable[Entry]) -> dict[str, tuple[str, str]]:
     return {e.data["repository"]: (e.data["head"], e.data["base"]) for e in lines if e.kind == "branch" and "head" in e.data}
 
 
-def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str, files: Sequence[str] = ()) -> Entry:
+def diff_commented(
+    card: int, at: str, actor: Caller, text: str, spot: Spot, state: str, files: Sequence[str] = (), on_pull: int = 0
+) -> Entry:
     """The line of a comment on lines of the diff (its kind: `comment`): it reads `path:line : comment`, or `path:line-end : comment` for
-    a range, its comment alone in `comment`; `end_line` is written only for a range. A comment on the file (`line` 0) reads `path : comment`
-    and carries no `line`, `side` or `anchor`: only its `commit`."""
+    a range, its comment alone in `comment`; `end_line` is written only for a range, `on_pull` (card 319) only when a pull request was read:
+    the artifact of the one its file's repository was read on. A comment on the file (`line` 0) reads `path : comment` and carries no
+    `line`, `side` or `anchor`: only its `commit`."""
     if spot.line == 0:
         data = {"path": spot.path, "commit": spot.commit, **attached(files)}
+        if on_pull > 0:
+            data["on_pull"] = str(on_pull)
         return Entry(owner(card), at, actor, "comment", f"{_where(spot)} : {text}", data={**data, "comment": text}, state=state)
     data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit, **attached(files)}
     if spot.end > spot.line:
         data["end_line"] = str(spot.end)
+    if on_pull > 0:
+        data["on_pull"] = str(on_pull)
     return Entry(owner(card), at, actor, "comment", f"{_where(spot)} : {text}", data={**data, "comment": text}, state=state)
 
 
@@ -730,14 +737,19 @@ def anchor(texts: Iterable[str]) -> str:
     return "\n".join(texts)[:ANCHOR_MAX]
 
 
-def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str]) -> dict[str, list[DiffComment]]:
+def reviews(
+    lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str], on: Mapping[str, int] = {}
+) -> dict[str, list[DiffComment]]:
     """The comments made on lines of the diff, by file, in the journal's order. One whose line is no longer in the diff (the branch
-    moved) is `outdated`; one whose file is no longer in it is not shown here (it stays in the journal)."""
+    moved) is `outdated`; one whose file is no longer in it is not shown here (it stays in the journal). One that says the pull request
+    it was written on (`on_pull`) is shown only when `on` says that file was read on it; one that says none (written before card 319) is shown as it was."""
     found: dict[str, list[DiffComment]] = {f.path: [] for f in files}
     for e in lines:
         if e.kind != "comment" or "path" not in e.data or e.data["path"] not in found:
             continue
         x = e.data
+        if "on_pull" in x and on.get(x["path"], 0) != int(x["on_pull"]):
+            continue
         if "line" not in x:  # a comment on the file: whole while the file is in the diff
             found[x["path"]].append(
                 DiffComment(
