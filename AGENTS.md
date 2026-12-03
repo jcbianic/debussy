@@ -231,6 +231,8 @@ says why for each entry, and only shrinks.
    A working branch only ever rebases on `next`, never merges it: a merge tangles its history and the review's diff.
 4. Before merging, rebase on the latest `next` once more and run the fast track on that tree, `cd core && uv run debussy test --fast`:
    two pull requests that each pass alone can fail together. A green fast track is all a squash-merge needs.
+   The pull request's `fast` check (`.github/workflows/ci.yml`) runs that track on the rebased tree, and `next` requires it green on a
+   branch that is up to date (`.github/rulesets/`).
 5. Squash-merge it; the commit's subject is the pull request's title.
 6. A branch stacked on the one just merged is rebased onto `next`, `git rebase --onto origin/next <old base>`.
 
