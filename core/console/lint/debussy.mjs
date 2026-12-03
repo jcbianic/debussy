@@ -6,6 +6,8 @@
 //   - a layer names nothing of another layer that its `interface.json` does not list (a util, a composable, a component: a call, a reference or
 //     a tag): Nuxt auto-imports them into every layer, so they would pass the rule above without an `import`; the owner of a name is read in
 //     Nuxt's maps (lint/nuxt-maps.mjs), never guessed from its prefix;
+//   - a component takes 20 entries at most (`debussy/narrow-interface`, ADR 0104): its props, each `defineModel` and each event, a region as a presenter;
+//     a wider one is a debt listed in WIDE with its exact count, which only shrinks;
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
@@ -185,6 +187,70 @@ const layerCalls = {
   },
 };
 
+/** The entries a component may have: props, each `defineModel` and each event. */
+export const NARROW = 20;
+
+/** The components over NARROW, each with its exact count (by Nuxt's name): a debt, which only shrinks. A count that grows fails, and so does one that
+ * falls (lower it here), and one back under NARROW (remove it). */
+export const WIDE = {
+  BaseCardTile: 21, BaseColumns: 22,
+  AgentRail: 24,
+  BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 25,
+  CardArtifactPage: 46, CardDashboard: 94, CardRail: 39, CardTalk: 32,
+};
+
+/** A component's name as Nuxt registers it: `layers/card/app/components/card/Rail.vue` is `CardRail`, `session/SessionLink.vue` is `SessionLink`. */
+function componentName(file) {
+  const parts = relative(ROOT, file).split(sep);
+  const name = parts.at(-1).replace(/\.vue$/, "");
+  const dir = parts.at(-2);
+  const prefix = pascal(dir);
+  return parts.includes("components") && dir !== "components" && !name.startsWith(prefix) ? prefix + name : name;
+}
+
+/** The members a props or emits declaration lists (a type literal, an array or an object), or null when it is not written in place. */
+function members(node) {
+  const arg = node.typeArguments?.params[0] ?? node.typeParameters?.params[0];
+  if (arg) return arg.type === "TSTypeLiteral" ? arg.members.length : null;
+  const first = node.arguments[0];
+  if (!first) return 0;
+  return first.type === "ArrayExpression" ? first.elements.length : first.type === "ObjectExpression" ? first.properties.length : null;
+}
+
+const narrowInterface = {
+  meta: { type: "problem", docs: { description: "a component takes at most NARROW entries: props, models and events" },
+    schema: [{ type: "object", properties: { wide: { type: "object" } }, additionalProperties: false }],
+    messages: { over: "a component takes {{narrow}} entries at most (props, models, events): « {{name}} » takes {{count}}; cut it where it does two things, or, as a debt, list it in WIDE (lint/debussy.mjs) at {{count}}",
+                grown: "« {{name}} » takes {{count}} entries and WIDE holds {{pinned}}: a debt does not grow; cut the component",
+                shrunk: "« {{name}} » takes {{count}} entries and WIDE holds {{pinned}}: lower it to {{count}} in WIDE (lint/debussy.mjs)",
+                home: "« {{name}} » takes {{count}} entries, under {{narrow}}: remove it from WIDE (lint/debussy.mjs)",
+                unread: "the entries of « {{name}} » are not written in place: declare props and events as a literal, so that they can be counted" } },
+  create(context) {
+    const wide = context.options[0]?.wide ?? WIDE;
+    const name = componentName(context.filename);
+    let count = 0, unread = false;
+    const add = (n) => { if (n === null) unread = true; else count += n; };
+    return {
+      CallExpression(node) {
+        const callee = node.callee.type === "Identifier" ? node.callee.name : "";
+        if (callee === "defineModel") count += 1;
+        else if (callee === "defineEmits") add(members(node));
+        else if (callee === "defineProps") add(members(node));
+      },
+      "Program:exit"(program) {
+        const data = { name, count, narrow: NARROW, pinned: wide[name] };
+        const report = (messageId) => context.report({ node: program, messageId, data });
+        if (unread) return report("unread");
+        if (name in wide) {
+          if (count <= NARROW) report("home");
+          else if (count > wide[name]) report("grown");
+          else if (count < wide[name]) report("shrunk");
+        } else if (count > NARROW) report("over");
+      },
+    };
+  },
+};
+
 /** Where the console builds a session's page: the only file allowed to write its path. */
 export const SESSION_PATH_HOME = "layers/session/app/utils/sessions.ts";
 
@@ -301,4 +367,4 @@ const oneComposer = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "narrow-interface": narrowInterface } };

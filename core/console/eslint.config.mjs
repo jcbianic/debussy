@@ -85,6 +85,13 @@ export default withNuxt(
     rules: { "debussy/one-composer": "error" },
   },
   {
+    // A component (a presenter, a region) takes NARROW entries at most; WIDE lists the debts (ADR 0104).
+    name: "debussy/narrow-interface",
+    files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
+    plugins: { debussy: plugin },
+    rules: { "debussy/narrow-interface": "error" },
+  },
+  {
     name: "debussy/shell-names-no-brick",
     files: ["app/**/*.{ts,vue}"],
     ignores: ["app/layouts/default.vue"],

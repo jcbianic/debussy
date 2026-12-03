@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
-import { ROOT } from "./debussy.mjs";
+import { ROOT, WIDE } from "./debussy.mjs";
 import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
@@ -218,7 +218,7 @@ test("a name the script or the template declares is not the interface of another
 });
 
 test("the shell's journal is for every layer: its composable and its component are no layer's", async () => {
-  for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue", "layers/card/app/components/card/Dashboard.vue"]) {
+  for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue", "layers/card/app/components/card/Journal.vue"]) {
     assert.deepEqual(await eslintRules(path, vue("const journal = useJournal(() => ({}));", "<AppPage><BaseJournal :lines=\"journal.lines.value\" :now=\"0\" /></AppPage>")), [], path);
   }
 });
@@ -358,4 +358,62 @@ test("the board's layer names nothing of the plan's: not its composables, not it
     assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/layer-calls"), `${script} ${template}`);
   }
   assert.deepEqual(await eslintRules("layers/plan/app/pages/plan/good.vue", vue("const triage = usePlanFeature();", "<AppPage><PlanIntake /><p>{{ triage }}</p></AppPage>")), []);
+});
+
+// narrow-interface (ADR 0104): a component has at most NARROW entries, counting props, each defineModel and each event; a wide one is a debt in WIDE.
+const NARROW = 20;
+const names = (n, from = 0) => Array.from({ length: n }, (_, i) => `p${from + i}`);
+const typed = (n) => names(n).map((p) => `${p}: string;`).join(" ");
+const THING = "layers/session/app/components/session/Thing.vue";
+/** The rule's messages for `script` placed at `path`, with `wide` as the debts list. */
+async function narrowRules(path, script, wide = {}) {
+  const only = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => ruleId === "debussy/narrow-interface",
+    overrideConfig: [{ files: ["**/*.vue"], rules: { "debussy/narrow-interface": ["error", { wide }] } }] });
+  const [r] = await only.lintText(vue(script), { filePath: resolve(ROOT, path) });
+  return r.messages.map((m) => m.message);
+}
+
+test("a component takes 20 entries at most: 21 are refused, 20 accepted, whatever the way they are declared", async () => {
+  assert.deepEqual(await narrowRules(THING, `defineProps<{ ${typed(20)} }>();`), []);
+  assert.equal((await narrowRules(THING, `defineProps<{ ${typed(21)} }>();`)).length, 1);
+  assert.deepEqual(await narrowRules(THING, `withDefaults(defineProps<{ ${typed(20)} }>(), { p0: "a" });`), []);
+  assert.equal((await narrowRules(THING, `withDefaults(defineProps<{ ${typed(21)} }>(), { p0: "a" });`)).length, 1);
+  assert.deepEqual(await narrowRules(THING, `defineProps({ ${names(20).map((p) => `${p}: String`).join(", ")} });`), []);
+  assert.equal((await narrowRules(THING, `defineProps({ ${names(21).map((p) => `${p}: String`).join(", ")} });`)).length, 1);
+  assert.equal((await narrowRules(THING, `defineProps([${names(21).map((p) => `"${p}"`).join(", ")}]);`)).length, 1);
+});
+
+test("the entries are summed: props, each defineModel and each event", async () => {
+  const mixed = (props, models, emits) => [
+    `defineProps<{ ${typed(props)} }>();`,
+    ...Array.from({ length: models }, (_, i) => `const m${i} = defineModel<string>("m${i}");`),
+    `defineEmits<{ ${names(emits).map((e) => `${e}: []`).join("; ")} }>();`,
+  ].join("\n");
+  assert.deepEqual(await narrowRules(THING, mixed(15, 2, 3)), []);
+  assert.equal((await narrowRules(THING, mixed(15, 3, 3))).length, 1);
+  assert.equal((await narrowRules(THING, `defineProps<{ ${typed(10)} }>();\nconst a = defineModel<string>();\nconst b = defineModel<string>("b");\ndefineEmits(["x", "y", ${names(8).map((e) => `"${e}"`).join(", ")}]);`)).length, 1, "a default model, a named one, and an array of events");
+  assert.equal((await narrowRules(THING, `defineProps<{ ${typed(19)} }>();\ndefineEmits<{ (e: "a"): void; (e: "b"): void }>();`)).length, 1, "call signatures of events");
+});
+
+test("a region is held as a presenter is", async () => {
+  assert.equal((await narrowRules("layers/session/app/components/session/ThingRegion.vue", `defineProps<{ ${typed(21)} }>();`)).length, 1);
+});
+
+test("WIDE is a debt that only shrinks: its exact count passes, a bigger one fails, a smaller one fails and asks to lower it", async () => {
+  const wide = { SessionThing: 22 };
+  assert.deepEqual(await narrowRules(THING, `defineProps<{ ${typed(22)} }>();`, wide), []);
+  const grown = await narrowRules(THING, `defineProps<{ ${typed(23)} }>();`, wide);
+  assert.equal(grown.length, 1);
+  assert.match(grown[0], /23/);
+  const shrunk = await narrowRules(THING, `defineProps<{ ${typed(21)} }>();`, wide);
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0], /lower/i);
+  const home = await narrowRules(THING, `defineProps<{ ${typed(20)} }>();`, wide);
+  assert.match(home[0], /remove/i, "back under the bound: the debt leaves WIDE");
+});
+
+test("WIDE names components that exist, and neither Talk nor TalkPane", () => {
+  const known = new Set(owners().components.keys());
+  for (const name of Object.keys(WIDE)) assert.ok(known.has(name), `${name} is no component of the console`);
+  assert.ok(!("SessionTalk" in WIDE) && !("SessionTalkPane" in WIDE), "the conversation is whole");
 });
