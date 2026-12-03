@@ -6086,6 +6086,63 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   assert.match(shown[1], /^api\/src\s+x\.py/);   // a file's folder, then its name (card 201): the second repository's id leads the folder
 });
 
+test("a card that deposited a stack of three pull requests opens on the last, and the selector reads another: the files change, the address keeps the choice", EACH, async () => {
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
+  const remote = join(aside, "github", "acme", "pile.git");
+  execFileSync("git", ["init", "-q", remote]);
+  gitIn(remote, "commit", "-q", "--allow-empty", "-m", "a");
+  writeFileSync(join(instance, "boards", "pile.toml"),
+    '[board]\nname = "Pile"\n[[repositories]]\nid = "pile"\nrepository = "acme/pile"\ndefault = true\n[[states]]\nid = "todo"\n'
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
+  for (let i = 0; i < 150; i++) {   // the engine's pass registers the file
+    if ((await gateway("/boards/pile")).ok) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const clone = join(tmp, "runtime", "clones", "pile");
+  execFileSync("git", ["clone", "-q", remote, clone]);
+  const stack = [["t1", "main", "one.py"], ["t2", "t1", "two.py"], ["t3", "t2", "three.py"]];
+  const main = gitIn(clone, "rev-parse", "--abbrev-ref", "HEAD").toString().trim();
+  const pulls = {};
+  for (const [n, [head, base, file]] of stack.entries()) {   // what an agent does: three branches, each on the one before it, a pull request each
+    gitIn(clone, "checkout", "-q", "-b", head, n ? stack[n - 1][0] : main);
+    writeFileSync(join(clone, file), "print(1)\n");
+    gitIn(clone, "add", "-A");
+    gitIn(clone, "commit", "-q", "-m", head);
+    pulls[`https://github.com/acme/pile/pull/${n + 1}`] = { state: n ? "OPEN" : "MERGED", title: `Pull ${n + 1}`, head, base: n ? base : main };
+  }
+  gitIn(clone, "checkout", "-q", main);
+  writeFileSync(join(tmp, "runtime", "pulls.json"), JSON.stringify(pulls));
+  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une pile", board: "pile" }) });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+  for (const url of Object.keys(pulls)) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "pr", "--url", url).status, 0);
+  const [name, value] = cookie.split("=");
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  const files = async (...names) => {
+    await page.waitForFunction((n) => JSON.stringify([...document.querySelectorAll("[data-test=card-change]")].map((e) => e.textContent.replace(/\s+/g, "").replace(/^.*\//, "").replace(/(\.py).*/, "$1"))) === JSON.stringify(n), names);
+  };
+  await page.goto(`${BASE}/cards/${id}?vue=diff`);
+  await hydrated();
+  const options = page.locator("[data-test=card-repo-pulls] a[data-pull]");
+  await options.first().waitFor();
+  assert.equal(await options.count(), 3);   // the selector lists the three, the last is read
+  assert.equal(await options.nth(2).getAttribute("aria-current"), "true");
+  await files("three.py");
+  await options.nth(0).click();   // the first: its own files, and the address says which
+  await page.waitForURL(/pull=\d+/);
+  await files("one.py");
+  await page.goBack();   // back: the pull read before
+  await files("three.py");
+  await page.goForward();
+  await files("one.py");
+  await options.nth(1).click();
+  await files("two.py");
+  await page.reload();   // reloaded: the pull the address names
+  await hydrated();
+  await files("two.py");
+  assert.equal(await page.locator("[data-test=card-repo-pulls] a[data-pull][aria-current=true]").count(), 1);
+});
+
 test("from the rail of a board of two repositories, the clone's page dates the last fetch, counts the branches and passes from one repository to the other", EACH, async () => {
   const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, as in « a board of two repositories »
