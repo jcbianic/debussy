@@ -67,7 +67,7 @@ export type Item =
   | { kind: "result"; id: string; at: string; session: TreeNode; run: TreeRun };
 
 export const messageId = (m: TreeMessage) => `m${m.id}`;
-export const resultId = (s: TreeNode, r: TreeRun) => `${s.id}-r${r.n}`;
+const resultId = (s: TreeNode, r: TreeRun) => `${s.id}-r${r.n}`;
 const ms = (iso: string) => Date.parse(iso);
 
 const byTime = (x: { at: string; kind: string }, y: { at: string; kind: string }) =>
