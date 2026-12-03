@@ -1,37 +1,20 @@
 <!doctype html>
-<!-- The share image's drawing (og.png, 1200 x 630). Not served: rendered once to PNG, see site/README.md. The page's dark tokens. -->
-<html lang="en">
-<head>
-<meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <style>
-@font-face { font-family: "JetBrains Mono"; src: url(data:font/woff2;base64,{{FONT}}) format("woff2"); font-weight: 100 800; }
-:root { --ground: #0e1230; --ink: #f4ecd6; --ink2: #b8c0e8; --ink3: #9199c0; --accent: #ffc96b; --line: #353d65; --texture: color-mix(in srgb, #f4ecd6 5%, transparent); }
-* { box-sizing: border-box; margin: 0; }
-html, body { width: 1200px; height: 630px; overflow: hidden; }
-body {
-  display: flex; flex-direction: column; justify-content: space-between; padding: 72px 80px 64px;
-  color: var(--ink); font: 400 16px/1.5 "JetBrains Mono", monospace; -webkit-font-smoothing: antialiased;
-  background:
-    linear-gradient(var(--texture) 1px, transparent 1px) 0 0 / 8px 8px,
-    linear-gradient(90deg, var(--texture) 1px, transparent 1px) 0 0 / 8px 8px,
-    var(--ground);
-}
-.lockup { display: block; align-self: flex-start; width: 257px; height: 76px; }
-h1 { font-size: 58px; font-weight: 700; line-height: 1.12; letter-spacing: 0; text-transform: uppercase; }
-h1 span { display: block; }
-h1 span + span { color: var(--ink2); }
-p { margin-top: 26px; max-width: 46ch; font-size: 24px; font-weight: 700; line-height: 1.45; }
-footer { display: flex; justify-content: space-between; padding-top: 22px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 19px; }
-footer b { color: var(--accent); font-weight: 700; }
-</style>
-</head>
+{{CSS}}
+:root { --hero-h: 630px; }
+body { width: 1200px; height: 630px; overflow: hidden; }
+.og { position: absolute; left: 48px; top: 48px; display: grid; gap: 21px; padding: 24px; --u: 6px; color: var(--moon); }
+.og p { font-size: 22px; line-height: 1.4; color: var(--status); max-width: 30ch; }
+.og .brand { --u: 3px; padding: 0; }
+</style></head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>{{ICONS}}</defs></svg>
-<svg class="lockup" viewBox="0 0 349.83 103.3" role="img" aria-label="Debussy"><use href="#i-lockup"/></svg>
-<div>
-  <h1><span>Focus your attention</span><span>on what matters.</span></h1>
+{{SCENE_DEFS}}
+<div class="lake" aria-hidden="true"><div class="curtain__world">
+{{SCENE}}</div></div>
+<div class="og cartouche">
+  <span class="brand"><span class="pxt">debussy</span></span>
+  <span class="pxt">Focus your attention</span><span class="pxt">on what matters.</span>
   <p>Direct a team of code agents. Answer only the questions that need you.</p>
 </div>
-<footer><span>debussy.sh</span><span>Open source · <b>Apache-2.0</b></span></footer>
-</body>
-</html>
+</body></html>

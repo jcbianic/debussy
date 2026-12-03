@@ -1,0 +1,45 @@
+/* ============ The scene: the console's curtain, as the console draws it ============
+   480 x 432 pixels of its own, at a whole scale, cropped around the moon, never stretched (ADR 0114). What follows down to the
+   world's placement is the console's own sheet, cut by the build (assets/css/components/curtain.css): nothing is restated here. */
+{{SCENE_CSS}}
+
+.lake { position: absolute; inset: 0 0 auto; height: var(--hero-h); overflow: hidden; overflow: clip; background: var(--night); }
+/* The world: on whole pixels, never leaving a gap. Its focal point (240, 255) sits right of the middle where the world is wider than
+   the screen (--moon-x), and at 43 % of the first screen: the moon rises clear of the title, over the preview. */
+.curtain__world {
+  position: absolute; width: var(--sw); height: calc(var(--sw) * 432 / 480);
+  left: round(clamp(calc(100vw - var(--sw)), calc(var(--moon-x) - 240 * var(--px)), 0px), 1px);
+  top: round(clamp(calc(var(--hero-h) - var(--sw) * 432 / 480), calc(var(--hero-h) * .43 - 255 * var(--px)), 0px), 1px);
+}
+
+/* ============ The hero: the scene whole, and on it two cartouches. The title in the sky's quiet corner; the preview on the water,
+   right of the moon's road, so that the moon, its reflection, the lit window and the boat stay in view. ============ */
+.hero { position: relative; --moon-x: 57vw; }
+@media (width < 1100px) { .hero { --moon-x: 50vw; } }
+.hero__in {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(32px, 4vw, 64px);
+  min-height: var(--hero-h); padding: 88px var(--gutter) clamp(24px, 4svh, 48px);
+}
+.title { --u: round(calc(1.5 * var(--px)), 1px); align-self: start; display: grid; gap: calc(5 * var(--px)); width: min(100%, calc(90 * var(--u) + 14 * var(--px))); padding: calc(7 * var(--px)) calc(7 * var(--px)) calc(6 * var(--px)); }
+.title h1 { display: grid; gap: calc(3 * var(--u)); color: var(--moon); font-size: 2rem; line-height: 1.15; }
+.title__promise { max-width: 44ch; color: var(--status); }
+.title__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: calc(1 * var(--px)); }
+.title__gh { font-size: 14px; }
+
+/* It keeps to the right half, under the moon; the boat and the lit window stay in view on its left. */
+.player { align-self: end; justify-self: end; width: min(100%, 800px, calc((var(--hero-h) * .58 - 128px) * 16 / 9), calc(50vw - 8 * var(--px) - var(--gutter))); margin: 0; padding: var(--px); }
+
+/* Under 1100 px the two stack: the sky and the moon stay bare, the title sits on the water as the curtain's cartouche does, and the
+   preview follows it. */
+@media (width < 1100px) {
+  .hero__in { grid-template-columns: minmax(0, 1fr); row-gap: 40px; justify-items: center; padding-top: calc(var(--hero-h) * .54); padding-bottom: 56px; }
+  .title { width: min(100%, 560px); }
+  .player { justify-self: center; width: min(100%, 720px); }
+}
+@media (width <= 640px) { .title { padding: calc(8 * var(--px)); } .title__actions .btn { flex: 1 1 100%; } .title__gh { margin-inline: auto; } }
+
+/* What the hero says lower: three lines under the water. */
+.hero__meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 48px; padding-block: clamp(40px, 5vw, 64px) 0; font-size: 15px; }
+.hero__meta p { max-width: 40ch; }
+.hero__meta p:first-child { color: var(--moon); }
+@media (width <= 900px) { .hero__meta { grid-template-columns: 1fr; } .hero__meta p { max-width: 60ch; } }

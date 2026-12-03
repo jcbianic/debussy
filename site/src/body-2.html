@@ -1,32 +1,26 @@
   <section class="section ideas" aria-label="Debussy">
     <div class="wrap">
       <ul class="ideas__list">
-        <li><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><div>
-          <h3 data-t="p1h">Questions that arrive ready to answer</h3>
+        <li><h3 data-t="p1h">Questions that arrive ready to answer</h3>
           <p data-t="p1a">When an agent needs you, it asks. The question comes with its options and the one it recommends.</p>
-          <p data-t="p1b">Answer several at once: the answers go back as a batch.</p></div></li>
-        <li><svg class="px" aria-hidden="true"><use href="#i-term"/></svg><div>
-          <h3 data-t="p2h">You choose where you decide</h3>
+          <p data-t="p1b">Answer several at once: the answers go back as a batch.</p></li>
+        <li><h3 data-t="p2h">You choose where you decide</h3>
           <p data-t="p2a">Decision points are written in the board’s file, in your instance’s repository.</p>
-          <p data-t="p2b">An agent can ask for a decision. It never takes it.</p></div></li>
-        <li><svg class="px" aria-hidden="true"><use href="#i-diff"/></svg><div>
-          <h3 data-t="p3h">Agents learn only when you ask</h3>
+          <p data-t="p2b">An agent can ask for a decision. It never takes it.</p></li>
+        <li><h3 data-t="p3h">Agents learn only when you ask</h3>
           <p data-t="p3a">An agent learns only on your request. It rereads its past missions and proposes a change to its own file.</p>
-          <p data-t="p3b">The change comes as a pull request. You merge it, or you don’t.</p></div></li>
-        <li><svg class="px" aria-hidden="true"><use href="#i-glass"/></svg><div>
-          <h3 data-t="p4h">You set the pace of your quota</h3>
+          <p data-t="p3b">The change comes as a pull request. You merge it, or you don’t.</p></li>
+        <li><h3 data-t="p4h">You set the pace of your quota</h3>
           <p data-t="p4a">Choose to follow a target or to burn through: Debussy holds back what would start when the window you track is over its target.</p>
-          <p data-t="p4b">Track the 5-hour window or the 7-day one.</p></div></li>
+          <p data-t="p4b">Track the 5-hour window or the 7-day one.</p></li>
       </ul>
     </div>
   </section>
 
-  <section class="section" id="needs" aria-labelledby="needs-title">
-    <div class="wrap split">
-      <header>
-        <h2 id="needs-title" data-t="needs_h">What you need.</h2>
-      </header>
-      <ul class="split__body needs">
+  <section class="section needs-s" id="needs" aria-labelledby="needs-title">
+    <div class="wrap">
+      <h2 class="section__h" id="needs-title"><span class="pxt" data-t="needs_h">What you need.</span></h2>
+      <ul class="needs">
         <li data-t="n1">macOS or Linux. Windows is not supported: the installer stops there.</li>
         <li data-t="n2">Node 22 with pnpm, and git.</li>
         <li><span class="nw">Claude Code</span><span data-t="n3">, installed and signed in to your account. <code>debussy start</code> refuses to run without it.</span></li>
@@ -38,29 +32,25 @@
     </div>
   </section>
 
-  <section class="section" id="install" aria-labelledby="install-title">
-    <div class="wrap split">
-      <header>
-        <h2 id="install-title" data-t="install_h">Install.</h2>
-      </header>
-      <div class="split__body call">
+  <section class="section install-s" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="install cartouche">
+        <h2 class="section__h" id="install-title"><span class="pxt" data-t="install_h">Install.</span></h2>
         <ol class="steps">
           <li class="step">
             <h3 class="step__h" data-t="s1h">Install the <code>debussy</code> command</h3>
             <div class="cmd">
-              <div class="cmd__bar"><span aria-hidden="true">sh</span>
-                <button class="cmd__copy" type="button" data-copy="cmd-install"><span data-t="copy">Copy</span></button></div>
-              <pre id="cmd-install"><span class="cmd__p" aria-hidden="true">$ </span><code>{{INSTALL}}</code></pre>
+              <pre id="cmd-install" tabindex="0"><code>{{INSTALL}}</code></pre>
+              <button class="cmd__copy" type="button" data-copy="cmd-install"><span data-t="copy">Copy</span></button>
             </div>
             <p class="step__note" data-t="s1n">It installs the <code>debussy</code> command, and says what is still missing from the requirements above.</p>
           </li>
           <li class="step">
             <h3 class="step__h" data-t="s2h">Start a new instance</h3>
             <div class="cmd">
-              <div class="cmd__bar"><span aria-hidden="true">sh</span>
-                <button class="cmd__copy" type="button" data-copy="cmd-start"><span data-t="copy">Copy</span></button></div>
-              <pre id="cmd-start"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy init --name "My instance" --product owner/repo --folder my-instance</code>
-<span class="cmd__p" aria-hidden="true">$ </span><code>cd my-instance &amp;&amp; debussy start</code></pre>
+              <pre id="cmd-start" tabindex="0"><code>debussy init <span class="nw">--name "My instance"</span> <span class="nw">--product owner/repo</span> <span class="nw">--folder my-instance</span></code>
+<code>cd my-instance &amp;&amp; debussy start</code></pre>
+              <button class="cmd__copy" type="button" data-copy="cmd-start"><span data-t="copy">Copy</span></button>
             </div>
             <p class="step__note" data-t="s2n">The first <code>start</code> builds the console, then prints its link: open it.</p>
           </li>
@@ -77,7 +67,7 @@
 
 <footer class="foot">
   <div class="wrap">
-    <svg class="lockup" viewBox="0 0 349.83 103.3" role="img" aria-label="Debussy"><use href="#i-lockup"/></svg>
+    <span class="pxt">debussy</span>
     <p data-t="foot">Apache-2.0 · Debussy is the name of this project; the license doesn’t grant it.</p>
   </div>
 </footer>

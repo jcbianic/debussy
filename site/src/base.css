@@ -1,5 +1,5 @@
-
-/* JetBrains Mono, latin subset, variable (100–800), OFL. Embedded: the page makes no request. */
+/* JetBrains Mono, latin subset, variable, OFL: the page's text, as the curtain's cartouche is set in a monospace. Embedded: the page
+   makes no request. Titles are drawn in the curtain's own pixel letters (build.py, script.js). */
 @font-face {
   font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
   src: url(data:font/woff2;base64,{{FONT}}) format("woff2");
@@ -7,139 +7,129 @@
 }
 
 /* ============================================================
-   Skin « Lanterne 8 bits » (jcbianic/debussy-templates, pulled by the
-   console): palette indigo and gold at night, cream paper by day;
-   style on the base « orbite »: square corners, 1 px stroke, a hard
-   shadow offset by 4 px, an 8 px grid, JetBrains Mono everywhere,
-   titles in capitals, weight 700.
-   Gold (accent) = the page's actions. Lilac (human) = what waits
-   for the Director, nothing else. Red (bad) = errors.
+   « Clair de lune »: the page is the console's curtain, carried on.
+   Its scene opens the page; its palette (the nocturne, read from the
+   console by the build) is the page's only colours; its pixel is the
+   page's unit: every line, frame and step is a whole number of --px.
+   Moon = the ink and the page's actions. Status = what is said lower.
+   Amber = what waits for the Director, nothing else.
    ============================================================ */
 :root {
-  --ground: #0e1230; --surface: #1a2150; --raised: #222a57; --sunk: #05071b; --docked: #222a57;
-  --ink: #f4ecd6; --ink2: #b8c0e8; --ink3: #9199c0;
-  --line: #353d65; --line2: #5a627e;
-  --accent: #ffc96b; --on-accent: #1a2150;
-  --human: #c9a2ff; --human-bg: #33285e; --human-on: #1a1040;
-  --ok: #5fd3a8; --bad: #ff6b6b; --teal: #6fd8d0;
-  --cast: rgb(0 0 0 / .5);
-  --texture: color-mix(in srgb, var(--ink) 5%, transparent);
+  {{PALETTE}}
+  --night: var(--sk-curtain-night); --haze: var(--sk-curtain-haze); --black: var(--sk-curtain-ink); --shine: var(--sk-curtain-shine);
+  --moon: var(--sk-curtain-moon); --amber: var(--sk-curtain-accent); --status: var(--sk-curtain-status); --field: var(--sk-curtain-field);
+  /* The scale, as the curtain sets it: the smallest whole number of pixels per pixel of the scene that covers the first screen, 2 at least. */
+  --hero-h: max(100svh, 620px);
+  /* Wide screens ask for a world a little wider than they are, so that the moon can sit right of the middle (hero.css). */
+  --cover: 100vw;
+  --sw: max(round(up, var(--cover), 480px), round(up, calc(var(--hero-h) * 480 / 432), 480px), 960px);
+  --px: calc(var(--sw) / 480);
+  --u: calc(2 * var(--px));   /* a title's pixel: twice the scene's */
+  --sk-sw: var(--sw); --sk-px: var(--px); --sk-curtain-lag: 0s;
+  /* The console's preview reads these (seq.css). */
+  --ground: var(--field); --surface: var(--night); --raised: var(--haze); --sunk: var(--black); --docked: var(--night);
+  --ink: var(--moon); --ink2: var(--status); --ink3: var(--shine);
+  --line: var(--haze); --line2: color-mix(in srgb, var(--shine) 55%, var(--haze));
+  --accent: var(--moon); --on-accent: var(--night);
+  --human: var(--amber); --human-bg: color-mix(in srgb, var(--amber) 16%, var(--night)); --human-on: var(--night);
+  --teal: var(--shine); --cast: var(--black);
   --font: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --hard: 4px 4px 0 0 var(--cast);
-  --wrap: 1160px;
-  --gutter: clamp(20px, 5vw, 48px);
-  --section: clamp(72px, 10vw, 120px);
-  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --wrap: 1200px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --section: clamp(80px, 10vw, 144px);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --ground: #f4ecd6; --surface: #fbf6e9; --raised: #fdfbf4; --sunk: #eee6d2; --docked: #fdfbf4;
-    --ink: #1a1c3a; --ink2: #3d4270; --ink3: #5d6285;
-    --line: #d8d0bc; --line2: #a9a590;
-    --accent: #2a3470; --on-accent: #fbf6e9;
-    --human: #7b3fa6; --human-bg: #eadcf3; --human-on: #fbf6e9;
-    --ok: #1d6b50; --bad: #b0262a; --teal: #12666a;
-    --cast: rgb(26 28 58 / .35);
-    color-scheme: light;
-  }
-}
+@media (width >= 1100px) { :root { --cover: 108vw; } }
+@supports not (width: round(up, 1px, 1px)) { :root { --sw: max(100vw, calc(var(--hero-h) * 480 / 432), 960px); --px: 3px; } }
 
 /* ============ Ground ============ */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; color: var(--ink); font: 400 16px/1.65 var(--font);
-  background:
-    linear-gradient(var(--texture) 1px, transparent 1px) 0 0 / 8px 8px,
-    linear-gradient(90deg, var(--texture) 1px, transparent 1px) 0 0 / 8px 8px,
-    var(--ground);
-  background-attachment: fixed;
-  font-feature-settings: "tnum" 1, "zero" 0; -webkit-font-smoothing: antialiased;
-}
-::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); }
-* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; background: var(--night); }
+body { margin: 0; color: var(--status); background: var(--night); font: 400 16px/1.65 var(--font); font-synthesis: none; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+::selection { background: var(--moon); color: var(--night); }
+* { scrollbar-width: thin; scrollbar-color: var(--haze) var(--field); }
+:focus-visible { outline: var(--px) solid var(--moon); outline-offset: var(--px); }
+.btn--primary:focus-visible, .lang button[aria-pressed="true"]:focus-visible, .pbar__play:focus-visible, .cmd__copy:focus-visible { outline-color: var(--shine); }
 [hidden] { display: none !important; }
-a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+a { color: var(--moon); text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--shine); }
+a:hover { text-decoration-color: var(--moon); }
 svg { display: block; max-width: 100%; }
 .px { width: 18px; height: 18px; flex: none; shape-rendering: crispEdges; }
-h1, h2, h3 { margin: 0; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+h1, h2, h3 { margin: 0; font-weight: 700; color: var(--moon); text-wrap: balance; }
+strong, b { font-weight: 700; color: var(--moon); }
 p { margin: 0; text-wrap: pretty; }
-code { padding: 0 5px; border: 1px solid var(--line); background: var(--sunk); font: inherit; font-size: .92em; }
-.wrap { width: 100%; max-width: calc(var(--wrap) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
-.label { color: var(--ink3); font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; }
-.skip { position: absolute; left: 12px; top: -60px; z-index: 50; padding: 10px 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; }
-.skip:focus { top: 12px; }
+code { padding: 1px 6px; background: var(--field); color: var(--moon); font: inherit; font-size: .94em; }
+.wrap { position: relative; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--ink3); }
+.nw { white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -80px; z-index: 50; padding: 12px 16px; background: var(--moon); color: var(--night); text-decoration: none; }
+.skip:focus { top: 16px; }
 
-/* ============ Buttons: square keys that press in ============ */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 48px; padding: 0 20px; border: 1px solid var(--line2);
-  font: 700 15px/1.2 var(--font); text-decoration: none; cursor: pointer; text-align: center;
-  transition: transform .12s, box-shadow .12s, background-color .15s, border-color .15s;
+/* ============ Pixel titles: the curtain's letters, word by word, wrapping as text does ============ */
+.pxt { display: block; }
+.pxl { display: flex; flex-wrap: wrap; gap: calc(3 * var(--u)) calc(4 * var(--u)); }
+.pxw { flex: none; width: calc(var(--w) * var(--u)); height: calc(8 * var(--u)); max-width: none; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+@media (forced-colors: active) { .pxw { stroke: CanvasText; } }
+
+/* ============ The cartouche: the curtain's own frame, two lines of the haze around the night ============ */
+.cartouche {
+  background: var(--night); border: var(--px) solid var(--haze);
+  box-shadow: 0 0 0 var(--px) var(--night), 0 0 0 calc(2 * var(--px)) var(--haze);
 }
-.btn--primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--hard); }
-.btn--primary:hover { background: color-mix(in srgb, var(--accent) 88%, white); }
-.btn--primary:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 0 var(--cast); }
-.btn--ghost { background: var(--surface); color: var(--ink); }
-.btn--ghost:hover { border-color: var(--ink2); }
-.btn--small { min-height: 38px; padding: 0 14px; font-size: 13.5px; box-shadow: 3px 3px 0 0 var(--cast); }
-.btn[disabled] { opacity: .7; cursor: progress; transform: none; }
 
-/* ============ Header ============ */
-.top { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--ground); }
-.top__bar { display: flex; align-items: center; gap: 24px; height: 64px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: .02em; text-decoration: none; }
-/* The v6a lockup: the sign takes the accent, the word the ink (brand/logo/README.md). 32 px is its advised minimum. */
-.lockup { display: block; height: 32px; width: auto; aspect-ratio: 349.83 / 103.3; color: var(--ink); }
-.top .lockup { height: 36px; }
-.top__gh { margin-left: -4px; color: var(--ink2); font-size: 13.5px; font-weight: 700; letter-spacing: .02em; text-underline-offset: 4px; }
-.top__gh:hover { color: var(--ink); }
-.nav { display: flex; gap: 22px; margin-left: auto; }
-.nav a { color: var(--ink2); font-size: 13.5px; text-decoration: none; }
-.nav a:hover { color: var(--ink); text-decoration: underline; }
-.lang { display: inline-flex; border: 1px solid var(--line2); }
-.lang button { min-width: 40px; min-height: 34px; padding: 0 8px; border: 0; background: transparent; color: var(--ink3); font: 700 12.5px/1 var(--font); letter-spacing: .08em; cursor: pointer; }
-.lang button + button { border-left: 1px solid var(--line2); }
-.lang button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
-.lang button:not([aria-pressed="true"]):hover { color: var(--ink); }
-@media (width <= 1020px) { .nav { display: none; } .lang { margin-left: auto; } }
-@media (width <= 640px) { .top .btn, .top__gh { display: none; } }
+/* ============ Buttons: a block of moonlight; pressed, it sinks one pixel ============ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 48px; padding: 0 24px; border: 0;
+  font: 700 16px/1.1 var(--font); text-decoration: none; cursor: pointer; text-align: center;
+}
+.btn--primary { background: var(--moon); color: var(--night); }
+.btn--primary:hover { box-shadow: 0 0 0 var(--px) var(--night), 0 0 0 calc(2 * var(--px)) var(--moon); }
+.btn--ghost { background: var(--night); color: var(--moon); box-shadow: inset 0 0 0 var(--px) var(--shine); }
+.btn--ghost:hover { box-shadow: inset 0 0 0 var(--px) var(--moon); }
+.btn:active { transform: translateY(var(--px)); }
+.btn--small { min-height: 40px; padding: 0 16px; font-size: 14px; }
+
+/* ============ Header: set in the sky, it scrolls away with it ============ */
+.top { position: absolute; inset: 0 0 auto; z-index: 20; }
+.top__bar { display: flex; align-items: center; gap: 24px; height: 72px; }
+.brand { display: inline-flex; padding: 8px 0; color: var(--moon); text-decoration: none; --u: var(--px); }
+.top__gh { font-size: 14px; }
+.lang { display: inline-flex; margin-left: auto; border: var(--px) solid var(--haze); background: var(--night); }
+.lang button { min-width: 44px; min-height: 34px; padding: 0 8px; border: 0; background: none; color: var(--status); font: 700 13px/1 var(--font); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--moon); color: var(--night); }
+.lang button:not([aria-pressed="true"]):hover { color: var(--moon); }
+@media (width <= 640px) { .top .btn, .top__gh { display: none; } .top__bar { height: 64px; } }
 
 /* Mobile: the call to action docks at the thumb once the hero's has scrolled away. */
 .dock { display: none; }
 @media (width <= 640px) {
   .dock {
-    display: block; position: fixed; inset: auto 0 0; z-index: 30; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line2); background: var(--docked);
-    transform: translateY(110%); transition: transform .35s var(--ease-out);
+    display: block; position: fixed; inset: auto 0 0; z-index: 30; padding: 12px var(--gutter) calc(16px + env(safe-area-inset-bottom));
+    background: var(--field); border-top: var(--px) solid var(--haze);
+    transform: translateY(110%); transition: transform .24s steps(4);
   }
   .dock[data-show] { transform: none; }
   .dock .btn { width: 100%; }
 }
 
-
 /* ============ Sections ============ */
-.section { padding-block: var(--section); border-top: 1px solid var(--line); }
-.section h2 { font-size: clamp(1.35rem, 1rem + 1.3vw, 2rem); line-height: 1.2; max-width: 26ch; }
-.section__lede { margin-top: 18px; max-width: 60ch; color: var(--ink2); }
+.section { position: relative; padding-block: var(--section); }
+.section__h { margin-bottom: clamp(40px, 5vw, 72px); }
 
+/* A band of the scene's own dither (a layer in its form, filled with its patterns): the haze thinning into the night. */
+.band { position: relative; height: calc(var(--rows) * var(--px)); overflow: hidden; overflow: clip; }
+.band .curtain__layer { left: round(calc(50vw - var(--sw) / 2), 1px); }
 
-
-/* Split: the heading on the left, what it covers on the right. */
-.split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px 24px; }
-.split > header { grid-column: 1 / span 4; }
-.split__body { grid-column: 5 / span 8; min-width: 0; }
-@media (width <= 900px) { .split > header, .split__body { grid-column: 1 / -1; } }
-
-/* Footer */
-.foot { padding-block: 40px 56px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 13px; }
-.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
-.foot p { max-width: 64ch; }
-@media (width <= 640px) { .foot { padding-bottom: 110px; } }
+/* Footer: the word, as the curtain signs. */
+.foot { padding-block: 56px 72px; font-size: 14px; }
+.foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; }
+.foot .pxt { color: var(--moon); --u: var(--px); }
+.foot p { max-width: 60ch; }
+@media (width <= 640px) { .foot { padding-bottom: 128px; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .dock, .btn { transition: none; }
 }
