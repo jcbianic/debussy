@@ -295,3 +295,37 @@ test("332:C1 a comment on a file and a comment on lines wait in one queue and go
   (find("[data-test=card-queue-send]") as HTMLButtonElement).click();
   assert.equal(emitted.send!.length, 1);
 });
+
+const THREE = [
+  { artifact: 7, number: 412, url: "u/412", state: "merged", title: "Le tri", read: false },
+  { artifact: 9, number: 418, url: "u/418", state: "closed", title: "Le tri, bis", read: false },
+  { artifact: 12, number: 421, url: "u/421", state: "open", title: "Le tri, ter", read: true },
+];
+
+test("the head of the summary names, for each repository with a selector, the pull request read: its state and number, and nothing for a repository of one", async () => {
+  const api = { ...SOURCE, repository: "api", repository_name: "acme/api" };
+  const many = { ...SOURCE, pull: 421, pulls: THREE };
+  const files = [CHANGES[0]!, { ...CHANGES[1]!, path: "api/notes.md", repository: "api" }];
+  const { findAll } = await mount(Changes, { files, sources: [many, api] });
+  const pulls = findAll(".card-summary__head .card-summary__pull");
+  assert.equal(pulls.length, 1);
+  assert.match(pulls[0]!.textContent!, /acme\/app/);
+  assert.match(pulls[0]!.textContent!, /#421/);
+  assert.equal(pulls[0]!.querySelector("[data-state]")!.getAttribute("data-state"), "open");
+  assert.equal(pulls[0]!.getAttribute("aria-label"), "PR lue dans acme/app : #421, ouverte. Afficher la liste des fichiers pour en choisir une autre");
+  assert.equal((await mount(Changes, { files, sources: [SOURCE, api] })).find(".card-summary__pulls"), null);
+});
+
+test("folded, a click on that entry unfolds the list", async () => {
+  const many = { ...SOURCE, pull: 421, pulls: THREE };
+  const { find } = await mount(Changes, { files: CHANGES, sources: [many] });
+  const fold = find("[data-test=card-summary-fold]")!;
+  (fold as HTMLButtonElement).click();
+  await Promise.resolve();
+  assert.equal(fold.getAttribute("aria-expanded"), "false");
+  assert.equal(find(".card-summary__head")!.getAttribute("data-shut"), "true");
+  (find(".card-summary__pull") as HTMLButtonElement).click();
+  await Promise.resolve();
+  assert.equal(fold.getAttribute("aria-expanded"), "true");
+  assert.equal(find(".card-summary__head")!.getAttribute("data-shut"), null);
+});

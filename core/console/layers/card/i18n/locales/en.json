@@ -485,6 +485,8 @@
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} unreadable",
       "pullsOf": "Pull request read in {repo}",
+      "pullMenu": "Pull request read in {repo}: #{n}, {state}. Choose another one",
+      "pullFold": "Pull request read in {repo}: #{n}, {state}. Show the file list to choose another one",
       "pullOpen": "Open PR #{n} on GitHub",
       "pullState": { "open": "open", "merged": "merged", "closed": "closed" },
       "stale": "Base read on origin, no recent fetch",

@@ -6,12 +6,22 @@ import type { CardDiffSource } from "../../utils/cards";
 
 const { t } = useI18n();
 const { ago } = useFormat();
+const MENU_FROM = 4;
 const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean }>();
 const route = useRoute();
 const stateWord = (state: string) => (state === "open" ? t("card.changes.pullState.open") : state === "merged" ? t("card.changes.pullState.merged") : state === "closed" ? t("card.changes.pullState.closed") : "");
 /** An option's tooltip: its number, its title and its state in words. */
 const tip = (p: CardDiffSource["pulls"][number]) => [`#${p.number}`, p.title, stateWord(p.state)].filter(Boolean).join(" · ");
 const read = computed(() => props.source.pulls.find((p) => p.read));
+const name = computed(() => props.source.repository_name || t("card.changes.instance"));
+/** Beyond four options a row of links no longer fits: the selector is a menu, with the same links. */
+const menu = computed(() => props.source.pulls.length > MENU_FROM);
+const items = computed(() => props.source.pulls.map((p) => ({ label: tip(p), to: { query: { ...route.query, pull: p.artifact } }, pull: p, onSelect: () => { chose.value = true; } })));
+// Choosing in the menu closes it and navigates; the diff is read next, the button staying in place (aria-disabled, never disabled: a disabled button drops the focus).
+// Once that read ends the focus is put back on the button, where the keyboard left it.
+const trigger = ref<HTMLButtonElement | null>(null);
+const chose = ref(false);
+watch(() => props.busy, (now) => { if (!now && chose.value) { chose.value = false; nextTick(() => trigger.value?.focus()); } });
 const emit = defineEmits<{ reread: [] }>();
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
 const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default");
@@ -24,7 +34,15 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       <UIcon :name="mark.icon" class="icon-m" :data-muted="mark.muted || undefined" :data-source="source.source" data-test="card-repo-source" />
       <b :title="source.repository || undefined">{{ source.repository_name || t("card.changes.instance") }}</b>
       <div v-if="source.pulls.length" class="card-repo__pulls" data-test="card-repo-pulls">
-        <div class="segmented" role="group" :aria-label="t('card.changes.pullsOf', { repo: source.repository_name || t('card.changes.instance') })">
+        <UDropdownMenu v-if="menu && read" :items="items" :content="{ align: 'start' }" :ui="{ content: 'card-pulls__list' }">
+          <button ref="trigger" type="button" class="card-pulls__btn" :aria-label="t('card.changes.pullMenu', { repo: name, n: read.number, state: stateWord(read.state) })" :aria-disabled="busy ? 'true' : undefined" :data-busy="busy ? '' : undefined" data-test="card-repo-menu">
+            <UIcon :name="CARD_PULL_ICON[read.state] ?? CARD_PULL_ICON.open!" class="icon-s" :data-state="read.state || undefined" /><b class="num">#{{ read.number }}</b><span>{{ read.title }}</span><UIcon name="i-lucide-chevron-down" class="icon-s" />
+          </button>
+          <template #item="{ item }">
+            <span class="card-pulls__opt"><UIcon :name="CARD_PULL_ICON[item.pull.state] ?? CARD_PULL_ICON.open!" class="icon-m" :data-state="item.pull.state || undefined" /><b class="num">#{{ item.pull.number }}</b><span :title="item.pull.title">{{ item.pull.title }}</span><small v-if="item.pull.state">{{ stateWord(item.pull.state) }}</small><UIcon v-if="item.pull.read" name="i-lucide-check" class="icon-s card-pulls__tick" data-test="card-pulls-tick" /></span>
+          </template>
+        </UDropdownMenu>
+        <div v-else class="segmented" role="group" :aria-label="t('card.changes.pullsOf', { repo: name })">
           <NuxtLink v-for="p in source.pulls" :key="p.artifact" :to="{ query: { ...route.query, pull: p.artifact } }" :title="tip(p)" :aria-current="p.read ? 'true' : undefined" :aria-disabled="busy ? 'true' : undefined" :data-busy="busy && p.read ? '' : undefined" :data-pull="p.artifact">
             <UIcon :name="CARD_PULL_ICON[p.state] ?? CARD_PULL_ICON.open!" class="segmented__icon" :data-state="p.state || undefined" /><span v-if="p.state" class="sr-only">{{ stateWord(p.state) }}, </span>#{{ p.number }}
           </NuxtLink>

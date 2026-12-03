@@ -25,6 +25,8 @@ const BY_LABEL = { module: tk("card.changes.byModule"), nature: tk("card.changes
 const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_LABEL[id]) })));
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
 const nothing = computed(() => !!filter.value.trim() && !contents.value.sections.some((x) => x.groups.length));
+/** Each repository with a selector and the pull request it was read on: what the folded head keeps in view (card 319). */
+const pulled = computed(() => (props.sources ?? []).flatMap((x) => { const p = x.pulls.find((y) => y.read); return p ? [{ key: x.repository, name: x.repository_name || t("card.changes.instance"), pull: p, state: p.state ? t(`card.changes.pullState.${p.state}`) : "" }] : []; }));
 const lacking = computed(() => contents.value.sections.some((x) => x.source.missing));
 </script>
 
@@ -35,10 +37,13 @@ const lacking = computed(() => contents.value.sections.some((x) => x.source.miss
     <BaseEmpty v-else-if="!sources?.length">{{ t("card.changes.noRepository") }}</BaseEmpty>
     <div v-else class="card-changes__cols">
       <div class="card-changes__side" :aria-label="t('card.changes.summary')" data-test="card-summary">
-        <div class="card-summary__head">
+        <div class="card-summary__head" :data-shut="shut || undefined">
           <p class="card-summary__total" data-test="card-summary-total"><b>{{ t("card.changes.total", { n: contents.files }, contents.files) }}</b><span class="num"><i class="card-add">+{{ contents.added }}</i> <i class="card-del">−{{ contents.removed }}</i></span>
             <span class="card-summary__seen num" :title="t('card.changes.seenProgress', { seen: contents.seen, n: contents.files }, contents.seen)" :data-done="contents.seen === contents.files || undefined" data-test="card-summary-seen"><UIcon :name="contents.seen === contents.files ? 'i-lucide-circle-check' : 'i-lucide-eye-off'" aria-hidden="true" />{{ contents.seen }}/{{ contents.files }}</span>
             <button type="button" class="card-summary__fold" :aria-expanded="!shut" :aria-label="shut ? t('card.changes.summaryOpen') : t('card.changes.summaryShut')" data-test="card-summary-fold" @click="shut = !shut"><UIcon :name="shut ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'" aria-hidden="true" /></button></p>
+          <p v-if="pulled.length" class="card-summary__pulls" data-test="card-summary-pulls">
+            <button v-for="x in pulled" :key="x.key" type="button" class="card-summary__pull" :aria-label="t('card.changes.pullFold', { repo: x.name, n: x.pull.number, state: x.state })" @click="shut = false">{{ x.name }} <UIcon :name="CARD_PULL_ICON[x.pull.state] ?? CARD_PULL_ICON.open!" class="icon-s" :data-state="x.pull.state || undefined" /><b class="num">#{{ x.pull.number }}</b><UIcon name="i-lucide-chevron-down" class="icon-s" aria-hidden="true" /></button>
+          </p>
           <BaseSegmented :model-value="by" :options="options" :label="t('card.changes.by')" @update:model-value="(b) => emit('act', { by: b })" />
           <UInput :model-value="filter" icon="i-lucide-search" size="sm" autocomplete="off" :placeholder="t('card.changes.filter')" :aria-label="t('card.changes.filter')" data-test="card-summary-filter" @update:model-value="(q) => emit('act', { filter: String(q ?? '') })" />
         </div>
