@@ -333,7 +333,19 @@ def test_media_drops_only_a_file_of_its_own_key_never_a_path_that_leaves_it(tmp_
     kept = media.write(1, "a.md", b"x")
     outside = tmp_path / "outside.txt"
     outside.write_text("x")
-    for name in ("", "..", "../outside.txt", "../../outside.txt", "a/b/c.md", "sub/..", "../a.md", "/a.md", "sub/", "sub\\a.md", kept + "/.."):
+    for name in (
+        "",
+        "..",
+        "../outside.txt",
+        "../../outside.txt",
+        "a/b/c.md",
+        "sub/..",
+        "../a.md",
+        "/a.md",
+        "sub/",
+        "sub\\a.md",
+        kept + "/..",
+    ):
         with pytest.raises(DomainError) as e:
             media.drop(1, name)
         assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
