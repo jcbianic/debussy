@@ -4,7 +4,7 @@
 // on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
 import { cardKept } from "../utils/cardDrafts";
 import { cardReviewQueue, cardReviewStore } from "../utils/cardReview";
-import type { CardChange, CardDiffSource, CardReviewComment } from "../utils/cards";
+import { cardDiffWarned, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
 
 import { cardDiffSaidText, type CardDiffAct, type CardDiffSaid } from "../utils/cardDiffMove";
 import { useCardDiffReading } from "./useCardDiffReading";
@@ -13,6 +13,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
   const tongue = useTongue();
   const route = useRoute();
   const api = useCardsApi();
+  const mark = ref<{ count: number; warn: number } | null>(null);   // what the Diff tab says (its count, its warnings): kept from the last default read
   const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
   const files = ref<CardChange[] | null>(null);   // null: not read yet
   const branch = ref<string | null>(null);   // the branch read, "" when the card has none; null: not read yet
@@ -59,6 +60,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       files.value = d.files;
       branch.value = d.branch;
       sources.value = d.sources;
+      if (!pull()) mark.value = { count: d.files.length, warn: cardDiffWarned(d.sources) };   // the tab's mark is the default read's, whatever pull request is chosen
       failure.value = "";
     } catch (e) {
       if (mine === reads) failure.value = errorText(e, tongue.value);
@@ -76,5 +78,5 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
     watch(() => JSON.stringify(moved()), () => { if (open()) void read(); else stale = true; });
     watch(open, (now) => { if (now && stale) { stale = false; void read(); } });
   });
-  return { files, branch, sources, read, busy, failure, selected, select, step, seenNext, hunk, note, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  return { files, branch, sources, mark, read, busy, failure, selected, select, step, seenNext, hunk, note, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

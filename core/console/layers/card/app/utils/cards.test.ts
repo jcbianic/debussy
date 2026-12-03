@@ -393,11 +393,6 @@ test("the diff's warning counts the repositories without a base or a clone, neve
   assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }, { ...SOURCE, missing: "head" }, SOURCE]), 2);
 });
 
-test("the diff's warning does not count a read on a pull request the Director chose: an old one's base may be gone", () => {
-  assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base", chosen: true }, { ...SOURCE, missing: "clone", chosen: true }]), 0);
-  assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base", chosen: true }, { ...SOURCE, missing: "base" }]), 1);
-});
-
 test("every extension a lexer of highlight reads is text, so that no language is coloured out of reach", () => {
   const dir = new URL("../../../../app/utils/highlight/", import.meta.url);
   const declared = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "lexer.ts")

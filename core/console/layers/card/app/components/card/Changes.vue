@@ -6,7 +6,7 @@
 // are grouped by module, unfiltered.
 import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
-import type { CardChange, CardDiffSource, CardReviewComment } from "../../utils/cards";
+import { cardPullWord, type CardChange, type CardDiffSource, type CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
 const label = useLabel();
@@ -26,7 +26,7 @@ const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_L
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
 const nothing = computed(() => !!filter.value.trim() && !contents.value.sections.some((x) => x.groups.length));
 /** Each repository with a selector and the pull request it was read on: what the folded head keeps in view (card 319). */
-const pulled = computed(() => (props.sources ?? []).flatMap((x) => { const p = x.pulls.find((y) => y.read); return p ? [{ key: x.repository, name: x.repository_name || t("card.changes.instance"), pull: p, state: p.state === "open" ? t("card.changes.pullState.open") : p.state === "merged" ? t("card.changes.pullState.merged") : p.state === "closed" ? t("card.changes.pullState.closed") : "" }] : []; }));
+const pulled = computed(() => (props.sources ?? []).flatMap((x) => { const p = x.pulls.find((y) => y.read); return p ? [{ key: x.repository, name: x.repository_name || t("card.changes.instance"), pull: p, state: cardPullWord(p.state, t) }] : []; }));
 const lacking = computed(() => contents.value.sections.some((x) => x.source.missing));
 </script>
 

@@ -26,7 +26,7 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; feedbackCount?: number; feedbackItems?: readonly CardFeedbackItem[]; feedbackTo?: string; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  changes?: readonly CardChange[] | null; changesReading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; changesSources?: readonly CardDiffSource[] | null; changesFile?: CardChange | null; changesBusy?: boolean; changesFailure?: string;
+  changes?: readonly CardChange[] | null; changesReading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; changesSources?: readonly CardDiffSource[] | null; changesMark?: { count: number; warn: number } | null; changesFile?: CardChange | null; changesBusy?: boolean; changesFailure?: string;
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
   forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
 }>();
@@ -78,7 +78,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
   <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <CardCourse :detail="detail" :active="tab" :diff="changes?.length" :diff-warn="cardDiffWarned(changesSources ?? [])" :fresh="newPieces" @select="(t) => emit('tab', t)">
+      <CardCourse :detail="detail" :active="tab" :diff="changesMark ? changesMark.count : changes?.length" :diff-warn="changesMark ? changesMark.warn : cardDiffWarned(changesSources ?? [])" :fresh="newPieces" @select="(t) => emit('tab', t)">
         <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => emit('tab', t)" @tidy="emit('tidy')" /></template>
       </CardCourse>
       <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">

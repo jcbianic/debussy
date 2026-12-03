@@ -1210,6 +1210,8 @@ class Cards:
         Director chose (0: none): one that is no pull request of a repository read here is refused, `PULL`, before git or GitHub is asked; `alone`
         reads only the repository of that pull request (a review's comments are checked against it alone). Its files are named by the repository's id (`api/src/x.py`)."""
         if not c.board:
+            if pull:
+                raise not_found("PULL", f"carte {c.id} : cette PR n'est pas l'une de celles que la carte a déposées dans un dépôt lu")
             return [], Changes()
         repositories = self._boards.repositories(c.board)
         default = next((r for r in repositories if r.default), None)
@@ -1494,9 +1496,18 @@ class Cards:
     @staticmethod
     def _read_on(wants: builtins.list[bs.Want], changes: Changes) -> dict[str, int]:
         """The artifact of the pull request each file of a read was read on (0: none was), by the file's path as the diff names it."""
-        return {
-            f"{w.prefix}/{f.path}" if w.prefix else f.path: w.artifact for w, r in zip(wants, changes.reads, strict=True) for f in r.files
-        }
+        return {Cards._path(w, f.path): w.artifact for w, r in zip(wants, changes.reads, strict=True) for f in r.files}
+
+    @staticmethod
+    def _path(w: bs.Want, path: str) -> str:
+        """The path of a file of a read as the diff names it: by the repository's id when it is not the default one."""
+        return f"{w.prefix}/{path}" if w.prefix else path
+
+    def _named(self, c: CardEntry, held: Mapping[int, Artifact]) -> Callable[[int], int]:
+        """The artifact that names the pull request an artifact deposited holds (`branches.pull_named`: the last deposit of its address); 0 for none."""
+        deposits = [(n, a.deposit.url) for n, a in sorted(held.items()) if is_pull(a.deposit.url)]
+        names = {r.id: r.repository for r in self._boards.repositories(c.board)} if c.board else {}
+        return lambda n: bs.pull_named(deposits, names, n)
 
     def _reviewed(self, c: CardEntry, line: Review, caller: Caller, pen: _Pen, read: Sequence[_Seen]) -> _Penned:
         """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none,
@@ -1985,12 +1996,14 @@ class Cards:
         at = self._runner_name(self._runner_at(str(c.id)))  # the runner the diff is read for: said by each source read on a copy
         branch, files = changes.branch, changes.files
         where = {
-            f"{w.prefix}/{f.path}" if w.prefix else f.path: (w.repository, w.artifact if w.chosen else 0)
+            self._path(w, f.path): (w.repository, w.artifact if w.chosen else 0)
             for w, r in zip(wants, changes.reads, strict=True)
             for f in r.files
         }
         with self._lock:
-            reviewed = j.reviews(journal, files, self._names(e.actor for e in journal), self._read_on(wants, changes))
+            reviewed = j.reviews(
+                journal, files, self._names(e.actor for e in journal), self._read_on(wants, changes), self._named(c, held)
+            )
         return CardDiff(
             card=c.id,
             branch=branch,

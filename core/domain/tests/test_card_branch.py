@@ -802,6 +802,39 @@ def test_a_comment_written_before_card_319_is_shown_as_before():
     assert [x.text for x in j.reviews([old, new], files, {}, {"a.py": 0})["a.py"]] == ["Ancien"]
 
 
+def test_choosing_the_last_pull_of_a_card_that_declares_its_branch_reads_that_pull(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, Branch(head="t1", base="main"))
+    assert world.cards.diff(c).sources[0].head == "t1"
+    [s] = world.cards.diff(c, pull=arts[2]).sources
+    assert (s.chosen, s.head, s.source) == (True, "t3", "pull")
+
+
+def test_a_chosen_pull_github_cannot_read_leaves_the_default_read_unnamed(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    del world.on_pulls[f"{APP}1"]
+    [s] = world.cards.diff(c, pull=arts[0]).sources
+    assert (s.chosen, s.pull) == (False, 3)
+
+
+def test_a_card_without_a_board_refuses_a_pull_too(world):
+    c = str(world.cards.create(NewCard(title="T")).id)
+    e = refusal(lambda: world.cards.diff(c, pull=999))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
+
+
+def test_a_comment_stays_shown_when_the_same_pull_is_deposited_again(world):
+    c = card(world)
+    stacked(world.folder.parent)
+    deposit(world, c, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
+    world.cards.write(c, ReviewComment(path="b.py", line=1, text="Pourquoi ?"), DIRECTOR)
+    deposit(world, c, PR)  # the same address again: a new artifact, the same pull request
+    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Pourquoi ?"]
+
+
 def test_a_review_naming_a_pull_that_is_not_the_card_s_is_refused_before_git(world):
     c = card(world)
     stacked_three(world, c)
