@@ -6,7 +6,7 @@ import type { CardChange, CardDiffSource, CardReviewComment } from "../../utils/
 
 import ChangeFiles from "./ChangeFiles.vue";
 
-const file = (path: string, nature: CardChange["nature"], more: Partial<CardChange> = {}): CardChange => ({ path, nature, kind: "edit", added: 3, removed: 1, rows: [], truncated: false, comments: [], repository: "app", ...more });
+const file = (path: string, nature: CardChange["nature"], more: Partial<CardChange> = {}): CardChange => ({ path, nature, kind: "edit", added: 3, removed: 1, rows: [], truncated: false, comments: [], repository: "app", pull: 0, ...more });
 const SENT = { line: 1, side: "new", text: "x", at: "", actor: "d", actor_name: "D", anchor: "", outdated: false } as CardChange["comments"][number];
 const FILES = [
   file("core/console/A.vue", "source", { kind: "write", comments: [SENT, { ...SENT, outdated: true }] }), file("core/console/A.test.ts", "test"),

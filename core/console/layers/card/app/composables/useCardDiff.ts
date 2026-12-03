@@ -11,6 +11,7 @@ import { useCardDiffReading } from "./useCardDiffReading";
 
 export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
   const tongue = useTongue();
+  const route = useRoute();
   const api = useCardsApi();
   const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
   const files = ref<CardChange[] | null>(null);   // null: not read yet
@@ -46,21 +47,27 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
     if (done) { queue.value = []; await read(); }
     return done;
   };
+  /** The pull request chosen, in the address (`?pull=<artifact>`): an integer above 0, else 0, the default read. */
+  const pull = () => { const n = Number(route.query.pull); return Number.isInteger(n) && n > 0 ? n : 0; };
+  let reads = 0;   // a read that comes back after a later one was asked is dropped
   async function read() {
+    const mine = ++reads;
     busy.value = true;
     try {
-      const d = await api.diff(card());
+      const d = await api.diff(card(), pull());
+      if (mine !== reads) return;
       files.value = d.files;
       branch.value = d.branch;
       sources.value = d.sources;
       failure.value = "";
     } catch (e) {
-      failure.value = errorText(e, tongue.value);
+      if (mine === reads) failure.value = errorText(e, tongue.value);
     } finally {
-      busy.value = false;
+      if (mine === reads) busy.value = false;
     }
   }
   watch(card, () => { files.value = null; branch.value = null; sources.value = []; load(); void read(); });
+  watch(() => route.query.pull, () => { void read(); });
   watch(queue, keep, { deep: true });
   onMounted(load);
   onMounted(() => {

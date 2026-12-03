@@ -32,7 +32,7 @@ const covers = (c: { line: number; end_line?: number | null; side: string }) => 
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
-const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path));
+const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path && (c.pull ?? 0) === (props.file.pull ?? 0)));
 const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) => {   // `heads`: the hunks met so far, to number them
   if (r.kind === "hunk") heads++;
   const spot = spotOf(r);
@@ -123,7 +123,7 @@ function add() {
   const text = draft.value.trim();
   const r = range.value;
   if (!text || !r) return;
-  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(attached.value.length ? { files: attached.value } : {}) });
+  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(props.file.pull ? { pull: props.file.pull } : {}), ...(attached.value.length ? { files: attached.value } : {}) });
   close();
 }
 watch(() => props.file.path, () => { close(); dragging.value = false; before = null; });
