@@ -55,6 +55,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
                                 # instance's root, git-ignored, made when needed; relative: from the instance's root); it holds nothing
                                 # of the user's own `~/.claude`, no CLAUDE.md, command or skill
     DEBUSSY_VIBE_DIR=.vibe-b    # the same for Mistral Vibe (its `VIBE_HOME`; default: `.vibe-instance/`); never `~/.vibe`
+    DEBUSSY_MANAGED_DIR=.mgd    # the same for the harness `managed` (the Anthropic key; default: `.managed-instance/`)
     DEBUSSY_VIBE=/opt/bin/vibe  # the Vibe executable (default: `vibe` on the PATH)
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
@@ -222,6 +223,7 @@ LOCAL_KEYS = (
     "DEBUSSY_LISTEN_ADDRESS",
     "DEBUSSY_CLAUDE_DIR",
     "DEBUSSY_VIBE_DIR",
+    "DEBUSSY_MANAGED_DIR",
     "DEBUSSY_VIBE",
 )
 CLAUDE_FOLDER = (
@@ -230,6 +232,7 @@ CLAUDE_FOLDER = (
 VIBE_FOLDER = (
     ".vibe-instance"  # Mistral Vibe's folder of the instance, by default (its `VIBE_HOME`): its key and its session logs, never versioned
 )
+MANAGED_FOLDER = ".managed-instance"  # the folder of the harness `managed`, by default: the Anthropic key, never versioned (card 334)
 
 
 def read_local(folder: Path) -> dict[str, str]:

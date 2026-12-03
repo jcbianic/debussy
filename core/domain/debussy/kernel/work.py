@@ -61,6 +61,7 @@ class Work:
             "DEBUSSY_RUNTIME": str(settings.runtime.resolve()),
             "DEBUSSY_CLAUDE_DIR": str(settings.claude_dir.resolve()),
             "DEBUSSY_VIBE_DIR": str(settings.vibe_dir.resolve()),
+            "DEBUSSY_MANAGED_DIR": str(settings.managed_dir.resolve()),
             "DEBUSSY_GATEWAY_PORT": str(number),  # a command the gateway runs starts runs whose launcher must find it again
             **({"DEBUSSY_INSTANCE": str(settings.instance.folder.resolve())} if settings.instance else {}),
             **({"DEBUSSY_HOME": str(settings.home.resolve())} if settings.home else {}),

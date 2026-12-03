@@ -16,6 +16,8 @@ DEBUSSY_TOKEN     a run's token (ADR 0075, amended): the Debussy of a run's work
 DEBUSSY_CLAUDE_DIR  Claude Code's folder for this instance (`Settings.claude_dir`), handed to its sessions, its `auth` commands and its quota
                   probe as CLAUDE_CONFIG_DIR: its login and its transcripts, one account per instance (ADR 0020). Default: `.claude-instance/`
                   at the instance's root (git-ignored); a relative one is read from there; bare, `<runtime>/.claude-instance`. Never `~/.claude`
+DEBUSSY_MANAGED_DIR  the folder of the harness `managed` (`Settings.managed_dir`): the Anthropic key, in `.env` (card 334). Default: `.managed-instance/`
+                  at the instance's root (git-ignored); bare, `<runtime>/.managed-instance`
 DEBUSSY_VIBE_DIR  Mistral Vibe's folder for this instance (`Settings.vibe_dir`), handed to its Vibe sessions as VIBE_HOME: its key (`.env`) and its
                   session logs (ADR 0090). Default: `.vibe-instance/` at the instance's root (git-ignored); bare, `<runtime>/.vibe-instance`. Never `~/.vibe`
 DEBUSSY_VIBE      the Vibe executable (default: `vibe` on the PATH)
@@ -99,6 +101,17 @@ class Settings:
         if named:
             return base / Path(named).expanduser()
         return base / _instance.VIBE_FOLDER
+
+    @property
+    def managed_dir(self) -> Path:
+        """The folder of the harness `managed` for this instance (card 334, ADR 0115): the Anthropic key (`.env`) and what the pump keeps.
+        DEBUSSY_MANAGED_DIR (relative: from the instance's root), else `.managed-instance/` at its root, else, bare,
+        `<runtime>/.managed-instance`. Not made here."""
+        base = self.instance.folder if self.instance else self.runtime
+        named = self.env.get("DEBUSSY_MANAGED_DIR")
+        if named:
+            return base / Path(named).expanduser()
+        return base / _instance.MANAGED_FOLDER
 
     @property
     def benches(self) -> Path:

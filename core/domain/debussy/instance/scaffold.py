@@ -13,7 +13,19 @@ from pathlib import Path
 from typing import get_args
 
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, VIBE_FOLDER, Instance, Language, read, released, tagged
+from debussy.kernel.instance import (
+    CLAUDE_FOLDER,
+    FILE,
+    LOCAL,
+    MANAGED_FOLDER,
+    PRODUCT,
+    VIBE_FOLDER,
+    Instance,
+    Language,
+    read,
+    released,
+    tagged,
+)
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
@@ -21,6 +33,7 @@ IGNORED = (
     LOCAL,
     f"/{CLAUDE_FOLDER}/",
     f"/{VIBE_FOLDER}/",
+    f"/{MANAGED_FOLDER}/",
 )  # what an instance's repository never versions: this machine's settings, the Claude Code and Mistral Vibe folders
 
 

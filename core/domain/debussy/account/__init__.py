@@ -25,9 +25,10 @@ the ledger; and those kept), store.py (its tables), service.py (`Accounts`). The
 Code reports it in the stream of every run (ADR 0020).
 
 DEBUSSY_CLAUDE   the `claude` executable, the one the sessions run (default: claude)
+DEBUSSY_ANTHROPIC_API   Anthropic's API address the key is tried against (the tests: a played Anthropic)
 DEBUSSY_CLAUDE_DIR   the instance's Claude Code folder, whose login this brick shows and changes (`Settings.claude_dir`)
 
-`provider.py`: the port, one adapter per harness that has an account (`claude.py`, `vibe.py`), each saying what its account is (`About`);
+`provider.py`: the port, one adapter per harness that has an account (`claude.py`, `vibe.py`, `managed.py`), each saying what its account is (`About`);
 the service asks that, never a harness's name, and the first provider `wire` gives is the instance's main account (the one expected, whose
 quota is read). A verb that names no harness is the main one's.
 """
@@ -37,6 +38,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from debussy.account.claude import Claude, ClaudeAccount
+from debussy.account.managed import API as ANTHROPIC_API
+from debussy.account.managed import Managed
 from debussy.account.model import (
     Account,
     AccountCheck,
@@ -66,7 +69,8 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     in the runtime's `probe/` folder."""
     claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir), settings.runtime)
     vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir, api=settings.env.get("DEBUSSY_MISTRAL_API", API))
-    providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
+    managed = Managed(settings.managed_dir, api=settings.env.get("DEBUSSY_ANTHROPIC_API", ANTHROPIC_API))
+    providers: list[Provider] = [claude, vibe, managed]  # the first is the main account: the one expected, whose quota is read
     # a quota for each provider that is a `Meter`; what the runs saw of it is Claude's alone
     quotas = {
         p.about.harness: Quotas(
