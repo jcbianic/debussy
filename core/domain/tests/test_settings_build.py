@@ -419,6 +419,7 @@ def test_without_env_local_the_instance_has_its_own_hidden_claude_folder(tmp_pat
     )  # bare: never ~/.claude
 
 
+@pytest.mark.proves("333:C3")
 def test_the_benches_are_in_the_runtime_with_or_without_an_instance(tmp_path):
     folder = _acme(tmp_path)
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})

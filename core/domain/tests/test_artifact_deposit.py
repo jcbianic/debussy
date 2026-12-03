@@ -184,6 +184,7 @@ def test_pruned_files_are_marked_in_the_owners_transaction_then_dropped(w):
         w.artifacts.path("12", b)
 
 
+@pytest.mark.proves("333:C1")
 def test_each_deposit_of_a_type_is_a_new_file_in_the_types_folder_and_the_first_is_left_alone(w):
     [a] = w.deposit(NOTES, [w.file("n.md", "un")])
     [b] = w.deposit(NOTES, [w.file("n.md", "deux")])
@@ -199,6 +200,7 @@ def test_captures_are_kept_under_the_types_folder(w):
     assert {w.artifacts.path(OWNER, x).parent for x in (a, b)} == {w.media / "12" / "screens"}
 
 
+@pytest.mark.proves("333:C2")
 def test_a_deposit_from_before_the_folders_stays_flat_and_is_read_and_pruned_as_ever(w):
     [a] = w.deposit(NOTES, [w.file("a.md", "ancien")])
     flat = w.media / "12" / "0123456789ab-old.md"  # a line from before: its `file` has no folder
