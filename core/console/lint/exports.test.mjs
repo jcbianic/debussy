@@ -29,6 +29,13 @@ test("the files outside app/ and a layer's utils and composables are users but e
   assert.deepEqual(deadExports({ "app/components/base/X.vue": "<script setup lang=\"ts\">\nexport const x = 1;\n</script>", "nuxt.config.ts": "export default {};\n" }), []);
 });
 
+test("a path with `/**` in a line comment opens no block comment: the code after it still names its imports", () => {
+  assert.deepEqual(deadExports({
+    "app/utils/a.ts": "export const used = 1;\n",
+    "nuxt.config.ts": "// relays /api/** to the gateway\nimport { used } from \"./app/utils/a\";\nused;\n/* a block */\n",
+  }), []);
+});
+
 const pinned = (list) => Object.entries(list).flatMap(([file, names]) => Object.keys(names).map((name) => ({ file, name })));
 
 test("the console has no export without a user but those UNUSED pins, and useActiveField, which only the probe uses, passes", () => {
@@ -43,8 +50,8 @@ test("the console has no export without a user but those UNUSED pins, and useAct
   assert.ok(!found.has("app/composables/useActiveField.ts#useActiveField"));
 });
 
-test("UNUSED does not grow: 98 names are pinned, and the count falls with each one that goes", () => {
-  assert.equal(pinned(UNUSED).length, 98);
+test("UNUSED does not grow: 96 names are pinned, and the count falls with each one that goes", () => {
+  assert.equal(pinned(UNUSED).length, 96);
 });
 
 test("a name said only in a comment has no user, and each pin says why", () => {

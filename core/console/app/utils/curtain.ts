@@ -57,7 +57,7 @@ function drawWord(glyphs: Record<string, string[]>, text: string): { d: string; 
 const wordSvg = (w: { d: string; w: number }) => `<svg class="curtain__word" viewBox="0 0 ${w.w} 8" style="--sk-ww:${w.w}" aria-hidden="true"><path d="${w.d}"/></svg>`;
 
 /** A name in pixels (an `<svg class="curtain__word">` on the scene's grid, 12 signs at most: a-z, `-` and the space), or `null`: the text fallback. */
-export function pixelWord(name: string): string | null {
+function pixelWord(name: string): string | null {
   const w = drawWord(GLYPH, name);
   return w && wordSvg(w);
 }

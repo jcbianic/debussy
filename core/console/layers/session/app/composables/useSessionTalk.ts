@@ -8,7 +8,7 @@ export function useSessionTalk(session: () => string, o: { send: () => ((text: s
   const conversation = useSessionConversation(session);
   const sending = useAct();
   const annotating = useAct();
-  // Kept in the tab's state, not in the region: a panel closed unmounts its region, and the text written must still be there when it opens again.
+  // Held in the tab's state, not in the region: a panel closed unmounts its region, and the text written must still be there when it opens again.
   // A session not yet born has no id: its draft is its owner's (`owner`), so that two conversations to begin, on one page or one tab, never share a field; with no owner, the region's own.
   const alone = `new:${++regions}`;
   const keyed = () => session() || `new:${o.owner() ?? alone}`;

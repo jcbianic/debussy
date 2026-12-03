@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carryAnimations, coldCurtain, curtainHtml, pixelWord, sceneOr } from "./curtain.ts";
+import { carryAnimations, coldCurtain, curtainHtml, nameHtml, sceneOr } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
 const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
@@ -232,6 +232,9 @@ test("coldCurtain: a kept scene replaces the lake, a hostile one does not", () =
 });
 
 // --- the cartouche names the instance (card 317, T4) ---
+
+// The name in pixels, as the cartouche draws it (`nameHtml`): the svg, or null where it falls back to text or to the word « debussy ».
+const pixelWord = (name: string): string | null => { const html = name ? nameHtml(name) : ""; return html.startsWith('<svg class="curtain__word"') ? html : null; };
 
 test("pixelWord: « Medicis » is a path on the scene's grid, sized to its letters", () => {
   const svg = pixelWord("Medicis")!;

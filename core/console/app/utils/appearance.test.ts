@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CURTAINS, DEFAULT_CURTAIN, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
@@ -582,7 +582,7 @@ test("the Source view's code keeps its ligatures cut: the cell's font shorthand 
 
 test("the waiting screen has three modes, Animated by default; a value that is none is Animated", () => {
   assert.deepEqual(CURTAINS.map((c) => c.id), ["animated", "still", "bare"]);
-  assert.equal(DEFAULT_CURTAIN, "animated");
+  assert.equal(curtainOr(undefined), "animated");
   assert.equal(curtainOr("still"), "still");
   assert.equal(curtainOr("bare"), "bare");
   for (const v of ["", "loud", null, undefined, 3]) assert.equal(curtainOr(v), "animated");

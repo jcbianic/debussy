@@ -15,7 +15,7 @@ const TEST = /\.test\.(ts|mjs)$/;
 export const UNUSED = {
   "app/composables/useRead.ts": { "sameInRequest": "only tests name it" },
   "app/composables/useShell.ts": { "sidebarFolded": "only tests name it", "sidebarToggle": "only tests name it" },
-  "app/utils/appearance.ts": { "DEFAULT_PALETTE": "only tests name it", "DEFAULT_STYLE": "only tests name it", "FONTS": "only tests name it", "isPalette": "only tests name it", "legacySkin": "only tests name it" },
+  "app/utils/appearance.ts": { "DEFAULT_PALETTE": "only tests name it", "DEFAULT_STYLE": "only tests name it", "FONTS": "only tests name it", "isPalette": "only tests name it" },
   "app/utils/fields.ts": { "NO_EXTENSION": "only tests name it", "textField": "only tests name it" },
   "app/utils/journal.ts": { "journalEpisodes": "only tests name it" },
   "app/utils/keys.ts": { "goId": "only tests name it (a comment of nav.ts said the word)", "CONSOLE_COMMANDS": "only tests name it", "PALETTE_GROUPS": "only tests name it", "shortcutKey": "only tests name it", "whileTyping": "only tests name it" },
@@ -49,7 +49,7 @@ export const UNUSED = {
   "layers/card/app/composables/useCardDiffReading.ts": { "CARD_DIFF_BY_STORE": "only tests name it" },
   "layers/card/app/utils/cardCaptures.ts": { "cardProofsPaired": "only tests name it" },
   "layers/card/app/utils/cardClone.ts": { "STALE_FETCH_MS": "only tests name it" },
-  "layers/card/app/utils/cardCloneLayout.ts": { "commitsOf": "only tests name it", "DOTS": "only tests name it" },
+  "layers/card/app/utils/cardCloneLayout.ts": { "commitsOf": "only tests name it" },
   "layers/card/app/utils/cardCommands.ts": { "CARD_QUESTION_CONTEXT": "only tests name it" },
   "layers/card/app/utils/cardFeedback.ts": { "cardZoneValid": "only tests name it" },
   "layers/card/app/utils/cardMove.ts": { "cardRouteNumber": "only tests name it" },
@@ -82,7 +82,7 @@ function exported(file, code) {
 }
 
 /** A code without its comments (`/* *\/`, `<!-- -->`, and a `//` that starts a line or follows a space, never the one of a URL): a name said only in a comment has no user. */
-export const uncommented = (code) => code.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
+export const uncommented = (code) => code.replace(/(^|[\s;{(])\/\*[\s\S]*?\*\//g, "$1 ").replace(/<!--[\s\S]*?-->/g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
 
 /** The exports held that no other file names, `[{ file, name }]` sorted. `sources` is `{ path (from the console's root): text }`, tests left out by the caller or by name. */
 export function deadExports(sources) {
