@@ -57,3 +57,37 @@ export function carryAnimations(from: { startTime: number | null }[], to: { star
   const oldest = Math.min(...started);
   for (const a of to) a.startTime = oldest;
 }
+
+/** Where the browser keeps the curtain (composables/useCurtain.ts) and where the cold-start script reads it. */
+export const KEPT_KEY = "debussy-curtain-kept";
+
+/** The scene, checked again line by line against the form of ADR 0114 (the core checked it before serving it; what the browser keeps is
+ *  checked once more before it is drawn, so that a cache can never become a persistent XSS): the scene, or `null` (the lake).
+ *  Standalone (no closure over the module): the cold-start script carries it, serialised with `toString()`. */
+export function sceneOr(text: unknown): string | null {
+  if (typeof text !== "string" || !text || text.length > 512 * 1024 || /[^\x00-\x7f]/.test(text)) return null;
+  const role = "(?:night|haze|ink|shine|moon|accent|star|sea)";
+  const path = `<path (?:class="curtain__${role}"|style="fill:url\\(#curtain-d${role}-(?:[1-9]|1[0-5])\\)") d="[Mmhvz0-9 .-]+"/>`;
+  const mods = "(?:rise|fade|frame|rest|twinkle|drift|shoot|bob)";
+  const layer = new RegExp(`<svg class="curtain__layer(?: curtain__layer--${mods}){0,3}" viewBox="\\d{1,4} \\d{1,4} \\d{1,4} \\d{1,4}" style="--sk-x:\\d{1,4};--sk-y:\\d{1,4};--sk-w:\\d{1,4};--sk-h:\\d{1,4}(?:;--sk-period:\\d{1,2}(?:\\.\\d{1,3})?s)?(?:;--sk-at:\\d{1,2}(?:\\.\\d{1,3})?s)?" aria-hidden="true">(?:${path})*</svg>`);
+  const lines = text.split("\n").filter(Boolean);
+  if (!lines.length || lines.length > 32) return null;
+  for (const line of lines) { const m = layer.exec(line); if (!m || m[0] !== line) return null; }
+  return lines.join("\n") + "\n";
+}
+
+/** What the cold-start script does: puts the kept scene (if the browser has one and it is still wholly of the language) in the world,
+ *  in place of the lake. Standalone, like `sceneOr`, which it is handed. Nothing it reads can throw out of it. */
+function restoreKept(key: string, check: (text: unknown) => string | null): void {
+  try {
+    const kept = JSON.parse(localStorage.getItem(key) ?? "null");
+    const scene = kept && kept.v === 1 ? check(kept.scene) : null;
+    const world = document.querySelector(".curtain__world");
+    if (scene && world) world.innerHTML = scene;
+  } catch { /* nothing kept, or none readable: the lake */ }
+}
+
+/** The cold-start template: the curtain and, after it, the script that draws the kept scene in it before the first paint. */
+export function coldCurtain(lake: string, words: { status: string; slow: string }): string {
+  return `${curtainHtml(lake, words)}<script>(${restoreKept.toString()})(${JSON.stringify(KEPT_KEY)},${sceneOr.toString()})</script>`;
+}

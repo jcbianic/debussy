@@ -161,3 +161,69 @@ test("a template with no animation started, or none at all, changes nothing", ()
   carryAnimations([{ startTime: null }], scene);
   assert.equal(scene[0]!.startTime, 900);
 });
+
+// --- the kept scene (card 317, T3) ---
+import { coldCurtain, sceneOr } from "./curtain.ts";
+
+const layer = (inner: string, attrs = 'class="curtain__layer"') =>
+  `<svg ${attrs} viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true">${inner}</svg>`;
+const ok = layer('<path class="curtain__moon" d="M1 1h4"/>');
+
+test("sceneOr: the lake is a scene, as it is", () => {
+  assert.equal(sceneOr(scene), scene);
+});
+
+test("sceneOr: five hostile cases give nothing (the lake)", () => {
+  for (const bad of [
+    layer("<script>alert(1)</script>"),
+    layer('<path class="curtain__moon" onload="x()" d="M1 1"/>'),
+    layer('<path style="fill:url(https://evil/x)" d="M1 1"/>'),
+    layer('<path class="curtain__moon" d="M1 1&#x3c;"/>'),
+    "not a layer at all",
+  ]) assert.equal(sceneOr(bad), null, bad);
+  assert.equal(sceneOr(`${ok}\n${layer("<script/>")}`), null, "one bad line refuses the whole scene");
+});
+
+test("sceneOr: nothing, too heavy, too many layers, non-ASCII: the lake", () => {
+  assert.equal(sceneOr(""), null);
+  assert.equal(sceneOr(Array(33).fill(ok).join("\n")), null);
+  assert.equal(sceneOr(Array(32).fill(ok).join("\n")) === null, false);
+  assert.equal(sceneOr(ok.replace("M1 1h4", "M1 1h4é")), null);
+  assert.equal(sceneOr(layer(`<path class="curtain__moon" d="M${"1".repeat(600 * 1024)}"/>`)), null);
+});
+
+test("sceneOr: a newline or a quote hidden in a value is refused", () => {
+  assert.equal(sceneOr(ok.replace('d="M1 1h4"', 'd="M1\n1"')), null);
+  assert.equal(sceneOr(layer("", 'class="curtain__layer" onclick="x"')), null);
+  assert.equal(sceneOr(layer("", 'class="curtain__layer curtain__layer--evil"')), null);
+});
+
+// The cold-start template, run as the browser runs it: the script is serialised with toString(), so it must live alone.
+function cold(kept: string | null | "throws") {
+  document.body.innerHTML = coldCurtain(scene, WORDS);
+  const store = { getItem: (k: string) => { if (kept === "throws") throw new Error("denied"); return k === "debussy-curtain-kept" ? kept : null; } };
+  const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+  try {
+    for (const s of document.body.querySelectorAll("script")) new Function(s.textContent!)();
+  } finally {
+    if (real) Object.defineProperty(globalThis, "localStorage", real); else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+  return document.querySelector(".curtain__world")!.innerHTML;
+}
+const kept = (s: string) => JSON.stringify({ v: 1, scene: s, name: "Medicis", version: "1.0", language: "fr" });
+
+test("coldCurtain: without a kept curtain, or with an unreadable one, the lake stays", () => {
+  const lake = cold(null);
+  assert.ok(lake.includes("curtain-dhaze-1"));
+  assert.equal(cold("{not json"), lake);
+  assert.equal(cold("throws"), lake);
+  assert.equal(cold(JSON.stringify({ v: 2, scene: ok })), lake);
+});
+
+test("coldCurtain: a kept scene replaces the lake, a hostile one does not", () => {
+  const drawn = cold(kept(ok));
+  assert.ok(drawn.includes("curtain__moon") && !drawn.includes("curtain-dhaze-1"));
+  const lake = cold(null);
+  assert.equal(cold(kept(layer("<script>alert(1)</script>"))), lake);
+});
