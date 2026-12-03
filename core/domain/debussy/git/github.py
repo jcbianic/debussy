@@ -153,8 +153,8 @@ def open_pull(gh: Gh, folder: Path, head: str, base: str, title: str, body: str)
     except ValueError:
         raise refused("GITHUB", f"{what} : une réponse illisible") from None
     for x in found if isinstance(found, list) else ():
-        if isinstance(x, dict) and isinstance(x.get("url"), str) and x["url"]:
-            return x["url"]
+        if isinstance(x, dict) and isinstance(url := x.get("url"), str) and url:
+            return url
     args = ["pr", "create", "-H", head, "-B", base, "--title", title, "--body", body]
     lines = gh._run(args, f"gh pr create -H {head}", folder).strip().splitlines()
     if not lines:

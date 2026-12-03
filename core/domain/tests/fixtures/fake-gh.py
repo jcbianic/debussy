@@ -15,8 +15,8 @@ file = state / "prs.json"
 prs = json.loads(file.read_text()) if file.exists() else []
 
 
-def option(name):
-    return args[args.index(name) + 1] if name in args else ""
+def option(*names):
+    return next((args[args.index(n) + 1] for n in names if n in args), "")
 
 
 def git(*a, folder):
@@ -29,7 +29,7 @@ def save():
 
 
 if args[:2] == ["pr", "list"]:
-    found = [{"number": p["number"], "url": p["url"]} for p in prs if p["head"] == option("--head") and p["state"] == "open"]
+    found = [{"number": p["number"], "url": p["url"]} for p in prs if p["head"] == option("--head", "-H") and p["state"] == "open"]
     print(json.dumps(found))
 elif args[:2] == ["pr", "create"]:
     n = len(prs) + 1
@@ -37,8 +37,8 @@ elif args[:2] == ["pr", "create"]:
         {
             "number": n,
             "url": f"https://github.test/acme/produit/pull/{n}",
-            "head": option("--head"),
-            "base": option("--base"),
+            "head": option("--head", "-H"),
+            "base": option("--base", "-B"),
             "title": option("--title"),
             "state": "open",
         }

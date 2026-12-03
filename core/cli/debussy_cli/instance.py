@@ -53,9 +53,10 @@ debussy instance restart
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from time import monotonic, sleep
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 import typer
 
@@ -64,6 +65,9 @@ from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import checkout, instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
+
+if TYPE_CHECKING:
+    from debussy.build import Debussy
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
 app.add_typer(instance_agents.app, name="agents")
@@ -210,7 +214,7 @@ def align(as_json: Json = False) -> None:
         raise typer.Exit(2)
 
 
-def _follower(d, site):  # type: ignore[no-untyped-def]
+def _follower(d: Debussy, site: stack.Site) -> Callable[[str], Literal["asked", "moved"]]:
     """What an alignment does for a pin that moved: asks the `debussy start` that runs for the update and follows it to the switch, or
     keeps the ledger and syncs the packages here."""
 
