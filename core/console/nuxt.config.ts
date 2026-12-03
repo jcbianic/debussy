@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, PALETTES, STYLES } from "./app/utils/appearance";
+import { headScript } from "./app/utils/appearance";
 import { coldCurtain } from "./app/utils/curtain";
 
 // Cold start: `/` is drawn in the browser (ssr: false), behind the curtain that the first byte carries. Nuxt takes this template out when the
@@ -14,12 +14,9 @@ import { coldCurtain } from "./app/utils/curtain";
 // from the cookies, with the defaults of utils/appearance.ts, as color-mode does for the mode. `build:before` writes it into the build folder.
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const curtainTemplate = here(".nuxt/curtain-template.html");
-const cookieChoice = (name: string, ids: readonly { id: string }[], fallback: string) =>
-  `var ${name}=(document.cookie.match(/(?:^|; )debussy-${name}=([^;]*)/)||[])[1];` +
-  `d.dataset.${name}=${JSON.stringify(ids.map((i) => i.id))}.indexOf(${name})<0?${JSON.stringify(fallback)}:${name};`;
 function writeCurtainTemplate() {
   const scene = readFileSync(here("app/assets/brand/clair-de-lune.svg.txt"), "utf8");
-  const script = `<script>(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}})()</script>`;
+  const script = `<script>${headScript()}</script>`;
   mkdirSync(dirname(curtainTemplate), { recursive: true });
   // Both languages, from the catalogues: the template is drawn before any catalogue, in the language the browser kept (French when it kept none).
   const words = (lang: "fr" | "en") => { const c = JSON.parse(readFileSync(here(`i18n/locales/${lang}.json`), "utf8")).shell.curtain; return { status: c.starting, slow: c.slow, by: c.poweredBy }; };

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { CURTAINS, DEFAULT_CURTAIN, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
@@ -576,4 +576,40 @@ test("every code token reads on every ground code is drawn on, in every palette 
 test("the Source view's code keeps its ligatures cut: the cell's font shorthand resets them, so the cell says them after it", () => {
   const rule = css("components/card-artifact.css").match(/^\.source__table--lines \.source__cell\s*\{([^}]*)\}/m)![1]!;
   assert.match(rule, /font:[^;]*;[^}]*font-variant-ligatures:\s*none/);
+});
+
+// --- the waiting screen's mode: Animated, Still, Bare (card 317, T5) ---
+
+test("the waiting screen has three modes, Animated by default; a value that is none is Animated", () => {
+  assert.deepEqual(CURTAINS.map((c) => c.id), ["animated", "still", "bare"]);
+  assert.equal(DEFAULT_CURTAIN, "animated");
+  assert.equal(curtainOr("still"), "still");
+  assert.equal(curtainOr("bare"), "bare");
+  for (const v of ["", "loud", null, undefined, 3]) assert.equal(curtainOr(v), "animated");
+});
+
+test("no curtain animation is declared outside html:not(still, bare), and bare hides the world and leaves the cartouche", () => {
+  const written = css("components/curtain.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const motion = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}\n/.exec(written)![1]!;
+  const rules = [...motion.matchAll(/^\s*([^{}@\n]+)\{[^}\n]*\banimation:[^}\n]*\}/gm)].map((m) => m[1]!.trim());
+  assert.ok(rules.length >= 6);
+  for (const r of rules) assert.match(r, /^html:not\(\[data-curtain="still"\], \[data-curtain="bare"\]\) \.curtain__layer--/, r);
+  assert.match(written, /html\[data-curtain="bare"\] \.curtain__world \{[^}]*display: none/);
+  assert.doesNotMatch(written, /data-curtain="bare"\][^{]*\.curtain__(cartouche|status|name|by|retry)/);
+});
+
+test("the cold-start script puts the cookie's mode on <html data-curtain>, Animated for anything else", () => {
+  const run = (cookie: string) => {
+    document.cookie.split(";").forEach((c) => { document.cookie = `${c.split("=")[0]!.trim()}=; max-age=0`; });
+    if (cookie) document.cookie = cookie;
+    delete document.documentElement.dataset.curtain;
+    new Function(headScript())();
+    return document.documentElement.dataset.curtain;
+  };
+  assert.equal(run("debussy-curtain=bare"), "bare");
+  assert.equal(run("debussy-curtain=still"), "still");
+  assert.equal(run("debussy-curtain=evil"), "animated");
+  assert.equal(run(""), "animated");
+  assert.equal(run("debussy-palette=estampe"), "animated");
+  assert.equal(document.documentElement.dataset.palette, "estampe");
 });

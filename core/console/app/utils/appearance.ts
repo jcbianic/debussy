@@ -132,3 +132,23 @@ export const MODES = [
 export type ModeId = (typeof MODES)[number]["id"];
 /** The mode asked for, or the system's when the value is no mode. */
 export const modeOr = (v: unknown): ModeId => (MODES.some((m) => m.id === v) ? (v as ModeId) : "system");
+
+// The waiting screen (the curtain), a fourth choice, independent of the others: animated, still, or bare (no scene, the cartouche only). It is CSS
+// alone, carried by the cookie `debussy-curtain` and `<html data-curtain>` (components/curtain.css), so the cold start respects it too.
+export const CURTAINS = [
+  { id: "animated", label: tk("shell.appearance.curtains.animated") },
+  { id: "still", label: tk("shell.appearance.curtains.still") },
+  { id: "bare", label: tk("shell.appearance.curtains.bare") },
+] as const;
+export type CurtainId = (typeof CURTAINS)[number]["id"];
+export const DEFAULT_CURTAIN: CurtainId = "animated";
+/** The waiting screen's mode asked for, or Animated when the value is none. */
+export const curtainOr = (v: unknown): CurtainId => (CURTAINS.find((c) => c.id === v)?.id ?? DEFAULT_CURTAIN);
+
+/** The cold-start script, which has no Vue: it sets <html data-palette data-style data-curtain> from the cookies, each with its default. Serialised
+ *  into the template (nuxt.config.ts), and run by the tests as the browser runs it. */
+const cookieChoice = (name: string, ids: readonly { id: string }[], fallback: string) =>
+  `var ${name}=(document.cookie.match(/(?:^|; )debussy-${name}=([^;]*)/)||[])[1];` +
+  `d.dataset.${name}=${JSON.stringify(ids.map((i) => i.id))}.indexOf(${name})<0?${JSON.stringify(fallback)}:${name};`;
+export const headScript = () =>
+  `(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}${cookieChoice("curtain", CURTAINS, DEFAULT_CURTAIN)}})()`;

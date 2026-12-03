@@ -45,19 +45,19 @@
 /* Still: only the first image of each flip-book shows, the stars' flash and the shooting star wait for the motion. */
 .curtain__layer--frame:not(.curtain__layer--rest), .curtain__layer--twinkle, .curtain__layer--shoot { visibility: hidden; }
 
-/* Motion: all of it here, so that under reduced motion nothing is declared and the still image above is what shows. Every move is by whole pixels
+/* Motion: all of it here, and only for the Animated mode (html:not([data-curtain=still], [data-curtain=bare]), the reader's choice in Appearance), so that under reduced motion nothing is declared and the still image above is what shows. Every move is by whole pixels
    of the scene (steps(), step-end, translations in whole --sk-px): a pixel never sits between two. Only the small layers that move are promoted. */
 @media (prefers-reduced-motion: no-preference) {
   /* The scene loops: it is shown only while the server is out of reach and behind the Director's door (/login), and it is the one place the console loops (AGENTS.md). */
   /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach and behind the Director's door */
-  .curtain__layer--rise { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
-  .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--rise { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
   /* The reflection's images fade in together: `fade` joins `frame`, which then lists two animations. */
-  .curtain__layer--frame.curtain__layer--fade { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite, curtain-fade 2.5s step-end var(--sk-curtain-lag) backwards; }
-  .curtain__layer--twinkle { animation: curtain-twinkle var(--sk-period) step-end infinite; }
-  .curtain__layer--drift { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
-  .curtain__layer--shoot { will-change: transform; visibility: visible; opacity: 0; animation: curtain-shoot 17s steps(42) calc(var(--sk-curtain-lag) + 5s) infinite; }
-  .curtain__layer--bob { will-change: transform; animation: curtain-bob 3.2s step-end infinite; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--frame.curtain__layer--fade { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite, curtain-fade 2.5s step-end var(--sk-curtain-lag) backwards; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--twinkle { animation: curtain-twinkle var(--sk-period) step-end infinite; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--drift { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--shoot { will-change: transform; visibility: visible; opacity: 0; animation: curtain-shoot 17s steps(42) calc(var(--sk-curtain-lag) + 5s) infinite; }
+  html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--bob { will-change: transform; animation: curtain-bob 3.2s step-end infinite; }
   /* stylelint-enable declaration-property-value-disallowed-list */
 
   @keyframes curtain-rise {
@@ -83,6 +83,9 @@
   }
   @keyframes curtain-bob { 50% { transform: translateY(calc(1 * var(--sk-px))); } }
 }
+
+/* Bare: no scene, a plain ground; the cartouche stays (status, name, mention, Retry). The ground is the curtain's own night. */
+html[data-curtain="bare"] .curtain__world { display: none; }
 
 /* The cartouche: the word on the scene's own grid, the status in real text. Opaque, so that it reads over any crop. */
 .curtain__cartouche {
