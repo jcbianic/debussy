@@ -228,6 +228,20 @@ def test_only_the_last_deposit_of_the_review_counts(framed, tmp_path):
     assert [r.findings for r in ct.rows[:1]] == [[]] and [f.id for f in ct.rows[1].findings] == ["R2"]
 
 
+@pytest.mark.proves("309:C3")
+def test_a_review_deposited_in_several_files_is_read_in_every_file_of_the_deposit(framed, tmp_path):
+    md, other = tmp_path / "review.md", tmp_path / "notes.txt"
+    md.write_text("- [R1: C1] le tri oublie les égalités\n")
+    other.write_text("une annexe")  # the last artifact of the deposit carries no finding
+    framed.cards.deposit("1", "review", [md, other], HANDLER)
+    assert [f.id for f in contract(framed).rows[0].findings] == ["R1"]
+    second = tmp_path / "suite.md"
+    second.write_text("- [R2: C2] la suite\n")
+    framed.cards.deposit("1", "review", [second, other], HANDLER)  # a later deposit replaces the whole of the earlier one
+    ct = contract(framed)
+    assert ct.rows[0].findings == [] and [f.id for f in ct.rows[1].findings] == ["R2"]
+
+
 @pytest.mark.proves("309:C4")
 def test_an_agents_claim_changes_no_box(framed, tmp_path):
     before = contract(framed).model_dump()

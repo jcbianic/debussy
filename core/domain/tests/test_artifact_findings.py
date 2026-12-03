@@ -31,7 +31,7 @@ def test_the_same_rn_twice_refuses_the_deposit_with_both_lines():
     with pytest.raises(DomainError) as e:
         findings("- [R1: C1] a\n- [R2] b\n## [R1: C2] c\n")
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "FINDING")
-    assert "R1" in e.value.why and "1" in e.value.why and "3" in e.value.why
+    assert "R1" in e.value.why and "lignes 1 et 3" in e.value.why
 
 
 @pytest.mark.parametrize(
@@ -83,3 +83,15 @@ def test_a_deposit_that_repeats_a_finding_is_refused_and_keeps_nothing(artifacts
         deposit(artifacts, REVIEW, "revue.md", "- [R1] a\n- [R1] b\n")
     assert e.value.code == "FINDING"
     assert artifacts[0].of("ticket:1") == {}
+
+
+@pytest.mark.proves("309:C3")
+def test_an_rn_repeated_from_one_file_to_another_of_a_deposit_is_refused_and_keeps_nothing(artifacts):
+    store, _ledger, root = artifacts
+    (root / "a.md").write_text("- [R1: C1] a\n")
+    (root / "b.md").write_text("- [R2] b\n- [R1: C2] c\n")
+    with pytest.raises(DomainError) as e, store.prepare("ticket:1", REVIEW, [root / "a.md", root / "b.md"]):
+        pass
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "FINDING")
+    assert "R1" in e.value.why and "a.md" in e.value.why and "b.md" in e.value.why
+    assert store.of("ticket:1") == {}

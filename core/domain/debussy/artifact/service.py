@@ -298,10 +298,19 @@ def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[
         if len(files) != 1 or files[0].suffix.lower() != ".md":
             raise invalid("CONTRACT", f"{t.label} : un dépôt qui porte le plan est un seul fichier .md")
         return [_Read(files[0], proposals=_proposals(files[0]), tickets=_tickets(files[0]))], ""
-    return [
+    reads = [
         _Read(f, proposals=_proposals(f) if t.form == "file" else (), findings=_findings(f) if t.form == "file" and t.findings else ())
         for f in files
-    ], ""
+    ]
+    seen: dict[str, Path] = {}
+    for r in reads:  # one deposit is one review: an `Rn` stands once in all its files
+        for x in r.findings:
+            if x.id in seen:
+                raise invalid(
+                    "FINDING", f"{x.id} est posé deux fois, dans {seen[x.id].name} et dans {r.file.name} : un constat ne se réemploie pas"
+                )
+            seen[x.id] = r.file
+    return reads, ""
 
 
 def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[dict[Path, Shot], str]:

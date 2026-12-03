@@ -177,29 +177,38 @@ def _capture_cell(
 
 
 def _findings(held: Mapping[int, Artifact], types: Sequence[ArtifactTypeView], groups: Sequence[ArtifactGroup]) -> list[ContractFinding]:
-    """The findings of the last deposit (by place) of the type that marks the review among `types`, each with where it opens (its version is
+    """The findings of the last deposit of the type that marks the review among `types`, all its files read (a deposit is the artifacts
+    that share the token of the last by place; one from before the tokens is itself alone), each with where it opens (its version is
     read from `groups`); none when there is no such type, no deposit or no finding. Only a `[Rn]` marker is a finding: what an agent
     claims in the text of a review or anywhere else is read by no one."""
     carrier = next((t for t in types if t.findings), None)
     mine = [a for a in held.values() if carrier and a.deposit.type == carrier.id]
-    if not mine or not (last := max(mine, key=lambda a: a.place)).deposit.findings:
+    if not mine:
         return []
-    version = next(
-        (
-            v.n
-            for g in groups
-            for t in g.types
-            if t.type == last.deposit.type
-            for v in t.versions
-            if any(d.id == last.place for d in v.deposits)
-        ),
-        0,
-    )
+    last = max(mine, key=lambda a: a.place)
+    deposit = [a for a in mine if a.deposit.set == last.deposit.set] if last.deposit.set else [last]
     return [
         ContractFinding(
-            id=f.id, line=f.line, text=f.text, criteria=list(f.criteria), type=last.deposit.type, version=version, artifact=last.place
+            id=f.id,
+            line=f.line,
+            text=f.text,
+            criteria=list(f.criteria),
+            type=a.deposit.type,
+            version=next(
+                (
+                    v.n
+                    for g in groups
+                    for t in g.types
+                    if t.type == a.deposit.type
+                    for v in t.versions
+                    if any(d.id == a.place for d in v.deposits)
+                ),
+                0,
+            ),
+            artifact=a.place,
         )
-        for f in last.deposit.findings
+        for a in sorted(deposit, key=lambda a: a.place)
+        for f in a.deposit.findings
     ]
 
 
