@@ -584,7 +584,6 @@ def test_a_measure_keeps_the_proofs_of_its_own_card_alone(two, repo):
     )
 
 
-
 # ---- the structure of the branch, by brick (card 310, ADR 0072 D4 amended): a closed key of the report, kept whole or dropped whole
 
 STRUCTURE = {

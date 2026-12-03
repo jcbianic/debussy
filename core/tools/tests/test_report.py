@@ -490,6 +490,7 @@ def test_an_architecture_test_that_exits_leaves_the_edges_measured(tmp_path):
     assert found["structure"]["unmeasured"] == {"console": "console", "names": "tool"} and "edges" in found["structure"]
     assert found["structure.edges"] == 0
 
+
 # --- the proofs of a criterion: a test that declares `<card>:Cn` is a name of the report, `proof:<card>:Cn:<suite>:<test>` (ADR 0072 D1, card 309)
 
 

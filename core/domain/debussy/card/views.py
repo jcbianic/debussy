@@ -874,7 +874,9 @@ class ContractCell(View):
     found: list[str] = []
     missing: list[str] = []
     why: Literal["", "console", "tool", "fast"] = ""
-    shots: list[ContractShot] = []  # the `capture` cell, `to_see`: the proofs of the last version whose `expect` cites the criterion (card 309)
+    shots: list[
+        ContractShot
+    ] = []  # the `capture` cell, `to_see`: the proofs of the last version whose `expect` cites the criterion (card 309)
     tests: list[str] = []  # the `test` cell: the tests that declared the criterion and ran, each `suite:name` (card 309)
 
 
