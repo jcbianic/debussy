@@ -2806,6 +2806,20 @@ test("a card whose handler ran opens on its talk until it is read, when no verdi
   await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
 });
 
+test("a card's Échange loaded by its address draws the handler's thread, and says what is told it, with no hydration mismatch (card 312)", EACH, async () => {
+  const before = errors.length;
+  const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un échange à lire en direct", board: "livraison" }) });
+  const { id } = await r.json();
+  for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).handler?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its handler has run
+  await page.goto(`${BASE}/cards/${id}?vue=echange`);   // the thread is drawn by the server, then hydrated
+  await hydrated();
+  await page.locator("[data-test=thread] [data-test=chat]").waitFor();
+  await page.fill("[data-test=card-tell]", "Un mot pour le handler.");
+  await page.getByRole("button", { name: "Dire au handler" }).click();
+  await page.locator("[data-test=chat]", { hasText: "Un mot pour le handler." }).waitFor();   // told, the thread is read again at once
+  assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "no hydration mismatch on the Échange");
+});
+
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", EACH, async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
