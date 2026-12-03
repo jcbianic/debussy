@@ -107,12 +107,33 @@ test("it tells the owner whether a draft is being written, for the session shown
   assert.deepEqual(emitted.draft?.at(-1), [true], "the first session's draft is still there");
 });
 
-test("a region that goes away says there is no draft any more, so the owner's tab does not keep saying there is one", async () => {
+test("a region that goes away says it no longer shows a draft, so the owner's tab does not keep saying there is one", async () => {
   serve();
   const { find, emitted, unmount } = await region({ session: "s1" });
   await write(find, "un début");
   unmount();
   assert.deepEqual(emitted.draft?.at(-1), [false]);
+});
+
+test("the draft survives the region: a panel closed and opened again on the same session finds the text", async () => {
+  serve();
+  const first = await region({ session: "s1" });
+  await write(first.find, "à moitié écrit");
+  first.unmount();
+  const second = await region({ session: "s1" });
+  assert.equal(field(second.find).value, "à moitié écrit");
+  const other = await region({ session: "s2" });
+  assert.equal(field(other.find).value, "", "another session's field does not get it");
+});
+
+test("a sent message empties the draft for good: the region mounted again finds nothing", async () => {
+  serve();
+  const first = await region({ session: "s1" });
+  await write(first.find, "parti");
+  await submit(first.find);
+  first.unmount();
+  const second = await region({ session: "s1" });
+  assert.equal(field(second.find).value, "");
 });
 
 test("the owner's footer is drawn above the field, in the thread and while nothing is read", async () => {
