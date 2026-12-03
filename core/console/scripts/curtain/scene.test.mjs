@@ -1,6 +1,7 @@
 // The curtain's drawing is code: the file the console reads is the generator's output, its layers sit on whole pixels, its vocabulary
 // (the seam with curtain.css) holds, and it stays light.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { test } from "node:test";
@@ -55,4 +56,21 @@ test("the drawing stays within its weight", () => {
   const bytes = Buffer.byteLength(scene), zipped = gzipSync(scene).length;
   assert.ok(bytes <= 150_000, `${bytes} bytes`);
   assert.ok(zipped <= 38_000, `${zipped} bytes gzipped`);
+});
+
+// The drawing is pinned: renaming the vocabulary (card 317, T1) must not move a pixel. The paths (`d`, `class`, `style`) do not depend on
+// the names of the modifiers, so their hash, taken before the renaming, still holds after it.
+const PATHS_SHA256 = "f11f5afdb71982f393fd39bc041dc1105b21e4ca326ed6e6a047094a9c53b29f";
+
+test("the drawing is pinned: the paths, in order, are those of the lake before the renaming", () => {
+  const paths = scene.slice(scene.indexOf("</svg>") + 6).match(/<path [^>]*\/>/g);
+  assert.equal(paths.length, 113);
+  assert.equal(createHash("sha256").update(paths.join("\n")).digest("hex"), PATHS_SHA256);
+});
+
+test("the layers of each motion are counted", () => {
+  assert.deepEqual(
+    Object.fromEntries(["moon", "clouds", "boat", "shoot", "twinkle", "frame", "rest", "back", "mid", "front"].map((m) => [m, count(m).length])),
+    { moon: 1, clouds: 1, boat: 1, shoot: 1, twinkle: 6, frame: 6, rest: 1, back: 1, mid: 1, front: 1 },
+  );
 });
