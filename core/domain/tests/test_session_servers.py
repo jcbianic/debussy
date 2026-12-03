@@ -20,7 +20,7 @@ def end(w, run):
 
 
 def seen(w, role="lead", days=30):
-    return {(x.server, x.given): x for x in w.sessions.servers_seen(role=role, days=days)}
+    return {(x.server, x.given): x for x in w.sessions.servers_seen([role], days)[role]}
 
 
 def test_an_init_name_and_its_tools_meet_under_one_key():
@@ -66,7 +66,7 @@ def test_a_run_that_ends_keeps_what_it_said_of_each_server(world):
     world.agent.init(one, servers=(("github", "failed"),))
     world.agent.call(one, "mcp__github__x", "", ok=True)
     end(world, one)
-    (x,) = world.sessions.servers_seen(role="lead")
+    (x,) = world.sessions.servers_seen(["lead"])["lead"]
     assert (x.server, x.given, x.status, x.verdict, x.ok, x.ko) == ("github", True, "failed", "connected", 1, 0)  # a call that worked wins
     assert (x.session, x.n) == (world.sessions.get("one").session.id, 1)
 
@@ -74,9 +74,9 @@ def test_a_run_that_ends_keeps_what_it_said_of_each_server(world):
 def test_a_live_run_keeps_nothing(world):
     one = run_of(world, "one", mcp=["github"])
     world.agent.init(one, servers=(("github", "connected"),))
-    assert world.sessions.servers_seen(role="lead") == []
+    assert world.sessions.servers_seen(["lead"])["lead"] == []
     end(world, one)
-    assert len(world.sessions.servers_seen(role="lead")) == 1
+    assert len(world.sessions.servers_seen(["lead"])["lead"]) == 1
 
 
 def test_the_verdict_is_the_last_run_that_has_one(world):
@@ -86,7 +86,7 @@ def test_the_verdict_is_the_last_run_that_has_one(world):
     two = run_of(world, "two", mcp=["github"], owner="ticket:2")
     world.agent.init(two, servers=(("github", "pending"),))  # no verdict: pending
     end(world, two)
-    (x,) = world.sessions.servers_seen(role="lead")
+    (x,) = world.sessions.servers_seen(["lead"])["lead"]
     assert (x.verdict, x.status) == ("failed", "failed")
     assert x.session == world.sessions.get("two").session.id  # the last run that said anything, not the one that judged
 
@@ -118,9 +118,9 @@ def test_servers_seen_reads_the_window_alone(world):
     run_of(world, "other", mcp=["github"], role="review", owner="ticket:2")
     with world.ledger.lock:
         world.ledger.db.execute("UPDATE runs SET ended_at='2000-01-01T00:00:00Z'")
-    assert world.sessions.servers_seen(role="lead", days=30) == []
-    assert len(world.sessions.servers_seen(role="lead", days=36500)) == 1
-    assert world.sessions.servers_seen(role="review", days=36500) == []
+    assert world.sessions.servers_seen(["lead"], 30)["lead"] == []
+    assert len(world.sessions.servers_seen(["lead"], 36500)["lead"]) == 1
+    assert world.sessions.servers_seen(["review"], 36500)["review"] == []
 
 
 def test_servers_seen_touches_nothing_outside_the_ledger(world):
@@ -128,7 +128,7 @@ def test_servers_seen_touches_nothing_outside_the_ledger(world):
     world.agent.init(one, servers=(("github", "connected"),))
     end(world, one)
     with touching() as t:
-        world.sessions.servers_seen(role="lead")
+        world.sessions.servers_seen(["lead"])["lead"]
     assert t == []
 
 
@@ -137,7 +137,7 @@ def test_a_run_of_before_v20_breaks_nothing(world):
     end(world, one)
     with world.ledger.lock:
         world.ledger.db.execute("DELETE FROM run_servers")
-    assert world.sessions.servers_seen(role="lead") == []
+    assert world.sessions.servers_seen(["lead"])["lead"] == []
 
 
 def test_last_given_says_whether_the_last_run_of_the_role_was_given_the_server(world):
@@ -254,3 +254,24 @@ def test_a_ledger_of_before_the_detail_migrates_and_keeps_its_servers(tmp_path):
     migrated = open_ledger(path, migrate=True)
     assert migrated.db.execute("SELECT server, ok, ko FROM run_servers").fetchall()[0][:] == ("github", 3, 1)
     assert migrated.db.execute("SELECT tools FROM runs").fetchone()[0] is None
+
+
+def test_many_roles_are_read_in_one_statement_each_with_its_own_last_runs(world):
+    one = run_of(world, "one", mcp=["github"])
+    world.agent.init(one, servers=(("github", "connected"), ("claude.ai Gmail", "connected")))
+    end(world, one)
+    other = run_of(world, "other", role="review", owner="ticket:2")
+    world.agent.init(other, servers=(("github", "failed"),))
+    end(world, other)
+    with world.ledger.metered() as took:
+        got = world.sessions.servers_seen(["lead", "review", "idle"])
+    assert took.statements == 1
+    assert got == {"lead": list(seen(world).values()), "review": list(seen(world, "review").values()), "idle": []}
+    assert {(x.server, x.given, x.latest, x.last_given) for x in got["lead"]} == {
+        ("github", True, False, True),
+        ("claude_ai_Gmail", False, True, False),
+    }
+    assert [(x.server, x.given, x.verdict, x.last_given) for x in got["review"]] == [("github", None, "failed", False)]
+    with world.ledger.metered() as took:
+        assert world.sessions.servers_seen([]) == {}
+    assert took.statements == 0

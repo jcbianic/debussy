@@ -28,7 +28,7 @@ another brick, an extension):
     sessions.by_model(["ticket:12"])   # what the sessions it holds cost with theirs below, by model and family (CostByModel)
     sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a brick above shows of the contacts its sessions had outside its own
     sessions.server_usage(server, days)  # what the runs of the last `days` called of one MCP server: its days, its tools, where the detail starts (`run_tools`, V26; ADR 0098, D11)
-    sessions.servers_seen(role, days)  # what the runs that ended in the last `days` said of each MCP server, kept at the end of each run (`run_servers`, V20; ADR 0098); a read of the ledger alone
+    sessions.servers_seen(roles, days)  # what the runs of each role that ended in the last `days` said of each MCP server, kept at the end of each run (`run_servers`, V20; ADR 0098); a read of the ledger alone
     sessions.skill_calls(role)   # the skills the runs of all sessions (or of a role) called, archived ones too, each read once after its run's end and kept (`run_skills`, V19); a live run read at each call
     sessions.harnesses()       # the harnesses a session may run on, as its adapter says it (HarnessView): its name, the default one, the model it gets when none is named, what it does not hold, why it cannot launch
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
