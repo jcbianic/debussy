@@ -1260,7 +1260,7 @@ class Cards:
         its cards work (the instance's repository while it has no clone), then each connected repository's that is cloned (`only`: just that one), the `Want` of
         each (`branches.wanted`, from what the card declared in `journal`) and what was read there. `pull` is the artifact of the pull request the
         Director chose (0: none): one that is no pull request of a repository read here is refused, `PULL`, before git or GitHub is asked; `alone`
-        reads only the repository of that pull request (a review's comments are checked against it alone). Its files are named by the repository's id (`api/src/x.py`)."""
+        reads only the repository of that pull request (a review's comments are checked against it alone), and is refused, `PULL`, when that pull request is not the one read. Its files are named by the repository's id (`api/src/x.py`)."""
         if not c.board:
             if pull:
                 raise not_found("PULL", f"carte {c.id} : cette PR n'est pas l'une de celles que la carte a déposées dans un dépôt lu")
@@ -1297,6 +1297,8 @@ class Cards:
             with self._lock:  # `_branch` runs with the lock released
                 lent = j.declared(self._journals.of(d.owner(c.parent)))
         wants = bs.wanted(c.id, clones, declared, pulls, lent, pull)
+        if alone and not any(w.artifact == pull for w in wants):  # a pull GitHub cannot read is read as the default: a review is refused, not moved there
+            raise not_found("PULL", f"carte {c.id} : cette PR n'a pas pu être lue, les commentaires ne sont pas posés sur une autre")
         found = self._worksite.changes(str(c.id), [(w.prefix, w.name, Path(w.clone), w.head, w.base) for w in wants])
         return wants, found
 

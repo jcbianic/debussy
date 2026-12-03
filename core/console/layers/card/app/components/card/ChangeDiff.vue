@@ -143,7 +143,7 @@ function add(text: string, files: File[]) {
   emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(props.file.pull ? { pull: props.file.pull } : {}), ...(files.length ? { files } : {}) });
   close();
 }
-watch(() => props.file.path, () => { close(); filing.value = false; dragging.value = false; before = null; });
+watch(() => [props.file.path, props.file.pull], () => { close(); filing.value = false; dragging.value = false; before = null; });
 </script>
 
 <template>

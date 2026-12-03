@@ -841,3 +841,19 @@ def test_a_review_naming_a_pull_that_is_not_the_card_s_is_refused_before_git(wor
     world.pulls_read.clear()
     e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="x", pull=9999), DIRECTOR))
     assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL") and world.pulls_read == []
+
+
+def test_a_review_on_a_pull_github_cannot_read_is_refused_not_moved_to_the_default_read(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    del world.on_pulls[f"{APP}1"]
+    e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="x", pull=arts[0]), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
+    assert not [x for x in world.cards.diff(c, pull=arts[2]).files if x.comments]
+
+
+def test_a_review_on_the_last_pull_is_read_on_it_even_when_github_cannot_read_it(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    del world.on_pulls[f"{APP}3"]
+    world.cards.write(c, ReviewComment(path="three.py", line=1, text="x", pull=arts[2]), DIRECTOR)

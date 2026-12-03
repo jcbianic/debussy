@@ -278,6 +278,17 @@ test("the pull request in the address is the one read: ?pull=7 asks for 7, a cha
   nuxt.route.query = {};
 });
 
+test("the tab's mark is the default read's, even when the page opens on ?pull= (card 319)", async () => {
+  gateway.on("GET /api/cards/42/diff", (call: { query?: Record<string, unknown> }) => ({ card: 42, branch: "card-42", files: call.query?.pull === 7 ? [CHANGES[1]!] : CHANGES, sources: [] }));
+  nuxt.route.query = { pull: "7" };
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.deepEqual(result.files.value!.map((f) => f.path), ["notes.md"]);
+  assert.equal(result.mark.value?.count, CHANGES.length);
+  await unmount();
+  nuxt.route.query = {};
+});
+
 test("a read that came back late does not replace the one asked last", async () => {
   const late = Promise.withResolvers<unknown>();
   gateway.on("GET /api/cards/42/diff", async (call: { query?: Record<string, unknown> }) => (call.query?.pull === 7 ? late.promise : { card: 42, branch: "card-42", files: [CHANGES[1]!], sources: [] }));
