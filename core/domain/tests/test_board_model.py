@@ -14,7 +14,6 @@ from debussy.card import BOARD_ID
 from debussy.cycle import Cycles, Facts, fold
 from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.views import Former
 
 FULL = """
 [board]
@@ -170,7 +169,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert (
         d.steward is not None
         and d.steward.agent == m.STEWARD_ROLE
-        and (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
+        and (d.repositories, d.default_repository) == ((), "")
         and d.cards.states[0].when == ()
     )
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
@@ -229,14 +228,14 @@ repository = "acme/api"
 def test_a_board_declares_its_repositories():
     d = grammar.parse(minimal(REPOSITORIES))
     assert d.repositories == (Repository("app", "acme/app", "l'app mobile", True), Repository("api", "acme/api", "", False))
-    assert (d.default_repository, d.legacy_repository) == ("acme/app", False)
+    assert d.default_repository == "acme/app"
     second_first = REPOSITORIES.replace("default = true", "").replace('repository = "acme/api"', 'repository = "acme/api"\ndefault = true')
     assert grammar.parse(minimal(second_first)).default_repository == "acme/api"
 
 
 def test_no_repositories_is_the_product_by_default():
     d = grammar.parse(minimal())
-    assert (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
+    assert (d.repositories, d.default_repository) == ((), "")
 
 
 @pytest.mark.parametrize(
@@ -261,22 +260,6 @@ def test_a_repositories_list_is_refused_with_its_place(extra, where):
     with pytest.raises(DomainError) as e:
         grammar.parse(text)
     assert e.value.kind is Kind.INVALID and where in e.value.why
-
-
-def test_the_former_repository_key_is_read_as_the_default_and_flagged():
-    d = grammar.parse('[board]\nname = "B"\nrepository = "acme/site.v2"\n[[states]]\nid = "a"\n')
-    assert d.repositories == (Repository("site.v2".replace(".", "-"), "acme/site.v2", "", True),)
-    assert (d.default_repository, d.legacy_repository) == ("acme/site.v2", True)
-    odd = grammar.parse('[board]\nname = "B"\nrepository = "acme/_.."\n[[states]]\nid = "a"\n')
-    assert [r.id for r in odd.repositories] == ["depot"]
-    plain = grammar.parse('[board]\nname = "B"\nrepository = "acme/App"\n[[states]]\nid = "a"\n')
-    assert [r.id for r in plain.repositories] == ["app"]
-
-
-@pytest.mark.parametrize("empty", ['""', '"   "'])
-def test_an_empty_former_repository_key_names_none_and_is_nothing_to_migrate(empty):
-    d = grammar.parse(f'[board]\nname = "B"\nrepository = {empty}\n[[states]]\nid = "a"\n')
-    assert (d.repositories, d.default_repository, d.legacy_repository, d.migration) == ((), "", False, "")
 
 
 SLOT = """[[repositories]]
@@ -342,12 +325,6 @@ def test_slots_filled_writes_only_the_repository_line_of_each_slot_and_keeps_the
     d = grammar.parse(filled)
     assert [(r.id, r.repository, r.default) for r in d.repositories] == [("docs", "acme/docs", False), ("produit", "acme/app", True)]
     assert grammar.slots_filled(minimal(), {}) == minimal()
-
-
-def test_both_forms_in_one_file_are_refused():
-    with pytest.raises(DomainError) as e:
-        grammar.parse('[board]\nname = "B"\nrepository = "acme/site"\n[[states]]\nid = "a"\n' + REPOSITORIES)
-    assert "une seule forme" in e.value.why and "[[repositories]]" in e.value.why
 
 
 def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_console_draws():
@@ -512,10 +489,6 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal(TYPE + '[[types.artifacts]]\nid = "d"\n[[types.artifacts]]\nid = "d"\n'), "types[0].artifacts : d est déclaré deux fois"),
         (minimal('[[artifacts]]\nid = "d"\n'), "artifacts : se déclare dans un type de carte : [[types]] puis [[types.artifacts]]"),
         (minimal('[[decisions]]\nid = "d"\n'), "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]"),
-        (
-            minimal('[orchestrator]\nmodel = "x"\n'),
-            'orchestrator : se déclare dans un type de carte : [[types]] puis handler = "<agent>"',
-        ),
         (minimal(TYPE * 2), "types : t est déclaré deux fois"),
         (minimal(TYPE + 'kind = "x"\n'), "types[0].kind : clé inconnue"),
         (minimal(TYPE + '[[types.journal]]\nid = "state"\n'), "types[0].journal[0].id : state est un genre du core"),
@@ -534,15 +507,11 @@ def test_the_starter_is_a_valid_board_with_its_name():
             "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
         ),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
-        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : steward = "<id>", déclaré dans agents/<id>.toml'),
-        ('master = "x"\n' + minimal(), 'master : nommez un agent : steward = "<id>"'),
         ('[board]\nname = "B"\nsteward = "Deux mots"\n[[states]]\nid = "a"\n', "board.steward : le nom d'un agent, un mot en minuscules"),
         ('[board]\nname = "B"\nsteward = 3\n[[states]]\nid = "a"\n', "board.steward : un poste prend un agent"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
-        ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
         (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler : un poste n'a qu'un agent"),
-        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator : un poste n'a qu'un agent"),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
@@ -550,10 +519,6 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (
             minimal(DECISION.format(options="") + 'on = ["diff"]\n'),
             "types[0].decisions[0].on : 'diff' n'est pas un type d'artefact de ce type de carte",
-        ),
-        (
-            minimal(DECISION.format(options='{ id = "go", green = true }') + 'by = "session"\n'),
-            "types[0].decisions[0].by : une décision est toujours prise par le Directeur : retirez by",
         ),
         (
             minimal(
@@ -755,22 +720,6 @@ def test_a_decision_the_board_declares_is_allowed():
     assert (x.id, o.id, o.green) == ("framing", "revise", False)
     x, o = d.cards.allow(Facts("review", {"demo": 4}), "validation", "ok", "")
     assert (x.label, o.label, o.green) == ("validation", "Validé", True)
-    assert d.former == ()  # its decisions say no `by`: nothing to migrate
-
-
-def test_a_decision_that_still_says_by_is_read_and_said_to_migrate():
-    old = GATED.replace('on = ["framing"]\n', 'on = ["framing"]\nby = "director"\n', 1)
-    assert old != GATED
-    d = grammar.parse(old)
-    assert d.cards.allow(framed(), "framing", "go", "")[1].id == "go"  # always the Director's: the board no longer asks who
-    assert d.former == (Former("types[0].decisions[0].by", ""),)  # said by the one channel of the former forms, `now` empty: remove
-    assert "`types[0].decisions[0].by`" in "\n".join(prompts._described("b", d))
-    with pytest.raises(DomainError) as e:
-        grammar.parse(GATED.replace('on = ["framing"]\n', 'on = ["framing"]\nby = "session"\n', 1))
-    assert (e.value.code, e.value.why) == (
-        "DEFINITION",
-        "types[0].decisions[0].by : une décision est toujours prise par le Directeur : retirez by",
-    )
 
 
 def test_a_board_without_decisions_says_so():
@@ -798,11 +747,10 @@ BRIEF_BEFORE_ADR_0056 = (
 )
 
 
-def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositories():
+def test_the_brief_of_a_board_is_what_it_was_before_the_repositories():
     body = '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\nend = "success"\n[[types]]\nid = "t"\nlabel = "Type"\n'
-    for head in ("", 'repository = ""\n'):
-        d = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{head}{body}')
-        assert prompts.brief("b", d) == BRIEF_BEFORE_ADR_0056
+    d = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{body}')
+    assert prompts.brief("b", d) == BRIEF_BEFORE_ADR_0056
     declared = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{body}' + REPOSITORIES)
     assert prompts.brief("b", declared) == BRIEF_BEFORE_ADR_0056
 
@@ -1557,38 +1505,15 @@ def test_the_plan_is_another_artifact_than_the_one_that_carries_the_contract(): 
     assert "contrat" in refused(both)
 
 
-# ---- the handler: the key of a card type's post (ADR 0073), its former key read for a version and said
+# ---- the handler: the key of a card type's post (ADR 0073)
 
 
-def test_a_card_type_says_its_handler_and_no_former_form():
+def test_a_card_type_says_its_handler():
     d = grammar.parse(minimal(TYPE + 'handler = { agents = "x", brief = "Fais ceci." }\n'))
-    assert d.cards.types[0].handler == c.Post("handler", "x", brief="Fais ceci.") and d.former == ()
+    assert d.cards.types[0].handler == c.Post("handler", "x", brief="Fais ceci.")
 
 
-def test_the_former_orchestrator_key_reads_as_the_handler_and_says_where_it_is():
-    new = grammar.parse(minimal(TYPE + 'handler = "satie"\n'))
-    old = grammar.parse(minimal(TYPE + 'orchestrator = "satie"\n'))
-    assert old.cards.types[0].handler == new.cards.types[0].handler  # the same post, whose function is the handler's
-    assert old.former == (Former("types[0].orchestrator", "handler"),)
-    two = grammar.parse(minimal(TYPE + 'orchestrator = "a"\n[[types]]\nid = "u"\nhandler = "b"\n[[types]]\nid = "v"\norchestrator = "c"\n'))
-    assert [f.place for f in two.former] == ["types[0].orchestrator", "types[2].orchestrator"]
-
-
-def test_a_card_type_with_both_keys_is_refused_and_told_to_keep_the_handler():
-    why = refused(minimal(TYPE + 'handler = "a"\norchestrator = "a"\n'))
-    assert why.startswith("types[0] : ") and "`handler`" in why and "`orchestrator`" in why and "garde `handler`" in why
-
-
-def test_the_former_forms_of_a_board_are_the_orchestrator_keys_and_the_by_of_its_decisions():
-    old = GATED.replace('handler = "card-handler"', 'orchestrator = "card-handler"').replace(
-        'on = ["framing"]\n', 'on = ["framing"]\nby = "director"\n', 1
-    )
-    assert set(grammar.parse(old).former) == {Former("types[0].orchestrator", "handler"), Former("types[0].decisions[0].by", "")}
-    text = "\n".join(prompts._described("b", grammar.parse(old)))
-    assert "`types[0].orchestrator`" in text and "`handler`" in text and "`types[0].decisions[0].by`" in text
-
-
-# ---- the steward: the key of the four posts that watch over a scope (ADR 0074), its former key read for a version and said
+# ---- the steward: the key of the four posts that watch over a scope (ADR 0074)
 
 STEWARDED = (
     '[board]\nname = "B"\nsteward = "chef"\n[[states]]\nid = "todo"\nsteward = "veilleur"\nsteward_after = "7d"\n'
@@ -1596,14 +1521,14 @@ STEWARDED = (
 )
 
 
-def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
+def test_a_board_says_its_stewards_at_each_scope():
     d = grammar.parse(STEWARDED)
     assert [(label, p.function, [p.agent]) for label, p in d.posts()] == [
         ("Board Steward", "board-steward", ["chef"]),
         ("Stage Steward de l'état « todo »", "stage-steward", ["veilleur"]),
         ("Task Steward", "task-steward", ["gardien"]),
     ]
-    assert d.cards.states[0].steward_after == 7 * 24 * 60 and d.former == ()
+    assert d.cards.states[0].steward_after == 7 * 24 * 60
     assert {k: v for k, v in m.FUNCTIONS.items() if "steward" in k} == {
         "board-steward": "Board Steward",
         "stage-steward": "Stage Steward",
@@ -1611,44 +1536,14 @@ def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
     }
 
 
-def test_the_former_master_keys_read_as_the_steward_and_say_where_they_are():
-    old = STEWARDED.replace("steward", "master")
-    assert grammar.parse(old).posts() == grammar.parse(STEWARDED).posts()  # the same posts, whose functions are the stewards'
-    assert grammar.parse(old).cards.states[0].steward_after == 7 * 24 * 60
-    assert grammar.parse(old).former == (
-        Former("board.master", "steward"),
-        Former("states[0].master", "steward"),
-        Former("states[0].master_after", "steward_after"),
-        Former("watch.master", "steward"),
-    )
-
-
-def test_a_board_that_says_steward_false_has_none_and_so_does_the_former_master_false():
-    plain = '[board]\nname = "B"\n{key} = false\n[[states]]\nid = "todo"\n'
-    assert grammar.parse(plain.format(key="steward")).steward is None and grammar.parse(plain.format(key="steward")).former == ()
-    old = grammar.parse(plain.format(key="master"))
-    assert old.steward is None and old.former == (Former("board.master", "steward"),)
-
-
-@pytest.mark.parametrize(
-    ("text", "at"),
-    [
-        ('[board]\nname = "B"\nsteward = "a"\nmaster = "a"\n[[states]]\nid = "todo"\n', "board"),
-        ('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward = "a"\nmaster = "a"\n', "states[0]"),
-        ('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward = "a"\nsteward_after = "1d"\nmaster_after = "1d"\n', "states[0]"),
-        ('[board]\nname = "B"\n[[states]]\nid = "todo"\n[watch]\nsteward = "a"\nmaster = "a"\nstalled = "1h"\n', "watch"),
-    ],
-)
-def test_both_the_steward_and_the_former_master_at_once_are_refused_keeping_the_steward(text, at):
-    why = refused(text)
-    assert why.startswith(f"{at} : ") and "garde `steward" in why
+def test_a_board_that_says_steward_false_has_none():
+    assert grammar.parse('[board]\nname = "B"\nsteward = false\n[[states]]\nid = "todo"\n').steward is None
 
 
 def test_a_board_whose_posts_name_an_agent_the_instance_lacks_says_the_key_it_writes():
     assert refused(STEWARDED, agents=["veilleur", "gardien"]).startswith("board.steward : l'agent 'chef' n'est déclaré ni")
     assert refused(STEWARDED, agents=["chef", "gardien"]).startswith("states[0].steward : l'agent 'veilleur'")
     assert refused(STEWARDED, agents=["chef", "veilleur"]).startswith("watch.steward : l'agent 'gardien'")
-    assert refused(STEWARDED.replace("steward", "master"), agents=["veilleur", "gardien"]).startswith("board.master : l'agent 'chef'")
 
 
 def test_a_steward_delay_without_a_stage_steward_says_to_add_the_steward_key():
@@ -1863,48 +1758,13 @@ def test_a_parent_type_whose_path_misses_the_state_refuses_the_split_in_french()
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PATH") and "ne se découpe pas à cet état" in e.value.why
 
 
-# ---- the form `server` (ADR 0097): `run`, `cwd` and `repository`, which no other form takes
+# ---- the form `server` (ADR 0097): it cites a recipe, and takes no command of its own
 
 SERVER = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nlabel = "L\'application"\nform = "server"\n'
 
 
-def test_a_server_artifact_declares_its_command_split_without_a_shell_and_keeps_the_port_word():
-    d = grammar.parse(minimal(SERVER + 'run = "pnpm dev --port {port} --host=127.0.0.1:{port}"\ncwd = "web/./app"\n'))
-    [a] = d.cards.types[0].artifacts
-    assert (a.form, a.run, a.cwd, a.repository) == ("server", ("pnpm", "dev", "--port", "{port}", "--host=127.0.0.1:{port}"), "web/app", "")
-    from debussy.cycle import ArtifactTypeView
-
-    v = ArtifactTypeView.of(a)
-    assert (v.run, v.cwd, v.repository) == (["pnpm", "dev", "--port", "{port}", "--host=127.0.0.1:{port}"], "web/app", "")
-    assert "app" in prompts.card_type(d.cards.types[0]) and "serveur" in prompts.card_type(d.cards.types[0])
-
-
-def test_a_server_names_one_of_the_boards_repositories_and_no_other():
-    repos = '[[repositories]]\nid = "api"\nrepository = "acme/api"\ndefault = true\n'
-    ok = grammar.parse(minimal(repos + SERVER + 'run = "make serve"\nrepository = "api"\n'))
-    assert ok.cards.types[0].artifacts[0].repository == "api"
-    assert "artifacts[0].repository" in refused(minimal(repos + SERVER + 'run = "make serve"\nrepository = "web"\n'))
-
-
-@pytest.mark.parametrize(
-    ("extra", "place"),
-    [
-        ("", "run"),  # run is required
-        ('run = ""', "run"),
-        ('run = "make; make"', "run"),  # no shell operators
-        ('run = "make | tee"', "run"),
-        ('run = "make"\ncwd = "../x"', "cwd"),
-        ('run = "make"\ncwd = "/etc"', "cwd"),
-    ],
-)
-def test_a_server_out_of_the_grammar_is_refused_with_its_place(extra, place):
-    assert f"artifacts[0].{place}" in refused(minimal(SERVER + extra + "\n"))
-
-
-@pytest.mark.parametrize("key", ['run = "make"', 'cwd = "web"', 'repository = ""'])
-def test_run_cwd_and_repository_are_refused_on_any_other_form(key):
-    file = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "doc"\n'
-    assert "server" in refused(minimal(file + key + "\n"))
+def test_a_server_without_a_recipe_is_refused_on_recipe():
+    assert refused(minimal(SERVER)).startswith("types[0].artifacts[0].recipe : un serveur cite une recette")
 
 
 # ---- the recipe (ADR 0099): `[[recipes]]`, cited by a `server` with `recipe =`
@@ -1927,7 +1787,6 @@ def test_a_server_cites_a_recipe_and_takes_its_command_folder_repository_and_del
     )
     [a] = d.cards.types[0].artifacts
     assert (a.recipe, a.run, a.cwd, a.repository, a.ready) == ("apercu", r.argv, "core/console", "api", 180)
-    assert d.former == ()
 
 
 def test_a_recipe_with_no_ready_leaves_the_default_of_the_chantier():
@@ -1967,15 +1826,6 @@ def test_a_recipe_out_of_the_grammar_is_refused_with_its_place(text, place):
 
 def test_an_unknown_recipe_is_refused_listing_the_recipes():
     assert "apercu" in refused(minimal(RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n')))
-
-
-def test_a_server_with_flat_keys_is_still_read_and_said_former():
-    d = grammar.parse(minimal(SERVER + 'run = "make serve"\ncwd = "web"\n'))
-    assert (d.cards.types[0].artifacts[0].run, d.cards.types[0].artifacts[0].recipe) == (("make", "serve"), "")
-    assert [f.text for f in d.former] == [
-        "types[0].artifacts[0].run is now `recipe`",
-        "types[0].artifacts[0].cwd is now `recipe`",
-    ]
 
 
 # ---- the recipe of captures and files (ADR 0099): `{out}` is where they leave what they produce
