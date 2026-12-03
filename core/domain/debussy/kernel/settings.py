@@ -102,10 +102,9 @@ class Settings:
 
     @property
     def benches(self) -> Path:
-        """Where each card has its bench, `.cards/` at the instance's root, else, bare, `<runtime>/.cards` (card 296); the same rule as
-        `claude_dir` and `vibe_dir`. Not made here: the module Chantier makes a bench, and the `.gitignore` that hides it."""
-        base = self.instance.folder if self.instance else self.runtime
-        return base / _instance.CARDS_FOLDER
+        """Where each card has its bench, `<runtime>/benches`, in the instance's runtime and so in no repository (card 333; it was
+        `.cards/` at the instance's root, card 296). Not made here: the module Chantier makes a bench."""
+        return self.runtime / "benches"
 
     @property
     def logs(self) -> Path:

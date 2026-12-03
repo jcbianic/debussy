@@ -23,13 +23,13 @@ def first_message(world, card) -> str:
 
 def test_a_card_s_handler_is_told_its_bench_by_its_absolute_path(world, tmp_path):
     world.define("auto", BOARD)
-    benches = tmp_path / "instance" / ".cards"
+    benches = tmp_path / "runtime" / "benches"
     world.with_benches(tmp_path / "sites", benches)
     card = world.cards.create(NewCard(title="Le tri", board="auto"))
     bench = benches / str(card.id)
-    assert bench.is_dir() and (benches / ".gitignore").read_text() == "*\n"
+    assert bench.is_dir() and not (benches / ".gitignore").exists()
     body = first_message(world, card.id)
-    assert f"## Son établi\n`{bench}`" in body
+    assert f"## Son établi\n`{bench}`" in body and "hors de tout dépôt" in body
     assert world.cards.get(str(card.id)).handler.cwd != str(bench)  # a pointer, never where it works
 
 

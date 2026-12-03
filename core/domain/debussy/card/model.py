@@ -733,7 +733,7 @@ def bench_brief(path: str) -> str:
     the folder it works in. Empty when the card has none."""
     if not path:
         return ""
-    return f"## Son établi\n`{path}` : un dossier à la carte seule, dans l'instance, ignoré par git, qui part avec elle."
+    return f"## Son établi\n`{path}` : un dossier à la carte seule, dans le runtime de l'instance, hors de tout dépôt, qui part avec elle."
 
 
 def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]], at_runner: bool = False) -> str:

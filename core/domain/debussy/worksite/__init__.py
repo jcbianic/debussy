@@ -2,7 +2,7 @@
 no route and no screen of its own, and it names no brick: its owner is a key it is given, its repositories ids and paths it is told.
 
     sites = Worksites(root, pulls=gh.pull)       # `root`: where each owner has its folder
-    sites.bench("12")                            # the owner's bench, `<benches>/12`, made now and ignored by git; empty: none
+    sites.bench("12")                            # the owner's bench, `<benches>/12`, made now, in no repository; empty: none
     sites.open("12", ["", "api"])                # the owner's folder and its work folders, made now (`Place`); None: none could be
     sites.changes("work-12", [("", clone)])      # what a branch changed in each clone (`Changes`)
     sites.tree(path)                             # what git says of a tree now

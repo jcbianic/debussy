@@ -240,7 +240,6 @@ CLAUDE_FOLDER = (
 VIBE_FOLDER = (
     ".vibe-instance"  # Mistral Vibe's folder of the instance, by default (its `VIBE_HOME`): its key and its session logs, never versioned
 )
-CARDS_FOLDER = ".cards"  # the instance's benches, `.cards/<n>/`, at its root: ignored by git by the `.gitignore` it holds (card 296)
 
 
 def read_local(folder: Path) -> dict[str, str]:
