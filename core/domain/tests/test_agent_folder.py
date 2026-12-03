@@ -26,6 +26,10 @@ def names(world):
     return {a.id: a.name for a in world.assignments.agents().agents}
 
 
+def titles(world):
+    return {a.id: a.title for a in world.assignments.agents().agents}
+
+
 def test_settled_files_are_read_again_neither_from_disk_nor_from_the_registry(world, monkeypatch):
     made = [world.assignments.create(NewAgent(name=f"Agent {n}"), DIRECTOR).id for n in range(4)]
     folder = agents_of(world)
@@ -48,10 +52,10 @@ def test_settled_files_are_read_again_neither_from_disk_nor_from_the_registry(wo
 
 
 def born(world, name):
-    """An agent whose file carries the former block alone (no persona cast)."""
+    """An agent whose file carries a title alone (no persona cast): what a read of its file shows."""
     id = world.assignments.create(NewAgent(name=name), DIRECTOR).id
     world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
-    (agents_of(world) / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+    (agents_of(world) / f"{id}.toml").write_text(f'title = "{name}"\n')
     return id
 
 
@@ -59,13 +63,13 @@ def test_a_settled_file_edited_is_read_again(world):
     made = born(world, "Farrenc")
     path = agents_of(world) / f"{made}.toml"
     settle(path, agents_of(world))
-    assert names(world)[made] == "Farrenc"
-    path.write_text('[persona]\nname = "Bonis"\n')  # its size moved
+    assert titles(world)[made] == "Farrenc"
+    path.write_text('title = "Bonis"\n')  # its size moved
     settle(path, at=LONG_AGO + 1)
-    assert names(world)[made] == "Bonis"
-    path.write_text('[persona]\nname = "Boulanger"\n')
+    assert titles(world)[made] == "Bonis"
+    path.write_text('title = "Boulanger"\n')
     settle(path, at=LONG_AGO + 2)  # its mtime moved
-    assert names(world)[made] == "Boulanger"
+    assert titles(world)[made] == "Boulanger"
 
 
 def test_a_file_added_to_a_settled_folder_is_listed(world):
@@ -82,10 +86,10 @@ def test_a_file_changed_within_its_stamp_s_tick_is_read_again(world):
     path = agents_of(world) / f"{made}.toml"
     now = time.time()
     settle(path, at=now)
-    assert names(world)[made] == "Farrenc"
+    assert titles(world)[made] == "Farrenc"
     path.write_text(path.read_text().replace("Farrenc", "Bonisx"))
     settle(path, at=now)
-    assert names(world)[made] == "Bonisx"
+    assert titles(world)[made] == "Bonisx"
 
 
 def test_a_file_that_does_not_read_says_so_at_every_read_and_is_read_again_once_mended(world):
@@ -95,9 +99,9 @@ def test_a_file_that_does_not_read_says_so_at_every_read_and_is_read_again_once_
     settle(path, agents_of(world))
     errors = [next(a.error for a in world.assignments.agents().agents if a.id == made) for _ in range(2)]
     assert errors[0] and errors[0] == errors[1]
-    path.write_text('[persona]\nname = "Bonis"\n')
+    path.write_text('title = "Bonis"\n')
     settle(path, at=LONG_AGO + 1)
-    assert names(world)[made] == "Bonis"
+    assert titles(world)[made] == "Bonis"
 
 
 def test_a_file_removed_from_a_settled_folder_is_no_longer_read(world):

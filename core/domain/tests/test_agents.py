@@ -732,7 +732,7 @@ def test_the_instances_declaration_is_the_one_read(world):
 
 def test_the_face_is_the_image_its_persona_names_in_the_instances_repository(world):
     repository = world.folder.parent
-    declare(world, "lead", '[persona]\nface = "imagery/ravel.png"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.NOT_FOUND, "NO_FACE")  # named, but no such file
     (repository / "imagery").mkdir()
     (repository / "imagery" / "ravel.png").write_bytes(b"\x89PNG")
@@ -749,10 +749,10 @@ def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_
     outside.write_bytes(b"\x89PNG")
     (repository / "imagery").mkdir(parents=True)
     (repository / "imagery" / "out.png").symlink_to(outside)  # a path the grammar lets through, a file outside the repository
-    declare(world, "lead", '[persona]\nface = "imagery/out.png"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/out.png"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
     (repository / "notes.txt").write_text("secret")
-    declare(world, "lead", '[persona]\nface = "notes.txt"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "notes.txt"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
 
 
@@ -785,7 +785,7 @@ def test_a_persona_read_again_opens_nothing_even_just_after_its_file_was_written
 
 
 def test_the_persona_carries_the_role_and_its_description_read_with_the_names_and_opening_nothing(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n')
+    declare(world, "lead", 'title = "Product Owner"\ndescription = "Tient le cap."\n', persona='name = "Ravel"\n')
     a = played(world)
     world.assignments.persona(a.key)
     with touching() as touched:
@@ -802,13 +802,13 @@ def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face(world):
     assert (p.id, p.name, p.has_face) == ("lead", "lead", False)
 
 
-def test_a_file_that_does_not_read_gives_a_bare_persona_and_raises_nothing(world):
-    declare(world, "lead", '[persona]\nname = "Chef"\n')
+def test_a_file_that_does_not_read_raises_nothing_and_the_cast_still_names_its_persona(world):
+    declare(world, "lead", "", persona='name = "Chef"\n')
     a = played(world)
     assert world.assignments.persona(a.key).name == "Chef"
-    declare(world, "lead", "modele = 1\n")  # does not read: the agent is read bare, nothing raised
+    declare(world, "lead", "modele = 1\n")  # does not read: nothing raised, and who plays it is `cast.toml`'s, not the file's
     p = world.assignments.persona(a.key)
-    assert (p.name, p.has_face) == ("lead", False)
+    assert (p.name, p.has_face) == ("Chef", False)
 
 
 def test_an_archived_assignment_still_has_its_persona(world):
@@ -936,14 +936,14 @@ def test_an_agent_that_declares_no_harness_runs_on_claude_code(world):
 
 
 def test_an_agent_says_its_short_title_and_without_one_none_is_made_up(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\ntitle = "Designer UX/UI"\n')
+    declare(world, "lead", 'title = "Designer UX/UI"\n', persona='name = "Ravel"\n')
     declare(world, "scribe", "", persona='name = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.title, scribe.title) == ("Designer UX/UI", "")
 
 
 def test_an_agent_says_its_description_and_without_one_none_is_made_up(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\ndescription = "Dessine les écrans.\\nPense aux usages."\n')
+    declare(world, "lead", 'description = "Dessine les écrans.\\nPense aux usages."\n', persona='name = "Ravel"\n')
     declare(world, "scribe", "", persona='name = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.description, scribe.description) == ("Dessine les écrans.\nPense aux usages.", "")

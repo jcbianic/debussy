@@ -126,11 +126,11 @@ def test_a_file_named_by_a_word_is_still_read_until_the_ids_are_issued(world):
 
 def test_a_registry_with_no_agent_adopts_the_files_at_the_form_of_an_emitted_id(world):
     agents_of(world).mkdir()
-    (agents_of(world) / "p3d9ra.toml").write_text('[persona]\nname = "Venue d\'ailleurs"\n')
+    (agents_of(world) / "p3d9ra.toml").write_text('title = "Venue d\'ailleurs"\n')
     (agents_of(world) / "ravel.toml").write_text('instructions = "Tu es là."\n')
     fresh = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world))
     by = {a.id: a for a in fresh.agents().agents}
-    assert by["p3d9ra"].error == "" and by["p3d9ra"].name == "Venue d'ailleurs"
+    assert by["p3d9ra"].error == "" and by["p3d9ra"].title == "Venue d'ailleurs"
     world.registry.lenient = False
     assert world.registry.known("p3d9ra", "agent") and not world.registry.known("ravel", "agent")  # the word is no emission
 

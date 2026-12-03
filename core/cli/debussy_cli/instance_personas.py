@@ -72,4 +72,3 @@ def keep(persona: Words) -> None:
     """Keep the instance's file: move the version to the library's and write nothing else. The signal returns at its next change."""
     d = wiring.debussy()
     typer.echo("kept: " + ", ".join(d.assignments.personas.keep(w, caller_of(d)) for w in dict.fromkeys(persona)))
-

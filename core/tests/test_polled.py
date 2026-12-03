@@ -10,7 +10,7 @@ import os
 import re
 from pathlib import Path
 
-from conftest import touching
+from conftest import touching, write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
@@ -111,7 +111,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     world.with_servers(tmp_path / "servers")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     agent = world.folder.parent / "agents" / "card-handler.toml"
-    agent.write_text('[persona]\nname = "Mozart"\n')  # a persona to read: the label of its sessions
+    write_agent(agent.parent, "card-handler", "", persona='name = "Mozart"\n')  # a persona to read: the label of its sessions
     old = agent.stat().st_mtime - 60  # settled: a file changed a moment ago is read again, by design (agent/folder.py)
     os.utime(agent, (old, old))
     os.utime(agent.parent, (old, old))

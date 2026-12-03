@@ -206,10 +206,6 @@ skills = ["tdd", "pr"]
 allowed_tools = ["Bash(debussy *)", "Read"]
 disallowed_tools = ["WebFetch"]
 owns = ["repo:docs/"]
-
-[persona]
-name = "Ravel"
-face = "avatars/ravel.png"
 """
 
 
@@ -266,8 +262,7 @@ def test_a_source_offers_agents_and_the_preview_shows_what_a_pull_would_write(in
     assert p.allowed_tools == ["Bash(debussy *)", "Read"] and p.disallowed_tools == ["WebFetch"]
     assert p.skills == ["tdd", "pr"]
     assert [(c.command, c.options) for c in p.commands] == [("debussy agent show", ["--id"])]
-    assert (p.face, p.face_missing) == ("avatars/ravel.png", True)
-    assert p.face_offer == "ravel.png"
+    assert (p.face, p.face_missing, p.face_offer) == ("", False, "")  # a template carries no face: who plays an agent is `cast.toml`'s
     assert not (agents_of(instance) / "ravel.toml").exists() and not list(agents_of(instance).glob("*.toml"))  # a preview writes nothing
 
 
@@ -362,18 +357,6 @@ def test_a_pull_from_a_source_is_refused_to_a_session_for_an_unplugged_source_an
     assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/other")) == (Kind.NOT_FOUND, "NO_SOURCE")
     assert refusal(lambda: t.pull("debussy", DIRECTOR, source="acme/templates")) == (Kind.NOT_FOUND, "NO_TEMPLATE")
     assert not list(agents_of(instance).glob("*.toml"))
-
-
-def test_a_face_the_instance_holds_is_not_missing_and_a_face_no_library_offers_names_no_command(instance, remote):
-    (instance.folder.parent / "avatars").mkdir()
-    (instance.folder.parent / "avatars" / "ravel.png").write_bytes(b"png")
-    p = instance.assignments.templates.preview("ravel", "acme/templates")
-    assert (p.face, p.face_missing, p.face_offer) == ("avatars/ravel.png", False, "")
-    (remote / "agents" / "faceless.toml").write_text('instructions = "x"\n\n[persona]\nface = "avatars/nobody.png"\n')
-    commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
-    q = instance.assignments.templates.preview("faceless", "acme/templates")
-    assert (q.face_missing, q.face_offer) == (True, "")
 
 
 def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):

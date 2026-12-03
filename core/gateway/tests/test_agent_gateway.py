@@ -77,7 +77,7 @@ def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refus
     assert client.get("/agents/personne").status_code == 404
     assert client.get("/agents/Pas%20un%20id").status_code == 422
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nface = "debussy.toml"\n')
+    write_agent(world.folder.parent / "agents", "lead", "", persona='name = "Lead"\nface = "debussy.toml"\n')
     assert client.get("/agents/lead/face").status_code == 422
 
 
@@ -474,7 +474,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
-    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n\n[persona]\nface = "avatars/ravel.png"\n'
+    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n'
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
@@ -503,7 +503,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     offered = [t for t in client.get("/templates").json() if t["source"]]
     assert [(t["id"], t["state"], t["update"]) for t in offered] == [("bad", "to_pull", ""), ("ravel", "to_pull", "")]
     shown = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
-    assert shown["text"] == text and shown["model"] == "opus" and shown["face_offer"] == "ravel.png" and shown["commands"][0]["wrong"] == ""
+    assert shown["text"] == text and shown["model"] == "opus" and shown["commands"][0]["wrong"] == ""
     assert client.get("/templates/nope/preview", params={"source": "acme/templates"}).status_code == 404
     assert client.get("/templates/ravel/preview", params={"source": "acme/none"}).status_code == 404
     assert not list(agents.glob("*.toml"))  # a preview writes nothing

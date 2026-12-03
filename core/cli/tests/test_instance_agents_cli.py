@@ -100,10 +100,6 @@ model = "opus"
 skills = ["tdd"]
 allowed_tools = ["Read"]
 disallowed_tools = ["WebFetch"]
-
-[persona]
-name = "Ravel"
-face = "avatars/ravel.png"
 """
 
 
@@ -140,9 +136,8 @@ def remote(world, tmp_path):
 def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_yes(world, monkeypatch, remote):
     r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
     assert r.exit_code == 2 and "--yes" in r.output  # no terminal to ask: the screen is shown, nothing is written
-    for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "avatars/ravel.png", "tu es ravel"):
+    for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "tu es ravel"):
         assert shown in r.output.lower()
-    assert "instance avatars pull --avatar ravel.png" in r.output
     assert "skills: tdd (to pin @" in r.output  # the skill a plugged source offers: its state and the version a pull pins
     assert not list((world.folder.parent / "agents").glob("*.toml"))
     done = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")

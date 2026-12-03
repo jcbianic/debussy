@@ -39,7 +39,7 @@ def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_th
 def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_otherwise(world):
     agents(
         world,
-        ravel=('[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n', None),
+        ravel=('title = "Product Owner"\ndescription = "Tient le cap."\n', 'name = "Ravel"\n'),
         satie=("", 'name = "Satie"\n'),
     )
     world.define("b", STAFFED)

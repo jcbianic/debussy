@@ -72,7 +72,8 @@ def test_an_agent_carries_its_role_and_its_description(card, world):
     declare(
         world,
         "card-handler",
-        '[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n',
+        'title = "Product Owner"\ndescription = "Tient le cap."\n',
+        persona='name = "Ravel"\n',
     )
     [a] = world.cards.get(card).agents
     assert (a.title, a.description) == ("Product Owner", "Tient le cap.")
