@@ -12,7 +12,9 @@ gesture on a branch of its own and has it published.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -40,3 +42,41 @@ class InPlace:
 
     def removed(self) -> set[str]:
         return set()
+
+
+type Touched = Callable[[str], None]  # says a path (relative to the draft's root) a verb wrote or removed
+
+_open: ContextVar[tuple[Draft, list[str]] | None] = ContextVar("draft-gesture", default=None)
+
+
+class Gestures:
+    """What a brick that writes the definition holds over a `Draft`: `gesture(said, caller)` brackets a verb, which says each path it
+    wrote or removed, and the draft records them once, when the verb ends (what was written stays recorded when the verb then fails). A verb
+    that calls another, in this brick or in another over the same draft, is one gesture: the outermost's words."""
+
+    def __init__(self, draft: Draft | None, folder: Path | None = None):
+        self.draft = draft if draft is not None else InPlace(folder or Path())
+        self._folder = folder
+
+    @property
+    def root(self) -> Path:
+        return self.draft.root
+
+    def at(self, path: Path) -> Path:
+        """`path`, a path of the instance's folder, as the draft holds it: where a verb writes it and where the Director's editor reads it."""
+        return path if self._folder is None else self.draft.root / path.relative_to(self._folder)
+
+    @contextmanager
+    def gesture(self, said: str, caller: Caller) -> Iterator[Touched]:
+        held = _open.get()
+        if held is not None and held[0] is self.draft:
+            yield held[1].append
+            return
+        paths: list[str] = []
+        token = _open.set((self.draft, paths))
+        try:
+            yield paths.append
+        finally:
+            _open.reset(token)
+            if paths:
+                self.draft.record(list(dict.fromkeys(paths)), said, caller)
