@@ -1,0 +1,53 @@
+name: ci
+
+# Runs Debussy's own test tracks on GitHub: `debussy test` and nothing else, so the steps live in one place (`default_steps`,
+# core/cli/debussy_cli/checkout.py) and the CI can never drift from what a contributor runs.
+# `fast` runs on every pull request, whatever its base (stacked pull requests get their check too), on every push to `next`, and by hand.
+# `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
+# Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
+# The full suite (`debussy test`, e2e included) is not run here yet, and is still to be reactivated as a `full` job on push to `next` (not
+# required): one e2e test checks a layout to the pixel (a fold button against its column's edge), and it fails on the runner's fonts.
+# To bring `full` back: make that test, or the tile's CSS, hold under the runner's Chromium, then add the job (the `fast` tooling, plus
+# `pnpm install --frozen-lockfile` and `pnpm exec playwright install --with-deps chromium` in core/console, then `uv run debussy test`).
+# The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix,
+# or the required check never shows up and every pull request is blocked.
+
+on:
+  pull_request:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
+    # dedicated to the job, so the cap is lifted.
+    env:
+      DEBUSSY_QUEUE_MEM: "0"
+    concurrency:
+      group: fast-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: core/uv.lock
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: core/console/pnpm-lock.yaml
+      - name: Fast track
+        working-directory: core
+        run: uv run debussy test --fast
