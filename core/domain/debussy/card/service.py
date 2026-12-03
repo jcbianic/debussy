@@ -290,6 +290,17 @@ class _Pen:
 
 
 @dataclass(frozen=True)
+class _Seen:
+    """What a review read on one pull request (card 319): the branch and commit of the diff, its comments each at its place, and the
+    artifact of the pull request each file was read on (`on`)."""
+
+    branch: str
+    commit: str
+    found: Sequence[ln.Spotted]
+    on: Mapping[str, int]
+
+
+@dataclass(frozen=True)
 class _Penned:
     """What a kind's rule hands back once its lines are in the journal: `view`, the answer `Cards.write` gives, built with the lock
     released from what the telling came to (`told`, `why`); `said`, what is told (empty: no one) and `route`, to whom (none: the card's
@@ -1185,12 +1196,19 @@ class Cards:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
 
     def _branch(
-        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None, pull: int = 0
+        self,
+        c: CardEntry,
+        journal: Sequence[Entry],
+        held: Mapping[int, Artifact],
+        only: str | None = None,
+        pull: int = 0,
+        alone: bool = False,
     ) -> tuple[list[bs.Want], Changes]:
         """What the card's diff is read on and what it read, now, in its worksite: for the board's clones, the default repository's, where
         its cards work (the instance's repository while it has no clone), then each connected repository's that is cloned (`only`: just that one), the `Want` of
         each (`branches.wanted`, from what the card declared in `journal`) and what was read there. `pull` is the artifact of the pull request the
-        Director chose (0: none): one that is no pull request of a repository read here is refused, `PULL`, before git or GitHub is asked. Its files are named by the repository's id (`api/src/x.py`)."""
+        Director chose (0: none): one that is no pull request of a repository read here is refused, `PULL`, before git or GitHub is asked; `alone`
+        reads only the repository of that pull request (a review's comments are checked against it alone). Its files are named by the repository's id (`api/src/x.py`)."""
         if not c.board:
             return [], Changes()
         repositories = self._boards.repositories(c.board)
@@ -1200,15 +1218,18 @@ class Cards:
             (default_id, True, self._boards.workdir(c.board), default.repository if default else ""),
             *((r.id, False, r.path, r.repository) for r in repositories if not r.default and r.present),
         ]
-        clones = [x for x in clones if only is None or x[0] == only]
         declared = j.declared(journal)
         deposits = [(n, a.deposit.url) for n, a in sorted(held.items()) if is_pull(a.deposit.url)]
         names = {r.id: r.repository for r in repositories}
         tied = bs.pulls_of(deposits, names)
         if pull:
             pull = bs.pull_named(deposits, names, pull)
-            if not pull or not any(pull == n for repo, *_ in clones for n, _ in tied.get(repo, ())):
+            where = {repo for repo, *_ in clones for n, _ in tied.get(repo, ()) if n == pull}
+            if not pull or not where:
                 raise not_found("PULL", f"carte {c.id} : cette PR n'est pas l'une de celles que la carte a déposées dans un dépôt lu")
+            if alone:
+                only = next(iter(where))
+        clones = [x for x in clones if only is None or x[0] == only]
         pulls = {
             repo: [
                 (n, url, self._worksite.pull(url) if len(tied[repo]) > 1 or not all(declared.get(repo, ("", ""))) else None)
@@ -1449,29 +1470,51 @@ class Cards:
         text = "\n".join(m.said for m in made)
         return _Penned(lambda told, why: Commented(text=text, count=len(made), told=told, why=why), body)
 
-    def _diff_of(self, key: str, line: Review) -> tuple[str, str, builtins.list[ln.Spotted]]:
-        """What a review reads first, the lock released: the diff of the card's branch as git says it now (its branch, its last
-        commit), and each comment at its place in it (`lines.spotted`), or refused."""
+    def _diff_of(self, key: str, line: Review) -> builtins.list[_Seen]:
+        """What a review reads first, the lock released: for each pull request its comments were written on (card 319; 0: the default read),
+        in the order of the send, the diff of the card's branch as git says it now (its branch, its last commit; a chosen pull request reads
+        its own repository alone), and each of those comments at its place in it (`lines.spotted`), or refused: a refusal names a comment
+        by its rank in the send. Which pull request each file was read on is kept to write beside its comment."""
         with self._lock:
             c = self._live(key)
             journal, held = self._journal(c.id)
-        wants, changes = self._branch(c, journal, held)
-        gap = self._nothing(wants, changes)
-        return changes.branch, changes.commit, ln.spotted(c.id, line.comments, changes.branch, changes.files, changes.commit, gap)
+        groups: dict[int, builtins.list[int]] = {}
+        for rank, x in enumerate(line.comments):
+            groups.setdefault(x.pull, []).append(rank)
+        seen = []
+        for pull, ranks in groups.items():
+            wants, changes = self._branch(c, journal, held, pull=pull, alone=pull != 0)
+            gap = self._nothing(wants, changes)
+            found = ln.spotted(
+                c.id, [line.comments[r] for r in ranks], changes.branch, changes.files, changes.commit, gap, [r + 1 for r in ranks]
+            )
+            seen.append(_Seen(changes.branch, changes.commit, found, self._read_on(wants, changes)))
+        return seen
 
-    def _reviewed(self, c: CardEntry, line: Review, caller: Caller, pen: _Pen, read: tuple[str, str, Sequence[ln.Spotted]]) -> _Penned:
+    @staticmethod
+    def _read_on(wants: builtins.list[bs.Want], changes: Changes) -> dict[str, int]:
+        """The artifact of the pull request each file of a read was read on (0: none was), by the file's path as the diff names it."""
+        return {
+            f"{w.prefix}/{f.path}" if w.prefix else f.path: w.artifact for w, r in zip(wants, changes.reads, strict=True) for f in r.files
+        }
+
+    def _reviewed(self, c: CardEntry, line: Review, caller: Caller, pen: _Pen, read: Sequence[_Seen]) -> _Penned:
         """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none,
-        told to its handler in one message grouped by file, unless it reviewed itself. Each file and line is in the diff of the
-        card's branch as read first (`_diff_of`); a review moves nothing: no gate, no change of the card's activity."""
-        branch, commit, found = read
-        spoken = []  # each comment with its files' paths, at its place in the diff
-        for f in found:
-            names = pen.keep(f.files)
-            pen.put(j.diff_commented(c.id, self._clock(), caller, f.text, f.spot, c.state, names))
-            spoken.append((f.place, f.spot, self._with_paths(c, f.text, names)))
-        spoken.sort(key=lambda x: x[0])  # by place, the diff's order
-        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
-        return _Penned(lambda told, why: Reviewed(count=len(found), told=told, why=why), message)
+        told to its handler in one message grouped by file (one part for each pull request the send was read on, card 319), unless it
+        reviewed itself. Each file and line is in the diff of the card's branch as read first (`_diff_of`), the line keeping the pull
+        request its file was read on; a review moves nothing: no gate, no change of the card's activity."""
+        parts = []
+        count = 0
+        for seen in read:
+            spoken = []  # each comment with its files' paths, at its place in the diff
+            for f in seen.found:
+                names = pen.keep(f.files)
+                pen.put(j.diff_commented(c.id, self._clock(), caller, f.text, f.spot, c.state, names, seen.on.get(f.spot.path, 0)))
+                spoken.append((f.place, f.spot, self._with_paths(c, f.text, names)))
+            spoken.sort(key=lambda x: x[0])  # by place, the diff's order
+            parts.append(j.review_message(seen.branch, seen.commit, [(spot, text) for _, spot, text in spoken]))
+            count += len(seen.found)
+        return _Penned(lambda told, why: Reviewed(count=count, told=told, why=why), "\n\n".join(parts))
 
     def _replied(self, c: CardEntry, line: Answers, caller: Caller, pen: _Pen, _: None) -> _Penned:
         """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
@@ -1947,7 +1990,7 @@ class Cards:
             for f in r.files
         }
         with self._lock:
-            reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
+            reviewed = j.reviews(journal, files, self._names(e.actor for e in journal), self._read_on(wants, changes))
         return CardDiff(
             card=c.id,
             branch=branch,
