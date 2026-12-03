@@ -242,8 +242,17 @@ SOURCES = {  # the test sources of each suite, from `core/` (a glob each; the to
     "e2e": ("console/e2e/*.e2e.test.mjs",),
 }
 LEFT_OUT = ("/.venv/", "/node_modules/")
-PYTEST_DECLARED = re.compile(r"@pytest\.mark\.proves\(([^)]*)\)(?:\s*@[^\n]*)*\s*def\s+(\w+)")
+PYTEST_DECLARED = re.compile(r"@pytest\.mark\.proves\(([^)]*)\)(?:\s*@[^\n]*)*\s*(?:async\s+)?def\s+(\w+)")
 NODE_DECLARED = re.compile(r"""\b(?:test|it)\(\s*(["'`])((?:\d+:C\d+[ ,]+)*\d+:C\d+\b[^\n]*?)\1""")
+
+
+LEADING = re.compile(r"(?:\d+:C\d+[ ,]+)*\d+:C\d+")
+
+
+def opening(title: str) -> str:
+    """The declarations a node test's title opens with (`309:C1, 309:C2 …`), empty when it opens with none."""
+    m = LEADING.match(title)
+    return m.group(0) if m else ""
 
 
 def proof_name(card: str, n: str, suite: str, test: str) -> str:
@@ -263,7 +272,7 @@ def junit_proofs(text: str, suite: str) -> tuple[dict[str, int], set[str]]:
         ran.add(test)
         declared = [p.get("value") or "" for p in case.iter("property") if p.get("name") == "proves"] if suite == "pytest" else [name]
         for value in declared:
-            for card, n in re.findall(CRITERION, value if suite == "pytest" else value.split(" ", 1)[0].replace(",", " ")):
+            for card, n in re.findall(CRITERION, value if suite == "pytest" else opening(value)):
                 found[proof_name(card, n, suite, test)] = 1
     return found, ran
 
@@ -272,7 +281,15 @@ def declarations(text: str, suite: str) -> list[tuple[str, str, str]]:
     """The (card, criterion, test) the sources of a test file declare: the test is the function (pytest) or the title (node)."""
     if suite == "pytest":
         return [(c, n, f) for args, f in PYTEST_DECLARED.findall(text) for c, n in re.findall(r"""["']""" + CRITERION, args)]
-    return [(c, n, t) for _, t in NODE_DECLARED.findall(text) for c, n in re.findall(CRITERION, t.split(" ", 1)[0].replace(",", " "))]
+    return [(c, n, t) for _, t in NODE_DECLARED.findall(text) for c, n in re.findall(CRITERION, opening(t))]
+
+
+def _ran(ran: str, test: str, path: Path, suite: str) -> bool:
+    """Whether the JUnit test `ran` is the declared `test` of the file `path`: node, the same title; pytest, the same function (a method of
+    a class, a parametrized case) under the module of that file, never a namesake of another."""
+    if suite != "pytest":
+        return ran == test
+    return re.search(rf"(?:^|\.){re.escape(path.stem)}\.(?:\w+\.)?{re.escape(test)}$", ran.split("[")[0]) is not None
 
 
 def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] | None = None, fast: bool = False) -> dict[str, int]:
@@ -293,7 +310,7 @@ def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
                 if any(part in f"/{rel}" for part in LEFT_OUT):
                     continue
                 for card, n, test in declarations(path.read_text(errors="replace"), suite):
-                    if not any(r == test or r.endswith(f".{test}") or r.split("[")[0].endswith(f".{test}") for r in ran):
+                    if not any(_ran(r, test, path, suite) for r in ran):
                         found.setdefault(proof_name(card, n, suite, rel), 0)
     return found
 

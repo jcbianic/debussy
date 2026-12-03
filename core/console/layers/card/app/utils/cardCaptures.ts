@@ -117,5 +117,10 @@ export const cardShotPath = (card: number, s: { type: string; version: number; k
 /** The step a hash names (`#shot=<version>:<key>:<config>`, read back as `cardShotPath` wrote it), or null when it names none. */
 export function cardShotAt(hash: string): { version: number; key: string; config: string } | null {
   const m = /^#shot=(\d+):([^:]+):([^:]*)$/.exec(hash);
-  return m ? { version: Number(m[1]), key: decodeURIComponent(m[2]!), config: decodeURIComponent(m[3]!) } : null;
+  if (!m) return null;
+  try {
+    return { version: Number(m[1]), key: decodeURIComponent(m[2]!), config: decodeURIComponent(m[3]!) };
+  } catch {
+    return null;   // a hash edited by hand or cut short: it names no step
+  }
 }
