@@ -260,7 +260,7 @@ def test_a_word_that_is_no_post_is_read_as_written_and_ranks_as_a_typo(tmp_path)
 
 @pytest.mark.parametrize(
     "extra",
-    ['master = { ravel = 2 }\n', 'master = "x"\n', 'colour = "red"\n', "dev = true\n"]  # `dev` is each machine's, not the definition's,
+    ["master = { ravel = 2 }\n", 'master = "x"\n', 'colour = "red"\n', "dev = true\n"],  # `dev` is each machine's, not the definition's,
 )
 def test_an_unknown_key_of_the_instance_is_refused_master_among_them(tmp_path, extra):
     with pytest.raises(DomainError) as e:

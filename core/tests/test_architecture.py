@@ -2171,8 +2171,7 @@ def test_the_core_says_steward():
     assert {"AGENTS.md", "core/domain/debussy/board/grammar.py", "docs/GLOSSARY.md"} <= names
     said = [line for p in files for line in the_master_word_in(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))]
     assert not said, (
-        "the core says steward, not master (ADR 0074; a place that must say the former word goes in SAYS_MASTER):\n"
-        + "\n".join(said)
+        "the core says steward, not master (ADR 0074; a place that must say the former word goes in SAYS_MASTER):\n" + "\n".join(said)
     )
     assert not [f for f in SAYS_MASTER if f not in names], "a place of SAYS_MASTER no longer exists"
     assert not [f for f in SAYS_MASTER if not MASTER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
