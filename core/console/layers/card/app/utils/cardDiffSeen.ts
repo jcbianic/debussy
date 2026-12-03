@@ -33,3 +33,9 @@ export function cardDiffSeenWith(seen: CardDiffSeen, c: CardChange, on: boolean)
   const { [c.path]: _, ...rest } = seen;
   return on ? { ...rest, [c.path]: fingerprint(c) } : rest;
 }
+
+/** How many of the files are seen as they are now. */
+export const cardDiffSeenCount = (files: readonly CardChange[], seen: CardDiffSeen): number => files.filter((c) => cardDiffIsSeen(seen, c)).length;
+
+/** Every file is seen: with no file, there is nothing to have seen. */
+export const cardDiffSeenAll = (files: readonly CardChange[], seen: CardDiffSeen): boolean => files.length > 0 && cardDiffSeenCount(files, seen) === files.length;

@@ -392,7 +392,10 @@
       "observability": "Observabilité",
       "noSession": "Pas de handler",
       "label": "Parcours de la carte",
-      "diffWarn": "{n} dépôt sans base | {n} dépôts sans base"
+      "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",
+      "diffSeen": "Tout vu",
+      "diffSeenAll": "tous les fichiers vus",
+      "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}"
     },
     "frieze": {
       "awaits": "attend ton avis",

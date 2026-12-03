@@ -57,6 +57,9 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-line__warn { grid-area: tag; display: inline-flex; align-items: center; gap: 3px; color: var(--sk-warn); font-size: 11px; }
 .card-line__warn svg { width: 12px; height: 12px; }
 .card-line__meta { grid-area: meta; min-width: 0; overflow: hidden; color: var(--sk-ink3); font: 500 11px/1.4 var(--sk-font-mono); text-align: right; text-overflow: clip; white-space: nowrap; }
+.card-line__seen { grid-area: tag; display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ok); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.card-line__seen svg { width: 13px; height: 13px; }
+.card-line__meta[data-done] { color: var(--sk-ok); }
 .card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; white-space: nowrap; }
 .card-line__tag[data-state="awaits"] { background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
 .card-line__tag[data-state="decided"] { color: var(--sk-ok); }

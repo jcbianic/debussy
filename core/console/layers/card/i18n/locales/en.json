@@ -392,7 +392,10 @@
       "observability": "Observability",
       "noSession": "No handler",
       "label": "The card's course",
-      "diffWarn": "{n} repository without a base | {n} repositories without a base"
+      "diffWarn": "{n} repository without a base | {n} repositories without a base",
+      "diffSeen": "All seen",
+      "diffSeenAll": "all files seen",
+      "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}"
     },
     "frieze": {
       "awaits": "awaits your view",
