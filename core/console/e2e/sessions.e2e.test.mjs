@@ -7724,6 +7724,17 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   }
   const centre = (await star.locator("[data-center] text").allTextContents()).join(" ");   // the lines drawn, not the tooltip
   assert.equal(centre.match(/Lucie/g)?.length, 1, `the centre says its agent once: « ${centre} »`);
+  // Card 312: a draft written to a joined party outlives its panel (the region is unmounted when it closes; the draft is the tab's).
+  const party = star.locator("[data-test=relations-node]:not([data-center])").first();
+  await party.click({ modifiers: ["Shift"] });
+  const joined = page.locator("[data-test=relations-join-panel]");
+  await joined.waitFor();
+  await joined.locator("textarea[data-test=message]").fill("à moitié écrit");
+  await joined.locator("[data-test=join-close]").click();
+  await joined.waitFor({ state: "detached" });
+  await party.click({ modifiers: ["Shift"] });
+  await joined.waitFor();
+  assert.equal(await joined.locator("textarea[data-test=message]").inputValue(), "à moitié écrit", "the draft is there when the panel opens again");
 });
 
 // After the guard of the ids: a relief writes the names of the sessions it passes the hand between into the board's journal, which the instance page shows.
