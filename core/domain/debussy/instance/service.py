@@ -40,6 +40,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
+    ensure_aligned()    REFUSED `ROOT_BEHIND` when the root is behind its remote: `update` asks it first
     update(caller, version)
                         ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
                         Debussy moved to `version` of its channel (default: the last); the Director's alone"""
@@ -338,5 +339,13 @@ class Keeper:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         return self.definition
 
+    def ensure_aligned(self) -> None:
+        """REFUSED `ROOT_BEHIND` when the instance's root is behind its remote: what an update asks first (`update` does), and the CLI's
+        `update apply` where nothing runs, which does not go through `update`."""
+        if self.definition is not None:
+            aligning.ensure_not_behind(self.definition.folder)
+
     def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
+        if caller.kind != "session":
+            self.ensure_aligned()
         return self._upkeep.update(caller, version)

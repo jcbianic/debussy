@@ -19,7 +19,7 @@ from pydantic import Field
 
 from debussy import git
 from debussy.instance.upkeep import Reloaded
-from debussy.kernel.errors import refused
+from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.views import View
 
 LOCK = "align.lock"  # in the runtime's folder: one alignment at a time
@@ -101,3 +101,20 @@ def align(
         bad = [f"boards/{b.id}.toml : {b.why}" for b in reloaded.boards if b.state == "invalid"]
         bad += [f"agents/{a.id}.toml : {a.why}" for a in reloaded.agents if a.state == "invalid"]
         return done.model_copy(update={"reloaded": reloaded, "invalid": bad})
+
+
+def ensure_not_behind(root: Path) -> None:
+    """REFUSED `ROOT_BEHIND` when the remote has commits the root lacks: an update would write the pin over a file it does not have (the remote
+    is fetched first; one that does not answer, or no repository, is no verdict: what follows says it)."""
+    if not git.is_repository(root):
+        return
+    git.refresh(root, prune=False)
+    try:
+        behind = git.standing(root).behind
+    except DomainError:
+        return
+    if behind:
+        raise refused(
+            "ROOT_BEHIND",
+            f"la racine de l'instance a {behind} commit(s) de retard sur son distant : `debussy instance align` l'amène d'abord, puis la mise à jour",
+        )

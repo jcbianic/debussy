@@ -172,8 +172,9 @@ def apply(
     s = Site.of(wiring.settings())
     if s.home is not None:
         raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
+    d = wiring.debussy()
+    d.instance.ensure_aligned()  # a root behind its remote would write the pin over a file it lacks: before any copy, any sync
     if (pid := stack.running(s)) is not None:
-        d = wiring.debussy()
         asked = d.instance.update(caller_of(d), version)
         to = d.runtime.phase().target
         typer.echo(
@@ -181,7 +182,7 @@ def apply(
             "syncs and restarts on the new version"
         )
         return
-    runtime = wiring.debussy().runtime
+    runtime = d.runtime
     try:
         moved = runtime.repin(lambda: _run("UPDATE", s, [sync_step(s)]), version)
     except typer.Exit:

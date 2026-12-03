@@ -14,6 +14,8 @@ and its restart and update asked of the `debussy start` that runs.
     update(version=None)  ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
                           default the newest; REFUSED from a checkout (FROM_CHECKOUT, ADR 0064 D2), to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
                           version rides on the request, and on the cycle's record for the console to show
+    pin()                 the version the instance's pyproject.toml pins now (`about().pinned` is read once): None when it pins no tag
+    follow(sync)          an installed Debussy's update to the pin a merge moved: the ledger copied, `sync` run; the pin is not written
     repin(sync, version=None)
                           an installed Debussy's update, first step: the ledger copied (ADR 0064 D6), the instance's pin moved to
                           `version` (default: the newest its channel offers), then `sync` run (its packages, `uv sync`, and whatever
@@ -167,6 +169,20 @@ class Runtime:
                 sync()
             raise
         return Repin(before=before, after=after)
+
+    def follow(self, sync: Callable[[], object]) -> str:
+        """An installed Debussy's update when the pin was moved by a merge (ADR 0064 D5, card 331): the ledger copied, `sync` run, the version
+        the pin says returned. The pin is followed as it is written: the merge was the agreement (no channel check), and the file is never
+        written, so a `sync` that fails restores nothing. REFUSED `NO_PIN` when the pin is no tag (a commit has no version)."""
+        if self._pyproject is None:
+            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
+        if (version := pinned(self._pin_file())) is None:
+            raise refused("NO_PIN", NOT_PINNED)
+        with self._lock:
+            backup.save(self._ledger.db, self._backups, debussy_version())
+        self._about = None  # the pin it says is not the one it read
+        sync()
+        return version
 
     def publish(self, version: str) -> Literal["pushed", "unchanged", "none"]:
         if self._pyproject is None:

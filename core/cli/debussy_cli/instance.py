@@ -41,14 +41,15 @@ debussy instance restart
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from time import monotonic, sleep
+from typing import Annotated, Literal
 
 import typer
 
-from debussy.instance import Created, CurtainView, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import Aligned, Created, CurtainView, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
-from debussy_cli import instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
+from debussy_cli import checkout, instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
@@ -175,6 +176,73 @@ def reloaded(r: Reloaded) -> str:
         )
     else:
         lines.append("restart: not needed, debussy.toml is the running definition")
+    return "\n".join(lines)
+
+
+WAIT = 900.0  # the most seconds `align` follows an update it asked: preparing it builds the next console aside, which takes minutes
+POLL = 2.0
+
+
+@app.command()
+@guarded
+def align(as_json: Json = False) -> None:
+    """Bring the instance's root up to its remote (a fast-forward alone), then take up what it says: the definition reloaded, or the pin followed."""
+    s = wiring.settings()
+    d = wiring.debussy(s)
+    site = stack.Site.of(s)
+
+    def follow(version: str) -> Literal["asked", "moved"]:
+        if stack.running(site) is not None:  # the loop of the `debussy start` that runs takes the update, as for the console's button
+            d.runtime.update(version)
+            _follow_to_the_switch(d)
+            return "asked"
+        d.runtime.follow(lambda: checkout._run("ALIGN", site, [checkout.sync_step(site)]))
+        return "moved"
+
+    done = d.instance.align(caller_of(d), follow)
+    output(done, as_json, aligned)
+    if done.invalid:
+        raise typer.Exit(2)
+
+
+def _follow_to_the_switch(d) -> None:  # type: ignore[no-untyped-def]
+    """The update asked, followed to `switching` and no further: the switch runs the gateway again, and an answer after it would be lost
+    (a lander's `/cli`). A step that fails, or too long a wait, is exit 1."""
+    deadline = monotonic() + WAIT
+    while True:
+        phase = d.runtime.phase()
+        if phase.state == "failed" or phase.why:  # a step failed: the cycle stays going until the start that runs settles it
+            typer.echo(f"ALIGN: the update to {phase.target} failed: {phase.why}", err=True)
+            raise typer.Exit(1)
+        if phase.stage == "switching" or phase.state == "done":
+            return
+        if monotonic() > deadline:
+            typer.echo(f"ALIGN: the update to {phase.target} is still {phase.stage or phase.state} after {WAIT:.0f} s: it goes on, look at `debussy instance show`", err=True)
+            raise typer.Exit(1)
+        sleep(POLL)
+
+
+def aligned(a: Aligned) -> str:
+    """What an alignment did, one line each."""
+    short = lambda c: c[:9]  # noqa: E731
+    lines = [
+        f"root already on {short(a.end)}, the remote's"
+        if a.start == a.end
+        else f"root {short(a.start)} -> {short(a.end)}: {len(a.changed)} file(s) changed"
+    ]
+    lines += [f"untracked, not the definition's: {f}" for f in a.left]
+    if a.following:
+        lines.append(
+            f"pin of debussy {a.pin_before or '-'} -> {a.pin_after}: "
+            + (
+                "update asked of the debussy start that runs, followed to switching (it switches and restarts on the new version)"
+                if a.following == "asked"
+                else "ledger kept, packages synced; `debussy start` builds its console"
+            )
+        )
+    if a.reloaded is not None:
+        lines.append(reloaded(a.reloaded))
+    lines += [f"invalid, left as it was: {f}" for f in a.invalid]
     return "\n".join(lines)
 
 
