@@ -3,10 +3,10 @@
 // awaits the Director, a tick and the option once taken) with its pieces under it, per piece (its name, its version and time, then what it is: awaiting the verdict, decided, expected, optional);
 // the pieces to answer sit under « Interactif » just before their decision; the result stage is one block with its decision (its line says the decision's state; under it the piece judged, the Diff, the Metrics, its pieces, the group to answer),
 // and the foot, « Observabilité », holds the Échange (with a link to the handler's session, a sibling of the line's button), the Journal and the Timeline. What is to come is dotted. A click asks for the
-// view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
+// view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`), and the Diff line's slot, `diff-tally`, is the region that counts its files (`CardDiffTallyRegion`, which lives in the button: nothing to press); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler"> & Partial<Pick<CardDetail, "contract">>; active: string; diff?: number | null; diffWarn?: number; fresh?: readonly string[] }>(), { diff: null, diffWarn: 0, fresh: () => [] });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler"> & Partial<Pick<CardDetail, "contract">>; active: string; fresh?: readonly string[] }>(), { fresh: () => [] });
 const emit = defineEmits<{ select: [tab: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -34,8 +34,8 @@ const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
   [CARD_TALK_TAB]: { icon: "i-lucide-messages-square", label: tk("card.tabs.talk") }, [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
 };
-/** What a tool says at its right: the files of the Diff, the lines of the Journal, the metrics measured. */
-const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
+/** What a tool says at its right: the lines of the Journal, the metrics measured. */
+const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
 </script>
 
 <template>
@@ -67,7 +67,7 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
           >
             <template v-if="r.kind === 'tool'">
               <UIcon :name="TOOLS[r.tab]!.icon" /><span class="card-line__name">{{ tongue.label(TOOLS[r.tab]!.label) }}</span>
-              <span v-if="r.tab === CARD_DIFF_TAB && diffWarn" class="card-line__warn num" role="img" :aria-label="t('card.course.diffWarn', { n: diffWarn }, diffWarn)" :title="t('card.course.diffWarn', { n: diffWarn }, diffWarn)" data-test="card-course-diff-warn"><UIcon name="i-lucide-triangle-alert" />{{ diffWarn }}</span>
+              <slot v-if="r.tab === CARD_DIFF_TAB" name="diff-tally" />
               <span v-if="count(r.tab) != null" class="card-line__meta num">{{ count(r.tab) }}</span>
             </template>
             <template v-else>

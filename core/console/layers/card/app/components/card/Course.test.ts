@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, detail } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
@@ -14,7 +15,7 @@ const COURSE = [
   { stage: "build", label: "Construction", status: "visited", seconds: 0, result: false, decisions: [framing], pieces: [], steps: [step("build", "visited")] },
   { stage: "validation", label: "À valider", status: "current", seconds: 0, result: true, decisions: [validation], pieces: [{ type: "pr", role: "entry" }], steps: [step("validation", "visited", "À valider"), step("landing", "current", "Atterrissage")] },
 ] as unknown as CardDetail["course"];
-const PROPS = (more = {}) => ({ detail: detail({ course: COURSE, groups: [{ label: "", types: [FRAMING, QUESTIONS, DEMO, PR] }], journal: [], ...more }), active: "demo", diff: 12 });
+const PROPS = (more = {}) => ({ detail: detail({ course: COURSE, groups: [{ label: "", types: [FRAMING, QUESTIONS, DEMO, PR] }], journal: [], ...more }), active: "demo" });
 
 test("the frieze draws the course as a column: its stages, its decisions with their pieces under them, the result stage with Diff and Metrics, the Journal and the Timeline at the foot", async () => {
   const { find, findAll } = await mount(Course, PROPS());
@@ -111,9 +112,11 @@ test("a click on a line asks for its view; the open one is selected, the others 
   assert.equal(find("#card-tab-demo")!.getAttribute("aria-selected"), "false");
 });
 
-test("the Diff says how many files, the Journal how many lines; the Director's demand stays marked on its piece", async () => {
-  const { find } = await mount(Course, PROPS({ demands: [{ type: "pr", missing: true, required: false }] }));
+test("the Diff line holds the slot of its region, inside its button, and the Journal says how many lines; the Director's demand stays marked on its piece", async () => {
+  const { find } = await mount(Course, PROPS({ demands: [{ type: "pr", missing: true, required: false }] }), { "diff-tally": () => h("span", { "data-test": "slotted" }, "12") });
   assert.match(find("[data-test=card-tab-diff]")!.textContent!, /Diff\s*12/);
+  assert.equal(find("[data-test=card-tab-diff] [data-test=slotted]")!.textContent, "12");
+  assert.equal(!!find("[data-test=card-tab-metrics] [data-test=slotted]"), false, "no other line has it");
   assert.equal(find("[data-test=card-tab-diff]")!.id, "card-tab-diff");
   assert.ok(find("#card-tab-pr .card-tab__ask"));
   assert.equal(find("#card-tab-demo .card-tab__ask"), null);
@@ -158,15 +161,6 @@ test("the head of the column is the slot: « À toi » comes before the course",
   assert.equal(nav.firstElementChild!.tagName, "DIV");
   assert.equal(nav.firstElementChild!.textContent, "HEAD");
   assert.equal(nav.lastElementChild!.tagName, "UL");
-});
-
-test("the Diff row warns with the number of repositories without a base, and nothing at 0", async () => {
-  const warn = async (diffWarn: number) => (await mount(Course, { ...PROPS(), diffWarn })).find("[data-test=card-course-diff-warn]");
-  assert.equal(await warn(0), null);
-  const one = (await warn(1))!;
-  assert.equal(one.textContent, "1");
-  assert.match(one.getAttribute("aria-label")!, /1 dépôt sans base/);
-  assert.match((await warn(3))!.getAttribute("aria-label")!, /3 dépôts sans base/);
 });
 
 test("a card with a contract has a Contrat line after its framing, with its count of criteria, which opens its view; without one there is none", async () => {

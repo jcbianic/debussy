@@ -2,7 +2,7 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
-import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, AWAITED, CAPTURES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
@@ -181,11 +181,16 @@ test("a link type's tab draws its links and a button that asks the page to read 
   assert.equal(find("[data-test=card-links-refresh]"), null);
 });
 
-test("the diff tab draws what the card's sessions changed", async () => {
-  const { find } = await mount(Dashboard, props({ tab: "diff", changes: CHANGES }));
+test("the diff tab is a titled panel that holds the diff slot, the dashboard knowing nothing of the diff", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "diff" }), { diff: () => h("p", { "data-test": "slotted" }, "la région") });
   assert.match(find("[data-test=card-panel]")!.textContent!, /Diff/);
-  assert.ok(find("[data-test=card-changes]"));
-  assert.equal(find("[data-test=card-versions]"), null);
+  assert.equal(find("[data-test=card-panel] [data-test=slotted]")!.textContent, "la région");
+  assert.equal(!!find("[data-test=card-versions]"), false);
+});
+
+test("the frieze's Diff line holds the slot of the tally's region, whatever the tab", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "demo" }), { "diff-tally": () => h("span", { "data-test": "tally" }, "3/12") });
+  assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12");
 });
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
