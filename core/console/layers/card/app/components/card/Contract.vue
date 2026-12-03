@@ -30,7 +30,7 @@ const PROOFS = [
       <tr v-for="r in contract.rows" :key="r.id" data-test="card-contract-row" :data-criterion="r.id" :data-contested="r.findings.length ? 'true' : undefined">
         <th scope="row"><b class="num">{{ r.id }}</b> <span data-test="card-contract-text">{{ r.text }}</span></th>
         <template v-for="p in PROOFS" :key="p.proof">
-          <td v-if="cellOf(r, p.proof)" class="card-contract__cell" :data-state="cellOf(r, p.proof)!.state" :data-test="`card-contract-cell-${p.proof}`">
+          <td v-if="cellOf(r, p.proof)" class="card-contract__cell" :data-state="cellOf(r, p.proof)!.state" :data-tone="cellOf(r, p.proof)!.state === 'unproven' ? 'alert' : undefined" :data-test="`card-contract-cell-${p.proof}`">
             <CardContractProof v-if="cellOf(r, p.proof)!.state !== 'promised'" :cell="cellOf(r, p.proof)!" :card="card" :commit="contract.commit" />
             <template v-else><UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}</template>
           </td>

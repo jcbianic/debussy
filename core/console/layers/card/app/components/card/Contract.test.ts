@@ -83,6 +83,15 @@ test("a Structure cell says its state, with what was found and what is missing",
   unmount();
 });
 
+test("309:C5 an unproven cell says it in the alert tone, as a contested one does; a verified one does not", async () => {
+  const bad = await mount(Contract, { card: "7", contract: judged("unproven") });
+  assert.equal(bad.find("[data-test=card-contract-cell-structure]")!.getAttribute("data-tone"), "alert");
+  bad.unmount();
+  const ok = await mount(Contract, { card: "7", contract: judged("verified", { missing: [] }) });
+  assert.equal(ok.find("[data-test=card-contract-cell-structure]")!.getAttribute("data-tone"), null);
+  ok.unmount();
+});
+
 test("a verified cell says « vérifié », and an unmeasured one says why", async () => {  // 311:C12
   const ok = await mount(Contract, { card: "7", contract: judged("verified", { missing: [] }) });
   assert.equal(ok.find("[data-test=card-contract-cell-structure]")!.getAttribute("data-state"), "verified");

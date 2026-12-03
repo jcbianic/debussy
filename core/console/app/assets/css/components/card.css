@@ -586,7 +586,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-contract__cell[data-state="none"] { color: var(--sk-ink2); }
 .card-contract__cell[data-state="verified"] { color: var(--sk-ink); }
 .card-contract__cell[data-state="to_see"] { color: var(--sk-ink); }
-.card-contract__cell[data-state="unproven"] { color: var(--sk-ink); font-weight: 600; }
 .card-contract__cell[data-state="unmeasured"] { color: var(--sk-ink2); }
 .card-contract__cell[data-tone="alert"] { color: var(--sk-bad); font-weight: 600; }
 .card-contract__cell[data-tone="alert"] .card-contract__detail { font-weight: 400; }
