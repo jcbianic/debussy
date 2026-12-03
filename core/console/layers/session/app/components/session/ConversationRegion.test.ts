@@ -153,3 +153,28 @@ test("the composer's prefill starts an empty draft and never replaces what is wr
   await set({ composer: { ...COMPOSER, prefill: "Autre départ." } });
   assert.equal(field(find).value, "mon propre mot");
 });
+
+test("without a composer, the field is the session's own: its message, and a help that says whether a run goes", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), session: { ...detail("s1").session, status: "running" } });
+  const live = await region({ session: "s1", composer: undefined });
+  assert.ok(live.find("textarea[data-test=message]"));
+  const idle = await region({ session: "s2", composer: undefined });
+  assert.notEqual(live.find("textarea")!.getAttribute("placeholder"), idle.find("textarea")!.getAttribute("placeholder"));
+  const start = await region({ session: "", composer: undefined });
+  assert.ok(start.find("textarea[data-test=message]"), "while nothing is read, too");
+});
+
+test("without a composer, what is written goes to the session's messages and the draft survives the region", async () => {
+  serve();
+  const first = await region({ session: "s1", composer: undefined });
+  const own = (find: (s: string) => Element | null) => find("textarea[data-test=message]") as HTMLTextAreaElement;
+  own(first.find).value = "mot";
+  own(first.find).dispatchEvent(new Event("input"));
+  await nextTick();
+  first.unmount();
+  const second = await region({ session: "s1", composer: undefined });
+  assert.equal(own(second.find).value, "mot");
+  await submit(second.find);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[0]!.body, { text: "mot", files: [] });
+});
