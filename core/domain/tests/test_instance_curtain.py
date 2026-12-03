@@ -94,7 +94,9 @@ def test_the_declared_line_is_read_from_the_instance_table(scene):
 
 
 def test_a_file_too_big_is_refused_by_its_size_before_it_is_read(refused):
-    assert re.fullmatch(r"\d+ Kio : 512 Kio au plus", refused(b"\xff" * (600 * 1024)))  # unreadable as text: only its size can be the reason
+    assert re.fullmatch(
+        r"\d+ Kio : 512 Kio au plus", refused(b"\xff" * (600 * 1024))
+    )  # unreadable as text: only its size can be the reason
 
 
 @pytest.fixture

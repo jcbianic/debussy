@@ -31,9 +31,7 @@ ENTRIES = ("rise", "fade")
 LOOPS = ("frame", "rest", "twinkle", "drift", "shoot", "bob")
 
 _ROLE = "|".join(ROLES)
-_PATH = (
-    rf'<path (?:class="curtain__(?P<role>{_ROLE})"|style="fill:url\(#curtain-d(?P<drole>{_ROLE})-(?P<level>[1-9]|1[0-5])\)") d="(?P<d>[Mmhvz0-9 .-]+)"/>'
-)
+_PATH = rf'<path (?:class="curtain__(?P<role>{_ROLE})"|style="fill:url\(#curtain-d(?P<drole>{_ROLE})-(?P<level>[1-9]|1[0-5])\)") d="(?P<d>[Mmhvz0-9 .-]+)"/>'
 _LINE = re.compile(rf'<svg class="([^"<>&]*)" viewBox="([^"<>&]*)" style="([^"<>&]*)" aria-hidden="true">((?:{_PATH})*)</svg>')
 _INT = re.compile(r"\d{1,4}")
 _SECONDS = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)s")
