@@ -18,11 +18,13 @@ def keeper(world, tmp_path, extra="", steward=""):
     return world.keeper(Settings(home=None, runtime=tmp_path / "state", instance=read(folder)))
 
 
+@pytest.mark.proves("322:C6")
 def test_a_sound_instance_has_no_orphan(world, tmp_path):
     world.define("livraison", '[board]\nname = "Livraison"\n[[types]]\nid = "carte"\n[[states]]\nid = "todo"\n')
     assert keeper(world, tmp_path).orphans() == []
 
 
+@pytest.mark.proves("322:C6")
 def test_the_orphans_of_the_boards_are_the_instance_s_too(world, tmp_path):
     world.define("zz9", poste.stub("Requêtes", "steward:meta"))
     assert keeper(world, tmp_path).orphans() == [Orphan(file="boards/zz9.toml", key="for", target="steward:meta")]
@@ -36,10 +38,12 @@ def test_the_orphans_of_the_boards_are_the_instance_s_too(world, tmp_path):
         ('[priority]\nboards = ["parti"]\n', "", "[priority] boards"),
     ],
 )
+@pytest.mark.proves("322:C6")
 def test_a_reference_of_debussy_toml_to_something_that_is_gone_is_an_orphan(world, tmp_path, extra, steward, key):
     assert keeper(world, tmp_path, extra, steward).orphans() == [Orphan(file="debussy.toml", key=key, target="parti")]
 
 
+@pytest.mark.proves("322:C6")
 def test_a_line_of_the_cast_whose_agent_is_gone_is_an_orphan(world, tmp_path):
     (world.folder.parent / "cast.toml").write_text('parti = "ravel"\n')
     assert keeper(world, tmp_path).orphans() == [Orphan(file="cast.toml", key="cast", target="ravel")]
