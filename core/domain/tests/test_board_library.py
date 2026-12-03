@@ -65,13 +65,6 @@ label = "La vitrine"
 form = "server"
 recipe = "apercu"
 
-[[types.artifacts]]
-id = "site"
-label = "Le site"
-form = "server"
-run = "make serve"
-repository = "produit"
-
 [[repositories]]
 id = "produit"
 repository = "acme/produit"
@@ -206,17 +199,6 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
     assert p.text == FLOW
     assert not lab.folder.is_dir() or not any(lab.folder.glob("*.toml"))
     assert not (lab.folder.parent / "library.toml").read_text().count("[[board]]")
-
-
-def test_the_screen_of_trust_lists_the_command_of_a_server_of_the_former_form(lab):
-    p = lab.boards.preview("serveurs", "acme/boards")
-    assert [(s.type, s.artifact, s.label, s.argv, s.cwd, s.repository) for s in p.servers] == [
-        ("doc", "site", "Le site", ["make", "serve"], "", "produit"),
-    ]  # the servers that cite a recipe are in `recipes`, so that no command shows twice
-
-
-def test_a_board_without_server_shows_no_server_on_its_screen(lab):
-    assert lab.boards.preview("flux", "acme/boards").servers == []
 
 
 def test_a_post_that_a_source_offers_is_to_pull_and_one_nobody_knows_is_unknown(lab):

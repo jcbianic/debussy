@@ -84,7 +84,7 @@ def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_departm
     agents.mkdir()
     for id, name, department in [("ravel", "Ravel", ""), ("farrenc", "Farrenc", "Tech"), ("chopin", "Chopin", "")]:
         (agents / f"{id}.toml").write_text((f'department = "{department}"\n' if department else "") + f'[persona]\nname = "{name}"\n')
-    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "ravel"\nrecruits = ["farrenc", "chopin"]'))
     shown = cli("board", "show", "--id", "livraison").output
     assert "recruits:\n  Ravel (ravel): Board Steward\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown
     f = tmp_path / "b.toml"
@@ -109,7 +109,7 @@ def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(wor
     agents.mkdir()
     for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
         (agents / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
-    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "ravel"\nrecruits = ["farrenc", "chopin"]'))
     world.served = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
     shown = cli("board", "show", "--id", "livraison").output
     assert "  Ravel (ravel): Board Steward\n" in shown  # no card, at rest: nothing said
@@ -272,7 +272,7 @@ def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, tmp_path, 
 
 def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_refused(world, cli):
     world.define("flux", FLOW)
-    world.outdate("flux", FLOW + "[orchestrator]\n")  # ADR 0021's board-wide orchestrator, a card type's since
+    world.outdate("flux", FLOW + "[decisions]\n")  # ADR 0021's board-wide decisions, a card type's since
     shown = cli("board", "show", "--id", "flux").output
     assert "unreadable: its active definition no longer reads (" in shown
     assert "states" not in shown and "steward: none yet" in shown
@@ -323,106 +323,16 @@ def test_board_create_repository_asks_for_a_default_repository(world, cli):
     assert "`default = true`" in world.sessions.get(f"steward-{json.loads(made.output)['board']}").messages[0].body
 
 
-def test_board_show_and_check_of_an_empty_former_repository_key(world, tmp_path, cli):
-    empty = LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = ""')
-    world.define("b", empty)
-    assert "to migrate" not in cli("board", "show", "--id", "b").output
+def test_board_check_of_a_former_repository_key_is_invalid_and_a_current_board_says_nothing_to_migrate(world, tmp_path, cli):
     f = tmp_path / "b.toml"
-    f.write_text(empty)
+    f.write_text(LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = "acme/site"'))
     out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and "to migrate" not in out.output
-
-
-def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
-    legacy = LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = "acme/site"')
-    f = tmp_path / "b.toml"
-    f.write_text(legacy)
-    out = cli("board", "check", "--file", str(f)).output
-    assert out.startswith("ok « Livraison »") and "to migrate: replace `repository` in [board] with" in out
-    assert '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true' in out
-    world.define("b", legacy)
-    shown = cli("board", "show", "--id", "b").output
-    assert "repository site acme/site (default)" in shown and "to migrate" in shown
+    assert out.exit_code == 2 and "board.repository : clé inconnue" in out.output
     f.write_text(LIVRAISON)
-    assert "to migrate" not in cli("board", "check", "--file", str(f)).output
-
-
-HANDLER_BOARD = (
-    '[board]\nname = "B"\n[[types]]\nid = "t"\n{key} = {{ agents = "card-handler", brief = "Fais ceci." }}\n[[states]]\nid = "todo"\n'
-)
-
-
-def test_board_check_of_a_board_that_says_handler_says_no_former_form(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(HANDLER_BOARD.format(key="handler"))
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and "to migrate" not in out.output
-    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == []
-
-
-def test_board_check_of_the_former_orchestrator_key_reads_it_and_names_the_handler(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(HANDLER_BOARD.format(key="orchestrator"))
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and out.output.endswith("to migrate: types[0].orchestrator is now `handler`\n")
-    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == [
-        {"place": "types[0].orchestrator", "now": "handler"}
-    ]
-
-
-def test_board_check_of_both_keys_is_invalid(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(HANDLER_BOARD.format(key="handler").replace("[[states]]", 'orchestrator = "x"\n[[states]]'))
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 2 and "garde `handler`" in out.output
-
-
-STEWARD_BOARD = '[board]\nname = "B"\n{key} = "board-steward"\n[[states]]\nid = "todo"\n{key} = "board-steward"\n{after} = "1d"\n[watch]\n{key} = "board-steward"\nstalled = "1h"\n'
-
-
-def test_board_check_of_a_board_that_says_steward_says_no_former_form(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(STEWARD_BOARD.format(key="steward", after="steward_after"))
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and "to migrate" not in out.output
-    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == []
-
-
-def test_board_check_of_the_former_master_keys_reads_them_and_names_the_steward_each_time(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(STEWARD_BOARD.format(key="master", after="master_after"))
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0
-    assert out.output.endswith(
-        "to migrate: board.master is now `steward`\nto migrate: states[0].master is now `steward`\n"
-        "to migrate: states[0].master_after is now `steward_after`\nto migrate: watch.master is now `steward`\n"
-    )
-    assert [x["now"] for x in json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"]] == [
-        "steward",
-        "steward",
-        "steward_after",
-        "steward",
-    ]
-
-
-def test_board_check_of_both_the_steward_and_the_former_master_is_invalid(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(STEWARD_BOARD.format(key="steward", after="steward_after").replace("[watch]", 'master = "x"\n[watch]', 1))
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 2 and "garde `steward`" in out.output
-
-
-def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path, cli):
-    f = tmp_path / "b.toml"
-    f.write_text(
-        '[board]\nname = "B"\n[[types]]\nid = "t"\n[[types.decisions]]\nid = "d"\nby = "director"\noptions = [{ id = "go", green = true }]\n'
-        '[[states]]\nid = "todo"\n'
-    )
-    out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and out.output.endswith("to migrate: remove types[0].decisions[0].by\n")
-    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == [
-        {"place": "types[0].decisions[0].by", "now": ""}
-    ]
+    out = cli("board", "check", "--file", str(f)).output
+    assert out.startswith("ok « Livraison »") and not any(w in out for w in ("to migrate", "is now", "remove"))
+    world.define("b", LIVRAISON)
+    assert "to migrate" not in cli("board", "show", "--id", "b").output
 
 
 def test_board_designate_for_a_repository(world, cli, tmp_path):
@@ -443,14 +353,13 @@ def test_show_says_the_conditions_the_decisions_and_the_handler(world, cli):
     world.define(
         "auto",
         '[board]\nname = "Auto"\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
-        'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
+        'options = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
         '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n',
     )
     shown = cli("board", "show", "--id", "auto").output
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
-    assert "to migrate: remove types[0].decisions[0].by" in shown  # the former `by`, read
     assert "  handler: each card is given one, its agent card-handler" in shown
 
 
@@ -739,7 +648,7 @@ def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     for id in ("debussy", "chopin"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
-    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "debussy"\nrecruits = ["chopin"]'))
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "debussy"\nrecruits = ["chopin"]'))
     r = cli("board", "dismiss", "--id", "livraison", "--agent", "chopin")
     assert r.exit_code == 0 and r.output.strip() == "dismissed chopin from livraison"
     assert "recruits = []" in (world.folder / "livraison.toml").read_text()
@@ -884,20 +793,18 @@ def test_the_stewards_say_who_keeps_which_card_and_at_which_try(world, cli):
     assert cli("board", "watch", "--id", "b").exit_code == 2  # the command is gone
 
 
-def test_show_lists_each_recipe_with_who_cites_it_and_says_a_flat_server_former(world, cli):
+def test_show_lists_each_recipe_with_who_cites_it(world, cli):
     world.define(
         "recettes",
         FLOW
         + '[[recipes]]\nid = "apercu"\nlabel = "Aperçu"\nrun = "node preview.mjs --port {port}"\ncwd = "core/console"\nready = "3m"\n'
         + '[[recipes]]\nid = "plain"\nrun = "make serve"\n'
         + '[[types.artifacts]]\nid = "apercu"\nform = "server"\nrecipe = "apercu"\n'
-        + '[[types.artifacts]]\nid = "site"\nform = "server"\nrecipe = "plain"\n'
-        + '[[types.artifacts]]\nid = "old"\nform = "server"\nrun = "make dev"\n',
+        + '[[types.artifacts]]\nid = "site"\nform = "server"\nrecipe = "plain"\n',
     )
     shown = cli("board", "show", "--id", "recettes").output
     assert "recipe apercu « Aperçu »: node preview.mjs --port {port} (core/console), ready 3m; cited by work/apercu" in shown
     assert "recipe plain « plain »: make serve; cited by work/site" in shown
-    assert "to migrate: types[0].artifacts[3].run is now `recipe`" in shown
 
 
 def test_show_card_type_says_the_recipe_of_an_artifact(world, cli):

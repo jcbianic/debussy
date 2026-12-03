@@ -62,14 +62,14 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
         move("closed")  # a card delivered is not closed afterwards
 
 
-def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
+def test_the_boards_the_core_ships_read():
     from debussy.board import poste
 
     shipped = [*EXAMPLES.glob("*.toml")]
     assert len(shipped) == 4
     for file in shipped:
-        assert grammar.parse(file.read_text(encoding="utf-8")).former == (), file.name
-    assert grammar.parse(poste.TEXT).former == ()
+        grammar.parse(file.read_text(encoding="utf-8"))
+    grammar.parse(poste.TEXT)
 
 
 def test_the_boards_the_core_ships_delegate_by_agent_delegate():
