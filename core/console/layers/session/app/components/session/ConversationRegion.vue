@@ -13,12 +13,16 @@ defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   session: string;
   send?: (text: string, files: File[]) => Promise<unknown>;
+  moved?: string;
   composer?: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean; prefill?: string };
 }>();
 const emit = defineEmits<{ retitled: []; draft: [writing: boolean] }>();
 const now = useNow();
-const { data, chat, persona, live, text, files, sending, annotating, submit, retitle } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !props.composer || !!props.composer.files, retitled: () => emit("retitled") });
+const thread = ref<{ follow: () => void } | null>(null);
+defineExpose({ follow: () => thread.value?.follow() });
+const { data, chat, persona, live, text, files, sending, annotating, submit, retitle, refresh } = useSessionTalk(() => props.session, { send: () => props.send, files: () => !props.composer || !!props.composer.files, retitled: () => emit("retitled") });
 watch(() => props.composer?.prefill, (v) => { if (v && !text.value) text.value = v; }, { immediate: true });
+watch(() => props.moved, (now, before) => { if (now !== before) void refresh(); });   // the owner knows the session moved (a message told, an ask answered)
 watch(text, (v) => emit("draft", !!v.trim()), { immediate: true });
 onBeforeUnmount(() => emit("draft", false));   // the owner's tab says « message en cours » while one is written
 // The thread draws a field of its own where the start drew one: a field that had the focus when the read answered gives it to its successor.
@@ -36,18 +40,23 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
   <slot name="head" :persona="who" :session="data?.session ?? null" :retitle="retitle" :busy="busy" :failure="annotating.failure.value" />
   <div ref="body" v-bind="$attrs">
     <slot />
-    <SessionChat v-if="session && chat" :chat="chat" :session="session" :now="now">
+    <SessionChat v-if="session && chat" ref="thread" :chat="chat" :session="session" :now="now">
+      <template v-if="$slots.tail" #tail><slot name="tail" :last="chat.last ?? null" /></template>
       <template #footer>
         <slot name="footer" />
-        <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
-        <SessionComposer v-else v-model="text" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
+        <slot name="field">
+          <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
+          <SessionComposer v-else v-model="text" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
+        </slot>
       </template>
     </SessionChat>
     <div v-else class="conversation__start" :data-test="`${composer?.dataTest ?? 'message'}-start`">
       <slot name="empty" :reading="!!session" />
       <slot name="footer" />
-      <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
-      <SessionComposer v-else v-model="text" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
+      <slot name="field">
+        <BaseComposer v-if="composer" v-model="text" v-model:files="files" :surface="composer.surface" :about="composer.about" :busy="sending.busy.value" :failure="sending.failure.value" :label="composer.label" :placeholder="composer.placeholder" :data-test="composer.dataTest" @submit="submit" />
+        <SessionComposer v-else v-model="text" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="submit" />
+      </slot>
     </div>
   </div>
 </template>

@@ -2,7 +2,7 @@
 // through the owner's `send` or the session's messages, keeps one draft per session, and retitles through the session's route.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { h, nextTick } from "vue";
+import { defineComponent, h, nextTick, onMounted, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import ConversationRegion from "./ConversationRegion.vue";
@@ -192,4 +192,46 @@ test("the field keeps the focus when the read answers and the thread replaces th
   const after = m.find("textarea[data-test=message]");
   assert.notEqual(after, before, "the thread drew its own field");
   assert.ok(document.activeElement === after, "and it has the focus");
+});
+
+test("the slot tail gets the last run read, in the thread", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, input_tokens: 10, output_tokens: 5 }] });
+  const seen: unknown[] = [];
+  const { find } = await region({ session: "s1" }, { tail: (p: { last: { start?: string } | null }) => { seen.push(p.last); return h("p", { "data-test": "owner-tail" }, "queue"); } });
+  assert.ok(find("[data-test=chat] [data-test=owner-tail]"));
+  assert.ok(seen.some((l) => l !== null), "a last run, once read");
+});
+
+test("the slot field replaces the field in the thread and at the start, and nothing is posted by the region", async () => {
+  serve();
+  const field = () => h("textarea", { "data-test": "owner-field" });
+  const thread = await region({ session: "s1" }, { field });
+  assert.ok(thread.find("[data-test=owner-field]"));
+  assert.equal(thread.find("textarea[data-test=talk]"), null);
+  const start = await region({ session: "" }, { field });
+  assert.ok(start.find("[data-test=talk-start] [data-test=owner-field]"));
+  assert.equal(gateway.to("POST /api/sessions/s1/messages").length, 0);
+});
+
+test("a change of `moved` reads the session again; the same `moved` does not", async () => {
+  serve();
+  const { set } = await region({ session: "s1", moved: "a" });
+  const reads = () => gateway.to("GET /api/sessions/s1").length;
+  const first = reads();
+  await set({ moved: "a" });
+  await settle();
+  assert.equal(reads(), first, "the same mark, no read");
+  await set({ moved: "b" });
+  await settle();
+  assert.equal(reads(), first + 1);
+});
+
+test("the region exposes follow, which is the thread's", async () => {
+  serve();
+  let exposed: { follow?: unknown } | undefined;
+  const Host = defineComponent({ setup() { const r = ref<{ follow?: unknown } | null>(null); onMounted(() => { exposed = r.value ?? undefined; }); return () => h(ConversationRegion, { ref: r, session: "s1", composer: COMPOSER }); } });
+  await mount(Host);
+  await settle();
+  assert.equal(typeof exposed?.follow, "function");
 });
