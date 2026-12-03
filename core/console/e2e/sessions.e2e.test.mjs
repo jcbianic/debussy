@@ -2824,7 +2824,7 @@ test("a card's Échange loaded by its address draws the handler's thread, and sa
 test("the conversation of a board's steward, of an agent and a session page open with no hydration mismatch, and a draft survives its panel (card 312)", EACH, async () => {
   const before = errors.length;
   const hydra = agentNamed("Hydra");
-  const board = await boardNamed("Veille", () => `[board]\nname = "Veille"\nsteward = "${hydra}"\n`);
+  const board = await boardNamed("Veille", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Veille"\nsteward = "${hydra}"\n`));
   // The steward's panel, from its pill: a draft written in it is still there when the panel opens again.
   await page.goto(`${BASE}/boards/${board}`);
   await hydrated();

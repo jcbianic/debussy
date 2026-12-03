@@ -37,7 +37,7 @@ export interface Destination { to: string; label: string; icon?: string; keys?: 
 
 /** The command that goes to a page: its id is its address, dotted (`/observability/host`: `go.observability.host`), unless the
  * destination names its command. */
-const goId = (to: string): string => ["go", ...to.split("/").filter(Boolean)].join(".");
+export const goId = (to: string): string => ["go", ...to.split("/").filter(Boolean)].join(".");
 
 export const goCommand = (d: Destination, go: (to: string) => void): Command =>
   ({ id: d.command ?? goId(d.to), label: d.label, group: "go", icon: d.icon, keys: d.keys, run: () => go(d.to) });

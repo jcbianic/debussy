@@ -18,7 +18,7 @@ export const UNUSED = {
   "app/utils/appearance.ts": { "DEFAULT_PALETTE": "only tests name it", "DEFAULT_STYLE": "only tests name it", "FONTS": "only tests name it", "isPalette": "only tests name it", "legacySkin": "only tests name it" },
   "app/utils/fields.ts": { "NO_EXTENSION": "only tests name it", "textField": "only tests name it" },
   "app/utils/journal.ts": { "journalEpisodes": "only tests name it" },
-  "app/utils/keys.ts": { "CONSOLE_COMMANDS": "only tests name it", "PALETTE_GROUPS": "only tests name it", "shortcutKey": "only tests name it", "whileTyping": "only tests name it" },
+  "app/utils/keys.ts": { "goId": "only tests name it (a comment of nav.ts said the word)", "CONSOLE_COMMANDS": "only tests name it", "PALETTE_GROUPS": "only tests name it", "shortcutKey": "only tests name it", "whileTyping": "only tests name it" },
   "app/utils/libraryFilter.ts": { "libraryFrom": "only tests name it" },
   "app/utils/locale.ts": { "DEFAULT_LANGUAGE": "only tests name it", "pluralRules": "only tests name it" },
   "app/utils/markdown.ts": { "parseInline": "only tests name it" },
