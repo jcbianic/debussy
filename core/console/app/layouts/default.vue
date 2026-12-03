@@ -136,6 +136,9 @@ const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: n
 const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
+// The curtain draws the scene the browser kept: fed here on each load (the instance's scene, read in the browser; its name and Debussy), read by the door too.
+const { scene: curtainScene } = useInstanceCurtain();
+const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value?.instance?.name, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -183,7 +186,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
       </template>
     </SessionThread>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
-    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
+    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" :kept="kept" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>

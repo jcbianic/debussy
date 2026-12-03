@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_PALETTE, DEFAULT_STYLE, PALETTES, STYLES } from "./app/utils/appearance";
-import { curtainHtml } from "./app/utils/curtain";
+import { coldCurtain } from "./app/utils/curtain";
 
 // Cold start: `/` is drawn in the browser (ssr: false), behind the curtain that the first byte carries. Nuxt takes this template out when the
 // app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script sets <html data-palette data-style>
@@ -21,7 +21,7 @@ function writeCurtainTemplate() {
   const scene = readFileSync(here("app/assets/brand/clair-de-lune.svg.txt"), "utf8");
   const script = `<script>(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}})()</script>`;
   mkdirSync(dirname(curtainTemplate), { recursive: true });
-  writeFileSync(curtainTemplate, script + curtainHtml(scene, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
+  writeFileSync(curtainTemplate, script + coldCurtain(scene, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
 }
 
 export default defineNuxtConfig({

@@ -63,3 +63,27 @@ test("down: a status of its own replaces the restart's, for whoever draws it", a
   const { find } = await mount(Curtain, { state: "down", status: "Debussy démarre…" });
   assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Debussy démarre…");
 });
+
+// --- the kept curtain (card 317, T3) ---
+const KEPT_SCENE = '<svg class="curtain__layer" viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true"><path class="curtain__moon" d="M1 1h4"/></svg>\n';
+const kept = (scene: string | null) => ({ v: 1 as const, scene, name: "Medicis", version: "1.0", language: "fr" });
+
+test("a kept scene is drawn in the world, in place of the lake", async () => {
+  const { find } = await mount(Curtain, { state: "down", kept: kept(KEPT_SCENE) });
+  const world = find(".curtain__world")!;
+  assert.ok(world.querySelector(".curtain__moon"));
+  assert.ok(!world.innerHTML.includes("curtain-dhaze-1"));
+});
+
+test("kept null, or a kept lake, draws the lake", async () => {
+  for (const k of [null, kept(null)]) {
+    const { find } = await mount(Curtain, { state: "down", kept: k });
+    assert.ok(find(".curtain__world")!.innerHTML.includes("curtain-dhaze-1"));
+  }
+});
+
+test("a kept scene that is not wholly of the language is never drawn", async () => {
+  const { find } = await mount(Curtain, { state: "down", kept: kept("<script>alert(1)</script>") });
+  assert.equal(find("script"), null);
+  assert.ok(find(".curtain__world")!.innerHTML.includes("curtain-dhaze-1"));
+});

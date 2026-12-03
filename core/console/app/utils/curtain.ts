@@ -65,7 +65,7 @@ export const KEPT_KEY = "debussy-curtain-kept";
  *  checked once more before it is drawn, so that a cache can never become a persistent XSS): the scene, or `null` (the lake).
  *  Standalone (no closure over the module): the cold-start script carries it, serialised with `toString()`. */
 export function sceneOr(text: unknown): string | null {
-  if (typeof text !== "string" || !text || text.length > 512 * 1024 || /[^\x00-\x7f]/.test(text)) return null;
+  if (typeof text !== "string" || !text || text.length > 512 * 1024 || /[^\n -~]/.test(text)) return null;
   const role = "(?:night|haze|ink|shine|moon|accent|star|sea)";
   const path = `<path (?:class="curtain__${role}"|style="fill:url\\(#curtain-d${role}-(?:[1-9]|1[0-5])\\)") d="[Mmhvz0-9 .-]+"/>`;
   const mods = "(?:rise|fade|frame|rest|twinkle|drift|shoot|bob)";

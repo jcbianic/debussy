@@ -6,6 +6,7 @@ definePageMeta({ layout: "door" });
 const { t } = useI18n();
 useHead({ title: () => t("shell.welcome.tab") });
 useAppearance();
+const kept = useCurtain();   // the scene this browser kept, read only: a browser that never signed in has none, and sees the lake
 const tongue = useTongue();
 const gateway = useGateway();
 const secret = ref("");
@@ -33,7 +34,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppCurtain state="up" :status="t('shell.curtain.starting')">
+  <AppCurtain state="up" :kept="kept" :status="t('shell.curtain.starting')">
     <AppWelcome :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>

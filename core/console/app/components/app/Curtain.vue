@@ -5,12 +5,15 @@
 // is the scene's `<use>`) and the Director may try again, the button having the focus; `up`: the server answers, the scene runs with no entry
 // fade and no delay, the waiting cartouche gives way to the slot, drawn in a cartouche of the door (card 178). Everything the string draws, and moves, is
 // utils/curtain.ts and assets/css/components/curtain.css (the layout's cold-start template draws the same, without Vue).
-import scene from "../../assets/brand/clair-de-lune.svg.txt?raw";
+import lake from "../../assets/brand/clair-de-lune.svg.txt?raw";
+import type { Kept } from "../../composables/useCurtain";
 
-const props = defineProps<{ state: "up" | "down" | "failed"; status?: string }>();
+const props = defineProps<{ state: "up" | "down" | "failed"; status?: string; kept?: Kept | null }>();   // `kept`: the scene the browser kept, or null (the lake)
 defineEmits<{ retry: [] }>();
 const { t } = useI18n();
-const html = computed(() => curtainHtml(scene, { status: props.status ?? t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
+// Checked again whatever the caller says: what reaches v-html is the lake or a scene wholly of the language.
+const scene = computed(() => sceneOr(props.kept?.scene) ?? lake);
+const html = computed(() => curtainHtml(scene.value, { status: props.status ?? t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
 // The cold-start template (outside #__nuxt, in Nuxt's loader) is still there now, and Nuxt may take it out before the mount: its animations are read here,
 // (their start times copied now: a removed element's animations are cancelled) and handed on at the mount. Nothing on the server, nor under reduced motion (no template, no animation).
 const inherited = import.meta.client ? (document.querySelector("[data-test=curtain]:not(#__nuxt *)")?.getAnimations({ subtree: true }).map((a) => ({ startTime: a.startTime as number | null })) ?? []) : [];

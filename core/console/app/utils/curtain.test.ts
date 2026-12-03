@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carryAnimations, curtainHtml } from "./curtain.ts";
+import { carryAnimations, coldCurtain, curtainHtml, sceneOr } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
 const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
@@ -163,7 +163,6 @@ test("a template with no animation started, or none at all, changes nothing", ()
 });
 
 // --- the kept scene (card 317, T3) ---
-import { coldCurtain, sceneOr } from "./curtain.ts";
 
 const layer = (inner: string, attrs = 'class="curtain__layer"') =>
   `<svg ${attrs} viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true">${inner}</svg>`;
