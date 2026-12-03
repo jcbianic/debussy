@@ -406,7 +406,7 @@ test("332:C6 a queued note says « En attente » with its menu: Modifier and Sup
   ta.dispatchEvent(new Event("input"));
   await tick();
   (find("[data-test=review-note-save]") as HTMLElement).click();
-  assert.deepEqual(emitted.amend, [[1, "Ici, mieux", undefined]], "the index is the place in the whole queue");
+  assert.deepEqual(emitted.amend, [[1, "Ici, mieux", []]], "the index is the place in the whole queue");
   await click(plus(findAll, 4));
   assert.ok(!find("[data-test=card-composer]")!.textContent!.includes("Mettre en file"));
   assert.match(find("[data-test=review-form-add]")!.textContent!, /Ajouter à la revue/);

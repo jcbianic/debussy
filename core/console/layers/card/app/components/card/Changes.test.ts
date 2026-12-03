@@ -79,7 +79,7 @@ test("332:C6 the field's buttons are the review's: « Annuler » and « Ajouter 
   await Promise.resolve();
   const form = find("[data-test=card-composer]")!;
   assert.ok(form.closest(".diff"));
-  const names = [...form.querySelectorAll("button")].map((b) => b.textContent!.trim().split(/\s/)[0]);
+  const names = [...form.querySelectorAll("button")].map((b) => b.textContent!.trim().split(/\s/)[0]!);
   assert.deepEqual(names.filter((n) => /^[A-Za-zÀ-ÿ]/.test(n)), ["Annuler", "Ajouter"]);
   assert.doesNotMatch(form.textContent!, /Mettre en file|Ctrl\+Entrée met en file/);
 });
@@ -96,7 +96,7 @@ test("332:C6 a discard or an amend from the note in the diff goes up as the queu
   ta.dispatchEvent(new Event("input"));
   await new Promise((r) => setTimeout(r, 0));
   (find("[data-test=review-note-save]") as HTMLElement).click();
-  assert.deepEqual(emitted.amend, [[0, "Mieux", undefined]]);
+  assert.deepEqual(emitted.amend, [[0, "Mieux", []]]);
 });
 
 test("sent comments sit under their line, queued ones too, and a file's badge counts its queue", async () => {

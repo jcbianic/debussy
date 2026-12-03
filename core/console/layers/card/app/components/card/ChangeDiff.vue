@@ -20,7 +20,7 @@ const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button
 type Spot = { line: number; side: "new" | "old" };
 type Range = { line: number; end_line: number; side: "new" | "old" };
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null; rank?: { at: number; of: number }; focus?: CardDiffFocus | null }>();
-const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
+const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
 const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
 const dragging = ref(false);
@@ -152,7 +152,7 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
         </div>
         <CardChangeNotes
           v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" :path="file.path" :who="director" :sent="x.sent" :queued="x.queued" :range="x.last && !dragging ? range : null"
-          :can-shrink="can(-1)" :can-grow="can(1)" :flashed="flashed" @add="add" @cancel="close" @step="step" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)"
+          :can-shrink="can(-1)" :can-grow="can(1)" :flashed="flashed" @add="add" @cancel="close" @step="step" @amend="(i, text, files) => emit('amend', i, text, files ?? queued?.[i]?.files ?? [])" @discard="(i) => emit('discard', i)"
         />
       </template>
       <div v-if="old.length || lost.length" class="card-notes" data-test="card-notes-old">

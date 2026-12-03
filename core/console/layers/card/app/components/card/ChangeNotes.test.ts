@@ -23,7 +23,7 @@ test("the field says its lines, and its − + and « Ajouter à la revue » are 
   (find("[data-test=source-grow]") as HTMLElement).click();
   assert.deepEqual(emitted.step, [[1]]);
   (find("[data-test=review-form-cancel]") as HTMLElement).click();
-  assert.equal(emitted.cancel.length, 1);
+  assert.equal(emitted.cancel?.length, 1);
   const field = find("textarea") as HTMLTextAreaElement;
   field.value = "Mot";
   field.dispatchEvent(new Event("input"));
