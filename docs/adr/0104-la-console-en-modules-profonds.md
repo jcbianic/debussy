@@ -2,8 +2,9 @@
 
 **Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur) ; D3 et la part de T2 qui l'admet : construits par la carte 265
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
-couleur. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier (ADR
-0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
+couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance. Amende l'ADR 0014 D6 et la règle
+*Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier (ADR 0031), ni aux extensions (ADR 0057), ni à la
+langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
 
@@ -63,6 +64,27 @@ fichier par langage sous `app/utils/highlight/`, avec leur boucle commune (`lexe
 Ajouter un langage ne change donc pas l'interface. Rien ne permet aujourd'hui à une instance d'apporter le sien ; si le besoin vient, une
 piste serait un `provideLanguage` sur le modèle de `provideOverlay` (ADR 0057), et ce serait une autre décision. Quand l'interface de la
 coque sera épinglée, ces trois noms y figureront.
+
+*Amendement de la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance.* La coque s'élargit d'un composable et d'un
+choix d'apparence.
+
+- **`useCurtain(fresh?)`** (`app/composables/useCurtain.ts`) rend le **rideau gardé** : la scène de l'instance, son nom, la version de
+  Debussy et la langue du lecteur. Le navigateur le garde (`localStorage`, `debussy-curtain-kept`) pour le dessiner quand le serveur ne
+  répond pas. Le layout le nourrit à chaque chargement (`fresh`), à partir de la lecture de la couche instance et de `about`. La porte et
+  l'invitation le lisent sans le nourrir. Rien n'est lu avant le montage : le serveur dessine le lac, et le navigateur dessine la scène
+  gardée.
+- **`utils/curtain.ts`** garde son rôle : il est pur et lu par `nuxt.config.ts`. Il gagne trois exports. `sceneOr(texte)` renvoie la
+  scène revérifiée ligne à ligne contre la forme de l'ADR 0114, ou rien (alors le lac). `pixelWord(nom)` renvoie le nom en pixels, ou
+  rien (alors le repli en texte). `coldCurtain(lac, mots)` renvoie le gabarit du démarrage à froid, avec le script qui y restaure le
+  rideau gardé. Les motifs de tramage et le mot « debussy » passent du fichier de scène à `curtainHtml`.
+- **L'apparence gagne un quatrième choix, `curtain`** : Animé, Fixe ou Sans décor. `useAppearance()` le rend, `CURTAINS`
+  (`utils/appearance.ts`) le liste, le cookie `debussy-curtain` le garde, et `<html data-curtain>` le porte, comme la palette. Fixe et Sans
+  décor sont du CSS seul. Sans décor garde l'encart, si bien que `useReachable` ne change pas.
+
+Pourquoi ces noms vont dans la coque : le rideau y est déjà (ADR 0014, carte 132), il doit se dessiner sans serveur et avant toute couche,
+et seule la coque est là au démarrage à froid. La lecture de la scène reste hors de la coque : c'est une route de l'instance, relayée par sa
+couche (`useInstanceApi().curtain`, `useInstanceCurtain`), conformément à D2. Quand l'interface de la coque sera épinglée, `useCurtain`,
+`sceneOr`, `pixelWord`, `coldCurtain` et `CURTAINS` y figureront.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre

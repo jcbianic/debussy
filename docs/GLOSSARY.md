@@ -881,3 +881,14 @@ _Avoid_: Model alone (a session's), helpers, business logic
 A design word, not a part of Debussy: a small interface over much behaviour (AGENTS.md); a brick, a layer and a region are meant to be
 one. French: *module profond*.
 _Avoid_: Module alone (the domain's)
+
+**Waiting screen**:
+What the console shows while it cannot reach its server, and what the Director's door is drawn on: the instance's **scene**, or the lake
+*Clair de lune*, behind a cartouche that names the instance and the Debussy that runs it; the reader chooses it animated, still or bare
+(Appearance). French: *écran d'attente*; in the code, the *curtain* (*rideau*).
+_Avoid_: Loading screen, splash, loader
+
+**Scene** (of the waiting screen):
+The drawing of the waiting screen: data in the curtain's vocabulary, layers of colour roles and motions (ADR 0114), which an instance
+declares (`[instance] curtain`) and the core checks and rewrites; without one, the lake. French: *scène*.
+_Avoid_: Background, wallpaper, theme
