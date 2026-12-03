@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
 import { ROOT } from "./debussy.mjs";
+import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
 const EXTENSIONS = resolve(ROOT, "../../extensions");
@@ -34,7 +35,7 @@ test("a Tailwind utility class in a template is refused, the project's own class
 });
 
 test("a component that fetches, navigates or calls a brick's composable is refused: the page orchestrates", async () => {
-  for (const script of ['await $fetch("/api/sessions");', 'await useRequestFetch()("/api/sessions");', 'await useGateway()("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionList();"]) {
+  for (const script of ['await $fetch("/api/sessions");', 'await useRequestFetch()("/api/sessions");', 'await useGateway()("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionCapacity();"]) {
     assert.ok((await eslintRules("layers/session/app/components/session/Bad.vue", vue(script))).includes("no-restricted-syntax"), script);
   }
   assert.ok((await eslintRules("app/components/app/Bad.vue", vue("", '<button @click="navigateTo(\'/\')">x</button>'))).includes("vue/no-restricted-syntax"));
@@ -42,7 +43,7 @@ test("a component that fetches, navigates or calls a brick's composable is refus
 
 test("a presenter with props and emits passes; a page may orchestrate", async () => {
   assert.deepEqual(await eslintRules("layers/session/app/components/session/Good.vue", vue("defineProps<{ name: string }>();\ndefineEmits<{ go: [] }>();", "<button @click=\"$emit('go')\">{{ name }}</button>")), []);
-  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("const { listing } = useSessionCapacity();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
 });
 
 test("a region may call its layer's effects; a presenter may not, and a region never reaches the gateway or binds a key", async () => {
@@ -53,7 +54,7 @@ test("a region may call its layer's effects; a presenter may not, and a region n
     assert.ok((await eslintRules(region, vue(script))).includes("no-restricted-syntax"), script);
   }
   assert.ok((await eslintRules(region, vue("defineShortcuts({ c: () => undefined });"))).includes("no-restricted-syntax"));
-  assert.ok((await eslintRules(region, vue("const b = useBoardThing();"))).includes("debussy/layer-calls"), "another layer's composable");
+  assert.ok((await eslintRules(region, vue("const b = useBoardList();"))).includes("debussy/layer-calls"), "another layer's composable");
 });
 
 test("a brick's page draws itself in <AppPage>, never in its own frame", async () => {
@@ -84,7 +85,7 @@ test("a brick binds no key of its own: it declares its commands, the layout bind
 });
 
 test("the shell names no brick, except the layout", async () => {
-  assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionList();\n")).includes("no-restricted-syntax"));
+  assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionCapacity();\n")).includes("no-restricted-syntax"));
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
 });
 
@@ -149,14 +150,14 @@ test("a session's page is built by sessionPath alone: a link by its name, in a t
 
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {
   for (const [path, script, template] of [
-    ["layers/board/app/pages/boards/bad.vue", "const journal = useCardJournal();", "<AppPage />"],
+    ["layers/board/app/pages/boards/bad.vue", "const journal = useCardArtifactPage();", "<AppPage />"],
     ["layers/session/app/pages/observability/sessions/bad.vue", "const boards = useBoardList();", "<AppPage />"],
-    ["layers/board/app/components/board/Bad.vue", "", "<CardJournal />"],
+    ["layers/board/app/components/board/Bad.vue", "", "<CardArtifactPage />"],
     ["layers/card/app/components/card/Bad.vue", "", '<host-chart :period="p" />'],
     ["layers/instance/app/pages/instance/bad.vue", "", "<AppPage><AccountQuota /></AppPage>"],
-    ["layers/board/app/pages/boards/bad.vue", "const sessions = useSessionList();", "<AppPage />"],   // the session layer's composables are not shared, only its components
-    ["layers/board/app/components/board/Bad.vue", "", "<LazyCardJournal />"],   // Nuxt auto-imports a lazy twin of every component
-    ["layers/board/app/components/board/Bad.vue", "", "<lazy-card-journal />"],
+    ["layers/board/app/pages/boards/bad.vue", "const sessions = useSessionCapacity();", "<AppPage />"],   // the session layer's composables are not shared, only its components
+    ["layers/board/app/components/board/Bad.vue", "", "<LazyCardArtifactPage />"],   // Nuxt auto-imports a lazy twin of every component
+    ["layers/board/app/components/board/Bad.vue", "", "<lazy-card-artifact-page />"],
     ["layers/board/app/pages/boards/bad.vue", "const api = useCardsApi();", "<AppPage />"],   // a plural is the layer's too (« Cards » is the card layer's)
     ["layers/instance/app/pages/instance/bad.vue", "const card = useCard();", "<AppPage />"],
     ["layers/card/app/components/card/Bad.vue", "const api = useBoardsApi();", "<div />"],
@@ -173,28 +174,50 @@ test("a layer's own composables and components, the shell's and the base's, are 
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav(), useAgentNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
 });
 
-test("the session layer's components may be drawn by any layer: a session is shown only through them", async () => {
-  const sessions = '<SessionLink :session="s" /><SessionStatus status="running" /><session-peek :session="s" /><LazySessionLink :session="s" /><lazy-session-status status="running" />';
+/** A name that `layer` owns (a util, a composable or a component) and its interface.json does not list: what no other layer may name. */
+function unlisted(layer, kind) {
+  const { values, components } = owners();
+  const listed = declaredInterface(layer);
+  const map = kind === "component" ? components : values;
+  return [...map].find(([name, to]) => to === layer && !listed.includes(name) && (kind === "composable" ? /^use[A-Z]/.test(name) : kind === "component" || !/^use[A-Z]/.test(name)))[0];
+}
+
+test("a layer names of another layer only what its interface lists: a call, a reference or a tag", async () => {
+  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("const link = cardPath;", "<p>{{ cardPath('x') }}{{ link }}</p>")), []);   // cardPath is the card layer's interface
+  const util = unlisted("card", "util");
+  assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue(`const a = ${util}();`))).includes("debussy/layer-calls"), `a call of ${util}`);
+  assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue(`const a = ${util};`))).includes("debussy/layer-calls"), `a reference to ${util}`);
+  assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue("", `<p>{{ ${util}(1) }}</p>`))).includes("debussy/layer-calls"), `${util} in a template`);
+  const composable = unlisted("card", "composable");
+  assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue(`const a = ${composable}();`))).includes("debussy/layer-calls"), composable);
+  for (const tag of [`<${unlisted("card", "component")} />`, "<CardDashboard />", "<LazyCardDashboard />", "<card-dashboard />"])
+    assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue("", tag))).includes("debussy/layer-calls"), tag);
+});
+
+test("a layer's interface is drawn by the others, whatever the name's prefix says", async () => {
+  const sessions = '<SessionLink :session="s" /><SessionStatus status="running" /><LazySessionLink :session="s" /><lazy-session-status status="running" />';
   for (const path of ["layers/board/app/components/board/Good.vue", "layers/card/app/components/card/Good.vue", "layers/agent/app/components/agent/Good.vue", "layers/instance/app/pages/instance/good.vue"]) {
     assert.deepEqual(await eslintRules(path, vue("defineProps<{ s: { id: string } }>();", path.includes("/pages/") ? `<AppPage>${sessions}</AppPage>` : `<div>${sessions}</div>`)), [], path);
   }
+  // A util of the session layer without its prefix is the layer's: `isOngoing` is listed, a name that is not listed is refused.
+  assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", "export const f = (s: string) => isOngoing(s);\n"), []);
+  const util = unlisted("session", "util");
+  assert.ok((await eslintRules("layers/card/app/utils/bad.ts", `export const f = () => ${util}();\n`)).includes("debussy/layer-calls"), util);
+  // The owner is read in Nuxt's maps: `useSessionHomeCrumbs` is written by the card layer, so for the session layer it is another's, whatever its prefix says.
+  assert.equal(owners().values.get("useSessionHomeCrumbs"), "card");
+  assert.ok((await eslintRules("layers/session/app/composables/useBad.ts", "export const useBad = () => useSessionHomeCrumbs();\n")).includes("debussy/layer-calls"));
+  assert.deepEqual(await eslintRules("layers/card/app/composables/useGood.ts", "export const useGood = () => useSessionHomeCrumbs();\n"), []);
 });
 
-test("the card's journal is the shell's: its old names are refused in every page, the board's and the instance's too", async () => {
-  const journal = "const journal = useCardJournal();";
-  const page = "<AppPage><p>{{ journal }}</p><CardJournal /><card-journal /><LazyCardJournal /><lazy-card-journal /></AppPage>";
-  for (const [path, template] of [
-    ["layers/board/app/pages/boards/[id].vue", page],
-    ["layers/instance/app/pages/instance/index.vue", page],
-    ["layers/board/app/pages/boards/other.vue", page],
-    ["layers/board/app/components/board/Bad.vue", "<CardJournal />"],
-    ["layers/board/app/components/board/Bad.vue", "<LazyCardJournal />"],
-    ["layers/account/app/pages/account/index.vue", page],
-    ["layers/instance/app/pages/instance/bad.vue", page],
-  ]) {
-    assert.ok((await eslintRules(path, vue(journal, template))).includes("debussy/layer-calls"), path);
-  }
-  // The shell's journal is for every layer: its composable and its component are no layer's.
+test("a name the script or the template declares is not the interface of another layer, whatever it is called", async () => {
+  const { values } = owners();
+  const [name] = [...values].find(([n, to]) => to !== "shell" && !/^use[A-Z]/.test(n) && /^[a-z]+$/.test(n)) ?? [];   // a util with a plain word's name
+  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue(`const props = defineProps<{ ${name}: string }>();`, `<p>{{ ${name} }}{{ props.${name} }}</p>`)), []);
+  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue(`const ${name} = 1;\ndefineExpose({ ${name} });`, `<p>{{ ${name} }}</p>`)), []);
+  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("", `<p v-for="${name} in [1]" :key="${name}">{{ ${name} }}</p>`)), []);
+});
+
+test("the shell's journal is for every layer: its composable and its component are no layer's", async () => {
   for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue", "layers/card/app/components/card/Dashboard.vue"]) {
     assert.deepEqual(await eslintRules(path, vue("const journal = useJournal(() => ({}));", "<AppPage><BaseJournal :lines=\"journal.lines.value\" :now=\"0\" /></AppPage>")), [], path);
   }
@@ -327,12 +350,12 @@ test("a Director is recognised by isDirectorKey: an actor, a sender or a request
 
 test("the board's layer names nothing of the plan's: not its composables, not its components, not its messages", async () => {
   for (const [path, script, template] of [
-    ["layers/board/app/pages/boards/bad.vue", "const triage = usePlanTriage();", "<AppPage />"],
+    ["layers/board/app/pages/boards/bad.vue", "const triage = usePlanFeature();", "<AppPage />"],
     ["layers/board/app/components/board/Bad.vue", "", "<PlanIntake />"],
     ["layers/board/app/components/board/Bad.vue", "", "<LazyPlanTriageRegion />"],
     ["layers/board/app/components/board/Bad.vue", "", '<p>{{ $t("plan.title") }}</p>'],
   ]) {
     assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/layer-calls"), `${script} ${template}`);
   }
-  assert.deepEqual(await eslintRules("layers/plan/app/pages/plan/good.vue", vue("const triage = usePlanTriage();", "<AppPage><PlanIntake /><p>{{ triage }}</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/plan/app/pages/plan/good.vue", vue("const triage = usePlanFeature();", "<AppPage><PlanIntake /><p>{{ triage }}</p></AppPage>")), []);
 });

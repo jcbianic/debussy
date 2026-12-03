@@ -3,9 +3,9 @@
 //     ADR 0104 D3), which acts through its layer's composables (`use<Brick><Name>`): it reaches the gateway by none else, and binds no key;
 //   - the shell (app/) names no brick, except the layout, the front's composition root;
 //   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
-//   - a layer calls neither the composable (`use<Other>`) nor the component (`<Other…>`) of another layer: Nuxt auto-imports them
-//     into every layer, so they would pass the rule above without an `import`; except the session layer's components (SHARED_COMPONENTS
-//     below);
+//   - a layer names nothing of another layer that its `interface.json` does not list (a util, a composable, a component: a call, a reference or
+//     a tag): Nuxt auto-imports them into every layer, so they would pass the rule above without an `import`; the owner of a name is read in
+//     Nuxt's maps (lint/nuxt-maps.mjs), never guessed from its prefix;
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
@@ -19,6 +19,8 @@
 import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compileScript, parse } from "vue/compiler-sfc";
+import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -123,47 +125,63 @@ const layerBoundary = {
 const pascal = (name) => name.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
 
-/** The layers whose components any layer may draw (their composables stay their own). AGENTS.md: « a session is shown only through the
- * `components/session/` components (another brick's layer draws `<SessionLink>`) », so `<SessionLink>`, `<SessionStatus>` and the rest. */
-const SHARED_COMPONENTS = ["session"];
-
-// What this rule holds is what D11 words: the auto-imports, `use<Other>(…)` and `<Other…>` (a layer's own name, up to a plural, and its
-// lazy twin). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
+// What this rule holds is what D11 words: the auto-imports of another layer, called, referred to or drawn (its lazy twin too). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
 // `resolveComponent("…")`, nor a function kept in a variable: they are not auto-imports.
 /** The calls that take a message key: `t`, `$t` (a template's), and the marker `tk`. */
 const MESSAGE_CALLS = ["t", "$t", "tk"];
 
 const layerCalls = {
-  meta: { type: "problem", docs: { description: "a layer calls neither the composable nor the component of another layer" }, schema: [],
-    messages: { composable: "a layer calls no composable of another layer: « {{name}} » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ composable, or go through the gateway",
-                component: "a layer draws no component of another layer: « <{{name}}> » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ component (props in, events out)",
+  meta: { type: "problem", docs: { description: "a layer names nothing of another layer that the other's interface.json does not list" },
+    // `interfaces`: a layer's list instead of its interface.json (lint/interface.test.mjs measures with none, to find what is in use).
+    schema: [{ type: "object", properties: { interfaces: { type: "object" } }, additionalProperties: false }],
+    messages: { name: "a layer names nothing of another layer's but its interface: « {{name}} » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ name, or go through the gateway, or list it there if it must be shared",
+                component: "a layer draws no component of another layer's but its interface: « <{{name}}> » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ component (props in, events out), or list it there",
                 key: "a layer uses no message of another layer: « {{name}} » is the layer « {{to}} »'s; a layer's messages are its own (under its prefix), or the shell's (`shell.`)" } },
   create(context) {
-    const others = BRICKS.filter((b) => b !== owner(context.filename));   // the config scopes this rule to layers/
-    const named = (name, before, after) => others.find((b) => new RegExp(`^${before}${Cap(b)}${after}`).test(name));
-    const script = {
-      CallExpression(node) {
-        const name = node.callee.type === "Identifier" ? node.callee.name : "";
-        const to = named(name, "use", "s?(?=[A-Z]|$)");
-        if (to) context.report({ node, messageId: "composable", data: { name, to } });
-        const key = MESSAGE_CALLS.includes(name) && node.arguments[0]?.type === "Literal" ? node.arguments[0].value : null;
-        if (typeof key === "string") foreign(node, key);
-      },
+    const mine = owner(context.filename);   // the config scopes this rule to layers/
+    const others = BRICKS.filter((b) => b !== mine);
+    const listed = (layer) => context.options[0]?.interfaces?.[layer] ?? declaredInterface(layer);
+    const { values, components } = owners();
+    // A name that Nuxt auto-imports from another layer's files, and that this layer's interface does not list.
+    const unlisted = (name, map) => { const to = map.get(name); return to && to !== "shell" && to !== mine && !listed(to).includes(name) ? to : null; };
+    const value = (node, name) => {
+      const to = unlisted(name, values);
+      if (to) context.report({ node, messageId: "name", data: { name, to } });
     };
     const foreign = (node, key) => {   // a message key is `<layer>.…`: only the layer's own, or the shell's
       const to = others.find((b) => key.startsWith(`${b}.`));
       if (to) context.report({ node, messageId: "key", data: { name: key, to } });
     };
+    const script = {
+      "Program:exit"() {   // every name the script uses and declares nowhere (a call, or a reference): left unresolved, or resolved to a global that Nuxt's config declares for its auto-imports
+        const global = context.sourceCode.scopeManager.globalScope;
+        for (const ref of [...global.through, ...global.variables.filter((v) => v.defs.length === 0).flatMap((v) => v.references)]) value(ref.identifier, ref.identifier.name);
+      },
+      CallExpression(node) {
+        const name = node.callee.type === "Identifier" ? node.callee.name : "";
+        const key = MESSAGE_CALLS.includes(name) && node.arguments[0]?.type === "Literal" ? node.arguments[0].value : null;
+        if (typeof key === "string") foreign(node, key);
+      },
+    };
     const element = (node) => {
       const keypath = node.startTag.attributes.find((a) => !a.directive && a.key.name === "keypath");
       if (keypath?.value) foreign(keypath, keypath.value.value);
       const name = pascal(node.rawName);
-      const to = named(eager(name), "", "(?=[A-Z])");
-      if (to && !SHARED_COMPONENTS.includes(to)) context.report({ node, messageId: "component", data: { name, to } });
+      const tag = components.has(name) ? name : eager(name);
+      const to = unlisted(tag, components);
+      if (to) context.report({ node, messageId: "component", data: { name, to } });
     };
+    // A template's name that no `v-for` nor slot declares may be the script's: a prop, or a binding of `<script setup>` (`label`, `icon`), which is the layer's own.
+    let bindings;
+    const declared = (name) => {
+      const descriptor = parse(context.sourceCode.text, { filename: context.filename }).descriptor;
+      bindings ??= descriptor.script || descriptor.scriptSetup ? compileScript(descriptor, { id: context.filename }).bindings ?? {} : {};
+      return name in bindings;
+    };
+    const expression = (node) => { for (const ref of node.references) if (!ref.variable && !(unlisted(ref.id.name, values) && declared(ref.id.name))) value(ref.id, ref.id.name); };
     const services = context.sourceCode.parserServices;
     if (!services?.defineTemplateBodyVisitor) return script;
-    return services.defineTemplateBodyVisitor({ ...script, VElement: element }, script);
+    return services.defineTemplateBodyVisitor({ CallExpression: script.CallExpression, VElement: element, VExpressionContainer: expression }, script);
   },
 };
 

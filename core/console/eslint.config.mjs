@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
 import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { declaredInterface } from "./lint/nuxt-maps.mjs";
 
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
 
@@ -114,9 +115,12 @@ export default withNuxt(
   },
   {
     // `pnpm lint` keeps each file's result in a cache (node_modules/.cache/eslint/), which ESLint drops when the config changes, never when
-    // a rule's code does: the rules' fingerprint is in the config, so a rule edited in lint/debussy.mjs lints every file again.
+    // a rule's code does: the rules' fingerprint is in the config, so a rule edited in lint/debussy.mjs lints every file again; so does a layer's
+    // interface.json, which `layer-calls` reads (a name taken out of one is a file to lint again).
     name: "debussy/cache",
-    settings: { debussyRules: createHash("sha256").update(readFileSync(new URL("./lint/debussy.mjs", import.meta.url))).digest("hex") },
+    settings: { debussyRules: createHash("sha256").update(readFileSync(new URL("./lint/debussy.mjs", import.meta.url)))
+      .update(readFileSync(new URL("./lint/nuxt-maps.mjs", import.meta.url)))
+      .update(JSON.stringify(BRICKS.map((b) => declaredInterface(b)))).digest("hex") },
   },
   {
     name: "debussy/no-layout-rules",
