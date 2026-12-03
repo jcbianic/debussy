@@ -58,7 +58,7 @@ class RuntimeView(View):
     checkout: Path | None = None  # Debussy runs from this checkout (Debussy's own work: its tests); None: installed
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
-    discordant: list[str] = []  # the `debussy-*` sources whose tag differs from `debussy-cli`'s: a pin that did not move whole
+    discordant: list[str] = Field(default_factory=list)  # the `debussy-*` sources whose tag differs from `debussy-cli`'s: a pin that did not move whole
     ledger: int = (
         0  # the schema version of the ledger's file now: above `reads`, a newer Debussy migrated it; below, an older copy replaced it
     )
