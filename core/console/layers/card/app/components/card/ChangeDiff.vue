@@ -26,6 +26,8 @@ const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct
 const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
 const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
 const dragging = ref(false);
+const draft = ref<{ text: string; files: File[] }>({ text: "", files: [] });   // what the field of the range holds: it moves with − and +, so the text is kept here
+const keep = (text: string, files: File[]) => { draft.value = { text, files: [...files] }; };
 const filing = ref(false);   // the field of the whole file is open
 let before: Range | null = null;   // what was marked when the drag began, put back if it ends on one line or is cancelled
 const spotOf = (r: { old: number | null; new: number | null }): Spot | null => cardRowSpot(r as never);
@@ -85,7 +87,7 @@ watch(() => props.focus?.seq, async () => {
   el.scrollIntoView({ block: "start", behavior: f.row !== null && !f.flash && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 }, { flush: "post" });
 function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
-function close() { range.value = null; start.value = null; }
+function close() { range.value = null; start.value = null; draft.value = { text: "", files: [] }; }
 /** The head's button: the field of the whole file opens, or closes. */
 function toggleFile() { filing.value = !filing.value; }
 function addFile(text: string, files: File[]) {
@@ -101,6 +103,7 @@ function ask(spot: Spot, e: MouseEvent) {
   if (more) { range.value = more; return; }
   const open = range.value && range.value.line === spot.line && range.value.end_line === spot.line && range.value.side === spot.side;
   start.value = spot;
+  draft.value = { text: "", files: [] };   // another field, another text
   range.value = open ? null : single(spot);
 }
 /** A press on a « + » or on a line number (main button, no shift): a drag begins there. */
@@ -171,7 +174,7 @@ watch(() => props.file.path, () => { close(); filing.value = false; dragging.val
         </div>
         <CardChangeNotes
           v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" :path="file.path" :who="director" :sent="x.sent" :queued="x.queued" :range="x.last && !dragging ? range : null"
-          :can-shrink="can(-1)" :can-grow="can(1)" :flashed="flashed" @add="add" @cancel="close" @step="step" @amend="(i, text, files) => emit('amend', i, text, files ?? queued?.[i]?.files ?? [])" @discard="(i) => emit('discard', i)"
+          :can-shrink="can(-1)" :can-grow="can(1)" :draft="x.last && !dragging ? draft : undefined" :flashed="flashed" @keep="keep" @add="add" @cancel="close" @step="step" @amend="(i, text, files) => emit('amend', i, text, files ?? queued?.[i]?.files ?? [])" @discard="(i) => emit('discard', i)"
         />
       </template>
       <div v-if="old.length || lost.length" class="card-notes" data-test="card-notes-old">

@@ -495,7 +495,7 @@
       "comment": "Comment on this line",
       "placeholder": "Comment on this line…",
       "old": "Sent on an earlier version · {lines}: {anchor}",
-      "lost": "Queued · {lines}, missing from the diff read | Queued · {lines}, missing from the diff read",
+      "lost": "Pending · {lines}, missing from the diff read | Pending · {lines}, missing from the diff read",
       "cut": "Diff truncated: only the first lines are shown.",
       "oneLine": "line {line}",
       "manyLines": "lines {span}",

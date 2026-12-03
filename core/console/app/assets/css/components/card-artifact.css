@@ -70,8 +70,7 @@
 .card-composer { display: flex; flex-direction: column; gap: 6px; }
 .card-whole { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; width: 100%; }
 .card-whole > .card-composer, .card-whole > .card-note { align-self: stretch; }
-.card-composer__row, .card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.card-composer__row small { color: var(--sk-ink3); }
+.card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-composer__go:disabled { opacity: .5; cursor: default; }
 .card-review-queue { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sk-line); font-size: 12.5px; }
 .card-review-queue h3 { margin: 0; font-size: 13px; }

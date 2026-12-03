@@ -378,6 +378,22 @@ test("332:C4 the field's + and − take the range to 10-15 then 10-14, and a but
   unmount();
 });
 
+test("332:C4 a text written in the field is still there after + and −", async () => {
+  const { find, findAll, unmount } = await mount(ChangeDiff, { file: BIG });
+  await click(plus(findAll, 10));
+  await click(plus(findAll, 14), true);
+  const field = find("[data-test=card-composer] textarea") as HTMLTextAreaElement;
+  field.value = "Ma remarque";
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  await click(find("[data-test=source-grow]")!);
+  assert.equal((find("[data-test=card-composer] textarea") as HTMLTextAreaElement).value, "Ma remarque");
+  await click(find("[data-test=source-shrink]")!);
+  await click(find("[data-test=source-shrink]")!);
+  assert.equal((find("[data-test=card-composer] textarea") as HTMLTextAreaElement).value, "Ma remarque");
+  unmount();
+});
+
 test("332:C5 a press on a line number then the pointer over another row marks the range; a press on the code marks nothing", async () => {
   const { findAll, unmount } = await mount(ChangeDiff, { file: BIG });
   await pointer(rowsOf(findAll)[11]!.querySelector("code")!, "pointerdown");

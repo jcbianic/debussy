@@ -495,7 +495,7 @@
       "comment": "Commenter cette ligne",
       "placeholder": "Commentaire sur cette ligne…",
       "old": "Envoyé sur une ancienne version · {lines} : {anchor}",
-      "lost": "En file · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
+      "lost": "En attente · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
       "cut": "Diff tronqué : seules les premières lignes sont montrées.",
       "oneLine": "ligne {line}",
       "manyLines": "lignes {span}",
@@ -505,7 +505,7 @@
       "commentFile": "Commenter le fichier",
       "commentFileCount": "{n} note sur le fichier | {n} notes sur le fichier",
       "fileNotes": "Commentaires sur le fichier entier",
-      "placeholderFile": "Commenter ce fichier…"
+      "placeholderFile": "Commentaire sur ce fichier…"
     },
     "queue": {
       "label": "Commentaires en attente",

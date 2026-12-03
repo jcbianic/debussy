@@ -8,8 +8,8 @@ import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 type Lines = { line: number; end_line?: number | null; side: string };
-const props = defineProps<{ path: string; who: Voice; sent: readonly CardDiffComment[]; queued: readonly (CardReviewComment & { index: number })[]; range?: { line: number; end_line: number; side: string } | null; file?: boolean; canShrink?: boolean; canGrow?: boolean; flashed?: (c: Lines) => boolean }>();
-const emit = defineEmits<{ add: [text: string, files: File[]]; cancel: []; step: [by: 1 | -1]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
+const props = defineProps<{ path: string; who: Voice; sent: readonly CardDiffComment[]; queued: readonly (CardReviewComment & { index: number })[]; range?: { line: number; end_line: number; side: string } | null; file?: boolean; draft?: { text: string; files: File[] }; canShrink?: boolean; canGrow?: boolean; flashed?: (c: Lines) => boolean }>();
+const emit = defineEmits<{ add: [text: string, files: File[]]; cancel: []; step: [by: 1 | -1]; amend: [index: number, text: string, files?: File[]]; discard: [index: number]; keep: [text: string, files: File[]] }>();
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
 /** A note says its lines only when there are several: one line is the one right above it. */
 const span = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.review.onLines", { from: c.line, to: c.end_line ?? 0 }) : undefined);
@@ -26,8 +26,8 @@ const label = computed(() => (props.range && !props.file ? `${props.path}:${card
     />
     <CardReviewForm
       v-if="range || file" :head="head" :label="t('card.diff.yourCommentOn', { label })" :placeholder="file ? t('card.diff.placeholderFile') : many(range!) ? t('card.diff.placeholderRange') : t('card.diff.placeholder')" surface="review-line"
-      :span="file || !range ? undefined : many(range) ? t('card.diff.manyLines', { span: cardSpanText(range) }) : t('card.diff.oneLine', { line: range.line })" :can-shrink="canShrink" :can-grow="canGrow"
-      data-test="card-composer" @add="(text, files) => emit('add', text, files)" @cancel="emit('cancel')" @step="(by) => emit('step', by)"
+      :span="file || !range ? undefined : many(range) ? t('card.diff.manyLines', { span: cardSpanText(range) }) : t('card.diff.oneLine', { line: range.line })" :can-shrink="canShrink" :can-grow="canGrow" :seed="draft?.text" :seed-files="draft?.files"
+      data-test="card-composer" @add="(text, files) => emit('add', text, files)" @cancel="emit('cancel')" @step="(by) => emit('step', by)" @keep="(text, files) => emit('keep', text, files)"
     />
   </div>
 </template>
