@@ -120,7 +120,7 @@ says why for each entry, and only shrinks.
   the shell's, never the gateway itself, and binds no key; a test mounts it on the fake gateway (`test/fixtures/Region.test.ts`).
   Any other component takes props and emits events, and what two bricks would both draw is a `components/base/` component. A page draws itself in `<AppPage>` and
   fills its slots, its rail made of `BaseFold` sections with an icon. A layer names its composables and utils after its brick
-  (`toCardRequest`) and calls no other layer's, but the session layer's components. Every text the Director writes goes through
+  (`toCardRequest`) and names nothing of another layer but what that layer's `interface.json` lists (`debussy/layer-calls`). Every text the Director writes goes through
   `<BaseComposer>`, but a file edited as such, marked `data-editor`. ESLint (`core/console/lint/debussy.mjs`, each rule proven in
   `lint/rules.test.mjs`), `nuxt typecheck`.
 - **One keymap** (ADR 0031). The layout binds the keyboard once and a brick binds no key: a sidebar entry carries its default shortcut
