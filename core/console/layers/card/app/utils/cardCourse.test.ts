@@ -102,3 +102,18 @@ test("`[` and `]` go to the previous and the next line of the frieze that opens 
   assert.equal(cardCourseStep(rows, "nope", 1), "questions");
   assert.equal(cardCourseStep(rows, "nope", -1), "timeline");
 });
+
+const GRID = { type: "framing", criteria: 2, promised: 3, rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised" }, { proof: "capture", state: "promised" }] }, { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised" }] }] } as const;
+
+test("the Contrat line follows the first piece of the type that carries the contract, once, for a card with a decision as for a flat one", () => {
+  const rows = named(frieze({ contract: GRID } as never));
+  assert.deepEqual(rows.slice(0, 7), ["stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "tool:contract", "stage:build"]);
+  assert.equal(rows.filter((r) => r === "tool:contract").length, 1);
+  const flat = [{ stage: "framing", label: "Cadrage", status: "current", seconds: 0, result: false, decisions: [], pieces: [{ type: "framing", role: "entry" }, { type: "questions", role: "free" }], steps: [step("framing", "current")] }];
+  assert.deepEqual(named(frieze({ course: flat, contract: GRID } as never)).slice(0, 4), ["stage:framing", "piece:framing", "tool:contract", "piece:questions"]);
+});
+
+test("there is no Contrat line without a grid", () => {
+  assert.ok(!named(frieze({ contract: null } as never)).includes("tool:contract"));
+  assert.ok(!named(frieze()).includes("tool:contract"));
+});

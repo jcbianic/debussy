@@ -127,6 +127,7 @@ class ArtifactTypeView(View):
     repository: str = ""  # server or its recipe: the id of the board's repository it runs in; empty: the default one
     recipe: str = ""  # the id of the recipe it takes its command from (ADR 0099); empty: none, or a server's flat keys, the former form
     ready: int = 0  # server: the seconds its launch has to answer; 0: the default
+    contract: str = ""  # file: the title of the section where its markdown writes the contract's criteria; empty: it carries none
 
     @classmethod
     def of(cls, a: ArtifactType) -> ArtifactTypeView:
@@ -146,6 +147,7 @@ class ArtifactTypeView(View):
             repository=a.repository,
             recipe=a.recipe,
             ready=a.ready,
+            contract=a.contract,
         )
 
 

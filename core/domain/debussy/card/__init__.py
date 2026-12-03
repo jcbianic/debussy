@@ -83,6 +83,8 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 `branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
 `measure.py`: what a card's tree measures, as the core computes it (ADR 0072): the kind of each file (source, test, or not
     measured), the lines of each kind and what the card added and removed in each.
+`contract.py`: the grid of a card's contract (card 308, ADR 0072), pure: a row per criterion of the last deposit of the type that
+    declares one, its promised cells, and the count.
 `pass_.py`: The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who
     waits and what is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a
     routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is

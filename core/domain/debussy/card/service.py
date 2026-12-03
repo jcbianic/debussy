@@ -108,6 +108,7 @@ from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
 from debussy.card import clone as cl
+from debussy.card import contract as ct
 from debussy.card import delivered as dv
 from debussy.card import journal as j
 from debussy.card import lines as ln
@@ -1719,6 +1720,7 @@ class Cards:
         measure = j.card_measure(m, cycles.cards.targets if cycles else None) if (m := _last_measured(journal)) else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         return CardDetail(
+            contract=ct.grid(held, w.types),
             card=self._card(c, names),
             title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",

@@ -93,7 +93,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
     { stage: "framing", label: "Cadrage", status: "visited", seconds: 60, result: false, decisions: [], pieces: [], steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "validation", label: "À valider", status: "current", seconds: 60, result: true, decisions: [{ decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "delivered", opens: "validation", pieces: [{ type: "demo", role: "judged" }] }], pieces: [], steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
   ],
-  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
   ...more,
 });
 

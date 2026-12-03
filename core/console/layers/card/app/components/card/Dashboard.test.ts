@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { nextTick, ref } from "vue";
+import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
@@ -104,6 +104,14 @@ test("the metrics' tab draws the card's measure, as the rail's fold does; with n
   assert.equal(find("[data-test=measure-module]"), null);
   assert.match(find("[data-test=card-panel]")!.textContent!, /pas encore mesurée/);
   assert.ok(!/absente/.test(find("[data-test=card-panel]")!.textContent!));
+});
+
+test("the contract's tab is a titled panel that holds the contract slot, the dashboard knowing nothing of the contract", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "contract" }), { contract: () => h("p", { "data-test": "slotted" }, "la région") });
+  assert.equal(find("[data-test=card-panel]")!.getAttribute("aria-labelledby"), "card-tab-contract");
+  assert.equal(find("[data-test=card-panel] h2")!.textContent, "Contrat");
+  assert.match(find("[data-test=card-panel] small")!.textContent!, /cadrage promet/);
+  assert.equal(find("[data-test=card-panel] [data-test=slotted]")!.textContent, "la région");
 });
 
 test("the metrics' tab draws the card's figures in three sections, Coût, Temps and Mesure, with no prop more than before", async () => {

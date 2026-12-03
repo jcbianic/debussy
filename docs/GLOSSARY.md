@@ -512,6 +512,20 @@ The `[Pn]` a proposal opens with: its identity in the text (`P3`), written by th
 (`cadrage.md ligne 12 [P3] (« … ») : validée`). A marker stands once in a file (a repeat refuses the deposit) and is not reused for another
 proposal. French: *repère*. _Avoid_: Id, tag, number
 
+**Contract**:
+The grid of a card's **criteria** and the **proofs** each promises, which its framing writes and the measure will fill (ADR 0072, card 308).
+A board names the artifact type that carries it (`contract = "<section title>"`); the core names no type. Read when the framing is
+deposited and refused `CONTRACT` when ill formed; promising judges nothing and blocks nothing. French: *contrat*.
+_Avoid_: Spec, checklist, acceptance test
+
+**Criterion**:
+A top-level bullet of the contract's section, `- [Cn: test, capture] text`: what the card must satisfy and the proofs it promises for it.
+Its `Cn` stands once in a file and does not restart in a sub-card. French: *critère*. _Avoid_: Requirement, acceptance criterion, item
+
+**Promised proof**:
+One of `test`, `capture` or `structure` that a **criterion** announces, in that canonical order; review is not promised, it contests.
+Its cell reads *promised* until a measure fills it. French: *preuve promise*. _Avoid_: Check, evidence
+
 **Review comment**:
 A comment of the Director on lines of a card's branch diff, sent to the handler in a batch, a **review**; it is no verdict.
 French: *commentaire de revue*, *revue*.

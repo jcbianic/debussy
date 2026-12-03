@@ -100,6 +100,9 @@ whose grammar is this module's:
                                         # verdict (its `on`) are deposited again after it
     recipe = "apercu"                   # optional: the id of a [[recipes]] table of the board: the command that produces this artifact (form = "captures"
                                         # or "file", with `{out}`) or serves it (form = "server", see below)
+    contract = "Critères d'acceptation" # optional, and only with form = "file": the title of the section of its markdown where the criteria of the card's
+                                        # contract are written, one bullet each, `- [Cn: test, capture] text` (ADR 0072, card 308); a deposit
+                                        # of it is one .md file, refused when that section is absent or a criterion is ill formed
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
                                         # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
@@ -709,7 +712,7 @@ KEYS: dict[
     "columns": frozenset({"id", "label", "states", "drain"}),
     "types": frozenset({"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, "states", "from"}),
     "types.artifacts": frozenset(
-        {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", "recipe"}
+        {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", "recipe", "contract"}
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
     "types.decisions.options": frozenset({"id", "label", "green", "note"}),  # written in a line, in a list
@@ -1543,6 +1546,11 @@ class _Reader:
             run, cwd, repository, ready, recipe = self.server(a, at)
         elif "recipe" in a:
             run, cwd, repository, ready, recipe = self.cite(a, at, produces=True)
+        contract = ""
+        if "contract" in a:
+            if form != "file":
+                raise self.bad(f"{at}.contract", "un contrat ne se déclare que sur un artefact de forme file")
+            contract = self.text(a["contract"], f"{at}.contract", required=True)
         skill = self.word(a["skill"], f"{at}.skill") if "skill" in a else self.recipes[recipe][1].skill if recipe else ""
         return ArtifactType(
             id,
@@ -1560,6 +1568,7 @@ class _Reader:
             repository=repository,
             recipe=recipe,
             ready=ready,
+            contract=contract,
         )
 
     def server(self, a: dict[str, Any], at: str) -> tuple[tuple[str, ...], str, str, int, str]:

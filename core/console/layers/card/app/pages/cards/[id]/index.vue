@@ -49,7 +49,9 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="feedback.sending.value" :comment-failure="feedback.sendFailure.value" :feedback-count="feedback.count.value" :feedback-items="feedback.items.value" :feedback-to="feedback.to.value" :feedback-who="reviewer" :replying="replying.busy.value" :reply-failure="replying.failure.value" :chat="chat" :relations="relations" :instruments="instruments" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-reading="diff.reading.value" :changes-file="diff.selected.value" :changes-sources="diff.sources.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value" :review="diff.queue.value" :reviewing="diff.sending.value" :review-failure="diff.sendFailure.value"
       @want="wantInstruments" @tab="setTab" @tidy="tidy" @file="diff.select" @diff-act="diff.act" @reread="diff.read" @review="diff.enqueue" @send-review="diff.send" @discard-review="diff.discard" @amend-review="diff.amend" @tell="tell" @join-tell="joinTell" @session="(id) => navigateTo(sessionPath({ id }))" @decide="decide" @close-stale="dismissStale" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @send-feedback="feedback.send" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
-    />
+    >
+      <template #contract><CardContractRegion :card="id" /></template>
+    </CardDashboard>
     <template #rail>
       <BaseFold name="card-theme" :title="t('card.theme.title')" icon="i-lucide-tag">
         <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" :suggestions="theming.suggestions.value" @set="theming.set" />

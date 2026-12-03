@@ -12,7 +12,7 @@ import Settings from "./Settings.vue";
 const PENDING: Record<string, string[]> = {
   "states": ["sort", "steward_after", "steward_relieve_after", "recruits"],
   "types": ["from"],
-  "types.artifacts": ["description", "skill", "default"],
+  "types.artifacts": ["description", "skill", "default", "contract"],
   "types.journal": ["answers"],
   "watch": ["silent"],
   "presets": ["capacity"],

@@ -851,6 +851,31 @@ class MeasureRow(View):
     state: Literal["in", "out", "short", "absent", "plain"] = "plain"
 
 
+class ContractCell(View):
+    """One proof a criterion promises; `state` is what it stands at (the promise alone, for now: the measure will fill it)."""
+
+    proof: Literal["test", "capture", "structure"]
+    state: Literal["promised"] = "promised"
+
+
+class ContractRow(View):
+    """One criterion of the contract: its id (`C3`), its text, and its promised cells only, in the canonical order of the proofs."""
+
+    id: str
+    text: str
+    cells: list[ContractCell]
+
+
+class ContractView(View):
+    """A card's contract as its framing promises it: the type of artifact that carries it (where its page places it), the count
+    (`criteria`; `promised`, the proofs promised in all) and a row per criterion, in the order of its file. Computed once, by `card.contract`."""
+
+    type: str
+    criteria: int
+    promised: int
+    rows: list[ContractRow]
+
+
 class CardMeasure(View):
     """A card's last measure (ADR 0072): where it comes from, then its eight metrics in their fixed order."""
 
@@ -1030,6 +1055,7 @@ class CardDetail(View):
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
+    contract: ContractView | None = None  # what its framing promises (card 308); None: its type declares no contract, or no framing yet
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)

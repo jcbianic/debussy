@@ -1512,6 +1512,26 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
 
 
+FRAMING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "framing"\n'
+
+
+def test_a_file_artifact_declares_the_section_of_its_contract_and_the_view_tells_it():
+    d = grammar.parse(minimal(FRAMING + 'contract = "Critères d\'acceptation"\n'))
+    [a, *_] = d.cards.types[0].artifacts
+    assert a.contract == "Critères d'acceptation"
+    assert grammar.parse(minimal(FRAMING)).cards.types[0].artifacts[0].contract == ""
+    from debussy.cycle import ArtifactTypeView
+
+    assert ArtifactTypeView.of(a).contract == "Critères d'acceptation"
+
+
+def test_a_contract_is_refused_outside_a_file_and_when_it_is_not_a_title_on_one_line():
+    assert "file" in refused(minimal(CAPTURES + 'contract = "Critères"\n'))
+    assert "contract" in refused(minimal(FRAMING + 'contract = ""\n'))
+    assert "contract" in refused(minimal(FRAMING + 'contract = "a\\nb"\n'))
+    assert "contract" in refused(minimal(FRAMING + "contract = 3\n"))
+
+
 # ---- the handler: the key of a card type's post (ADR 0073), its former key read for a version and said
 
 

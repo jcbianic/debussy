@@ -7,7 +7,7 @@ of `FORMS`: a file shown as it is, a **questionnaire** (questions, each with its
 each a small questionnaire: `Node`, `dag`, `graph`, `dag_states`; ADR 0025, D2 quater) or a **server** (what is deposited is only "ready to
 look at, at this commit", `served`; the process is the Chantier's, ADR 0097). What one deposit holds is a `Deposit`;
 each form is checked once, when it is deposited, by the rules below (`questionnaire`, `dag`, `manifest` and `configured`, `prototype`,
-`is_image`, `checked_url`), which `Artifacts.prepare` picks by form; a link's source is read from its address, `link_kind`. `applicable` says which questions of a questionnaire are asked,
+`is_image`, `checked_url`, and `criteria`, the contract a file promises when its type declares one), which `Artifacts.prepare` picks by form; a link's source is read from its address, `link_kind`. `applicable` says which questions of a questionnaire are asked,
 given the options chosen; `versions`, how an owner's artifacts make versions of each type, and `shelves`, how they are shown, by
 category and type."""
 
@@ -17,7 +17,7 @@ import hashlib
 import json
 import re
 import tomllib
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import urlsplit
@@ -31,6 +31,11 @@ INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactiv
 AXES_MAX = 4  # the most axes a captures artifact declares
 AXIS_VALUES_MAX = 12  # the most values an axis has
 URL_MAX = 2000  # the longest address of a link
+PROOFS = (
+    "test",
+    "capture",
+    "structure",
+)  # what a criterion of a contract may promise, in canonical order; review is not promised, it contests
 
 
 @dataclass(frozen=True)
@@ -58,6 +63,7 @@ class ArtifactType:
     repository: str = ""  # server, or its recipe: the id of one of the repositories its declarant gives; empty: the default one
     recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none, or a server's former flat keys
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
+    contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
 
     @property
     def answered(self) -> bool:
@@ -117,6 +123,17 @@ class Proposal:
 
 
 @dataclass(frozen=True)
+class Criterion:
+    """A criterion of a contract: the bullet `- [Cn: proofs] text` of the section a type names, its marker (`id`, `Cn`), the line it
+    stands on (from 1), the proofs it promises (among `PROOFS`, once each, in canonical order) and what it says."""
+
+    id: str
+    line: int
+    proofs: tuple[str, ...]
+    text: str
+
+
+@dataclass(frozen=True)
 class Proof:
     """A key of a proof plan: what a capture proves (a screen), what to expect of it, and the configs it is asked in (each canonical,
     `axis=value,…` by axis name; empty: the plan has no axes)."""
@@ -171,6 +188,9 @@ class Deposit:
     dropped: tuple[str, ...] = ()  # a dag: the boxes its writer drops
     path: str = ""  # a server: the page the Director's tab opens on (starts with `/`), kept in `content`; `commit` is its version
     proposals: tuple[Proposal, ...] = ()  # a markdown file: its bullets that open with `[Pn]`, read at the deposit and kept in `content`
+    criteria: tuple[
+        Criterion, ...
+    ] = ()  # a file whose type declares a contract: the criteria of its section, read at the deposit and kept in `content`
 
     @property
     def every_question(self) -> tuple[Question, ...]:
@@ -303,6 +323,8 @@ def content(d: Deposit) -> str:
         found["path"] = d.path
     if d.proposals:
         found["proposals"] = [{"id": p.id, "line": p.line, "text": p.text} for p in d.proposals]
+    if d.criteria:
+        found["criteria"] = [{"id": c.id, "line": c.line, "proofs": list(c.proofs), "text": c.text} for c in d.criteria]
     if d.plan:
         found["plan"] = {
             "axes": {a: list(v) for a, v in d.plan.axes},
@@ -342,6 +364,7 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
         dropped=tuple(x.get("dropped", ())),
         path=x.get("path", ""),
         proposals=tuple(Proposal(p["id"], p["line"], p["text"]) for p in x.get("proposals", ())),
+        criteria=tuple(Criterion(c["id"], c["line"], tuple(c["proofs"]), c["text"]) for c in x.get("criteria", ())),
     )
 
 
@@ -349,21 +372,70 @@ _PROPOSAL = re.compile(r"[-*] \[(P\d+)\]\s+(.*\S)\s*")
 _FENCE = re.compile(r"(```|~~~)")
 
 
-def proposals(text: str) -> tuple[Proposal, ...]:
-    """The proposals of a markdown text: its bullets (`-` or `*`) whose first word is `[P<n>]`, outside a fenced block, in the order
-    of the file. A `Pn` that stands twice is refused (`PROPOSAL`) with both lines: its identity is what makes it a marker."""
-    found: dict[str, Proposal] = {}
+def _unfenced(text: str) -> Iterator[tuple[int, str]]:
+    """The lines of a markdown text (from 1) that stand outside a fenced block (``` or ~~~), the fences themselves left out: the walk
+    that `proposals` and `criteria` share."""
     fenced = ""
     for n, line in enumerate(text.splitlines(), 1):
         if m := _FENCE.match(line.lstrip()):
             fenced = "" if fenced == m.group(1) else fenced or m.group(1)
-        elif not fenced and (m := _PROPOSAL.fullmatch(line.strip())):
+        elif not fenced:
+            yield n, line
+
+
+def proposals(text: str) -> tuple[Proposal, ...]:
+    """The proposals of a markdown text: its bullets (`-` or `*`) whose first word is `[P<n>]`, outside a fenced block, in the order
+    of the file. A `Pn` that stands twice is refused (`PROPOSAL`) with both lines: its identity is what makes it a marker."""
+    found: dict[str, Proposal] = {}
+    for n, line in _unfenced(text):
+        if m := _PROPOSAL.fullmatch(line.strip()):
             if m.group(1) in found:
                 raise invalid(
                     "PROPOSAL",
                     f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un repère ne se réemploie pas",
                 )
             found[m.group(1)] = Proposal(m.group(1), n, m.group(2))
+    return tuple(found.values())
+
+
+_HEADING = re.compile(r"(#{1,6})[ \t]+(.*\S)\s*")
+_BULLET = re.compile(r"[-*] ")
+_CRITERION = re.compile(r"[-*] \[(C\d+):([^\]]*)\]\s+(.*\S)\s*")
+_SHAPE = "un critère s'écrit `- [Cn: preuves] intitulé` (preuves : test, capture, structure)"
+
+
+def criteria(text: str, section: str) -> tuple[Criterion, ...]:
+    """The criteria of a markdown text: each top-level bullet (`-` or `*` in column 0, outside a fenced block) of its `section`, the
+    first heading whose text is exactly `section`, up to the next heading of the same level or higher. A bullet reads
+    `- [C<n>: proofs] text`: proofs among `PROOFS`, at least one, each once, kept in canonical order. Refused `CONTRACT`, with its
+    line, on the first fault: a bullet that is not so written, a `Cn` that stands twice, a proof that is unknown (review included),
+    missing or repeated, a section that is absent or holds no criterion."""
+    found: dict[str, Criterion] = {}
+    level = 0
+    for n, line in _unfenced(text):
+        if m := _HEADING.fullmatch(line):
+            if level and len(m.group(1)) <= level:
+                break
+            if not level and m.group(2) == section:
+                level = len(m.group(1))
+        elif level and _BULLET.match(line):
+            m = _CRITERION.fullmatch(line)
+            if not m:
+                raise invalid("CONTRACT", f"ligne {n} : {_SHAPE}")
+            names = [p.strip() for p in m.group(2).split(",")]
+            for name in names:
+                if name not in PROOFS or names.count(name) > 1:
+                    raise invalid(
+                        "CONTRACT", f"ligne {n} : {m.group(1)} promet « {name} », qui ne se promet pas (preuves : {', '.join(PROOFS)})"
+                    )
+            if m.group(1) in found:
+                raise invalid(
+                    "CONTRACT",
+                    f"{m.group(1)} est posé deux fois, aux lignes {found[m.group(1)].line} et {n} : un critère ne se réemploie pas",
+                )
+            found[m.group(1)] = Criterion(m.group(1), n, tuple(p for p in PROOFS if p in names), m.group(3))
+    if not found:
+        raise invalid("CONTRACT", f"la section « {section} » est absente : chaque critère s'y écrit en puce")
     return tuple(found.values())
 
 

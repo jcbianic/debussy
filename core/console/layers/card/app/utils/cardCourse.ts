@@ -1,6 +1,6 @@
 // A card's course, without Vue or Nuxt: the rows of its frieze (its stages, its decisions, its pieces), and « À toi », what waits for the
 // Director on it. Tested by `pnpm test`.
-import { type CardDetail, type CardStage, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TALK_TAB, CARD_TIMELINE_TAB, CARD_METRICS_TAB } from "./cards.ts";
+import { type CardDetail, type CardStage, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TALK_TAB, CARD_TIMELINE_TAB, CARD_METRICS_TAB, CARD_CONTRACT_TAB } from "./cards.ts";
 
 /** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
 export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
@@ -21,7 +21,7 @@ export type CardCourseRow =
  *  the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges. The result stage with one decision is a single block: its line carries the decision's
  *  state, then the piece judged, the Diff, the Metrics, the pieces of the stage and the group to answer, no piece after; with several, the diamonds close it. The foot, titled « Observabilité »,
  *  holds the Échange, the Journal and the Timeline. The rule that places a piece (and spares one) is the module Cycle's; this only orders. */
-export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCourseRow[] {
+export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>): CardCourseRow[] {
   const shelves = d.groups.flatMap((g) => g.types);
   const piece = (p: { type: string; role: string }, future: boolean, decision?: CardStage["decisions"][number], section: "" | CardCourseSection = ""): CardCourseRow[] => {
     const shelf = shelves.find((s) => s.type === p.type);
@@ -68,7 +68,11 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCo
   // What the card deposited that its type's course does not place (a card on no board, a type its board no longer declares) stays one click away.
   const placed = new Set(rows.flatMap((r) => (r.kind === "piece" ? [r.tab] : [])));
   const strays = shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }, false));
-  return [...rows, ...strays, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_TALK_TAB, true), tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
+  const body = [...rows, ...strays];
+  // The Contrat line follows the first piece of the type that carries the contract (the framing), once; without a grid there is none.
+  const at = d.contract ? body.findIndex((r) => r.kind === "piece" && r.tab === d.contract!.type) : -1;
+  if (at >= 0) body.splice(at + 1, 0, tool(CARD_CONTRACT_TAB));
+  return [...body, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_TALK_TAB, true), tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
 }
 
 /** The view `by` lines away from `tab` among the lines of the frieze that open one (1 the next, −1 the previous), in the order of the frieze, the Échange among them; none at its ends; from a view the frieze does not hold, the first or the last. */

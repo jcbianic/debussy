@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), et par la carte 310 (voir « Amendement (carte 310) » : D4). Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9), et par la carte 310 (voir « Amendement (carte 310) » : D4), et par la carte 308 (le contrat promis). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -184,3 +184,25 @@ comptées), et pour la plage : *seuil*, *intervalle de confiance*, *anomalie* (u
 - **Un chiffre déclaré par l'agent.** Une affirmation, pas une mesure.
 - **Docstrings, mypy, lint-imports, durée comme seuil, duplication, code mort, mutation, commits ou lignes par jour** : récompensent la
   paraphrase, sont déjà des portes binaires, ne sont pas déterministes, demandent une dépendance lourde, ou mesurent l'activité.
+
+## Amendement (carte 308) : le contrat promis
+
+La carte 305 fait du contrat d'une carte la grille de ses critères et de leurs preuves : le cadrage la promet, la mesure la remplira
+(cartes 309 à 311). La 308 en pose la promesse.
+
+- **Un type d'artefact porte le contrat quand son board le dit** : `contract = "<titre de section>"` sur un `[[types.artifacts]]`
+  de forme `file`. Le cœur ne nomme ni le cadrage ni un type de carte ; l'instance pose la clé sur le cadrage des types qu'elle
+  contrôle. Le contrôle suit ainsi le type de la carte au dépôt, par la déclaration que Card passe à Artefact.
+- **La promesse est lue au dépôt et gardée avec lui** (comme `[Pn]`, ADR 0113, D2) : un seul fichier `.md` ; dans la section dont
+  le titre est la valeur de la clé (la première, jusqu'au titre suivant de même niveau ou plus haut), hors des blocs de code, chaque
+  puce de premier niveau est un critère, `- [Cn: preuves] intitulé`, ses preuves parmi `test`, `capture`, `structure`, au moins
+  une, chacune une fois. La revue ne se promet pas : elle conteste. Refusé `CONTRACT` (exit 2) avec la ligne : une puce sans repère
+  ou sans intitulé, un `Cn` deux fois (les deux lignes), une preuve inconnue, absente ou répétée, une section absente ou sans
+  critère. Les `Cn` n'ont pas à se suivre : une sous-carte continue la numérotation de sa mère. Les critères vont dans le `content`
+  de l'artefact : pas de migration. Rien n'est rétroactif.
+- **`Card.contract()` du cadrage 305 s'écrit `CardDetail.contract`** : une `ContractView` calculée une fois par la règle pure
+  `card/contract.py` (`grid`), sur le dernier dépôt du type qui porte le contrat pour le type de la carte. Une ligne par critère dans
+  l'ordre du fichier, ses seules cases promises, et le décompte (`criteria`, `promised`) ; `None` sans contrat déclaré ou sans
+  critère. `debussy card show` (`contract: 4 criteria · 6 proofs promised`, et `--json`) et `GET /cards/{id}` la lisent telle
+  quelle ; la console la dessine (`CardContractRegion`) sans rien calculer. Aucun verbe nouveau.
+- **D9 tient.** Une case « promis » ne juge rien et ne bloque rien : seul le dépôt d'une promesse mal formée est refusé.

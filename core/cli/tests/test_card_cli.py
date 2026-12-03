@@ -351,6 +351,16 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
 
 
+def test_a_framing_without_its_contract_exits_2_and_says_the_line(world, tmp_path, cli):
+    world.define("auto", AUTO.replace('id = "demo"', 'id = "demo"\ncontract = "Critères d\'acceptation"', 1))
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "cadrage.md"
+    f.write_text("## Critères d'acceptation\n\n- [C1: test] un\n- sans repère\n")
+    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
+    assert r.exit_code == 2
+    assert "CONTRACT" in r.output and "ligne 4" in r.output
+
+
 def test_a_diagram_too_big_is_refused_with_its_code_and_the_journal_stays(world, tmp_path, cli):
     world.define("auto", AUTO)
     world.paused = True
@@ -1825,3 +1835,62 @@ def test_a_session_may_not_change_the_theme_the_director_gave(world, cli):
     mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
     assert cli("card", "theme", "--id", "1", "--to", "Autre", env=mine).exit_code == 3
     assert cli("card", "theme", "--id", "9", "--to", "Autre").exit_code == 1
+
+
+CONTRACT_BOARD = """
+[board]
+name = "Auto"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Cadrage"
+contract = "Critères d'acceptation"
+[[states]]
+id = "framing"
+[[states]]
+id = "building"
+[[states]]
+id = "done"
+end = "success"
+"""
+PROMISE = "## Critères d'acceptation\n\n- [C1: test] un\n- [C2: test, capture, structure] deux\n"
+
+
+def framed(world, cli, tmp_path):
+    world.define("auto", CONTRACT_BOARD)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "cadrage.md"
+    f.write_text(PROMISE)
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(f)).exit_code == 0
+
+
+def test_card_show_prints_the_contract_count_at_each_state(world, tmp_path, cli):
+    framed(world, cli, tmp_path)
+    line = "contract: 2 criteria · 4 proofs promised"
+    for state in ("framing", "building", "done"):
+        if state != "framing":
+            assert cli("card", "state", "--id", "1", "--to", state).exit_code == 0
+        assert line in cli("card", "show", "--id", "1").output.splitlines()
+
+
+def test_card_show_says_one_criterion_and_one_proof_in_the_singular(world, tmp_path, cli):
+    framed(world, cli, tmp_path)
+    (tmp_path / "cadrage.md").write_text("## Critères d'acceptation\n\n- [C1: test] un\n")
+    cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(tmp_path / "cadrage.md"))
+    assert "contract: 1 criterion · 1 proof promised" in cli("card", "show", "--id", "1").output
+
+
+def test_card_show_has_no_contract_line_before_the_framing(world, cli):
+    world.define("auto", CONTRACT_BOARD)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert "contract" not in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"] is None
+
+
+def test_card_show_json_carries_the_grid_get_computes(world, tmp_path, cli):
+    framed(world, cli, tmp_path)
+    shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["contract"]
+    assert shown == world.cards.get("1").contract.model_dump(mode="json")
+    assert shown["promised"] == 4 and [r["id"] for r in shown["rows"]] == ["C1", "C2"]

@@ -1,0 +1,36 @@
+<script setup lang="ts">
+// A card's contract as a matrix: a row per criterion (its identifier and its title, in the order of its framing), a column per proof (Test, Capture, Structure). A proof the framing
+// promises is an empty cell with an icon and the word « promis »; one it does not promise is a dash, no word. It draws the view it is given and computes nothing (card.contract did).
+import type { CardContract } from "../../utils/cards";
+
+defineProps<{ contract: CardContract }>();
+const { t } = useI18n();
+const tongue = useTongue();
+const PROOFS = [
+  { proof: "test", icon: "i-lucide-flask-conical", label: tk("card.contract.test") },
+  { proof: "capture", icon: "i-lucide-camera", label: tk("card.contract.capture") },
+  { proof: "structure", icon: "i-lucide-blocks", label: tk("card.contract.structure") },
+] as const;
+</script>
+
+<template>
+  <table class="card-contract" data-test="card-contract">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("card.contract.criterion") }}</th>
+        <th v-for="p in PROOFS" :key="p.proof" scope="col" data-test="card-contract-head"><UIcon :name="p.icon" class="icon-s" /> {{ tongue.label(p.label) }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="r in contract.rows" :key="r.id" data-test="card-contract-row" :data-criterion="r.id">
+        <th scope="row"><b class="num">{{ r.id }}</b> <span data-test="card-contract-text">{{ r.text }}</span></th>
+        <template v-for="p in PROOFS" :key="p.proof">
+          <td v-if="r.cells.some((c) => c.proof === p.proof)" class="card-contract__cell" data-state="promised" :data-test="`card-contract-cell-${p.proof}`">
+            <UIcon :name="p.icon" class="icon-s" /> {{ t("card.contract.promised") }}
+          </td>
+          <td v-else class="card-contract__cell" data-state="none" :data-test="`card-contract-cell-${p.proof}`" :aria-label="t('card.contract.notPromised')">–</td>
+        </template>
+      </tr>
+    </tbody>
+  </table>
+</template>
