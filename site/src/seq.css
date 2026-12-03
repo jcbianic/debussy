@@ -14,7 +14,7 @@
 
 /* The console's chrome, the preview's banner, the speed's notice, the captions. */
 .chrome { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: .8em; height: 3em; padding: 0 1.4em; border-bottom: 1px solid var(--line); background: var(--sunk); }
-.chrome .mark { width: 16px; height: 16px; color: var(--accent); }
+.chrome .mark { width: 16px; height: 16px; }
 .chrome b { font-size: 1.05em; }
 .chrome__crumbs { color: var(--ink3); }
 .chrome__crumbs span { display: none; }
@@ -181,7 +181,7 @@
 /* 8 · The end card. */
 .end { display: grid; place-items: center; height: 100%; text-align: center; }
 .end > div { display: flex; flex-direction: column; align-items: center; gap: 1.1em; animation: in .7s backwards; }
-.end .mark { width: 4.5em; height: 4.5em; color: var(--accent); }
+.end .mark { width: 4.5em; height: 4.5em; }
 .end strong { max-width: 24ch; font-size: 2em; text-transform: uppercase; line-height: 1.2; text-wrap: balance; }
 .end span { padding: .6em 1.1em; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: .3em .3em 0 0 var(--cast); }
 

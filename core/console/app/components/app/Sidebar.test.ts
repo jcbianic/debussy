@@ -16,11 +16,11 @@ test("the brand is whom the console runs for: its name, its logo, the word under
 
 test("Debussy's logo stands for a missing icon, and for one that does not load until another is given", async () => {
   const { find, set } = await mount(Sidebar, props({ name: "Debussy", logo: null, by: "console" }));
-  assert.equal(find("[data-test=brand-logo]")!.getAttribute("src"), "/debussy.svg");
+  assert.equal(find("[data-test=brand-logo]")!.getAttribute("src"), "/debussy-mark.svg");
   await set({ brand: { name: "Démo", logo: "/api/instance/icon?v=1", by: "Debussy" } });
   find("[data-test=brand-logo]")!.dispatchEvent(new Event("error"));
   await set({});
-  assert.equal(find("[data-test=brand-logo]")!.getAttribute("src"), "/debussy.svg");
+  assert.equal(find("[data-test=brand-logo]")!.getAttribute("src"), "/debussy-mark.svg");
   await set({ brand: { name: "Démo", logo: "/api/instance/icon?v=2", by: "Debussy" } });
   assert.equal(find("[data-test=brand-logo]")!.getAttribute("src"), "/api/instance/icon?v=2");
 });
