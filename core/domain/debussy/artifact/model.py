@@ -65,9 +65,7 @@ class ArtifactType:
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
     plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
-    findings: bool = (
-        False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit (card 309)
-    )
+    findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
 
     @property
     def answered(self) -> bool:
@@ -128,7 +126,7 @@ class Proposal:
 
 @dataclass(frozen=True)
 class Finding:
-    """A finding of a review (card 309): the bullet or heading that opens with `[Rn]` or `[Rn: C3, C5]` (`id`, the line it stands on, from 1,
+    """A finding of a review: the bullet or heading that opens with `[Rn]` or `[Rn: C3, C5]` (`id`, the line it stands on, from 1,
     the criteria it names, and what it says after the marker)."""
 
     id: str
