@@ -18,7 +18,7 @@ const choose = (e: MouseEvent) => {   // a plain click on a link, in the drawer:
     <div class="rail__brand">
       <NuxtLink to="/" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
         <span class="rail__logo">
-          <img :src="brand.logo && !broken ? brand.logo : '/debussy.svg'" alt="" width="42" height="42" data-test="brand-logo" @error="broken = true">
+          <img :src="brand.logo && !broken ? brand.logo : '/debussy-mark.svg'" alt="" width="42" height="42" data-test="brand-logo" @error="broken = true">
           <span v-if="tag" class="rail__tag" data-test="brand-tag">{{ tag }}</span>
         </span>
         <span v-if="!collapsed" class="rail__who"><b data-test="brand-name">{{ brand.name }}</b><small>{{ brand.by }}</small></span>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Debussy</title>
+  <style>.moon{fill:#cf4a33}.ink{fill:#1a1c3a}</style>
+  <g transform="translate(3 -3)">
+    <path class="moon" d="M31.23 8.74A18 18 0 1 1 31.23 39.26A15.4 15.4 0 0 0 31.23 8.74Z"/>
+    <rect class="ink" x="0" y="48.5" width="90" height="3" rx="1.5"/>
+    <rect class="moon" x="26" y="58" width="38" height="5" rx="2"/>
+    <rect class="moon" x="32" y="66" width="26" height="5" rx="2"/>
+    <rect class="moon" x="38" y="74" width="14" height="4" rx="2"/>
+    <rect class="moon" x="41" y="81" width="8" height="4" rx="2"/>
+  </g>
+</svg>
