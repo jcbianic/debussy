@@ -10,7 +10,7 @@ defineEmits<{ archived: [archived: boolean] }>();
 <template>
   <USlideover v-model:open="open" :title="t('card.author.discuss')" :description="name" :ui="{ content: 'card-author-talk', body: 'card-author-talk__body' }">
     <template #body>
-      <SessionConversationRegion v-if="open" :session="session" @archived="$emit('archived', $event)" :composer="{ surface: 'card-author', dataTest: 'artifact-talk-tell', label: t('card.author.tell'), files: true, prefill }">
+      <SessionConversationRegion v-if="open" :session="session" :composer="{ surface: 'card-author', dataTest: 'artifact-talk-tell', label: t('card.author.tell'), files: true, prefill }" @archived="$emit('archived', $event)">
         <template #head="{ session: read }"><BaseNotice v-if="read?.archived" icon="i-lucide-moon" data-test="artifact-talk-archived">{{ t("card.author.archived") }}</BaseNotice></template>
         <template #empty><BaseEmpty data-test="artifact-talk-reading">{{ t("card.talk.reading") }}</BaseEmpty></template>
       </SessionConversationRegion>
