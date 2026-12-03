@@ -3,7 +3,8 @@
 **Statut** : proposé (2026-11-19), carte 58 de l'instance medicis, en attente de la confirmation du Directeur, qui vaut pour les
 choix H1 à H12 ci-dessous. **Amende** l'ADR 0062 (une migration peut changer la clé du propriétaire d'une ligne), l'ADR 0017 (D1 : le
 fichier d'un board porte l'id émis), l'ADR 0067 (D4 : `template` revient comme provenance), l'ADR 0051 (D5 : le board de poste dit `for`)
-et les ADR 0039 et 0050 (une conversation se retrouve par son fil). Chacune le signale dans son statut.
+et les ADR 0039 et 0050 (une conversation se retrouve par son fil). Chacune le signale dans son statut. **Amendé par la carte 322 (D1, D6, D7)** : l'existence d'un board ou d'un agent tient à son fichier,
+plus à une inscription du registre (voir D1, D6, D7 et l'amendement de la carte 322).
 
 ## Le contexte
 
@@ -20,9 +21,8 @@ H4) et en ajoute huit. Cet ADR les écrit tous, chacun avec sa raison.
 ## Les décisions
 
 **D1. L'id est émis par le système, jamais choisi ni tapé comme valeur nouvelle.** Un board et un agent reçoivent leur id d'une
-émission de Debussy, enregistrée au registre dès sa naissance. Le moteur n'adopte que les fichiers dont il a lui-même émis l'id : le vrai
-garde-fou est l'émission, pas le format, qu'on peut imiter à la main. Un fichier au format émis dont l'id n'a pas été émis est refusé,
-avec la raison, au lieu d'être lu. `--board <id>` et `--id <id>` désignent toujours un objet qui existe, mais leur valeur sort toujours
+émission de Debussy, enregistrée au registre dès sa naissance. Le moteur n'adopte que les fichiers dont l'id a le format émis : le registre ne sert plus qu'à émettre et à ne jamais redonner un id.
+*Amendement (carte 322) : un fichier au format émis est adopté à sa première lecture, d'où qu'il vienne ; un id en mot reste refusé, avec la raison. Pourquoi : un ledger restauré, neuf ou d'une autre machine (plusieurs ledgers par instance restent un but, ADR 0064) ne doit pas faire disparaître des objets commités, et la garde « format correct mais jamais émis » protégeait d'une erreur de main, pas d'un adversaire (ADR 0018).* `--board <id>` et `--id <id>` désignent toujours un objet qui existe, mais leur valeur sort toujours
 d'une sortie de Debussy : aucune commande de création ne prend d'id, et un test le garantit.
 
 **D2. L'id est opaque et immuable ; le nom est la seule chose qu'on renomme.** On ne déduit rien d'un nom, deux boards peuvent porter le
@@ -52,15 +52,15 @@ le registre et `avoid`, inscrit, retire au sort sur doublon), `known(id, kind)`,
 la migration. Le tirage pur reste dans `ids/model.py`.
 
 **D6. Ce qui inscrit un id au registre, et ce qui ne l'impose pas (H5).** Trois chemins seulement inscrivent un id : l'émission, l'adoption
-sur machine neuve (filtrée au format émis) et la migration ; chacun a son test. Le registre lui-même n'impose pas le format, pour que la
+d'un fichier présent (filtrée au format émis, `Ids.admits`, carte 322) et la migration ; chacun a son test. Le registre lui-même n'impose pas le format, pour que la
 suite garde des fixtures lisibles (`self`, `ravel`) : elles inscrivent leurs ids par `adopt`, sans quoi une soixantaine de fichiers de test
 seraient à réécrire. `checked_id` disparaît avec `--id` : la création ne lit plus aucun id tapé. Après la migration, `--board conservatorium`
 répond NOT_FOUND, parce que ce board n'existe plus.
 
-**D7. Une machine neuve adopte ce que son dépôt contient.** Une instance initialisée sur une autre machine part d'un registre vide, alors
+**D7. (Remplacée par la carte 322.) Une machine neuve adopte ce que son dépôt contient.** Une instance initialisée sur une autre machine part d'un registre vide, alors
 que le moteur n'adopte que les ids émis. Sur un registre neuf, Board et Agent adoptent donc, au câblage, les fichiers au format émis déjà
 présents dans `boards/` et `agents/`. Sur un registre existant, le même fichier est refusé.
-*Amendement (carte 86) : « registre neuf » se lit dans le registre, non dans l'ouverture du ledger : `Ids.seed(ids, kind)` adopte seulement tant que le registre n'a aucun id de ce genre (test et inscription en une transaction) ; si tous les boards ont été supprimés, un fichier au format d'id écrit à la main serait donc adopté au câblage suivant.*
+*Amendement (carte 86, remplacé par la carte 322) : « registre neuf » se lit dans le registre, non dans l'ouverture du ledger : `Ids.seed(ids, kind)` adopte seulement tant que le registre n'a aucun id de ce genre (test et inscription en une transaction) ; si tous les boards ont été supprimés, un fichier au format d'id écrit à la main serait donc adopté au câblage suivant.*
 
 **D8. Une affectation enregistre son fil (H6).** Le **fil** dit ce que son owner lui a donné à tenir : `steward`, `stage:<état>`, `task:<n>`,
 `talk` ou `about:<agent>`. Il est enregistré à la naissance (`assignments.thread`) et opaque pour Agent, sauf pour ses propres mots (`talk`,
@@ -208,3 +208,20 @@ et que `board list` refusait donc à chaque lecture (D1). Adopter ce fichier au 
 l'instance par le core, ce que la carte 249 a retiré. `init` n'écrit plus aucun board et dit la première étape (`debussy board create
 --name`) ; l'accueil de la console, sans board de travail, mène à la page où l'on en définit un. Le board méta reste un exemple vérifié,
 `docs/examples/meta.toml`.
+
+## Amendement (carte 322, T1)
+
+L'existence d'un board ou d'un agent tient à son fichier commité, non à son inscription au registre.
+
+- **D1** : la création émet toujours l'id et aucune commande n'en prend. Mais un fichier au format émis est adopté à sa première lecture
+  (`Ids.admits`), d'où qu'il vienne ; un id en mot reste refusé, avec la raison (`NOT_EMITTED`). La garde « format correct, jamais émis »
+  est abandonnée : ledger restauré, seconde machine (plusieurs ledgers restent un but, ADR 0064), et elle ne protégeait que d'une erreur de
+  main (ADR 0018).
+- **D6** : « adoption sur machine neuve » devient « adoption d'un fichier présent » ; le chemin passe par la lecture, pas par le câblage.
+- **D7** et son amendement de la carte 86 sont remplacés : plus de « registre neuf », plus de `Ids.seed`. L'adoption se fait à la lecture et
+  non au câblage : un fichier apporté par un `git pull` pendant que Debussy tourne existe sans redémarrage, et on n'écrit qu'une fois par id.
+  Elle ne se demande que d'un id qu'un fichier porte, jamais d'une valeur tapée qui ne nomme rien.
+- **Conséquence** : un fichier écrit à la main au format émis est adopté ; s'il porte un `template`, il devient l'agent tiré de ce modèle
+  (`pull` de ce modèle est alors refusé). Un id adopté n'est jamais réémis.
+- **Risque résiduel** : un mot de template de six caractères Crockford, écrit à la main dans `agents/`, serait adopté comme id (c'était déjà
+  le défaut de `seed`) ; aucun template du paquet n'est dans ce cas.
