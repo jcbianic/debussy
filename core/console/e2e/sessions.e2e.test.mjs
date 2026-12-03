@@ -301,6 +301,65 @@ const watchFrames = (target) => target.addInitScript(() => {
   };
 });
 
+// The instance's scene (card 317, T3): a file of its repository, named by `[instance] curtain`, read at each ask; the browser keeps what it read.
+const SCENE_FILE = 'curtain.svg';
+const sceneOf = (role) => `<svg class="curtain__layer" viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true"><path class="curtain__${role}" d="M1 1h4"/></svg>\n`;
+async function withScene(text, body) {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  writeFileSync(join(instance, SCENE_FILE), text);
+  writeFileSync(file, written.replace('version = "0.3.0"', `version = "0.3.0"\ncurtain = "${SCENE_FILE}"`));
+  try { await body(); } finally { writeFileSync(file, written); rmSync(join(instance, SCENE_FILE), { force: true }); }
+}
+/** The page loaded, then the server cut: reads fail until the curtain stands. */
+async function loadThenCut(visit) {
+  await visit.goto(`${BASE}/observability/sessions`);
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.waitForFunction(() => localStorage.getItem("debussy-curtain-kept"));
+  await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
+  await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
+  await visit.locator("[data-test=curtain] .curtain__world").waitFor({ timeout: 30_000 });
+}
+
+test("the waiting screen draws the instance's scene when the server is cut, the file read again at each load, the lake when it is refused", EACH, async () => {
+  await withScene(sceneOf("moon"), async () => {
+    const { context, page: visit } = await visitor();
+    try {
+      await loadThenCut(visit);
+      assert.equal(await visit.locator(".curtain__world .curtain__moon").count(), 1, "the instance's scene");
+      assert.equal(await visit.locator(".curtain__world .curtain__haze").count(), 0, "not the lake");
+      await visit.unroute("**/api/**");
+      writeFileSync(join(instance, SCENE_FILE), sceneOf("star"));   // no restart, no rebuild
+      await visit.reload();
+      await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await visit.waitForFunction(() => (localStorage.getItem("debussy-curtain-kept") ?? "").includes("curtain__star"));
+      await loadThenCut(visit);
+      assert.equal(await visit.locator(".curtain__world .curtain__star").count(), 1, "the new scene");
+      await visit.unroute("**/api/**");
+      writeFileSync(join(instance, SCENE_FILE), '<script>alert(1)</script>\n');   // refused whole by the core: the lake
+      await visit.reload();
+      await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await visit.waitForFunction(() => JSON.parse(localStorage.getItem("debussy-curtain-kept") ?? "{}").scene === null);
+      await loadThenCut(visit);
+      assert.equal(await visit.locator(".curtain__world .curtain__haze").count() > 0, true, "the lake");
+    } finally { await context.close(); }
+  });
+});
+
+test("the door in a browser that never signed in shows the lake", EACH, async () => {
+  await withScene(sceneOf("moon"), async () => {
+    const { context, page: fresh } = await visitor({ login: false });
+    try {
+      await fresh.goto(`${BASE}/login`);
+      await fresh.locator("[data-test=director-door]").waitFor();
+      await fresh.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      assert.equal(await fresh.locator('.curtain__world path[d="M1 1h4"]').count(), 0, "not the instance's scene");
+      assert.equal(await fresh.locator(".curtain__world .curtain__haze").count() > 0, true);
+      assert.equal((await fetch(`http://127.0.0.1:${GATEWAY}/instance/curtain`)).status, 401, "the route is behind the door");
+    } finally { await context.close(); }
+  });
+});
+
 test("the door gives way to the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const door = await context.newPage();
