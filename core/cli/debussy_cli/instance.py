@@ -40,6 +40,12 @@ debussy instance align [--json]
     that do not read are named with why, left as they were (2). When the pin moved: with a `debussy start` that runs, the update is asked of
     it and followed to `switching` (the switch runs the gateway again, so never beyond), exit 1 if a step fails; with none, the ledger is kept
     and the packages synced here. Open to the Director and to a session (the lander)
+debussy instance publish [--json]
+    what waits in the draft (the instance's boards, written by the Director, a session or the engine: one commit a gesture, `instance show` says
+    how many wait) published (ADR 0063 D3 amended, card 331): pushed, opened as a pull request (the open one is taken up), merged as a squash,
+    then the root aligned as `align` does. The Director's alone (3). Refused (3): `NOTHING_TO_PUBLISH`, `NO_DRAFT` (the instance keeps none:
+    its definition is written in place), `CONFLICT` (the draft stays, its resolution is an agent's work), `DRAFT_BUSY`; the merge is kept when
+    the alignment is refused after it
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -88,6 +94,8 @@ def show(as_json: Json = False) -> None:
         ]
     if discordant := d.runtime.about().discordant:
         lines.append(f"discordant {', '.join(discordant)} (not on the tag of debussy-cli: `debussy update apply` moves them together)")
+    if (waiting := d.instance.draft()).armed:
+        lines.append(f"draft {waiting.count} waiting" + (": " + "; ".join(waiting.subjects) if waiting.subjects else ""))
     lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")
     lines.append(f"claude {a.claude_dir or '-'}")
@@ -196,7 +204,15 @@ def align(as_json: Json = False) -> None:
     """Bring the instance's root up to its remote (a fast-forward alone), then take up what it says: the definition reloaded, or the pin followed."""
     s = wiring.settings()
     d = wiring.debussy(s)
-    site = stack.Site.of(s)
+    done = d.instance.align(caller_of(d), _follower(d, stack.Site.of(s)))
+    output(done, as_json, aligned)
+    if done.invalid:
+        raise typer.Exit(2)
+
+
+def _follower(d, site):  # type: ignore[no-untyped-def]
+    """What an alignment does for a pin that moved: asks the `debussy start` that runs for the update and follows it to the switch, or
+    keeps the ledger and syncs the packages here."""
 
     def follow(version: str) -> Literal["asked", "moved"]:
         if stack.running(site) is not None:  # the loop of the `debussy start` that runs takes the update, as for the console's button
@@ -206,9 +222,18 @@ def align(as_json: Json = False) -> None:
         d.runtime.follow(lambda: checkout._run("ALIGN", site, [checkout.sync_step(site)]))
         return "moved"
 
-    done = d.instance.align(caller_of(d), follow)
-    output(done, as_json, aligned)
-    if done.invalid:
+    return follow
+
+
+@app.command()
+@guarded
+def publish(as_json: Json = False) -> None:
+    """Publish what waits in the draft: pushed, opened as a pull request, merged as a squash, then the root aligned (as `align` does)."""
+    s = wiring.settings()
+    d = wiring.debussy(s)
+    done = d.instance.publish(caller_of(d), _follower(d, stack.Site.of(s)))
+    output(done, as_json, lambda p: f"published {p.title}: {p.url}\n{aligned(p.aligned)}")
+    if done.aligned.invalid:
         raise typer.Exit(2)
 
 
