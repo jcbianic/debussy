@@ -781,8 +781,9 @@ def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(
 
 
 def test_a_comment_written_before_card_319_is_shown_as_before():
-    from debussy.card import journal as j
     from types import SimpleNamespace as Is
+
+    from debussy.card import journal as j
 
     old = j.diff_commented(
         1, "t", DIRECTOR, "Ancien", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing"
