@@ -40,10 +40,18 @@
 /* The review of the diff: the margin's « + », the field under a line, the notes, the queue. */
 .card-changed__badge { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
 .diff__gut { display: flex; align-items: center; justify-content: center; }
-.card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; }
-.diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible { visibility: visible; }
-.diff--rows [data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
-.diff--rows [data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; touch-action: none; }
+.diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible, .diff--rows :is([data-range="first"], [data-range="last"], [data-range="only"]) .card-diff__add { visibility: visible; }
+@media (hover: none) { .card-diff__add { visibility: visible; } }
+/* A range is one block: a tint laid over the row's own (add, del), an edge on the left and the right of each row, the top on the first and the bottom on the last: no line between its rows */
+.diff--rows [data-range] { background-image: linear-gradient(color-mix(in oklab, var(--sk-accent) 16%, transparent), color-mix(in oklab, var(--sk-accent) 16%, transparent)); box-shadow: inset 1px 0 0 var(--sk-accent), inset -1px 0 0 var(--sk-accent); }
+.diff--rows [data-range="first"] { box-shadow: inset 1px 0 0 var(--sk-accent), inset -1px 0 0 var(--sk-accent), inset 0 1px 0 var(--sk-accent); }
+.diff--rows [data-range="last"] { box-shadow: inset 1px 0 0 var(--sk-accent), inset -1px 0 0 var(--sk-accent), inset 0 -1px 0 var(--sk-accent); }
+.diff--rows [data-range="only"] { box-shadow: inset 0 0 0 1px var(--sk-accent); }
+.diff--rows [data-range] .diff__n { color: var(--sk-ink); }
+/* Lines already commented: a faint tint, no bar */
+.diff--rows [data-noted]:not([data-range]) { background-image: linear-gradient(color-mix(in oklab, var(--sk-accent) 7%, transparent), color-mix(in oklab, var(--sk-accent) 7%, transparent)); }
+.diff--rows .diff__n { cursor: pointer; touch-action: none; }
 .diff--rows .diff__gut { user-select: none; }
 .diff--rows[data-dragging], .diff--rows[data-dragging] * { user-select: none; cursor: row-resize; }
 .card-note__anchor { display: block; white-space: pre-wrap; font-size: 11.5px; }
@@ -216,6 +224,7 @@
 .card-thread__body > .card-review-form__body { padding: 0; }
 .card-review-form__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-review-form__acts { display: flex; gap: 8px; margin-left: auto; }
+.card-review-form__keys { display: inline-flex; gap: 2px; margin-left: 6px; }
 .card-review-form__span { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink3); font-size: 12px; }
 .card-review-form__span button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--sk-line); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink2); cursor: pointer; }
 .card-review-form__span button:disabled { opacity: .4; cursor: default; }
