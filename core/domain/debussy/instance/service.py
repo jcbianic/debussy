@@ -50,9 +50,9 @@ from typing import Any
 from pydantic import computed_field
 
 from debussy.agent import AgentPost, Attachment
+from debussy.instance import curtain, palette, rename, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
-from debussy.instance import curtain, palette, rename, style
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied

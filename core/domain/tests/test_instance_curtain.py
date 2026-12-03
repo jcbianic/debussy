@@ -48,7 +48,7 @@ def test_a_hostile_file_is_refused_whole_and_the_reason_names_the_fault(name):
 
 
 def test_the_reason_gives_the_line():
-    assert refused(LAYER + LAYER + '<script>x</script>\n').startswith("ligne 3 : <script> n'est pas un calque")
+    assert refused(LAYER + LAYER + "<script>x</script>\n").startswith("ligne 3 : <script> n'est pas un calque")
 
 
 def test_a_scene_too_heavy_or_with_too_many_layers_is_refused():

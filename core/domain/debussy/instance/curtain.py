@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.views import View
 
 MOST_BYTES = 512 * 1024
@@ -38,6 +38,8 @@ _PATH_PARTS = re.compile(
 )
 _INT = re.compile(r"\d{1,4}")
 _SECONDS = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)s")
+
+_No = Callable[[str], DomainError]  # a refusal of the line being read
 
 
 class Scene:
@@ -76,12 +78,12 @@ def read(text: str) -> Scene:
     return Scene(layers)
 
 
-def _refused(why: str):
+def _refused(why: str) -> DomainError:
     return invalid("BAD_CURTAIN", why)
 
 
 def _layer(n: int, line: str) -> str:
-    def no(why: str):
+    def no(why: str) -> DomainError:
         return _refused(f"ligne {n} : {why}")
 
     found = _LINE.fullmatch(line)
@@ -96,8 +98,8 @@ def _layer(n: int, line: str) -> str:
     loop = next((m for m in mods if m in LOOPS and m != "rest"), None)
     if "rest" in mods and loop != "frame":
         raise no("rest sans frame")
-    if not (w and h and 0 <= x and 0 <= y and x + w <= (WORLD[0] * 2 if loop == "drift" else WORLD[0]) and y + h <= WORLD[1]):
-        raise no(f"le calque ({x} {y} {w} {h}) est hors du monde {WORLD[0]}×{WORLD[1]}")
+    if not (w and h and x >= 0 and y >= 0 and x + w <= (WORLD[0] * 2 if loop == "drift" else WORLD[0]) and y + h <= WORLD[1]):
+        raise no(f"le calque ({x} {y} {w} {h}) est hors du monde {WORLD[0]}x{WORLD[1]}")
     needs = {"frame": ("period", "at"), "twinkle": ("period",)}.get(loop or "", ())
     given = tuple(k for k in ("period", "at") if k in sk)
     if given != needs:
@@ -117,7 +119,7 @@ def _path(text: str) -> str:
     return f'<path style="fill:url(#curtain-d{p["drole"]}-{p["level"]})" d="{p["d"]}"/>'
 
 
-def _modifiers(classes: str, no) -> list[str]:
+def _modifiers(classes: str, no: _No) -> list[str]:
     tokens = classes.split(" ")
     if tokens[0] != "curtain__layer":
         raise no("la classe d'un calque commence par curtain__layer")
@@ -140,7 +142,7 @@ def _modifiers(classes: str, no) -> list[str]:
     return mods
 
 
-def _box(view_box: str, no) -> tuple[int, int, int, int]:
+def _box(view_box: str, no: _No) -> tuple[int, int, int, int]:
     nums = view_box.split(" ")
     if len(nums) != 4:
         raise no("viewBox : quatre entiers")
@@ -151,7 +153,7 @@ def _box(view_box: str, no) -> tuple[int, int, int, int]:
     return x, y, w, h
 
 
-def _style(style: str, no) -> dict[str, int | str]:
+def _style(style: str, no: _No) -> dict[str, int | str]:
     out: dict[str, int | str] = {}
     order = ["x", "y", "w", "h", "period", "at"]
     keys: list[str] = []
