@@ -78,9 +78,8 @@ class Worktree:
                     "DRAFT_WRITING",
                     "un geste écrit dans le brouillon : il se publie quand il l'a enregistré ("
                     + ", ".join(written)
-                    + "); un geste abandonné se jette avec `git -C "
-                    + str(self._folder)
-                    + " checkout -- .`",
+                    + "); un geste abandonné se jette en rétablissant ces fichiers dans "
+                    + str(self._folder),
                 )
             subjects = self.waiting()
             if not subjects:

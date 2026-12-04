@@ -184,17 +184,17 @@ def test_a_board_that_reaches_the_root_while_the_draft_is_loaded_is_adopted_by_t
 
 def test_a_write_that_arrives_during_the_publication_survives_it(drafted_repo, monkeypatch):
     """`board delete` writes outside the lock: its deletion lands while the publisher pushes and merges. The put-back keeps it, not erases it."""
-    from debussy.git import draft as module
+    import sys
 
     r = drafted_repo
     edit(r, "Deux")
-    merge = vars(module)["merge_pull"]
+    merge = sys.modules["debussy.git.draft"].merge_pull
 
     def merging_while_a_verb_deletes(*args, **kwargs):
         (r.draft / "boards" / "x.toml").unlink()
         return merge(*args, **kwargs)
 
-    monkeypatch.setattr(module, "merge_pull", merging_while_a_verb_deletes)
+    monkeypatch.setattr("debussy.git.draft.merge_pull", merging_while_a_verb_deletes)
     publish(r)
     assert not (r.draft / "boards" / "x.toml").exists()
     assert "boards/x.toml" in git(r.draft, "status", "--porcelain")
