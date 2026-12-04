@@ -84,3 +84,62 @@ Par un canal tenu, trois choses :
 | le lien d'invitation | `debussy director invite` |
 
 Le login (`alice`) s'y ajoute. Le pair ouvre le lien, choisit son mot de passe, puis passe à la suite de cette page : l'atelier.
+
+## L'atelier : joindre, cloner, servir
+
+Sur la machine du pair, avec l'adresse, l'empreinte et le login reçus. Les quatre pas se font dans **un même dossier**, celui de l'atelier ; choisissez-le et
+n'en bougez plus (`.debussy-runner/` s'y crée, relatif au dossier courant).
+
+1. **Joindre.**
+
+   ```
+   debussy runner join https://<adresse>:3152 --fingerprint <empreinte> --login alice [--name <nom>]
+   ```
+
+   La commande demande le mot de passe choisi dans le navigateur (toujours demandé), puis imprime
+   `joined https://<adresse>:3152 as runner <id>; `debussy runner serve --folder .debussy-runner` takes its orders`. Elle écrit `.debussy-runner/runner.toml`
+   (droits `0600`) : l'adresse, l'identifiant de l'atelier, son jeton et l'empreinte épinglée. Sans `--fingerprint`, dans un terminal, elle affiche l'empreinte
+   que montre la porte et demande de la confirmer : comparez-la à celle du siège. Hors d'un terminal, `--fingerprint` est obligatoire. `--name` nomme l'atelier
+   (par défaut, le nom de la machine) : c'est ce nom que la console affichera. Un second `join` dans le même dossier garde l'identifiant.
+
+2. **Cloner, soi-même.** L'atelier ne clone jamais. Pour chaque dépôt des boards dont il recevra des cartes, le clone se fait à la main, à l'endroit que
+   l'atelier attend : `.debussy-runner/runs/clones/<nom>`, où `<nom>` est ce qui suit le `/` de `owner/name`.
+
+   ```
+   git clone https://github.com/jcbianic/debussy .debussy-runner/runs/clones/debussy
+   ```
+
+   Sans ce clone, la carte ne démarre pas (voir « Pas encore »).
+
+3. **Servir.**
+
+   ```
+   debussy runner serve
+   ```
+
+   L'atelier prend les ordres du siège en boucle, toutes les quelques secondes, et son travail va sous `.debussy-runner/runs`. Laissez ce terminal ouvert :
+   `Ctrl-C` l'arrête (`stopped`). `--once` prend ce qui attend une fois, puis s'arrête. `--folder` des trois commandes désigne un autre dossier que
+   `.debussy-runner`.
+
+## Vérifier que le passage a marché
+
+1. **Au siège**, dans le dossier de l'instance :
+
+   ```
+   debussy runner list
+   ```
+
+   L'atelier y est une ligne `<nom> <login> beat <horodatage> protocol <n> ready`, avec un battement de moins de 90 s. Un atelier qu'on n'entend plus depuis
+   90 s est absent : la raison d'absence remplace `ready`. La console le montre aussi, en lecture seule : Observabilité › Ateliers.
+2. **Le pair entre dans la console sous son login** (voir [le siège sur le réseau local](le-siege-sur-le-reseau.md)) et crée une carte. Une carte est adressée
+   au Directeur **qui la crée sous son login** : ses sessions tournent alors sur son atelier vivant. L'onglet des changements de la carte dit « à l'atelier
+   <nom> » pour chaque dépôt, et « À l'atelier <nom> : rien de poussé » avant toute poussée. `debussy card show --id <n>` donne `director <login du pair>`.
+3. **Ce qui reste au siège.** Une carte créée au terminal du siège (Directeur anonyme) ou par une routine reste partagée et tourne au siège, comme le travail
+   partagé (stewards, routines). Si la carte du pair ne dit jamais « à l'atelier », c'est presque toujours qu'elle a été créée sous un autre login.
+
+## Répéter sur une seule machine
+
+Pour essayer sans deuxième machine : la porte en `127.0.0.1` (`[runners] listen = "127.0.0.1"`) et l'atelier dans un autre dossier de la même machine, avec
+l'adresse `https://127.0.0.1:3152`. Si une instance tourne déjà sur la machine, d'autres `[ports]` (`gateway`, `console`) et un autre `[runners] port` pour
+l'instance d'essai. Ne faites jamais cet essai sur l'instance qui tient vos vraies cartes : ouvrir sa porte et y laisser un login de test ne se défait pas
+(un login n'est jamais réattribué). Créez une instance jetable (`debussy init --folder <dossier>`) et défaites-la ensuite.
