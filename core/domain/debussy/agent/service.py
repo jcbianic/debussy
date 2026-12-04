@@ -1967,6 +1967,8 @@ class Assignments:
         if not tuning:
             return agent
         held = self._runs_on()
+        if tuning.harness and tuning.harness not in [h.harness for h in held]:
+            raise invalid("BAD_AGENT", f"harnais parmi {', '.join(h.harness for h in held)}, pas {tuning.harness!r}")
         asked = None if not tuning.harness else "" if tuning.harness == held[0].harness else tuning.harness
         on = tuning.harness or self._on(agent).harness
         models = next(h.models for h in held if h.harness == on)

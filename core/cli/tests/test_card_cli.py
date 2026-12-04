@@ -2024,3 +2024,39 @@ def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_
     with world.ledger.lock, world.ledger.transaction():
         Journal(world.ledger).write(j.measured(1, "2026-12-02T10:00:00Z", Caller("director", "x"), m, "framing"))
     assert "· structure: 2 verified" in cli("card", "show", "--id", "1").output
+
+
+TUNABLE = """
+[board]
+name = "Missions"
+
+[[types]]
+id = "work"
+handler = { agents = "lead", tunable = true }
+
+[[types]]
+id = "plain"
+handler = "lead"
+
+[[states]]
+id = "build"
+"""
+
+
+def test_the_flags_of_a_tuning_make_a_card_that_says_it_and_a_type_that_does_not_expose_it_is_refused_with_exit_2(world, cli):
+    world.define("ms", TUNABLE)
+    made = cli("card", "create", "--title", "Légère", "--board", "ms", "--model", "sonnet", "--effort", "low")
+    assert made.exit_code == 0
+    assert "tuning model sonnet  effort low" in cli("card", "show", "--id", "1").output
+    assert cli("card", "create", "--title", "Libre", "--board", "ms").exit_code == 0
+    assert "tuning" not in cli("card", "show", "--id", "2").output
+    refused = cli("card", "create", "--title", "Non", "--board", "ms", "--type", "plain", "--model", "opus")
+    assert refused.exit_code == 2 and "NOT_TUNABLE" in refused.output + str(refused.stderr)
+    assert world.cards.list(board="ms").total == 2
+    assert cli("card", "create", "--title", "Fort", "--board", "ms", "--effort", "enorme").exit_code == 2
+
+
+def test_the_help_of_the_tuning_flags_names_no_harness(cli):
+    text = cli("card", "create", "--help").output
+    assert "--harness" in text and "--model" in text and "--effort" in text
+    assert "claude" not in text.lower() and "vibe" not in text.lower()
