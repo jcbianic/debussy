@@ -231,6 +231,8 @@
 .card-review-pop { display: flex; flex-direction: column; gap: 10px; width: min(440px, calc(100vw - 24px)); padding: 14px; }
 .card-review-pop__title { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 600; }
 .card-review-pop__lead { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-review-pop__back, .card-seen__back { margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; }
+.card-seen__acts { display: inline-flex; gap: 8px; }
 .card-whole > .card-thread { align-self: stretch; }
 /* The page keeps a mark while a file's queue holds comments not yet sent; under 1100 px the rail is a panel and its button wears it. */
 body:has([data-rail-pending]) #aside-menu { position: relative; }
