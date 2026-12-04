@@ -512,13 +512,14 @@ def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(wor
     assert [d.name for d in world.assignments.agent("lead").discussions] == ["other"]
 
 
+@pytest.mark.proves("344:C4")
 def test_the_discussion_names_the_instance_s_own_board(world, lead):
     world.folder.mkdir(parents=True, exist_ok=True)
     (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
     lead.reload()
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
-    assert "devient une carte du board « Deux » (`deux`)" in first and "pas par toi" in first and "conservatorium" not in first
+    assert "devient une carte du board « Deux » (`deux`)" in first and "pas par toi" not in first and "exécutée plus tard" in first and "conservatorium" not in first
 
 
 def test_the_discussion_says_to_ask_for_the_evolution_with_card_request_from_the_agent(world, lead):
