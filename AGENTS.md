@@ -231,23 +231,26 @@ says why for each entry, and only shrinks.
 2. Commit on it, push it, open its pull request against `next`.
 3. To take what `next` gained meanwhile, rebase: `git fetch origin next && git rebase origin/next`, then `git push --force-with-lease`.
    A working branch only ever rebases on `next`, never merges it: a merge tangles its history and the review's diff.
-4. Before merging, rebase on the latest `next` once more and run the fast track on that tree, `cd core && uv run debussy test --fast`:
-   two pull requests that each pass alone can fail together. A green fast track is all a squash-merge needs.
-   The pull request's `fast` check (`.github/workflows/ci.yml`) runs that track on the rebased tree, and `next` requires it green on a
-   branch that is up to date (`.github/rulesets/`).
+4. Before merging, rebase on the latest `next` once more and push: two pull requests that each pass alone can fail together. The pull
+   request's `fast` check (`.github/workflows/ci.yml`) runs the fast track on the rebased tree, and `next` requires it green on a branch
+   that is up to date (`.github/rulesets/`). A green `fast` check is all a squash-merge needs; nothing is rerun locally.
 5. Squash-merge it; the commit's subject is the pull request's title.
 6. A branch stacked on the one just merged is rebased onto `next`, `git rebase --onto origin/next <old base>`.
 
-## Check before you push
+## Testing: targeted locally, suites in CI
 
-```bash
-cd core && uv run debussy test
-```
+The suites run in CI, not on your machine. Locally, run only the tests your change touches: the file or the case
+(`uv run pytest path::test`, `node --test path`), an e2e by its pattern (`--test-name-pattern`), never the whole file; plus `ruff`,
+`mypy` or `pnpm typecheck` when you touch their ground. Do not run a whole suite locally: no `debussy test` (fast or full), no `pytest`,
+`pnpm test` or `pnpm e2e` over the whole repository.
 
-It runs Debussy's own steps in order and stops at the first failure (`default_steps`, `core/cli/debussy_cli/checkout.py`): ruff,
-lint-imports, mypy and pytest in `core/`, then the console's lint, tests, typecheck and e2e in `core/console/`. Run one alone while you
-work. `uv run debussy test --fast` is the fast track, under a minute: no `@pytest.mark.slow` test, no coverage floor, no typecheck nor
-e2e. From a checkout it runs on a temporary runtime of its own and measures nothing.
+Push, then read the pull request's checks (`gh pr checks <PR> --watch`). The `fast` check runs `uv run debussy test --fast`, the fast
+track: Debussy's own steps in order, stopping at the first failure (`default_steps`, `core/cli/debussy_cli/checkout.py`), without
+`@pytest.mark.slow` tests, the coverage floor, the console's typecheck or the e2e. On a red check, read its log
+(`gh run view <id> --log-failed`), rerun only the failing test locally, fix, push again.
+
+The full suite (`uv run debussy test`: coverage floor, typecheck and e2e too) is not in CI yet (see `.github/workflows/ci.yml`); it
+comes back as a `full` job. Until then it is nobody's per-change check.
 
 - A test that waits on real time (a timeout, a kill, a whole pytest run) is marked `@pytest.mark.slow`.
 - On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
