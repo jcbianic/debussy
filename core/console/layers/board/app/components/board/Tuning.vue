@@ -4,7 +4,7 @@
 // back to the default. A harness that holds no model (Vibe) locks the other two and warns of what it does not hold; one that cannot launch is
 // greyed, with its reason and the link to the account. Presenter: `pick` says what was chosen (a field and a value, "" for the default); the region holds the draft.
 import { harnessShown } from "../../../../../app/utils/provider.ts";
-import { EFFORTS, MODELS, effortSegments, modelName } from "../../../../../app/utils/models.ts";
+import { EFFORTS, MODELS, effortSegments, modelChoiceLabel } from "../../../../../app/utils/models.ts";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 import type { Tuned, TuningShown } from "../../utils/cardTuning.ts";
 
@@ -21,7 +21,7 @@ const harnessOptions = computed(() => props.harnesses.map((h) => ({ id: h.harnes
 const reason = computed(() => props.harnesses.find((h) => h.why)?.why ?? "");
 const models = computed(() => MODELS.map((m) => ({ id: m.id, label: label(m.label), ...(m.hint ? { hint: label(m.hint) } : {}) })));
 const efforts = computed(() => effortSegments(label));
-const modelText = computed(() => { const m = MODELS.find((c) => c.id === props.shown.model); return m ? label(m.label) : modelName(props.shown.model); });
+const modelText = computed(() => modelChoiceLabel(props.shown.model, label));
 const effortText = computed(() => { const e = EFFORTS.find((c) => c.id === props.shown.effort && c.id); return e ? label(e.label) : t("board.tuning.effortNone"); });
 const summary = computed(() => {
   const s = props.shown;

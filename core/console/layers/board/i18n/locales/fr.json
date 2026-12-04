@@ -113,7 +113,7 @@
       "fromAgent": "défaut de l'agent",
       "fromInstance": "défaut de l'instance",
       "fromHarness": "défaut du harnais",
-      "effortAuto": "Claude Code choisit",
+      "effortAuto": "le harnais choisit",
       "effortNone": "effort par défaut",
       "defaultsAgent": "défauts de l'agent",
       "defaultsInstance": "défauts de l'instance",

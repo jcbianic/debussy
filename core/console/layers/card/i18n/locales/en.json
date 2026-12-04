@@ -83,8 +83,10 @@
       "effort": "Effort",
       "chosen": "chosen for this card",
       "fromAgent": "agent's default",
+      "fromInstance": "instance's default",
+      "fromHarness": "harness's default",
       "harnessDefaults": "{harness}'s defaults",
-      "effortAuto": "Claude Code decides"
+      "effortAuto": "the harness decides"
     },
     "rail": {
       "learns": "Makes {name} learn",

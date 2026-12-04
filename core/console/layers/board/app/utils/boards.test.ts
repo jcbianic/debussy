@@ -133,8 +133,8 @@ test("a card is sent with its board, its type and, when something is asked for i
 
 test("353:C3 a card is sent with the tuning chosen for it, and with none when none was", () => {
   const card = { title: "T", brief: "", type: "", files: [], ask: { to: "", picks: {} } };
-  assert.deepEqual(toBoardCardRequest("impromptu", { ...card, tuning: { model: "sonnet", effort: "low" } }).tuning, { model: "sonnet", effort: "low" });
-  assert.equal("tuning" in toBoardCardRequest("impromptu", { ...card, tuning: undefined }), false);
+  assert.deepEqual(toBoardCardRequest("flux", { ...card, tuning: { model: "sonnet", effort: "low" } }).tuning, { model: "sonnet", effort: "low" });
+  assert.equal("tuning" in toBoardCardRequest("flux", { ...card, tuning: undefined }), false);
 });
 
 test("a column's limit is drawn for a state the board knows and works at, never for an end state nor one it does not know yet (the cards and the board are two reads)", () => {

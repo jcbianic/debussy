@@ -5,7 +5,7 @@ import { gateway, reset } from "../../../../../test/nuxt.ts";
 import TuningRegion from "./TuningRegion.vue";
 
 const TUNED = {
-  harness: "claude", harness_from: "agent", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", cleared: [], unheld: [],
+  harness: "claude", harness_from: "agent", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", cleared: [], unheld: [], agent_file: true,
   harnesses: [{ harness: "claude", name: "Claude Code", default: true, models: true, why: "" }, { harness: "vibe", name: "Mistral Vibe", default: false, models: false, why: "" }],
 };
 const UNHELD = [{ kind: "relief", name: "" }];
@@ -15,7 +15,7 @@ const open = (el: Element | null) => (el as HTMLElement).click();
 test("353:C1 the region reads the defaults once and draws the closed fold with their summary; nothing is asked yet", async () => {
   reset();
   gateway.on("GET /api/cards/tuning", TUNED);
-  const { find, emitted } = await mount(TuningRegion, { board: "impromptu", type: "" });
+  const { find, emitted } = await mount(TuningRegion, { board: "flux", type: "" });
   await wait(() => !!find("[data-test=board-tuning-summary]"));
   assert.equal(find("[data-test=board-tuning-summary]")!.textContent, "Claude Code · Opus · Haut — défauts de l'agent");
   assert.equal(gateway.to("GET /api/cards/tuning").length, 1);
@@ -25,7 +25,7 @@ test("353:C1 the region reads the defaults once and draws the closed fold with t
 test("353:C3 a choice is told to the page as the request; 353:C4 Vibe, then Claude again, gives Claude's choices back", async () => {
   reset();
   gateway.on("GET /api/cards/tuning", (call: { query?: Record<string, unknown> }) => (call.query?.harness === "vibe" ? { ...TUNED, harness: "vibe", harness_from: "asked", unheld: UNHELD } : TUNED));
-  const { find, findAll, set, emitted } = await mount(TuningRegion, { board: "impromptu", type: "" });
+  const { find, findAll, set, emitted } = await mount(TuningRegion, { board: "flux", type: "" });
   await wait(() => !!find("[aria-expanded]"));
   open(find("[aria-expanded]"));
   await set({});
@@ -45,7 +45,7 @@ test("353:C3 a choice is told to the page as the request; 353:C4 Vibe, then Clau
 test("the page emptying the tuning (the card is posted) empties the draft", async () => {
   reset();
   gateway.on("GET /api/cards/tuning", TUNED);
-  const { find, findAll, set } = await mount(TuningRegion, { board: "impromptu", type: "", tuning: undefined });
+  const { find, findAll, set } = await mount(TuningRegion, { board: "flux", type: "", tuning: undefined });
   await wait(() => !!find("[aria-expanded]"));
   open(find("[aria-expanded]"));
   await set({});

@@ -65,6 +65,6 @@ test("an agent with no file says the instance's defaults, and a help line says i
   assert.match(text(find("[data-test=board-tuning-summary]"))!, /défauts de l'instance$/);
   (find("[aria-expanded]") as HTMLElement).click();
   await set({});
-  assert.match(text(find("[data-test=board-tuning-effort-source]"))!, /Claude Code choisit/);
+  assert.match(text(find("[data-test=board-tuning-effort-source]"))!, /le harnais choisit/);
   assert.match(text(find("[data-test=board-tuning-help]"))!, /Fixé à la création : ne se change plus ensuite\./);
 });

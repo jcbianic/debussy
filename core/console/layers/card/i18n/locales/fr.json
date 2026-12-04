@@ -83,8 +83,10 @@
       "effort": "Effort",
       "chosen": "choisi pour cette carte",
       "fromAgent": "défaut de l'agent",
+      "fromInstance": "défaut de l'instance",
+      "fromHarness": "défaut du harnais",
       "harnessDefaults": "défauts de {harness}",
-      "effortAuto": "Claude Code choisit"
+      "effortAuto": "le harnais choisit"
     },
     "rail": {
       "learns": "Fait apprendre {name}",
