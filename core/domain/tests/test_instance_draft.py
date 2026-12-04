@@ -188,7 +188,7 @@ def test_a_write_that_arrives_during_the_publication_survives_it(drafted_repo, m
 
     r = drafted_repo
     edit(r, "Deux")
-    merge = getattr(module, "merge_pull")
+    merge = module.merge_pull
 
     def merging_while_a_verb_deletes(*args, **kwargs):
         (r.draft / "boards" / "x.toml").unlink()
