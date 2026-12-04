@@ -4,7 +4,7 @@
 déclaration, T3 PR). Cet ADR est écrit avant elles et dit déjà ce que les trois tiendront. Amende l'ADR 0053 (D1), l'ADR 0056 (D8),
 l'ADR 0063 (D3) et l'ADR 0083. Il a porté le numéro 0099 jusqu'au 2026-11-28 : « la recette » (carte 187) avait pris le même le lendemain, et deux ADR ne
 portent pas un numéro ; celui-ci, le moins cité, a pris le premier libre, 0102. Le même jour, « les Directeurs nommés » (carte 222)
-prenait 0102 sur `next` : celui-ci a donc pris 0103, le premier libre alors. Les ADR 0053, 0056, 0063 et 0083 le citent sous ce numéro.
+prenait 0102 sur `next` : celui-ci a donc pris 0103, le premier libre alors. Les ADR 0053, 0056, 0063 et 0083 le citent sous ce numéro. Amendé par la carte 348 (ce que le glossaire ne dit plus).
 
 ## Le contexte
 
@@ -126,3 +126,12 @@ branche à la tête que sa mère a déclarée, lue dans le journal de la mère ;
 - Les tests de `test_git.py` sur de vrais dépôts (D4, D5, D6), ceux de `test_card_activity.py` et de la gateway (D5, D7), de
   `test_card_branch.py` (D1 à D3, D8), `test_card_ownership.py` (D2), `test_every_template_cites_commands_this_cli_has`, et les tests de
   la console (`cards.test.ts`, `ChangeRepo.test.ts`, `useCardDiff.test.ts`).
+
+## Amendement du 2026-12-04 (carte 348) : ce que le glossaire ne dit plus
+
+Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
+
+- **La copie du siège (carte 226).** Une **copie** est un dépôt que le core tient sur sa machine pour le lire, jamais pour y travailler : un
+  dossier par `<owner>/<name>` sous `<runtime>/copies/`, en minuscules. Le glossaire n'en garde que le mot : il le dit des **sources** de la
+  Bibliothèque (ADR 0093) comme de la copie de lecture des dépôts d'un board, qui sert le diff d'une carte (D6). Ce n'est ni un clone ni un
+  worktree. (Le glossaire citait l'ADR 0105, « L'agent, une coquille », qui n'en dit rien : la citation est corrigée.)
