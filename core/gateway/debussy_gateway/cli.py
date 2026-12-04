@@ -45,6 +45,7 @@ GRACE = 2.0  # seconds a command has to end on SIGTERM when its client is gone, 
 CHUNK = 65536
 AWAY = "cette commande lance du travail sur la machine du siège ; un run qui travaille ailleurs ne la demande pas"
 MACHINE = ("run", "test")  # the nouns whose every verb runs work on the Hub's machine (the queue's), and `card artifact --run`
+OUTSIDE = "un run qui travaille ailleurs ne lit aucun fichier du siège : un fichier se donne par files, en chemin relatif qui ne remonte pas"
 NO_RUN = "ce jeton n'est pas celui d'un run vivant"
 _reaping: set[asyncio.Task[None]] = set()  # the kills in progress: a task kept by no one may be collected before it ends
 
@@ -76,6 +77,15 @@ def code_of(returncode: int) -> int:
 def of_the_machine(argv: list[str]) -> bool:
     """Whether `argv` asks the Hub's machine to run something: `run`, `test`, or `card artifact --run`."""
     return bool(argv) and (argv[0] in MACHINE or (argv[:2] == ["card", "artifact"] and "--run" in argv))
+
+
+def reaches_outside(argv: list[str]) -> bool:
+    """Whether an argument of `argv` (or the value of an `--opt=value`) names a path outside the folder `files` unfolds: absolute, `~`, or climbing."""
+    for arg in argv:
+        for part in {arg, arg.partition("=")[2]} - {""}:
+            if part.startswith(("/", "~")) or ".." in part.replace("\\", "/").split("/"):
+                return True
+    return False
 
 
 async def refusal(why: str) -> AsyncGenerator[bytes]:
@@ -168,6 +178,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             return director.refused("NO_RUN", NO_RUN)
         if bearer.away and of_the_machine(command.argv):
             return StreamingResponse(refusal(AWAY), media_type="application/x-ndjson")
+        if bearer.away and (reaches_outside(command.argv) or command.files is None):
+            return StreamingResponse(refusal(OUTSIDE), media_type="application/x-ndjson")
         work = work_of(d.settings)
         env = work.relayed(command.env, os.environ, bearer)
         folder = await asyncio.to_thread(unfolded, command.files) if command.files is not None else None

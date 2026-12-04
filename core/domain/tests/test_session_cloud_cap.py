@@ -1,4 +1,4 @@
-"""The cloud cap: the runs of a harness that works away are counted against `DEBUSSY_MANAGED_CAP`, never against the machine's cap
+"""The cloud cap: the runs of a harness that works away are counted against `DEBUSSY_CLOUD_CAP`, never against the machine's cap
 (ADR 0115, D10). Through `Sessions`, on a FakeAgent that plays a cloud harness and an in-memory ledger."""
 
 import pytest
@@ -41,5 +41,5 @@ def test_a_bad_cloud_cap_names_its_own_variable():
     from debussy.session.model import env_cap
 
     with pytest.raises(DomainError) as e:
-        env_cap("abc", "DEBUSSY_MANAGED_CAP")
-    assert "DEBUSSY_MANAGED_CAP" in e.value.why and "DEBUSSY_CAP " not in e.value.why
+        env_cap("abc", "DEBUSSY_CLOUD_CAP")
+    assert "DEBUSSY_CLOUD_CAP" in e.value.why and "DEBUSSY_CAP " not in e.value.why

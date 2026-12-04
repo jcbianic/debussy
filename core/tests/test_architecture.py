@@ -1788,9 +1788,11 @@ def test_the_instance_guard_bites():
 HARNESS_NAMED = {
     "domain/debussy/session/claude.py": "the adapter of Claude Code on the runner's port",
     "domain/debussy/session/vibe.py": "the adapter of Mistral Vibe on the runner's port",
+    "domain/debussy/session/managed.py": "the adapter of Claude Managed Agents on the runner's port",
     "domain/debussy/session/__init__.py": "`wire`: the default name of each adapter's executable",
     "domain/debussy/account/claude.py": "the adapter of Claude Code on the account's port",
     "domain/debussy/account/vibe.py": "the adapter of Mistral Vibe on the account's port",
+    "domain/debussy/account/managed.py": "the adapter of Claude Managed Agents on the account's port",
     "domain/debussy/account/__init__.py": "`wire`: the default name of each adapter's executable",
     "domain/debussy/artifact/model.py": "not a harness: the kind of a link to a conversation on claude.ai",
     "cli/debussy_cli/preflight.py": "a debt: `debussy start` checks the CLI of Claude Code by its name, where it should ask each harness the instance uses whether it is ready",

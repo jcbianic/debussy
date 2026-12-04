@@ -224,8 +224,25 @@ def test_a_verb_of_the_machine_from_a_cloud_run_is_refused_and_a_read_is_not(ser
     token = world.agent.launches[-1][0].token
     assert told.run
     for argv in (("run", "--", "echo", "x"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
-        status, _, out, err, code = call(client, token, *argv)
+        status, _, out, err, code = call(client, token, *argv, files={})
         assert (status, code, out) == (200, [3], b""), argv
         assert "travaille ailleurs" in err.decode()
-    _, _, _, _, code = call(client, token, "whoami")
+    _, _, _, _, code = call(client, token, "whoami", files={})
     assert code == [0]
+
+
+@pytest.mark.proves("334:C4")
+def test_a_cloud_run_reads_no_file_of_the_machine_through_its_arguments(served):
+    world, client = served
+    world.agent._known += (Traits("sky", "Sky", cloud=True),)
+    world.sessions.tell(
+        Tell(owner="ticket:sky", role="lead", name="sky", text="go", start=Start(cwd="/w", instructions="x", harness="sky"))
+    )
+    token = world.agent.launches[-1][0].token
+    base = ("card", "artifact", "--id", "1", "--type", "review")
+    for tail in (("--file", "/etc/hosts"), ("--file", "../x"), ("--file=/etc/hosts",), ("--file", "~/.ssh/id_ed25519"), ("--file=a/../../x",)):
+        status, _, out, err, code = call(client, token, *base, *tail, files={})
+        assert (status, code, out) == (200, [3], b""), tail
+        assert "files" in err.decode()
+    _, _, _, _, code = call(client, token, "whoami", files={})
+    assert code == [0]  # an argument that is no path still runs

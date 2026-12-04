@@ -60,7 +60,7 @@ type CapSource = Literal["ledger", "env", "default"]  # where the cap in force c
 
 
 def env_cap(raw: str, variable: str = "DEBUSSY_CAP") -> int:
-    """The cap `variable` gives (`DEBUSSY_CAP`, or `DEBUSSY_MANAGED_CAP`), held to the same bounds as the Director's, or an invalid start that names the variable."""
+    """The cap `variable` gives (`DEBUSSY_CAP`, or `DEBUSSY_CLOUD_CAP`), held to the same bounds as the Director's, or an invalid start that names the variable."""
     if not raw.strip().lstrip("-").isdigit():
         raise invalid("CAP", f"{variable} doit être un entier de {CAP_MIN} à {CAP_MAX}, pas {raw!r}")
     return checked_cap(int(raw), variable)

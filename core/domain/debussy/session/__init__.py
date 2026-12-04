@@ -56,7 +56,7 @@ DEBUSSY_CAP               the most runs live at once (default: 4)
 DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
 DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)
 DEBUSSY_VIBE              the `vibe` executable (default: vibe)
-DEBUSSY_MANAGED_CAP       the most Claude Managed Agents runs live at once, counted apart from `DEBUSSY_CAP` (default: 1; ADR 0115)
+DEBUSSY_CLOUD_CAP       the most Claude Managed Agents runs live at once, counted apart from `DEBUSSY_CAP` (default: 1; ADR 0115)
 DEBUSSY_MANAGED_BUDGET    what a Claude Managed Agents session may cost in all, in dollars (`ManagedCloud`): no default, and with none nothing starts (ADR 0115)
 DEBUSSY_ANTHROPIC_API     the platform's address the pump calls (the tests: a played Anthropic; Account reads it for the key's probe)
 DEBUSSY_VIBE_DIR          Mistral Vibe's folder of the instance, its key in `.env`, its profiles and its session logs, given to its runs as VIBE_HOME
@@ -190,7 +190,7 @@ def wire(
         model=env.get("DEBUSSY_MODEL", "sonnet"),
         cap=env_cap(env.get("DEBUSSY_CAP", "4")),
         cap_from_env="DEBUSSY_CAP" in env,
-        managed_cap=env_cap(env.get("DEBUSSY_MANAGED_CAP", "1"), "DEBUSSY_MANAGED_CAP"),
+        managed_cap=env_cap(env.get("DEBUSSY_CLOUD_CAP", "1"), "DEBUSSY_CLOUD_CAP"),
         paused=settings.paused,
         terms=terms,
         labels=labels,
