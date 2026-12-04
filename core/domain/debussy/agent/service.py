@@ -155,7 +155,7 @@ from debussy.agent.views import (
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, Owner, engine, is_director, key
-from debussy.kernel.clock import instant, now, stamp
+from debussy.kernel.clock import now
 from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
