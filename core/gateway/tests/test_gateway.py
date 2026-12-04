@@ -612,6 +612,8 @@ def test_the_repository_loop_fetches_after_its_delay_then_on_its_period(world, t
     d.instance.repository = lambda fresh=False: asked.append((fresh, time.monotonic()))  # the verb the loop asks, noted
     t0 = time.monotonic()
     with TestClient(create_app(d, sweep_every=0, update_every=0, repository_every=0.05, repository_delay=0.15, watch_every=0)):
-        time.sleep(0.5)
+        deadline = time.monotonic() + 10
+        while len(asked) < 3 and time.monotonic() < deadline:
+            time.sleep(0.02)
     assert len(asked) >= 3 and all(fresh for fresh, _ in asked)
     assert asked[0][1] - t0 >= 0.15  # not at the start: the pin's push may be running

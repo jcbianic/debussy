@@ -92,13 +92,19 @@ class Watch:
         return self._last
 
     def read(self, fresh: bool = False) -> InstanceRepository:
-        with self._lock:
-            at = self._clock()
-            p = self._look(self._folder)
-            if fresh and p.upstream and (not self._tried or seconds(self._tried, at) >= FETCH_EVERY):
-                self._tried = at
-                self._failed = "" if self._fetch(self._folder) else "the remote did not answer"
+        at = self._clock()
+        p = self._look(self._folder)
+        if fresh and p.upstream:
+            with self._lock:  # decided under the lock, done outside it: a fetch that hangs blocks no other reader
+                due = not self._tried or seconds(self._tried, at) >= FETCH_EVERY
+                if due:
+                    self._tried = at
+            if due:
+                failed = "" if self._fetch(self._folder) else "the remote did not answer"
+                with self._lock:
+                    self._failed = failed
                 p = self._look(self._folder)
+        with self._lock:
             self._last = InstanceRepository(
                 state=_state(p),
                 folder=str(self._folder),

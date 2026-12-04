@@ -78,7 +78,7 @@ def show(as_json: Json = False) -> None:
             f"instance {i.id} ({i.name}) {i.version}",
             f"product {i.product or '-'}",
             f"folder {i.folder}",
-            _repository(k.repository()),
+            *([] if as_json else [_repository(k.repository())]),  # --json is About: it starts no git
             f"icon {i.icon or '-'}",
             f"language {i.language}",
             _shortcuts(chosen_shortcuts(i)),
