@@ -6,11 +6,12 @@ import { detail as fixture } from "../../../test/fixtures.ts";
 import RailTuning from "./RailTuning.vue";
 
 const session = (harness: string, model: string, effort: string) => ({ id: "s1", harness, model, effort }) as never;
+const base = fixture();
 const detail = (over: { tunable?: boolean; tuning?: Record<string, string> | null; session?: unknown } = {}): CardDetail => ({
-  ...fixture,
+  ...base,
   tunable: over.tunable ?? true,
-  card: { ...fixture.card, tuning: (over.tuning ?? null) as never },
-  activity: { ...fixture.activity, handler_agent: "ravel" },
+  card: { ...base.card, tuning: (over.tuning ?? null) as never },
+  activity: { ...base.activity, handler_agent: "ravel" },
   agents: [{ id: "ravel", name: "Ravel", sessions: [over.session ?? session("claude", "opus", "high")] } as never],
 });
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
