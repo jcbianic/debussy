@@ -14,7 +14,7 @@ const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => 
 </script>
 
 <template>
-  <li class="skills-row skills-row--cols connector-row" data-test="connector-row" :id="`mcp-${entry.server}`" :data-server="entry.server">
+  <li :id="`mcp-${entry.server}`" class="skills-row skills-row--cols connector-row" data-test="connector-row" :data-server="entry.server">
     <div class="skills-row__main">
       <NuxtLink :to="connectorPath(entry.server)" class="agent-skill-name mono" data-test="connector-name">{{ entry.server }}</NuxtLink>
       <span v-if="!entry.defined" class="agent-title skills-row__desc" data-test="connector-undefined">{{ t("agent.connector.catalogue.notDefined") }}</span>
