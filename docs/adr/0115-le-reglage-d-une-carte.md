@@ -44,7 +44,9 @@ connecté) est `REFUSED` `HARNESS` avec la raison de Session, avant toute écrit
 tient pas tout ce que le fichier de l'agent déclare (motifs refusés, connecteurs, relève au seuil de contexte : `identity.unheld`) ne refuse
 pas : la carte naît, et une ligne de son journal, écrite par le core dans la transaction de sa naissance, dit « ⚠ non tenu par <harnais> : … ».
 Le modèle et l'effort qu'un tel harnais efface ne sont pas gardés sur la carte (`Tuned.cleared`). Le formulaire lit le tout en une fois
-(`Cards.tuning`, `GET /cards/tuning`), jamais sondé.
+(`Cards.tuning`, `GET /cards/tuning`), jamais sondé. Cette lecture accepte un paramètre facultatif `harness` : donné, la réponse dit ce que
+ce harnais efface et ne tient pas du fichier de l'agent (`Tuned.cleared`, `Tuned.unheld`), ce que la console lit quand le Directeur le choisit,
+pour avertir avant la création ; sans lui, ce sont les défauts.
 
 ## Ce que cette décision amende
 
