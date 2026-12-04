@@ -524,6 +524,18 @@ def test_connectors_name_details_a_server_and_never_a_value(world, monkeypatch):
     assert SECRET not in agent(world, monkeypatch, "connectors", "--name", "github", "--json", noun="agent").output
 
 
+def test_connectors_name_prints_the_url_and_header_templates_of_a_remote_server(world, monkeypatch):
+    catalogue_instance(world)
+    (world.folder.parent / "mcp.toml").write_text(
+        '[notion]\nurl = "https://mcp.example.com/mcp"\nenv = ["NOTION_TOKEN"]\nheaders = { Authorization = "Bearer ${NOTION_TOKEN}" }\n'
+    )
+    (world.folder.parent / ".env.local").write_text(f"NOTION_TOKEN={SECRET}\n")
+    out = agent(world, monkeypatch, "connectors", "--name", "notion", noun="agent")
+    assert out.exit_code == 0 and SECRET not in out.output
+    assert "remote http https://mcp.example.com/mcp" in out.output and "header Authorization  Bearer ${NOTION_TOKEN}" in out.output
+    assert "remote" in agent(world, monkeypatch, "connectors", noun="agent").output
+
+
 def test_connectors_name_says_each_tool_and_the_line_of_before_the_detail(world, monkeypatch):
     catalogue_instance(world)
     with world.ledger.lock:

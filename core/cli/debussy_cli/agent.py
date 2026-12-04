@@ -315,7 +315,8 @@ def connectors(name: Annotated[str, typer.Option("--name", help="A server: the o
         lost = [v.name for v in e.variables if not v.present]
         last = f"  last {e.session_name} #{e.n} {e.at}" if e.n else ""
         mark = "! " if e.fix else "  "
-        return f"{mark}{e.server}  {e.state}  {names}  {e.ok} ok {e.ko} ko{last}" + (f"  missing: {', '.join(lost)}" if lost else "")
+        kind = f"  {e.kind}" if e.kind == "remote" else ""
+        return f"{mark}{e.server}{kind}  {e.state}  {names}  {e.ok} ok {e.ko} ko{last}" + (f"  missing: {', '.join(lost)}" if lost else "")
 
     def text(c: ConnectorCatalogue) -> str:
         lines = [f"Connectors: {c.to_fix} to fix" if c.to_fix else "Connectors:", *(row(e) for e in c.entries)]
@@ -329,7 +330,10 @@ def connectors(name: Annotated[str, typer.Option("--name", help="A server: the o
     def page(p: ConnectorPage) -> str:
         e = p.entry
         lines = [f"{e.server}  {e.state}" + ("" if e.defined else "  (not defined)")]
-        if e.defined:
+        if p.url:
+            lines.append(f"remote {p.transport} {p.url}")
+            lines += [f"header {h}  {template}" for h, template in p.headers.items()]
+        elif e.defined:
             lines.append(f"command {' '.join([p.command, *p.args])}")
         lines += [f"{v.name}  {'present' if v.present else 'absent'}" for v in e.variables]
         for u in e.uses:

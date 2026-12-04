@@ -1258,6 +1258,9 @@ class Assignments:
             entry=entry,
             command=server.command if server else "",
             args=list(server.args) if server else [],
+            url=server.url if server else "",
+            transport=server.transport if server and server.url else "",
+            headers=dict(server.headers) if server else {},
             unreadable=unreadable,
             usage=usage,
         )
@@ -1302,6 +1305,7 @@ class Assignments:
                         "variables": [ConnectorVariable.model_validate(v) for v in variables],
                         "session_name": session_names.get(e.session, e.session),
                         "fix": d.needs_fix(e.state, absent[e.server]),
+                        "kind": defined[e.server].kind if e.server in defined else "",
                     }
                 )
             )
