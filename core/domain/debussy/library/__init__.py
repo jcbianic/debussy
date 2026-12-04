@@ -17,6 +17,7 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
 
 from __future__ import annotations
 
+from debussy.kernel.draft import Draft
 from debussy.kernel.settings import Settings
 from debussy.library.model import FILE, Line, is_folder, parse_source, walkable
 from debussy.library.service import SHORT, Declared, Offer, Upstream
@@ -24,7 +25,7 @@ from debussy.library.service import SHORT, Declared, Offer, Upstream
 __all__ = ["FILE", "SHORT", "Declared", "Line", "Offer", "Upstream", "is_folder", "parse_source", "walkable", "wire"]
 
 
-def wire(settings: Settings) -> Upstream:
+def wire(settings: Settings, draft: Draft | None = None) -> Upstream:
     """The instance's upstream: its `library.toml`, and the copies in the runtime (None for the lockfile without an instance)."""
     file = settings.instance.folder / FILE if settings.instance else None
-    return Upstream(file, settings.runtime / "library")
+    return Upstream(file, settings.runtime / "library", draft=draft)

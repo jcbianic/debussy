@@ -73,7 +73,7 @@ PATCH /agents/{id}                                          the one write of an 
                                                             `cast.toml`; 404 NO_PERSONA, 409 HELD). An `AgentEdited`: the agent, what a switch of harness dropped, its
                                                             instructions and its skills when they were written, the skills just installed it cannot call; 404 no file,
                                                             422 a value or a file that cannot be edited so
-GET  /agents/{id}/instructions                              `{text, fingerprint, commit}`: the text of its instructions, the sha256 of its whole file and where its commit stands (`commit: {state, hash, why}`: `written`, `committing`, `committed`, `failed`; 404 no file)
+GET  /agents/{id}/instructions                              `{text, fingerprint, commit}`: the text of its instructions, the sha256 of its whole file and where its commit stands (`commit: {state, hash, why}`: `written`, or `committed` once the draft has recorded it; 404 no file)
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): what it opens is another brick's (`learning_router`);

@@ -20,14 +20,17 @@ export type UpdateCheck = Schemas["UpdateCheck"];
 /** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the phase of the restart and
  * update cycle, the pause, the Product, and what waits for the Director. */
 export type Upkeep = Omit<Schemas["UpkeepState"], "phase"> & { phase: Phase };
+/** What waits in the instance's draft (GET /instance/draft): the subjects of the gestures not published yet, a publication asked, and
+ * how the last one went (`outcome`). */
+export type Waiting = Schemas["debussy__instance__service__Waiting"];
 /** What waits for the Director, with its act. */
 export type Attention = Schemas["Attention"];
 export type AttentionAct = NonNullable<Attention["act"]>;
 /** A field of `debussy.toml` that differs between what runs and the file. */
 export type Change = Schemas["Change"];
 /** Where the restart and update cycle is (nothing, asked, going, done, failed), with its kind and times: the domain says it, the page
- * draws it. An update says its `target` (the version an installed Debussy goes to) and its `stage` (preparing, ready, switching,
- * pinning) while it goes, and `pin` when it went through but its pin could not be pushed. */
+ * draws it. An update says its `target` (the version an installed Debussy goes to) and its `stage` (preparing, ready, switching) while it goes;
+ * its pin is a pull request merged before the cycle is asked (card 331, T7), which `pin` and the stage `pinning` no longer say. */
 export type Phase = Required<Schemas["Phase"]>;
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
@@ -159,7 +162,7 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
 
 /** How an update is at, in a word, by the stage its cycle says. */
 const STAGE_WORDS: Record<string, MessageKey> = {
-  preparing: tk("instance.last.stage.preparing"), ready: tk("instance.last.stage.ready"), switching: tk("instance.last.stage.switching"), pinning: tk("instance.last.stage.pinning"),
+  preparing: tk("instance.last.stage.preparing"), ready: tk("instance.last.stage.ready"), switching: tk("instance.last.stage.switching"),
 };
 
 /** How the cycle goes, in a line; null: nothing yet. `ago` says since when (utils/format.ts, at the page's time). */
@@ -218,11 +221,10 @@ export const attentionLogins = (a: Attention): readonly { server: string; comman
 export interface Transition { kind: "restart" | "update"; phase: "asked" | "going" | "down" | "back" }
 
 /** An update's stages, in the order its cycle goes through them (`Phase.stage`): the index of the step each is at. */
-const STAGE_AT: Record<string, number> = { preparing: 0, ready: 1, switching: 2, pinning: 3 };
+const STAGE_AT: Record<string, number> = { preparing: 0, ready: 1, switching: 2 };
 
 /** A transition's steps, each done, going on, to come or (an update that failed, in its preparation) failed. An update's steps are those of
- * its cycle: preparation, ready, switch, and for an installed Debussy (it has a `target`) the pin pushed once up; `phase` says which one it is
- * at. Down (the gateway no longer answers) is at the switch at least, whatever the last stage read. */
+ * its cycle: preparation, ready, switch; `phase` says which one it is at. Down (the gateway no longer answers) is at the switch at least, whatever the last stage read. */
 export function instanceTransitionSteps(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
   if (tr.kind === "restart") {
     const at = { asked: 0, going: 1, down: 1, back: 3 }[tr.phase];
@@ -231,7 +233,7 @@ export function instanceTransitionSteps(tr: Transition, phase: Phase | null | un
   const installed = !!phase?.target;
   const labels = [
     installed ? t("instance.transition.prepInstalled") : t("instance.transition.prepCheckout"),
-    t("instance.transition.ready"), t("instance.transition.switch"), ...(installed ? [t("instance.transition.pin")] : []), t("instance.transition.done"),
+    t("instance.transition.ready"), t("instance.transition.switch"), t("instance.transition.done"),
   ];
   if (tr.phase === "back" && phase?.state === "failed") return labels.map((label, i) => ({ label, state: i === 0 ? "bad" : "todo" }));
   const stage = phase?.kind === "update" ? (STAGE_AT[phase.stage] ?? 0) : 0;
@@ -252,6 +254,7 @@ export function instanceTransitionTitle(tr: Transition, phase: Phase | null | un
 export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null): Transition | null {
   if (u === null) return prev && prev.phase !== "back" ? { ...prev, phase: "down" } : prev;
   const p = u.phase;
+  if (prev?.kind === "update" && prev.phase === "asked" && p.state === "nothing") return prev;   // the pin's pull request is merged first: the cycle is asked after
   if ((p.state === "asked" || p.state === "going") && p.kind) return { kind: p.kind, phase: prev?.phase === "down" && p.state === "going" ? "down" : p.state };
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }

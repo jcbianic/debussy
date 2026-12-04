@@ -42,8 +42,8 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.edit("lead", AgentEdit(model="opus", effort=""), DIRECTOR)   # the one write verb of an agent, the Director's: a field left out
                                   # is not touched, "" is the default and removes the key. Its harness, model and effort (`harness` switches it, the
                                   # model and the effort going in the same write, `AgentEdited.dropped`), its title and description, its
-                                  # instructions (under the `fingerprint` of `assignments.instructions("lead")`, then committed by the Instance
-                                  # Steward), the skills it `install`s and `uninstall`s, the `persona` that plays it (one line of `cast.toml`);
+                                  # instructions (under the `fingerprint` of `assignments.instructions("lead")`, then recorded in the draft by
+                                  # the gesture), the skills it `install`s and `uninstall`s, the `persona` that plays it (one line of `cast.toml`);
                                   # read back in `agent("lead")` (`AgentSettings`: each value and where it comes from)
     assignments.answers(["lead"], skills=["tdd"])   # what the instance has of these words, read only (`Answers`): each agent `here`, `generic`, `to_pull`, `two` or
                                   # `unknown`, each skill by `Library.needs`, the face of each agent to pull: one rule for the screen of a brick above and an agent's
@@ -192,7 +192,7 @@ from debussy.agent.views import (
     TemplateView,
     Unfilled,
 )
-from debussy.kernel.caller import Caller
+from debussy.kernel.draft import Draft
 from debussy.kernel.instance import Relief
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -216,16 +216,16 @@ def wire(
     repo: Callable[[], Path | None] = lambda: None,
     paused: Callable[[str], bool] = lambda owner: False,
     upstream: Upstream | None = None,
-    commit: Callable[[str, str, str, Caller], object] | None = None,
     committed: Callable[[str], str | None] = lambda path: None,
+    draft: Draft | None = None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `recruits`: the agents their teams list that hold no post where they do (ADR 0079); `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `paused`: whether an owner (`<kind>:<ref>`) is put aside, asked of the root of an assignment's chain of owners, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5). `commit`: asks the Instance Steward to commit a file the Director wrote in the instance (the agent's id, the file's path, the message, the caller), and `committed`: the short id of a file's last commit when it is clean, else None (`debussy.git.committed`, the instance's folder): both handed by `build.py`, Agent naming neither Git nor Instance."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `paused`: whether an owner (`<kind>:<ref>`) is put aside, asked of the root of an assignment's chain of owners, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5). `draft`: where its verbs write the instance's files, and say what they did (ADR 0063, D3), the instance's folder itself when none; `committed`: the short id of a file's last commit in the draft when it is recorded there, else None (`debussy.git.committed`): handed by `build.py`, Agent naming neither Git nor Instance."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime, upstream=upstream) if settings.instance else None
+    library = Library(folder, settings.runtime, upstream=upstream, draft=draft) if settings.instance else None
     return Assignments(
         ledger,
         sessions,
@@ -245,8 +245,8 @@ def wire(
         repo=repo,
         paused=paused,
         upstream=upstream,
-        commit=commit,
         committed=committed,
+        draft=draft,
     )
 
 

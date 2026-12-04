@@ -11,29 +11,28 @@ and its restart and update asked of the `debussy start` that runs.
     last()                the last check that answered, or None: nothing here touches the network
     phase()               where the restart and update cycle is (`cycle.Phase`)
     restart()             ask the `debussy start` that runs to restart
-    update(version=None)  ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
-                          default the newest; REFUSED from a checkout (FROM_CHECKOUT, ADR 0064 D2), to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
+    update(version=None, agreed=False)
+                          ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
+                          default the newest (`agreed`: the version a merge pinned, taken as it is: the merge was the agreement); REFUSED from a checkout (FROM_CHECKOUT, ADR 0064 D2), to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
                           version rides on the request, and on the cycle's record for the console to show
-    repin(sync, version=None)
-                          an installed Debussy's update, first step: the ledger copied (ADR 0064 D6), the instance's pin moved to
-                          `version` (default: the newest its channel offers), then `sync` run (its packages, `uv sync`, and whatever
-                          else the caller prepares); whatever stops `sync`, the file is put back as it was and `sync` run again, so that
-                          the pin and the packages stay one truth (ADR 0064 D3): before, after. A caller whose later step fails puts
-                          the pin back with `repin(sync, before)`
-    publish(version)      its last step, once up on the new version: the pin committed and pushed through the module Git, what that
-                          says returned; it raises what refused it, the cycle then saying so (`Cycle.pin_failed`)
+    pin()                 the version the instance's pyproject.toml pins now (`about().pinned` is read once): None when it pins no tag
+    follow(sync)          an installed Debussy's update to the pin a merge moved: the ledger copied, `sync` run; the pin is not written
+    repin(folder, lock, version=None)
+                          an installed Debussy's update, first step: the instance's pin moved to `version` (default: the newest its channel
+                          offers, or the one that runs: a way out) in the `pyproject.toml` of `folder`, the draft's (ADR 0064 D4 amended, card 331), and its lock made by
+                          `lock(folder)`, which the caller provides; a lock that fails puts both files back as they were. Nothing is
+                          committed or pushed here: the draft is published, then the alignment follows the pin
 
 Who may ask a restart or an update is the instance's to say: the runtime names no one (ADR 0064 D1, D7)."""
 
 from __future__ import annotations
 
-import contextlib
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
 
-from debussy.git import publish_pin
+from pydantic import Field
+
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.instance import debussy_build, debussy_version
@@ -41,9 +40,14 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.views import View
 from debussy.runtime import backup
 from debussy.runtime.cycle import Cycle, Phase
-from debussy.runtime.pin import NOT_PINNED, pinned, repinned
+from debussy.runtime.pin import CLI, NOT_PINNED, pinned, pins, repinned
 from debussy.runtime.store import Engine, RuntimeStore
 from debussy.runtime.update import UpdateCheck, Updates, head
+
+
+def _discordant(text: str) -> list[str]:
+    found = pins(text)
+    return sorted(name for name, tag in found.items() if name != CLI and tag != found.get(CLI))
 
 
 class RuntimeView(View):
@@ -53,6 +57,9 @@ class RuntimeView(View):
     checkout: Path | None = None  # Debussy runs from this checkout (Debussy's own work: its tests); None: installed
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
+    discordant: list[str] = Field(
+        default_factory=list
+    )  # the `debussy-*` sources whose tag differs from `debussy-cli`'s: a pin that did not move whole
     ledger: int = (
         0  # the schema version of the ledger's file now: above `reads`, a newer Debussy migrated it; below, an older copy replaced it
     )
@@ -81,13 +88,11 @@ class Runtime:
         pyproject: Path | None = None,
         backups: Path = Path("backups"),
         clock: Callable[[], str] = now,
-        publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
-        has no mode, and nothing to update. `backups`: where the ledger is kept before an update; `publish`: how the pin is committed and
-        pushed (the module Git's)."""
+        has no mode, and nothing to update. `backups`: where the ledger is kept before an update."""
         self._store, self._lock, self._ledger = RuntimeStore(ledger), ledger.lock, ledger
-        self._backups, self._publish, self._clock = backups, publish, clock
+        self._backups, self._clock = backups, clock
         self._checkout, self._updates, self._cycle, self._pyproject = checkout, updates, cycle, pyproject
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
@@ -99,9 +104,14 @@ class Runtime:
                 checkout=self._checkout,
                 commit=head(self._checkout),
                 pinned=pinned(self._pin_file()),
+                discordant=_discordant(self._pin_file()),
                 reads=self._ledger.latest,
             )
         return self._about.model_copy(update={"ledger": self._ledger.version})
+
+    def pin(self) -> str | None:
+        """The version the instance's `pyproject.toml` pins now (`about().pinned` is read once, for what runs): None when it pins no tag."""
+        return pinned(self._pin_file())
 
     def serve(self) -> None:
         """Inscribe this Debussy as the ledger's engine: its code's root (the checkout, or the environment it is installed in), its
@@ -123,40 +133,56 @@ class Runtime:
     def restart(self) -> Restart:
         return Restart(asked_at=self._cycle._ask("restart"))
 
-    def update(self, version: str | None = None) -> Restart:
+    def update(self, version: str | None = None, *, agreed: bool = False) -> Restart:
         if self._checkout is not None:
             raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
         if self._bare:
             return Restart(asked_at=self._cycle._ask("update"))
         if pinned(self._pin_file()) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        return Restart(asked_at=self._cycle._ask("update", self._target(version)))
+        target = version.removeprefix("v") if agreed and version else self._target(version)  # a merge was the agreement: no channel check
+        return Restart(asked_at=self._cycle._ask("update", target))
 
-    def repin(self, sync: Callable[[], object], version: str | None = None) -> Repin:
+    def repin(self, folder: Path, lock: Callable[[Path], object], version: str | None = None) -> Repin:
+        if self._checkout is not None:
+            raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
         if self._pyproject is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
-        text = self._pin_file()
+        if pinned(self._pin_file()) is None:
+            raise refused("NO_PIN", NOT_PINNED)
+        after = (
+            version.removeprefix("v") if version and version.removeprefix("v") == self._updates.known().running else self._target(version)
+        )
+        file, locked = folder / self._pyproject.name, folder / "uv.lock"
+        text = file.read_text()
         if (before := pinned(text)) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        after = version or self._newest()
-        with self._lock:
-            backup.save(self._ledger.db, self._backups, debussy_version())
-        self._pyproject.write_text(repinned(text, after))
-        self._about = None  # the pin it says has moved
+        lock_before = locked.read_bytes() if locked.exists() else None
+        file.write_text(repinned(text, after))
         try:
-            sync()
-        except BaseException:  # a step that fails, an interrupt: the pin and the packages back where they were
-            self._pyproject.write_text(text)
-            self._about = None
-            with contextlib.suppress(Exception):
-                sync()
+            lock(folder)
+        except BaseException:  # a lock that fails, an interrupt: the draft as it was, nothing to publish
+            file.write_text(text)
+            if lock_before is None:
+                locked.unlink(missing_ok=True)
+            else:
+                locked.write_bytes(lock_before)
             raise
         return Repin(before=before, after=after)
 
-    def publish(self, version: str) -> Literal["pushed", "unchanged", "none"]:
+    def follow(self, sync: Callable[[], object]) -> str:
+        """An installed Debussy's update when the pin was moved by a merge (ADR 0064 D5, card 331): the ledger copied, `sync` run, the version
+        the pin says returned. The pin is followed as it is written: the merge was the agreement (no channel check), and the file is never
+        written, so a `sync` that fails restores nothing. REFUSED `NO_PIN` when the pin is no tag (a commit has no version)."""
         if self._pyproject is None:
-            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml), donc aucune épingle")
-        return self._publish(self._pyproject.parent, version)
+            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
+        if (version := pinned(self._pin_file())) is None:
+            raise refused("NO_PIN", NOT_PINNED)
+        with self._lock:
+            backup.save(self._ledger.db, self._backups, debussy_version())
+        self._about = None  # the pin it says is not the one it read
+        sync()
+        return version
 
     def _pin_file(self) -> str:
         """The instance's `pyproject.toml` as it is now; empty when there is none (no instance, or a file it does not have)."""

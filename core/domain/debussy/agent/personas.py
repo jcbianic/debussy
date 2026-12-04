@@ -27,6 +27,7 @@ key of `cast.toml` at a time, and never an agent's file; of the lockfile it writ
 
 from __future__ import annotations
 
+import contextvars
 import fcntl
 import json
 import os
@@ -41,7 +42,8 @@ from pathlib import Path
 from debussy.agent import avatars
 from debussy.agent.identity import Agent, Persona, persona_of
 from debussy.agent.views import Miscast, PersonaView
-from debussy.kernel.caller import KIND, Caller, is_director
+from debussy.kernel.caller import DIRECTOR, KIND, Caller, is_director
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
@@ -140,8 +142,9 @@ class Personas:
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
         upstream: Upstream | None = None,
+        draft: Draft | None = None,
     ):
-        """`runtime`: where the lock of the writes is; `names`: what a person reads of agents (`Assignments.agent_names`); `has_file`:
+        """`draft`: where the verbs write (ADR 0063, D3), the instance's folder itself when none; `runtime`: where the lock of the writes is; `names`: what a person reads of agents (`Assignments.agent_names`); `has_file`:
         whether an agent has a file, both given by the service; `upstream`: the instance's, shared by every kind (on its own, one over the
         lockfile of `instance`)."""
         shared = upstream or Upstream(
@@ -150,6 +153,10 @@ class Personas:
         self._up = declared(shared)
         self._avatars = avatars.declared(shared)  # a persona pulled brings its avatar, at the same version
         self._root = instance
+        self._w = Gestures(draft, instance)
+        self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(
+            f"drafting-{id(self)}", default=False
+        )  # inside a write: read what the draft holds
         self._home = runtime
         self._names = names
         self._has_file = has_file
@@ -194,7 +201,7 @@ class Personas:
         holder = {w: id for id, w in cast.items() if self._has_file(id)}
         shown = self._names(set(holder.values())) if holder else {}
         found: _Views = []
-        folder = self._root / FOLDER if self._root is not None else None
+        folder = self._base() / FOLDER if self._root is not None else None
         pulled = {p.name: p for p in self._lines()}
         for f in sorted(folder.glob("*.toml")) if folder is not None and folder.is_dir() else []:
             try:
@@ -224,7 +231,7 @@ class Personas:
         _director(caller)
         root = self._writable()
         text = _file(name, face, personality)
-        with self._locked():
+        with self._w.gesture(f"persona write {word or name}", caller) as touched, self._locked():
             folder = root / FOLDER
             if word:
                 self._persona(word)
@@ -233,6 +240,7 @@ class Personas:
             self._checked(word, text)
             folder.mkdir(exist_ok=True)
             self._replace(folder / f"{word}.toml", text)
+            touched(f"{FOLDER}/{word}.toml")
         return self._view(word)
 
     def rename(self, word: str, to: str, caller: Caller) -> PersonaView:
@@ -242,7 +250,7 @@ class Personas:
         root = self._writable()
         if KIND.fullmatch(to) is None:
             raise invalid("BAD_PERSONA", f"le mot d'une persona est en minuscules (farrenc), pas {to!r}")
-        with self._locked():
+        with self._w.gesture(f"persona rename {word}", caller) as touched, self._locked():
             self._persona(word)
             old, new = root / FOLDER / f"{word}.toml", root / FOLDER / f"{to}.toml"
             if to != word and new.exists():
@@ -263,6 +271,10 @@ class Personas:
                     new.unlink(missing_ok=True)
                     raise
                 old.unlink()
+                touched(f"{FOLDER}/{word}.toml")
+                touched(f"{FOLDER}/{to}.toml")
+                if holders:
+                    touched(CAST)
                 self._edit(lambda lines: [replace(p, name=to) if p.name == word else p for p in lines])
         return self._view(to)
 
@@ -270,11 +282,12 @@ class Personas:
         """The file of `word` removed. REFUSED `HELD` while an agent plays it, naming the agent; NOT_FOUND `NO_PERSONA`."""
         _director(caller)
         root = self._writable()
-        with self._locked():
+        with self._w.gesture(f"persona drop {word}", caller) as touched, self._locked():
             self._persona(word)
             if holder := self._holder(word):
                 raise refused("HELD", f"{self._names([holder]).get(holder, holder)} joue cette persona : associez-lui-en une autre d'abord")
             (root / FOLDER / f"{word}.toml").unlink()
+            touched(f"{FOLDER}/{word}.toml")
             self._edit(lambda lines: [p for p in lines if p.name != word])
 
     # ------------------------------------------------------------------------------------------------------------------ the library
@@ -339,13 +352,14 @@ class Personas:
             lines.append(Line(w, ref, o.path, at))
             if face := self._face(ref, w, data):
                 faces.setdefault(face.name, (face, self._image(face)))
-        with self._locked():
-            written = self._write_all(files, faces)
-        at_of = {p.source: p.version for p in lines}
-        new = [Line(n, o.source, o.path, at_of[o.source]) for n, (o, _) in faces.items() if n in written]
-        self._up.record(*lines)
-        if new:
-            self._avatars.record(*new)
+        with self._w.gesture(f"persona pull {', '.join(wanted)}", caller):
+            with self._locked():
+                written = self._write_all(files, faces)
+            at_of = {p.source: p.version for p in lines}
+            new = [Line(n, o.source, o.path, at_of[o.source]) for n, (o, _) in faces.items() if n in written]
+            self._up.record(*lines)
+            if new:
+                self._avatars.record(*new)
         return wanted
 
     def updates(self) -> _Views:
@@ -368,14 +382,16 @@ class Personas:
         def write(line: Line, data: bytes) -> None:
             face = self._face(line.source, word, data)
             image = self._image(face) if face else None
-            with self._locked():
+            with self._w.gesture(f"persona replace {word}", caller) as touched, self._locked():
                 self._replace(self._writable() / FOLDER / f"{word}.toml", data.decode())
+                touched(f"{FOLDER}/{word}.toml")
                 if face and self._write_all({}, {face.name: (face, image)} if image is not None else {}):
                     faces.append(face)
 
-        version = self._up.renew(word, caller, write).version
-        if faces:
-            self._avatars.record(*(Line(face.name, face.source, face.path, version) for face in faces))
+        with self._w.gesture(f"persona replace {word}", caller):  # the file, its avatar and the lines are one gesture
+            version = self._up.renew(word, caller, write).version
+            if faces:
+                self._avatars.record(*(Line(face.name, face.source, face.path, version) for face in faces))
         return word
 
     def keep(self, word: str, caller: Caller) -> str:
@@ -427,16 +443,19 @@ class Personas:
     def _write_all(self, files: dict[str, bytes], faces: _Faces) -> set[str]:
         """The persona files and the avatars written (an image of None is kept); the avatars written. The caller holds the lock."""
         root = self._writable()
-        if files:
-            (root / FOLDER).mkdir(exist_ok=True)
-        for w, data in files.items():
-            self._replace(root / FOLDER / f"{w}.toml", data.decode())
-        written: set[str] = set()
-        for name, (_, image) in faces.items():
-            if image is not None:
-                (root / avatars.FOLDER).mkdir(exist_ok=True)
-                (root / avatars.FOLDER / name).write_bytes(image)
-                written.add(name)
+        with self._w.gesture("persona write", DIRECTOR) as touched:  # joins the verb's gesture
+            if files:
+                (root / FOLDER).mkdir(exist_ok=True)
+            for w, data in files.items():
+                self._replace(root / FOLDER / f"{w}.toml", data.decode())
+                touched(f"{FOLDER}/{w}.toml")
+            written: set[str] = set()
+            for name, (_, image) in faces.items():
+                if image is not None:
+                    (root / avatars.FOLDER).mkdir(exist_ok=True)
+                    (root / avatars.FOLDER / name).write_bytes(image)
+                    touched(f"{avatars.FOLDER}/{name}")
+                    written.add(name)
         return written
 
     def _offered(self) -> dict[str, Offer]:
@@ -450,7 +469,7 @@ class Personas:
         root = self._writable()
         if not self._has_file(agent):
             raise not_found("NO_FILE", f"agents/{agent}.toml n'existe pas : une persona ne se donne qu'à un agent qui a un fichier")
-        with self._locked():
+        with self._w.gesture(f"persona cast {agent}", caller) as touched, self._locked():
             if word:
                 self._persona(word)
                 if (holder := self._holder(word)) and holder != agent:
@@ -464,6 +483,7 @@ class Personas:
             text = set_cast(path.read_text() if path.is_file() else "", agent, word or None)
             if path.is_file() or text:
                 self._replace(path, text)
+                touched(CAST)
 
     def stamp(self) -> tuple[tuple[str, tuple[int, int] | None], ...]:
         if self._root is None:
@@ -478,7 +498,7 @@ class Personas:
     def _writable(self) -> Path:
         if self._root is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire")
-        return self._root
+        return self._w.at(self._root)
 
     def _holder(self, word: str) -> str:
         """The agent with a file that plays `word`, or ''."""
@@ -486,7 +506,21 @@ class Personas:
         return next((id for id, w in cast.items() if w == word and self._has_file(id)), "")
 
     def _view(self, word: str) -> PersonaView:
-        return next(p for p in self.list() if p.word == word)
+        with self._in_draft():  # what a verb just wrote is in the draft until it is published
+            return next(p for p in self.list() if p.word == word)
+
+    def _base(self) -> Path:
+        """The folder the personas are read in: the instance's, and the draft's inside a write (it reads what it is about to change)."""
+        assert self._root is not None
+        return self._w.at(self._root) if self._drafting.get() else self._root
+
+    @contextmanager
+    def _in_draft(self) -> Iterator[None]:
+        token = self._drafting.set(True)
+        try:
+            yield
+        finally:
+            self._drafting.reset(token)
 
     def _checked(self, word: str, text: str) -> None:
         def bad(at: str, why: str) -> DomainError:
@@ -499,7 +533,7 @@ class Personas:
         """Two processes write these files (the gateway and a CLI): each read-modify-write is under a lock of the runtime, as the lockfile's."""
         home = self._home or self._writable() / "runtime"
         home.mkdir(parents=True, exist_ok=True)
-        with (home / "cast.lock").open("w") as lock:
+        with (home / "cast.lock").open("w") as lock, self._in_draft():
             fcntl.flock(lock, fcntl.LOCK_EX)
             yield
 
@@ -511,7 +545,7 @@ class Personas:
 
     def _cast(self) -> tuple[dict[str, str], str]:
         """The lines of `cast.toml` (agent id to word), and why it does not read: an unreadable file casts nobody."""
-        path = self._root / CAST if self._root is not None else None
+        path = self._base() / CAST if self._root is not None else None
         if path is None or not path.is_file():
             return {}, ""
         try:
@@ -528,7 +562,7 @@ class Personas:
     def _persona(self, word: str) -> Persona:
         """The persona of the file `personas/<word>.toml`; NOT_FOUND (`NO_PERSONA`) when there is none, INVALID (`BAD_PERSONA`) when it does
         not read."""
-        path = self._root / FOLDER / f"{word}.toml" if self._root is not None else None
+        path = self._base() / FOLDER / f"{word}.toml" if self._root is not None else None
         if path is None or KIND.fullmatch(word) is None or not path.is_file():
             raise not_found("NO_PERSONA", f"{FOLDER}/{word}.toml n'existe pas")
         where = f"{FOLDER}/{word}.toml"

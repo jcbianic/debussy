@@ -23,7 +23,6 @@ from debussy.git import (
     head,
     is_pull,
     is_repository,
-    publish_pin,
     pulled,
     refresh,
     revision,
@@ -326,128 +325,6 @@ def test_git_is_never_left_to_ask_for_a_password(monkeypatch):
 
 def test_an_address_is_a_pull_request_s_by_the_one_rule():
     assert is_pull("https://github.com/acme/app/pull/12") and not is_pull("https://github.com/acme/app/issues/12")
-
-
-# ---- the instance's pin, committed and pushed (ADR 0064 D4)
-
-
-def sh(folder, *args):
-    return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, check=True).stdout.strip()
-
-
-@pytest.fixture
-def pinned(tmp_path, monkeypatch):
-    """An instance's repository cloned from a bare remote, its pin committed and pushed: `(clone, remote)`."""
-    for k in ("AUTHOR", "COMMITTER"):
-        monkeypatch.setenv(f"GIT_{k}_NAME", "Debussy")
-        monkeypatch.setenv(f"GIT_{k}_EMAIL", "debussy@example.org")
-    remote, clone = tmp_path / "remote.git", tmp_path / "acme"
-    subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(remote)], check=True)
-    subprocess.run(["git", "clone", "--quiet", str(remote), str(clone)], check=True, capture_output=True)
-    (clone / "pyproject.toml").write_text('tag = "v0.1.0"\n')
-    (clone / "notes.md").write_text("notes\n")
-    sh(clone, "add", ".")
-    sh(clone, "commit", "--quiet", "-m", "first")
-    sh(clone, "push", "--quiet", "-u", "origin", "HEAD:main")
-    return clone, remote
-
-
-def test_the_pin_is_committed_alone_and_pushed(pinned):
-    clone, remote = pinned
-    (clone / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    (clone / "uv.lock").write_text("lock\n")  # the lock follows the pin
-    (clone / "notes.md").write_text("an edit of the Director's, not the pin's\n")
-    assert publish_pin(clone, "0.2.0") == "pushed"
-    assert sh(remote, "log", "-1", "--format=%s") == "Pin Debussy 0.2.0"
-    assert sh(remote, "show", "--name-only", "--format=", "HEAD").split() == ["pyproject.toml", "uv.lock"]
-    assert sh(clone, "status", "--porcelain") == "M notes.md"  # what was not the pin is as it was
-
-
-def test_the_pin_s_commit_carries_the_files_the_ids_moved(pinned):
-    clone, remote = pinned
-    (clone / "boards").mkdir()
-    (clone / "agents").mkdir()
-    (clone / "debussy.toml").write_text('[instance]\nsteward = "ravel"\n')
-    (clone / "boards" / "livraison.toml").write_text("[board]\n")
-    (clone / "agents" / "ravel.toml").write_text("")
-    sh(clone, "add", ".")
-    sh(clone, "commit", "--quiet", "-m", "files")
-    (clone / "boards" / "livraison.toml").rename(clone / "boards" / "b4n8vz.toml")  # what the ids' step did
-    (clone / "agents" / "ravel.toml").rename(clone / "agents" / "k7m2qx.toml")
-    (clone / "debussy.toml").write_text('[instance]\nsteward = "k7m2qx"\n')
-    (clone / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    (clone / "notes.md").write_text("an edit of the Director's, not the pin's\n")
-    assert publish_pin(clone, "0.2.0") == "pushed"
-    changed = sh(remote, "show", "--name-status", "--format=", "HEAD").splitlines()
-    assert sorted(line.split()[0] + " " + line.split()[-1] for line in changed) == [
-        "M debussy.toml",
-        "M pyproject.toml",
-        "R100 agents/k7m2qx.toml",
-        "R100 boards/b4n8vz.toml",
-    ]
-    assert sh(clone, "status", "--porcelain") == "M notes.md"
-    assert publish_pin(clone, "0.2.0") == "unchanged"
-
-
-def test_a_pin_already_committed_pushes_nothing(pinned):
-    clone, remote = pinned
-    before = sh(remote, "rev-parse", "main")
-    assert publish_pin(clone, "0.1.0") == "unchanged" and sh(remote, "rev-parse", "main") == before
-
-
-def test_a_lock_git_ignores_is_not_committed(pinned):
-    clone, remote = pinned
-    (clone / ".gitignore").write_text("uv.lock\n")
-    sh(clone, "add", ".gitignore")
-    sh(clone, "commit", "--quiet", "-m", "ignore")
-    (clone / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    (clone / "uv.lock").write_text("lock\n")
-    assert publish_pin(clone, "0.2.0") == "pushed" and sh(remote, "show", "--name-only", "--format=", "HEAD").split() == ["pyproject.toml"]
-
-
-def test_a_remote_that_moved_on_refuses_the_push_and_nothing_is_merged(pinned, tmp_path):
-    clone, remote = pinned
-    other = tmp_path / "other"  # another host pushed its own pin first
-    subprocess.run(["git", "clone", "--quiet", str(remote), str(other)], check=True, capture_output=True)
-    (other / "pyproject.toml").write_text('tag = "v0.3.0"\n')
-    sh(other, "commit", "--quiet", "-am", "theirs")
-    sh(other, "push", "--quiet")
-    theirs = sh(remote, "rev-parse", "main")
-    (clone / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    with pytest.raises(DomainError) as e:
-        publish_pin(clone, "0.2.0")
-    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PIN_NOT_PUSHED") and "rien n'est fusionné" in e.value.why
-    assert sh(remote, "rev-parse", "main") == theirs  # the remote is as the other host left it
-    assert sh(clone, "log", "-1", "--format=%s") == "Pin Debussy 0.2.0" and sh(clone, "rev-list", "--merges", "--count", "HEAD") == "0"
-
-
-def test_a_repository_with_no_remote_says_why_the_pin_is_not_pushed(tmp_path, monkeypatch):
-    monkeypatch.setenv("GIT_AUTHOR_NAME", "D")
-    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "d@example.org")
-    monkeypatch.setenv("GIT_COMMITTER_NAME", "D")
-    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "d@example.org")
-    subprocess.run(["git", "init", "--quiet", str(tmp_path / "solo")], check=True)
-    (tmp_path / "solo" / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    with pytest.raises(DomainError) as e:
-        publish_pin(tmp_path / "solo", "0.2.0")
-    assert e.value.code == "PIN_NOT_PUSHED" and "commitée ici mais pas poussée" in e.value.why
-
-
-def test_a_folder_in_no_repository_has_nothing_to_publish(tmp_path):
-    (tmp_path / "pyproject.toml").write_text('tag = "v0.2.0"\n')
-    assert publish_pin(tmp_path, "0.2.0") == "none"
-
-
-def test_a_pin_that_cannot_be_committed_or_git_that_cannot_run_is_refused(pinned, monkeypatch):
-    clone, _ = pinned
-    (clone / "pyproject.toml").unlink()
-    with pytest.raises(DomainError) as e:
-        publish_pin(clone, "0.2.0")
-    assert e.value.code == "PIN_NOT_COMMITTED"
-    monkeypatch.setenv("PATH", "")
-    with pytest.raises(DomainError) as e:
-        publish_pin(clone, "0.2.0")
-    assert e.value.code == "PIN_NOT_COMMITTED" and "git" in e.value.why
 
 
 # --- the drift of a folder from the commit deposited

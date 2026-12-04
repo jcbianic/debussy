@@ -953,22 +953,3 @@ def tally(entries: Sequence[Entry]) -> tuple[tuple[str, int], ...]:
 def agents_using(entries: Sequence[Entry]) -> int:
     """How many distinct agents use a server of the catalogue."""
     return len({u.agent for e in entries for u in e.uses})
-
-
-UNCOMMITTED_BEFORE = "Ce fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit."  # the line the core adds when the file was not clean before the Director wrote
-
-
-def commit_state(clean: str | None, working: bool, ended: bool, refused: str) -> tuple[str, str]:
-    """Where the commit of a file the Director wrote stands, as (state, why), from what is read: `clean`, the short id of the file's last
-    commit when it holds nothing uncommitted (else None); `working`, the Instance Steward's thread on it has a run or a message waiting;
-    `ended`, that thread's last run ended after the file was written; `refused`, why the steward could not be asked (empty: it was).
-    `committed`, `committing`, `failed` (with why) or `written`, the file as the Director left it, nobody having asked or answered."""
-    if clean is not None:
-        return "committed", ""
-    if working:
-        return "committing", ""
-    if refused:
-        return "failed", refused
-    if ended:
-        return "failed", "l'Instance Steward a terminé sans commiter ce fichier"
-    return "written", ""

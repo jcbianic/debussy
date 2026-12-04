@@ -55,13 +55,21 @@ from debussy.kernel import settings as kernel_settings
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.work import Work
 from debussy.queue import inside_a_job
-from debussy.runtime import UpdateCheck
+from debussy.runtime import UpdateCheck, locked
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.run import follow
 from debussy_cli.stack import Command, Site
+
+
+def way_out() -> str:
+    """What a person does when an update failed after its merge: an update to the version that runs, which is a pull request that pins it again
+    (ADR 0064 D6)."""
+    v = debussy_version()
+    return f"the way out is an update to {v} (`debussy update apply --version {v}`: a pull request that pins it again)"
 
 
 def sync_step(s: Site) -> Command:
@@ -172,24 +180,27 @@ def apply(
     s = Site.of(wiring.settings())
     if s.home is not None:
         raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
-    if (pid := stack.running(s)) is not None:
-        d = wiring.debussy()
-        asked = d.instance.update(caller_of(d), version)
-        to = d.runtime.phase().target
+    d = wiring.debussy()
+    d.instance.ensure_aligned()  # a root behind its remote: `align` first, before any lock, any copy
+    from debussy_cli.instance import aligned, follower  # the instance's verbs name this module: imported here, not above
+
+    follows = follower(d, s)
+    running = stack.running(s)
+    ask = lambda v: d.runtime.update(v, agreed=True)  # noqa: E731  what a folder with no draft does while a start runs: ask, never wait for the switch
+    waiting = d.instance.update(caller_of(d), version, lock=locked, follow=ask if running is not None else follows)
+    if not waiting.armed:  # no draft: the pin was written in place and `follows` did the rest
         typer.echo(
-            f"update to {to} asked ({asked.asked_at}): the debussy start that runs (pid {pid}) copies the ledger, moves the pin, "
-            "syncs and restarts on the new version"
+            "the instance's pin moved in place, no pull request (its folder keeps no draft); `debussy start` applies the ledger's migrations"
         )
-        return
-    runtime = wiring.debussy().runtime
-    try:
-        moved = runtime.repin(lambda: _run("UPDATE", s, [sync_step(s)]), version)
-    except typer.Exit:
-        typer.echo("the instance's pin and its packages are back where they were", err=True)
-        raise
-    typer.echo(f"the instance's pin moved from {moved.before} to {moved.after}; `debussy start` builds its console")
-    typer.echo(f"pin of debussy {moved.after}: {runtime.publish(moved.after)}")  # a push refused is refused (3), the packages stay synced
-    typer.echo("up to date; `debussy start` applies the ledger's migrations")
+    elif running is not None:
+        typer.echo(
+            f"pin written in the draft ({'; '.join(waiting.subjects)}): the debussy start that runs (pid {running}) publishes it, "
+            "aligns the root and updates, syncing and restarting on the new version"
+        )
+    else:
+        done = d.instance.publish(caller_of(d), follows)
+        typer.echo(f"published {done.title}: {done.url}\n{aligned(done.aligned)}")
+        typer.echo("up to date; `debussy start` applies the ledger's migrations")
 
 
 @guarded

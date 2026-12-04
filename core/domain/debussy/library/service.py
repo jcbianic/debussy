@@ -60,7 +60,8 @@ from functools import partial
 from pathlib import Path
 
 from debussy import git
-from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import model as lockfile
 from debussy.library.model import Line, Source, is_folder, parse_source, slug
@@ -105,8 +106,12 @@ class Upstream:
         *,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        draft: Draft | None = None,
     ):
         self.file, self.home = file, home
+        self.gestures = Gestures(
+            draft, file.parent if file is not None else None
+        )  # where the lockfile is written (card 331), and the gesture
         self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
@@ -181,11 +186,13 @@ class Declared:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire les skills")
         return self._file
 
-    def _read(self) -> tuple[list[str], list[Line]]:
+    def _read(self, drafted: bool = False) -> tuple[list[str], list[Line]]:
+        """The sources and lines of this kind, as the root holds them, or as the draft does (`drafted`: a write reads what it is about to change)."""
         if self._file is None:
             return [], []
-        if self._file.is_file():
-            return lockfile.read(self._file.read_text(), self._kind, self._check, self._file.name)
+        file = self._up.gestures.at(self._file) if drafted else self._file
+        if file.is_file():
+            return lockfile.read(file.read_text(), self._kind, self._check, file.name)
         return [], []
 
     def refs(self) -> list[str]:
@@ -199,17 +206,18 @@ class Declared:
         read again, `change` is applied to the sources and lines of this kind it holds now, and the result goes to a temporary file
         renamed over it: two writers, in two processes, lose nothing. What is slow (a clone, a download) is done before, outside; the
         other kinds' lines and the tables no kind names stay as they are."""
-        file = self.writable()
+        file = self._up.gestures.at(self.writable())
         self._home.mkdir(parents=True, exist_ok=True)
-        with (self._home / "library.lock").open("w") as lock:
+        with self._up.gestures.gesture(f"library edit {file.name}", DIRECTOR) as touched, (self._home / "library.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             before = file.read_text() if file.is_file() else ""
-            refs, lines = self._read()
+            refs, lines = self._read(drafted=True)
             refs, lines = change(refs, lines)
             text = lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind), lockfile.foreign(before))  # the rest stays
             tmp = file.with_name(file.name + ".tmp")
             tmp.write_text(text)
             os.replace(tmp, file)
+            touched(file.name)
 
     def record(self, *lines: Line) -> None:
         """The lines of what was just pulled, added to the lockfile: the last step of a pull, once its files are written."""

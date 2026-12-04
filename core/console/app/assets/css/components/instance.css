@@ -107,6 +107,56 @@
 .instance-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .instance-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+/* InstanceDraftPill (card 331): in the header, left of the version's pill, « Publier (N) » and the states of a publication; its popover.
+   An icon a state, a number; the word « Publier » when the bar has room (it yields below 1100px, as the steward's name does). */
+.draft-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer;
+  transition: border-color .2s, color .2s, background-color .2s, box-shadow .3s; animation: draft-pill-in .32s cubic-bezier(.16,1,.3,1); }
+.draft-pill:hover, .draft-pill[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
+.draft-pill__word { font-family: var(--sk-font-ui); font-size: 12.5px; letter-spacing: 0; }
+.draft-pill__n { min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink); text-align: center; }
+.draft-pill__chip { display: inline-flex; align-items: center; gap: 2px; }
+.draft-pill__chip[data-tone="warn"] { color: var(--sk-warn); }
+@container topbar (width < 1100px) { .draft-pill__word { display: none; } }
+.draft-pill[data-state="pending"] { border-color: var(--sk-accent); color: var(--sk-ink); }
+.draft-pill[data-state="pending"] .draft-pill__n { background: var(--sk-accent); color: var(--sk-on-accent); }
+.draft-pill[data-state="asked"] { border-style: dashed; }
+.draft-pill[data-state="publishing"] { border-color: transparent; background: var(--sk-accent-fill); color: var(--sk-on-accent); box-shadow: var(--sk-glow); }
+.draft-pill[data-state="publishing"] .draft-pill__n { background: color-mix(in oklab, var(--sk-on-accent) 22%, transparent); color: inherit; }
+.draft-pill[data-state="published"] { border-color: color-mix(in oklab, var(--sk-ok) 55%, transparent); color: var(--sk-ok); }
+.draft-pill[data-state="conflict"], .draft-pill[data-state="failed"] { border-color: var(--sk-bad); color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 9%, var(--sk-raised)); }
+.draft-pill[data-state="align_refused"] { border-color: var(--sk-warn); color: var(--sk-warn); background: color-mix(in oklab, var(--sk-warn) 9%, var(--sk-raised)); }
+.draft-pill[data-state="conflict"] .draft-pill__n, .draft-pill[data-state="failed"] .draft-pill__n { background: var(--sk-bad); color: var(--sk-ground); }
+@keyframes draft-pill-in { from { opacity: 0; transform: translateY(-4px) scale(.96); filter: blur(3px); } }
+.draft-pop { display: grid; gap: 10px; width: min(340px, calc(100vw - 24px)); padding: 14px; }
+.draft-pop__head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
+.draft-pop__head b { font-weight: 600; }
+.draft-pop__head > :last-child { margin-left: auto; }
+.draft-pop__head[data-tone="bad"] { color: var(--sk-bad); }
+.draft-pop__head[data-tone="warn"] { color: var(--sk-warn); }
+.draft-pop__hint { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.draft-pop__label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font: 600 10px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
+.draft-pop__label[data-tone="warn"] { color: var(--sk-warn); }
+.draft-pop__label .num { letter-spacing: 0; }
+.draft-pop__list { display: grid; margin: 0; padding: 0; list-style: none; max-height: 40vh; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: 10px; }
+.draft-pop__list > li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; color: var(--sk-ink); font: 500 12px/18px var(--sk-font-mono); }
+.draft-pop__list > li + li { border-top: 1px solid var(--sk-line); }
+.draft-pop__list > li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-pop__list > li svg { color: var(--sk-ink3); }
+.draft-pop__list--wrap > li { align-items: flex-start; }
+.draft-pop__list--wrap > li svg { margin-top: 2px; }
+.draft-pop__list--wrap > li span { white-space: normal; overflow-wrap: anywhere; }
+.draft-pop__list[data-tone="warn"] > li svg { color: var(--sk-warn); }
+.draft-pop__list[data-tone="bad"] > li svg { color: var(--sk-bad); }
+.draft-pop__pr { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.draft-pop__pr:hover { text-decoration: underline; text-underline-offset: 3px; }
+.draft-pop__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); font-weight: 500; }
+.draft-pop__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.draft-pop__bar { height: 3px; border-radius: 3px; background: var(--sk-sunk); overflow: hidden; }
+.draft-pop__bar::after { content: ""; display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--sk-accent-fill); }
+@media (prefers-reduced-motion: reduce) {
+  .draft-pill { animation: none; }
+}
+
 /* The Raccourcis page (ADR 0031): a section per kind of command, a row each: what it is, the keys that act, the instance's field, its two
    gestures (none, its own). */
 .shortcuts { display: grid; gap: 24px; }

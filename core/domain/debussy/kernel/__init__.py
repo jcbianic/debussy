@@ -12,6 +12,7 @@ text.py      the shapes of text every brick shares: a title, one line of 120 cha
 period.py    the periods a history of samples is read over, its slots and its buckets, for every brick that keeps one
 views.py     `View`, the base of every brick's views: every field always there, as the OpenAPI schema says (ADR 0016)
 usual.py     the usual range of a figure, Hampel over the values the caller hands over: a board's last 30 cards, an agent's window (`usual_range`, ADR 0078, D12)
+draft.py     where a brick writes the instance's definition: the port `Draft` and `InPlace`, its adapter for a folder with no repository of its own (card 331)
 work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0075)
 process.py   whether a group of processes still runs, its zombies aside: what stops a job or a server waits for (`runs`)
 

@@ -1,5 +1,5 @@
 """What card 12 adds to an installed Debussy's update (`debussy.runtime`, ADR 0064 D4, D6): the version it is asked to reach and the cycle that
-carries it, the ledger copied before the pin moves, the pin moved to a chosen version, and the pin published once up on the new code. The
+carries it, the pin moved to a chosen version in the draft, its lock made, and the ledger copied when the pin a merge moved is followed. The
 pin's own rules (what it reads, what a failed sync puts back) are in test_runtime_pin.py."""
 
 import sqlite3
@@ -73,49 +73,44 @@ def test_the_update_asked_is_the_cycle_s_and_carries_its_target(world, folder, t
     assert Cycle(tmp_path / "state").take() == "update" and Cycle(tmp_path / "state").phase().target == "0.1.0"
 
 
-def test_repinning_copies_the_ledger_then_moves_the_pin_to_the_version_chosen_and_syncs(world, folder, tmp_path):
+def test_debussy_running_bare_has_no_instance_to_repin(world, tmp_path):
+    here = world.runtime_for(Settings(home=None, runtime=tmp_path / "state"))
+    with pytest.raises(DomainError) as e:
+        here.repin(tmp_path, lambda f: None)
+    assert e.value.code == "NO_INSTANCE"
+    here.update()  # as it always did: nothing to check
+    assert here.phase().state == "asked"
+
+
+def test_following_a_pin_copies_the_ledger_then_syncs(world, folder, tmp_path):
     seen = []
     here = installed(world, folder, tmp_path)
-    moved = here.repin(lambda: seen.append((folder / "pyproject.toml").read_text()), "0.1.0")
-    assert (moved.before, moved.after) == ("0.0.0", "0.1.0")
-    assert seen == [PYPROJECT.replace('tag = "v0.0.0"', 'tag = "v0.1.0"')]  # synced on the pin moved
+    assert here.follow(lambda: seen.append("sync")) == "0.0.0" and seen == ["sync"]
     saved = tmp_path / "state" / "backups" / f"debussy-{debussy_version()}.sqlite"  # named by the version the ledger was kept at
     with sqlite3.connect(saved) as db:  # a copy that opens: the ledger as it was
         assert db.execute("SELECT count(*) FROM sqlite_master WHERE name = 'sessions'").fetchone() == (1,)
 
 
-def test_a_pin_moved_can_be_put_back_by_repinning_to_the_version_before(world, folder, tmp_path):
+def test_a_pin_a_merge_moved_is_asked_as_it_is_with_no_check_of_the_channel(world, folder, tmp_path):
+    here = installed(world, folder, tmp_path, published=("0.1.0",))
+    here.update("0.0.0", agreed=True)  # a pull request that pins the version that runs is the way out of an update that failed
+    assert here.phase().target == "0.0.0"
+
+
+def test_the_pin_may_be_moved_in_the_draft_back_to_the_version_that_runs_and_is_put_back_if_the_lock_fails(world, folder, tmp_path):
     here = installed(world, folder, tmp_path)
-    moved = here.repin(lambda: None)
-    assert moved.after == "0.2.0"  # the newest, by default
-    here.repin(lambda: None, moved.before)
-    assert (folder / "pyproject.toml").read_text() == PYPROJECT
+    draft = tmp_path / "draft"
+    draft.mkdir()
+    (draft / "pyproject.toml").write_text(PYPROJECT.replace('tag = "v0.0.0"', 'tag = "v0.2.0"'))
+    (draft / "uv.lock").write_text("old\n")
+    moved = here.repin(draft, lambda f: (f / "uv.lock").write_text("new\n"), "0.0.0")
+    assert (moved.before, moved.after) == ("0.2.0", "0.0.0") and (draft / "uv.lock").read_text() == "new\n"
 
+    def fail(f):
+        (f / "uv.lock").write_text("half\n")
+        raise refused("LOCK_FAILED", "no network")
 
-def test_the_pin_is_published_through_the_module_git_and_what_it_said_is_returned(world, folder, tmp_path):
-    seen = []
-
-    def publish(f, v):
-        seen.append((f, v))
-        return "pushed"
-
-    here = installed(world, folder, tmp_path, publish=publish)
-    assert here.publish("0.2.0") == "pushed" and seen == [(folder, "0.2.0")]
-
-
-def test_a_pin_that_cannot_be_published_raises_what_the_module_git_said(world, folder, tmp_path):
-    def refuse(f, v):
-        raise refused("PIN_NOT_PUSHED", "le distant a avancé")
-
-    with pytest.raises(DomainError) as e:
-        installed(world, folder, tmp_path, publish=refuse).publish("0.2.0")
-    assert e.value.code == "PIN_NOT_PUSHED"
-
-
-def test_debussy_running_bare_has_no_pin_to_publish(world, tmp_path):
-    here = world.runtime_for(Settings(home=None, runtime=tmp_path / "state"))
-    with pytest.raises(DomainError) as e:
-        here.publish("0.2.0")
-    assert e.value.code == "NO_INSTANCE"
-    here.update()  # as it always did: nothing to check
-    assert here.phase().state == "asked"
+    with pytest.raises(DomainError):
+        here.repin(draft, fail, "0.1.0")
+    assert (draft / "pyproject.toml").read_text() == PYPROJECT and (draft / "uv.lock").read_text() == "new\n"
+    assert (folder / "pyproject.toml").read_text() == PYPROJECT  # the root is never written

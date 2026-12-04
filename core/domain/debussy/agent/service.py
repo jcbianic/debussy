@@ -156,7 +156,8 @@ from debussy.agent.views import (
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, Owner, engine, is_director, key
-from debussy.kernel.clock import instant, now, stamp
+from debussy.kernel.clock import now
+from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
@@ -225,8 +226,8 @@ class Assignments:
         ids: Ids | None = None,
         upstream: Upstream | None = None,
         journal: Journal | None = None,
-        commit: Callable[[str, str, str, Caller], object] | None = None,
         committed: Callable[[str], str | None] = lambda path: None,
+        draft: Draft | None = None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
@@ -250,11 +251,12 @@ class Assignments:
             (),
             _Personas(),
         )  # the personas worked out, and the stamps of the files they come from
-        self._commit, self._committed = (
-            commit,
-            committed,
-        )  # the Instance Steward asked to commit a file, and the short id of the file's last commit when it is clean: the brick above's, the module Git's
-        self._refused: dict[str, str] = {}  # why the steward could not be asked to commit an agent's file, until the next write
+        self._committed = (
+            committed  # the short id of a file's last commit in the draft when it is recorded there: the brick above's, the module Git's
+        )
+        self._w = Gestures(
+            draft, agents.parent if agents is not None else None
+        )  # where the verbs write, and the gesture each is (ADR 0063, D3)
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
@@ -262,28 +264,32 @@ class Assignments:
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
         home = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
-        upstream = upstream or Upstream(agents.parent / FILE if agents is not None else None, home / "skills")  # one for every kind
+        upstream = upstream or Upstream(
+            agents.parent / FILE if agents is not None else None, home / "skills", draft=draft
+        )  # one for every kind
         self.skills = skills or Library(
-            agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream
+            agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream, draft=draft
         )  # the libraries, the catalogue, what is installed
         self.avatars = Avatars(
             agents.parent if agents is not None else None,
             home,
             upstream=upstream,
+            draft=draft,
         )  # the avatars pulled from the libraries (ADR 0088)
         self.personas = Personas(
             agents.parent if agents is not None else None,
             home,
             names=lambda ids: self.agent_names(ids),
-            has_file=lambda id: agents is not None and (agents / f"{id}.toml").is_file(),
+            has_file=lambda id: agents is not None and ((agents / f"{id}.toml").is_file() or (self._w.at(agents) / f"{id}.toml").is_file()),
             upstream=upstream,
+            draft=draft,
         )  # who plays each agent: `cast.toml` and `personas/` (ADR 0096)
         self.documents = Documents(
-            agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
+            agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock, draft
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
         self._journal = journal or Journal(ledger)  # where a merge is written
-        self._folder = Folder(agents, home)  # the instance's files, read again only when they change
+        self._folder = Folder(agents, home, self._w.at)  # the instance's files, read again only when they change
         self._harnesses = tuple(sessions.harnesses())  # what Session's harnesses are, read once, at the wiring (`_runs_on`)
         self.templates = Templates(
             agents,
@@ -292,6 +298,7 @@ class Assignments:
             runtime=runtime,
             upstream=upstream,
             library=self.skills,
+            draft=draft,
             faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
         )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
         self._lock = ledger.lock
@@ -685,7 +692,7 @@ class Assignments:
         if apply:
             for a in put_aside.values():
                 self.archive(f"assignment:{a.entry.id}", caller, f"fusionné dans {into}")
-        gone = self._agents / f"{source}.toml" if self._agents is not None else None
+        gone = self._w.at(self._agents) / f"{source}.toml" if self._agents is not None else None
         deleted = gone is not None and gone.is_file()
         try:
             with self._lock, self._store.transaction():
@@ -722,7 +729,9 @@ class Assignments:
         except _Preview as p:
             return p.merge
         if gone is not None and deleted:
-            gone.unlink()
+            with self._w.gesture(f"agent merge {source}", caller) as touched:
+                gone.unlink()
+                touched(f"{AGENTS}/{source}.toml")
         return done
 
     def _merge_allowed(self, source: str, into: str, caller: Caller) -> None:
@@ -875,7 +884,7 @@ class Assignments:
 
     def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
         """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written empty and a persona of its name
-        cast on it (`cast.toml`), not committed; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
+        cast on it (`cast.toml`), in the draft; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
         `NO_INSTANCE` where no instance holds files."""
         name = req.name.strip()
         if not name or "\n" in name or len(name) > identity.NAME_MAX:
@@ -883,10 +892,13 @@ class Assignments:
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
         id = self.templates._issue()  # the id is the registry's, never the caller's
-        self._agents.mkdir(parents=True, exist_ok=True)
-        (self._agents / f"{id}.toml").write_text("")
-        persona = self.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
-        self.personas._put(id, persona.word, DIRECTOR)
+        with self._w.gesture(f"agent create {id}", caller) as touched:
+            folder = self._w.at(self._agents)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{id}.toml").write_text("")
+            touched(f"{AGENTS}/{id}.toml")
+            persona = self.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
+            self.personas._put(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
 
     def agents(self) -> AgentListing:
@@ -907,7 +919,8 @@ class Assignments:
         )
 
     def _kept_file(self, id: str) -> tuple[Path, bytes]:
-        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        """The file of the agent `id` as the draft holds it (what the Director is editing), and its bytes."""
+        path = self._w.at(self._agents) / f"{id}.toml" if self._agents is not None else None
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         return path, path.read_bytes()
@@ -921,21 +934,14 @@ class Assignments:
         return Instructions(
             text=text if isinstance(text, str) else "",
             fingerprint=hashlib.sha256(raw).hexdigest(),
-            commit=self._commit_of(id, path.stat().st_mtime),
+            commit=self._commit_of(id),
         )
 
-    def _commit_of(self, id: str, written: float) -> Commit:
-        """Where the commit of the file of `id` stands, read from the repository (`committed`, the lock released) and from the Instance
-        Steward's thread `commit:<id>` (`model.commit_state` is the rule): nothing is stored of it but why the steward could not be asked."""
+    def _commit_of(self, id: str) -> Commit:
+        """Where the file of `id` stands in the draft: `committed` (with its short id) when it is recorded there, `written` when it is not (the
+        draft keeps no account: a folder that is no repository of its own)."""
         clean = self._committed(f"{AGENTS}/{id}.toml")
-        with self._lock:
-            found = self._store.listed(thread=f"commit:{id}", archived=None)
-            thread = self._view(max(found, key=lambda a: a.entry.id or 0)) if found else None
-        c = thread.current if thread is not None else None
-        working = thread is not None and (thread.working or (c is not None and c.pending > 0))
-        ended = c is not None and c.ended_at is not None and instant(c.ended_at) >= instant(stamp(written))
-        state, why = d.commit_state(clean, working, ended, self._refused.get(id, ""))
-        return Commit(state=state, hash=clean or "" if state == "committed" else "", why=why)  # type: ignore[arg-type]
+        return Commit(state="committed", hash=clean) if clean else Commit(state="written")
 
     def instructions(self, id: str) -> Instructions:
         """The text of the instructions of the agent `id`, the fingerprint of its whole file and where its commit stands, read with the lock
@@ -962,19 +968,21 @@ class Assignments:
         keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
         keys.update(self._mcp_key(id, raw, req))
         instructions = None
-        if req.instructions is not None:
-            instructions = self._write_instructions(id, path, raw, req.instructions, req.message, caller)
-        if keys:
-            self._folder.write(id, keys)
         skills, uncallable = None, {}
-        if req.install:
-            skills = self.skills._install(id, req.install, caller, self._denied)
-            why = self._uncallable(id)
-            uncallable = {n: why[n] for n in dict.fromkeys(req.install) if n in why}
-        if req.uninstall:
-            skills = self.skills._uninstall(id, req.uninstall, caller)
-        if req.persona is not None:
-            self.personas._put(id, req.persona, caller)
+        with self._w.gesture(req.message.strip() or f"agent edit {id}", caller) as touched:  # one gesture, whatever the parts
+            if req.instructions is not None:
+                instructions = self._write_instructions(id, path, raw, req.instructions, touched)
+            if keys:
+                self._folder.write(id, keys)
+                touched(f"{AGENTS}/{id}.toml")
+            if req.install:
+                skills = self.skills._install(id, req.install, caller, self._denied)
+                why = self._uncallable(id)
+                uncallable = {n: why[n] for n in dict.fromkeys(req.install) if n in why}
+            if req.uninstall:
+                skills = self.skills._uninstall(id, req.uninstall, caller)
+            if req.persona is not None:
+                self.personas._put(id, req.persona, caller)
         if instructions is not None and (keys or skills is not None):
             instructions = self.instructions(id)  # the file moved after them: its fingerprint now
         return AgentEdited(
@@ -1034,26 +1042,13 @@ class Assignments:
             f"strict, et elle ne recevrait plus que ses serveurs. Elle perd : {said}{never}. Confirmez avec strict."
         )
 
-    def _write_instructions(self, id: str, path: Path, raw: bytes, text: str, message: str, caller: Caller) -> Instructions:
+    def _write_instructions(self, id: str, path: Path, raw: bytes, text: str, touched: Touched) -> Instructions:
         """The instructions of `id` written in its file, the key alone (`identity.with_instructions`: INVALID `BAD_AGENT` when it cannot be
-        done so), then the Instance Steward asked to commit it (`commit`: the file's path and `message`, `agent(<id>) : instructions` by
-        default, a fixed line added when the file held other changes); a refusal of the steward leaves the file written and is said in
-        the commit's state (`failed`). The same text again writes nothing and asks again when the file is not committed: the retry."""
-        rel = f"{AGENTS}/{id}.toml"
-        wrote = self._instructions(id, path, raw).text != text
-        message = message.strip() or f"agent({id}) : instructions"
-        if wrote:
-            if self._committed(rel) is None:
-                message = f"{message}\n\n{d.UNCOMMITTED_BEFORE}"
+        done so), in the draft: the gesture's commit is `message`, `agent edit <id>` by default (`edit` makes it). The same text again writes nothing."""
+        if self._instructions(id, path, raw).text != text:
             raw = identity.with_instructions(raw.decode(), text).encode()
             path.write_bytes(raw)
-            self._refused.pop(id, None)
-        if self._commit is not None and (wrote or self._committed(rel) is None):
-            try:
-                self._commit(id, rel, message, caller)
-                self._refused.pop(id, None)
-            except DomainError as e:
-                self._refused[id] = e.why
+            touched(f"{AGENTS}/{id}.toml")
         return self._instructions(id, path, raw)
 
     def _settings(self, id: str, req: AgentEdit) -> tuple[dict[str, Any], list[AgentKey]]:

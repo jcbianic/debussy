@@ -149,6 +149,7 @@ from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now, shifted
+from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
@@ -213,8 +214,10 @@ class Boards:
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
         upstream: Upstream | None = None,
+        draft: Draft | None = None,
     ):
-        """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
+        """`draft`: where the verbs that write a board's file write it, and say what they did (card 331): the instance's draft, else the folder itself (`InPlace`);
+        the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
@@ -233,6 +236,7 @@ class Boards:
         self._groups, self._archive = groups, archive
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._lock = ledger.lock
+        self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
 
@@ -340,10 +344,12 @@ class Boards:
             self._agents.avatars.pull(faces, caller)
         for n in agents:
             self._agents.templates.pull(n.word, caller, source=n.source, version=versions.get(n.source, ""))
-        files = self._folder()
-        id = self._ids.emit("board", avoid=set(files.ids()))
-        files.write(id, text)
-        lib.record(Pulled(id, source, offer.path, commit))
+        files = self._drafted()
+        id = self._ids.emit("board", avoid=set(files.ids()) | set(self._folder().ids()))
+        with Gestures(self._draft).gesture(f"board pull {id}", caller) as touched:  # the file and the lockfile's line are one gesture
+            files.write(id, text)
+            touched(f"{FOLDER}/{id}{SUFFIX}")
+            lib.record(Pulled(id, source, offer.path, commit))
         return BoardOffer(word=word, source=source, state="pulled", board=id)
 
     def _library(self) -> Declared:
@@ -367,15 +373,21 @@ class Boards:
         return offer, version, text, screens.screen(word, source, version[:SHORT], text, x, told, self._library().commit), told
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
-        """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
-        x, files = _checked(text, self._agents.declared()), self._folder()
+        """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it. Written in the draft
+        (card 331), it is not adopted: what runs is what the root says, once the draft is published and the root aligned."""
+        return self._edited(key, text, caller, "edit")
+
+    def _edited(self, key: str, text: str, caller: Caller, verb: str) -> BoardView:
+        x, files = _checked(text, self._agents.declared()), self._drafted()
         with self._lock:
             id = self._need(key).id
             self._one_self(id, x)
         files.write(id, text)
+        self._recorded(id, verb, caller)
+        live = files is self._files
         with self._lock, self._store.transaction():
             b = self._need(id)
-            if text != b.definition:
+            if live and text != b.definition:
                 self._adopt(b, x, text, caller)
             b = self._need(key)
             return BoardView.of(
@@ -398,7 +410,7 @@ class Boards:
         it holds no post (a post has one agent). Refused when it is of the team already or holds a post."""
         with self._lock:
             b = self._need(key)
-        files = self._folder()
+        files = self._drafted()
         text = files.read(b.id)
         text = b.definition if text is None else text
         x = _parsed(text)
@@ -407,7 +419,7 @@ class Boards:
             raise not_found("AGENT", f"agent {req.agent} : l'instance n'en déclare aucun de ce nom (agents/{req.agent}.toml)")
         if any(req.agent == p.agent for _, p in x.posts()) or req.agent in (x.recruits or ()):
             raise refused("RECRUITED", f"l'agent {req.agent} est déjà de l'équipe du board {b.id}")
-        return self.edit(b.id, grammar.team(text, [*(x.recruits or ()), req.agent]), caller)
+        return self._edited(b.id, grammar.team(text, [*(x.recruits or ()), req.agent]), caller, "recruit")
 
     def dismiss(self, key: str, agent: str, caller: Caller = DIRECTOR) -> BoardView:
         """An agent removed from `[board] recruits`, as an edit is: the list stays, empty if it was the last (the team is bounded still).
@@ -415,7 +427,7 @@ class Boards:
         first), and not found when it is no recruit of the file."""
         with self._lock:
             b = self._need(key)
-        files = self._folder()
+        files = self._drafted()
         text = files.read(b.id)
         text = b.definition if text is None else text
         x = _parsed(text)
@@ -425,7 +437,7 @@ class Boards:
             raise not_found("RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id}")
         if states := [i for i, ids in x.placed.items() if agent in ids]:
             raise refused("PLACED", f"{agent} est déclaré sur l'état {', '.join(states)} : retirez d'abord sa déclaration (recruits)")
-        return self.edit(b.id, grammar.team(text, [r for r in x.recruits or () if r != agent]), caller)
+        return self._edited(b.id, grammar.team(text, [r for r in x.recruits or () if r != agent]), caller, "dismiss")
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
         """Its name, description, icon or colour (what `req` gives) changed in the `[board]` table of its file, the rest of the file as
@@ -433,11 +445,11 @@ class Boards:
         changes = {k: v for k, v in req.model_dump().items() if v is not None}
         if not changes:
             raise invalid("NOTHING", "rien à changer : donnez un nom, une description, une icône ou une couleur")
-        files = self._folder()
+        files = self._drafted()
         with self._lock:
             b = self._need(key)
         text = files.read(b.id)
-        return self.edit(b.id, grammar.describe(b.definition if text is None else text, changes), caller)
+        return self._edited(b.id, grammar.describe(b.definition if text is None else text, changes), caller, "describe")
 
     def tell(
         self,
@@ -773,7 +785,7 @@ class Boards:
         is repaired by asking again, and the pass never registers a board that is going."""
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur supprime un board")
-        files = self._folder()
+        files = self._drafted()
         with self._lock:
             b = self._need(key)
             to = poste.addressee_of(b.definition)
@@ -783,6 +795,7 @@ class Boards:
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
         kept = list(self._purge(b.id))
         files.delete(b.id)
+        gone_files = [b.id]
         with self._lock, self._store.transaction():
             self._journals.purge([f"board:{b.id}"])
             self._store.purge(b.id)
@@ -792,9 +805,11 @@ class Boards:
             self._agents.retire([f"board:{id}"], caller, f"le board {b.id} est supprimé")
             kept += self._purge(id)
             files.delete(id)
+            gone_files.append(id)
             with self._lock, self._store.transaction():
                 self._journals.purge([f"board:{id}"])
                 self._store.purge(id)
+        self._draft.record([f"{FOLDER}/{id}{SUFFIX}" for id in gone_files], f"board delete {b.id}", caller)
         return gone.model_copy(update={"kept": kept})
 
     def queue_share(self, key: str) -> int:
@@ -1154,10 +1169,18 @@ class Boards:
         adopted: builtins.list[str] = []
         found = [(id, self._readable(id)) for id in self._files.ids() if BOARD_ID.fullmatch(id)]
         declared = self._agents.declared()
+        with self._lock:
+            unknown = {id for id, _ in found if self._store.board(id) is None}
+        removed = (
+            self._draft.removed() if unknown else set()
+        )  # the sweep reads the root: only a deletion that waits in the draft keeps a file out
+        gone = {id for id in unknown if f"{FOLDER}/{id}{SUFFIX}" in removed}
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
                 if text is None or (b is not None and text == b.definition) or (b is None and self._not_emitted(id)):
+                    continue
+                if id in gone:  # not born again from the root's file while its deletion waits in the draft
                     continue
                 try:
                     x = _checked(text, declared)
@@ -1196,14 +1219,23 @@ class Boards:
         held = {to: id for id, text in texts.items() if text is not None and (to := poste.addressee_of(text)) is not None}
         registered = {to: b.id for b in boards if (to := poste.addressee_of(b.definition)) is not None}
         written = False
-        for to in wanted.keys() - held.keys():
+        missing = wanted.keys() - held.keys()
+        files = self._drafted() if missing else self._files  # an engine's write is the draft's too: it waits there, and is seen there
+        if files is not self._files:
+            for id in files.ids():  # what the draft holds already is not written again at each pass
+                if id not in texts and (to := poste.addressee_of(files.read(id) or "")) is not None:
+                    missing.discard(to)
+                    texts[id] = ""
+        for to in missing:
             if to in registered:  # its file went, its board stays (its cards with it): made again at its own id
-                self._files.write(registered[to], poste.stub(wanted[to], _for(to)))
+                id = registered[to]
             else:
                 id = self._ids.emit("board", avoid=set(texts))  # a board of post is a board: its id is emitted too
-                self._files.write(id, poste.stub(wanted[to], _for(to)))
                 texts[id] = ""
-            written = True
+            files.write(id, poste.stub(wanted[to], _for(to)))
+            if files is not self._files:
+                self._draft.record([f"{FOLDER}/{id}{SUFFIX}"], f"board stub {id}", engine("sweep"))
+            written = written or files is self._files
         return written
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -1239,7 +1271,7 @@ class Boards:
             return FileView(path="", status="missing")
         path = str(self._files.path(b.id))
         try:
-            text = self._files.read(b.id)
+            text = self._drafted().read(b.id)  # the Director's view: what was written last, in the draft when there is one
         except DomainError as e:
             return FileView(path=path, status="invalid", problem=e.why)
         if text is None:
@@ -1554,6 +1586,16 @@ class Boards:
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
         return self._agents.names(b.requester.ref for b in boards if b.requester.kind == "session")
+
+    def _drafted(self) -> BoardFiles:
+        """The files a verb writes (and the Director's editor reads): the draft's. The pass reads the root's `_folder()`: what runs is what was
+        aligned, and a gesture is not adopted until its publication has reached the root."""
+        root = self._folder()
+        drafted = self._draft.root / FOLDER
+        return root if drafted == root.folder else BoardFiles(drafted)
+
+    def _recorded(self, id: str, verb: str, caller: Caller) -> None:
+        self._draft.record([f"{FOLDER}/{id}{SUFFIX}"], f"board {verb} {id}", caller)
 
     def _folder(self) -> BoardFiles:
         if self._files is None:
