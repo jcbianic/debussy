@@ -663,6 +663,7 @@ class SessionStore:
                 held=r[18],
                 held_why=r[19],
                 held_at=r[20],
+                last_failure=(r[9] or "") if r[11] == "failed" and not r[10] else "",
             )
             for r in rows
         ]

@@ -338,6 +338,7 @@ class SessionState:
     tree_cost_usd: float
     failure: str
     cut_at: str
+    last_failure: str
     label: str
     said: str = ""  # the last sentence of its last run, one line of 200 characters at most
     awaits: bool = False  # it spoke last (`model.awaits`, as `SessionView.awaits`)
@@ -374,6 +375,7 @@ class SessionState:
             tree_cost_usd=x.tree_cost,
             failure=x.failure,
             cut_at=x.cut_at,
+            last_failure=x.last_failure,
             label=x.name,
             said=x.said,
             awaits=d.awaits(x.status, x.pending, x.said != ""),

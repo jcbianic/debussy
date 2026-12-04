@@ -1405,6 +1405,20 @@ def test_show_and_awaiting_say_why_an_handler_was_stopped_for_a_missing_tool(wor
     assert "failed since" in out and "outils manquants : Bash" in out and out.splitlines()[-1] == "-- 1 card(s) await the Director"
 
 
+@pytest.mark.proves("334:C7")
+def test_show_says_why_a_handler_s_run_failed_for_its_budget(world, cli):
+    world.define(
+        "act",
+        '[board]\nname = "Act"\n[[types]]\nid = "idea"\nhandler = "card-handler"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    cli("card", "create", "--title", "Trop cher", "--board", "act")
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id, rc=3, error=True, result="budget de session atteint : 5.20 $ sur 5 $")
+    world.sessions.sweep()
+
+    assert "last run failed: budget de session atteint : 5.20 $ sur 5 $" in cli("card", "show", "--id", "1").output
+    assert "-- 0 card(s) await the Director" in cli("card", "awaiting").output
+
+
 def test_relieve_hands_a_card_to_a_new_handler_and_says_so_in_the_journal(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")

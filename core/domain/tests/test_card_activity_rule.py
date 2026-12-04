@@ -71,6 +71,7 @@ class Seat:
     tree_cost_usd: float = 0.0
     failure: str = ""
     cut_at: str = ""
+    last_failure: str = ""
 
 
 def card(**kw) -> CardEntry:
