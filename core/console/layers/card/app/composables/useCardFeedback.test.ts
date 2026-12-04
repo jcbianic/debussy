@@ -278,7 +278,7 @@ test("349:C1 once worked out, the way back follows the buffer: a bare « conform
   assert.equal(result.back.value, null);
   result.add(item({ artifact: 5, mark: "adjust", text: "", line: 2 }));
   await settle();
-  assert.equal(result.back.value?.option.id, "fix");
+  assert.equal((result.back.value as { option: { id: string } } | null)?.option.id, "fix");
   result.add(item({ artifact: 5, mark: "conform", text: "", line: 2 }));   // the mark takes the place of the adjust, which said nothing else
   await settle();
   assert.equal(result.back.value, null);

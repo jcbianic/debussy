@@ -207,10 +207,10 @@ test("« Tout vu » follows the buffer: a bare « conform » offers one button, 
   const other = await mountComposable(() => useCardFeedback(() => "7"));   // another mount on the card: the buffer is shared
   await settle();
   assert.equal(find("[data-test=card-buffer-send-back]"), null);
-  other.result.add({ ...adjust(""), line: 2 });
+  other.result.add({ ...adjust(""), mark: "adjust" as const, line: 2 });
   await settle();
   assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
-  other.result.add({ ...adjust(""), mark: "conform", line: 2 });
+  other.result.add({ ...adjust(""), mark: "conform" as const, line: 2 });
   await settle();
   assert.equal(find("[data-test=card-buffer-send-back]"), null, "a review of bare « conform » marks goes back to nothing");
   assert.equal(find("[data-test=card-seen-send]")!.textContent!.trim().replace(/\s+/g, " "), "Envoyer la revue 2");
