@@ -36,3 +36,33 @@ test("a say that is cut ends with the mark, a whole one does not", async () => {
   await nextTick();
   assert.deepEqual(findAll(".work__steps .cut").map((m) => m.textContent?.replace(/\s/g, " ")), ["coupé ici · 4 sur 3 100 car."]);
 });
+
+test("a cut tool or say, unfolded, asks for its step by the run's number and its place; the read of that step goes down to it", async () => {
+  const cutTool = { ...tool("Write"), tool: { ...tool("Write").tool, input_cut: true, input_size: 4812 } };
+  const cutSay = { say: "long", say_size: 3100, say_cut: true, tool: null };
+  const reads = { "2:1": { state: "whole", step: { i: 1, say: "", tool: { name: "Write", input: { file_path: "a.py" }, output: "fait", ok: true, at: "" } } } };
+  const { find, findAll, emitted } = await mount(Work, { steps: [cutSay, cutTool], live: false, n: 2, reads });
+  (find(".work__line") as HTMLButtonElement).click();
+  await nextTick();
+  (find(".call__line") as HTMLButtonElement).click();
+  await nextTick();
+  assert.deepEqual(emitted.unfold, undefined);   // 2:1 is already read whole: nothing to ask
+  assert.equal(find("[data-test=output-block] pre")?.textContent, "fait");
+  assert.equal(findAll("[data-test=say-more]").length, 0);   // « long » is one line: no fold
+});
+
+test("a step not read yet asks, and Réessayer asks again, each with the run and the step", async () => {
+  const cutTool = { ...tool("Write"), tool: { ...tool("Write").tool, input_cut: true, input_size: 4812 } };
+  const { find, emitted } = await mount(Work, { steps: [steps[0], cutTool], live: false, n: 2, reads: { "2:1": { state: "down" } } });
+  (find(".work__line") as HTMLButtonElement).click();
+  await nextTick();
+  (find(".call__line") as HTMLButtonElement).click();
+  await nextTick();
+  (find("[data-test=retry]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.retry, [[2, 1]]);
+  const fresh = await mount(Work, { steps: [steps[0], cutTool], live: false, n: 2, reads: {} });
+  (fresh.find(".work__line") as HTMLButtonElement).click();
+  await nextTick();
+  (fresh.find(".call__line") as HTMLButtonElement).click();
+  assert.deepEqual(fresh.emitted.unfold, [[2, 1]]);
+});
