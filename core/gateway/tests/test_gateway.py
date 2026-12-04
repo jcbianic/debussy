@@ -389,7 +389,9 @@ def test_the_console_cannot_update_a_checkout(instance_of, demo_folder, gateway,
     assert checkout.get("/instance/upkeep").json()["phase"]["kind"] != "update"
 
 
-def test_the_console_asks_an_installed_debussy_to_reach_a_version_its_channel_offers(instance_of, demo_folder, gateway, world, tmp_path, monkeypatch):
+def test_the_console_asks_an_installed_debussy_to_reach_a_version_its_channel_offers(
+    instance_of, demo_folder, gateway, world, tmp_path, monkeypatch
+):
     monkeypatch.setattr("debussy_gateway.instance.locked", lambda folder: None)  # `uv lock` is the network's
     instance_of()
     (demo_folder / "pyproject.toml").write_text('[tool.uv.sources]\ndebussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')

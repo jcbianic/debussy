@@ -150,7 +150,9 @@ class Runtime:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         if pinned(self._pin_file()) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        after = version.removeprefix("v") if version and version.removeprefix("v") == self._updates.known().running else self._target(version)
+        after = (
+            version.removeprefix("v") if version and version.removeprefix("v") == self._updates.known().running else self._target(version)
+        )
         file, locked = folder / self._pyproject.name, folder / "uv.lock"
         text = file.read_text()
         if (before := pinned(text)) is None:

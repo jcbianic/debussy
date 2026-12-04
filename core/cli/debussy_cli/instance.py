@@ -208,19 +208,19 @@ def align(as_json: Json = False) -> None:
     """Bring the instance's root up to its remote (a fast-forward alone), then take up what it says: the definition reloaded, or the pin followed."""
     s = wiring.settings()
     d = wiring.debussy(s)
-    done = d.instance.align(caller_of(d), _follower(d, stack.Site.of(s)))
+    done = d.instance.align(caller_of(d), follower(d, stack.Site.of(s)))
     output(done, as_json, aligned)
     if done.invalid:
         raise typer.Exit(2)
 
 
-def _follower(d: Debussy, site: stack.Site) -> Callable[[str], Literal["asked", "moved"]]:
+def follower(d: Debussy, site: stack.Site) -> Callable[[str], Literal["asked", "moved"]]:
     """What an alignment does for a pin that moved: asks the `debussy start` that runs for the update and follows it to the switch, or
     keeps the ledger and syncs the packages here."""
 
     def follow(version: str) -> Literal["asked", "moved"]:
         if stack.running(site) is not None:  # the loop of the `debussy start` that runs takes the update, as for the console's button
-            d.runtime.update(version)
+            d.runtime.update(version, agreed=True)
             _follow_to_the_switch(d)
             return "asked"
         d.runtime.follow(lambda: checkout._run("ALIGN", site, [checkout.sync_step(site)]))
@@ -235,7 +235,7 @@ def publish(as_json: Json = False) -> None:
     """Publish what waits in the draft: pushed, opened as a pull request, merged as a squash, then the root aligned (as `align` does)."""
     s = wiring.settings()
     d = wiring.debussy(s)
-    done = d.instance.publish(caller_of(d), _follower(d, stack.Site.of(s)))
+    done = d.instance.publish(caller_of(d), follower(d, stack.Site.of(s)))
     output(done, as_json, lambda p: f"published {p.title}: {p.url}\n{aligned(p.aligned)}")
     if done.aligned.invalid:
         raise typer.Exit(2)

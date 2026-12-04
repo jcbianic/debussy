@@ -62,13 +62,10 @@ def wire(
     updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
-    return Runtime(
-        ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock
-    )
+    return Runtime(ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock)
 
 
 __all__ = [
-    "locked",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
@@ -78,6 +75,7 @@ __all__ = [
     "Restart",
     "Runtime",
     "UpdateCheck",
+    "locked",
     "upstream",
     "wire",
 ]
