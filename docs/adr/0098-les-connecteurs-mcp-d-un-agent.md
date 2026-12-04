@@ -3,7 +3,7 @@
 **Statut** : accepté (2026-11-26), cadrage de la carte 185 validé par le Directeur. **Amende** l'ADR 0090 (le Kit gagne `mcp`) et
 l'ADR 0066 (ce que l'isolation d'une session écarte : les connecteurs du compte, en plus des skills du dépôt). Le numéro est le premier
 libre de `next` à la rédaction : à revérifier à la fusion. Les sections « Connexion distante » (T1c) et « État » (T2) viendront avec
-leurs tickets.
+leurs tickets. La section « Mesures (carte 352, T1) » consigne M1 et M2a ; M2b et M2c restent à faire avec le Directeur.
 
 ## Le contexte
 
@@ -115,6 +115,72 @@ D11 s'étend : le détail par outil commence avec les runs qui se terminent apr�
   (les appels des runs sans détail). Le jour est celui du départ du run, comme la série de `agent costs`.
 - `debussy agent connectors --name <serveur>` imprime une ligne par outil, `tools since <jour>` et une ligne « before <jour>, no detail »
   pour les runs d'avant.
+
+## Mesures (carte 352, T1)
+
+`claude` 2.1.337, 2026-12-04, macOS. Dossier Claude : celui de l'instance (`CLAUDE_CONFIG_DIR`). Dossier de travail : `/tmp/card-352/mesures/`
+(hors dépôt), avec un `.mcp.json` qui déclare `fuite` (stdio). Aucun jeton, aucune valeur d'en-tête ni identifiant d'organisation n'est
+imprimé ni consigné ; les adresses d'autorisation sont coupées avant leur `?`.
+
+Ligne commune, lue à la seule ligne `system/init` (noms et statuts de `mcp_servers`) :
+`claude -p ok --model haiku --output-format stream-json --verbose --max-turns 1 --no-session-persistence --setting-sources "" [options]`.
+
+### M1 : un lancement strict garde-t-il un connecteur claude.ai nommé ?
+
+Forme du connecteur (`claude mcp list`, `claude mcp get "claude.ai Gmail"`) : scope « claude.ai config », transport http, hôte
+`gmailmcp.googleapis.com`. Témoin sans option : les quatre connecteurs du compte, jamais `fuite` (en attente d'approbation, donc absent).
+
+| Candidat | Options en plus | `init` |
+|---|---|---|
+| (i) | `--mcp-config m1.json --strict-mcp-config`, `gmail` = `{"type":"http","url":"https://gmailmcp.googleapis.com/mcp/v1"}` | `gmail: connected`, rien d'autre |
+| (i) contre-essai | même nom, autre chemin d'url | `gmail: failed` |
+| (i) contre-essai | `docs`, `stripe`, `inklyne` déclarés par l'url de leur connecteur | `docs: failed`, `stripe: needs-auth`, `inklyne: needs-auth` (alors que `claude.ai Inklyne` est connecté dans le compte) |
+| (ii) | `--settings '{"allowedMcpServers":[{"serverName":"claude.ai Gmail"}]}'`, avec et sans strict ; variantes `claude_ai_Gmail`, `Gmail`, `serverUrl` | `[]` : la liste d'admission ferme tout, Gmail compris |
+| (iii) | ligne de (i) + `ENABLE_CLAUDEAI_MCP_SERVERS=true` | identique à (i) : D5 tient, le strict écarte toujours le compte |
+
+**Verdict M1 : non, au sens voulu.** Aucun candidat ne garde *le connecteur claude.ai* : (ii) l'écarte, (iii) ne change rien. (i) donne
+un serveur *déclaré* par nous, qui se connecte pour Gmail seulement : le même nom d'hôte en `docs`, `stripe` ou `inklyne` ne reprend pas
+le jeton du compte. Le succès de Gmail n'est donc pas une reprise générale du connecteur du compte ; sa cause (un jeton rangé pour cette
+url dans le dossier de l'instance ?) ne s'établit qu'avec M2b. Nom sous lequel Gmail paraît en (i) : `gmail`, jamais `claude_ai_Gmail`.
+
+### M2 : le login d'un connecteur distant
+
+- **Aide** : `claude mcp login [options] <name>`, « Authenticate with an MCP server (HTTP, SSE, or claude.ai connector) » ; une seule
+  option, `--no-browser` (« Print the authorization URL instead of opening a browser … paste the redirect URL back when prompted »).
+  **Pas d'option `--mcp-config`** (`error: unknown option '--mcp-config'`).
+- **M2a : non.** `claude mcp login linear --no-browser` avec un serveur défini seulement dans `m2.json` répond
+  `No MCP server named "linear". Configured servers: …` : la commande ne lit que les portées de Claude Code (user, project, claude.ai,
+  plugins). Un serveur de `.mcp.json` non approuvé est refusé de même (« awaiting approval »).
+- **Invite exacte**, sur un connecteur claude.ai (`claude mcp login "claude.ai Stripe" --no-browser`, stdin fermé, interrompu) :
+
+  ```
+  Visit this URL to authorize:
+    https://claude.ai/api/organizations/<org>/mcp/start-auth/<id>?<query elided>
+
+  Once authorized on claude.ai, the connector will be available the next time you start Claude Code.
+  ```
+
+  Pas de code à recoller pour un connecteur claude.ai : l'autorisation se finit sur claude.ai. L'invite « paste the redirect URL » d'un
+  serveur propre n'a pas pu être relevée (aucun serveur défini dans les portées) : à faire avec M2b.
+- **M2b : à faire, avec le Directeur** (navigateur). Il faut un serveur OAuth réel défini dans une portée de Claude Code, p. ex.
+  `CLAUDE_CONFIG_DIR=<dossier instance> claude mcp add --transport http notion https://mcp.notion.com/mcp`, puis
+  `claude mcp login notion --no-browser` (relever l'invite, finir dans le navigateur), puis, pour les clés seules :
+  macOS `security dump-keychain | grep -i "claude code"` (nom de l'élément), puis un filtre qui n'imprime que les clés de `mcpOAuth` ;
+  Linux, les clés de `$CLAUDE_CONFIG_DIR/.credentials.json`. Contre-essais : même url sous un autre nom, même nom avec une autre url.
+  Le même relevé de clés dit aussi pourquoi Gmail se connecte en M1 (i). Puis `claude mcp remove notion`.
+- **M2c : à faire, après M2b.** `claude -p ok --model haiku --output-format stream-json --verbose --max-turns 1 --no-session-persistence
+  --setting-sources "" --mcp-config m2.json --strict-mcp-config` (dans `/tmp/card-352/mesures/`) : attendu `notion: connected` à l'`init`.
+  Le risque consigné si M2b le confirme : un jeton rangé par nom (renommer une table redemande un login) ou par empreinte (changer l'url).
+
+### Ce que les mesures décident pour T3 à T6
+
+- **T6 (sorte `account`) : retirée**, puisque M1 = non. Les agents sans clé qui appellent un connecteur du compte restent sans clé ; T2
+  les rend silencieux. T6 garde le lien « Ouvrir claude.ai ↗ » du designer.
+- **T4 et T5 (login depuis Debussy)** : M2a = non, donc le login ne couvre pas un serveur défini dans `mcp.toml`. Ils ne restent que
+  pour les connecteurs claude.ai, dont l'invite est connue (une adresse, pas de code) ; sinon ils sont retirés et l'attention ne propose
+  aucune commande. Décision au Directeur, avec M2b/M2c.
+- **T3 (sorte `url`)** : se limite aux en-têtes lus dans `.env.local` (`url`, `headers` avec `${VAR}`). On n'écrit pas dans les portées de
+  Claude Code (`claude mcp add` élargirait aux agents sans clé). Version minimale de `claude` pour `mcp login` : 2.1.336 ; 2.1.337 l'a.
 
 ## Risques
 
