@@ -13,7 +13,9 @@ const SLOW_MS = 150;
 
 export function useSessionVerbatim(session: () => string, signature: (n: number, i: number) => string = () => "") {
   const api = useSessionsApi();
-  const reads = reactive<Record<string, StepRead>>({});
+  // Held whole and replaced, never edited in place: forgetting every step (another session) is a new empty record.
+  const store = shallowRef<Record<string, StepRead>>({});
+  const put = (id: string, r: StepRead) => { store.value = { ...store.value, [id]: r }; };
   const waiting = new Map<string, ReturnType<typeof setTimeout>>();
   const asked = new Map<string, number>();   // the latest ask of a step: an answer to an older one is dropped
 
@@ -23,9 +25,9 @@ export function useSessionVerbatim(session: () => string, signature: (n: number,
     asked.set(id, ask);
     const sig = signature(n, i);
     clearTimeout(waiting.get(id));
-    const before = reads[id]?.step;
-    reads[id] = { state: "reading", signature: sig, ...(before ? { step: before } : {}) };
-    waiting.set(id, setTimeout(() => { if (reads[id]?.state === "reading") reads[id] = { ...reads[id]!, state: "slow" }; }, SLOW_MS));
+    const before = store.value[id]?.step;
+    put(id, { state: "reading", signature: sig, ...(before ? { step: before } : {}) });
+    waiting.set(id, setTimeout(() => { const now = store.value[id]; if (now?.state === "reading") put(id, { ...now, state: "slow" }); }, SLOW_MS));
     let next: StepRead;
     try {
       const run = (await api.verbatim(session(), n, i)).runs.find((r) => r.n === n);
@@ -36,12 +38,12 @@ export function useSessionVerbatim(session: () => string, signature: (n: number,
     }
     if (asked.get(id) !== ask) return;
     clearTimeout(waiting.get(id));
-    reads[id] = next;
+    put(id, next);
   }
 
   /** Reads the step once; a step read whole whose signature changed is read again. A failure waits for `retry`. */
   function read(n: number, i: number) {
-    const was = reads[`${n}:${i}`];
+    const was = store.value[`${n}:${i}`];
     if (was && !(was.state === "whole" && was.signature !== signature(n, i))) return;
     void fetchStep(n, i);
   }
@@ -52,11 +54,11 @@ export function useSessionVerbatim(session: () => string, signature: (n: number,
     waiting.forEach((t) => clearTimeout(t));
     waiting.clear();
     asked.forEach((v, k) => asked.set(k, v + 1));
-    for (const k of Object.keys(reads)) delete reads[k];
+    store.value = {};
   });
 
   onBeforeUnmount(() => { waiting.forEach((t) => clearTimeout(t)); waiting.clear(); });
-  return { reads, read, retry };
+  return { get reads() { return store.value; }, read, retry };
 }
 
 /** The reading of a chat's steps, for whoever draws it (`SessionChat`: `:reads`, `@unfold`, `@retry`): a step's signature is what the light view says of it now, its sizes. */

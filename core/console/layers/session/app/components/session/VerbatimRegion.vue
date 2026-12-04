@@ -5,9 +5,9 @@
 import type { Chat } from "../../utils/chat";
 
 const props = defineProps<{ session: string; chat: Chat | null }>();
-const { reads, read, retry } = useChatVerbatim(() => props.session, () => props.chat);
+const verbatim = useChatVerbatim(() => props.session, () => props.chat);
 </script>
 
 <template>
-  <slot :reads="reads" :read="read" :retry="retry" />
+  <slot :reads="verbatim.reads" :read="verbatim.read" :retry="verbatim.retry" />
 </template>
