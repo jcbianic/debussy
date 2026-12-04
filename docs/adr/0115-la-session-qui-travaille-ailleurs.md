@@ -1,10 +1,8 @@
 # ADR 0115 — La session qui travaille ailleurs : un harnais cloud, piloté par le siège
 
-**Statut** : proposé (2026-12-03, Farrenc), carte 334, « sessions Claude Cloud qui déposent leurs artefacts sur le siège local », ticket
-T1. Le Directeur a validé le cadrage et tranché ses questions (D11) ; le code de la tranche ne commence qu'après cet ADR. Premier numéro
-libre sur `next` au moment du commit : aucune branche ni pull request ouverte ne réclame 0115. **Amende** l'ADR 0090 (un troisième harnais,
-le trait `cloud`), l'ADR 0075 (la pompe) et l'ADR 0106 D12 (`files`, le refus des verbes de la machine). **Complète** l'ADR 0049 (le
-budget de session, le plafond cloud).
+**Statut** : suspendu (2026-12-04), motif « hors abonnement ». Proposé le 2026-12-03 (Farrenc), carte 334, « sessions Claude Cloud
+qui déposent leurs artefacts sur le siège local ». Seul D5 est construit, réduit à l'atelier (voir « Suspendu »). Le reste du texte
+est celui de la proposition : il n'est pas en vigueur.
 
 ## Le contexte
 
@@ -172,3 +170,17 @@ debussy, *outgoing* / dépôt partant (à l'entrée *Repository*) et *Session bu
 (`session/remote.py` est la branche atelier de `Harnesses`), *hosted* (la brique Host), *relay* (le relais de la console), *bridge*,
 *proxy*, et *empreinte* pour le contenu d'un Kit (*Fingerprint* est celle du certificat de la porte des ateliers). L'agent et la session
 de la plateforme se disent toujours « de la plateforme » : ce ne sont ni un agent ni une session de Debussy.
+
+## Suspendu (2026-12-04, carte 334 recadrée)
+
+- **Le motif : hors abonnement.** Managed Agents se facture à l'usage, sur une clé d'API ; le Directeur veut que rien ne sorte de son
+  abonnement. D1 à D4 et D6 à D12 ne sont pas construits. Leur code (la pompe, `managed.py`, `managed_stream.py`, `account/managed.py`,
+  le trait `cloud`, le plafond cloud, `outgoing`) reste sur la branche `card-334`, en archive ; la PR 1192 est fermée sans fusion.
+- **D5 est construit sans le trait `cloud`** (branche `card-334-away`) : `Bearer.away` ne vient que du runner, et le refus des verbes
+  de la machine le lit (amendement de 0106 D12, qui porte la règle). Le motif du dernier run en échec (D8) est construit dans
+  `card show` seul, sans budget de session.
+- **Les amendements annoncés de 0049, 0075 et 0090 ne s'appliquent pas.** Celui de 0106 D12 se réduit au refus lu sur le jeton.
+- **Les gardes et les mots** : seules `334:C1` (le refus) et `334:C2` (`card show`) existent ; le glossaire ne gagne que *Away*.
+- **Ce qui le ferait revenir** : une session hors du Mac qui reste dans l'abonnement et garde le flux (la note de mesure de la carte
+  334 dit si Claude Code sur le web le permet), ou un Directeur qui accepte une clé d'API. L'atelier sur VM, nommé ici en plan B,
+  reste ouvert (ADR 0106).
