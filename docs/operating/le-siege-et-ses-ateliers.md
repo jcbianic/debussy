@@ -24,10 +24,12 @@ l'a jointe. C'est toujours l'atelier qui appelle le siège : aucun port ne s'ouv
   curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | DEBUSSY_VERSION=v0.2.0-nightly.18 sh
   ```
 
-  Tant que le dépôt est privé, il faut un `gh auth login` qui le lit. Le pair a aussi `claude` (Claude Code) connecté sous **son** compte, et `gh auth`
+  Le dépôt est public : l'installation n'exige pas de `gh auth login`. Le pair a aussi `claude` (Claude Code) connecté sous **son** compte, et `gh auth`
   qui lit et pousse sur les dépôts des boards dont il recevra des cartes.
-- **Entre les deux**, un chemin réseau jusqu'à la porte des ateliers (étape suivante). Pour que le pair entre aussi dans la console sous son login, celle-ci
-  doit lui être joignable : voir [le siège sur le réseau local](le-siege-sur-le-reseau.md).
+- **Entre les deux**, un chemin réseau jusqu'à la porte des ateliers (étape suivante), **et** l'accès du pair à la console, avant même de l'inviter. Sur deux
+  machines, ce n'est pas un supplément : le lien d'invitation s'ouvre dans la console, c'est là que le pair choisit le mot de passe que `runner join` lui
+  demandera, et c'est là qu'il crée ensuite ses cartes. Deux voies, toutes deux dans [le siège sur le réseau local](le-siege-sur-le-reseau.md) : une adresse
+  privée en `[listen]` (ou `--listen`), ou un tunnel SSH ou un VPN depuis le poste du pair.
 
 ## Le siège : ouvrir la porte, inviter le pair
 
@@ -61,13 +63,19 @@ notez-la. On la relit aussi plus tard, sans redémarrer :
 debussy runner list
 ```
 
-imprime une ligne par atelier, puis la ligne `hub` du siège, puis `door fingerprint <sha256>` (la même empreinte).
+imprime d'abord la ligne `hub` du siège (créée avec le ledger), puis une ligne par atelier, puis `door fingerprint <sha256>` (la même empreinte).
 
 ### 3. Inviter le pair
 
 ```
-debussy director invite alice --name "Alice"
+debussy director invite alice --name "Alice" [--listen 192.168.1.20]
 ```
+
+**Avant d'inviter, la console doit être joignable par le pair.** Le lien est celui de la console : `http://<adresse de [listen]>:<port de la console>/welcome#…`,
+avec le port de `[ports]`. Tant que `[listen]` est la boucle locale (le défaut), le lien porte `127.0.0.1` et ne s'ouvre pas depuis la machine du pair.
+Posez donc `[listen]` (ou `--listen`, que `invite` accepte comme `start`) sur l'adresse privée du siège, ou transmettez le lien tel quel et faites arriver le
+pair jusqu'à la console par un tunnel SSH, en gardant le même port des deux côtés (voir [le siège sur le réseau local](le-siege-sur-le-reseau.md)).
+Un lien ouvert sur un port ou une adresse que le pair n'atteint pas bloque tout : sans mot de passe choisi, pas de `join`.
 
 La commande ne tourne que dans un terminal (elle sort en 3 sinon : ne la lancez pas depuis une session d'agent). Elle imprime le lien où le pair choisit
 son mot de passe (douze caractères au moins) ; ce lien sert une fois, pendant vingt-quatre heures, et vaut un mot de passe tant qu'il n'a pas servi.
@@ -97,7 +105,7 @@ n'en bougez plus (`.debussy-runner/` s'y crée, relatif au dossier courant).
    ```
 
    La commande demande le mot de passe choisi dans le navigateur (toujours demandé), puis imprime
-   `joined https://<adresse>:3152 as runner <id>; `debussy runner serve --folder .debussy-runner` takes its orders`. Elle écrit `.debussy-runner/runner.toml`
+   ``joined https://<adresse>:3152 as runner <id>; `debussy runner serve --folder .debussy-runner` takes its orders``. Elle écrit `.debussy-runner/runner.toml`
    (droits `0600`) : l'adresse, l'identifiant de l'atelier, son jeton et l'empreinte épinglée. Sans `--fingerprint`, dans un terminal, elle affiche l'empreinte
    que montre la porte et demande de la confirmer : comparez-la à celle du siège. Hors d'un terminal, `--fingerprint` est obligatoire. `--name` nomme l'atelier
    (par défaut, le nom de la machine) : c'est ce nom que la console affichera. Un second `join` dans le même dossier garde l'identifiant.
@@ -118,7 +126,7 @@ n'en bougez plus (`.debussy-runner/` s'y crée, relatif au dossier courant).
    ```
 
    L'atelier prend les ordres du siège en boucle, toutes les quelques secondes, et son travail va sous `.debussy-runner/runs`. Laissez ce terminal ouvert :
-   `Ctrl-C` l'arrête (`stopped`). `--once` prend ce qui attend une fois, puis s'arrête. `--folder` des trois commandes désigne un autre dossier que
+   `Ctrl-C` l'arrête (`stopped`). `--once` prend ce qui attend une fois, puis s'arrête. `--folder` de `join` et de `serve` (`list` n'en a pas) désigne un autre dossier que
    `.debussy-runner`.
 
 ## Vérifier que le passage a marché
@@ -170,7 +178,7 @@ son identifiant. Si ce n'était pas le cas, supprimez `.debussy-runner/runner.to
 Chaque commande ci-dessus a été confrontée à son `--help` et au code de la version `v0.2.0-nightly.19`. La **répétition de bout en bout n'a pas eu lieu** : elle
 demande de jouer `debussy director invite` et le premier login dans un terminal, ce qu'un agent ne fait pas. Les lignes de sortie citées (`runners:`,
 `door fingerprint`, `joined … as runner …`, `silencieux depuis …`) sont recopiées du code, pas d'une exécution ; la variante sur deux machines, le
-refus d'un `join` sur une ancienne empreinte et le lien d'invitation (son port suit-il `[ports]` ?) restent à éprouver.
+refus d'un `join` sur une ancienne empreinte restent à éprouver.
 
 ## Pas encore
 
