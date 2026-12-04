@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from debussy.artifact import Artifact, Artifacts, ArtifactType
+from debussy.artifact.model import Deposit
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -64,7 +65,7 @@ def test_the_files_of_a_deposit_are_kept_in_the_owners_folder_with_one_token(w):
     a, b = w.deposit(NOTES, [w.file("a.md", "un"), w.file("b.md", "deux")])
     assert (a.name, b.name, a.deposit.type) == ("a.md", "b.md", "notes")
     assert a.deposit.set == b.deposit.set != "" and a.deposit.file != b.deposit.file
-    assert w.artifacts.path(OWNER, a).read_text() == "un" and w.artifacts.path(OWNER, a).parent == w.media / "12"
+    assert w.artifacts.path(OWNER, a).read_text() == "un" and w.artifacts.path(OWNER, a).parent == w.media / "12" / "notes"
     assert list(w.artifacts.of(OWNER)) == [1, 2]
 
 
@@ -181,6 +182,36 @@ def test_pruned_files_are_marked_in_the_owners_transaction_then_dropped(w):
         w.artifacts.prune(OWNER, [b.place], 10)
     with pytest.raises(ValueError, match="kind"):
         w.artifacts.path("12", b)
+
+
+@pytest.mark.proves("333:C1")
+def test_each_deposit_of_a_type_is_a_new_file_in_the_types_folder_and_the_first_is_left_alone(w):
+    [a] = w.deposit(NOTES, [w.file("n.md", "un")])
+    [b] = w.deposit(NOTES, [w.file("n.md", "deux")])
+    folder = w.media / "12" / "notes"
+    assert a.deposit.file != b.deposit.file and a.deposit.file.startswith("notes/")
+    assert sorted(p.name for p in folder.iterdir()) == sorted(x.deposit.file.split("/")[1] for x in (a, b))
+    assert w.artifacts.path(OWNER, a).read_bytes() == b"un" and w.artifacts.path(OWNER, b).read_bytes() == b"deux"
+
+
+def test_captures_are_kept_under_the_types_folder(w):
+    m = w.file("m.toml", manifest(("a.png", "before", ""), ("b.png", "after", "")))
+    a, b = w.deposit(SCREENS, [m, w.file("a.png", PNG), w.file("b.png", PNG)])
+    assert {w.artifacts.path(OWNER, x).parent for x in (a, b)} == {w.media / "12" / "screens"}
+
+
+@pytest.mark.proves("333:C2")
+def test_a_deposit_from_before_the_folders_stays_flat_and_is_read_and_pruned_as_ever(w):
+    [a] = w.deposit(NOTES, [w.file("a.md", "ancien")])
+    flat = w.media / "12" / "0123456789ab-old.md"  # a line from before: its `file` has no folder
+    flat.write_text("ancien")
+    with w.ledger.lock, w.ledger.transaction():
+        old = w.artifacts.add(OWNER, 2, AT, DIRECTOR, "old.md", Deposit("notes", flat.name))
+    assert w.artifacts.path(OWNER, old) == flat and flat.read_text() == "ancien"
+    with w.ledger.lock, w.ledger.transaction():
+        w.artifacts.prune(OWNER, [a.place, old.place], 9)
+    w.artifacts.drop(OWNER, [a.place, old.place])
+    assert w.kept() == [] and not flat.exists()
 
 
 # ---- a folder a recipe wrote (ADR 0099): what the form takes of it, and the commit its depositor read

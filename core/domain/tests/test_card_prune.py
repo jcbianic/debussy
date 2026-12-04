@@ -70,7 +70,7 @@ def done(world):
 
 
 def files(w, n):
-    return sorted(p.name.split("-", 1)[1] for p in (w.media / n).glob("*") if "recap" not in p.name)
+    return sorted(p.name.split("-", 1)[1] for p in (w.media / n).rglob("*") if p.is_file() and "recap" not in p.name)
 
 
 # ---- the rule, pure

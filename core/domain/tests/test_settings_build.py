@@ -419,11 +419,14 @@ def test_without_env_local_the_instance_has_its_own_hidden_claude_folder(tmp_pat
     )  # bare: never ~/.claude
 
 
-def test_the_benches_are_at_the_instance_s_root_and_bare_in_the_runtime(tmp_path):
+@pytest.mark.proves("333:C3")
+def test_the_benches_are_in_the_runtime_with_or_without_an_instance(tmp_path):
     folder = _acme(tmp_path)
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
-    assert s.benches == folder / ".cards"
-    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).benches == Path("/h/runtime/.cards")
+    assert s.benches == tmp_path / "r" / "benches"
+    moved = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "XDG_STATE_HOME": str(tmp_path / "xdg"), "HOME": "/u"})
+    assert moved.benches == tmp_path / "xdg" / "debussy" / "acme" / "benches"
+    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).benches == Path("/h/runtime/benches")
 
 
 def test_env_local_places_the_claude_folder_elsewhere(tmp_path):

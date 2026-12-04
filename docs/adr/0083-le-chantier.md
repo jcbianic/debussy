@@ -84,6 +84,22 @@ Le chantier tient un dossier de plus par carte : **l'établi** (*bench* dans le 
   s'y appuient ; lui faire porter l'établi aurait changé son sens. L'interface passe de 13 à 14 noms.
 - Accepté : `git add -f` passe outre le `*` ; les cartes déjà en cours n'ont pas l'établi dans leur brief.
 
+## Amendement (carte 333) : l'établi dans le runtime
+
+L'établi quitte la racine de l'instance pour le runtime, hors de tout dépôt.
+
+- **Où.** `<runtime>/benches/<n>/` (`Settings.benches`, `~/.local/state/debussy/<instance>/benches/<n>/` ; sans instance,
+  `<runtime>/benches`). `CARDS_FOLDER` disparaît.
+- **Plus de `.gitignore`.** Le runtime n'est dans aucun dépôt : Chantier n'écrit plus rien dans `benches/` que le dossier de la carte, et un
+  `.gitignore` posé à la main y est laissé tel quel. Sans instance, `<runtime>/benches` est couvert par le `runtime/` du `.gitignore` racine.
+- **La tension est déplacée, pas levée.** Le brief (`bench_brief`) dit « hors de tout dépôt » : le chemin révélé au travail n'est plus
+  celui d'un dossier de l'instance, et `git add -f` n'a plus de sens. Mais c'est maintenant un chemin du runtime, où sont le ledger et la
+  clé (ADR 0015). Elle reste acceptable au même titre qu'avant : un pointeur, pas un accès (`IN_THE_WORK` tient).
+- **Pourquoi `.cards/` n'a jamais servi.** Il était à la racine de l'instance, où le hook bloque toute écriture : l'agent ne pouvait
+  pas y déposer ses brouillons. Le runtime n'est pas sous le hook, et les sessions tournent en `bypassPermissions`.
+- Inchangé : un pointeur et jamais un cwd, `clear` supprime l'établi avec la carte, `Worksites.bench(key) -> str`. Le rangement par type
+  dans l'établi (`<n>/<type>/`) est une convention de l'instance (ADR 0061), pas du core.
+
 ## Les gardes
 
 - Le module dans les couches de `lint-imports`, un contrat « Chantier ne nomme aucune brique » et un qui garde ses fichiers à

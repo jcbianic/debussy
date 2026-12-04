@@ -83,12 +83,12 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
 
 def test_purging_a_board_removes_the_benches_of_its_cards_and_no_other(two, tmp_path):
     w, ids = two
-    benches = tmp_path / "instance" / ".cards"
+    benches = tmp_path / "runtime" / "benches"
     w.with_benches(None, benches)
     for c in (*ids["doomed"], *ids["kept"]):
         (Path(w.cards._worksite.bench(str(c))) / "draft.md").write_text("x")
     assert w.cards.purge("doomed") == []
-    assert [p.name for p in sorted(benches.iterdir(), key=lambda p: p.name)] == [".gitignore", str(ids["kept"][0])]
+    assert [p.name for p in sorted(benches.iterdir(), key=lambda p: p.name)] == [str(ids["kept"][0])]
 
 
 def test_the_sessions_of_the_cards_that_go_are_archived_and_what_runs_is_stopped_first(two):

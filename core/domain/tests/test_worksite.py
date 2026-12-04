@@ -3,7 +3,6 @@ clones it is told, what git says of a tree, a pull request's state, and the fold
 
 import json
 import os
-import subprocess
 import time
 from pathlib import Path
 
@@ -452,20 +451,7 @@ def test_an_owner_has_its_bench_apart_from_its_work_folders(tmp_path):
     assert path == str(tmp_path / ".benches" / "12") and Path(path).is_dir() and not any(Path(path).iterdir())
     (Path(path) / "kept.md").write_text("x")
     assert sites.bench("12") == path and (Path(path) / "kept.md").read_text() == "x"
-    assert (tmp_path / ".benches" / ".gitignore").read_text() == "*\n"
-
-
-def test_a_bench_is_ignored_by_the_repository_it_stands_in(tmp_path):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    git(repo, "init", "-q", "-b", "main")
-    bench = Path(Worksites(None, benches=repo / ".benches").bench("12"))
-    (bench / "draft.md").write_text("x")
-    (repo / "seen.md").write_text("y")
-    status = subprocess.run(
-        ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"], check=True, capture_output=True, text=True
-    ).stdout
-    assert status == "?? seen.md\n"
+    assert [p.name for p in (tmp_path / ".benches").iterdir()] == ["12"]  # no .gitignore: the benches stand in no repository
 
 
 def test_a_bench_needs_no_repository_and_no_root(tmp_path):
@@ -494,7 +480,7 @@ def test_an_owner_s_bench_goes_with_it_even_when_a_work_folder_is_kept(tmp_path)
     (Path(sites.bench("13")) / "other.md").write_text("y")
     assert sites.clear("12") == [str(work)]
     assert not (tmp_path / ".benches" / "12").exists()
-    assert (tmp_path / ".benches" / "13" / "other.md").read_text() == "y" and (tmp_path / ".benches" / ".gitignore").read_text() == "*\n"
+    assert (tmp_path / ".benches" / "13" / "other.md").read_text() == "y"
 
 
 def test_a_bench_goes_with_its_owner_with_no_root_too(tmp_path):

@@ -4,7 +4,7 @@ of no ledger held: it has none.
     Worksites(root, pulls=)       `root`: where each owner has its folder (None: no folder is made); `pulls`: a pull request's state; `benches`: where
                                   each owner's bench is (None: none)
     open(key, repositories)       the owner's folder and a work folder per repository, made now, empty; None when none can be made
-    bench(key)                    the owner's bench, `<benches>/<key>`, made now, ignored by git whatever repository it stands in; empty when none
+    bench(key)                    the owner's bench, `<benches>/<key>`, made now, in no repository; empty when none
     changes(key, asked)           what each head changed against its base, `(prefix, name, clone, head, base)`, read now: on the seat's copy of
                                   `name` for a key at an atelier, else on the clone (ADR 0103 D6)
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
@@ -117,16 +117,12 @@ class Worksites:
 
     def bench(self, key: str) -> str:
         """The owner's bench, `<benches>/<key>`, made if it is not there, never emptied: a folder of its own, apart from its work folders, that
-        needs no root and no repository. `<benches>/.gitignore` (`*`) is written when it is missing and never rewritten, so that no
-        repository the benches stand in sees them. Empty, and nothing said, when there are no benches or a folder cannot be made."""
+        needs no root and no repository, and standing in none (the runtime), so it needs no `.gitignore`. Empty, and nothing said, when there are no benches or a folder cannot be made."""
         if self._benches is None:
             return ""
         home = self._benches / key
         try:
             home.mkdir(parents=True, exist_ok=True)
-            ignore = self._benches / ".gitignore"
-            if not ignore.exists():
-                ignore.write_text("*\n")
         except OSError:
             return ""
         return str(home)

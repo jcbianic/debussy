@@ -3,7 +3,7 @@ module of the domain, not a brick: it knows what an artifact is deposited on onl
 artifacts and by those that declare their types (who read the vocabulary: `FORMS`, `INTERACTIVES`, the axes' bounds, `ArtifactType`).
 
     artifacts = Artifacts(ledger, media=root)   # its table, `artifacts` (SCHEMA_V1): a row per deposit, by owner and place; its files
-                                                # in the media, a folder per owner under `root`
+                                                # in the media, a folder per owner under `root`, then one per type
     with artifacts.prepare("ticket:12", type, files) as ready:   # (1) checked by its form, copied, the lock released
         ...                                     # (2) in the owner's transaction, a line each, then:
         artifacts.add("ticket:12", place, at, actor, name, deposit)           # its row at that line's place; a failure drops the files

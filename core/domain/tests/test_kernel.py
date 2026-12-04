@@ -333,7 +333,19 @@ def test_media_drops_only_a_file_of_its_own_key_never_a_path_that_leaves_it(tmp_
     kept = media.write(1, "a.md", b"x")
     outside = tmp_path / "outside.txt"
     outside.write_text("x")
-    for name in ("", "..", "../outside.txt", "../../outside.txt", "sub/a.md", kept + "/.."):
+    for name in (
+        "",
+        "..",
+        "../outside.txt",
+        "../../outside.txt",
+        "a/b/c.md",
+        "sub/..",
+        "../a.md",
+        "/a.md",
+        "sub/",
+        "sub\\a.md",
+        kept + "/..",
+    ):
         with pytest.raises(DomainError) as e:
             media.drop(1, name)
         assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
@@ -341,6 +353,24 @@ def test_media_drops_only_a_file_of_its_own_key_never_a_path_that_leaves_it(tmp_
     media.drop(1, kept)
     media.drop(1, kept)  # already gone: nothing to say
     assert not media.path(1, kept).exists()
+
+
+def test_media_keeps_a_file_under_a_folder_of_its_own_and_drops_it_there(tmp_path):
+    media = Media(tmp_path / "media")
+    source = tmp_path / "f.md"
+    source.write_text("x")
+    name = media.keep(12, source, under="framing")
+    assert name.startswith("framing/") and name.endswith("-f.md")
+    assert media.path(12, name).parent == tmp_path / "media" / "12" / "framing"
+    assert media.path(12, name).read_text() == "x"
+    odd = media.keep(12, source, under="we ird/ty pe")  # sanitised like a file name
+    assert odd.split("/")[0] == "we-ird-ty-pe" and odd.count("/") == 1
+    media.drop(12, name)
+    assert not media.path(12, name).exists() and source.exists()
+    for bad in ("..", "."):
+        with pytest.raises(DomainError) as e:
+            media.keep(12, source, under=bad)
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
 
 
 def test_a_keys_folder_is_cleared_whole_and_no_other(tmp_path):
