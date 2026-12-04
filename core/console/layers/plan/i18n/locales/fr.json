@@ -202,16 +202,11 @@
       "awaits": "Attend votre réponse",
       "working": "au travail",
       "quiet": "silencieux",
-      "conversations": "{n} conversation(s) sur le plan",
-      "missing": "Agent introuvable : aucun agent ne porte ce nom",
       "collapsed": "Fermez la conversation pour revoir l'équipe.",
       "source": "Déclarée dans {file}",
       "emptyTitle": "Le plan n'a pas encore d'équipe",
       "emptyBody": "Une recrue lit le plan et le trie avec vous ; armer reste votre geste. L'équipe se déclare dans l'instance, comme celle d'un board :",
-      "copy": "Copier la ligne",
-      "emptyPr": "Elle passe par la PR de l'instance. Un agent doit d'abord exister : page Agents.",
-      "agents": "page Agents",
-      "unreadable": "L'équipe n'a pas pu être lue."
+      "emptyPr": "Elle passe par la PR de l'instance. Un agent doit d'abord exister : page Agents."
     },
     "talk": {
       "fold": "Conversation",

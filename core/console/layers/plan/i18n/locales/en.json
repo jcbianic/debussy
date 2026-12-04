@@ -202,16 +202,11 @@
       "awaits": "Waiting for your answer",
       "working": "working",
       "quiet": "quiet",
-      "conversations": "{n} conversation(s) on the plan",
-      "missing": "Agent not found: no agent bears this name",
       "collapsed": "Close the conversation to see the team again.",
       "source": "Declared in {file}",
       "emptyTitle": "The plan has no team yet",
       "emptyBody": "A recruit reads the plan and sorts it with you; arming stays your act. The team is declared in the instance, like a board's:",
-      "copy": "Copy the line",
-      "emptyPr": "It goes through the instance's PR. An agent must exist first: Agents page.",
-      "agents": "Agents page",
-      "unreadable": "The team could not be read."
+      "emptyPr": "It goes through the instance's PR. An agent must exist first: Agents page."
     },
     "talk": {
       "fold": "Conversation",
