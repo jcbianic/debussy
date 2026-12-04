@@ -69,3 +69,11 @@ d'atelier (exit 3, « pas encore à l'atelier : T5 »).
 ## Ce qui la ferait revenir
 
 Un atelier joignable par le siège, ou une session qui change d'atelier.
+
+## Amendé (2026-12-04, carte 334) : D12, le refus des verbes de la machine se lit sur le jeton
+
+Le refus de `run`, `test` et `card artifact --run` ne lit plus `session.runner` à chaque commande : il lit `Bearer.away`, que
+`Sessions.bearer` calcule avec le jeton (un run est *ailleurs* quand sa session est née à un atelier). Le motif devient « cette
+commande lance du travail sur la machine du siège ; un run qui travaille hors de cette machine ne la demande pas ». C'est une règle de
+la porte, pas une étape : si T5 donne ces verbes à l'atelier, c'est sur sa machine, et la porte du siège les refuse toujours à un run
+ailleurs.

@@ -193,6 +193,12 @@ Said of a runner the hub has heard nothing from for longer than it allows: the `
 going are lost, for good. French: *absent*.
 _Avoid_: Offline, down, dead
 
+**Away** (a run):
+Said of a run whose work is not on the hub's machine: today, a run at a Director's runner. Its run token says so at the door, which
+refuses it the commands that launch work on the hub's machine (`run`, `test`, `card artifact --run`) (ADR 0106, D12 as amended by
+card 334). French: *ailleurs*.
+_Avoid_: Remote (`Remote` is the router's branch to the runners), offsite, external
+
 **Transfer**:
 Giving a card to another Director, or to none, so that its next sessions run on another runner; no session moves. French: *transfert*.
 _Avoid_: Relief, handover, move, migration

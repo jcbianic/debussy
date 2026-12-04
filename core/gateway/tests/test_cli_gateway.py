@@ -209,12 +209,23 @@ def test_a_runner_run_s_cli_acts_as_its_session_through_the_door(served):
     assert f"session {session}\n" in out.decode() and "name alpha" in out.decode()
 
 
+@pytest.mark.proves("334:C1")
 def test_a_verb_of_the_machine_from_a_runner_run_is_refused(served):
     world, client = served
     _, secret = a_runner_run(world)
     for argv in (("run", "--", "true"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
         status, _, out, err, code = call(client, secret, *argv, files={})
         assert (status, code, out) == (200, [3], b""), argv  # refused: the stream says it, exit 3
-        assert "atelier" in err.decode() and "T5" in err.decode()
+        assert "hors de cette machine" in err.decode()
     _, _, _, _, code = call(client, secret, "whoami", files={})
     assert code == [0]  # what is not of the machine still runs
+
+
+@pytest.mark.proves("334:C1")
+def test_a_verb_of_the_machine_from_a_hub_run_passes_the_door(served):
+    world, client = served
+    _, _, token = a_run(world)
+    for argv in (("run", "--help"), ("test", "--help"), ("card", "artifact", "--id", "1", "--run", "x", "--help")):
+        status, _, _, err, code = call(client, token, *argv)
+        assert (status, code) == (200, [0]), (argv, err)
+        assert "hors de cette machine" not in err.decode()

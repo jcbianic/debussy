@@ -51,10 +51,11 @@ def is_director(p: Party | str) -> bool:
 
 @dataclass(frozen=True)
 class Bearer:
-    """Who a run's token proves: the session and the run (their ids) it was born with. Proved at the door by the token, where a `Caller` is not."""
+    """Who a run's token proves: the session and the run (their ids) it was born with, and whether it works `away` from the Hub's machine (at a runner, ADR 0106 D12). Proved at the door by the token, where a `Caller` is not."""
 
     session: str
     run: str
+    away: bool = False  # the run works at a runner, away from the Hub's machine: the door refuses it the machine's verbs (ADR 0106 D12)
 
 
 def engine(entry: str) -> Caller:
