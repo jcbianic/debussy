@@ -1,5 +1,5 @@
 // Which of an owner's conversations is shown, and who a message from its panel is for: take one (`pick`), begin another (`begin`), show the one a first message made born (`born`),
-// go back to the default (`reset`). Written once here for every owner that talks to an agent (the agent's page, a board's recruit, the plan's): it lives with the owner, not in the
+// go back to the default (`reset`). Written once here for every owner that talks to an agent (the agent's page, a team's recruit, the plan's): it lives with the owner, not in the
 // pane, for the slideover unmounts its content on closing and a recruit's panel on each tab, and the conversation chosen must outlive them. No effect: it reads nothing, sends nothing.
 /** A conversation as the choice needs it: its name, whether it is archived, the session it runs on. */
 interface Choosable { name: string; archived?: boolean; current?: unknown }
