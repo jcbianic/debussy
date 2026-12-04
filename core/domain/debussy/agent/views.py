@@ -21,8 +21,8 @@ from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionState, SessionView
 
 
-class Tuning(BaseModel):
-    """What a card asks of the agent that takes it, at its creation (card 353, ADR 0115): the `harness` its sessions run on, the `model` and the
+class Tuning(View):
+    """What an owner asks of the agent that takes it, at its birth (ADR 0115): the `harness` its sessions run on, the `model` and the
     `effort` they work with. Each is optional, empty is the agent file's own. The model is a free word, as in the file; the effort one of its
     list. Fixed at creation: nothing edits it."""
 
@@ -58,11 +58,9 @@ class Birth(BaseModel):
     runner: str = ""  # the runner its sessions work at (ADR 0106), for good; empty: the Hub's. A delegation and a relief keep their giver's
     read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0079)
 
-    tuning: Tuning | None = (
-        None  # what the card of a handler asked at its creation (card 353): laid over the role's harness, model and effort
-    )
+    tuning: Tuning | None = None  # what its owner asked at its birth (ADR 0115): laid over the role's harness, model and effort
 
-    model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, or a card's tuning's, not the birth's
+    model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, or a tuning's, not the birth's
 
     @field_validator("role")
     @classmethod
@@ -998,7 +996,7 @@ class AgentHarness(View):
 
 
 class TunedHarness(View):
-    """A harness a card may be tuned to, as Session says it: `name` (what a person calls its CLI), whether it takes a `models` list (else its
+    """A harness an owner may tune to, as Session says it: `name` (what a person calls its CLI), whether it takes a `models` list (else its
     sessions keep the harness's own model and effort), `why` it cannot launch ("" when it can), whether it is the `default` one."""
 
     harness: str
@@ -1009,7 +1007,7 @@ class TunedHarness(View):
 
 
 class Tuned(View):
-    """The tuning a card of this agent would have (card 353): the harness, the model and the effort retained, each with where it comes from
+    """The tuning an owner of this agent would give (ADR 0115): the harness, the model and the effort retained, each with where it comes from
     (`asked`, `agent`, its file, `instance`, the instance's own, or `harness`, the harness's); the `harnesses` offered; what the retained
     harness does not hold of the agent's file (`unheld`) and what it clears of what was asked or written (`cleared`: a harness without models takes
     no model and no effort). Without a request, the defaults: what the form shows."""
