@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceExtension, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -9,6 +9,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   /** The last check of the updates (the gateway checks on its own, at start then every 6 h); `fresh`: a check now, which
    * queries Debussy's repository (a few seconds). */
   update: (fresh = false) => gateway<UpdateCheck>("/api/instance/update", { query: fresh ? { fresh: true } : {} }),
+  /** Where the instance's folder stands against the branch it follows: read locally (git, no network); `fresh`: a fetch first (at most one a minute, a few seconds). */
+  repository: (fresh = false) => gateway<InstanceRepository>("/api/instance/repository", { query: fresh ? { fresh: true } : {} }),
   /** The upkeep: its sessions, its definition, the restart, the pause, and what waits for the Director (computed by the domain). */
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
   /** What waits in the draft (a read of files, outside the ledger), and how the last publication went. */

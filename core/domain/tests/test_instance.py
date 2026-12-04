@@ -7,7 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from debussy import instance as instance_module
+from debussy.git import Position
 from debussy.instance.scaffold import entries, in_checkout, init
+from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
 from debussy.kernel.settings import Settings
@@ -540,3 +543,98 @@ def test_the_listen_address_is_read_in_the_instance_s_local_settings(tmp_path):
     folder = define(tmp_path)
     (folder / ".env.local").write_text("DEBUSSY_LISTEN_ADDRESS=10.0.0.5\n")
     assert read_local(folder) == {"DEBUSSY_LISTEN_ADDRESS": "10.0.0.5"}
+
+
+# --- the repository of the instance's folder (card 343) ---
+
+
+class Repo:
+    """A folder whose position and fetches are told by the test: what `look` and `fetch` answer, and how often each was asked."""
+
+    def __init__(self, tmp_path):
+        folder = tmp_path / "demo"
+        folder.mkdir()
+        (folder / "debussy.toml").write_text(TOML)
+        self.folder, self.at = folder, "2026-01-01T10:00:00Z"
+        self.position = Position(
+            True, "7afe0e8", "main", "origin/main", behind=1, ahead=0, fetched="2026-01-01T09:00:00Z", pull="git -C /d pull --ff-only"
+        )
+        self.fetches, self.looks, self.works = 0, 0, True
+
+    def look(self, folder):
+        self.looks += 1
+        return self.position
+
+    def fetch(self, folder):
+        self.fetches += 1
+        return self.works
+
+    def keeper(self, world, tmp_path):
+        s = Settings(home=None, runtime=tmp_path / "state", instance=read(self.folder))
+        return instance_module.wire(
+            s, world.sessions, world.assignments, world.runtime_for(s), look=self.look, fetch=self.fetch, clock=lambda: self.at
+        )
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return Repo(tmp_path)
+
+
+def test_the_instance_reads_its_repository_now_and_fetches_at_most_once_a_minute(world, repo, tmp_path):
+    k = repo.keeper(world, tmp_path)
+    assert k.repository().behind == 1 and repo.fetches == 0  # a plain read fetches nothing
+    k.repository(fresh=True)
+    assert repo.fetches == 1
+    repo.at = shifted(repo.at, 30)
+    k.repository(fresh=True)
+    assert repo.fetches == 1  # within the minute: the local reading alone
+    repo.at = shifted(repo.at, 31)
+    k.repository(fresh=True)
+    assert repo.fetches == 2
+    repo.position = Position(True, "9999999", "main", "origin/main")  # a pull made in a terminal shows at the next read
+    v = k.repository()
+    assert (v.gap, v.commit, v.state) == ("", "9999999", "tracked")
+
+
+@pytest.mark.proves("343:C5")
+def test_a_failed_fetch_keeps_the_last_figures_and_says_why_and_when(world, repo, tmp_path):
+    k = repo.keeper(world, tmp_path)
+    ok = k.repository(fresh=True)
+    assert ok.failed is False and ok.checked_at == repo.at
+    repo.works = False
+    repo.at = shifted(repo.at, 120)
+    v = k.repository(fresh=True)
+    assert (v.behind, v.gap) == (1, "behind")  # the remote refs did not move: the figures stand
+    assert v.failed is True and v.checked_at == repo.at and v.fetched_at == "2026-01-01T09:00:00Z"
+    repo.works, repo.at = True, shifted(repo.at, 120)
+    assert k.repository(fresh=True).failed is False
+
+
+@pytest.mark.proves("343:C9")
+@pytest.mark.parametrize(
+    ("position", "state"),
+    [
+        (Position(), "none"),
+        (Position(True, "7afe0e8", ""), "detached"),
+        (Position(True, "7afe0e8", "main"), "untracked"),
+        (Position(True, "7afe0e8", "main", "origin/main", gone=True, behind=2), "gone"),
+    ],
+)
+def test_a_detached_untracked_or_gone_repository_shows_no_gap(world, repo, tmp_path, position, state):
+    repo.position = position
+    k = repo.keeper(world, tmp_path)
+    v = k.repository(fresh=True)
+    assert (v.state, v.gap) == (state, "")
+    assert repo.fetches == (1 if state in ("gone",) else 0)  # nothing to fetch unless a branch is followed
+
+
+def test_modified_files_never_make_a_gap(world, repo, tmp_path):
+    repo.position = Position(True, "7afe0e8", "main", "origin/main", modified=4)
+    v = repo.keeper(world, tmp_path).repository()
+    assert (v.modified, v.gap) == (4, "")
+
+
+def test_without_an_instance_the_repository_is_none(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "state"))
+    assert k.repository(fresh=True).state == "none"

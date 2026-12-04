@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -883,6 +884,53 @@ def test_instance_show_names_the_debussy_sources_that_disagree_with_the_cli(monk
     )
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     assert "discordant debussy-extra" in cli("instance", "show").output
+
+
+@pytest.mark.proves("343:C7")
+def test_instance_show_says_the_repository_s_position_as_the_console_reads_it(monkeypatch, tmp_path, cli):
+    bare, folder, other = tmp_path / "bare.git", tmp_path / "demo", tmp_path / "other"
+
+    def git(at, *args):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", str(at), *args],
+            check=True,
+            capture_output=True,
+        )
+
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    subprocess.run(["git", "clone", "-q", str(bare), str(other)], check=True, capture_output=True)
+    (other / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    git(other, "add", ".")
+    git(other, "commit", "-qm", "first")
+    git(other, "push", "-q", "origin", "HEAD:main")
+    subprocess.run(["git", "clone", "-q", str(bare), str(folder)], check=True, capture_output=True)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=folder))
+    assert re.search(r"^repository [0-9a-f]{7} \(main → origin/main\): up to date$", cli("instance", "show").output, re.M)
+    git(other, "commit", "-q", "--allow-empty", "-m", "second")
+    git(other, "push", "-q", "origin", "HEAD:main")
+    git(folder, "fetch", "-q")
+    git(folder, "commit", "-q", "--allow-empty", "-m", "mine")
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "B"\nversion = "0.1.0"\n')
+    found = re.search(r"^repository .*$", cli("instance", "show").output, re.M)
+    assert found
+    line = found[0]
+    assert line.endswith("(main → origin/main): 1 to pull, 1 not pushed, 1 modified")
+    seen = wiring.debussy(wiring.settings()).instance.repository()  # the console's reading: the same figures
+    assert (seen.behind, seen.ahead, seen.modified) == (1, 1, 1)
+    assert "repository" not in json.loads(cli("instance", "show", "--json").output)  # --json stays About: it starts no git
+
+
+def test_instance_show_says_where_the_repository_is_not_followed(monkeypatch, tmp_path, cli):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    assert "repository - (not a git repository)" in cli("instance", "show").output
+    subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True
+    )
+    assert re.search(r"repository [0-9a-f]{7} \(main\): no upstream", cli("instance", "show").output)
+    subprocess.run(["git", "-C", str(tmp_path), "checkout", "-q", "--detach"], check=True)
+    assert re.search(r"repository - \(detached HEAD at [0-9a-f]{7}\)", cli("instance", "show").output)
 
 
 def test_instance_show_says_nothing_to_migrate(monkeypatch, tmp_path, cli):

@@ -76,6 +76,8 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: 
         detail: a.updatable ? detail : t("shell.attention.behind.notUpdatable", { detail }),
       };
     }
+    case "repo_behind": return { title: t("shell.attention.repo_behind.title", { n: a.count }), detail: a.source };
+    case "repo_ahead": return { title: t("shell.attention.repo_ahead.title", { n: a.count }), detail: "" };
     case "changed": return { title: t("shell.attention.changed.title"), detail: a.changes.map((c) => changeSaid(c, tongue)).join(" · ") };
     case "no_session": return { title: t("shell.attention.no_session.title"), detail: t("shell.attention.no_session.detail") };
     case "unfilled": return {

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -33,6 +34,7 @@ TOUCHING = {
     "/cards/board/{}/clone": "the shape of a board's clone: git read from its refs, without a fetch, 3 + D processes (D: the branches drawn, at most 16): every 60 s while the page is shown",
     "/cards/board/{}/releases": "the first tag of each delivered card: GitHub's merged pull requests (one `gh pr list`) and the clone's tags (a process a tag), read on demand once the lens opens, then every 5 minutes while it stays open",
     "/runners": "each runner's last beat, read from its small file under <runtime>/runners (a beat is kept in a file and moves no mark: ADR 0106): every 10 s while the Observabilité page is shown",
+    "/instance/repository": "the instance's folder read by git, no fetch and no lock (one status, a log when behind): every 60 s while a page is shown",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
     "/instance/draft": "what waits in the instance's draft and how the last publication went: the draft's gestures (a git log of its worktree) and two small files under <runtime>",
 }
@@ -106,7 +108,7 @@ def polled_routes() -> set[str]:
     return {routes[api][method] for api, method in calls}
 
 
-def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, tmp_path):
+def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, demo_folder, tmp_path):
     world.remote("acme/b")  # the board's repository, cloned: the clone's shape is read from it
     world.define(  # its cards have an handler: a card's tree is read from it
         "b",
@@ -115,6 +117,12 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[[recipes]]\nid = "serve"\nrun = "true"\n',
     )
     world.clone("b")
+    subprocess.run(
+        ["git", "init", "-q", str(demo_folder)], check=True
+    )  # the instance's folder is a repository: its position is read by git
+    subprocess.run(
+        ["git", "-C", str(demo_folder), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True
+    )
     world.with_servers(tmp_path / "servers")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     agent = world.folder.parent / "agents" / "card-handler.toml"

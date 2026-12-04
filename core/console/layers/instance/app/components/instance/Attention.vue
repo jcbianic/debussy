@@ -30,9 +30,9 @@ function press(a: Attention) {
         <ul v-if="attentionAgents(a).length" class="instance-attention__agents">
           <li v-for="x in attentionAgents(a)" :key="x.id"><NuxtLink :to="`/agents/${encodeURIComponent(x.id)}`" data-test="attention-agent">{{ x.name }}</NuxtLink></li>
         </ul>
-        <div v-for="l in attentionLogins(a)" :key="l.server" class="instance-attention__login">
+        <div v-for="l in attentionCommands(a)" :key="l.id" class="instance-attention__login">
           <code class="mono" data-test="attention-command">{{ l.command }}</code>
-          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="t('instance.attention.copy', { server: l.server })"
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="l.server ? t('instance.attention.copy', { server: l.server }) : t('instance.repository.copy')"
                    data-test="attention-copy" @click="emit('copy', l.command)" />
         </div>
         <div v-if="instanceActButton(a.act ?? '', tongue)" class="instance-attention__acts">

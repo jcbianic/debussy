@@ -104,3 +104,15 @@ test("the agents that still get the account's connectors lead to the table of ag
   (find("[data-test=attention-act-agents]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.act, [["agents"]]);
 });
+
+test("343:C1 repo_behind offers to copy the module Git's command, as it came; repo_ahead is info and offers none", async () => {
+  const behindRepo = item({ kind: "repo_behind", tone: "warn", count: 3, source: "origin/main", command: "git -C '/my folder' pull --rebase" });
+  const ahead = item({ kind: "repo_ahead", tone: "info", count: 1 });
+  const { find, findAll, emitted } = await mount(Attention, { items: [behindRepo, ahead], busy: "" });
+  assert.deepEqual(findAll("[data-test=attention]  li[data-test^=attention-repo]").map((r) => [r.getAttribute("data-test"), r.getAttribute("data-tone")]), [["attention-repo_behind", "warn"], ["attention-repo_ahead", "info"]]);
+  assert.match(find("[data-test=attention-repo_behind]")!.textContent!, /Le dépôt de l'instance a 3 commits[\s\S]*origin\/main/);
+  assert.deepEqual(findAll("[data-test=attention-command]").map((c) => c.textContent), ["git -C '/my folder' pull --rebase"]);
+  (find("[data-test=attention-copy]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["git -C '/my folder' pull --rebase"]]);
+  assert.equal(find("[data-test=attention-repo_ahead] [data-test=attention-command]"), null);
+});

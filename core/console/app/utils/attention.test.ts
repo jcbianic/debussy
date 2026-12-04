@@ -110,3 +110,13 @@ test("the quota's line counts the cards in line, says when everything resumes, a
   assert.equal(attentionWords({ ...queued, count: 1 }, fr, "UTC", now).title, "Quota atteint (7 jours) : 1 carte en file");
   assert.equal(attentionWords({ ...queued, count: 0 }, fr, "UTC", now).title, "Quota atteint (7 jours) : rien ne démarre");
 });
+
+test("343:C1 the instance's repository, behind and not pushed, is worded in both languages", () => {
+  both(a({ kind: "repo_behind", count: 3, source: "origin/main", command: "git -C /m pull --ff-only" }),
+    ["Le dépôt de l'instance a 3 commits que l'instance ne fait pas tourner", "origin/main"],
+    ["The instance's repository has 3 commits the instance does not run", "origin/main"]);
+  both(a({ kind: "repo_behind", count: 1, source: "origin/main" }),
+    ["Le dépôt de l'instance a 1 commit que l'instance ne fait pas tourner", "origin/main"],
+    ["The instance's repository has 1 commit the instance does not run", "origin/main"]);
+  both(a({ kind: "repo_ahead", tone: "info", count: 1 }), ["1 commit de l'instance n'est pas poussé", ""], ["1 commit of the instance is not pushed", ""]);
+});

@@ -39,7 +39,9 @@ def served(world, tmp_path):
         settings = Settings(home=None, runtime=tmp_path / "state", instance=read_instance(folder))
         debussy = world.debussy_for(settings)
         debussy.extensions.load(settings.instance, debussy, found=lambda: {"echo": lambda: lambda _: None})
-        app = create_app(debussy, sweep_every=0, update_every=0, watch_every=0, found=lambda: {"echo": echo_edge}, **options)
+        app = create_app(
+            debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=lambda: {"echo": echo_edge}, **options
+        )
         return TestClient(app)
 
     return make
@@ -62,7 +64,7 @@ def test_a_module_that_does_not_import_leaves_debussy_serving(world, client):
     def broken():
         raise ImportError("no engine")
 
-    app = create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0, found=lambda: {"echo": broken})
+    app = create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=lambda: {"echo": broken})
     assert TestClient(app).get("/health").json() == {"ok": True}
 
 

@@ -11,6 +11,7 @@ definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
 const evolution = useEvolutionDialog(() => "instance");   // « Demander une évolution » (ADR 0101), asked from the instance
+const { repository } = useInstanceRepository();   // the header's pill reads the same key: the rail says where the folder stands
 const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
@@ -102,7 +103,7 @@ async function copy(text: string) {
     </template>
 
     <template v-if="about" #rail>
-      <InstanceRail :about="about" :upkeep="upkeep ?? null" :update="update" :now="now" />
+      <InstanceRail :about="about" :upkeep="upkeep ?? null" :update="update" :repository="repository" :now="now" />
     </template>
   </AppPage>
 </template>

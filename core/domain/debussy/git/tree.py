@@ -4,6 +4,8 @@ tree included, renames followed) and the lines of every tracked file. Text is re
 (source, test) and what the figures mean are its caller's.
 
     is_repository(root)  whether a folder holds a repository of its own
+    position(folder)   where a folder stands against the branch it follows (`Position`): commit, branch, upstream, behind and ahead, the first
+                 commits to pull, the tracked files modified, the last fetch and the command that pulls; one `status`, two with commits to pull
     unpushed(root)  whether the repository holds work no remote has: a local branch's commit, a stash, a linked worktree with work
     tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
                  does not answer). Raises nothing.
@@ -13,13 +15,18 @@ tree included, renames followed) and the lines of every tracked file. Text is re
 
 from __future__ import annotations
 
+import os
+import shlex
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy.git._process import DEFAULT_BRANCHES, Done, git
 from debussy.git.branch import Ref, fetched, local
+from debussy.git.repository import root as root_of
 from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, status, worktrees
+from debussy.git.topology import branch as heading
+from debussy.kernel.clock import instant, stamp
 
 CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
@@ -205,3 +212,72 @@ def _changes(numstat: str) -> tuple[Change, ...]:
         if added != "-":
             found.append(Change(path, int(added), int(removed)))
     return tuple(found)
+
+
+@dataclass(frozen=True)
+class Incoming:
+    """A commit the upstream has and the folder has not."""
+
+    commit: str  # short id
+    subject: str
+    when: str  # UTC stamp
+
+
+@dataclass(frozen=True)
+class Position:
+    """Where a folder stands against the branch it follows, read locally: nothing fetched, nothing moved (card 343)."""
+
+    answered: bool = False  # False: no repository there, or git did not answer
+    commit: str = ""  # the short id of HEAD
+    branch: str = ""  # empty when HEAD is detached
+    upstream: str = ""  # `origin/main`; empty when none is followed
+    gone: bool = False  # the followed branch is no longer on the remote
+    behind: int = 0
+    ahead: int = 0
+    modified: int = 0  # tracked files modified (untracked ones are not counted)
+    incoming: tuple[Incoming, ...] = ()  # the first commits to pull, newest first
+    fetched: str = ""  # the stamp of the last fetch; empty when none
+    pull: str = ""  # the command that pulls, empty when nothing is to pull
+
+
+INCOMING = 5
+
+
+def position(folder: Path) -> Position:
+    """Where `folder`'s repository stands: one `status` (two when commits are to pull), no network, no lock (`--no-optional-locks`), no
+    change of HEAD, branch or tree. Raises nothing; `answered=False` when there is no repository, with no process started."""
+    at = root_of(folder)
+    if at is None:
+        return Position()
+    r = git("--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=no", folder=folder, timeout=CLONE_TIMEOUT)
+    if not r.ok:
+        return Position()
+    h = heading(r.out)
+    modified, _ = status(r.out)
+    incoming: tuple[Incoming, ...] = ()
+    if h.behind:
+        log = git(
+            "--no-optional-locks",
+            "log",
+            f"-n{INCOMING}",
+            f"--format=%h{SEP}%s{SEP}%cI",
+            "HEAD..@{upstream}",
+            folder=folder,
+            timeout=CLONE_TIMEOUT,
+        )
+        if log.ok:
+            incoming = tuple(
+                Incoming(c, s, stamp(instant(w))) for line in log.out.splitlines() if len(f := line.split(SEP)) == 3 for c, s, w in [f]
+            )
+    pull = f"git -C {shlex.quote(str(folder))} pull {'--rebase' if h.ahead else '--ff-only'}" if h.behind else ""
+    return Position(True, h.commit[:7], h.branch, h.upstream, h.gone, h.behind, h.ahead, modified, incoming, _fetched(at), pull)
+
+
+def _fetched(at: Path) -> str:
+    """The stamp of the last fetch: the mtime of `FETCH_HEAD`, looked at in a plain clone with no process; a linked worktree asks git."""
+    if (at / ".git").is_dir():
+        try:
+            return stamp(os.stat(at / ".git" / "FETCH_HEAD").st_mtime)
+        except OSError:
+            return ""
+    return fetched(at)
