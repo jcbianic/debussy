@@ -109,7 +109,10 @@ class Plan:
     def arm(self, key: str, caller: Caller) -> CardView:
         """A ready intake born as a card, by Card's common creation: `NewCard` for an idea, `Arm` for an issue. Once: an intake that has its
         card is refused (ARMED), so is one not ready (NOT_READY). The intake then reads its card's state, which no change of the plan can
-        undo. One arming at a time, under a lock of its own (the ledger's is not held while Card reaches GitHub)."""
+        undo. One arming at a time, under a lock of its own (the ledger's is not held while Card reaches GitHub). Arming starts production and spends
+        budget: the Director's act alone, a session is refused (DIRECTOR) before anything is read or taken (ADR 0110 D3)."""
+        if not is_director(caller):
+            raise refused("DIRECTOR", "armer une entrée est l'acte du Directeur")
         if self._cards is None:
             raise not_found("NOT_FOUND", "pas de carte à armer")
         with self._arming:

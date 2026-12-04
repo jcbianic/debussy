@@ -30,7 +30,8 @@ commune de Card (ADR 0029) : une idée devient `NewCard(title, board, type, brie
 le seul pont vers l'exécution. Armer se fait sous le verrou de la brique et se refuse par `NOT_READY` (pas *ready*), `ARMED` (déjà une
 carte) ou `BLOCKED` (T2, avec ses bloqueurs). Aucune variante de `Change` ne touche `card` : **annuler (Z) n'annule jamais Armer**, et
 c'est le type qui le garantit. Card crée puis Plan inscrit, sans transaction commune ; une carte née sans être inscrite reste visible
-sur son board et rien n'est perdu.
+sur son board et rien n'est perdu. **Armer est l'acte du Directeur seul** (amendement, carte 346) : armer lance la production et consomme du
+budget, donc `arm` répond `DIRECTOR` à tout appelant qui n'est pas le Directeur, une session comprise, avant le verrou et avant Card.
 
 **D4. Les horizons sont dans `plans/plan.toml`, et le ledger garde la dernière définition valide.** Le fichier déclare les horizons
 dans l'ordre (par défaut *now*, *next*, *later*). `plans.sync()` le relit là où `boards.sync` relit les boards : si le fichier est
