@@ -175,6 +175,7 @@ class Sessions:
         model: str = "sonnet",
         cap: int = 4,
         cap_from_env: bool = False,
+        managed_cap: int = 1,
         paused: Callable[[], bool] = lambda: False,
         pace: Callable[[str], str] = lambda runner: "",
         terms: TermsFor | None = None,
@@ -199,6 +200,7 @@ class Sessions:
             clock,
             new_id,
         )
+        self._managed_cap = managed_cap  # the cap of the runs that work away: they load the platform, not this machine (ADR 0115, D10)
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -315,21 +317,25 @@ class Sessions:
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
-        read: dict[str, barriers.Facts] = {}  # what the barriers read of a runner: once for all those it holds, again after one it lets go
+        read: dict[
+            tuple[str, bool], barriers.Facts
+        ] = {}  # what the barriers read of a runner: once for all those it holds, again after one it lets go
         for s in waiting:
+            away = self._traits(s.harness).cloud
+            key = (s.runner, away)
             with self._lock:  # the barriers read a session's runner alone: once closed, no word is worth reading after
-                if s.runner not in read:
-                    read[s.runner] = self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)
-                admission = barriers.admit(read[s.runner])
+                if key not in read:
+                    read[key] = self._facts(paused, paces[s.runner], budgets[s.runner], s.runner, away)
+                admission = barriers.admit(read[key])
                 s = self._keep_hold(s, admission)
                 if not isinstance(admission, barriers.Go):
                     continue
-            del read[s.runner]  # it may launch: the next one of its runner counts the runs anew
+            del read[key]  # it may launch: the next one of its runner counts the runs anew
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             if r is not None and r.paused:
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
-                go = isinstance(barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), barriers.Go)
+                go = isinstance(barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner, away)), barriers.Go)
                 if go and s.id in cut:
                     go = self._rearm(s)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
@@ -680,6 +686,9 @@ class Sessions:
             for i, t in enumerate(self._runner.traits())
         ]
 
+    def _away_harnesses(self) -> tuple[str, ...]:
+        return tuple(t.harness for t in self._runner.traits() if t.cloud)
+
     def _traits(self, harness: str) -> Traits:
         """What the harness of a session is; one no adapter runs any more (a row of a harness since removed) is read with every default."""
         return next((t for t in self._runner.traits() if t.harness == harness), Traits(harness, harness))
@@ -692,7 +701,7 @@ class Sessions:
             usd, period, spent = self._budget(runner)
             return Capacity(
                 runner=runner,
-                running=self._store.count_live_runs(runner),
+                running=self._store.count_live_runs(runner, self._away_harnesses()),
                 cap=self._current_cap(runner)[0],
                 waiting=self._store.count_pending(runner),
                 paused=paused,
@@ -849,7 +858,11 @@ class Sessions:
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
-        admission = barriers.admit(self._facts(paused, pace, runner=s.runner if s is not None else runner))
+        admission = barriers.admit(
+            self._facts(
+                paused, pace, runner=s.runner if s is not None else runner, away=self._traits(s.harness if s is not None else harness).cloud
+            )
+        )
         if isinstance(admission, barriers.Refused):
             raise _Refusal(
                 refused(admission.code, admission.why),
@@ -1275,13 +1288,15 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "") -> barriers.Facts:
-        """What the barriers read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+    def _facts(
+        self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "", away: bool = False
+    ) -> barriers.Facts:
+        """What the barriers read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own; `away`: the run is of a harness that works away, counted against the cloud cap alone."""
         usd, period, spent = budget or self._budget(runner)
         return barriers.Facts(
             paused=paused,
-            running=self._store.count_live_runs(runner),
-            cap=self._current_cap(runner)[0],
+            running=self._store.count_live_runs(runner, self._away_harnesses(), away=away),
+            cap=self._managed_cap if away else self._current_cap(runner)[0],
             budget=usd,
             period=period,
             spent=spent,

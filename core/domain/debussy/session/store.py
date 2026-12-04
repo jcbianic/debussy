@@ -763,10 +763,16 @@ class SessionStore:
         """Every live run of the ledger, oldest first."""
         return [_load(Run, r) for r in self._db.execute(f"SELECT * FROM runs WHERE status IN {_LIVE} ORDER BY started_at, id")]
 
-    def count_live_runs(self, runner: str = "") -> int:
-        """The live runs of the sessions at this runner ('' the hub's own): what a cap counts."""
+    def count_live_runs(self, runner: str = "", cloud: Sequence[str] | None = None, *, away: bool = False) -> int:
+        """The live runs of the sessions at this runner ('' the hub's own): what a cap counts. `cloud` names the harnesses that work away:
+        with it, only the runs of those (`away`) or only the runs of the others (not `away`) are counted."""
         sql = f"SELECT COUNT(*) FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.status IN {_LIVE} AND s.runner = ?"
-        return int(self._db.execute(sql, (runner,)).fetchone()[0])
+        args: list[str] = [runner]
+        if cloud is not None:
+            marks = ", ".join("?" * len(cloud))
+            sql += f" AND s.harness {'IN' if away else 'NOT IN'} ({marks})"
+            args += list(cloud)
+        return int(self._db.execute(sql, args).fetchone()[0])
 
     def last_rate_limits(self, runner: str = "") -> Run | None:
         """The run of a session at this runner ('' the hub's own) that read the account's rate limits last, or None when none has."""

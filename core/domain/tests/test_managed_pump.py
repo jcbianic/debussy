@@ -361,6 +361,7 @@ def test_a_stream_that_says_nothing_is_dropped_by_the_watchdog_and_the_history_f
 # ------------------------------------------------------------------ how a run goes wrong
 
 
+@pytest.mark.proves("334:C7")
 def test_a_session_stopped_by_its_budget_fails_the_run_with_the_reason(tmp_path, anthropic):
     turn = [event("session.usage", 1, list_cost="520"), event("session.status_idle", 2, stop_reason={"type": "budget_reached"})]
     c = cloud(tmp_path, anthropic([turn]))
