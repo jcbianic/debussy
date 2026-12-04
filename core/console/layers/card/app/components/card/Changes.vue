@@ -51,7 +51,7 @@ const lacking = computed(() => contents.value.sections.some((x) => x.source.miss
         </div>
         <CardChangeQueue :queue="queue ?? []" :present="(p) => contents.every.some((e) => e.change.path === p)" :sending="sending" :failure="sendFailure" @send="emit('send')" @goto="(i) => emit('act', { move: { queued: i } })" @discard="(i) => emit('discard', i)" @amend="(i, t, f) => emit('amend', i, t, f)" />
       </div>
-      <CardChangeDiff v-if="open" :file="open" :queued="queue" :seen="isSeen" :next="next" :rank="rank" :focus="reading?.focus" @act="(a) => emit('act', a)" @comment="(c) => emit('comment', c)" />
+      <CardChangeDiff v-if="open" :file="open" :queued="queue" :seen="isSeen" :next="next" :rank="rank" :focus="reading?.focus" @act="(a) => emit('act', a)" @comment="(c) => emit('comment', c)" @amend="(i, t, f) => emit('amend', i, t, f)" @discard="(i) => emit('discard', i)" />
       <BaseEmpty v-else-if="lacking">{{ t("card.changes.nothing") }}</BaseEmpty>
     </div>
   </div>

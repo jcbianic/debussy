@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardDiffIsSeen, cardDiffSeenRead, cardDiffSeenStore, cardDiffSeenWith } from "./cardDiffSeen.ts";
+import { cardDiffIsSeen, cardDiffSeenAll, cardDiffSeenCount, cardDiffSeenRead, cardDiffSeenStore, cardDiffSeenWith } from "./cardDiffSeen.ts";
 import type { CardChange } from "./cards.ts";
 
 const file = (more: Partial<CardChange> = {}): CardChange => ({
@@ -45,4 +45,16 @@ test("an unreadable store is nothing seen, and a value that is not a string is d
   assert.deepEqual(cardDiffSeenRead("[1]"), {});
   assert.deepEqual(cardDiffSeenRead('"x"'), {});
   assert.deepEqual(cardDiffSeenRead('{"a":"h","b":3,"c":null}'), { a: "h" });
+});
+
+test("332:C7 everything is seen when every file is, with nothing to look at there is no tick, and a file seen as it no longer is does not count", () => {
+  const a = file(), b = file({ path: "core/b.py" });
+  assert.equal(cardDiffSeenAll([], {}), false, "no file, no tick");
+  assert.equal(cardDiffSeenAll([a, b], cardDiffSeenWith({}, a, true)), false);
+  const both = cardDiffSeenWith(cardDiffSeenWith({}, a, true), b, true);
+  assert.equal(cardDiffSeenAll([a, b], both), true);
+  assert.equal(cardDiffSeenCount([a, b], cardDiffSeenWith({}, a, true)), 1);
+  assert.equal(cardDiffSeenAll([a, file({ path: "core/b.py", added: 9 })], both), false, "seen with an older fingerprint");
+  assert.equal(cardDiffSeenAll([a], both), true, "a path seen that is no longer in the diff is ignored");
+  assert.equal(cardDiffSeenCount([a], both), 1);
 });

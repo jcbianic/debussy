@@ -2,10 +2,13 @@
 // The diff of the open file, alone: its path and its lines added and removed above, then its numbered rows, tinted (the numbers on
 // each side are the brick's: nothing is counted here). A file cut short says so. The margin's « + » of a row opens a field under it;
 // the comment is emitted (`comment`), the queue is the handler's. A comment is on a line or on a range of lines of one side: a
-// shift-click on a second « + » of the same side, or a drag that starts on a « + » (and on nothing else: pressing on the code or the
-// numbers starts nothing, so selecting and copying text stay as they are) and goes over the rows. `cardSpotRange` says which ranges
+// shift-click on a second « + » of the same side, or a drag that starts on a « + » or on a line number (and on nothing else: pressing on the
+// code starts nothing, so selecting and copying text stay as they are) and goes over the rows. A range is one block (`data-range`: first, inside, last
+// or only, by `cardRangeEdges`; the rows of the other side caught between its ends are in it) and the field's − and + lengthen or shorten it (`cardSpotStep`). `cardSpotRange` says which ranges
 // are whole; a drag that crosses a hole keeps its last whole one; leaving the diff cancels it. Every listener is on the list: none on `window`.
-// Under the last row of a comment: those already sent, then those queued. The sent comments whose lines are no longer as they were
+// A comment on the whole file (`line` 0, `cardReviewOnFile`) has the head's button « Commenter le fichier » (a badge counts the file's notes) and a band
+// under the head, never in it (`line` reads the head's height): its notes, then its field (focused as it opens, announced by the band's `aria-live`, closed by Échap).
+// Under the last row of a comment, `CardChangeNotes`: those already sent, then those queued (reworded or deleted in place: `amend`, `discard`), then the field. The sent comments whose lines are no longer as they were
 // (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file. The head carries the file's « seen » mark; the foot of a file
 // not seen marks it and goes to the next unseen one (`act`), naming it. The head sticks under the page's: it says the hunk being read and the file's rank
 // in the order shown (`rank`; its `at` is −1 when the filter hides the file). The hunk being read is the one whose head reached the line under the sticky
@@ -13,27 +16,34 @@
 // they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes; its `flash`, the lines of a comment reached, are lit with the notes on them (`data-flash`, an animation that plays once, played again at each `seq`).
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardChange, CardReviewComment } from "../../utils/cards";
-const { shortTime } = useFormat();
 const { t } = useI18n();
 
 const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button
 type Spot = { line: number; side: "new" | "old" };
 type Range = { line: number; end_line: number; side: "new" | "old" };
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null; rank?: { at: number; of: number }; focus?: CardDiffFocus | null }>();
-const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct] }>();
+const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
 const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
 const dragging = ref(false);
-const draft = ref("");
-const attached = ref<File[]>([]);   // what goes with the comment being written
+const draft = ref<{ text: string; files: File[] }>({ text: "", files: [] });   // what the field of the range holds: it moves with − and +, so the text is kept here
+const keep = (text: string, files: File[]) => { draft.value = { text, files: [...files] }; };
+const filing = ref(false);   // the field of the whole file is open
 let before: Range | null = null;   // what was marked when the drag began, put back if it ends on one line or is cancelled
 const spotOf = (r: { old: number | null; new: number | null }): Spot | null => cardRowSpot(r as never);
 const covers = (c: { line: number; end_line?: number | null; side: string }) => (s: Spot | null) => !!s && s.side === c.side && s.line >= c.line && s.line <= (c.end_line ?? c.line);
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
-const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path));
-const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) => {   // `heads`: the hunks met so far, to number them
+const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path === props.file.path ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue, which `amend` and `discard` name
+const onFile = computed(() => props.file.comments.filter(cardReviewOnFile));   // sent on the whole file: they never go with the lines, nor into the old ones
+const queuedOnFile = computed(() => mine.value.filter(cardReviewOnFile));
+const director = directorVoice(null);
+const edgesOf = (cs: readonly { line: number; end_line?: number | null; side: string }[]) => {   // each row's place in the blocks of `cs`, the first block to name it winning
+  const per = cs.map((c) => cardRangeEdges(props.file.rows, { line: c.line, end_line: c.end_line ?? c.line, side: c.side }));
+  return props.file.rows.map((_, i) => per.map((e) => e[i]).find((e) => e) ?? null);
+};
+const rows = computed(() => { let heads = -1; const mark = range.value && edgesOf([range.value]); const notes = edgesOf([...props.file.comments.filter((c) => !c.outdated && whole(c)), ...mine.value.filter(whole)].filter(many)); return props.file.rows.map((r, i) => {   // `heads`: the hunks met so far, to number them
   if (r.kind === "hunk") heads++;
   const spot = spotOf(r);
   const ends = (c: { line: number; end_line?: number | null; side: string }) => !!spot && cardSpotKey(endOf(c)) === cardSpotKey(spot);
@@ -41,9 +51,9 @@ const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) 
   const queued = mine.value.filter(whole);
   return {
     r, i, spot, hunk: r.kind === "hunk" ? heads : -1,
-    marked: !!range.value && covers(range.value)(spot),
+    marked: mark?.[i] ?? null,
     flash: !!lit.value && covers(lit.value)(spot),
-    noted: [...sent, ...queued].some((c) => many(c) && covers(c)(spot)),
+    noted: notes[i]!,
     last: !!range.value && !!spot && cardSpotKey(endOf(range.value)) === cardSpotKey(spot),
     sent: sent.filter(ends), queued: queued.filter(ends),
   };
@@ -54,9 +64,9 @@ const flashed = (c: { line: number; end_line?: number | null; side: string }) =>
 /** Every row cut into tokens by its language, read once per file: not with `rows`, which a drag recomputes at each move of the pointer. */
 const tokens = computed(() => cardDiffTokens(props.file.rows, props.file.path));
 const hunks = computed(() => props.file.rows.filter((r) => r.kind === "hunk").length);
-const lost = computed(() => mine.value.filter((c) => !whole(c)));
-const old = computed(() => props.file.comments.filter((c) => c.outdated || !whole(c)));
-const label = computed(() => (range.value ? `${props.file.path}:${cardSpanText(range.value, "-")}` : props.file.path));
+const lost = computed(() => mine.value.filter((c) => !cardReviewOnFile(c) && !whole(c)));
+const can = (by: 1 | -1) => !!range.value && !!cardSpotStep(props.file.rows, range.value, by);
+const old = computed(() => props.file.comments.filter((c) => !cardReviewOnFile(c) && (c.outdated || !whole(c))));
 const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.diff.manyLines", { span: cardSpanText(c) }) : t("card.diff.oneLine", { line: c.line }));
 const root = ref<HTMLElement | null>(null);
 const bar = ref<HTMLElement | null>(null);
@@ -77,18 +87,26 @@ watch(() => props.focus?.seq, async () => {
   el.scrollIntoView({ block: "start", behavior: f.row !== null && !f.flash && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 }, { flush: "post" });
 function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
-function close() { range.value = null; start.value = null; draft.value = ""; }
+function close() { range.value = null; start.value = null; draft.value = { text: "", files: [] }; }
+/** The head's button: the field of the whole file opens, or closes. */
+function toggleFile() { filing.value = !filing.value; }
+function addFile(text: string, files: File[]) {
+  if (!text) return;
+  emit("comment", { path: props.file.path, line: 0, side: "new", text, ...(files.length ? { files } : {}) });
+  filing.value = false;
+}
+/** The field's − and +: the range's end one line further or nearer, when it stays whole. */
+function step(by: 1 | -1) { const next = range.value && cardSpotStep(props.file.rows, range.value, by); if (next) range.value = next; }
 /** A click on a « + »: the field opens under that line, or closes if it was open on it alone; with shift, the range from the last « + » when it is whole. */
 function ask(spot: Spot, e: MouseEvent) {
   const more = e.shiftKey && start.value ? cardSpotRange(props.file.rows, start.value, spot) : null;
   if (more) { range.value = more; return; }
   const open = range.value && range.value.line === spot.line && range.value.end_line === spot.line && range.value.side === spot.side;
   start.value = spot;
+  draft.value = { text: "", files: [] };   // another field, another text
   range.value = open ? null : single(spot);
-  draft.value = "";
-  attached.value = [];
 }
-/** A press on a « + » (main button, no shift): a drag begins there. */
+/** A press on a « + » or on a line number (main button, no shift): a drag begins there. */
 function down(spot: Spot, e: PointerEvent) {
   if (e.button !== 0 || e.shiftKey) return;
   e.preventDefault();
@@ -119,14 +137,13 @@ function leave() {
   range.value = before;
   before = null;
 }
-function add() {
-  const text = draft.value.trim();
+function add(text: string, files: File[]) {
   const r = range.value;
   if (!text || !r) return;
-  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(attached.value.length ? { files: attached.value } : {}) });
+  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(files.length ? { files } : {}) });
   close();
 }
-watch(() => props.file.path, () => { close(); dragging.value = false; before = null; });
+watch(() => props.file.path, () => { close(); filing.value = false; dragging.value = false; before = null; });
 </script>
 
 <template>
@@ -139,27 +156,26 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
       <span class="num"><i class="card-add">+{{ file.added }}</i> <i class="card-del">−{{ file.removed }}</i></span>
       <span class="card-diff__hunk num" :title="t('card.diff.hunkHint')" data-test="card-diff-hunk">{{ t("card.diff.hunk", { at: hunks ? reading.at + 1 : "–", of: hunks || "–" }) }}</span>
       <span v-if="rank" class="card-diff__rank num" :title="t('card.diff.rankHint')" data-test="card-diff-rank">{{ t("card.diff.rank", { at: rank.at < 0 ? "–" : rank.at + 1, of: rank.of }) }}</span>
+      <button type="button" class="card-diff__file" :aria-label="t('card.diff.commentFile')" :aria-expanded="filing" :title="t('card.diff.commentFile')" data-test="card-file-comment" @click="toggleFile">
+        <UIcon name="i-lucide-message-square" aria-hidden="true" /><span>{{ t("card.diff.commentFile") }}</span>
+        <b v-if="onFile.length + queuedOnFile.length" class="num" :title="t('card.diff.commentFileCount', { n: onFile.length + queuedOnFile.length }, onFile.length + queuedOnFile.length)" data-test="card-file-count">{{ onFile.length + queuedOnFile.length }}</b>
+      </button>
     </header>
+    <div v-if="filing || onFile.length || queuedOnFile.length" class="card-diff__band" role="group" :aria-label="t('card.diff.fileNotes')" aria-live="polite" data-test="card-file-notes">
+      <CardChangeNotes :path="file.path" :who="director" :sent="onFile" :queued="queuedOnFile" :file="filing" @add="addFile" @cancel="filing = false" @amend="(i, text, files) => emit('amend', i, text, files ?? queued?.[i]?.files ?? [])" @discard="(i) => emit('discard', i)" />
+    </div>
     <div class="diff diff--rows mono" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
       <template v-for="(x, i) in rows" :key="i">
-        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" :data-flash="x.flash || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
+        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked ?? undefined" :data-noted="x.noted ?? undefined" :data-flash="x.flash || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
           <span class="diff__gut">
             <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
-          <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code><BaseTokens v-if="x.r.text" :tokens="tokens[x.i]!" /><template v-else>{{ " " }}</template></code>
+          <i class="diff__n" data-side="old" data-test="card-row-old" @pointerdown="x.spot && down(x.spot, $event)">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new" data-test="card-row-new" @pointerdown="x.spot && down(x.spot, $event)">{{ x.r.new ?? "" }}</i><code><BaseTokens v-if="x.r.text" :tokens="tokens[x.i]!" /><template v-else>{{ " " }}</template></code>
         </div>
-        <div v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" class="card-notes" data-test="card-notes">
-          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" :data-flash="flashed(c) || undefined" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued :data-flash="flashed(c) || undefined" data-test="card-note-queued"><small>{{ t("card.diff.queued") }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
-          <form v-if="x.last && range && !dragging" class="card-composer" data-test="card-composer" @submit.prevent="add">
-            <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="t('card.diff.yourCommentOn', { label })" :placeholder="range.end_line > range.line ? t('card.diff.placeholderRange') : t('card.diff.placeholder')" autofocus @keydown.esc="close" @submit="add" />
-            <div class="card-composer__row">
-              <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">{{ t("card.diff.enqueue") }}</button>
-              <button type="button" @click="close">{{ t("card.cancel") }}</button>
-              <small>{{ t("card.diff.hint") }}</small>
-            </div>
-          </form>
-        </div>
+        <CardChangeNotes
+          v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" :path="file.path" :who="director" :sent="x.sent" :queued="x.queued" :range="x.last && !dragging ? range : null"
+          :can-shrink="can(-1)" :can-grow="can(1)" :draft="x.last && !dragging ? draft : undefined" :flashed="flashed" @keep="keep" @add="add" @cancel="close" @step="step" @amend="(i, text, files) => emit('amend', i, text, files ?? queued?.[i]?.files ?? [])" @discard="(i) => emit('discard', i)"
+        />
       </template>
       <div v-if="old.length || lost.length" class="card-notes" data-test="card-notes-old">
         <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small><i18n-t keypath="card.diff.old" tag="span"><template #lines>{{ lines(c) }}</template><template #anchor><code class="card-note__anchor">{{ c.anchor }}</code></template></i18n-t></small>{{ c.text }}</p>

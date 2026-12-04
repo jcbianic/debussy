@@ -84,3 +84,17 @@ test("without `marks` there is no button and Échap cancels; with no mark armed 
   assert.deepEqual(marked.emitted.cancel, [[]]);
   assert.equal(marked.emitted.add, undefined);
 });
+
+test("332:C6 the button that adds says its shortcut, and the shortcut adds", async () => {
+  const { find, emitted } = await mount(ReviewForm, props);
+  const keys = find("[data-test=review-form-add] [data-test=review-form-keys]")!;
+  assert.ok(keys.querySelectorAll("kbd").length >= 2, "⌘ and ↵ are drawn by UKbd");
+  assert.match(find("[data-test=review-form-add]")!.textContent!, /Ajouter|Add/);
+  const field = find("textarea") as HTMLTextAreaElement;
+  field.value = "Oui";
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+  await tick();
+  assert.deepEqual(emitted.add, [["Oui", []]]);
+});

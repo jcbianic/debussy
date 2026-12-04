@@ -2,9 +2,9 @@
 
 **Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur) ; D3 et la part de T2 qui l'admet : construits par la carte 265
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
-couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance. Amende l'ADR 0014 D6 et la règle
-*Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier (ADR 0031), ni aux extensions (ADR 0057), ni à la
-langue (ADR 0082), ni aux relectures (ADR 0087).
+couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
+deux régions. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+(ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
 
@@ -114,7 +114,8 @@ effets ; une région n'appelle que ceux de sa couche et de la coque*.
   brique ou de l'interface d'une autre couche.
 - *Caché* : les clés et les périodes de lecture, `when`, `during` et `outside`, les brouillons et le `sessionStorage`, `busy` et
   `failure`, les relectures après un acte, les actes de ses commandes.
-- *Partagé entre les régions d'une page* : la clé de lecture et l'URL. Ni magasin, ni `provide`/`inject`.
+- *Partagé entre les régions d'une page* : la clé de lecture, l'URL, et la clé d'un état que garde le navigateur (`useState`, déclaré dans
+  le composable de la couche qui l'écrit, rempli au montage et jamais au rendu serveur). Ni magasin, ni `provide`/`inject`.
 - *Rendu serveur* : la région attend son `ready` dans son `<script setup>`, sous le `Suspense` de `NuxtPage`. Le serveur attend comme
   aujourd'hui.
 - *Test* : on la monte avec la fausse passerelle (`test/nuxt.ts`) et on la teste par son interface. On lui donne des identifiants ; on
@@ -129,7 +130,8 @@ Cette couture a quatre adaptateurs, ce qui la justifie (*Frugal*).
 
 *Second exemple, la carte.* Ses onglets et ses bandeaux deviennent des régions :
 - `CardTalkRegion`, posée sur la conversation ;
-- `CardDiffRegion` ;
+- `CardDiffRegion`, et `CardDiffTallyRegion`, sa ligne dans la frise. Toutes deux lisent `card-diff-<n>` et le vu `card-diff-seen`
+  (carte 332) ;
 - `CardVerdictRegion` ;
 - `CardFeedbackRegion`, que dessinent la page de la carte et celles des artefacts (deux usagers) ;
 - `CardTimelineRegion`, la chronologie et le coût ;

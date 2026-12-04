@@ -112,6 +112,11 @@
 .card-review-queue__goto:disabled { cursor: not-allowed; opacity: .6; text-decoration: line-through; }
 .diff--rows [data-kind="hunk"][data-current] { box-shadow: inset 3px 0 0 var(--sk-accent); color: var(--sk-accent); }
 .card-diff__head .card-read { flex: none; width: 22px; height: 22px; }
+.card-diff__file { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: transparent; color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
+.card-diff__file:hover, .card-diff__file[aria-expanded="true"] { color: var(--sk-ink); border-color: var(--sk-accent); }
+.card-diff__file b { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 10.5px; font-weight: 600; text-align: center; }
+.card-diff__band > .card-notes { padding-left: 10px; border-top: 0; }
+@media (max-width: 640px) { .card-diff__file > span { display: none; } }
 .card-diff__foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--sk-line); }
 .card-diff__next { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: var(--sk-radius); background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; font-size: 12.5px; cursor: pointer; }
 .card-diff__next kbd { padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; background: transparent; color: inherit; font-size: 10.5px; }

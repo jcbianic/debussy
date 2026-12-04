@@ -184,6 +184,11 @@ test("a queued range that is no longer whole opens its file at the top, and a fi
   assert.deepEqual(jump("core/console/b.vue", { queued: 9 }), { to: null, row: null, said: null, flash: null }, "no such entry");
 });
 
+test("332:C1 a click on the queue's entry for a whole file opens that file at its top, with nothing to light", () => {
+  const c = cardDiffContents(NOTED, [{ repository: "app" } as CardDiffSource], { by: "module", filter: "", toggled: new Set(), queue: [q("core/cli/a.py", 0)], seen: () => false });
+  assert.deepEqual(jump("core/console/b.vue", { queued: 0 }, {}, c), { to: "core/cli/a.py", row: null, said: null, flash: null });
+});
+
 test("the comment moves are told in words", () => {
   const tongue = { language: "fr", t: (k: string) => k, label: (k: string, p?: { note: number; of: number }) => (p ? `${k}:${p.note}/${p.of}` : k) } as never;
   assert.equal(cardDiffSaidText("noNote", tongue), "card.changes.said.noNote");

@@ -1,6 +1,6 @@
 # ADR 0053 — Le commentaire de revue : un commentaire porte aussi sur une ligne du diff, envoyé en lot
 
-**Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Amendé le 2026-11-19 (carte 68 : la plage de lignes, D2, D4, D5 et les surfaces). Amendé (carte 126) : D2 — la plage vaut aussi pour le texte d'un fichier déposé (`Comment.end_line`). Vient de la carte 42 (« Evolution Affichage Diff ») : le
+**Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Amendé le 2026-11-19 (carte 68 : la plage de lignes, D2, D4, D5 et les surfaces). Amendé (carte 332) : D2 — `line` 0 est le fichier. Amendé (carte 126) : D2 — la plage vaut aussi pour le texte d'un fichier déposé (`Comment.end_line`). Vient de la carte 42 (« Evolution Affichage Diff ») : le
 Directeur lit le diff de la branche d'une carte et veut le commenter, ligne par ligne, avant d'envoyer le tout d'un coup. Cette décision
 pose le verbe et la forme de sa trace ; la saisie et la file sont la console, tranche suivante de la carte.
 
@@ -18,6 +18,13 @@ compte : `new` (ajoutée ou gardée), `old` (supprimée). Une ligne ou une plage
 entier (amendé, carte 68 : la plage a eu sa seconde utilisation, le Directeur veut commenter un bloc). Une plage porte en plus
 `end_line`, écrit seulement quand elle dépasse une ligne (une ligne se lit et s'écrit comme avant) ; le texte de la ligne de journal se
 lit `chemin:10-14 : commentaire`. `anchor` est le texte des lignes de la plage, joint par des retours à la ligne.
+
+*Amendé (carte 332) : `line` 0 veut dire le fichier entier, comme `Comment.line` côté artefacts : une seule convention pour les deux
+revues. `line` est facultatif et vaut 0 par défaut. Un commentaire de fichier n'a ni `end_line` ni côté `old` (`DIFF_LINE`) ; son fichier
+doit être dans la diff (`DIFF_FILE`), la coupe à 400 lignes n'y change rien. Le journal ne lui écrit ni `line`, ni `side`, ni `anchor`
+(on garde `commit`), et la ligne se lit `chemin : commentaire`. Dans la vue il porte `line` 0, `end_line` 0 et jamais `outdated` tant que
+le fichier est dans la diff ; quand il en sort, il quitte la vue et reste au journal. Le message dit ``- `chemin` (le fichier) : texte``,
+en tête de son fichier.*
 
 **D3. Le lot : une ligne par commentaire, une transaction, un message** (ADR 0025, D3 bis). `Cards.review` prend un commentaire ou une
 liste, écrit une ligne `comment` chacun, tous ou aucun (une seule `store.transaction()`), puis dit **un seul** message à l'orchestrateur de la
@@ -43,6 +50,6 @@ reste au journal, que le Directeur relit.
 
 ## Les surfaces
 
-CLI : `debussy card review --id N --batch FILE` (une liste JSON de `{path, line, side, text}`), ou `--path P --line L [--side old] TEXTE`
-pour un seul, `--end-line E` pour une plage (pas avec `--batch`, dont les objets portent `end_line`). Le message à
-l'orchestrateur dit `chemin:10-14`, et « (lignes supprimées) » du côté `old`. Gateway : `POST /cards/{id}/review`, un objet (`end_line` en option) ou une liste, réponse `{count, told, why}`.
+CLI : `debussy card review --id N --batch FILE` (une liste JSON de `{path, line?, side?, text}`), ou `--path P [--line L] [--side old] TEXTE`
+pour un seul (sans `--line` : le fichier), `--end-line E` pour une plage (pas avec `--batch`, dont les objets portent `end_line`). Le message à
+l'orchestrateur dit `chemin:10-14`, et « (lignes supprimées) » du côté `old`. Gateway : `POST /cards/{id}/review`, un objet (`line` et `end_line` en option) ou une liste, réponse `{count, told, why}`.

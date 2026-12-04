@@ -392,7 +392,10 @@
       "observability": "Observability",
       "noSession": "No handler",
       "label": "The card's course",
-      "diffWarn": "{n} repository without a base | {n} repositories without a base"
+      "diffWarn": "{n} repository without a base | {n} repositories without a base",
+      "diffSeen": "All seen",
+      "diffSeenAll": "all files seen",
+      "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}"
     },
     "frieze": {
       "awaits": "awaits your view",
@@ -490,19 +493,19 @@
       "rankHint": "The file's rank in the order shown: j next, k previous",
       "commentLine": "Comment on line {line}",
       "comment": "Comment on this line",
-      "sent": "Sent · {who} · {at}",
-      "queued": "Queued, not sent yet",
       "placeholder": "Comment on this line…",
-      "enqueue": "Queue it",
-      "hint": "Ctrl+Enter queues it; nothing is sent.",
       "old": "Sent on an earlier version · {lines}: {anchor}",
-      "lost": "Queued · {lines}, missing from the diff read | Queued · {lines}, missing from the diff read",
+      "lost": "Pending · {lines}, missing from the diff read | Pending · {lines}, missing from the diff read",
       "cut": "Diff truncated: only the first lines are shown.",
       "oneLine": "line {line}",
       "manyLines": "lines {span}",
       "yourCommentOn": "Your comment on {label}",
       "placeholderRange": "Comment on these lines…",
-      "oldLine": "Sent on an earlier version · line {line}: {anchor}"
+      "oldLine": "Sent on an earlier version · line {line}: {anchor}",
+      "commentFile": "Comment on the file",
+      "commentFileCount": "{n} note on the file | {n} notes on the file",
+      "fileNotes": "Comments on the whole file",
+      "placeholderFile": "Comment on this file…"
     },
     "queue": {
       "label": "Pending comments",

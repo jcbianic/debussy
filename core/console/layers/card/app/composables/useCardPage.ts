@@ -26,8 +26,6 @@ export function useCardPage(id: Ref<string>) {
     const { v: _, ...rest } = route.query;   // a version is a tab's: the next tab opens on its newest
     return navigateTo({ query: { ...rest, vue: t } }, { replace: true });
   };
-  const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
-  const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
   const version = useCardVersion(() => shelf.value, () => `${id.value}/${tab.value}`);
   watch(() => { const n = version.shown.value; return shelf.value && n && shelf.value.versions.some((v) => v.n === n) ? `${shelf.value.type}:${n}` : ""; },
@@ -62,10 +60,9 @@ export function useCardPage(id: Ref<string>) {
     return split && split.parent !== data.value!.card.id ? () => void navigateTo(cardPath({ id: split.parent })) : undefined;
   };
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
-  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between, `v` and the hunks (`J`, `K`); the open artifact's page; unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
+  // The card's commands (ADR 0031; the pages' meta declares them): the open artifact's page (the Diff tab's are its region's, useCardDiff); unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() => ({
     ...cardActs(
-      tab.value === CARD_DIFF_TAB ? { step: (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined, seen: diff.files.value?.length ? diff.seenNext : undefined, hunk: diff.files.value?.length ? diff.hunk : undefined, note: diff.files.value?.length ? diff.note : undefined } : undefined,
       openArtifact(),
       data.value && !data.value.card.archived_at ? togglePause : undefined,
       widened.toggle(),
@@ -141,5 +138,5 @@ export function useCardPage(id: Ref<string>) {
     if (done) box.value = "";
     return done;
   };
-  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, sources, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, sources, links, timeline, cost: costed.data, recap: recapped.data };
 }

@@ -1,26 +1,27 @@
-// What a card changed, and the file of it that is open on the right, read once when the card's page opens, whatever the tab (the Diff tab's warning
-// is in the course), then read again when the card moved (a run ended, a cost came in, its journal grew) only while the Diff tab is open, and once
-// more when it is opened after a move, never on a tick: a diff asks `git`, which the console does not poll. And the Director's review: the comments
-// on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
+// What a card changed, and the file of it that is open on the right, for the Diff tab's region (ADR 0104 D3): read under `card-diff-<n>` (useCardDiffRead), when the tab opens,
+// again when it opens after the card moved, and again while it is open when the card moves (a run ended, a cost came in, its journal grew), never on a tick: a diff asks `git`,
+// which the console does not poll. And the Director's review: the comments on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway
+// until `send` puts them all in one batch. It gives the tab's commands (`v`, `J` and `K`, `m` and `M`, the next file) to the page while it is mounted.
 import { cardKept } from "../utils/cardDrafts";
 import { cardReviewQueue, cardReviewStore } from "../utils/cardReview";
+import { cardDiffActs } from "../utils/cardCommands";
 import type { CardChange, CardDiffSource, CardReviewComment } from "../utils/cards";
 
 import { cardDiffSaidText, type CardDiffAct, type CardDiffSaid } from "../utils/cardDiffMove";
 import { useCardDiffReading } from "./useCardDiffReading";
 
-export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
+export function useCardDiff(card: () => string) {
   const tongue = useTongue();
   const api = useCardsApi();
   const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
-  const files = ref<CardChange[] | null>(null);   // null: not read yet
-  const branch = ref<string | null>(null);   // the branch read, "" when the card has none; null: not read yet
-  const sources = ref<CardDiffSource[]>([]);   // what each repository was read on, and what is missing there
-  const busy = ref(false);
-  const failure = ref("");
+  const read = useCardDiffRead(card);
+  const files = computed(() => read.diff.value?.files ?? null);   // null: not read yet
+  const branch = computed(() => read.diff.value?.branch ?? null);   // the branch read, "" when the card has none; null: not read yet
+  const sources = computed(() => read.diff.value?.sources ?? []);   // what each repository was read on, and what is missing there
+  const failure = computed(() => (read.error.value ? errorText(read.error.value, tongue.value) : ""));
   const sending = useAct();
   const toast = useToast();
-  const reader = useCardDiffReading(card, files, sources, queue);
+  const reader = useCardDiffReading(card, files as Ref<CardChange[] | null>, sources as Ref<CardDiffSource[]>, queue);
   const { contents, selected, select, step, by, filter } = reader;
   /** What a walk that could not go on (to the next unseen file, to the next hunk) says is told in a toast; the other moves stay as they were. */
   const said = (s: CardDiffSaid | null) => { if (s && s !== "first" && s !== "last") toast.add({ title: cardDiffSaidText(s, tongue.value) }); };
@@ -43,31 +44,16 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
   const send = async () => {
     if (!queue.value.length) return false;
     const done = await sending.run(async () => { await api.review(card(), queue.value); });
-    if (done) { queue.value = []; await read(); }
+    if (done) { queue.value = []; await read.refresh(); }
     return done;
   };
-  async function read() {
-    busy.value = true;
-    try {
-      const d = await api.diff(card());
-      files.value = d.files;
-      branch.value = d.branch;
-      sources.value = d.sources;
-      failure.value = "";
-    } catch (e) {
-      failure.value = errorText(e, tongue.value);
-    } finally {
-      busy.value = false;
-    }
-  }
-  watch(card, () => { files.value = null; branch.value = null; sources.value = []; load(); void read(); });
+  watch(card, load);
   watch(queue, keep, { deep: true });
   onMounted(load);
-  onMounted(() => {
-    void read();
-    let stale = false;   // the card moved while the Diff tab was shut: read again when it opens
-    watch(() => JSON.stringify(moved()), () => { if (open()) void read(); else stale = true; });
-    watch(open, (now) => { if (now && stale) { stale = false; void read(); } });
-  });
-  return { files, branch, sources, read, busy, failure, selected, select, step, seenNext, hunk, note, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  // Opened after the card moved, or moving while it is open: read again.
+  onMounted(() => { if (read.stale.value && !read.busy.value) void read.refresh(); });
+  watch(read.moved, () => { if (read.stale.value) void read.refresh(); });
+  const walk = () => (files.value?.length ? { step: files.value.length > 1 ? reader.step : undefined, seen: seenNext, hunk, note } : undefined);
+  useCommands(() => cardDiffActs(walk()));
+  return { files, branch, sources, read: read.refresh, busy: read.busy, failure, selected, select, step, seenNext, hunk, note, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

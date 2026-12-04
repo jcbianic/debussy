@@ -392,7 +392,10 @@
       "observability": "Observabilité",
       "noSession": "Pas de handler",
       "label": "Parcours de la carte",
-      "diffWarn": "{n} dépôt sans base | {n} dépôts sans base"
+      "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",
+      "diffSeen": "Tout vu",
+      "diffSeenAll": "tous les fichiers vus",
+      "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}"
     },
     "frieze": {
       "awaits": "attend ton avis",
@@ -490,19 +493,19 @@
       "rankHint": "Rang du fichier dans l'ordre affiché : j suivant, k précédent",
       "commentLine": "Commenter la ligne {line}",
       "comment": "Commenter cette ligne",
-      "sent": "Envoyé · {who} · {at}",
-      "queued": "En file, pas encore envoyé",
       "placeholder": "Commentaire sur cette ligne…",
-      "enqueue": "Mettre en file",
-      "hint": "Ctrl+Entrée met en file ; rien n'est envoyé.",
       "old": "Envoyé sur une ancienne version · {lines} : {anchor}",
-      "lost": "En file · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
+      "lost": "En attente · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
       "cut": "Diff tronqué : seules les premières lignes sont montrées.",
       "oneLine": "ligne {line}",
       "manyLines": "lignes {span}",
       "yourCommentOn": "Votre commentaire sur {label}",
       "placeholderRange": "Commentaire sur ces lignes…",
-      "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}"
+      "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}",
+      "commentFile": "Commenter le fichier",
+      "commentFileCount": "{n} note sur le fichier | {n} notes sur le fichier",
+      "fileNotes": "Commentaires sur le fichier entier",
+      "placeholderFile": "Commentaire sur ce fichier…"
     },
     "queue": {
       "label": "Commentaires en attente",

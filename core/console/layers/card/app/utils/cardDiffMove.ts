@@ -3,7 +3,7 @@
 import { tk } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { CardDiffBy, CardDiffContents } from "./cardDiffContents.ts";
-import { cardRowSpot, cardSpotRange } from "./cardReview.ts";
+import { cardReviewOnFile, cardRowSpot, cardSpotRange } from "./cardReview.ts";
 import type { CardChange } from "./cards.ts";
 
 /** Where the reader is in the open file: the hunk being read (`hunk`, from 0), whether its head has gone above the line (`past`) and whether the end of the file is on screen (`end`). */
@@ -92,7 +92,7 @@ function cardDiffQueued(contents: CardDiffContents, index: number): CardDiffArri
   const c = contents.queue[index];
   const to = c && contents.every.find((e) => e.change.path === c.path)?.change;
   if (!c || !to) return { to: null, row: null, said: null };
-  const n = noteAt(to, c);
+  const n = cardReviewOnFile(c) ? null : noteAt(to, c);   // a file's comment has no row: the file's top
   return n ? { to, row: n.row, said: null, flash: n.flash } : { to, row: null, said: null };
 }
 

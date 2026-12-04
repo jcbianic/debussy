@@ -297,7 +297,7 @@ class Spotted:
 
 def spotted(card: int, batch: Sequence[ReviewComment], branch: str, files: Sequence[FilePatch], commit: str, gap: str) -> list[Spotted]:
     """Each comment of a review checked against the diff of the card's branch as it was just read (`branch`, `files`, `commit`;
-    `gap`: what stopped the read, in words): a text, a file of the diff, lines the side holds."""
+    `gap`: what stopped the read, in words): a text, a file of the diff, lines the side holds (none for a comment on the file: `line` 0)."""
     if not branch:
         raise invalid("DIFF_FILE", f"carte {card} : {gap or 'pas de branche'}, rien à relire")
     found = []
@@ -308,6 +308,12 @@ def spotted(card: int, batch: Sequence[ReviewComment], branch: str, files: Seque
         if x.path not in {f.path for f in files}:
             lacking = f" ({gap})" if gap else ""
             raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}{lacking}")
+        if x.line == 0:  # the file: no end, no side, no lines to find (and the cut of a long file does not matter)
+            if x.end_line or x.side == "old":
+                raise invalid("DIFF_LINE", f"commentaire {n} : un commentaire de fichier n'a ni fin ni côté")
+            at_file = next(i for i, f in enumerate(files) if f.path == x.path)
+            found.append(Spotted((at_file, -1), j.Spot(x.path, 0, "new", "", commit, 0), text, x.files))
+            continue
         end = x.end_line or x.line
         if (at := locate(files, x.path, x.side, x.line, end)) is None:
             what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"

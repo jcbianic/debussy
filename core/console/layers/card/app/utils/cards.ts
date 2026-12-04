@@ -99,8 +99,8 @@ export type CardChange = Schemas["CardChange"];
 export type CardDiffSource = Schemas["DiffSource"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];
-/** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
-export type CardReviewComment = Omit<Schemas["ReviewComment"], "files"> & { side: "new" | "old"; files?: File[] };   // its files go as uploads (`useCardsApi`)
+/** A comment on a line of the diff (`line` 0: the file), as the queue holds it and `POST /cards/{id}/review` takes it. */
+export type CardReviewComment = Omit<Schemas["ReviewComment"], "files"> & { line: number; side: "new" | "old"; files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 /** The tab of the conversation with the card's handler. */
 export const CARD_TALK_TAB = "echange";

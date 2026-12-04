@@ -429,11 +429,12 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel, Writes["Reviewed"]):
-    """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
-    what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
+    """A comment on a line of the card's diff, on a range of consecutive lines (ADR 0053), or on the whole file: the file, the line's number
+    on a side (`new`: what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment.
+    `line` 0, the default, is the file (card 332, as `Comment.line` on an artifact): it has no `end_line` and no `old` side."""
 
     path: str = Field(min_length=1)
-    line: int = Field(ge=1)
+    line: int = Field(default=0, ge=0)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
@@ -1149,8 +1150,8 @@ class DiffRow(View):
 
 
 class DiffComment(View):
-    """A comment of a review on a line, or a range of lines, of a file's diff, as the card shows it: where (`end_line` is `line` for one
-    line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
+    """A comment of a review on a line, a range of lines, or the whole of a file's diff (`line` 0: the file, `end_line` 0, side `new`, no
+    anchor, never outdated while the file is in the diff), as the card shows it: where (`end_line` is `line` for one line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
     were, in the diff read now (the branch moved), so it is shown at the file's end."""
 
     line: int

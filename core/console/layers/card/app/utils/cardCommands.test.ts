@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
-import { CARD_COMMANDS, cardActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
+import { CARD_COMMANDS, cardActs, cardDiffActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
 test("card commands declare card.artifact.open with f, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.artifact.open")?.keys, ["f"]);
   assert.equal(cardActs()["card.artifact.open"], undefined);
   const open = () => {};
-  assert.equal(cardActs(undefined, open)["card.artifact.open"], open);
+  assert.equal(cardActs(open)["card.artifact.open"], open);
 });
 
 test("card.question.context is on the card and on the artifact page, given only with an act", () => {
@@ -15,7 +15,7 @@ test("card.question.context is on the card and on the artifact page, given only 
   assert.equal(CARD_ARTIFACT_COMMANDS.page, "card.artifact");
   assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
   const toggle = () => {};
-  assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
+  assert.equal(cardActs(undefined, undefined, toggle)["card.question.context"], toggle);
 });
 
 test("the DAG's moves are the arrows, on the card and on the artifact page, and each has no act but the dag's", () => {
@@ -33,7 +33,7 @@ test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of it
   }
   assert.equal(cardActs()["card.dag.back"], undefined);   // no box open: Échap is left to the page
   const back = () => {}, next = () => {};
-  const acts = cardActs(undefined, undefined, undefined, undefined, back, next);
+  const acts = cardActs(undefined, undefined, undefined, back, next);
   assert.deepEqual([acts["card.dag.back"], acts["card.dag.next"]], [back, next]);
 });
 
@@ -60,7 +60,7 @@ test("card.decide is d, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.decide")?.keys, ["d"]);
   assert.equal(cardActs()["card.decide"], undefined);   // nothing awaited: d is left alone
   const decide = () => {};
-  assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, undefined, decide)["card.decide"], decide);
+  assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, decide)["card.decide"], decide);
 });
 
 test("`[` and `]` are commands of the page, given only with an act", () => {
@@ -68,7 +68,7 @@ test("`[` and `]` are commands of the page, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.course.next")?.keys, ["]"]);
   assert.equal(cardActs()["card.course.next"], undefined);
   const seen: number[] = [];
-  const acts = cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, (by) => seen.push(by));
+  const acts = cardActs(undefined, undefined, undefined, undefined, undefined, undefined, (by) => seen.push(by));
   acts["card.course.previous"]!(); acts["card.course.next"]!();
   assert.deepEqual(seen, [-1, 1]);
 });
@@ -77,7 +77,7 @@ test("`n` is a command of the page, to the next « À toi » entry, given only w
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.forYou.next")?.keys, ["n"]);
   assert.equal(cardActs()["card.forYou.next"], undefined);
   let n = 0;
-  cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => n++)["card.forYou.next"]!();
+  cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => n++)["card.forYou.next"]!();
   assert.equal(n, 1);
 });
 
@@ -90,23 +90,23 @@ test("« Mode Zone » is z on the artifact page only, where f is, with no other 
 
 test("v reads the file in the Diff: declared on the card, given an act only with the diff's acts, and the step apart", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.seen")?.keys, ["v"]);
-  assert.equal(cardActs()["card.diff.seen"], undefined);
-  assert.equal(cardActs({ step: () => {} })["card.diff.seen"], undefined);
+  assert.equal(cardDiffActs()["card.diff.seen"], undefined);
+  assert.equal(cardDiffActs({ step: () => {} })["card.diff.seen"], undefined);
   const seen = () => {};
-  assert.equal(cardActs({ seen })["card.diff.seen"], seen);
-  assert.equal(cardActs({ seen })["card.diff.next"], undefined);
+  assert.equal(cardDiffActs({ seen })["card.diff.seen"], seen);
+  assert.equal(cardDiffActs({ seen })["card.diff.next"], undefined);
   const steps: number[] = [];
-  cardActs({ step: (by) => steps.push(by) })["card.diff.previous"]?.();
+  cardDiffActs({ step: (by) => steps.push(by) })["card.diff.previous"]?.();
   assert.deepEqual(steps, [-1]);
 });
 
 test("J and K bring the next and the previous hunk of the Diff: declared on the card, given an act only with the diff's hunk act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.hunkNext")?.keys, ["shift+j"]);
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.hunkPrevious")?.keys, ["shift+k"]);
-  assert.equal(cardActs()["card.diff.hunkNext"], undefined);
-  assert.equal(cardActs({ step: () => {} })["card.diff.hunkPrevious"], undefined);
+  assert.equal(cardDiffActs()["card.diff.hunkNext"], undefined);
+  assert.equal(cardDiffActs({ step: () => {} })["card.diff.hunkPrevious"], undefined);
   const moves: number[] = [];
-  const acts = cardActs({ hunk: (by) => moves.push(by) });
+  const acts = cardDiffActs({ hunk: (by) => moves.push(by) });
   acts["card.diff.hunkNext"]?.();
   acts["card.diff.hunkPrevious"]?.();
   assert.deepEqual(moves, [1, -1]);
@@ -115,10 +115,10 @@ test("J and K bring the next and the previous hunk of the Diff: declared on the 
 test("m and M go to the next and the previous comment of the Diff: declared on the card, given an act only with the diff's note act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.noteNext")?.keys, ["m"]);
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.notePrevious")?.keys, ["shift+m"]);
-  assert.equal(cardActs()["card.diff.noteNext"], undefined);
-  assert.equal(cardActs({ hunk: () => {} })["card.diff.notePrevious"], undefined);
+  assert.equal(cardDiffActs()["card.diff.noteNext"], undefined);
+  assert.equal(cardDiffActs({ hunk: () => {} })["card.diff.notePrevious"], undefined);
   const moves: number[] = [];
-  const acts = cardActs({ note: (by) => moves.push(by) });
+  const acts = cardDiffActs({ note: (by) => moves.push(by) });
   acts["card.diff.noteNext"]?.();
   acts["card.diff.notePrevious"]?.();
   assert.deepEqual(moves, [1, -1]);
@@ -127,7 +127,7 @@ test("m and M go to the next and the previous comment of the Diff: declared on t
 test("the parent card's command has an act only when one is given, and its key is held by no other command of the page nor of the console", () => {
   assert.equal(cardActs()["card.split.parent"], undefined);
   const up = () => {};
-  assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, up)["card.split.parent"], up);
+  assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, up)["card.split.parent"], up);
   const parent = CARD_COMMANDS.list.find((c) => c.id === "card.split.parent")!;
   assert.deepEqual(parent.keys, ["shift+u"]);
   const others: { label: string; keys?: readonly string[] }[] = [...CARD_COMMANDS.list.filter((c) => c.id !== parent.id), ...Object.values(CONSOLE_COMMANDS)];   // widened: the console's keys are literal tuples, none of which holds "shift+u" by type

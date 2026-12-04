@@ -322,7 +322,7 @@ def answered(e: Entry) -> int:
 
 @dataclass(frozen=True)
 class Spot:
-    """The lines of the card's diff a comment is made on: the file, the number of the first (`line`) and last (`end`, `line` for one) on
+    """The lines of the card's diff a comment is made on (`line` 0: the file itself): the file, the number of the first (`line`) and last (`end`, `line` for one) on
     `side`, their text (`anchor`) and the branch's last commit when it was made, so that the comment stays readable when the diff moves."""
 
     path: str
@@ -668,7 +668,11 @@ def declared(lines: Iterable[Entry]) -> dict[str, tuple[str, str]]:
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str, files: Sequence[str] = ()) -> Entry:
     """The line of a comment on lines of the diff (its kind: `comment`): it reads `path:line : comment`, or `path:line-end : comment` for
-    a range, its comment alone in `comment`; `end_line` is written only for a range."""
+    a range, its comment alone in `comment`; `end_line` is written only for a range. A comment on the file (`line` 0) reads `path : comment`
+    and carries no `line`, `side` or `anchor`: only its `commit`."""
+    if spot.line == 0:
+        data = {"path": spot.path, "commit": spot.commit, **attached(files)}
+        return Entry(owner(card), at, actor, "comment", f"{_where(spot)} : {text}", data={**data, "comment": text}, state=state)
     data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit, **attached(files)}
     if spot.end > spot.line:
         data["end_line"] = str(spot.end)
@@ -683,7 +687,9 @@ def _removed(spot: Spot) -> str:
 
 
 def _where(spot: Spot) -> str:
-    """`path:line`, or `path:line-end` for a range."""
+    """`path:line`, `path:line-end` for a range, the path alone for the file."""
+    if spot.line == 0:
+        return spot.path
     return f"{spot.path}:{spot.line}" + (f"-{spot.end}" if spot.end > spot.line else "")
 
 
@@ -699,7 +705,23 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
     for e in lines:
         if e.kind != "comment" or "path" not in e.data or e.data["path"] not in found:
             continue
-        x, side = e.data, e.data["side"]
+        x = e.data
+        if "line" not in x:  # a comment on the file: whole while the file is in the diff
+            found[x["path"]].append(
+                DiffComment(
+                    line=0,
+                    end_line=0,
+                    side="new",
+                    text=x["comment"],
+                    at=e.at,
+                    actor=key(e.actor),
+                    actor_name=shown(e.actor, names),
+                    anchor="",
+                    outdated=False,
+                )
+            )
+            continue
+        side = x["side"]
         first, last = int(x["line"]), int(x.get("end_line") or x["line"])
         here = locate(list(files), x["path"], "new" if side == "new" else "old", first, last)
         outdated = here is None or anchor(r.text for r in here[1]) != x["anchor"]
@@ -722,9 +744,9 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
 def review_message(branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
     """What a review tells the card's handler, in one message: each comment as `path:line` (`path:line-end` for a range) and its
     text, grouped by file in the diff's order (`spots` come in it); removed lines say so. A text may carry the paths of its files
-    (`with_files`), under it."""
+    (`with_files`), under it. A comment on the file reads `path` (le fichier)."""
     lines = [f"Revue, branche {branch} ({commit}) :"]
-    lines += [f"- `{_where(s)}`{_removed(s)} : {text}" for s, text in spots]
+    lines += [f"- `{_where(s)}`{_removed(s)}{' (le fichier)' if s.line == 0 else ''} : {text}" for s, text in spots]
     return "\n".join(lines)
 
 
