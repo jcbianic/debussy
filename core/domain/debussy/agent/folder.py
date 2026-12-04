@@ -4,7 +4,7 @@ folder now lists its files again only when its own mtime moved, and a file is pa
 changed in the last seconds is read every time: a file system stamps coarsely, and an edit in the same tick as the read before must not
 be missed.
 
-    Folder(path, runtime)         over `agents/` (None: no instance) and the runtime, where its lock is
+    Folder(path, runtime, written)  over `agents/` (None: no instance) and the runtime, where its lock is
     .stems()                      the names of its `*.toml` files, sorted
     .read(stem, parse)            what `parse(path, text)` makes of `<stem>.toml` (None: no such file), its result or its error kept
     .write(stem, keys)            the one door that writes an agent's file: its `keys` set in one write (`identity.with_keys`), under the
@@ -30,8 +30,9 @@ RACY_NS = 2_000_000_000  # what changed less than this ago is read again: the fi
 
 
 class Folder:
-    def __init__(self, path: Path | None, runtime: Path | None = None):
+    def __init__(self, path: Path | None, runtime: Path | None = None, written: Callable[[Path], Path] = lambda path: path):
         self._path = path
+        self._written = written  # where a write goes: the draft's copy of `path` (the same folder when there is no draft)
         self._runtime = runtime
         self._stems: tuple[int, list[str]] | None = None
         self._read: dict[tuple[str, Callable[[Path, str], Any]], tuple[tuple[int, int], Any, BaseException | None]] = {}
@@ -93,7 +94,7 @@ class Folder:
         if self._path is None or self._runtime is None:
             raise not_found("NO_FILE", f"agents/{stem}.toml n'existe pas")
         self._runtime.mkdir(parents=True, exist_ok=True)
-        path = self._path / f"{stem}.toml"
+        path = self._written(self._path) / f"{stem}.toml"
         with (self._runtime / "agents.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             try:

@@ -16,7 +16,8 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
     committed(repo, path)                    the short id of a file's last commit when it is clean, else None (the Instance Steward's commit)
     head(repo, ref)                          the short id of a commit, or None when git cannot say
-    publish_pin(folder, version)             the instance's pin committed and pushed: "pushed", "unchanged" or "none"
+    standing(root); forward(root)            the instance's root before it is aligned (its branch, what it lacks and has, the files modified and
+                                              untracked), and its fast-forward alone to the remote's default branch (card 331, ADR 0064 D5)
     tags(url)                                Debussy's own versions: the tags its repository publishes
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills);
                                               `clone(…, whole=True)`, every branch and no working tree: the seat's copy of a repository to read
@@ -43,19 +44,23 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
 
+    drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), dirty(folder), removed(folder), publish(root, folder, branch, title, body, gh)
+                                              the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; what `publish` asks of GitHub is github.py's (`open_pull`, `merge_pull`)
+
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
-`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
+`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), draft.py (the instance's draft: a worktree where the definition's writes wait, and their publication), align.py (the instance's root: what it stands on, and its fast-forward). Nothing else of the core runs `git` or `gh`, nor names a git command to
 anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions.
 
 `reads.py`: what a read-only agent may run (card 42, ADR 0079), as the patterns Claude Code takes for a tool: the commands that
     read a repository, GitHub and Debussy, and none that writes.
 """
 
+from debussy.git.align import Standing, forward, standing
 from debussy.git.branch import BranchChanges, Ref, branch_changes
+from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, record, removed
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
-from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tagged, tags, update
 from debussy.git.topology import Branched, Topology, WorktreeState
@@ -71,29 +76,40 @@ __all__ = [
     "Gh",
     "Issue",
     "IssueProject",
+    "Published",
     "Pull",
     "Ref",
+    "Standing",
     "Topology",
     "Tree",
     "WorktreeState",
+    "armed",
     "blob",
     "branch_changes",
+    "busy",
     "changes",
     "clone",
     "clone_tree",
     "committed",
+    "dirty",
+    "drafted",
     "drift",
     "export",
     "fetch",
+    "forward",
     "head",
     "is_pull",
     "is_repository",
     "locate",
-    "publish_pin",
+    "pending",
+    "publish",
     "pulled",
+    "record",
     "refresh",
+    "removed",
     "revision",
     "root",
+    "standing",
     "tagged",
     "tags",
     "tree",

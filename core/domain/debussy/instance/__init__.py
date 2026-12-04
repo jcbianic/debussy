@@ -11,6 +11,8 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # the instance's subjects (assignments of role `instance`, under its steward); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
+    keeper.align(caller, follow)              # the root brought up to its remote: checked, fetched, fast-forwarded, then reloaded (or the pin followed by `follow`); align.py
+    keeper.draft(); keeper.publish(caller, follow)  # what waits in the draft (ADR 0063 D3 amended), and its publication, the Director's alone: a pull request merged, then `align`
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
     keeper.conversations()                    # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
@@ -40,7 +42,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
 Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
-(the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
+(the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), align.py (the root brought up to its remote: the rule that stops it, the order), draft.py (the draft: a worktree where the definition's writes wait, and their publication), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`).
 
 `rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).
@@ -51,16 +53,19 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from debussy import git
 from debussy.account import Closed
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.instance.align import Aligned
 from debussy.instance.curtain import CurtainView
+from debussy.instance.draft import Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
-from debussy.instance.service import About, Keeper, chosen_shortcuts
+from debussy.instance.service import About, Keeper, Waiting, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import FUNCTIONS, Conversations, Reloaded, Upkeep, UpkeepState
@@ -85,6 +90,7 @@ def wire(
     closed: Callable[[], Closed | None] = lambda: None,
     quota_queued: Callable[[], int] = lambda: 0,
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
+    draft: Worktree | None = None,
     clock: Callable[[], str] = now,
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
@@ -113,7 +119,17 @@ def wire(
         vibe_dir=settings.vibe_dir,
         extensions=extensions,
         upstream=upstream,
+        draft=draft,
     )
+
+
+def drafting(settings: Settings) -> Worktree | None:
+    """The draft of the instance's repository (ADR 0063 D3 amended, card 331), or None when its folder is no repository's root with a
+    remote (the tests, a new instance, the bac): its definition is then written in place. What `build.py` hands to Board and to `wire`."""
+    inst = settings.instance
+    if inst is None or not git.armed(inst.folder):
+        return None
+    return Worktree(inst.folder, settings.runtime, git.Gh(settings.env.get("DEBUSSY_GH", git.GH)))
 
 
 def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, language: str = "fr") -> Created:
@@ -138,6 +154,7 @@ def entries(folder: Path) -> int:
 __all__ = [
     "FUNCTIONS",
     "About",
+    "Aligned",
     "ConsoleCommand",
     "Conversations",
     "Created",
@@ -148,8 +165,10 @@ __all__ = [
     "Shortcuts",
     "StyleView",
     "UpkeepState",
+    "Waiting",
     "chosen_shortcuts",
     "create",
+    "drafting",
     "entries",
     "inside_checkout",
     "wire",

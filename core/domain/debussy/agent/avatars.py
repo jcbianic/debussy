@@ -36,6 +36,7 @@ from pathlib import Path
 
 from debussy.agent.views import AvatarView
 from debussy.kernel.caller import Caller
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
@@ -90,8 +91,10 @@ class Avatars:
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
         upstream: Upstream | None = None,
+        draft: Draft | None = None,
     ):
         self._folder = instance / FOLDER if instance is not None else None
+        self._w = Gestures(draft, instance)  # where the verbs write (ADR 0063, D3)
         shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
         self._up = declared(shared)
 
@@ -144,13 +147,16 @@ class Avatars:
                 raise refused("AMBIGUOUS", f"{n} est offert à deux chemins : {where} ; l'instance est à plat, rien n'est écrit")
             chosen[n] = options[0]
         read = {n: self._up.read(o) for n, o in chosen.items()}
-        if read:
-            self._folder.mkdir(exist_ok=True)
-        for n, (_, data) in read.items():
-            (self._folder / n).write_bytes(data)
-        added = [Line(n, chosen[n].source, chosen[n].path, v) for n, (v, _) in read.items()]
-        if added:
-            self._up.record(*added)
+        with self._w.gesture(f"avatar pull {', '.join(wanted)}", caller) as touched:
+            folder = self._w.at(self._folder)
+            if read:
+                folder.mkdir(exist_ok=True)
+            for n, (_, data) in read.items():
+                (folder / n).write_bytes(data)
+                touched(f"{FOLDER}/{n}")
+            added = [Line(n, chosen[n].source, chosen[n].path, v) for n, (v, _) in read.items()]
+            if added:
+                self._up.record(*added)
         return wanted
 
     def updates(self) -> builtins.list[AvatarView]:
@@ -169,7 +175,13 @@ class Avatars:
         return self._up.take(name, None, lambda _: not_found("NO_AVATAR", f"{name} : aucune source n'offre cet avatar"))[2]
 
     def replace(self, name: str, caller: Caller) -> str:
-        self._up.renew(name, caller, lambda _, data: (self._need_folder() / name).write_bytes(data))
+        def write(_: Line, data: bytes) -> None:
+            with self._w.gesture(f"avatar replace {name}", caller) as touched:
+                (self._w.at(self._need_folder()) / name).write_bytes(data)
+                touched(f"{FOLDER}/{name}")
+
+        with self._w.gesture(f"avatar replace {name}", caller):
+            self._up.renew(name, caller, write)
         return name
 
     def keep(self, name: str, caller: Caller) -> str:

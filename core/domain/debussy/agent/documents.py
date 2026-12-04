@@ -21,6 +21,7 @@ from typing import Any
 from debussy.agent.identity import Kept
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.clock import now, stamp
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.views import View
 
@@ -85,8 +86,12 @@ class Documents:
         owns: Callable[[str], Sequence[Kept]],
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] | None = None,
+        draft: Draft | None = None,
     ):
         self._agents, self._runtime, self._owns, self._repo = agents, runtime, owns, repo
+        self._w = Gestures(
+            draft, agents.parent.resolve() if agents is not None else None
+        )  # a document of the instance's scope is its definition (ADR 0063, D3)
         self._clock = clock or now
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -140,8 +145,14 @@ class Documents:
         if len(text.encode()) > LIMIT:
             raise invalid("DOCUMENT", f"plus de {LIMIT // 1024} Ko : un document de la page tient dans cette taille")
         found = self._find(id, path)
-        found.file.parent.mkdir(parents=True, exist_ok=True)
-        found.file.write_text(text)
+        file = (
+            self._w.at(found.file) if self._agents is not None and found.file.is_relative_to(self._agents.parent.resolve()) else found.file
+        )
+        with self._w.gesture(f"document edit {id}", caller) as touched:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text)
+            if file != found.file:
+                touched(str(found.file.relative_to(self._agents.parent.resolve())))  # type: ignore[union-attr]
         folder = self._runtime / FOLDER
         folder.mkdir(parents=True, exist_ok=True)
         entry = {"at": self._clock(), "path": path, "by": "director", "size": len(text.encode())}

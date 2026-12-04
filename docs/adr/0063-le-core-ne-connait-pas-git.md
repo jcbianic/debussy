@@ -52,6 +52,15 @@ commande `gh` ou le `.git` d'un arbre. `test_the_core_runs_git_only_in_its_modul
 - **La mesure de l'arbre de `debussy test`** (`tree`) : le commit, l'état non commité, le diff contre la base et les lignes de chaque
   fichier suivi, lus par Debussy ; un chiffre déposé par un agent ne serait qu'une affirmation de sa part (ajouté par l'ADR 0072).
 
+*Amendement du 2026-12 (carte 331) : une troisième exception, les écritures de Debussy dans la définition de l'instance. Quand le
+Directeur édite un board, un agent, la bibliothèque ou l'instance, aucun agent n'est là. Debussy écrit donc dans un brouillon, un
+worktree du dépôt de l'instance (`<runtime>/draft`, branche `debussy/draft`), y commite chaque geste, puis le publie : il pousse la
+branche, ouvre la PR, la fusionne en squash, et aligne la racine (ADR 0064, D5). Cela vaut sur le dépôt de l'instance seulement,
+jamais sur le Product. Il ne rebase jamais : un brouillon en conflit est refusé (`CONFLICT`) et reste, sa résolution est un travail
+d'agent. Tout passe par le module Git ; les deux gardes de D5 tiennent sans exception, et une troisième s'ajoute : les verbes de Git
+qui écrivent n'ont qu'un appelant, le module de l'instance (`test_debussy_writes_git_in_the_instance_repository_alone`). Le commit
+demandé à l'Instance Steward (carte 193) part avec T4.*
+
 **D4. Un module, pas une extension, pour l'instant.** Une extension demanderait des prises que le core n'a pas (un panneau dans la page
 d'une carte, une remarque à adresse opaque). Le module rassemble ce qui reste ; s'il devait sortir du core, ce serait d'un bloc.
 

@@ -129,7 +129,7 @@ def test_an_update_asked_with_a_version_keeps_it_through_the_record(cycle, tmp_p
 def test_an_update_goes_through_its_stages_then_settles_with_none(cycle):
     cycle._ask("update", "0.4.0")
     cycle.take()
-    for stage in ("ready", "switching", "pinning"):
+    for stage in ("ready", "switching"):
         cycle.advance(stage)
         assert (cycle.phase().state, cycle.phase().stage) == ("going", stage)
     cycle.settle("0.4.0")
@@ -156,14 +156,14 @@ def test_a_failed_step_ends_the_stages_and_a_settled_cycle_keeps_its_last(cycle)
     assert (cycle.phase().state, cycle.phase().stage) == ("failed", "")
 
 
-def test_a_pin_that_could_not_be_pushed_is_said_on_a_cycle_that_went_through(cycle):
-    cycle._ask("update", "0.4.0")
-    cycle.take()
-    cycle.pin_failed("le distant a avancé")
-    cycle.settle("0.4.0")
+def test_a_record_the_former_code_wrote_with_its_pinning_stage_and_pin_still_reads(cycle, tmp_path):
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "RESTARTED").write_text(
+        '{"kind":"update","asked_at":"a","done_at":"d","ok":true,"why":"","debussy":"0.4.0","target":"0.4.0","stage":"pinning","pin":"le distant a avancé"}'
+    )
     p = cycle.phase()
-    assert (p.state, p.pin, p.why) == ("done", "le distant a avancé", "")
-    cycle.pin_failed("too late")  # once settled, nothing changes it
+    assert (p.state, p.stage, p.pin) == ("done", "pinning", "le distant a avancé")
+    cycle.advance("ready")  # settled: nothing of the new code writes either of them
     assert cycle.phase() == p
 
 

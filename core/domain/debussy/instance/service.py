@@ -34,9 +34,24 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         a message to the instance's steward about an agent, in one of its threads (`agent-<id>`, `agent-<id>.2`…): a new
                         thread is told the agent's fiche; the steward edits nothing, an evolution is a card. The Director's alone
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
+    align(caller, follow)
+                        the root brought up to its remote (a fast-forward alone, after a check), then the definition taken up: reloaded,
+                        or, when the pin moved, `follow(version)` the caller's (align.py)
+    draft()             what waits in the draft, the subjects of the gestures not published yet (empty: none; `armed=False`: the instance
+                        keeps no draft, its definition is written in place)
+    ask_publication(caller)
+                        the Director asks the draft's publication: the request left for the publisher (the loop of `debussy start`); the Director's
+                        alone; REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`. A gesture of the Director asks it by itself (`Worktree.record`)
+    publish_asked(follow)
+                        the publisher's: the publication asked, done (published, the root aligned, `follow` asks the update and never waits),
+                        how it went kept in `draft().outcome`; None when nothing was asked
+    publish(caller, follow)
+                        the draft published, as a pull request merged in a squash, then the root aligned (`align`): the Director's alone;
+                        REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `CONFLICT` (the draft stays, untouched), `DRAFT_BUSY`
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
+    ensure_aligned()    REFUSED `ROOT_BEHIND` when the root is behind its remote: `update` asks it first
     update(caller, version)
                         ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
                         Debussy moved to `version` of its channel (default: the last); the Director's alone"""
@@ -45,31 +60,58 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import computed_field
+from pydantic import Field, computed_field
 
+from debussy import git
 from debussy.agent import AgentPost, Attachment
 from debussy.board import Orphan
+from debussy.instance import align as aligning
 from debussy.instance import curtain, palette, rename, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
+from debussy.instance.align import Aligned
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
+from debussy.instance.draft import Outcome, Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
-from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
+from debussy.kernel.draft import Gestures
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.views import View
 from debussy.library import Upstream
 from debussy.runtime import Restart, Runtime
 from debussy.session import Told
+
+
+class Waiting(View):
+    """What waits in the draft: the subjects of the gestures not published yet, oldest first."""
+
+    armed: bool  # the instance keeps a draft (a repository of its own); False: its definition is written in place
+    subjects: list[str] = Field(default_factory=list)
+    asked: bool = False  # a publication is asked and not taken yet (the `debussy start` that runs takes it, else the next one)
+    outcome: Outcome | None = None  # how the last publication the Director's gesture asked went
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def count(self) -> int:
+        return len(self.subjects)
+
+
+class Published(View):
+    """What a publication did: the pull request merged, and the alignment that followed."""
+
+    url: str
+    title: str
+    aligned: Aligned
 
 
 class About(View):
@@ -110,17 +152,21 @@ class Keeper:
         vibe_dir: Path | None = None,
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
         upstream: Upstream | None = None,
+        draft: Worktree | None = None,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
-        self._folder, self._claude_dir, self._vibe_dir = folder, claude_dir, vibe_dir
+        self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
         here = definition.folder if definition else None
+        self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
         self._palettes = self._styles = None
         if upstream is not None:  # the kinds copied as data, each declared on the upstream (ADR 0093, D3, D12)
             self._palettes = Copied(
-                upstream, here, "palette", "palettes", palette.fields, PaletteView, a="une palette", the="la palette", adr="D3"
+                upstream, here, "palette", "palettes", palette.fields, PaletteView, a="une palette", the="la palette", adr="D3", draft=draft
             )
-            self._styles = Copied(upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10")
+            self._styles = Copied(
+                upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10", draft=draft
+            )
 
     def about(self) -> About:
         return self._about(self._runtime.about())
@@ -209,28 +255,34 @@ class Keeper:
 
     def set_icon(self, content: bytes) -> Instance:
         """The definition as its file says it once the icon is written; INVALID for what is no image, or while the file does not read."""
-        folder = self._need().folder
+        root = self._need().folder
+        folder = self._w.at(root)  # the draft's: the file is read and written there
         suffix = icons.checked(content)
         name = icons.target(read(folder).icon, suffix)
         text = icons.with_icon((folder / FILE).read_text(), name)
         path = (folder / name).resolve()
         if not path.is_relative_to(folder.resolve()):
             raise refused("ICON_OUTSIDE", f"{name} : hors du dossier de l'instance")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-        (folder / FILE).write_text(text)
+        with self._w.gesture(f"instance icon {name}", DIRECTOR) as touched:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+            (folder / FILE).write_text(text)
+            touched(str(path.relative_to(folder.resolve())))
+            touched(FILE)
         return read(folder)
 
     def set_name(self, name: str) -> Instance:
         """The definition as its file says it once the name is written; INVALID for an empty name or while the file does not read, REFUSED
         for the name it already has."""
-        folder = self._need().folder
+        folder = self._w.at(self._need().folder)
         name = name.strip()
         if not name or "\n" in name:
             raise invalid("BAD_NAME", "un nom, sur une ligne, d'au moins un caractère")
         if read(folder).name == name:
             raise refused("SAME_NAME", f"l'instance s'appelle déjà « {name} »")
-        (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
+        with self._w.gesture("instance name", DIRECTOR) as touched:
+            (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
+            touched(FILE)
         return read(folder)
 
     def palettes(self) -> list[PaletteView]:
@@ -278,9 +330,6 @@ class Keeper:
     ) -> Told:
         return self._upkeep.discuss(agent, text, caller, conversation=conversation, new=new, files=files)
 
-    def commit(self, agent: str, path: str, message: str, caller: Caller = DIRECTOR) -> Told:
-        return self._upkeep.commit(agent, path, message, caller)
-
     def verify(self) -> Told:
         return self._upkeep.verify()
 
@@ -294,12 +343,15 @@ class Keeper:
         return chosen_shortcuts(self.definition)
 
     def set_shortcuts(self, chosen: dict[str, list[str]]) -> Shortcuts:
-        return keys.write(self._need().folder, chosen)
+        with self._w.gesture("instance shortcuts", DIRECTOR) as touched:
+            done = keys.write(self._w.at(self._need().folder), chosen)
+            touched(FILE)
+        return done
 
     def start_shortcuts(
         self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()
     ) -> Told:
-        subject = keys.brief(commands, keys.read(self._need().folder))
+        subject = keys.brief(commands, keys.read(self._w.at(self._need().folder)))
         return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier", files=files)
 
     def start_extensions(
@@ -320,6 +372,88 @@ class Keeper:
     def orphans(self) -> list[Orphan]:
         return self._upkeep.orphans()
 
+    def align(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Aligned:
+        """The instance's root brought up to its remote and what the new definition says taken up (ADR 0064 D5, card 331): open to the Director
+        and to a session (the lander). REFUSED `ALIGN_BLOCKED` (the root is not in a state to be aligned, each cause named), `ALIGN_BUSY`,
+        `ALIGN_FETCH`, `NO_REPOSITORY`. When the pin moved, `follow(version)` is the caller's: it asks the `debussy start` that runs for the update, or
+        does it here; nothing is reloaded then, the restart does it. Every alignment, however it was launched, rewrites the draft's outcome: the
+        pull request an earlier refusal was waiting on stays named."""
+        waiting = self._draft.outcome() if self._draft is not None else None
+        kept = waiting if waiting is not None and waiting.state == "align_refused" else None
+        return self._aligned(follow, kept.title if kept else "", kept.url if kept else "")
+
+    def _aligned(self, follow: Callable[[str], Literal["asked", "moved"]], title: str = "", url: str = "") -> Aligned:
+        i = self._need()
+        try:
+            done = aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
+        except DomainError as e:
+            if e.code == "ALIGN_BLOCKED" and self._draft is not None:
+                blockers = aligning.blockers(git.standing(i.folder))
+                self._draft.keep(Outcome(state="align_refused", title=title, url=url, why=e.why, blockers=blockers))
+            raise
+        if self._draft is not None:
+            restart = done.reloaded.restart if done.reloaded is not None else []
+            self._draft.keep(
+                Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
+            )
+        return done
+
+    def draft(self) -> Waiting:
+        d = self._draft
+        if d is None:
+            return Waiting(armed=False)
+        return Waiting(armed=True, subjects=d.waiting(), asked=d.asked(), outcome=d.outcome())
+
+    def ask_publication(self, caller: Caller) -> Waiting:
+        """The Director asks for the draft to be published: the request is left for the publisher (the loop of `debussy start`), which does it.
+        REFUSED `DIRECTOR_ONLY`, `NO_DRAFT`, `NOTHING_TO_PUBLISH`."""
+        if not is_director(caller):
+            raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
+        if self._draft is None:
+            raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
+        if not self._draft.waiting():
+            raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
+        self._draft.ask()
+        return self.draft()
+
+    def publish(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Published:
+        """What waits in the draft published, then the root aligned: the Director's alone (a session writes the draft, it does not publish what
+        it wrote). The alignment's refusals come after a merge that stays: the pull request is merged, the root is not aligned."""
+        if not is_director(caller):
+            raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
+        if self._draft is None:
+            raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
+        done = self._draft.publish()
+        self._draft.take()  # what a gesture asked is done: no request outlives it (the next `debussy start` would publish nothing and say it failed)
+        return Published(url=done.url, title=done.title, aligned=self._aligned(follow, done.title, done.url))
+
+    def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
+        """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
+        (`follow` asks the update, it never waits for it), and how it went kept for `draft().outcome`. None when nothing was asked."""
+        if (
+            self._draft is None or not self._draft.take() or not self._draft.waiting()
+        ):  # a request with nothing behind it changes no outcome
+            return None
+        self._draft.keep(Outcome(state="publishing"))
+        return self._draft.keep(self._published(follow))
+
+    def _published(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome:
+        assert self._draft is not None
+        try:
+            merged = self._draft.publish()
+        except DomainError as e:
+            return Outcome(state="conflict" if e.code == "CONFLICT" else "failed", why=e.why, url=getattr(e, "url", ""))
+        try:
+            self._aligned(follow, merged.title, merged.url)
+        except DomainError as e:
+            refused_by_root = self._draft.outcome()
+            if e.code == "ALIGN_BLOCKED" and refused_by_root is not None:
+                return refused_by_root
+            return Outcome(state="align_refused", title=merged.title, url=merged.url, why=e.why)
+        done = self._draft.outcome()
+        assert done is not None
+        return done
+
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)
 
@@ -328,5 +462,32 @@ class Keeper:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         return self.definition
 
-    def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
-        return self._upkeep.update(caller, version)
+    def ensure_aligned(self) -> None:
+        """REFUSED `ROOT_BEHIND` when the instance's root is behind its remote: what an update asks first (`update` does), and the CLI's
+        `update apply` where nothing runs, which does not go through `update`."""
+        if self.definition is not None:
+            aligning.ensure_not_behind(self.definition.folder)
+
+    def update(
+        self,
+        caller: Caller = DIRECTOR,
+        version: str | None = None,
+        lock: Callable[[Path], object] | None = None,
+        follow: Callable[[str], object] | None = None,
+    ) -> Waiting:
+        """Update Debussy to `version` (default: the newest its channel offers): the pin and its lock (`lock(folder)`, the caller's: it
+        needs the network) written in the draft, recorded as « Pin Debussy N+1 » and, as any gesture of the Director, asked for
+        publication; the alignment that follows the merge asks the update (ADR 0064 D4 amended). REFUSED `DIRECTOR_ONLY`, `FROM_CHECKOUT`,
+        `NO_PIN`, `UP_TO_DATE`, `BAD_VERSION`, `ROOT_BEHIND`, `DRAFT_BUSY`; a lock that fails (the network) leaves the draft as it was.
+        An instance that keeps no draft has the pin written in place, and `follow(version)` called at once (default: the update asked of
+        the `debussy start` that runs)."""
+        self._upkeep.may_update(caller)
+        if caller.kind != "session":
+            self.ensure_aligned()
+        folder = self._w.root
+        moved = self._runtime.repin(folder, lock or (lambda _: None), version)
+        if self._draft is None:
+            (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+            return self.draft()
+        self._draft.record(["pyproject.toml", "uv.lock"], f"Pin Debussy {moved.after}", caller)
+        return self.draft()

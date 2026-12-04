@@ -19,8 +19,6 @@ Three acts, one read:
     upkeep.discuss(agent, text, caller, conversation=, new=)
                                 the Director's thread with the steward about an agent: a conversation of the thread `about:<agent>`,
                                 found and named by Agent (`agent-<id>`), born told the agent's fiche
-    upkeep.commit(agent, path, message, caller)
-                                the Instance Steward asked to commit a file the Director wrote, that file alone, on the thread `commit:<agent>`
     upkeep.verify()             after an update that went through: a subject of the steward, topic `VERIFY_TOPIC`, told to check that the
                                 boards and their cards came up whole (`VERIFY`), for the Director to read what it found
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
@@ -390,24 +388,6 @@ class Upkeep:
         )
         return self._agents.converse("", text, caller, at=born, conversation=conversation, new=new, files=files)
 
-    def commit(self, agent: str, path: str, message: str, caller: Caller = DIRECTOR) -> Told:
-        """The Director has written the file `path` of the instance (an agent's): the steward is asked to commit that file alone, with
-        `message`, in the conversation of the thread `commit:<agent>`, named by Agent (`commit-<id>`…), one per file, found again by a retry,
-        which adds a message to it. The message carries the path and the message, never a command (the template says how). Not the
-        Director's act: the one who wrote the file asks, so the steward's refusals (the pause, an archived agent) are Agent's and the caller's."""
-        i = self._need()
-        steward = self._steward(i, caller)
-        text = f"Commit demandé pour le fichier `{path}`, ce fichier seul.\n\nMessage du commit :\n\n````\n{message}\n````"
-        born = Birth(
-            role=steward.role,
-            owner=steward.key,
-            title=clipped_title(f"Commit de {path}"),
-            cwd=str(i.folder),
-            brief=brief(i, self._folder, self._own()),
-            thread=f"commit:{agent}",
-        )
-        return self._agents.converse("", text, caller, at=born, director_only=False)
-
     def verify(self) -> Told:
         """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""
         return self.start("", DIRECTOR, subject=VERIFY, topic=VERIFY_TOPIC)
@@ -420,11 +400,15 @@ class Upkeep:
         return self._runtime.restart()
 
     def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
+        self.may_update(caller)
+        return self._runtime.update(version)
+
+    def may_update(self, caller: Caller) -> None:
+        """What an update asks first: the Director's alone, and a definition that reads (the restart after it would keep the former one)."""
         i = self._need()
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur met Debussy à jour")
-        self._defined(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
-        return self._runtime.update(version)
+        self._defined(i.folder)
 
     def posts(self) -> list[AgentPost]:
         """The Instance Steward's post in the definition Debussy runs with, its agent, and
@@ -537,7 +521,7 @@ class Upkeep:
 
     def _own_conversations(self) -> list[Conversation]:
         """The conversations of the Instance Steward: `about:<agent>` its discussions, any other its subjects (those born before the
-        threads too), `commit:<agent>` none."""
+        threads too)."""
         if self._instance is None:
             return []
         steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
@@ -549,7 +533,6 @@ class Upkeep:
             if a.thread.startswith("about:")
             else Conversation(kind="instance", assignment=a)
             for a in owned
-            if not a.thread.startswith("commit:")
         ]
 
     def _is_instance_session(self, ref: str) -> bool:

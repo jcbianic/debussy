@@ -34,6 +34,19 @@ debussy instance reload [--json]
 debussy instance orphans [--json]
     the references that lead nowhere, one line each (`boards/<id>.toml  for = "steward:meta"`): in the boards' files, in `[[groups]]`,
     `[instance] steward`, `[archive] agent`, `[priority] boards` and the cast. Says, corrects nothing; 0 even when it finds some
+debussy instance align [--json]
+    the instance's root brought up to its remote, then what it says taken up (ADR 0064 D5, card 331): refused (3, `ALIGN_BLOCKED`, each cause
+    named) when the root is not on the default branch, holds a commit the remote lacks, a tracked file modified or an untracked file in
+    `boards/`, `agents/` or a `*.toml` of the root; else fetched and fast-forwarded, never merged. Then what `reload` does and says; the files
+    that do not read are named with why, left as they were (2). When the pin moved: with a `debussy start` that runs, the update is asked of
+    it and followed to `switching` (the switch runs the gateway again, so never beyond), exit 1 if a step fails; with none, the ledger is kept
+    and the packages synced here. Open to the Director and to a session (the lander)
+debussy instance publish [--json]
+    what waits in the draft (the instance's boards, written by the Director, a session or the engine: one commit a gesture, `instance show` says
+    how many wait) published (ADR 0063 D3 amended, card 331): pushed, opened as a pull request (the open one is taken up), merged as a squash,
+    then the root aligned as `align` does. The Director's alone (3). Refused (3): `NOTHING_TO_PUBLISH`, `NO_DRAFT` (the instance keeps none:
+    its definition is written in place), `CONFLICT` (the draft stays, its resolution is an agent's work), `DRAFT_BUSY`; the merge is kept when
+    the alignment is refused after it
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -42,16 +55,21 @@ debussy instance restart
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from time import monotonic, sleep
+from typing import TYPE_CHECKING, Annotated, Literal
 
 import typer
 
-from debussy.instance import Created, CurtainView, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import Aligned, Created, CurtainView, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
-from debussy_cli import instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
+from debussy_cli import checkout, instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
+
+if TYPE_CHECKING:
+    from debussy.build import Debussy
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
 app.add_typer(instance_agents.app, name="agents")
@@ -64,7 +82,8 @@ app.add_typer(instance_personas.app, name="personas")
 def show(as_json: Json = False) -> None:
     """Which Debussy runs, for which instance, in which mode, and where its state is."""
     s = wiring.settings()
-    a = wiring.debussy(s).instance.about()
+    d = wiring.debussy(s)
+    a = d.instance.about()
     i = a.instance
     lines = [f"debussy {a.debussy}" + (f" (commit {a.commit})" if a.commit else "")]
     if i is None:
@@ -78,6 +97,10 @@ def show(as_json: Json = False) -> None:
             f"language {i.language}",
             _shortcuts(chosen_shortcuts(i)),
         ]
+    if discordant := d.runtime.about().discordant:
+        lines.append(f"discordant {', '.join(discordant)} (not on the tag of debussy-cli: `debussy update apply` moves them together)")
+    if (waiting := d.instance.draft()).armed:
+        lines.append(f"draft {waiting.count} waiting" + (": " + "; ".join(waiting.subjects) if waiting.subjects else ""))
     lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")
     lines.append(f"claude {a.claude_dir or '-'}")
@@ -173,6 +196,98 @@ def reloaded(r: Reloaded) -> str:
         )
     else:
         lines.append("restart: not needed, debussy.toml is the running definition")
+    return "\n".join(lines)
+
+
+WAIT = 900.0  # the most seconds `align` follows an update it asked: preparing it builds the next console aside, which takes minutes
+POLL = 2.0
+
+
+@app.command()
+@guarded
+def align(as_json: Json = False) -> None:
+    """Bring the instance's root up to its remote (a fast-forward alone), then take up what it says: the definition reloaded, or the pin followed."""
+    s = wiring.settings()
+    d = wiring.debussy(s)
+    done = d.instance.align(caller_of(d), follower(d, stack.Site.of(s)))
+    output(done, as_json, aligned)
+    if done.invalid:
+        raise typer.Exit(2)
+
+
+def follower(d: Debussy, site: stack.Site) -> Callable[[str], Literal["asked", "moved"]]:
+    """What an alignment does for a pin that moved: asks the `debussy start` that runs for the update and follows it to the switch, or
+    keeps the ledger and syncs the packages here."""
+
+    def follow(version: str) -> Literal["asked", "moved"]:
+        if stack.running(site) is not None:  # the loop of the `debussy start` that runs takes the update, as for the console's button
+            d.runtime.update(version, agreed=True)
+            _follow_to_the_switch(d)
+            return "asked"
+        try:
+            d.runtime.follow(lambda: checkout._run("ALIGN", site, [checkout.sync_step(site)]))
+        except typer.Exit:  # the pin is the merge's and stays: Debussy keeps its version
+            typer.echo(
+                f"ALIGN: the pull request is merged and the root aligned, but the packages did not sync; {checkout.way_out()}", err=True
+            )
+            raise
+        return "moved"
+
+    return follow
+
+
+@app.command()
+@guarded
+def publish(as_json: Json = False) -> None:
+    """Publish what waits in the draft: pushed, opened as a pull request, merged as a squash, then the root aligned (as `align` does)."""
+    s = wiring.settings()
+    d = wiring.debussy(s)
+    done = d.instance.publish(caller_of(d), follower(d, stack.Site.of(s)))
+    output(done, as_json, lambda p: f"published {p.title}: {p.url}\n{aligned(p.aligned)}")
+    if done.aligned.invalid:
+        raise typer.Exit(2)
+
+
+def _follow_to_the_switch(d) -> None:  # type: ignore[no-untyped-def]
+    """The update asked, followed to `switching` and no further: the switch runs the gateway again, and an answer after it would be lost
+    (a lander's `/cli`). A step that fails, or too long a wait, is exit 1."""
+    deadline = monotonic() + WAIT
+    while True:
+        phase = d.runtime.phase()
+        if phase.state == "failed" or phase.why:  # a step failed: the cycle stays going until the start that runs settles it
+            typer.echo(f"ALIGN: the update to {phase.target} failed: {phase.why}; {checkout.way_out()}", err=True)
+            raise typer.Exit(1)
+        if phase.stage == "switching" or phase.state == "done":
+            return
+        if monotonic() > deadline:
+            typer.echo(
+                f"ALIGN: the update to {phase.target} is still {phase.stage or phase.state} after {WAIT:.0f} s: it goes on, look at `debussy instance show`",
+                err=True,
+            )
+            raise typer.Exit(1)
+        sleep(POLL)
+
+
+def aligned(a: Aligned) -> str:
+    """What an alignment did, one line each."""
+    lines = [
+        f"root already on {a.end[:9]}, the remote's"
+        if a.start == a.end
+        else f"root {a.start[:9]} -> {a.end[:9]}: {len(a.changed)} file(s) changed"
+    ]
+    lines += [f"untracked, not the definition's: {f}" for f in a.left]
+    if a.following:
+        lines.append(
+            f"pin of debussy {a.pin_before or '-'} -> {a.pin_after}: "
+            + (
+                "update asked of the debussy start that runs, followed to switching (it switches and restarts on the new version)"
+                if a.following == "asked"
+                else "ledger kept, packages synced; `debussy start` builds its console"
+            )
+        )
+    if a.reloaded is not None:
+        lines.append(reloaded(a.reloaded))
+    lines += [f"invalid, left as it was: {f}" for f in a.invalid]
     return "\n".join(lines)
 
 

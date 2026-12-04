@@ -1,0 +1,118 @@
+"""draft: the instance's draft, a worktree of its repository where what Debussy writes of the definition waits, then is published (ADR 0063
+D3 amended, card 331). Debussy's own gesture, not an agent's; its callers are `debussy.instance` alone
+(`test_debussy_writes_git_in_the_instance_repository_alone`).
+
+    drafted(root, folder, branch)        the worktree at `folder` on `branch`: made from `origin/<default>` when there is none, put back
+                                         there when nothing waits in it, left as it is when something does
+    record(folder, paths, message)       one commit of `paths` alone (a path gone is a deletion); nothing when they did not change
+    armed(root)                          whether `root` is a repository's root with a remote whose default branch is known
+    pending(folder, branch)              the subjects of the commits that wait, oldest first
+    dirty(folder)                        the files written and not yet recorded: a gesture is under way, and a publication would erase them
+    removed(folder)                      the paths the worktree deletes from where it was made, committed or not
+    busy(folder)                         whether a rebase or a merge is under way in the worktree (an agent resolves it there)
+    publish(folder, branch, title, body, gh)
+                                         the branch pushed (it is Debussy's alone: `--force-with-lease`), its pull request opened or the open
+                                         one taken up, merged as a squash, the worktree put back on `origin/<default>`: `Published`. It
+                                         never rebases: a branch GitHub cannot merge is REFUSED `CONFLICT` and stays as it was"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from debussy.git._process import git
+from debussy.git.github import Gh, merge_pull, open_pull
+from debussy.kernel.errors import refused
+
+PUSH = 60.0  # a push is the network
+
+
+@dataclass(frozen=True)
+class Published:
+    url: str  # the pull request's address
+    title: str
+
+
+def _default(root: Path) -> str:
+    r = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", folder=root)
+    if not r.ok:
+        raise refused("DRAFT_UNREAD", f"git ne répond pas sur la racine de l'instance : {r.said or 'sans un mot'}")
+    return r.out.strip()  # `origin/<default>`
+
+
+def _must(folder: Path, *args: str, timeout: float = 30.0) -> str:
+    r = git(*args, folder=folder, timeout=timeout)
+    if not r.ok:
+        raise refused("DRAFT_UNREAD", f"git ne répond pas sur le brouillon : {r.said or 'sans un mot'}")
+    return r.out
+
+
+def armed(root: Path) -> bool:
+    """Whether `root` is the root of a repository that has a remote and its default branch: what a draft can be made of."""
+    return (root / ".git").exists() and git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", folder=root).ok
+
+
+def pending(folder: Path, branch: str) -> list[str]:
+    if not folder.is_dir():
+        return []
+    base = _default(folder)
+    r = git("log", "--reverse", "--format=%s", f"{base}..HEAD", folder=folder)
+    return [line for line in r.out.splitlines() if line] if r.ok else []
+
+
+def busy(folder: Path) -> bool:
+    for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
+        r = git("rev-parse", "--git-path", name, folder=folder)
+        path = Path(r.out.strip())
+        if r.ok and (path if path.is_absolute() else folder / path).exists():
+            return True
+    return False
+
+
+def dirty(folder: Path) -> list[str]:
+    """The files written in the worktree and not yet recorded: a gesture is under way (a verb wrote its file and has not said so yet)."""
+    if not folder.is_dir():
+        return []
+    return [line[3:] for line in _must(folder, "status", "--porcelain").splitlines()]
+
+
+def removed(folder: Path) -> set[str]:
+    """The paths the worktree deletes from where it was made (the merge-base with `origin/<default>`), committed or not."""
+    if not folder.is_dir():
+        return set()
+    base = _must(folder, "merge-base", _default(folder), "HEAD").strip()
+    return set(_must(folder, "diff", "--name-only", "--diff-filter=D", base).splitlines())
+
+
+def drafted(root: Path, folder: Path, branch: str) -> None:
+    base = _default(root)
+    if not folder.is_dir():
+        exists = git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", folder=root).ok
+        args = ["worktree", "add", "-q", str(folder), branch] if exists else ["worktree", "add", "-q", "-b", branch, str(folder), base]
+        _must(root, *args)
+        return
+    if busy(folder) or pending(folder, branch) or git("status", "--porcelain", folder=folder).out.strip():
+        return
+    _must(folder, "reset", "-q", "--hard", base)
+
+
+def record(folder: Path, paths: list[str], message: str) -> None:
+    _must(folder, "add", "--all", "--", *paths)
+    if git("diff", "--cached", "--quiet", "--", *paths, folder=folder).ok:
+        return
+    _must(folder, "-c", "commit.gpgsign=false", "commit", "-q", "-m", message, "--only", "--", *paths)
+
+
+def publish(root: Path, folder: Path, branch: str, title: str, body: str, gh: Gh) -> Published:
+    base = _default(root).removeprefix("origin/")
+    _must(folder, "push", "-q", "--force-with-lease", "origin", f"HEAD:refs/heads/{branch}", timeout=PUSH)
+    url = open_pull(gh, folder, branch, base, title, body)
+    merge_pull(gh, folder, url)
+    git("push", "-q", "origin", "--delete", branch, folder=folder, timeout=PUSH)
+    git("fetch", "-q", "--prune", "origin", folder=root, timeout=PUSH)
+    if not git("reset", "-q", "--keep", f"origin/{base}", folder=folder).ok:  # not --hard: a verb may have written while this merged
+        raise refused(
+            "DRAFT_WRITING",
+            "un geste écrit dans le brouillon que la fusion vient de changer : la publication est faite, le brouillon n'est pas remis à la base",
+        )
+    return Published(url, title)
