@@ -44,7 +44,7 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py and barriers.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
-into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure)managed_stream.py (what the events of a Claude Managed Agents session say of a run, pure; ADR 0115), managed.py (`ManagedCloud`: the platform's sessions, the Kit as its agent, driven by the pump) with _pump.py (the process that talks to the platform for a run: the standard library alone, it imports nothing of Debussy) and
+into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure), managed_stream.py (what the events of a Claude Managed Agents session say of a run, pure; ADR 0115), managed.py (`ManagedCloud`: the platform's sessions, the Kit as its agent, driven by the pump) with _pump.py (the process that talks to the platform for a run: the standard library alone, it imports nothing of Debussy) and
 harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness, and a run of a session at a runner to `Remote`) and remote.py (`Remote`: what writes the orders a runner takes, ADR 0106), performer.py (`RunPerformer`: what a runner does of those orders, `performer(folder, env, work)` wires it) with local.py (what a run on this machine is whatever its harness: its supervised process, its files, its skill set) and _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure), places.py (the keys of a place: a run's folder crosses the seam as `runtime:work/224`, never an absolute path, pure).
@@ -190,7 +190,7 @@ def wire(
         model=env.get("DEBUSSY_MODEL", "sonnet"),
         cap=env_cap(env.get("DEBUSSY_CAP", "4")),
         cap_from_env="DEBUSSY_CAP" in env,
-        managed_cap=env_cap(env.get("DEBUSSY_MANAGED_CAP", "1")),
+        managed_cap=env_cap(env.get("DEBUSSY_MANAGED_CAP", "1"), "DEBUSSY_MANAGED_CAP"),
         paused=settings.paused,
         terms=terms,
         labels=labels,

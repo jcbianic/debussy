@@ -34,3 +34,12 @@ def test_cloud_runs_do_not_hold_the_local_ones_and_local_runs_do_not_hold_the_cl
     assert tell(b, "away", "sky").outcome != "held"  # the machine is full, the cloud is not
     assert tell(b, "local2", "claude").outcome == "held"
     assert tell(b, "away2", "sky").outcome == "held"
+
+
+def test_a_bad_cloud_cap_names_its_own_variable():
+    from debussy.kernel.errors import DomainError
+    from debussy.session.model import env_cap
+
+    with pytest.raises(DomainError) as e:
+        env_cap("abc", "DEBUSSY_MANAGED_CAP")
+    assert "DEBUSSY_MANAGED_CAP" in e.value.why and "DEBUSSY_CAP " not in e.value.why

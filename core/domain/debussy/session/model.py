@@ -59,11 +59,11 @@ type Period = Literal["day", "week", "month"]
 type CapSource = Literal["ledger", "env", "default"]  # where the cap in force comes from: the Director's, `DEBUSSY_CAP`, or 4
 
 
-def env_cap(raw: str) -> int:
-    """The cap `DEBUSSY_CAP` gives, held to the same bounds as the Director's, or an invalid start that names the variable."""
+def env_cap(raw: str, variable: str = "DEBUSSY_CAP") -> int:
+    """The cap `variable` gives (`DEBUSSY_CAP`, or `DEBUSSY_MANAGED_CAP`), held to the same bounds as the Director's, or an invalid start that names the variable."""
     if not raw.strip().lstrip("-").isdigit():
-        raise invalid("CAP", f"DEBUSSY_CAP doit être un entier de {CAP_MIN} à {CAP_MAX}, pas {raw!r}")
-    return checked_cap(int(raw), "DEBUSSY_CAP")
+        raise invalid("CAP", f"{variable} doit être un entier de {CAP_MIN} à {CAP_MAX}, pas {raw!r}")
+    return checked_cap(int(raw), variable)
 
 
 def checked_cap(cap: int, what: str = "le plafond de sessions") -> int:
