@@ -14,7 +14,7 @@ if (props.shape === "seen") watch(() => feedback.count.value > 0, (waits) => { i
 <template>
   <template v-if="shape === 'seen'">
     <template v-if="feedback.count.value">
-      <CardSeenSend :count="feedback.sendable.value" :to="feedback.to.value" :busy="feedback.sending.value" :failure="feedback.sendFailure.value" :back="back" :decision="decision" @send="feedback.send" />
+      <CardSeenSend :count="feedback.sendable.value" :to="feedback.to.value" :busy="feedback.sending.value" :failure="feedback.sendFailure.value" :back="back" :decision="decision" :stale="feedback.stale.value" @send="feedback.send" />
       <CardStale v-if="feedback.stale.value" :stale="feedback.stale.value" @close="feedback.dismissStale" />
       <BaseNotice v-if="feedback.sendFailure.value" tone="bad" icon="i-lucide-circle-alert">{{ feedback.sendFailure.value }}</BaseNotice>
     </template>

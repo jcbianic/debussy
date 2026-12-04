@@ -11,7 +11,7 @@ const open = ref(false);
 const summary = ref("");
 function send(back = !!props.back) { emit("send", summary.value.trim(), back); }
 watch(open, (now) => { if (now) emit("open"); });
-watch(() => props.sending, (now, was) => { if (was && !now && !props.failure) { open.value = false; summary.value = ""; } });
+watch(() => props.sending, (now, was) => { if (was && !now && !props.failure && !props.stale) { open.value = false; summary.value = ""; } });
 </script>
 
 <template>

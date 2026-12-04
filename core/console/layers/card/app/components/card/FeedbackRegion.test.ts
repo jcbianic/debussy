@@ -186,8 +186,12 @@ test("349:risk1 a refusal STALE keeps the buffer, says the refusal, and « Envoy
   await settle();
   open(find);
   await settle();
+  const summary = find(".card-review-pop textarea") as HTMLTextAreaElement;
+  summary.value = "Bilan"; summary.dispatchEvent(new Event("input"));
   find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await settle();
+  assert.ok(find("[data-popover]")!.hasAttribute("data-open"), "the window stays open: the refusal and « Envoyer seulement » are in it");
+  assert.equal((find(".card-review-pop textarea") as HTMLTextAreaElement).value, "Bilan", "the summary, the decision's note, is kept");
   assert.ok(find("[data-test=card-stale]"), "the refusal is said");
   assert.equal(find("[data-test=review-finish-count]")!.textContent, "1", "the buffer is kept");
   assert.ok(find("[data-test=card-buffer-send]"), "« Envoyer seulement » stays");

@@ -800,9 +800,10 @@ def test_a_decision_refused_stale_writes_no_comment(reviewed, auto, tmp_path):
     c, demo = reviewed
     read = seen_of(auto.cards, c)
     deposit(auto, c, "demo", tmp_path)  # the gate changed since the reading
+    after = auto.cards.get(c).seen
     line = Decide(decision="validation", option="fix", seen=read, comments=[Comment(artifact=demo.id, text="Zorglub")])
     assert kind_of(lambda: auto.cards.write(c, line, DIRECTOR))[1] == "STALE"
-    assert all("Zorglub" not in str(e) for e in auto.cards.get(c).decisions)
+    assert auto.cards.get(c).seen == after  # not a line more: neither the comment nor the decision
 
 
 def test_a_comment_on_a_line_of_a_text_passes_in_a_decision(reviewed, auto, tmp_path):

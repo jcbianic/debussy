@@ -50,3 +50,13 @@ test("349:C5 given no way back, the single button stays « Envoyer la revue (n) 
   find("[data-test=card-seen-form]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.send, [[""+"", false]]);
 });
+
+test("a refusal STALE keeps the summary, as a failure does", async () => {
+  const { find, set } = await mount(SeenSend, props);
+  const field = find("[data-test=card-seen-summary]") as HTMLTextAreaElement;
+  field.value = "Bilan";
+  field.dispatchEvent(new Event("input"));
+  await set({ busy: true });
+  await set({ busy: false, stale: { line: {}, from: 1, to: 2, choice: {} } });
+  assert.equal((find("[data-test=card-seen-summary]") as HTMLTextAreaElement).value, "Bilan");
+});

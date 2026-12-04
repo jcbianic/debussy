@@ -240,6 +240,7 @@ from debussy.cycle import (
     DecisionView,
     Facts,
     Gap,
+    GateView,
     Reading,
     Sort,
     Targets,
@@ -1347,17 +1348,26 @@ class Cards:
         return _Penned(
             lambda told, why: Decided(taken=taken, told=told, why=why),
             self._with_paths(
-                c, self._decision_message(taken.text, ok.green, line, made, spoken, asked.text if asked else "", ahead, opened), names
+                c,
+                self._decision_message(taken.text, ok.green, line.note.strip(), made, spoken, asked.text if asked else "", ahead, opened),
+                names,
             ),
             then=lambda: self._decided_then(c, caller),
         )
 
     @staticmethod
     def _decision_message(
-        taken: str, green: bool, line: Decide, made: Sequence[ln.Remark], spoken: Sequence[str], asked: str, ahead: Any, opened: Any
+        taken: str,
+        green: bool,
+        note: str,
+        made: Sequence[ln.Remark],
+        spoken: Sequence[str],
+        asked: str,
+        ahead: Sequence[GateView],
+        opened: Sequence[GateView],
     ) -> str:
         """What the handler is told of a decision: the decision, with the summary for its note when comments came with it, then them."""
-        text = ln.decision_told(taken, green, line.note.strip(), asked, ahead, opened)
+        text = ln.decision_told(taken, green, note, asked, ahead, opened)
         return text + (f"\n\n{ln.comments_told(spoken, made, decided=True)}" if made else "")
 
     def _decided_then(self, c: CardEntry, caller: Caller) -> None:

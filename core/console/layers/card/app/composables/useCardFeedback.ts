@@ -71,11 +71,13 @@ export function useCardFeedback(card: () => string) {
    *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. With `withBack` and a way back (`back`), it is one decision instead:
    *  the way back is taken, the summary is its note and the items are its comments (all or none). */
   const send = async (summary = "", withBack = false) => {
-    if (!sendable.value.length || going.has(at)) return false;
-    going.add(at);
-    try { return await sendOnce(summary, withBack); } finally { going.delete(at); }
+    const key = at;   // `at` follows the page to another card: the lock is released on the card it was taken on
+    if (!sendable.value.length || going.has(key)) return false;
+    going.add(key);
+    try { return await sendOnce(summary, withBack); } finally { going.delete(key); }
   };
   const sendOnce = async (summary: string, withBack: boolean) => {
+    sending.failure.value = ""; decider.deciding.failure.value = "";   // each act keeps its own failure: the one of the other kind is not the answer to this send
     const sent = new Set(sendable.value.map((r) => r.index));
     const way = withBack ? back.value : null;
     const done = way

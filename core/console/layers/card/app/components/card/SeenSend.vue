@@ -2,11 +2,11 @@
 // The send of « Tout vu »: the summary field and « Envoyer la revue (n) », which go through the same `send(summary)` as « Terminer la revue ». It was the foot of
 // CaptureSeen; CardFeedbackRegion draws it, with the buffer's count, whom it is for, and the state of the send. Presenter.
 const { t } = useI18n();
-const props = defineProps<{ count: number; to: string; busy: boolean; failure: string; back?: string; decision?: string }>();
+const props = defineProps<{ count: number; to: string; busy: boolean; failure: string; back?: string; decision?: string; stale?: object | null }>();
 const emit = defineEmits<{ send: [summary: string, back: boolean] }>();
 const summary = ref("");
 function send(back = !!props.back) { emit("send", summary.value.trim(), back); }
-watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) summary.value = ""; });
+watch(() => props.busy, (now, was) => { if (was && !now && !props.failure && !props.stale) summary.value = ""; });
 </script>
 
 <template>

@@ -245,3 +245,20 @@ test("a plain send that goes through clears the refusal STALE a way-back send ha
   assert.equal(result.stale.value, null);
   await unmount();
 });
+
+test("a failure of one send is not shown again once the other kind of send went through", async () => {
+  fresh();
+  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", note: true, green: false }];
+  gateway.on("GET /api/cards/13", { card: { id: 13 }, groups, handler: null, seen: 3, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] });
+  gateway.on("POST /api/cards/13/decisions", () => { throw new Error("réseau"); });
+  gateway.on("POST /api/cards/13/comments", {});
+  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "13"));
+  await settle();
+  result.add(item({ mark: "adjust" }));
+  result.open();
+  assert.equal(await result.send("", true), false);
+  assert.match(result.sendFailure.value, /réseau|\S/);
+  assert.equal(await result.send("", false), true);
+  assert.equal(result.sendFailure.value, "");
+  await unmount();
+});
