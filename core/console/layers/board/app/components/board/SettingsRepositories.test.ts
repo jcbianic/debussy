@@ -6,7 +6,7 @@ import SettingsRepositories from "./SettingsRepositories.vue";
 
 type Repo = BoardView["repositories"][number];
 const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
-const repo = (id: string, repository: string, more: Partial<Repo> = {}): Repo => ({ id, repository, role: "", default: false, product: false, ...more });
+const repo = (id: string, repository: string, more: Partial<Repo> = {}): Repo => ({ id, repository, role: "", default: false, product: false, outgoing: false, ...more });
 const clone = (repository: string, more: Partial<BoardClone> = {}): BoardClone => ({ repository, path: `/r/${repository}`, present: true, designated: false, ...more });
 const APP = repo("app", "acme/app", { default: true, role: "l'app" });
 const API = repo("api", "acme/api");
@@ -24,6 +24,12 @@ test("a row per repository: its id, its owner/name, its role, and the mark of th
   assert.match(cell(r, "role"), /l'app/);
   assert.match(cell(r, "default"), /par défaut/);
   assert.equal(row(find, "api").querySelector("[data-key='repositories.default']"), null, "only the default one wears the mark");
+});
+
+test("a repository its file marks outgoing wears the mark, the others none", async () => {
+  const { find } = await mounted({ repositories: [repo("app", "acme/app", { default: true, outgoing: true }), API] });
+  assert.match(cell(row(find, "app"), "outgoing"), /partant/);
+  assert.equal(row(find, "api").querySelector("[data-key='repositories.outgoing']"), null);
 });
 
 test("the clone says whether it is there, in words and in a mark, and where it is; an absent one makes its row warn", async () => {

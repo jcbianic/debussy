@@ -330,12 +330,13 @@ class Posting(View):
 
 
 class RepositoryView(View):
-    """One of a board's repositories (ADR 0056): its id in the board, its owner/name, what is found in it, and whether it is the default one."""
+    """One of a board's repositories (ADR 0056): its id in the board, its owner/name, what is found in it, whether it is the default one and whether it is outgoing."""
 
     id: str
     repository: str
     role: str = ""
     default: bool = False
+    outgoing: bool = False  # its file says it may leave for a cloud harness' provider (ADR 0115)
     product: bool = False  # the instance's Product, which a file that names no repository gets as its default one
 
 

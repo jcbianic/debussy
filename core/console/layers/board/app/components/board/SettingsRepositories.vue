@@ -24,6 +24,7 @@ const line = (i: number) => (props.repositories[i]!.product ? 0 : boardLine(prop
             <div>
               <b data-key="repositories.id">{{ r.id }}</b>
               <span v-if="r.default" class="board-tag" data-key="repositories.default">{{ t("board.settings.byDefault") }}</span>
+              <span v-if="r.outgoing" class="board-tag" data-key="repositories.outgoing">{{ t("board.settings.outgoing") }}</span>
               <span v-if="r.product" class="board-tag">{{ t("board.settings.defaultTag") }}</span>
               <small data-key="repositories.repository">{{ r.repository }}<template v-if="r.product">{{ t("board.repositoryFacts.product") }}</template></small>
             </div>
