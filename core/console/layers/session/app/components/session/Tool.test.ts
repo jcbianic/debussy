@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
+import { stubClipboard } from "../../../../../test/clipboard.ts";
 import Tool from "./Tool.vue";
 
 test("a tool call is one line, a connector's under its connector, a failure said", async () => {
@@ -48,4 +49,68 @@ test("an output that is whole has no mark", async () => {
   (find(".call__line") as HTMLButtonElement).click();
   await nextTick();
   assert.equal(findAll(".cut").length, 0);
+});
+
+// Unfolding to read whole (card 341, T3): the region reads, the presenter shows the state it is given and asks with `unfold`.
+const cutTool = { ...base, input_cut: true, input_size: 4812, output: "y".repeat(2000), output_size: 7412, output_cut: true };
+const whole = { i: 1, say: "", tool: { name: "Write", input: { file_path: "/w/a.py", mode: "w", content: "x\n".repeat(300) }, output: "y".repeat(7412), ok: true, at: "" } };
+const unfoldIn = async (props: Record<string, unknown>) => {
+  const m = await mount(Tool, { tool: cutTool, ...props });
+  (m.find(".call__line") as HTMLButtonElement).click();
+  await nextTick();
+  return m;
+};
+
+test("341:C1 unfolding a cut call asks for the whole once; a call that is whole asks nothing", async () => {
+  const cut = await unfoldIn({});
+  assert.equal(cut.emitted.unfold!.length, 1);
+  const none = await unfoldIn({ tool: base });
+  assert.equal(none.emitted.unfold, undefined);
+});
+
+test("the line of a call has no chevron", async () => {
+  const { find } = await mount(Tool, { tool: cutTool });
+  assert.equal(find(".call__line [class*=chevron]"), null);
+  assert.equal(find(".call__line")!.querySelectorAll("svg, [class*=icon]").length <= 2, true);
+});
+
+test("341:C2 read whole, it shows the input as pairs and blocks and the whole output, each with Copier, and no cut mark", async () => {
+  const { find, findAll } = await unfoldIn({ read: { state: "whole", step: whole } });
+  assert.deepEqual(findAll(".kv dt").map((d) => d.textContent), ["file_path", "mode"]);
+  assert.equal(find("[data-test=input-block] pre")?.textContent, "x\n".repeat(300));
+  assert.equal(find("[data-test=output-block] pre")?.textContent?.length, 7412);
+  assert.equal(findAll("[data-test=copy]").length, 2);
+  assert.equal(findAll(".cut").length, 0);
+});
+
+test("Copier copies the text of its block", async () => {
+  const { find } = await unfoldIn({ read: { state: "whole", step: whole } });
+  const written = await stubClipboard(() => (find("[data-test=output-block] [data-test=copy]") as HTMLButtonElement).click());
+  assert.equal(written[0]?.length, 7412);
+});
+
+test("while it is read, the extract stays, marked, with no Copier; the loading mark comes only when slow", async () => {
+  const reading = await unfoldIn({ read: { state: "reading" } });
+  assert.deepEqual(reading.findAll(".cut").map((m) => m.textContent?.replace(/\s/g, " ")), ["coupé ici · 2 000 sur 7 412 car."]);   // the input is a skeleton, its size said
+  assert.match(reading.find("[data-test=input-skeleton]")?.textContent ?? "", /Entrée\s*4,8 k car\./);
+  assert.equal(reading.find("[data-test=copy]"), null);
+  assert.equal(reading.find("[data-test=loading]"), null);
+  const slow = await unfoldIn({ read: { state: "slow" } });
+  assert.ok(slow.find("[data-test=loading]"));
+  assert.equal(slow.find("[data-test=copy]"), null);
+});
+
+test("a Hub that does not answer says so with Réessayer, which asks again; the extract stays marked", async () => {
+  const { find, findAll, emitted } = await unfoldIn({ read: { state: "down" } });
+  assert.match(find("[data-test=read-down]")?.textContent ?? "", /Hub ne répond pas/);
+  (find("[data-test=retry]") as HTMLButtonElement).click();
+  assert.equal(emitted.retry!.length, 1);
+  assert.equal(findAll(".cut").length, 2);
+});
+
+test("a stream that is gone says that only the extract remains, and the extract stays marked", async () => {
+  const { find, findAll } = await unfoldIn({ read: { state: "gone" } });
+  assert.match(find("[data-test=read-gone]")?.textContent ?? "", /seul l'extrait reste/);
+  assert.equal(find("[data-test=retry]"), null);
+  assert.equal(findAll(".cut").length, 2);
 });

@@ -359,7 +359,19 @@
       "kchars": "{n} k car.",
       "pill": "Abrégé : la ligne ne montre pas toute l'entrée, qui fait {size}.",
       "input": "entrée abrégée · {size} au total",
-      "shown": "coupé ici · {shown} sur {total} car."
+      "shown": "coupé ici · {shown} sur {total} car.",
+      "lines": "{n} ligne | {n} lignes",
+      "block": "{lines} · {size}"
+    },
+    "verbatim": {
+      "input": "Entrée",
+      "output": "Sortie",
+      "loading": "Lecture du texte entier…",
+      "down": "Le texte entier n'a pas pu être lu : le Hub ne répond pas.",
+      "retry": "Réessayer",
+      "gone": "Le flux de ce run n'est plus au Hub : seul l'extrait reste.",
+      "readAll": "Lire tout",
+      "fold": "Replier"
     }
   }
 }

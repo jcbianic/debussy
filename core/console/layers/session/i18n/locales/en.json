@@ -359,7 +359,19 @@
       "kchars": "{n} k chars",
       "pill": "Abridged: the line does not show the whole input, which is {size}.",
       "input": "input abridged · {size} in all",
-      "shown": "cut here · {shown} of {total} chars"
+      "shown": "cut here · {shown} of {total} chars",
+      "lines": "{n} line | {n} lines",
+      "block": "{lines} · {size}"
+    },
+    "verbatim": {
+      "input": "Input",
+      "output": "Output",
+      "loading": "Reading the whole text…",
+      "down": "The whole text could not be read: the Hub is not answering.",
+      "retry": "Try again",
+      "gone": "This run's stream is no longer at the Hub: only the extract remains.",
+      "readAll": "Read all",
+      "fold": "Fold"
     }
   }
 }
