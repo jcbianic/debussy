@@ -16,15 +16,16 @@ l'a jointe. C'est toujours l'atelier qui appelle le siège : aucun port ne s'ouv
 
 ## Prérequis
 
-- **Au siège**, une version qui contient `debussy runner` : `v0.2.0-nightly.18` ou plus récente (`debussy instance show` affiche la version, par
-  exemple `debussy 0.2.0-nightly.19`). Aucune nightly plus ancienne ne le contient. Ce trou-là est réglé depuis `v0.2.0-nightly.18`.
+- **Au siège**, une version qui contient `debussy runner` : `v0.2.0`, la version publiée, ou une nightly depuis `v0.2.0-nightly.18` (`debussy instance show` affiche la
+  version). Rien de plus ancien ne le contient. Ce trou-là est réglé.
 - **Chez le pair**, la même version, épinglée à l'installation :
 
   ```
-  curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | DEBUSSY_VERSION=v0.2.0-nightly.18 sh
+  curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | sh
   ```
 
-  Le dépôt est public : l'installation n'exige pas de `gh auth login`. Le pair a aussi `claude` (Claude Code) connecté sous **son** compte, et `gh auth`
+  Sans `DEBUSSY_VERSION`, le script installe la dernière version publiée ; si le siège tourne sur une nightly, épinglez-la au même numéro que celui de
+  `debussy instance show` (`DEBUSSY_VERSION=v0.2.0-nightly.19 sh`). Le dépôt est public : l'installation n'exige pas de `gh auth login`. Le pair a aussi `claude` (Claude Code) connecté sous **son** compte, et `gh auth`
   qui lit et pousse sur les dépôts des boards dont il recevra des cartes.
 - **Entre les deux**, un chemin réseau jusqu'à la porte des ateliers (étape suivante), **et** l'accès du pair à la console, avant même de l'inviter. Sur deux
   machines, ce n'est pas un supplément : le lien d'invitation s'ouvre dans la console, c'est là que le pair choisit le mot de passe que `runner join` lui
@@ -96,7 +97,8 @@ Le login (`alice`) s'y ajoute. Le pair ouvre le lien, choisit son mot de passe, 
 ## L'atelier : joindre, cloner, servir
 
 Sur la machine du pair, avec l'adresse, l'empreinte et le login reçus. Les quatre pas se font dans **un même dossier**, celui de l'atelier ; choisissez-le et
-n'en bougez plus (`.debussy-runner/` s'y crée, relatif au dossier courant).
+n'en bougez plus (`.debussy-runner/` s'y crée, relatif au dossier courant). Ce n'est pas qu'une commodité : un `join` ne renouvelle l'atelier que depuis son dossier, avec l'identifiant
+ et le jeton de son `runner.toml` ; de tout autre dossier, il en crée un nouveau et **retire l'ancien**, définitivement (voir « Rejoindre autrement »).
 
 1. **Joindre.**
 
@@ -125,7 +127,7 @@ n'en bougez plus (`.debussy-runner/` s'y crée, relatif au dossier courant).
    debussy runner serve
    ```
 
-   L'atelier prend les ordres du siège en boucle, toutes les quelques secondes, et son travail va sous `.debussy-runner/runs`. Laissez ce terminal ouvert :
+   L'atelier prend les ordres du siège en boucle, chaque seconde (le siège n'inscrit un battement que toutes les 25 s), et son travail va sous `.debussy-runner/runs`. Laissez ce terminal ouvert :
    `Ctrl-C` l'arrête (`stopped`). `--once` prend ce qui attend une fois, puis s'arrête. `--folder` de `join` et de `serve` (`list` n'en a pas) désigne un autre dossier que
    `.debussy-runner`.
 
@@ -158,7 +160,7 @@ l'instance d'essai. Ne faites jamais cet essai sur l'instance qui tient vos vrai
 
 Un atelier qu'on n'entend plus depuis 90 s est absent : `debussy runner list` remplace `ready` par `silencieux depuis <horodatage>`. Ses cartes **attendent**
 son retour, sans repli sur le siège : relancez `debussy runner serve` dans son dossier, et la ligne redevient `ready` au battement suivant. Aucune commande
-ne retire un atelier : voir « Pas encore ».
+dédiée ne sort un atelier ni ne ramène ses cartes au siège : voir « Pas encore ».
 
 ### Le certificat refait
 
@@ -171,7 +173,15 @@ debussy runner join https://<adresse>:3152 --fingerprint <nouvelle empreinte> --
 ```
 
 dans le même dossier, avec le mot de passe du pair. Le `join` relit `runner.toml` et présente l'identifiant et le jeton qu'il y trouve : l'atelier doit garder
-son identifiant. Si ce n'était pas le cas, supprimez `.debussy-runner/runner.toml` et refaites le `join` : l'atelier prend alors un nouvel identifiant.
+son identifiant. Gardez donc ce dossier et son `runner.toml` : ils sont l'atelier.
+
+### Rejoindre autrement : l'ancien atelier est retiré
+
+Un Directeur n'a qu'un atelier vivant. Un `join` qui ne présente pas l'identifiant et le jeton de cet atelier (autre dossier, `runner.toml` supprimé ou perdu,
+jeton qui ne correspond plus) **retire l'atelier vivant et en crée un nouveau**, avec un nouvel identifiant. Le retrait est définitif : `debussy runner list`
+montre l'ancien `retiré depuis <horodatage>`, il ne revient pas, et le siège refuse d'y faire naître quoi que ce soit. Les cartes dont les sessions tournaient
+sur lui n'ont pas de commande pour être reprises (voir « Pas encore »). Ne supprimez donc pas `runner.toml` pour « repartir propre » et ne refaites pas le
+`join` d'un autre dossier, sur la même machine comme sur une autre : sauf si vous voulez précisément ce remplacement.
 
 ### Ce que cette page n'a pas répété
 
@@ -187,9 +197,9 @@ de la liste, parce que c'est le seul qui immobilise des cartes sans prévenir.
 
 | Trou | Ce qu'on en ressent |
 |---|---|
-| **Sortir un atelier.** Aucune commande ne retire un atelier ni ne ramène son Directeur au siège. | Un atelier arrêté retient toutes ses cartes (absent, sans repli sur le siège). Carte à venir. |
+| **Sortir un atelier.** Aucune commande dédiée ne sort un atelier ni ne ramène son Directeur ou ses cartes au siège (seul un `join` d'un autre dossier retire l'atelier, et il en crée un autre). | Un atelier arrêté retient toutes ses cartes (absent, sans repli sur le siège). Carte à venir. |
 | **Transférer une carte.** Le transfert n'a pas de commande. | Impossible de confier une carte à un autre Directeur ou au siège. |
 | **Cloner.** L'atelier ne clone jamais, et rien ne dit où cloner, hors de cette page. | La carte ne démarre pas tant que le clone manque. |
 | **Un service.** `runner serve` tourne au premier plan, sans launchd ni systemd. | Un terminal fermé rend l'atelier absent après 90 s. |
 | **Ce qu'un atelier ne sait pas faire.** Pas de serveur de carte, ni de `run`, `test` ou `card artifact --run`, ni d'autre harnais que Claude Code. | Une partie des cartes ne peut pas y tourner. |
-| **La version.** Aucune version publiée (hors nightlies) ne contient encore `debussy runner`. | Réglé depuis `v0.2.0-nightly.18` : la page se suit sur cette nightly ou une plus récente. |
+| **La version.** Réglé : `debussy runner` est dans la version publiée `v0.2.0` (et dans les nightlies depuis `v0.2.0-nightly.18`). | Rien : la page se suit sur ces versions. |
