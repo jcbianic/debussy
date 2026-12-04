@@ -11,9 +11,11 @@ instance's module):
     runtime.last()                          # the last check that answered, or None
     runtime.phase(); runtime.restart(); runtime.update(version)
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
-    runtime.repin(sync, version=None)       # an installed Debussy's update: the ledger copied, the instance's pin moved to `version` (default:
-                                            # the newest its channel offers), `sync` run; all undone if `sync` fails
-    runtime.publish(version)                # once up on the new version: its pin committed and pushed (the module Git), never merged
+    runtime.repin(folder, lock, version=None)
+                                            # an installed Debussy's update, first step: the pin moved to `version` (default: the newest its
+                                            # channel offers) in the `pyproject.toml` of `folder` (the draft's), its lock made by `lock(folder)`;
+                                            # undone if `lock` fails. The draft is then published and the alignment follows the pin
+    runtime.follow(sync)                    # the pin a merge moved: the ledger copied, `sync` run
     Cycle(folder)                           # the cycle's files, the half `debussy start` runs: take, fail, settle, phase
     runtime.serve()                         # this Debussy inscribed in the ledger as its engine (root, version, commit): `init_ledger` does it
     own(settings, code)                     # refused (NOT_ITS_DEBUSSY) a session whose CLI, `code`, is not under the root of the engine the
@@ -29,10 +31,7 @@ DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (defau
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from pathlib import Path
-from typing import Literal
 
-from debussy.git import publish_pin
 from debussy.kernel.clock import now
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -54,18 +53,16 @@ def wire(
     tags: Callable[[str], Iterable[str]] = remote_tags,
     clock: Callable[[], str] = now,
     running: str = "",
-    publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
 ) -> Runtime:
     """The runtime on the ledger and the settings: the instance's channel, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests), the cycle's files in the runtime's folder. `running`: the version updates are counted from
-    (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `publish` commits and pushes
-    the pin of the instance's repository (the module Git's)."""
+    (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version)."""
     channel = settings.instance.channel if settings.instance else "stable"
     updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
     return Runtime(
-        ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock, publish=publish
+        ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock
     )
 
 

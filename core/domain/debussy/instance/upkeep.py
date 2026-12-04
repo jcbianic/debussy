@@ -376,11 +376,15 @@ class Upkeep:
         return self._runtime.restart()
 
     def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
+        self.may_update(caller)
+        return self._runtime.update(version)
+
+    def may_update(self, caller: Caller) -> None:
+        """What an update asks first: the Director's alone, and a definition that reads (the restart after it would keep the former one)."""
         i = self._need()
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur met Debussy à jour")
-        self._defined(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
-        return self._runtime.update(version)
+        self._defined(i.folder)
 
     def posts(self) -> list[AgentPost]:
         """The Instance Steward's post in the definition Debussy runs with, its agent, and

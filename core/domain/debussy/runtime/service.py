@@ -16,28 +16,22 @@ and its restart and update asked of the `debussy start` that runs.
                           version rides on the request, and on the cycle's record for the console to show
     pin()                 the version the instance's pyproject.toml pins now (`about().pinned` is read once): None when it pins no tag
     follow(sync)          an installed Debussy's update to the pin a merge moved: the ledger copied, `sync` run; the pin is not written
-    repin(sync, version=None)
-                          an installed Debussy's update, first step: the ledger copied (ADR 0064 D6), the instance's pin moved to
-                          `version` (default: the newest its channel offers), then `sync` run (its packages, `uv sync`, and whatever
-                          else the caller prepares); whatever stops `sync`, the file is put back as it was and `sync` run again, so that
-                          the pin and the packages stay one truth (ADR 0064 D3): before, after. A caller whose later step fails puts
-                          the pin back with `repin(sync, before)`
-    publish(version)      its last step, once up on the new version: the pin committed and pushed through the module Git, what that
-                          says returned; it raises what refused it, the cycle then saying so (`Cycle.pin_failed`)
+    repin(folder, lock, version=None)
+                          an installed Debussy's update, first step: the instance's pin moved to `version` (default: the newest its channel
+                          offers) in the `pyproject.toml` of `folder`, the draft's (ADR 0064 D4 amended, card 331), and its lock made by
+                          `lock(folder)`, which the caller provides; a lock that fails puts both files back as they were. Nothing is
+                          committed or pushed here: the draft is published, then the alignment follows the pin
 
 Who may ask a restart or an update is the instance's to say: the runtime names no one (ADR 0064 D1, D7)."""
 
 from __future__ import annotations
 
-import contextlib
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
 
 from pydantic import Field
 
-from debussy.git import publish_pin
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.instance import debussy_build, debussy_version
@@ -93,13 +87,11 @@ class Runtime:
         pyproject: Path | None = None,
         backups: Path = Path("backups"),
         clock: Callable[[], str] = now,
-        publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
-        has no mode, and nothing to update. `backups`: where the ledger is kept before an update; `publish`: how the pin is committed and
-        pushed (the module Git's)."""
+        has no mode, and nothing to update. `backups`: where the ledger is kept before an update."""
         self._store, self._lock, self._ledger = RuntimeStore(ledger), ledger.lock, ledger
-        self._backups, self._publish, self._clock = backups, publish, clock
+        self._backups, self._clock = backups, clock
         self._checkout, self._updates, self._cycle, self._pyproject = checkout, updates, cycle, pyproject
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
@@ -149,24 +141,28 @@ class Runtime:
             raise refused("NO_PIN", NOT_PINNED)
         return Restart(asked_at=self._cycle._ask("update", self._target(version)))
 
-    def repin(self, sync: Callable[[], object], version: str | None = None) -> Repin:
+    def repin(self, folder: Path, lock: Callable[[Path], object], version: str | None = None) -> Repin:
+        if self._checkout is not None:
+            raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
         if self._pyproject is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
-        text = self._pin_file()
+        if pinned(self._pin_file()) is None:
+            raise refused("NO_PIN", NOT_PINNED)
+        after = self._target(version)
+        file, locked = folder / self._pyproject.name, folder / "uv.lock"
+        text = file.read_text()
         if (before := pinned(text)) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        after = version or self._newest()
-        with self._lock:
-            backup.save(self._ledger.db, self._backups, debussy_version())
-        self._pyproject.write_text(repinned(text, after))
-        self._about = None  # the pin it says has moved
+        lock_before = locked.read_bytes() if locked.exists() else None
+        file.write_text(repinned(text, after))
         try:
-            sync()
-        except BaseException:  # a step that fails, an interrupt: the pin and the packages back where they were
-            self._pyproject.write_text(text)
-            self._about = None
-            with contextlib.suppress(Exception):
-                sync()
+            lock(folder)
+        except BaseException:  # a lock that fails, an interrupt: the draft as it was, nothing to publish
+            file.write_text(text)
+            if lock_before is None:
+                locked.unlink(missing_ok=True)
+            else:
+                locked.write_bytes(lock_before)
             raise
         return Repin(before=before, after=after)
 
@@ -183,11 +179,6 @@ class Runtime:
         self._about = None  # the pin it says is not the one it read
         sync()
         return version
-
-    def publish(self, version: str) -> Literal["pushed", "unchanged", "none"]:
-        if self._pyproject is None:
-            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml), donc aucune épingle")
-        return self._publish(self._pyproject.parent, version)
 
     def _pin_file(self) -> str:
         """The instance's `pyproject.toml` as it is now; empty when there is none (no instance, or a file it does not have)."""

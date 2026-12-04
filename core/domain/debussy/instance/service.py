@@ -464,7 +464,19 @@ class Keeper:
         if self.definition is not None:
             aligning.ensure_not_behind(self.definition.folder)
 
-    def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
+    def update(self, caller: Caller = DIRECTOR, version: str | None = None, lock: Callable[[Path], object] | None = None) -> Waiting:
+        """Update Debussy to `version` (default: the newest its channel offers): the pin and its lock (`lock(folder)`, the caller's: it
+        needs the network) written in the draft, recorded as « Pin Debussy N+1 » and, as any gesture of the Director, asked for
+        publication; the alignment that follows the merge asks the update (ADR 0064 D4 amended). REFUSED `DIRECTOR_ONLY`, `FROM_CHECKOUT`,
+        `NO_PIN`, `UP_TO_DATE`, `BAD_VERSION`, `ROOT_BEHIND`, `DRAFT_BUSY`; a lock that fails (the network) leaves the draft as it was.
+        An instance that keeps no draft has the pin written in place, and the update asked at once."""
+        self._upkeep.may_update(caller)
         if caller.kind != "session":
             self.ensure_aligned()
-        return self._upkeep.update(caller, version)
+        folder = self._w.root
+        moved = self._runtime.repin(folder, lock or (lambda _: None), version)
+        if self._draft is None:
+            self._runtime.update(moved.after)
+            return self.draft()
+        self._draft.record(["pyproject.toml", "uv.lock"], f"Pin Debussy {moved.after}", caller)
+        return self.draft()
