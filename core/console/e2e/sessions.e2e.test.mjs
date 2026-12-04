@@ -32,6 +32,9 @@ const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
+/** The browser forgets the Director's session. Its cookie is the `debussy-*` one: the door's player (Spotify's iframe) sets httpOnly cookies of its own. */
+const forgetTheSession = async () => page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-")).name });
+
 let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "", serviceOutput = "", mistralMode;
 // The boards the instance holds from the start: files at ids of the emitted form, which a new ledger adopts (ADR 0076); a word would be left aside.
 const SELF = "sefbrd", DRAFT = "brw1nn";
@@ -207,7 +210,7 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
   const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
   assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
   const before = errors.length;
-  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
+  await forgetTheSession();
   await page.goto(`${BASE}/observability/sessions`);
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
   await hydrated();
@@ -587,7 +590,7 @@ for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
 
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", EACH, async () => {
   const before = errors.length;
-  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
+  await forgetTheSession();
   await page.goto(`${BASE}/sessions/demo?view=tree`);   // the redirection comes before the door: `then` is already the new address
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions(%2F|\/)demo(%3F|\?)view(%3D|=)tree$/);
   // a `then` written before the move, followed in the browser by the login itself (a rule of the server would not read it)

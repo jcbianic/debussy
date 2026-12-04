@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carryAnimations, coldCurtain, curtainHtml, nameHtml, sceneOr } from "./curtain.ts";
+import { CLAIR_DE_LUNE, ROOM, WIDE, carryAnimations, coldCurtain, curtainHtml, nameHtml, sceneOr } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
 const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
@@ -62,6 +62,35 @@ test("the status and the slow line are escaped", () => {
   const html = curtainHtml(scene, { status: "a <b> & c", slow: "<i>" });
   assert.match(html, /role="status">a &lt;b&gt; &amp; c</);
   assert.match(html, /curtain__slow">&lt;i&gt;</);
+});
+
+const LISTEN = { label: "Clair de lune — Debussy", where: "(Spotify, nouvel onglet)" };
+
+test("without a listening line, the curtain names no track and no Spotify (the cold start is unchanged)", () => {
+  const html = curtainHtml(scene, WORDS);
+  assert.ok(!html.includes("curtain__listen"));
+  assert.ok(!/spotify/i.test(html));
+});
+
+test("with a listening line: one link, in the cartouche after the slow line, to the track in a new tab", () => {
+  const html = curtainHtml(scene, { ...WORDS, listen: LISTEN });
+  assert.equal((html.match(/<a /g) ?? []).length, 1);
+  const cartouche = /<div class="curtain__cartouche">[\s\S]*<\/div>/.exec(html)![0];
+  const link = /<a class="curtain__listen"[^>]*>[\s\S]*?<\/a>/.exec(cartouche)![0];
+  assert.ok(cartouche.indexOf("curtain__slow") < cartouche.indexOf("curtain__listen"));
+  assert.ok(link.includes(`href="${CLAIR_DE_LUNE.track}"`));
+  assert.equal(CLAIR_DE_LUNE.track, "https://open.spotify.com/track/06FOI8vMw8ch8oNmWssBsi");
+  assert.ok(link.includes('target="_blank"') && link.includes('rel="noopener noreferrer"'));
+  assert.ok(link.includes('data-test="curtain-listen"'));
+  assert.ok(link.includes("<span>Clair de lune — Debussy</span>"));
+  assert.ok(link.includes('<span class="curtain__hidden"> (Spotify, nouvel onglet)</span>'));
+  assert.ok(!html.includes("<iframe"));
+});
+
+test("the listening line's label and mention are escaped", () => {
+  const html = curtainHtml(scene, { ...WORDS, listen: { label: "<i>", where: "<b>" } });
+  assert.match(html, /<span>&lt;i&gt;<\/span>/);
+  assert.match(html, /> &lt;b&gt;<\/span>/);
 });
 
 // The motion is read from the stylesheet as text: it is declared once, in the block that applies only without a preference for less.
@@ -126,13 +155,12 @@ test("only the layers that move are promoted to a layer of their own", () => {
 });
 
 test("the slow line grows the cartouche by a line, 8 s after the delay, and the failed state swaps the cartouches", async () => {
-  const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../assets/css/components/curtain.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /\.curtain__slow\s*{[^}]*animation:[^;}]*curtain-grow[^;}]*calc\(var\(--sk-curtain-lag\) \+ 8s\)/);
   assert.match(css, /@keyframes curtain-grow\s*{[^}]*max-height:\s*0/);
   assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
   assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain__world\s*{[^}]*opacity:\s*0\.45/);
-  assert.match(css, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door\s*{[^}]*--sk-px/);
+  assert.match(css, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door,\s*\.curtain-music\s*{[^}]*--sk-px/);
 });
 
 test("up: the entry fade and its delay are cancelled, the waiting cartouche gives way to the door, the scene neither pauses nor dims", () => {
@@ -140,8 +168,8 @@ test("up: the entry fade and its delay are cancelled, the waiting cartouche give
   assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain\s*{[^}]*animation:\s*none/);
   assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain\s*{[^}]*--sk-curtain-lag:\s*0s/);
   assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
-  assert.match(flat, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door\s*{[^}]*--sk-px/);
-  assert.match(flat, /\.curtain-door\s*{[^}]*width:\s*min\(calc\(100vw - 32px\), calc\(19rem \+ 18 \* var\(--sk-px\)\)\)/);
+  assert.match(flat, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door,\s*\.curtain-music\s*{[^}]*--sk-px/);
+  assert.match(flat, /\.curtain-door\s*{[^}]*width:\s*var\(--sk-door\)/);
   for (const r of rules(css)) {
     if (/data-state="up"/.test(r.selector)) {
       assert.ok(!/animation-play-state|opacity/.test(r.body), `up neither pauses nor dims: ${r.selector}`);
@@ -303,4 +331,55 @@ test("the mention reads in the status colour, the rule is the haze, and the name
   assert.match(flat, /\.curtain__by\s*{[^}]*color:\s*var\(--sk-curtain-status\)/);
   assert.match(flat, /\.curtain__name\s*{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(flat, /@media \(max-height: 520px\)\s*{[^}]*\.curtain__word[^}]*display:\s*none/);
+});
+
+test("the door's music is scaled, coloured in both modes, and its offline fallback is held by two rules", async () => {
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const layout = read("../assets/css/components/curtain.css");
+  assert.match(layout, /@supports not[^{]*{\s*[^{]*\.curtain-music[^{]*{/);
+  const palette = read("../assets/css/theme/curtain.css");
+  assert.match(palette, /^\s*\.curtain[^{]*\.curtain-music\s*{/m);
+  assert.match(palette, /html\.dark \.curtain[^{]*html\.dark \.curtain-music\s*{/);
+  assert.match(layout, /\.curtain-music:not\(\[data-ready\]\) \.curtain-music__player\s*{[^}]*visibility:\s*hidden/);
+  assert.match(layout, /\.curtain-music\[data-ready\] \.curtain__listen\s*{[^}]*display:\s*none/);
+});
+
+test("one query says where the door's music has room, and the CSS beside the door reads its wide part", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(ROOM.startsWith(`${WIDE}, `), "ROOM is the wide windows, then the tall and narrow ones");
+  assert.equal(ROOM.slice(WIDE.length + 2), "(max-width: 960px) and (min-height: 660px) and (max-height: 864px), (min-height: 900px)");
+  assert.ok(flat.includes(`@media ${WIDE} {`), "the CSS places the player beside the door under WIDE");
+  assert.match(flat, /@media \(min-width: 1180px\) and \(max-height: 520px\)\s*{[^}]*\.curtain-music[^}]*bottom:\s*4vh/);
+});
+
+test("beside the door, the player never leaves the window: in every window WIDE matches, its right edge keeps 16 px", () => {
+  // The scale (--sk-px) grows with the window's height as well as its width: ceil(max(w / 480, h / 432)), 2 at least. The door is 19rem + 18 px wide, the player
+  // as wide, at 8 px from the door's right side; one px is the smallest whole number of pixels per pixel of the scene.
+  const clauses = WIDE.split(", ").map((c) => ({ minW: Number(/min-width: (\d+)px/.exec(c)![1]), maxH: Number(/max-height: (\d+)px/.exec(c)![1]) }));
+  let checked = 0;
+  for (let w = 1100; w <= 3200; w += 7) for (let h = 300; h <= 2200; h += 11) {
+    if (!clauses.some((c) => w >= c.minW && h <= c.maxH)) continue;
+    const px = Math.max(2, Math.ceil(Math.max(w / 480, h / 432)));
+    const door = Math.min(w - 32, 19 * 16 + 18 * px);
+    const right = w / 2 + door / 2 + 8 * px + door;
+    assert.ok(right <= w - 16, `${w}x${h}: the player's right edge is at ${right}, the window ends at ${w}`);
+    checked++;
+  }
+  assert.ok(checked > 10000, `the grid covers the wide windows (${checked})`);
+  // and the two windows a review named are not wide: they get the player above the moon
+  const wide = (w: number, h: number) => clauses.some((c) => w >= c.minW && h <= c.maxH);
+  assert.equal(wide(1180, 1300), false);
+  assert.equal(wide(1200, 1800), false);
+  assert.equal(wide(1280, 800), true);
+});
+
+test("the door's width is written once, as --sk-door", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.equal([...flat.matchAll(/19rem \+ 18 \* var\(--sk-px\)/g)].length, 1);
+  assert.match(flat, /--sk-door:\s*min\(calc\(100vw - 32px\), calc\(19rem \+ 18 \* var\(--sk-px\)\)\)/);
+});
+
+test("with no player, the listening line is out of the flow, under the door: the door does not move", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(flat, /\.curtain-door \.curtain__listen--door\s*{[^}]*position:\s*absolute[^}]*top:\s*calc\(100% \+/);
 });

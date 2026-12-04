@@ -2,19 +2,20 @@
    window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
    at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
    Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
-.curtain, .curtain-failed, .curtain-door {
+.curtain, .curtain-failed, .curtain-door, .curtain-music {
   --sk-curtain-lag: 300ms;
   /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
   --sk-sw: max(round(up, 100vw, 480px), round(up, calc(100vh * 480 / 432), 480px), 960px);
   --sk-px: calc(var(--sk-sw) / 480);
+  --sk-door: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px)));   /* the door's width, and the player's */
 }
 .curtain {
   position: fixed; inset: 0; z-index: 1000; overflow: hidden; overflow: clip;
   background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
 }
-@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door { --sk-px: 3px; } }
+@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door, .curtain-music { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
@@ -119,12 +120,12 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 /* Up (the door, card 178): the server answers, so the scene arrives whole: no entry fade, no delay; the slot's cartouche takes the waiting one's place. */
 .curtain-host[data-state="up"] .curtain { animation: none; --sk-curtain-lag: 0s; }
 .curtain-host[data-state="up"] .curtain .curtain__cartouche { display: none; }
-.curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px))); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
+.curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: var(--sk-door); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain-door .curtain__word, .curtain-door .curtain__name, .door .curtain__word, .door .curtain__name { justify-self: center; text-align: center; }
 @media (max-height: 520px) { .curtain-door .curtain__word, .door .curtain__word, .door .curtain__name { display: none; } .door .curtain__by-name { display: inline; } }
 /* The door's form (components/app/Door.vue): fields on the scene's grid, the title read by a screen and drawn by the word. */
 .door { display: grid; gap: calc(3 * var(--sk-px)); margin: 0; }
-.door__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.door__title, .curtain__hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 .door__field { display: grid; gap: var(--sk-px); }
 .door__label { font-size: 12px; color: var(--sk-curtain-status); }
 .door__input {
@@ -156,5 +157,49 @@ html[data-curtain="bare"] .curtain__world { display: none; }
   .curtain, .curtain__slow { animation-duration: 0s; }
   .curtain-leave-active { transition: none; }
 }
+/* The listening line (card 320): Clair de lune on Spotify, in a new tab, in the waiting cartouches (down, failed), in the door's cartouche when the
+   player has no room, and in the player's own until it is there. A quaver of the scene's pixels, coloured as the moon, and the cartouche's own text, underlined: the one link of the scene. */
+.curtain__listen {
+  justify-self: center; display: inline-flex; align-items: center; gap: calc(2 * var(--sk-px));
+  margin-top: calc(4 * var(--sk-px)); padding: var(--sk-px) calc(2 * var(--sk-px));
+  font-size: 12px; line-height: 1.4; color: var(--sk-curtain-status); text-decoration: none;
+}
+.curtain__listen span { text-decoration: underline 1px var(--sk-curtain-shine); text-underline-offset: 3px; }
+.curtain__listen:hover { color: var(--sk-curtain-word); }
+.curtain__listen:hover span { text-decoration-color: currentColor; }
+.curtain__listen:focus-visible { outline: var(--sk-px) solid var(--sk-curtain-word); }
+.curtain__note { flex: none; width: calc(5 * var(--sk-px)); height: calc(6 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-moon); stroke-width: 1; }
+.curtain-failed .curtain__listen { margin-top: var(--sk-px); }   /* the failed cartouche has its own gap of 3 */
+@media (max-height: 520px) { .curtain__listen { margin-top: calc(2 * var(--sk-px)); padding-block: 0; } .curtain-failed .curtain__listen { margin-top: 0; } }
+@media (forced-colors: active) { .curtain__note { stroke: LinkText; } }
 /* Forced colours: the system's, whatever the roles. */
 @media (forced-colors: active) { .curtain__layer path, .curtain__defs path { stroke: CanvasText; } }
+
+/* The door's music (card 320): Spotify's player in a cartouche of its own, in the sky above the moon, on the door's axis and at its width (tall and narrow windows),
+   so that it covers neither the moon nor the form, whatever the form's height. Square, framed like every cartouche. Until the player has
+   announced itself (data-ready), it holds the listening line and the iframe waits unseen: offline, nothing but the line shows. */
+.curtain__cartouche.curtain-music {
+  position: fixed; z-index: 1001; top: max(5vh, calc(6 * var(--sk-px))); bottom: auto;
+  padding: calc(1 * var(--sk-px)) calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.curtain-music .curtain__listen { margin-top: 0; }
+.curtain-music__player { display: block; width: 100%; height: 80px; border: 0; border-radius: 0; background: var(--sk-curtain-ink); color-scheme: normal; }
+.curtain-music:not([data-ready]) .curtain-music__player { position: absolute; inset: 0; visibility: hidden; }
+.curtain-music[data-ready] { width: var(--sk-door); padding: calc(2 * var(--sk-px)); justify-items: stretch; }
+.curtain-music[data-ready] .curtain__listen { display: none; }
+@media (max-height: 520px) { .curtain__cartouche.curtain-music { top: 4vh; } }
+
+/* Wide windows (WIDE, utils/curtain.ts): beside the door, on its right, the bottoms aligned, under the horizon and never facing the moon. */
+@media (min-width: 1180px) and (max-height: 1296px), (min-width: 1230px) and (max-height: 1728px), (min-width: 1300px) and (max-height: 2160px) {
+  .curtain__cartouche.curtain-music {
+    inset: auto auto max(7vh, calc(10 * var(--sk-px))) calc(50vw + var(--sk-door) / 2 + 8 * var(--sk-px)); margin: 0;
+  }
+}
+@media (min-width: 1180px) and (max-height: 520px) { .curtain__cartouche.curtain-music { bottom: 4vh; } }
+
+/* No room for the player: the listening line is the door's, out of the flow, under it, so that the door does not move (it is anchored by its bottom,
+   and a line in the flow would lift it toward the moon). Centred on the door's axis, under its rings. */
+.curtain-door .curtain__listen--door {
+  position: absolute; top: calc(100% + 3 * var(--sk-px)); left: 0; right: 0; width: max-content; margin: 0 auto;
+}
+@media (max-height: 520px) { .curtain-door .curtain__listen--door { top: calc(100% + 2 * var(--sk-px)); line-height: 1; } }

@@ -775,7 +775,10 @@
       "restarting": "{name} is restarting…",
       "starting": "{name} is starting…",
       "slow": "It takes longer than usual…",
-      "poweredBy": "powered by Debussy v{version}"
+      "poweredBy": "powered by Debussy v{version}",
+      "listen": "Clair de lune — Debussy",
+      "listenWhere": "(Spotify, new tab)",
+      "player": "Clair de lune — Debussy, on Spotify"
     },
     "owner": {
       "director": "Director"
