@@ -197,7 +197,7 @@ _Avoid_: Owner, assignee, requester
 
 **Stale**:
 Said of a Director's act on a card that changed since they read it (a peer acted, a new deposit came): it is refused, nothing is written,
-and they read again (ADR 0102). Not the *stale* of an owed piece in the module Cycle, which refuses nothing. French: *périmé*.
+and they read again (ADR 0102). Not the *stale* of an owed piece in the module Cycle, which refuses nothing (ADR 0108). French: *périmé*.
 _Avoid_: Conflict, outdated, late
 
 ### Sessions
@@ -255,7 +255,7 @@ _Avoid_: Log, history, telemetry
 
 **Verbatim**:
 The whole text of what a run said and did, with nothing cut: the **trace** keeps extracts and marks each cut, the verbatim is what a cut
-leaves out. It is read again from the run's stream when asked, never kept. French: *texte entier*.
+leaves out. It is read again from the run's stream when asked, never kept (ADR 0013). French: *texte entier*.
 _Avoid_: Transcript (the file a harness keeps of a session; `debussy session transcript` prints the verbatim), full log
 
 **Tell**:
@@ -361,7 +361,7 @@ of a card type. Every assignment it gives is its agent's (ADR 0042, 0074). Frenc
 _Avoid_: Role, seat (the seat of the instance is the **Hub**), slot, position, function (the former word)
 
 **Steward**:
-The post that watches over a scope: the **Instance Steward**, a **Board Steward** (whose file it writes and keeps), a **Stage Steward** or a **Task Steward**.
+The post that watches over a scope: the **Instance Steward**, a **Board Steward** (whose file it writes and keeps), a **Stage Steward** (a state) or a **Task Steward** (a board's watch).
 A steward moves no card and holds none back, and is relieved at its threshold (ADR 0074). French: *steward*.
 _Avoid_: Master (the former word, ADR 0074), supervisor, taskmaster, watcher
 
@@ -378,7 +378,7 @@ _Avoid_: Complement, guide, instructions (the agent's)
 
 **Team**:
 The agents of a board: the **holders** of its posts, the Board Steward's first (its **head**), then the **recruits** its file lists
-without a post. A recruit gives no right: the post does (ADR 0079). French: *équipe*, *titulaire*, *recrue*, *recrue d'état*.
+without a post. A recruit gives no right, nor a **stage recruit**, one a state names: the post does (ADR 0079). French: *équipe*, *titulaire*, *recrue*, *recrue d'état*.
 _Avoid_: Member, assigned
 
 **Department**:
@@ -651,7 +651,7 @@ _Avoid_: Workflow, pipeline, project, kanban
 
 **Place (in a board's file)**:
 Where the file writes a setting, named in the grammar's own words (`board.name`, `states[2].steward`) and given with its line, from 1: the
-word of an error's location. Not the place of a line in a journal, nor the group and rank of a board in its list.
+word of an error's location and of a former form's. Not the place of a line in a journal, nor the group and rank of a board in its list.
 _Avoid_: Path, location
 French: *lieu*.
 

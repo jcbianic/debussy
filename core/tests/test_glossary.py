@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 GLOSSARY = Path(__file__).resolve().parents[2] / "docs" / "GLOSSARY.md"
 
 MAX_SENTENCES = 2
@@ -13,6 +15,7 @@ MAX_CHARACTERS = 300
 
 ENTRY_HEAD = re.compile(r"^\*\*([^*]+)\*\*.*:$")
 INLINE_AVOID = re.compile(r"\s*_Avoid_:.*$")
+# The `French:` clause is cut up to its first end of sentence, wherever it stands: what it says of the word is not measured.
 FRENCH_CLAUSE = re.compile(r"French:.*?(?:[.!?](?=\s|$)|$)")
 CODE = re.compile(r"`[^`]*`")
 SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
@@ -63,6 +66,7 @@ def entry(definition: str) -> str:
     return f"**Word**:\n{definition}\n_Avoid_: Term\n"
 
 
+@pytest.mark.proves("348:C2")
 def test_every_glossary_entry_is_short() -> None:
     text = GLOSSARY.read_text(encoding="utf-8")
     read = glossary_entries(text)
@@ -70,6 +74,7 @@ def test_every_glossary_entry_is_short() -> None:
     assert overlong_entries(text) == []
 
 
+@pytest.mark.proves("348:C1")
 def test_the_glossary_guard_bites() -> None:
     def fails(definition: str) -> bool:
         return overlong_entries(entry(definition)) != []

@@ -1,7 +1,7 @@
 # ADR 0013 — The session module: `tell`, `get`, `list`, `stop`, `archive`, one pass for the engine
 
 Date: 2026-11-08
-Status: Amended 2026-11-08 (wayfinder #135, see « Amendment »): five verbs, archiving instead of closing. Accepted by the Director (« ça me va, tu planifies et tu implémentes »); first landing narrowed to an isolated slice (see « Scope of the first landing »); the assumptions at the end are mine to confirm.
+Status: Amended 2026-11-08 (wayfinder #135, see « Amendment »): five verbs, archiving instead of closing. Accepted by the Director (« ça me va, tu planifies et tu implémentes »); first landing narrowed to an isolated slice (see « Scope of the first landing »); the assumptions at the end are mine to confirm. Amended by card 348 (what the glossary no longer says).
 Deciders: Director
 Supersedes: ADR 0012 D8 (the mirror) and its note leaving the message queues for later; the verb list of ADR 0011 D3 for the session group.
 Method: three independent designs (minimal, flexible, most-common-caller), compared on depth, locality and seam placement.
@@ -170,3 +170,11 @@ A sixth verb, `annotate(name, title)`, changes a session's **title** only: the r
 wakes the session, touches no run and no message, and works on an archived session too. It is allowed to the Director, the owner and
 the session itself, and refused to anyone else: the first verb to enforce the rights of the amendment above, before the permissions
 step gives them to `tell`, `stop` and `archive`.
+
+## Amendment 2026-12-04 (card 348): what the glossary no longer says
+
+The glossary keeps what the word is; the detail it carried lives here.
+
+- **The verbatim (card 341).** The whole text of what a run said and did: every message it read, word it said, call with its input and its
+  output, and its result, with nothing cut. It is read again from the run's stream when asked, one step at a time (one run, one step:
+  `Sessions.verbatim`), and never kept. The **trace** keeps extracts and marks each cut; the verbatim is what a cut leaves out.
