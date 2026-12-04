@@ -33,6 +33,9 @@ class Runtime:
             raise
         return SimpleNamespace(before=debussy_version(), after=version)
 
+    def update(self, version=None):
+        self.asked_update = version
+
     def publish(self, version):
         self.stage = self.cycle.phase().stage  # where the cycle says it is while the pin goes
         self.log.append(f"publish {version}")
@@ -249,3 +252,31 @@ def test_update_apply_of_a_checkout_names_no_version(verb, FakeStack):
     fake = FakeStack()
     r = verb(fake, "update", "apply", "--version", "0.2.0")
     assert r.exit_code == 3 and "FROM_CHECKOUT" in r.output and fake.calls == []
+
+
+@pytest.mark.proves("331:C10")
+def test_a_publication_the_director_asked_is_done_by_the_loop_and_debussy_runs_on(wheel, runtime, tmp_path, installed_verb, FakeStack, monkeypatch):
+    published = []
+
+    def publish_asked(follow):
+        (tmp_path / "state" / "PUBLISH").unlink()
+        published.append(follow("0.9.0"))  # an alignment that finds the pin moved asks the update, it does not wait for it
+        return SimpleNamespace(state="published", title="board edit x")
+
+    def asks(until):
+        (tmp_path / "state").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "state" / "PUBLISH").write_text("")
+        assert until()
+        return stack.RESTART
+
+    def debussy(s=None):
+        return SimpleNamespace(
+            runtime=runtime,
+            instance=SimpleNamespace(verify=lambda: SimpleNamespace(session="abc123"), publish_asked=publish_asked),
+        )
+
+    monkeypatch.setattr(wiring, "debussy", debussy)
+    r = installed_verb(FakeStack(waits=[asks, lambda until: None]), "start")
+    assert r.exit_code == 0, r.output
+    assert "publish: published board edit x" in r.output and r.output.count("debussy is up") == 1
+    assert published == ["asked"] and runtime.asked_update == "0.9.0"

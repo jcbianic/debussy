@@ -29,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import typer
 
@@ -310,7 +310,11 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         _verify()
     try:
         while True:
-            died = st.wait(until=lambda: cycle.phase().state == "asked")
+            died = st.wait(until=lambda: cycle.phase().state == "asked" or _publication_asked(s))
+            if died == stack.RESTART:
+                _publish(settings)  # the one publisher: the Director's gestures, one at a time, whoever wrote them
+                if cycle.phase().state != "asked":
+                    continue
             if died != stack.RESTART or cycle.take() != "update":
                 break
             if _update(s, st, cycle, settings, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
@@ -326,6 +330,29 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         raise typer.Exit(1)
     typer.echo("stopped")
     return ""
+
+
+def _publication_asked(s: stack.Site) -> bool:
+    """Whether a gesture of the Director asked a publication (`<runtime>/PUBLISH`): read from the file, never the ledger."""
+    return (s.runtime / "PUBLISH").exists()
+
+
+def _publish(settings: Settings) -> None:
+    """The publication a gesture of the Director asked, done here (card 331, T5): published, the root aligned, how it went kept for the
+    console. An update the alignment finds is asked, never waited for: this loop takes it next. It never stops Debussy."""
+    d = wiring.debussy(settings)
+
+    def follow(version: str) -> Literal["asked", "moved"]:
+        d.runtime.update(version)
+        return "asked"
+
+    try:
+        done = d.instance.publish_asked(follow)
+    except DomainError as e:
+        typer.echo(f"PUBLISH: {e}", err=True)
+        return
+    if done is not None:
+        typer.echo(f"publish: {done.state} {done.title}".rstrip())
 
 
 def _verify() -> None:
