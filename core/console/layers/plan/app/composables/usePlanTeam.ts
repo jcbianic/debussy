@@ -2,6 +2,6 @@
 // One key, shared by the two regions that draw it (the team, the conversation).
 export function usePlanTeam() {
   const api = usePlanApi();
-  const { data, refresh, error } = useRead("plan-team", () => api.recruits(), { default: () => [] });
-  return { recruits: data, refresh, error, ready: refresh };
+  const read = useRead("plan-team", () => api.recruits(), { default: () => [] });
+  return { recruits: read.data, refresh: read.refresh, ready: read.then(() => undefined) };
 }
