@@ -74,6 +74,7 @@ from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
+from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
@@ -147,12 +148,13 @@ class Keeper:
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
         here = definition.folder if definition else None
+        self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
         self._palettes = self._styles = None
         if upstream is not None:  # the kinds copied as data, each declared on the upstream (ADR 0093, D3, D12)
             self._palettes = Copied(
-                upstream, here, "palette", "palettes", palette.fields, PaletteView, a="une palette", the="la palette", adr="D3"
+                upstream, here, "palette", "palettes", palette.fields, PaletteView, a="une palette", the="la palette", adr="D3", draft=draft
             )
-            self._styles = Copied(upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10")
+            self._styles = Copied(upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10", draft=draft)
 
     def about(self) -> About:
         return self._about(self._runtime.about())
@@ -241,28 +243,34 @@ class Keeper:
 
     def set_icon(self, content: bytes) -> Instance:
         """The definition as its file says it once the icon is written; INVALID for what is no image, or while the file does not read."""
-        folder = self._need().folder
+        root = self._need().folder
+        folder = self._w.at(root)  # the draft's: the file is read and written there
         suffix = icons.checked(content)
         name = icons.target(read(folder).icon, suffix)
         text = icons.with_icon((folder / FILE).read_text(), name)
         path = (folder / name).resolve()
         if not path.is_relative_to(folder.resolve()):
             raise refused("ICON_OUTSIDE", f"{name} : hors du dossier de l'instance")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-        (folder / FILE).write_text(text)
+        with self._w.gesture(f"instance icon {name}", DIRECTOR) as touched:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+            (folder / FILE).write_text(text)
+            touched(str(path.relative_to(folder.resolve())))
+            touched(FILE)
         return read(folder)
 
     def set_name(self, name: str) -> Instance:
         """The definition as its file says it once the name is written; INVALID for an empty name or while the file does not read, REFUSED
         for the name it already has."""
-        folder = self._need().folder
+        folder = self._w.at(self._need().folder)
         name = name.strip()
         if not name or "\n" in name:
             raise invalid("BAD_NAME", "un nom, sur une ligne, d'au moins un caractère")
         if read(folder).name == name:
             raise refused("SAME_NAME", f"l'instance s'appelle déjà « {name} »")
-        (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
+        with self._w.gesture("instance name", DIRECTOR) as touched:
+            (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
+            touched(FILE)
         return read(folder)
 
     def palettes(self) -> list[PaletteView]:
@@ -310,9 +318,6 @@ class Keeper:
     ) -> Told:
         return self._upkeep.discuss(agent, text, caller, conversation=conversation, new=new, files=files)
 
-    def commit(self, agent: str, path: str, message: str, caller: Caller = DIRECTOR) -> Told:
-        return self._upkeep.commit(agent, path, message, caller)
-
     def verify(self) -> Told:
         return self._upkeep.verify()
 
@@ -326,12 +331,15 @@ class Keeper:
         return chosen_shortcuts(self.definition)
 
     def set_shortcuts(self, chosen: dict[str, list[str]]) -> Shortcuts:
-        return keys.write(self._need().folder, chosen)
+        with self._w.gesture("instance shortcuts", DIRECTOR) as touched:
+            done = keys.write(self._w.at(self._need().folder), chosen)
+            touched(FILE)
+        return done
 
     def start_shortcuts(
         self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()
     ) -> Told:
-        subject = keys.brief(commands, keys.read(self._need().folder))
+        subject = keys.brief(commands, keys.read(self._w.at(self._need().folder)))
         return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier", files=files)
 
     def start_extensions(

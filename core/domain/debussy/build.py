@@ -287,7 +287,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
             accounts.holds() if runner == HUB else ""
         ),  # a runner's quota is unknown until its account is read there (ADR 0085)
     )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
-    upstream = library.wire(s)  # the one upstream of the instance: Agent's kinds and Board's declare theirs on it
+    draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own (card 331); else None: written in place
+    upstream = library.wire(s, draft)  # the one upstream of the instance: Agent's kinds and Board's declare theirs on it
     assignments = agent.wire(
         ledger,
         s,
@@ -304,10 +305,9 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         repo=lambda: product_clone(boards, s),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
-        commit=lambda agent, path, message, caller: keeper.commit(agent, path, message, caller),
-        committed=lambda path: git.committed(s.instance.folder, path) if s.instance else None,
+        committed=lambda path: git.committed(draft.root, path) if draft is not None else None,
+        draft=draft,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
-    draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own (card 331); else None: written in place
     boards = board.wire(
         ledger,
         s,

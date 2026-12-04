@@ -43,6 +43,7 @@ from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids
 from debussy.kernel.caller import KIND, Caller, is_director
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
@@ -94,8 +95,10 @@ class Templates:
         upstream: Upstream | None = None,
         library: Skills | None = None,
         faces: Callable[[], set[str]] = set,
+        draft: Draft | None = None,
     ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
+        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where a pulled agent is written (card 331)
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
         self._library, self._faces = library, faces
@@ -184,8 +187,11 @@ class Templates:
                 f"l'agent {made[0]} ({AGENTS}/{made[0]}.toml) existe déjà et vient de ce template : le fichier fait foi : son écart se lit par un diff",
             )
         agent = self._issue()  # the agent's id is the system's, never the template's word
-        self._agents.mkdir(parents=True, exist_ok=True)
-        (self._agents / f"{agent}.toml").write_text(f'template = "{id}"\n{text}')
+        with self._w.gesture(f"template pull {agent}", caller) as touched:
+            folder = self._w.at(self._agents)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{agent}.toml").write_text(f'template = "{id}"\n{text}')
+            touched(f"{AGENTS}/{agent}.toml")
         return self._view(id)
 
     def diff(self, id: str) -> builtins.list[str]:
@@ -245,12 +251,15 @@ class Templates:
         if offer.pulled:
             raise self._exists(offer.pulled)
         assert self._agents is not None
-        if pins and self._library is not None:
-            self._library._pin(pins, caller)  # its own checks come before its one write; this agent's are done above
         agent = self._issue()
-        self._agents.mkdir(parents=True, exist_ok=True)
-        (self._agents / f"{agent}.toml").write_text(text)
-        self._up.record(Line(agent, source, offer.path, version))
+        with self._w.gesture(f"template pull {agent}", caller) as touched:
+            if pins and self._library is not None:
+                self._library._pin(pins, caller)  # its own checks come before its one write; this agent's are done above
+            folder = self._w.at(self._agents)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{agent}.toml").write_text(text)
+            touched(f"{AGENTS}/{agent}.toml")
+            self._up.record(Line(agent, source, offer.path, version))
         return TemplateView(id=word, state="pulled", agent=agent, source=source)
 
     def _load(self, word: str, source: str) -> tuple[Offer, str, str, Agent]:

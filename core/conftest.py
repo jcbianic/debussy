@@ -546,12 +546,9 @@ class World:
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
             clock=clock,
-            commit=lambda *a: self.committing(*a),
-            committed=lambda path: git_committed(self.folder.parent, path),
+            committed=lambda path: git_committed(self.draft.root if self.draft is not None else self.folder.parent, path),
+            draft=self.draft,
         )
-        self.committing: Callable[..., Any] = lambda id, path, message, caller: (
-            None
-        )  # the Instance Steward asked to commit a file: nobody, a test plays it
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
@@ -1007,6 +1004,8 @@ class InstanceRepo:
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.seed)], check=True, capture_output=True)
         self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
+        (self.root / ".git" / "info").mkdir(exist_ok=True)
+        (self.root / ".git" / "info" / "exclude").write_text("runtime/\n")  # the world's bricks keep their locks there; a real instance has its runtime elsewhere
         self.world = World(folder=self.root / "boards", ledger_at=None)
         self.world.registry.adopt(["x"], "board")
         self.world.boards.sync()

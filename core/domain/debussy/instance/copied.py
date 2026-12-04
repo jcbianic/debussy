@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.views import View
 from debussy.library import SHORT, Line, Offer, Upstream
@@ -43,7 +44,9 @@ class Copied[V: View]:
         a: str,
         the: str,
         adr: str,
+        draft: Draft | None = None,
     ):
+        self._w = Gestures(draft, instance)  # where a pulled file is written (card 331)
         self._kind, self._name, self._parse, self._view, self._a, self._the = kind, folder, parse, view, a, the
         self._missing, self._bad = f"NO_{kind.upper()}", f"BAD_{kind.upper()}"
         self._lib = upstream.declare(  # what a source offers of the kind is counted there, whoever asks (copied, never pinned in place)
@@ -88,12 +91,14 @@ class Copied[V: View]:
             )
         if self._folder is None:
             raise refused("NO_INSTANCE", f"Debussy tourne sans instance : aucun dépôt où tirer {self._a}")
-        file = self._folder / f"{word}{SUFFIX}"
+        file = self._w.at(self._folder) / f"{word}{SUFFIX}"
         if file.exists() or any(p.name == word for p in self._lib.lines()):
             raise refused("EXISTS", f"{self._the} {word} ({self._name}/{word}{SUFFIX}) est déjà dans l'instance : le fichier fait foi")
-        self._folder.mkdir(exist_ok=True)
-        file.write_bytes(text)
-        self._lib.record(Line(word, source, offer.path, commit))
+        with self._w.gesture(f"{self._kind} pull {word}", caller) as touched:
+            file.parent.mkdir(exist_ok=True)
+            file.write_bytes(text)
+            touched(f"{self._name}/{word}{SUFFIX}")
+            self._lib.record(Line(word, source, offer.path, commit))
         return shown.model_copy(update={"state": "pulled"})
 
     def _load(self, word: str, source: str) -> tuple[Offer, str, bytes, V]:

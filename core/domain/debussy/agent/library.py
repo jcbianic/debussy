@@ -38,7 +38,8 @@ from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of, unlocked
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Line, Upstream, is_folder, parse_source, walkable
 
@@ -110,13 +111,15 @@ class Library:
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
         upstream: Upstream | None = None,
+        draft: Draft | None = None,
     ):
         self._agents = agents
-        self._files = Folder(agents, runtime)  # the one door that writes an agent's file
+        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where the verbs write (card 331), and the gesture each is
+        self._files = Folder(agents, runtime, self._w.at)  # the one door that writes an agent's file
         self._own = agents.parent / OWN if agents is not None else None
         shared = upstream
         if shared is None:  # on its own, it still counts what a source offers of the other kinds
-            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
+            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh, draft=draft)
             avatars.declared(shared)
             templates.declared(shared)
             personas.declared(shared)
@@ -202,7 +205,8 @@ class Library:
         heads = {n: self._up.head(found[n].view.source) for n in dict.fromkeys(names) if found[n].view.state == "library"}
         if lost := [n for n, h in heads.items() if h is None]:
             raise not_found("UPSTREAM", f"la copie de {found[lost[0]].view.source} ne dit pas sa version : « Vérifier » la refait")
-        return self._pin({n: h for n, h in heads.items() if h}, caller)
+        with self._w.gesture(f"skill pull {', '.join(dict.fromkeys(names))}", caller):
+            return self._pin({n: h for n, h in heads.items() if h}, caller)
 
     def _pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]:
         """Each skill of `pins` (name: version) that a library offers pinned in `library.toml` at that version, which its copy must hold
@@ -291,7 +295,8 @@ class Library:
             if self._up.at(new) is None:
                 raise not_found("UPSTREAM", f"{p.name} ne se télécharge pas de {p.source} à {version[:SHORT]}")
             moved[p.name] = new
-        self._up.edit(lambda refs, now: (refs, [moved.get(p.name, p) for p in now]))
+        with self._w.gesture(f"skill upgrade {', '.join(sorted(moved))}", caller):
+            self._up.edit(lambda refs, now: (refs, [moved.get(p.name, p) for p in now]))
         return sorted(moved)
 
     def drop(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
@@ -308,11 +313,13 @@ class Library:
                 "INSTALLED",
                 "; ".join(f"{n} est installé sur {', '.join(found[n].view.agents)}" for n in used) + " : désinstallez-le d'abord",
             )
-        for n in names:
-            folder = found[n].folder
-            if found[n].view.state == "own" and folder is not None:
-                shutil.rmtree(folder)
-        self._up.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
+        with self._w.gesture(f"skill drop {', '.join(dict.fromkeys(names))}", caller) as touched:
+            for n in names:
+                folder = found[n].folder
+                if found[n].view.state == "own" and folder is not None:
+                    shutil.rmtree(self._w.at(folder))
+                    touched(f"{OWN}/{n}")
+            self._up.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
         return list(dict.fromkeys(names))
 
     # ------------------------------------------------------------------------------------------------------------------ the instance's
@@ -325,14 +332,16 @@ class Library:
         if found is None or found.view.state != "pulled" or found.pin is None:
             raise refused("NOT_PULLED", f"{name} : pas un skill tiré ; seul un skill tiré se fait sien")
         assert self._own is not None
-        target = self._own / name
+        target = self._w.at(self._own) / name
         if target.exists():
             raise refused("EXISTS", f"{OWN}/{name} existe déjà dans le dépôt de l'instance")
         folder = self._up.at(found.pin)
         if folder is None:
             raise not_found("UPSTREAM", f"{name} ne se télécharge pas de {found.pin.source}")
-        shutil.copytree(folder, target)
-        self._up.edit(lambda refs, now: (refs, [replace(p, own=True) if p.name == name else p for p in now]))
+        with self._w.gesture(f"skill own {name}", caller) as touched:
+            shutil.copytree(folder, target)
+            touched(f"{OWN}/{name}")
+            self._up.edit(lambda refs, now: (refs, [replace(p, own=True) if p.name == name else p for p in now]))
 
     def unlock(self, name: str, caller: Caller) -> None:
         """A skill made callable by the model: made the instance's own (`own`, unless it is already), then the `disable-model-invocation`
@@ -344,8 +353,10 @@ class Library:
         if found.view.state != "own":
             self.own(name, caller)
         assert self._own is not None
-        file = self._own / name / SKILL
-        file.write_text(unlocked(file.read_text()))
+        file = self._w.at(self._own) / name / SKILL
+        with self._w.gesture(f"skill unlock {name}", caller) as touched:
+            file.write_text(unlocked(file.read_text()))
+            touched(f"{OWN}/{name}/{SKILL}")
 
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a
@@ -356,8 +367,11 @@ class Library:
         checked_skill(name)
         if name in self._found() or (self._own / name).exists():
             raise refused("EXISTS", f"{name} existe déjà dans le catalogue de l'instance : choisissez un autre nom")
-        (self._own / name).mkdir(parents=True)
-        (self._own / name / SKILL).write_text(new_skill(name, description))
+        here = self._w.at(self._own) / name
+        with self._w.gesture(f"skill write {name}", caller) as touched:
+            here.mkdir(parents=True)
+            (here / SKILL).write_text(new_skill(name, description))
+            touched(f"{OWN}/{name}/{SKILL}")
 
     def edit(self, name: str, text: str, caller: Caller) -> None:
         """The `SKILL.md` of a skill of the instance written as the Director edited it. REFUSED (NOT_OWN) for one that is not the
@@ -369,7 +383,9 @@ class Library:
         said = front_matter(text).get("name", name)
         if said != name:
             raise invalid("BAD_SKILL", f"la tête du SKILL.md nomme {said!r} : le nom d'un skill ne change pas ({name})")
-        (found.folder / SKILL).write_text(text)
+        with self._w.gesture(f"skill edit {name}", caller) as touched:
+            (self._w.at(found.folder) / SKILL).write_text(text)
+            touched(f"{OWN}/{name}/{SKILL}")
 
     # ------------------------------------------------------------------------------------------------------------------ installed
 
@@ -382,27 +398,29 @@ class Library:
         sessions born after: an assignment keeps its launch. In the same write, `Skill` joins the `allowed_tools` the file writes (non-empty,
         with no `Skill` in it), unless the agent or `denied` (the instance's) forbids that tool: the skills are then installed, not callable."""
         self._director(caller)
-        self._text(id)
+        self._text(id, drafted=True)
         found = self._found()
         unknown = [n for n in names if n not in found]
         if unknown:
             raise not_found("NO_SKILL", self._unknown(unknown, found))
-        self.pull([n for n in names if found[n].view.state == "library"], caller)
-        return self._set(
-            id,
-            lambda current: [*current, *[n for n in dict.fromkeys(names) if n not in current]],
-            lambda text: {"allowed_tools": tools} if (tools := _with_skill_tool(id, text, denied)) else {},
-        )
+        with self._w.gesture(f"skill install {id}", caller):
+            self.pull([n for n in names if found[n].view.state == "library"], caller)
+            return self._set(
+                id,
+                lambda current: [*current, *[n for n in dict.fromkeys(names) if n not in current]],
+                lambda text: {"allowed_tools": tools} if (tools := _with_skill_tool(id, text, denied)) else {},
+            )
 
     def _uninstall(self, id: str, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         self._director(caller)
-        current = self._installed(id)
+        current = skills_of(self._text(id, drafted=True))
         missing = [n for n in names if n not in current]
         if missing:
             raise not_found(
                 "NOT_INSTALLED", f"{', '.join(missing)} n'est pas installé sur {id} ; installés : {', '.join(current) or 'aucun'}"
             )
-        return self._set(id, lambda held: [n for n in held if n not in names])
+        with self._w.gesture(f"skill uninstall {id}", caller):
+            return self._set(id, lambda held: [n for n in held if n not in names])
 
     # ------------------------------------------------------------------------------------------------------------------ a session
 
@@ -534,8 +552,9 @@ class Library:
             ", ".join(sorted(known)) or "aucun (branchez une bibliothèque : debussy library source add)"
         )
 
-    def _text(self, id: str) -> str:
-        path = self._agents / f"{id}.toml" if self._agents is not None else None
+    def _text(self, id: str, drafted: bool = False) -> str:
+        path = (self._w.at(self._agents) if drafted and self._agents is not None else self._agents)
+        path = path / f"{id}.toml" if path is not None else None
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         return path.read_text()
@@ -547,14 +566,16 @@ class Library:
         also: Callable[[str], Mapping[str, Any]] | None = None,
     ) -> builtins.list[str]:
         """The skills of the agent `id` once `change` has made them of those its file installs when the write holds its lock: two installs lose none."""
-        self._text(id)
+        self._text(id, drafted=True)
         made: builtins.list[str] = []
 
         def skills(text: str) -> builtins.list[str]:
             made[:] = change(skills_of(text))
             return made
 
-        self._files.write(id, {"skills": skills, **(also(self._text(id)) if also else {})})
+        with self._w.gesture(f"skill set {id}", DIRECTOR) as touched:  # joins the verb's gesture
+            self._files.write(id, {"skills": skills, **(also(self._text(id, drafted=True)) if also else {})})
+            touched(f"{AGENTS}/{id}.toml")
         return made
 
 
