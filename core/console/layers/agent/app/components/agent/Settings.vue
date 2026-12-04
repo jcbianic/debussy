@@ -9,7 +9,7 @@ import SettingsHarness from "./SettingsHarness.vue";
 import { effortSource, handWritten, headCount, modelSource, pressed, type AgentSettings, type Source } from "../../utils/agentSettings.ts";
 import type { FieldState, SettingsField } from "../../composables/useAgentSettings.ts";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
-import { EFFORTS, MODELS, modelName } from "../../../../../app/utils/models.ts";
+import { MODELS, effortSegments, modelName } from "../../../../../app/utils/models.ts";
 
 const props = defineProps<{ agent: AgentView; settings: AgentSettings; busy?: boolean; failure?: string; harnesses?: AgentDetail["harnesses"]; refused?: string; dropped?: { key: string; value: string }[]; fields?: Partial<Record<SettingsField, FieldState>>; publication?: string }>();
 const emit = defineEmits<{ edit: [change: { harness?: string; model?: string; effort?: string }] }>();
@@ -44,7 +44,7 @@ const extra = ref("");   // the model outside the list, kept once seen
 watch(() => handWritten(props.settings), (id) => { if (id) extra.value = id; }, { immediate: true });
 const choices = (list: readonly { id: string; label: Parameters<typeof label>[0]; hint?: Parameters<typeof label>[0] }[]) => list.map((c) => ({ id: c.id, label: label(c.label), ...(c.hint ? { hint: label(c.hint) } : {}) }));
 const models = computed(() => [...choices(MODELS), ...(extra.value ? [{ id: extra.value, label: modelName(extra.value), hint: extra.value }] : [])]);
-const efforts = computed(() => EFFORTS.map((e, i) => ({ id: e.id, label: label(e.label), ...(i ? { level: i as 1 | 2 | 3 | 4 | 5, hint: label(e.label) } : {}) })));
+const efforts = computed(() => effortSegments(label));
 const edit = (field: "model" | "effort", value: string) => emit("edit", { [field]: value });
 const said = (s: Source) => [
   ...(s.lead ? [{ text: label(s.lead), code: false }] : []), ...(s.code ? [{ text: s.code, code: true }] : []), ...(s.key ? [{ text: label(s.key), code: false }] : []),

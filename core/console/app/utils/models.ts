@@ -30,3 +30,13 @@ export const modelName = (id: string) => {
   const [, family = "", major, minor] = m;
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${minor ? `${major}.${minor}` : major}`;
 };
+
+/** The efforts as `BaseSegmented` draws them: the default plain, each other with its gauge `level` (one to five) and its words as hint. `say` reads a key in the reader's language. */
+export const effortSegments = (say: (key: MessageKey) => string) =>
+  EFFORTS.map((e, i) => ({ id: e.id, label: say(e.label), ...(i ? { level: i as 1 | 2 | 3 | 4 | 5, hint: say(e.label) } : {}) }));
+
+/** A model as a person reads it: a model of the list by its label, any other (an id Claude Code announces, one a file writes) as `modelName` says it. */
+export const modelChoiceLabel = (id: string, say: (key: MessageKey) => string) => {
+  const listed = MODELS.find((m) => m.id === id);
+  return listed ? say(listed.label) : modelName(id);
+};

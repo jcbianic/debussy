@@ -1,7 +1,7 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
+    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--harness H] [--model M] [--effort E] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --harness, --model, --effort: the tuning of its handler for this card alone, fixed at creation (ADR 0115); exit 2 on a type that does not offer it or a value that does not hold, 3 for a harness that cannot launch (its reason is printed), and says in the journal what the harness does not hold. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card request TEXT [--from ORIGIN] [--json]
         a request for an evolution (ADR 0101): a card of the instance's own board, TEXT its brief, its handler started. ORIGIN says where it is
@@ -125,6 +125,7 @@ from typing import Annotated, Any
 import typer
 from pydantic import TypeAdapter, ValidationError
 
+from debussy.agent import Tuning
 from debussy.artifact import Mark
 from debussy.card import (
     Answer,
@@ -390,14 +391,22 @@ def create(
     board: Annotated[str, typer.Option(help="The board it sits on, by id (fixed at creation).")] = "",
     state: Annotated[str, typer.Option(help="Its first state, a word.")] = "",
     type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
+    harness: Annotated[
+        str, typer.Option(help="The harness its handler's sessions run on (default: its agent's); a type that offers it.")
+    ] = "",
+    model: Annotated[str, typer.Option(help="The model its handler works with (default: its agent's); a type that offers it.")] = "",
+    effort: Annotated[str, typer.Option(help="The effort its handler works with (default: its agent's); a type that offers it.")] = "",
     ask: AskTypes = None,
     to: AskFor = "",
     as_json: Json = False,
 ) -> None:
-    """Create a card."""
+    """Create a card. `--harness`, `--model` and `--effort` tune its handler for this card alone, fixed at creation (exit 2 on a type that does not offer them)."""
     if brief_file is not None:
         brief = read_text(brief_file)
-    req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state, "type": type, "ask": asked(ask, to)})
+    tuning = {"harness": harness, "model": model, "effort": effort} if harness or model or effort else None
+    req = NewCard.model_validate(
+        {"title": title, "brief": brief, "board": board, "state": state, "type": type, "ask": asked(ask, to), "tuning": tuning}
+    )
     debussy = wiring.debussy()
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
 
@@ -459,6 +468,11 @@ def arm(
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
 
 
+def tuned(t: Tuning) -> str:
+    """What a card asked of its handler's agent, only the values it chose, on one line."""
+    return "  ".join(f"{k} {v}" for k, v in (("harness", t.harness), ("model", t.model), ("effort", t.effort)) if v)
+
+
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
@@ -471,6 +485,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"{c.id}  « {c.title} »",
             f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}  theme {c.theme or '-'}",
             f"director {c.director or '- (shared)'}",
+            *([f"tuning {tuned(c.tuning) if c.tuning else 'agent defaults'}"] if c.tuning or d.tuned else []),
             f"seen {d.seen}",
             *activity_lines(d.activity),
             *gate_lines(d.gates),

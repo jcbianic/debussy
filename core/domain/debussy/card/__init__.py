@@ -22,6 +22,8 @@ another brick, an extension):
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
     cards.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
+    cards.tuning("self", "idea")                   # the tuning a new card of this type is offered (ADR 0115, `Tuned`): its agent's defaults and where each comes from, the harnesses it may be tuned to;
+                                                   # INVALID `NOT_TUNABLE` when the type offers none; read once when the form opens. `NewCard(tuning=Tuning(model="sonnet"))` asks one
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
@@ -64,7 +66,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V25               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V26               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -136,6 +138,7 @@ from debussy.card.store import (
     SCHEMA_V23,
     SCHEMA_V24,
     SCHEMA_V25,
+    SCHEMA_V26,
 )
 from debussy.card.views import (
     AgentWork,
@@ -282,6 +285,7 @@ __all__ = [
     "SCHEMA_V23",
     "SCHEMA_V24",
     "SCHEMA_V25",
+    "SCHEMA_V26",
     "TRACKABLE",
     "WORD",
     "AgentWork",

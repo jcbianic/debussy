@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from debussy.agent import AssignmentView
+from debussy.agent import AssignmentView, Tuned, Tuning
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.card import stats as st
 from debussy.card import timeline as tl
@@ -87,6 +87,9 @@ class NewCard(BaseModel, Born["CardView"]):
     type: str = ""  # its card type, one its board declares; default: the board's first
     ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
     files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080); Session's bounds, per text
+    tuning: Tuning | None = (
+        None  # the harness, the model and the effort its handler's agent works with, for this card (ADR 0115); only a type that exposes it takes one
+    )
 
 
 class NewRequest(BaseModel, Born["Requested"]):
@@ -148,6 +151,7 @@ class CardView(View):
     asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
     director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
     theme: str = ""  # the subject of the product it moved forward (ADR 0111); empty: none
+    tuning: Tuning | None = None  # what it asked of its handler's agent at its creation (ADR 0115), the values chosen alone; None: nothing
 
     @classmethod
     def of(
@@ -184,6 +188,7 @@ class CardView(View):
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
             director=c.director,
             theme=c.theme,
+            tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,
         )
 
 
@@ -1136,6 +1141,9 @@ class CardDetail(View):
     contract: ContractView | None = None  # what its framing promises (card 308); None: its type declares no contract, or no framing yet
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
+    tuned: Tuned | None = (
+        None  # the tuning its handler runs with, each value with its origin (`Tuned`, worked out by Agent): None when its type offers none
+    )
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
 

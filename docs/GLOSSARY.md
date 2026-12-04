@@ -371,6 +371,11 @@ asks for the decisions, says the progress and moves the card. It is never reliev
 session (ADR 0073). French: *handler*.
 _Avoid_: Orchestrator (the former word, ADR 0073), card session, worker, taskmaster
 
+**Tuning** (*Réglage*):
+The harness, the model and the effort a card asks of the agent that takes it, chosen when the card is created and fixed after. It is laid over
+the agent where its assignment is born (ADR 0115). French: *réglage*.
+_Avoid_: Provider (the harness is not one), preset, profile
+
 **Brief**:
 The work to do, told to an agent at the start of an assignment: a post's, in its board's words, a card's, written by the Director, or a
 delegation's text (ADR 0067). French: *brief*.

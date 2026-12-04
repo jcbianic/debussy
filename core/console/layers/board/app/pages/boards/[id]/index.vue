@@ -133,6 +133,7 @@ const askGuard = () => talk.start(t("board.page.askGuard"));
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
 // The two acts every click on an agent or a post goes through (the panels they open are today's; one panel will replace them): an agent's conversation (the steward's
 // own panel for the head), and a post's panel (on the keeper named, if any).
+const cardType = computed(() => (data.value?.board.types ?? []).find((ty) => ty.id === newCard.value.type) ?? data.value?.board.types[0]);   // the type of the card being put: the first by default; its tuning is offered when it declares it
 const openAgent = (agent: string) => { teamOpen.value = false; if (!agent || agent === head.value) talk.open.value = true; else recruited.show(agent); };
 // A state's mark shows the face and the state of the agent that watches it, read from the recruits and from who is at work.
 const markAgent = (state: string) => { const m = boardStewardFor(veille.stewards.value, state); return m ? boardStewardAgent(m) : ""; };
@@ -209,7 +210,11 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
         </template>
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
-          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
+          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard">
+            <template #last>
+              <BoardTuningRegion v-if="cardType?.handler?.tunable" :tuning="newCard.tuning" :board="data.board.id" :type="cardType.id" @update:tuning="(v) => (newCard = { ...newCard, tuning: v })" />
+            </template>
+          </BoardNewCard>
           <BoardArm
             v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
             :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"

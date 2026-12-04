@@ -86,7 +86,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from debussy.agent import Learning
+from debussy.agent import Learning, Tuned
 from debussy.artifact import ArtifactSource
 from debussy.build import Debussy
 from debussy.card import (
@@ -218,6 +218,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
     def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
         return bricks().cards.search(q, limit)
+
+    @r.get("/tuning", response_model=Tuned)  # before `/{id}`: read once, when the form of a new card opens, never polled
+    def card_tuning(board: str, type: str = "", harness: str = "") -> Tuned:
+        return bricks().cards.tuning(board, type, harness)
 
     @r.get("/servers", response_model=ServersView)  # before `/{id}`
     def card_servers() -> ServersView:

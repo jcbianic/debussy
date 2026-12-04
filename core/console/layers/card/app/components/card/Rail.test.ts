@@ -11,11 +11,11 @@ const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "box", "
 
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", brief_files: [], learns: "", theme: "", learns_name: "", asked_from: "", asked_from_name: "", state: "todo", state_at: "", board, board_name: board, requester: "director", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { tuning: null, id: 1, title: "T", brief: "", brief_files: [], learns: "", theme: "", learns_name: "", asked_from: "", asked_from_name: "", state: "todo", state_at: "", board, board_name: board, requester: "director", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
+  title_provisional: false, tuned: null, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -403,4 +403,13 @@ test("the gates ahead of a card are a section of the rail, open when the Directo
   assert.equal(fold()!.getAttribute("data-open"), "true");
   await set({ detail: detail(null, "flux") });
   assert.equal(find("[data-test=rail-gates]"), null);
+});
+
+test("353:C11 the rail shows the card's tuning, read only, after its agents, only on a card of a type that offers it", async () => {
+  const { find, findAll, set } = await mount(Rail, { detail: { ...detail(null, "flux"), tuned: { harness: "claude", harness_from: "instance", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", harnesses: [], unheld: [], cleared: [], agent_file: true } }, busy: false, failure: "" });
+  const titles = findAll(".fold__title").map((t) => t.textContent);
+  assert.ok(titles.indexOf("Réglage") > titles.indexOf("Conversations") && titles.indexOf("Réglage") > -1, titles.join(" | "));
+  assert.ok(find("[data-test=card-rail-tuning]"));
+  await set({ detail: detail(null, "flux") });
+  assert.equal(find("[data-test=card-rail-tuning]"), null);
 });

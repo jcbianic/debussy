@@ -9,7 +9,7 @@ import StewardsPanel from "./StewardsPanel.vue";
 startEach(import.meta.url);
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
-const holder = (agent: string) => ({ agent, agent_name: agent });
+const holder = (agent: string) => ({ agent, agent_name: agent, tunable: false });
 const keeper = (name: string, status: string, more = {}) => ({ name, session: `id-${name}`, status, cost_usd: 1.5, last_said: `Mot de ${name}`, last_card: 0, cards: [], ...more });
 const seat = (name: string, status = "idle", more = {}) => ({ id: 1, name, owner: "x", sessions: 2, current: { id: `id-${name}`, name, status, archived: false, pending: 0, started_at: "2026-11-19T09:36:00Z", ended_at: null }, ...more });
 const card = (n: number, told: boolean, more = {}) => ({ card: n, title: `Carte ${n}`, since: "2026-11-19T09:36:00Z", at: "2026-11-19T09:51:00Z", told, kept_by: "", ...more });

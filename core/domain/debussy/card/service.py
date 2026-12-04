@@ -101,7 +101,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork, Tuned, Tuning
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
@@ -119,7 +119,7 @@ from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.births import Learn, RoutineRun
 from debussy.card.board import Board as Boards
-from debussy.card.board import Routine, Rules, checked_id, post_of, steward_name
+from debussy.card.board import Posting, Routine, Rules, checked_id, post_of, steward_name
 from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
@@ -235,6 +235,7 @@ from debussy.cycle import (
     DIRECTOR_ONLY,
     DIRECTOR_WORDS,
     ArtifactTypeView,
+    CardTypeView,
     Child,
     Cycles,
     DecisionView,
@@ -248,7 +249,7 @@ from debussy.cycle import (
 )
 from debussy.git import Gh, Issue, Pull, Ref, is_pull
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
-from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
+from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media, read_text
@@ -470,7 +471,7 @@ class Cards:
             ln.Measure: (None, self._measured),
         }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
         self._births: dict[type, Callable[[Any, Caller], bi.Newborn]] = {
-            NewCard: bi.plain,
+            NewCard: self._plain,
             Arm: self._armed,
             Learn: self._learning,
             NewRequest: self._requested,
@@ -511,6 +512,37 @@ class Cards:
         bi.permitted(birth, caller)
         card = self._add(self._births[type(birth)](birth, caller), caller)
         return cast(R, Requested(card=card, session=self._handler_session(card.id)) if isinstance(birth, NewRequest) else card)
+
+    def _plain(self, req: NewCard, caller: Caller) -> bi.Newborn:
+        """Read first for a card created by hand: when it asks a tuning, that its type exposes it (NOT_TUNABLE), before anything is written."""
+        tuned = self._agents.tuning(self._tunable(req.board, req.type).role, req.tuning) if req.tuning else None
+        return bi.plain(req, caller, tuned)
+
+    def _tuned(self, c: CardEntry, t: CardTypeView | None) -> Tuned | None:
+        """The tuning the handler of `c` runs with, from Agent (ADR 0115): what the card asked laid over its agent's file, each value with its
+        origin, the harness's `models` and its name; nothing when its type offers none. It says what the card was given, whatever the
+        account of its harness is now."""
+        if t is None or t.handler is None or not t.handler.tunable:
+            return None
+        asked = Tuning.model_validate_json(c.tuning) if c.tuning else None
+        try:
+            return self._agents.tuning(t.handler.agent, asked, check=False)
+        except DomainError:  # a harness the instance no longer runs: the page reads without it
+            return None
+
+    def _tunable(self, board: str, type: str) -> Posting:
+        """The post of the handler of `board`'s card type `type` (empty: the board's first) when it offers a tuning; else INVALID `NOT_TUNABLE`."""
+        post = self._boards.rules(board).cards.handler(type.strip()) if board.strip() else None
+        if post is None or not post.tunable:
+            raise invalid("NOT_TUNABLE", f"le type {type or 'par défaut'} du board {board or '(aucun)'} n'offre pas de réglage")
+        return post
+
+    def tuning(self, board: str, type: str = "", harness: str = "") -> Tuned:
+        """The tuning a card of this type of `board` is offered (card 353): the defaults of the agent that takes it and where each comes
+        from, and the harnesses it may be tuned to, as the form of a new card shows them; INVALID `NOT_TUNABLE` when the type offers none.
+        Given a `harness`, what that one clears and does not hold of the agent's file (the warning shown when it is chosen). Read when the form
+        opens and when a harness is chosen, never polled."""
+        return self._agents.tuning(self._tunable(board, type).role, Tuning(harness=harness) if harness else None)
 
     def _armed(self, req: Arm, caller: Caller) -> bi.Newborn:
         """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""
@@ -1800,6 +1832,7 @@ class Cards:
             title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",
             board_icon=board.icon if board else "",
+            tuned=self._tuned(c, t),
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=shown,
@@ -3917,7 +3950,7 @@ class Cards:
             new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine)
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
-            c, cycles = self._born(entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files)
+            c, cycles = self._born(entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning)
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
         return self._card(c, self._names([caller]))
@@ -3931,6 +3964,7 @@ class Cards:
         text: str = "",
         provisional: bool = False,
         files: Sequence[Attachment] = (),
+        warning: str = "",
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
         born at the state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived.
@@ -3960,6 +3994,8 @@ class Cards:
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))
         if c.state:
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
+        if warning:  # what the harness of its tuning does not hold: the core says it, not the Director
+            self._journals.write(Entry(d.owner(c.id), at, engine("tuning"), "comment", warning, state=c.state))
         if ask is not None:
             self._ask(c, ask, caller, self._journals.write)
         return c, cycles

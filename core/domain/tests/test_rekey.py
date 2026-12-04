@@ -300,7 +300,7 @@ WITHOUT_ID = {
     "card_off": "what since",
     "card_told": "kind key",
     "card_watch": "watcher",  # emptied: the task stewards are born again at the next stop
-    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme",  # theme: a short name of the product, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
+    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning",  # theme: a short name of the product, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
     "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit (card 77)
     "events": "at actor_kind verb outcome",
     "host_samples": "at",
