@@ -25,7 +25,8 @@ another brick, an extension):
     plans.set("feature:1", PlanChange.filed("release:1"))   # the feature takes its release's horizon (its own goes); `filed("", horizon=…)` takes it out
     plans.set("release:1", PlanChange.delivered(), caller)  # the Director's alone (DIRECTOR, exit 3 for a session): it freezes the composition and leaves the read, unless a card reopens
     plans.read(Cut(columns="release"))   # a column per release to deliver, in order, and one for what has none; PlanView.releases
-    plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`) read into the ledger, the last valid definition standing
+    plans.recruits()        [PlanRecruit]: the plan's team (`recruits = [...]` of its file), each agent with its name, face, and whether a conversation runs or awaits
+    plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`, `recruits = [...]`) read into the ledger, the last valid definition standing
     wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
     SCHEMA_V1, SCHEMA_V2, SCHEMA_V3    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
@@ -37,6 +38,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card import Cards
 from debussy.kernel.sqlite import Ledger
@@ -59,10 +61,17 @@ from debussy.plan.views import (
 )
 
 
-def wire(ledger: Ledger, *, file: Path | None = None, boards: Boards | None = None, cards: Cards | None = None) -> Plan:
+def wire(
+    ledger: Ledger,
+    *,
+    file: Path | None = None,
+    boards: Boards | None = None,
+    cards: Cards | None = None,
+    agents: Assignments | None = None,
+) -> Plan:
     """The brick on the ledger, on the plan's file when the instance has one, and on the boards' groups and their cards (Board and Card,
     below) for the issues it offers to triage."""
-    return Plan(ledger, file=file, boards=boards, cards=cards)
+    return Plan(ledger, file=file, boards=boards, cards=cards, agents=agents)
 
 
 __all__ = [
