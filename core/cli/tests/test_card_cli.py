@@ -48,6 +48,13 @@ def test_create_show_list_state_archive(world, cli):
     assert cli("card", "state", "--id", "1", "--to", "draft").exit_code == 3  # an archived card no longer moves
 
 
+def test_create_help_says_the_board_is_given_by_id(cli):
+    """The domain takes the board's id and refuses a name (the site's Get started says so too): the help must not say "by name"."""
+    help_ = " ".join(cli("card", "create", "--help").output.replace("│", " ").split())
+    assert "by id" in help_
+    assert "by name" not in help_
+
+
 def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor_brief(cli):
     r = cli("card", "create", "--brief", "Une page qui liste\nles sessions.")
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Une page qui liste »"

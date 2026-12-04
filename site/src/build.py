@@ -1,7 +1,10 @@
 """Build Debussy's site into a folder that GitHub Pages serves as is: index.html, 404.html, og.png.
 
 Each page is one self-contained file (font, icons, logo, CSS, script inlined): it loads nothing from the network and opens from disk.
-index.html  = head.html, a <style> of base.css + hero.css + seq.css + sections.css, body-1.html, body-2.html, then script.js.
+index.html  = head.html, a <style> of base.css + hero.css + seq.css + sections.css, body-1.html, body-2.html, then its script: the French
+              dictionary (fr.json, only the keys the page uses), lang.js, copy.js and script.js, in one closure (see page_script).
+A page is a Page (path, html, policy): POLICY says once what each page may and must contain, check(page) reads it, and
+check_site(pages, fr) reads the pages together (links, anchors, the dictionary). A new page is a new line of POLICY.
 404.html    = 404.html, with base.css and hero.css; GitHub Pages serves it for any missing address under the site.
 og.png      = the share image (1200 x 630), drawn from og.html and committed; copied as is (see site/README.md).
 Placeholders: {{FONT}} {{SCENE}} {{SCENE_DEFS}} {{SCENE_CSS}} {{BAND}} {{PALETTE}} {{GLYPHS}} {{ICONS}} {{FAVICON}} {{CSS}} {{BASE_URL}} {{BASE_PATH}}
@@ -13,8 +16,10 @@ what moves it. Nothing of it is redrawn here.
 Usage, from the repository root: python3 -I site/src/build.py            (writes site/_site/)
                                  python3 -I site/src/build.py <folder>   (the Pages workflow: _site)
 """
-import base64, re, shutil, struct, sys
+import base64, json, posixpath, re, shutil, struct, sys
+from dataclasses import dataclass
 from html import escape, unescape
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -213,17 +218,121 @@ def fill(html: str) -> str:
     return html
 
 
+@dataclass(frozen=True)
+class Policy:
+    """What a page may and must contain. The default is the plainest page: no install command, no share tags, no agent, no absolute link."""
+    install: int = 0            # how many times the install command appears, verbatim
+    prompt: bool = False        # carries the agent prompt (#cmd-prompt), checked against PROMPT
+    share: bool = False         # carries the canonical link and the og:/twitter: tags
+    agent_in_needs: bool = False  # may name the agent, inside <section id="needs"> only
+    absolute_links: bool = False  # may link by absolute path (the 404's way back)
+    translated: bool = False    # a doc page: every text and label is translated, and none says a word the glossary retires
+    max_words: int = 0          # at most this many English words in <main>, <pre> included (0: no cap)
+
+
+@dataclass(frozen=True)
+class Page:
+    path: str     # where it is written, relative to the output folder: "docs/concepts/index.html"
+    html: str
+    policy: Policy
+
+
+# One line per page; the guards read it instead of guessing the page from its name.
+POLICY = {
+    "index.html": Policy(install=2, prompt=True, share=True, agent_in_needs=True),
+    "404.html": Policy(absolute_links=True),
+    "docs/concepts/index.html": Policy(translated=True, max_words=1000),
+    "docs/get-started/index.html": Policy(install=1, translated=True),
+}
+
+
+@dataclass(frozen=True)
+class Doc:
+    slug: str
+    title: str        # EN; the French is the key doc_<slug> of fr.json
+    description: str  # EN; the French is the key doc_<slug>_meta
+
+
+# The doc pages, in reading order: the doc bar, the pager and the footer's navigation follow it. A new doc page is a new line here,
+# a fragment docs/<slug>.html, its French keys, and a line of POLICY.
+DOCS = [
+    Doc("concepts", "Concepts", "The three words that carry Debussy: the board, the card and the agent, and what you do with each."),
+    Doc("get-started", "Get started", "From installing Debussy to the first question an agent asks you, in seven steps."),
+]
+
+
+def page_keys(html: str) -> set[str]:
+    """The keys of the French dictionary a page uses: its data-t texts and the key of each data-ta attribute."""
+    return set(re.findall(r'\bdata-t="([^"]+)"', html)) | set(re.findall(r'\bdata-ta="[^":]+:([^"]+)"', html))
+
+
+def page_script(page: Page, fr: dict, own: str) -> str:
+    """The script of a page, in one closure: the dictionary (only the keys the page uses), lang.js, copy.js, then its own."""
+    keys = page_keys(page.html)
+    used = json.dumps({k: v for k, v in fr.items() if k in keys}, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    own = own.replace("{{GLYPHS}}", json.dumps(glyphs(), ensure_ascii=False, separators=(",", ":")))  # the pixel titles' letters
+    return "(() => {\nconst FR = " + used + ";\n" + read("lang.js") + read("copy.js") + own + "})();"
+
+
 CSS = ("base.css", "hero.css", "seq.css", "sections.css")
 
 
-def index_html() -> str:
+def index_html(fr: dict) -> Page:
     css = "\n".join(read(n) for n in CSS)
-    return fill(read("head.html") + "<style>\n" + css + "\n</style>\n</head>\n" + read("body-1.html") + read("body-2.html")
-                + "<script>\n" + read("script.js") + "\n</script>\n</body>\n</html>\n")
+    html = fill(read("head.html") + "<style>\n" + css + "\n</style>\n</head>\n" + read("body-1.html") + read("body-2.html"))
+    page = Page("index.html", html, POLICY["index.html"])
+    return Page(page.path, html + "<script>\n" + page_script(page, fr, read("script.js")) + "\n</script>\n</body>\n</html>\n", page.policy)
 
 
-def not_found_html() -> str:
-    return fill(read("404.html").replace("{{CSS}}", read("base.css") + "\n" + read("hero.css")))
+def not_found_html() -> Page:
+    return Page("404.html", fill(read("404.html").replace("{{CSS}}", read("base.css") + "\n" + read("hero.css"))), POLICY["404.html"])
+
+
+def doc_key(slug: str, suffix: str = "") -> str:
+    return "doc_" + slug.replace("-", "_") + suffix
+
+
+def docs_nav(slug: str, nav: str) -> str:
+    """The doc bar (nav="bar", the page being read marked), or the footer's list of pages (nav="foot")."""
+    items = [(d, f"../{d.slug}/index.html") for d in DOCS]
+    if nav == "foot":
+        return "".join(f'<a href="{href}" data-t="{doc_key(d.slug)}">{d.title}</a>\n        ' for d, href in items)
+    current = ' aria-current="page"'
+    return "".join(
+        f'<li><a href="{href}" data-n="{i}"{current if d.slug == slug else ""} data-t="{doc_key(d.slug)}">{d.title}</a></li>\n      '
+        for i, (d, href) in enumerate(items, 1))
+
+
+def pager(slug: str) -> str:
+    """The way on: the next doc page, else the way back; the home page ends the line."""
+    i = next(n for n, d in enumerate(DOCS) if d.slug == slug)
+    arrow = '<svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg>'
+    prev = (f'<a class="prev" href="../{DOCS[i - 1].slug}/index.html"><small data-t="pg_prev">Previous</small>'
+            f'<b>{arrow}<span data-t="{doc_key(DOCS[i - 1].slug)}">{DOCS[i - 1].title}</span></b></a>') if i else ""
+    if i + 1 < len(DOCS):
+        nxt = DOCS[i + 1]
+        way = (f'<a class="next" href="../{nxt.slug}/index.html"><small data-t="pg_next">Next</small>'
+               f'<b><span data-t="{doc_key(nxt.slug)}">{nxt.title}</span>{arrow}</b></a>')
+    else:
+        way = ('<a class="next" href="../../index.html"><small data-t="pg_home">Back to</small>'
+               f'<b><span data-t="pg_home_t">The home page</span>{arrow}</b></a>')
+    label, key = ("Other pages", "pager_label2") if prev else ("Next page", "pager_label")
+    return f'<nav class="pager" data-ta="aria-label:{key}" aria-label="{label}">{prev}{way}</nav>'
+
+
+def doc_html(slug: str, fr: dict) -> Page:
+    """A doc page: the common frame (header, doc bar, footer) around the fragment docs/<slug>.html, with base, sections and docs CSS."""
+    doc = next(d for d in DOCS if d.slug == slug)
+    path = f"docs/{slug}/index.html"
+    css = "\n".join(read(n) for n in ("base.css", "sections.css", "docs/docs.css"))
+    main = read(f"docs/{slug}.html")
+    html = read("docs/frame.html")
+    for key, value in (("DOC_TITLE", doc.title + " · Debussy"), ("DOC_TITLE_KEY", doc_key(slug, "_tab")), ("DOC_DESCRIPTION", doc.description),
+                       ("DOC_DESCRIPTION_KEY", doc_key(slug, "_meta")), ("CSS", css), ("DOCBAR", docs_nav(slug, "bar")),
+                       ("FOOTNAV", docs_nav(slug, "foot")), ("MAIN", main), ("PAGER", pager(slug))):
+        html = html.replace("{{" + key + "}}", value)
+    page = Page(path, fill(html), POLICY[path])
+    return Page(path, page.html + "<script>\n" + page_script(page, fr, "") + "\n</script>\n</body>\n</html>\n", page.policy)
 
 
 # ============ Guards ============
@@ -232,8 +341,8 @@ def not_found_html() -> str:
 # may appear, each where it is listed, and the list is kept narrow on purpose:
 #   1. LINK: the href of an <a> to the product's repository, REPO, alone or with an #anchor. A link only leaves the page when
 #      clicked; it loads nothing.
-#   2. INSTALL: the install command, shown as text for the reader to copy, verbatim, on the home page and only in its two places:
-#      its own block (#cmd-install) and the prompt (#cmd-prompt, built from PROMPT, which carries it).
+#   2. INSTALL: the install command, shown as text for the reader to copy, verbatim, as many times as the page's policy says; on the
+#      home page only in its two places: its own block (#cmd-install) and the prompt (#cmd-prompt, built from PROMPT, which carries it).
 #   3. SHARE: on the home page, the canonical link and the og:url, og:image and twitter:image tags, on BASE_URL only. Read by the
 #      sites a link is shared on, never by the page.
 #   (And the SVG namespace inside the favicon's data: URI, a name that is never fetched.)
@@ -260,6 +369,56 @@ AGENT = "Claude Code"
 NEEDS = re.compile(r'<section class="section needs-s" id="needs".*?</section>', re.S)
 
 
+# Words the glossary retires for these concepts, in both languages, whole words, plural included (role="group" is an attribute, not text).
+AVOID = re.compile(r"\b(?:tickets?|tasks?|workflows?|pipelines?|kanbans?|roles?|orchestrat(?:or|eur)s?|workers?|tâches?|rôles?|orchestrateurs?)\b", re.I)
+
+
+class Reader(HTMLParser):
+    """What a doc page says: its text (script, style and svg excluded), the text no translation covers, the attributes read aloud that
+    no data-ta covers, and the English words of <main>. A text is covered by a data-t or translate="no" ancestor; text with no
+    letter (a number, a #) says nothing to translate."""
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+    SKIP = {"script", "style", "svg"}
+
+    def __init__(self, html: str):
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, bool, bool]] = []  # tag, covers its text, silent
+        self.text: list[str] = []
+        self.untranslated: list[str] = []
+        self.words = 0
+        self.in_main = 0
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        covered = "data-t" in a or a.get("translate") == "no"
+        ta = a.get("data-ta", "").partition(":")[0]
+        for attr in ("aria-label", "title", "alt"):
+            if attr in a and attr != ta:
+                self.untranslated.append(f"<{tag} {attr}=\"{a[attr]}\">")
+        if tag == "main":
+            self.in_main += 1
+        if tag not in self.VOID:
+            self.stack.append((tag, covered, tag in self.SKIP))
+
+    def handle_endtag(self, tag):
+        while self.stack:
+            top = self.stack.pop()[0]
+            if top == tag:
+                break
+        if tag == "main":
+            self.in_main -= 1
+
+    def handle_data(self, data):
+        if any(silent for _, _, silent in self.stack):
+            return
+        self.text.append(data)
+        if self.in_main:
+            self.words += sum(1 for w in data.split() if re.search(r"\w", w))
+        if re.search(r"[^\W\d_]", data) and not any(covered for _, covered, _ in self.stack):
+            self.untranslated.append(data.strip())
+
+
 # The prompt is drawn line by line (a numbered line wraps under its text, `--language` and `| sh` are never cut), so its <code> holds
 # <span>s. Only these spans may appear, and the text under them, entities decoded, must be PROMPT exactly: "Copy" copies the
 # <code>'s textContent, so what is copied is what is shown.
@@ -283,29 +442,72 @@ def check_prompt(checked: str, page: str) -> str:
     return checked[:block.start(2)] + plain + checked[block.end(2):]
 
 
-def check(html: str, page: str) -> None:
-    """Refuse a page that loads anything, links outside the list, or says a banned word. Raises AssertionError."""
+def check(page: Page) -> None:
+    """Refuse a page that loads anything, links outside the list, or says a banned word, as its policy says. Raises AssertionError."""
+    html, policy, name = page.html, page.policy, page.path
     checked = re.sub(r"<!--.*?-->", "", html, flags=re.S)
-    home = page == "index.html"
-    if home:
-        checked = check_prompt(checked, page)
-    assert checked.count(INSTALL) == (2 if home else 0), f"{page}: the install command must appear twice on the home page (#cmd-install and #cmd-prompt), nowhere else"
-    for id_ in (("cmd-install", "cmd-prompt") if home else ()):
+    if policy.prompt:
+        checked = check_prompt(checked, name)
+    assert checked.count(INSTALL) == policy.install, f"{name}: the install command must appear {policy.install} time(s), verbatim"
+    for id_ in (("cmd-install", "cmd-prompt") if policy.prompt else ()):
         block = re.search(rf'<pre id="{id_}"[^>]*>(.*?)</pre>', checked, re.S)
-        assert block and block.group(1).count(INSTALL) == 1, f"{page}: the install command must appear once in #{id_}"
+        assert block and block.group(1).count(INSTALL) == 1, f"{name}: the install command must appear once in #{id_}"
     for tag in SHARE:
-        assert checked.count(tag) == (1 if home else 0), f"{page}: share tag {tag}: once on the home page, nowhere else"
+        assert checked.count(tag) == int(policy.share), f"{name}: share tag {tag}: {int(policy.share)} time(s) on this page"
         checked = checked.replace(tag, "")
     loads = [m.group(0) for rx in LOADS for m in re.finditer(rx, checked, re.I)]
-    assert not loads, (page, loads)
+    assert not loads, (name, loads)
     stripped = LINK.sub(r"\1#\2", checked).replace(INSTALL, "").replace(SVG_NS, "")
     remote = re.findall(r"(?:https?:)?//[\w.-]+\.[a-z]{2,}[^\s\"'<)]*", stripped, re.I)
-    assert not remote, (page, remote)
-    said = NEEDS.sub(lambda m: m.group(0).replace(AGENT, ""), checked) if home else checked
+    assert not remote, (name, remote)
+    said = NEEDS.sub(lambda m: m.group(0).replace(AGENT, ""), checked) if policy.agent_in_needs else checked
     banned = re.findall("|".join(map(re.escape, BANNED)), said, re.I)
-    assert not banned, (page, banned)
+    assert not banned, (name, banned)
     size = len(html.encode("utf-8"))
-    assert size <= MAX_BYTES, (page, size)
+    assert size <= MAX_BYTES, (name, size)
+    if policy.translated or policy.max_words:
+        read_ = Reader(html)
+        if policy.translated:
+            assert not read_.untranslated, f"{name}: not translated (put data-t, data-ta or translate=\"no\"): {read_.untranslated[:5]}"
+            avoid = AVOID.findall(" ".join(read_.text))
+            assert not avoid, f"{name}: words to avoid: {avoid}"
+        if policy.max_words:
+            assert read_.words <= policy.max_words, f"{name}: {read_.words} words, at most {policy.max_words}"
+
+
+LINKS = re.compile(r"""<a\s[^>]*?\bhref=\\?["']([^"'\\]*)""")
+IDS = re.compile(r"""\bid=["']([^"']+)["']""")
+SCHEME = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
+
+
+def check_site(pages: list[Page], fr: dict) -> None:
+    """Read the pages together: every relative link leads to a built page and an id of it, no absolute-path link (but the 404's),
+    every key a page uses has its French text, and no French text is orphaned. Raises AssertionError."""
+    by_path = {p.path: p for p in pages}
+    used: set[str] = set()
+    for page in pages:
+        keys = page_keys(page.html)
+        used |= keys
+        if page.policy.translated:
+            avoid = [(k, w) for k in sorted(keys) if k in fr for w in AVOID.findall(re.sub(r"<[^>]+>", " ", fr[k]))]
+            assert not avoid, f"{page.path}: words to avoid in the French text: {avoid}"
+        # The links of the page and those inside the French texts it uses (a text can hold a link).
+        hrefs = LINKS.findall(page.html) + [h for k in keys if k in fr for h in LINKS.findall(fr[k])]
+        for href in hrefs:
+            if SCHEME.match(href):
+                continue
+            if href.startswith("/"):
+                assert page.policy.absolute_links, f"{page.path}: link by absolute path {href}: the page would break under a sub-path"
+                continue
+            target, _, anchor = href.partition("#")
+            target = target.partition("?")[0]
+            dest = posixpath.normpath(posixpath.join(posixpath.dirname(page.path), target)) if target else page.path
+            assert dest in by_path, f"{page.path}: link {href} leads to a page that is not built ({dest})"
+            assert not anchor or anchor in IDS.findall(by_path[dest].html), f"{page.path}: link {href}: no id {anchor} in {dest}"
+    missing = sorted(used - fr.keys())
+    assert not missing, f"keys with no French text in fr.json: {missing}"
+    orphans = sorted(fr.keys() - used)
+    assert not orphans, f"orphan French texts in fr.json, used by no page: {orphans}"
 
 
 def check_og(png: bytes) -> None:
@@ -314,15 +516,18 @@ def check_og(png: bytes) -> None:
 
 
 def build(out: Path) -> None:
-    pages = {"index.html": index_html(), "404.html": not_found_html()}
-    for name, html in pages.items():
-        check(html, name)
+    fr = json.loads(read("fr.json"))
+    pages = [index_html(fr), not_found_html()] + [doc_html(d.slug, fr) for d in DOCS]
+    for page in pages:
+        check(page)
+    check_site(pages, fr)
     og = (here / "og.png").read_bytes()
     check_og(og)
-    out.mkdir(parents=True, exist_ok=True)
-    for name, html in pages.items():
-        (out / name).write_text(html, encoding="utf-8")
-        print(out / name, len(html.encode("utf-8")), "bytes")
+    for page in pages:
+        dest = out / page.path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(page.html, encoding="utf-8")
+        print(dest, len(page.html.encode("utf-8")), "bytes")
     shutil.copyfile(here / "og.png", out / "og.png")
     print(out / "og.png", len(og), "bytes")
 

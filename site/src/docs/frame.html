@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title data-t="{{DOC_TITLE_KEY}}">{{DOC_TITLE}}</title>
+<meta name="description" content="{{DOC_DESCRIPTION}}" data-ta="content:{{DOC_DESCRIPTION_KEY}}">
+<link rel="icon" href="{{FAVICON}}">
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+{{ICONS}}
+</defs></svg>
+
+<header class="top">
+  <div class="wrap top__bar">
+    <a class="brand" href="../../index.html" data-ta="aria-label:brand_back" aria-label="Debussy, home page"><span class="pxt" translate="no">debussy</span></a>
+    <div class="lang" role="group" translate="no" data-ta="aria-label:lang_label" aria-label="Language">
+      <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+    </div>
+    <a class="top__link top__gh" href="{{REPO}}" translate="no">GitHub</a>
+  </div>
+</header>
+<nav class="docbar" data-ta="aria-label:nav_docs" aria-label="Docs">
+  <div class="wrap"><ol>
+      {{DOCBAR}}</ol></div>
+</nav>
+
+<main class="wrap" id="main">
+{{MAIN}}
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <nav data-ta="aria-label:foot_nav" aria-label="Site">
+        <a href="../../index.html" data-t="f_home">Home</a>
+        {{FOOTNAV}}<a href="{{REPO}}" translate="no">GitHub</a>
+    </nav>
+    <p data-t="foot">Apache-2.0 · Debussy is the name of this project; the license doesn’t grant it.</p>
+  </div>
+</footer>

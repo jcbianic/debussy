@@ -3,7 +3,8 @@ name: pages
 # Publishes Debussy's site (site/) on GitHub Pages, https://debussy.sh/.
 # On a push to `main`, which holds the published versions only: the page then describes the version `install.sh` installs.
 # By hand (workflow_dispatch) to correct a text between two releases.
-# The build is Python's standard library alone; it writes index.html, 404.html and og.png to _site/, and only _site/ is published.
+# The build is Python's standard library alone; it writes every page (index.html, 404.html, the docs) and og.png to _site/, and only _site/ is published.
+# The same build runs on every pull request, through core/tests/test_site.py (the fast track), so the guards bite before publication.
 # Pages must be set to "GitHub Actions" in the repository's settings, once the repository is public.
 
 on:
