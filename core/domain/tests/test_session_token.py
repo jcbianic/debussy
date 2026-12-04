@@ -3,6 +3,8 @@
 import hashlib
 import sqlite3
 
+import pytest
+
 from debussy.kernel.caller import DIRECTOR
 from debussy.schema import MIGRATIONS
 from debussy.session import SCHEMA_V22, Start, Tell
@@ -74,3 +76,12 @@ def test_a_live_run_s_token_is_borne_by_its_session_and_run_and_an_ended_one_is_
     world.agent.finish(told.run)
     world.sessions.sweep()
     assert world.sessions.bearer(token) is None
+
+
+@pytest.mark.proves("334:C1")
+def test_a_token_says_whether_its_run_works_away_from_the_machine(world):
+    here = tell(world, "here")
+    assert world.sessions.bearer(world.agent.launches[-1][0].token).away is False and here.run
+    _, secret = world.runner_run("there")
+    bearer = world.sessions.bearer(secret)
+    assert bearer is not None and bearer.away is True

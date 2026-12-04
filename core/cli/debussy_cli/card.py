@@ -358,6 +358,8 @@ def activity_lines(a: CardActivity) -> list[str]:
     ]
     if a.failure:
         lines.append(f"failure {a.failure}")
+    if a.last_failure:
+        lines.append(f"last run failed: {a.last_failure}")
     if a.paused_since:
         lines.append(f"paused {a.paused_since}" + (f"  {a.paused_reason}" if a.paused_reason else ""))
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
