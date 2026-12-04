@@ -380,6 +380,7 @@ class Working(NamedTuple):
     held: str = ""  # the code of the barrier that holds it, from its row (`SessionEntry.hold_code`)
     held_why: str = ""
     held_at: str = ""
+    last_failure: str = ""  # the result of its last run when that run failed and it was not for a missing tool (`failure`); "" otherwise
 
 
 @dataclass(frozen=True)

@@ -1239,6 +1239,16 @@ def test_any_other_failure_stays_out_of_what_awaits_the_director(act):
     assert act.cards.awaiting().cards == []
 
 
+@pytest.mark.proves("334:C2")
+def test_a_failed_run_says_why_on_its_card_but_stays_out_of_what_awaits_the_director(act):
+    c = new(act)
+    why = "le harnais a quitté : modèle indisponible"
+    end_run(act, rc=3, error=True, result=why)
+    a = act.cards.get(c).activity
+    assert (a.word, a.failure, a.last_failure) == ("failed", "", why)
+    assert act.cards.awaiting().cards == []
+
+
 def test_a_card_whose_handler_has_every_tool_is_unchanged(act):
     act.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
     c = new(act)

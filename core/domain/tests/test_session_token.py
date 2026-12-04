@@ -8,9 +8,9 @@ import pytest
 from debussy.kernel.caller import DIRECTOR
 from debussy.schema import MIGRATIONS
 from debussy.session import SCHEMA_V22, Start, Tell
+from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
-from debussy.session.claude import READER
 
 
 def tell(world, name):

@@ -1527,6 +1527,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         paused_since=read.aside[0] if read.aside else "",
         paused_reason=read.aside[1] if read.aside else "",
         failure=handler.failure if handler is not None and doing.word == "failed" else "",
+        last_failure=handler.last_failure if handler is not None and doing.word == "failed" else "",
         quota_cut_at=handler.cut_at if handler is not None else "",
         missed=list(read.missed),  # type: ignore[arg-type]
         jobs=[
