@@ -139,6 +139,10 @@
 .call__arg { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--sk-ink3); font-family: var(--sk-font-mono); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .call__failed { flex: none; color: var(--sk-bad); font-size: 11.5px; font-weight: 600; }
 .call__more { padding: 2px 0 4px 28px; }
+.cut-pill { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 4px; border: 1px dashed var(--sk-line2); border-radius: 99px; color: var(--sk-ink3); font: 10.5px var(--sk-font-mono); white-space: nowrap; }
+.call__line:hover .cut-pill { border-color: var(--sk-ink3); color: var(--sk-ink2); }
+.cut { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--sk-ink3); font: 11px var(--sk-font-mono); white-space: nowrap; }
+.cut::before, .cut::after { content: ""; flex: 1; border-top: 1px dashed var(--sk-line2); }
 .tool-output { margin-top: 0; background: var(--sk-surface); }
 
 /* SessionContext: how full the context is. */

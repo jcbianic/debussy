@@ -353,6 +353,13 @@
       "silent": "silent since {when}",
       "retired": "retired since {when}",
       "present": "present"
+    },
+    "cut": {
+      "chars": "{n} chars",
+      "kchars": "{n} k chars",
+      "pill": "Abridged: the line does not show the whole input, which is {size}.",
+      "input": "input abridged · {size} in all",
+      "shown": "cut here · {shown} of {total} chars"
     }
   }
 }

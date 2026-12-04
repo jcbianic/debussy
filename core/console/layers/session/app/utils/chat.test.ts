@@ -15,7 +15,7 @@ const detail = (runs: RunView[], messages: MessageView[], instructions: InForceV
 const traced = (runs: TracedRun[]): Trace => ({
   session: session.id, runs, cwd: "", changes: [], skills: [], connectors: [], servers_read: false, access: null, context: null,
 });
-const tool = (name: string, arg = "", output = "", ok = true): ToolView => ({ name, arg, output, ok, at: "", server: "", server_tool: "" });
+const tool = (name: string, arg = "", output = "", ok = true): ToolView => ({ name, arg, output, ok, at: "", server: "", server_tool: "", input_size: 0, input_cut: false, output_size: 0, output_cut: false });
 
 test("a series of tools is summed up by name, in order of first appearance", () => {
   assert.equal(toolSummary([tool("Read"), tool("Edit"), tool("Read"), tool("Read"), tool("Bash")]), "Read ×3, Edit, Bash");
@@ -44,8 +44,8 @@ test("a message waits for a run to come only when no run is live: none, finished
   assert.equal(buildChat(detail([run(1)], []), undefined, undefined, undefined, FR_TONGUE).waiting, false);
 });
 
-const say = (text: string) => ({ say: text, tool: null });
-const call = (t: ToolView) => ({ say: "", tool: t });
+const say = (text: string) => ({ say: text, say_size: text.length, say_cut: false, tool: null });
+const call = (t: ToolView) => ({ say: "", say_size: 0, say_cut: false, tool: t });
 
 test("every run keeps its own steps from the trace: what it said and the tools it called, in order", () => {
   const read = tool("Read", "/w/a.py", "42 lignes");

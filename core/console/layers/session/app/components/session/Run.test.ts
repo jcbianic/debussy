@@ -8,7 +8,7 @@ import Run from "./Run.vue";
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y." };
 const run = (more: Partial<ChatRun> = {}): ChatRun => ({
   n: 2, id: "r2", applied: true, status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], debussy: "0.2.0-nightly.3@acf5069", turns: 14,
-  asked: [asked], steps: [{ say: "je lis", tool: null }], result: "C'est **fait**.", ...more,
+  asked: [asked], steps: [{ say: "je lis", say_size: 6, say_cut: false, tool: null }], result: "C'est **fait**.", ...more,
 });
 const now = Date.parse("2026-11-08T15:00:00Z");
 
@@ -51,7 +51,7 @@ test("a live run read again with more steps keeps the same dots element, so the 
   const live = run({ status: "running", live: true, end: null, cost: null, result: "" });
   const { find, set } = await mount(Run, { session: "s", run: live, now });
   const dots = find(".bubble__typing");
-  await set({ run: { ...live, steps: [{ say: "je lis", tool: null }] } });
+  await set({ run: { ...live, steps: [{ say: "je lis", say_size: 6, say_cut: false, tool: null }] } });
   assert.equal(find(".bubble__typing"), dots);
 });
 

@@ -22,7 +22,10 @@ const work = computed(() => runWork(props.steps, tongue.value));
     <ol v-if="open" class="work__steps">
       <li v-for="(s, i) in steps" :key="i">
         <SessionTool v-if="s.tool" :tool="s.tool" />
-        <BaseMarkdown v-else :text="s.say" />
+        <template v-else>
+          <BaseMarkdown :text="s.say" />
+          <div v-if="s.say_cut" class="cut" role="note">{{ shownOf(s.say, s.say_size, tongue) }}</div>
+        </template>
       </li>
     </ol>
   </div>
