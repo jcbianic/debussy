@@ -622,6 +622,17 @@ def test_edit_connect_on_an_agent_without_a_key_exits_3_with_the_plan_and_strict
     assert 'mcp = ["github"]' in path.read_text()
 
 
+@pytest.mark.proves("352:C9")
+def test_edit_strict_alone_prints_the_plan_then_writes_an_empty_key_and_on_a_key_writes_nothing(world, monkeypatch):
+    path = attach_instance(world)
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--strict", noun="agent")
+    assert r.exit_code == 0, r.output
+    assert "keeps: none" in r.output and "mcp none" in r.output and "mcp = []" in path.read_text()
+    raw = path.read_bytes()
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--strict", noun="agent")
+    assert r.exit_code == 0 and path.read_bytes() == raw and "keeps" not in r.output
+
+
 def test_edit_account_removes_the_key(world, monkeypatch):
     path = attach_instance(world, 'mcp = ["github"]\n')
     r = agent(world, monkeypatch, "edit", "--id", "lead", "--account", noun="agent")

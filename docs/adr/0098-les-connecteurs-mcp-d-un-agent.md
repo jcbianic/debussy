@@ -104,7 +104,9 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
   compte. Pour y revenir, `account` retire la clé. La console le dit (le mode « aucun », la note de l'onglet) et le toast d'un détachement
   n'offre pas « Annuler » : seul le passage en strict a un retour.
 - **`account` retire la clé** : le retour aux connecteurs du compte, le fichier rendu octet pour octet. Refusé (INVALID `MCP`) avec
-  `connect` ou `disconnect`, comme `strict` sans `connect`.
+  `connect`, `disconnect` ou `strict`.
+- **`strict` seul écrit `mcp = []`** sur un agent sans clé, après le même plan de pertes que le passage en strict, et n'écrit rien sur
+  un agent qui a une clé : le mode « aucun » est la forme vide de `strict`, sans nouveau verbe (carte 352, T7a).
 - L'effet vient à la prochaine mission (D6) : `mcp` est dans `VERSIONED`, une mission née avant garde sa version.
 
 ## Mesure par outil (T3, carte 307)

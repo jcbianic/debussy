@@ -7,7 +7,7 @@ import pytest
 
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth
 from debussy.agent import model as d
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
 FILE = 'instructions = "Tu mènes."  # the lead\nallowed_tools = ["Read"]\n\n[[requires]]\nsources = ["a/b"]\n'
@@ -82,12 +82,37 @@ def test_strict_then_back_to_the_account_gives_the_file_back_to_the_byte(world):
     assert path.read_bytes() == raw
 
 
+@pytest.mark.proves("352:C9")
+def test_strict_alone_writes_an_empty_key_on_an_agent_without_one(world):
+    a, path = world_of(world)
+    edit(a, strict=True)
+    assert "mcp = []" in path.read_text()
+
+
+@pytest.mark.proves("352:C9")
+def test_strict_alone_writes_nothing_on_an_agent_that_has_a_key(world):
+    a, path = world_of(world, 'mcp = ["github"]\n' + FILE)
+    raw = path.read_bytes()
+    edit(a, strict=True)
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.proves("352:C9")
+def test_a_session_is_refused_strict_alone_and_nothing_is_written(world):
+    a, path = world_of(world)
+    raw = path.read_bytes()
+    with pytest.raises(DomainError) as e:
+        a.edit("lead", AgentEdit(strict=True), Caller("session", "s1"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+    assert path.read_bytes() == raw
+
+
 def test_the_refusals_write_nothing(world):
     a, path = world_of(world, 'mcp = ["github"]\n' + FILE)
     raw = path.read_bytes()
     assert refusal(lambda: edit(a, account=True, connect=["github"])) == (Kind.INVALID, "MCP")
     assert refusal(lambda: edit(a, account=True, disconnect=["github"])) == (Kind.INVALID, "MCP")
-    assert refusal(lambda: edit(a, strict=True)) == (Kind.INVALID, "MCP")
+    assert refusal(lambda: edit(a, strict=True, account=True)) == (Kind.INVALID, "MCP")
     assert refusal(lambda: edit(a, connect=["ghost"])) == (Kind.NOT_FOUND, "NO_SERVER")
     assert refusal(lambda: edit(a, disconnect=["linear"])) == (Kind.NOT_FOUND, "NOT_CONNECTED")
     assert path.read_bytes() == raw
