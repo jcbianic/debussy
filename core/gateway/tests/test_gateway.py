@@ -143,6 +143,18 @@ def test_the_trace_the_tree_and_the_annotation_are_their_own_routes(client):
     assert client.post("/sessions/alpha/annotate", json={}).json()["title"] == ""  # no title clears it
 
 
+def test_the_verbatim_of_a_step_is_served_whole_and_a_step_without_its_run_is_a_422(client, world):
+    run = client.post("/sessions", json={"name": "alpha", "text": "salut"}).json()["run"]
+    world.agent.write(run, "/w/big.py", "w" * 5000, output="o" * 7000)
+    r = client.get("/sessions/alpha/verbatim", params={"run": 1, "step": 0})
+    assert r.status_code == 200
+    [only] = r.json()["runs"]
+    assert only["read"] is True and only["told"] == [] and only["steps"][0]["tool"]["input"]["content"] == "w" * 5000
+    assert client.get("/sessions/alpha/verbatim").json()["runs"][0]["told"][0]["body"] == "salut"
+    assert client.get("/sessions/alpha/verbatim", params={"step": 0}).status_code == 422
+    assert client.get("/sessions/nope/verbatim").status_code == 404
+
+
 def test_a_blank_text_is_the_bricks_refusal_served_as_a_422(client):
     client.post("/sessions", json={"name": "alpha", "text": "salut"})
     for text in ("   ", ""):

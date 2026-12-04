@@ -11,6 +11,8 @@ PUT  /sessions/ceilings                            {cap?, reset_cap?, budget_usd
 GET  /sessions/{key}?steps=N                       one session: its runs, its messages (the ledger alone: cheap, the console polls it);
                                                    with N, also the last N steps of its latest run, read from its stream
 GET  /sessions/{key}/trace                         what its runs did: words, tools, files changed, skills, connectors, context, folder
+GET  /sessions/{key}/verbatim?run=n&step=i         the whole of what its runs said and did, read again from their streams (run: one run by its number;
+                                                   step: one step of that run, by its index in the trace); nothing is kept
 GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom, its links
 POST /sessions/{key}/annotate                      {title}  change its title, only that (empty clears it)
 POST /sessions/{key}/messages                      {text, files?: [{name, data (base64)}]}  tell an existing session (archived or not: it
@@ -42,6 +44,7 @@ from debussy.session import (
     Told,
     Trace,
     Tree,
+    Verbatim,
 )
 from debussy_gateway.director import Who
 
@@ -109,6 +112,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{key}/trace", response_model=Trace)
     def trace_of_session(key: str) -> Trace:
         return bricks().sessions.trace(key)
+
+    @r.get("/{key}/verbatim", response_model=Verbatim)
+    def verbatim_of_session(key: str, run: int | None = Query(None, ge=1), step: int | None = Query(None, ge=0)) -> Verbatim:
+        return bricks().sessions.verbatim(key, run, step)
 
     @r.get("/{key}/tree", response_model=Tree)
     def tree_of_session(key: str) -> Tree:
