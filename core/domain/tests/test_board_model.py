@@ -1986,3 +1986,25 @@ def test_findings_are_refused_outside_a_file_twice_in_a_type_or_with_another_val
 def test_a_former_form_is_an_unknown_key_at_its_place(text, place):
     why = refused(text)
     assert why.startswith(f"{place} : clé inconnue"), why
+
+
+OUTGOING = '[[repositories]]\nid = "produit"\nrepository = "acme/site"\ndefault = true\noutgoing = {value}\n'
+
+
+def test_a_repository_is_outgoing_only_when_its_file_says_so():
+    """334: rien ne part chez le fournisseur d'un harnais cloud sans ce drapeau, faux par défaut (ADR 0115, D9)."""
+    assert grammar.parse(minimal(OUTGOING.format(value="true"))).repositories[0].outgoing is True
+    assert grammar.parse(minimal(OUTGOING.format(value="false"))).repositories[0].outgoing is False
+    assert grammar.parse(minimal(OUTGOING.replace("outgoing = {value}\n", ""))).repositories[0].outgoing is False
+    with pytest.raises(DomainError) as e:
+        grammar.parse(minimal(OUTGOING.format(value='"oui"')))
+    assert e.value.kind is Kind.INVALID and "repositories[0].outgoing" in e.value.why
+
+
+def test_a_board_template_that_marks_a_repository_outgoing_is_refused():
+    """Rien ne part chez qui tire le template : le drapeau est l'acte de celui qui possède le board."""
+    text = minimal(OUTGOING.format(value="true"))
+    grammar.parse(text)
+    with pytest.raises(DomainError) as e:
+        grammar.parse(text, template=True)
+    assert "repositories[0].outgoing" in e.value.why and "template" in e.value.why

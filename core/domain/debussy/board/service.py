@@ -1476,6 +1476,7 @@ class Boards:
                 default=r.default,
                 path=str(w or ""),
                 present=w is not None and _present(w),
+                outgoing=r.outgoing,
             )
             for r, w in zip(ordered, where, strict=True)
         ]

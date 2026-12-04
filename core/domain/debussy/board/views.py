@@ -510,7 +510,7 @@ class CloneView(View):
 class RepositoryClone(View):
     """One of a board's repositories with its clone on this machine, for the sessions that work on its cards: its id in the board,
     its owner/name, its role, whether it is the default one, where its clone is (the path designated, or Debussy's; empty without a
-    runtime) and whether its folder is there."""
+    runtime), whether its folder is there, and whether it is `outgoing` (its file says it may leave for a cloud harness)."""
 
     id: str
     repository: str
@@ -518,6 +518,7 @@ class RepositoryClone(View):
     default: bool = False
     path: str = ""
     present: bool = False
+    outgoing: bool = False
 
 
 class FileView(View):

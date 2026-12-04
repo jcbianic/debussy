@@ -208,6 +208,7 @@ whose grammar is this module's:
     repository = "acme/app"             # owner/name, one each
     role = "the mobile app"             # optional: what is found in it, one line, for the agents
     default = true                      # exactly one of them: the one its cards move forward first
+    outgoing = false                    # optional: true lets it leave for a cloud harness' provider with its cards' sessions (ADR 0115; not in a template)
     [[repositories]]
     id = "api"
     repository = "acme/api"
@@ -720,7 +721,7 @@ KEYS: dict[
     "routines.when": frozenset({"quota", "places", "empty"}),
     "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
     "presets.paused": frozenset({"states"}),
-    "repositories": frozenset({"id", "repository", "role", "default"}),
+    "repositories": frozenset({"id", "repository", "role", "default", "outgoing"}),
     "recipes": frozenset({"id", "label", "run", "cwd", "repository", "ready", "skill"}),
 }
 CORE_KEYS: dict[str, frozenset[str]] = {"board": frozenset({"for"})}  # read, but written by the core alone: not the docstring's either
@@ -918,8 +919,15 @@ class _Reader:
             raise self.bad(
                 f"{at}.repository", "un dépôt, owner/name, est attendu ; un emplacement vide ne vit que dans un template de la Bibliothèque"
             )
+        outgoing = self.flag(x, "outgoing", at)
+        if outgoing and self.template:
+            raise self.bad(f"{at}.outgoing", "un template de board ne marque aucun dépôt partant : rien ne part chez qui le tire")
         return Repository(
-            self.word(x.get("id"), f"{at}.id"), repository, self.text(x.get("role", ""), f"{at}.role"), self.flag(x, "default", at)
+            self.word(x.get("id"), f"{at}.id"),
+            repository,
+            self.text(x.get("role", ""), f"{at}.role"),
+            self.flag(x, "default", at),
+            outgoing,
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

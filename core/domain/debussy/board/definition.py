@@ -83,12 +83,14 @@ class Recipe:
 @dataclass(frozen=True)
 class Repository:
     """A repository a board's cards move forward (ADR 0056): its `id` (a word, which names it in the board), `repository` (owner/name), its `role`
-    (what is found in it, one line, for the agents), and whether it is the board's `default` one."""
+    (what is found in it, one line, for the agents), whether it is the board's `default` one, and whether it is `outgoing`: it may leave for the
+    provider of a cloud harness with its cards' sessions (ADR 0115, D9; false unless its file says so)."""
 
     id: str
     repository: str
     role: str = ""
     default: bool = False
+    outgoing: bool = False
 
 
 @dataclass(frozen=True)
