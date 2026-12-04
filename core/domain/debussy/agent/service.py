@@ -1313,6 +1313,7 @@ class Assignments:
                 ko=x.ko,
                 agents=[AgentLink(id=a, name=agents.get(a, a)) for a in x.agents],
                 at=x.at,
+                failed=x.failed,
             )
             for x in found.seen
         ]

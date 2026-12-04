@@ -1,6 +1,8 @@
 """The state of an agent's MCP connectors, one rule (ADR 0098, D10): worked out of what Session kept of its runs
 (`ServerSeen`), the servers it names and those `mcp.toml` defines. The pure rule on its own, then through `Assignments.agent`."""
 
+import pytest
+
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.agent import model as d
 from debussy.session import ServerSeen
@@ -212,6 +214,24 @@ def test_a_leak_goes_with_a_clean_strict_run(world):
     assert (t.server, ids(t.agents)) == ("claude_ai_Gmail", ["lead"])
     run_of(world, a, "lead", (("github", "connected"),), "Encore.")
     assert a.connector_troubles().undeclared == []
+
+
+@pytest.mark.proves("352:C1")
+def test_an_account_connector_nobody_defines_or_names_is_no_failure_but_stays_seen(world):
+    _, a = team(world, {"lead": "", "scout": ""}, '[github]\ncommand = "npx"\n')
+    run_of(world, a, "lead", (("claude.ai Gmail", "needs-auth"), ("claude.ai Notion", "failed")))
+    run_of(world, a, "scout", (("claude.ai Gmail", "needs-auth"),))
+    assert a.connector_troubles().failed == []
+    seen_ = {s.server: s for s in a.connectors().seen}
+    assert {k: v.failed for k, v in seen_.items()} == {"claude_ai_Gmail": True, "claude_ai_Notion": True}
+
+
+@pytest.mark.proves("352:C2")
+def test_a_defined_server_seen_failing_only_by_a_no_key_agent_is_a_failure(world):
+    _, a = team(world, {"open": ""}, '[github]\ncommand = "npx"\n')
+    run_of(world, a, "open", (("github", "failed"),))
+    (t,) = a.connector_troubles().failed
+    assert (t.server, ids(t.agents)) == ("github", ["open"])
 
 
 def test_agents_with_no_key_are_counted_and_the_key_lowers_the_count(world):
