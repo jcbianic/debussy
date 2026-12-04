@@ -20,10 +20,10 @@ from __future__ import annotations
 
 import re
 import tomllib
-from urllib.parse import urlsplit
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from debussy.agent.identity import SERVER
 from debussy.kernel import dotenv
@@ -130,7 +130,9 @@ def _remote(value: dict[str, Any], env: tuple[str, ...]) -> McpServer:
     for header, template in headers.items():
         used = set(VARIABLE_USE.findall(template))
         if not used:
-            raise ValueError(f"headers.{header} : une valeur écrite en dur n'a pas sa place ici ; elle contient ${{VARIABLE}}, lue dans .env.local")
+            raise ValueError(
+                f"headers.{header} : une valeur écrite en dur n'a pas sa place ici ; elle contient ${{VARIABLE}}, lue dans .env.local"
+            )
         if missing := sorted(used - set(env)):
             raise ValueError(f"headers.{header} : ${{{missing[0]}}} est absente de env")
     return McpServer(url=url.strip(), transport=transport, headers=headers, env=env)

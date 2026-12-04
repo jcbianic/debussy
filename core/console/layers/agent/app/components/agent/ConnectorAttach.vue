@@ -21,6 +21,7 @@ const go = () => { emit("attach", props.candidates.filter((e) => chosen.value.in
           <li v-for="e in candidates" :key="e.server" data-test="attach-server">
             <BaseCheck :model-value="chosen.includes(e.server)" :disabled="busy" @update:model-value="tick(e.server, $event)">
               <span class="mcp-name">{{ e.server }}</span>
+              <AgentConnectorKind :kind="e.kind" />
               <span v-if="absent(e).length" class="pill" data-tone="warn" data-absent>{{ t("agent.connector.act.absentVar", { names: absent(e).join(", ") }) }}</span>
             </BaseCheck>
           </li>

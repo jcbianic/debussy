@@ -476,6 +476,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .connector-row .mcp-run { grid-area: run; text-align: right; }
 }
 .mcp-command { display: block; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
+.mcp-headers { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; }
 
 /* A server's page, « Par jour »: stacked bars, the successes (accent) under the failures (bad); `--sk-ok` and `--sk-ko` are shares (0 to 1) of the plot. */
 .days { display: grid; gap: 6px; min-width: 0; }
