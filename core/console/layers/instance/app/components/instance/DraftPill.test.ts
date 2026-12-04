@@ -57,9 +57,9 @@ test("331:C11 published: the pull request, and what the alignment says (invalid 
 });
 
 test("331:C11 conflict: the draft is kept, the reason is told, and one can publish again", async () => {
-  const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: ["board edit rr0xwy"], count: 1, outcome: out({ state: "conflict", why: "master a changé boards/rr0xwy.toml", url: "", title: "" }) })));
+  const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: ["board edit rr0xwy"], count: 1, outcome: out({ state: "conflict", why: "la branche a changé boards/rr0xwy.toml", url: "", title: "" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "conflict");
-  assert.match(text(find("[data-test=draft-why]")), /master a changé boards\/rr0xwy\.toml/);
+  assert.match(text(find("[data-test=draft-why]")), /la branche a changé boards\/rr0xwy\.toml/);
   assert.match(text(find("[data-test=draft-publish]")), /Republier \(1\)/);
   (find("[data-test=draft-publish]") as HTMLButtonElement).click();
   assert.equal(emitted.publish?.length, 1);
