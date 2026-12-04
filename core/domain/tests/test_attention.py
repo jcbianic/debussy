@@ -8,7 +8,7 @@ import pytest
 from debussy import instance
 from debussy.account import Closed
 from debussy.agent import AgentLink, AvatarView, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
-from debussy.instance.attention import Attention, attention
+from debussy.instance.attention import Attention, Change, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, Instance, read
@@ -571,3 +571,56 @@ def test_the_connector_lines_come_and_go_with_the_problems(world, demo, tmp_path
     assert kinds(k) == ["mcp_unrestricted"]
     (root / "agents" / "lead.toml").write_text("mcp = []\n")
     assert kinds(k) == []
+
+
+def repo_view(**kw):
+    from debussy.instance import InstanceRepository
+
+    return InstanceRepository(**{"folder": "/x", "commit": "7afe0e8", "branch": "main", "upstream": "origin/main", **kw})
+
+
+@pytest.mark.proves("343:C1")
+@pytest.mark.proves("343:C3")
+def test_a_repository_behind_and_ahead_wait_for_the_director_before_changed():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    cmd = "git -C /x pull --rebase"
+    seen = repo_view(state="tracked", behind=3, ahead=1, command=cmd)
+    got = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[Change(field="name", running="a", defined="b")],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        budget_recomputed=False,
+        queue_held="",
+        update=None,
+        repository=seen,
+    )
+    assert [(a.kind, a.tone) for a in got][:3] == [("repo_behind", "warn"), ("repo_ahead", "info"), ("changed", "info")]
+    behind, ahead = got[0], got[1]
+    assert (behind.count, behind.source, behind.command) == (3, "origin/main", cmd)  # the module Git's command, as it came
+    assert ahead.count == 1
+
+
+@pytest.mark.proves("343:C9")
+@pytest.mark.parametrize("state", ["none", "detached", "untracked", "gone"])
+def test_no_repository_line_without_a_followed_branch(state):
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    got = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        budget_recomputed=False,
+        queue_held="",
+        update=None,
+        repository=repo_view(state=state, behind=2, ahead=2),
+    )
+    assert [a.kind for a in got] == ["no_session"]

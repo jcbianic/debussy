@@ -25,6 +25,9 @@
                                does not read)
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout, or pinned on a tag)
+        repo_behind     warn   the instance's folder has commits to pull      — (`count`, `source`: the followed branch, `command`:
+                               (card 343)                                       the module Git's, which the console copies)
+        repo_ahead      info   the instance's folder has commits not pushed   — (`count`)
         changed         info   the file says something else than what runs     restart
         no_session      info   the instance has no session yet                 start
         unfilled        info   agents hold posts with no file: a template to pull —
@@ -52,6 +55,7 @@ from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
 
 if TYPE_CHECKING:
+    from debussy.instance.repository import InstanceRepository
     from debussy.runtime import Phase, UpdateCheck
     from debussy.session import SessionView
 
@@ -89,6 +93,8 @@ class Attention(View):
         "queue_held",
         "no_product",
         "behind",
+        "repo_behind",
+        "repo_ahead",
         "changed",
         "no_session",
         "unfilled",
@@ -112,6 +118,7 @@ class Attention(View):
     latest: str = ""  # behind: the newest
     running: str = ""  # behind: the version that runs
     source: str = ""  # behind: where a dev instance's commits come from
+    command: str = ""  # repo_behind: the command that pulls, composed by the module Git
     updatable: bool = False  # behind: the console may update it
     changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
     unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
@@ -204,6 +211,7 @@ def attention(
     closed: Closed | None = None,
     queued: int = 0,
     connectors: ConnectorTroubles | None = None,
+    repository: InstanceRepository | None = None,
 ) -> list[Attention]:
     if instance is None:
         return []
@@ -249,6 +257,13 @@ def attention(
         out.append(Attention(kind="no_product", tone="warn", act="start"))
     if update is not None and update.behind:
         out.append(_behind(update, updatable))
+    if repository is not None and repository.gap:  # a gap is a followed branch's: no line for a detached HEAD, no upstream or a gone one
+        if repository.behind:
+            out.append(
+                Attention(kind="repo_behind", tone="warn", count=repository.behind, source=repository.upstream, command=repository.command)
+            )
+        if repository.ahead:
+            out.append(Attention(kind="repo_ahead", tone="info", count=repository.ahead))
     if changed:
         out.append(Attention(kind="changed", tone="info", act="restart", changes=changed))
     if not sessions:
