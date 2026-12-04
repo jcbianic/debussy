@@ -192,6 +192,36 @@
       "add": "Ajouter",
       "reopenedHint": "Livrée, puis une carte a été rouverte : rien n'est réécrit.",
       "namePlaceholder": "Ex. 1.0"
+    },
+    "team": {
+      "title": "Équipe du plan",
+      "fold": "Équipe",
+      "rights": "Elles lisent le plan et le trient : idées, horizons, dépendances. Armer reste votre geste.",
+      "label": "Recrues",
+      "talk": "Parler à {name}",
+      "awaits": "Attend votre réponse",
+      "working": "au travail",
+      "quiet": "silencieux",
+      "conversations": "{n} conversation(s) sur le plan",
+      "missing": "Agent introuvable : aucun agent ne porte ce nom",
+      "collapsed": "Fermez la conversation pour revoir l'équipe.",
+      "source": "Déclarée dans {file}",
+      "emptyTitle": "Le plan n'a pas encore d'équipe",
+      "emptyBody": "Une recrue lit le plan et le trie avec vous ; armer reste votre geste. L'équipe se déclare dans l'instance, comme celle d'un board :",
+      "copy": "Copier la ligne",
+      "emptyPr": "Elle passe par la PR de l'instance. Un agent doit d'abord exister : page Agents.",
+      "agents": "page Agents",
+      "unreadable": "L'équipe n'a pas pu être lue."
+    },
+    "talk": {
+      "fold": "Conversation",
+      "close": "Fermer la conversation",
+      "contextDeclared": "Lit le plan et le trie : idées, horizons, dépendances. N'arme pas : armer reste votre geste · lecture seule déclarée",
+      "context": "Lit le plan et le trie : idées, horizons, dépendances. N'arme pas : armer reste votre geste · lecture seule",
+      "speech": "Dire à la recrue",
+      "placeholder": "Que faut-il trier ?",
+      "start": "Pas encore de conversation : le premier message la fait naître. La recrue agit dans le dépôt de l'instance ; elle lit et trie le plan, elle n'arme rien.",
+      "unknown": "« {id} » n'est pas dans l'équipe du plan : son nom manque à recruits dans plans/plan.toml."
     }
   }
 }

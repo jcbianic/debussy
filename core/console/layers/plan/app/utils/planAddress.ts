@@ -8,6 +8,15 @@ type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 export const planPath = (): string => "/plan";
 
+/** The recruit whose conversation the URL opens (`?recrue=<id>`); none is "". Whether the id is of the team is the region's to say. */
+export function planRecruit(query: RouteQuery): string {
+  const v = Array.isArray(query.recrue) ? query.recrue[0] : query.recrue;
+  return v ?? "";
+}
+
+/** What goes into the URL for the open conversation: nothing when none is open. */
+export const planRecruitQuery = (recruit: string): Record<string, string> => (recruit ? { recrue: recruit } : {});
+
 const TABS: readonly { id: PlanTab; label: MessageKey }[] = [
   { id: "tri", label: tk("plan.tabs.triage") },
   { id: "route", label: tk("plan.tabs.road") },
@@ -38,10 +47,10 @@ export function planCut(query: RouteQuery): PlanCut {
 export const planCutQuery = (cut: PlanCut): Record<string, string> =>
   cut.columns === PLAIN.columns && cut.rows === PLAIN.rows && cut.scope === PLAIN.scope ? {} : { coupe: [cut.columns, cut.rows, cut.scope].join(":") };
 
-/** The views as the tabs draw them: a link each, in the reader's language; the road keeps the cut it is shown at. */
-export const planTabs = ({ label }: Tongue, cut: PlanCut = PLAIN): { id: PlanTab; to: string; label: string }[] =>
+/** The views as the tabs draw them: a link each, in the reader's language; the road keeps the cut it is shown at, and each keeps the conversation open. */
+export const planTabs = ({ label }: Tongue, cut: PlanCut = PLAIN, recruit = ""): { id: PlanTab; to: string; label: string }[] =>
   TABS.map((t) => {
-    const q = new URLSearchParams({ ...planTabQuery(t.id), ...(t.id === "route" ? planCutQuery(cut) : {}) }).toString();
+    const q = new URLSearchParams({ ...planTabQuery(t.id), ...(t.id === "route" ? planCutQuery(cut) : {}), ...planRecruitQuery(recruit) }).toString();
     return { id: t.id, to: q ? `${planPath()}?${q}` : planPath(), label: label(t.label) };
   });
 
