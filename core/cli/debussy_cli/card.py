@@ -1067,7 +1067,12 @@ def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for th
 @guarded
 def artifact(
     id: Id = "",
-    type: Annotated[str, typer.Option("--type", help="Its type, which the card's board declares, or `free:<word>` for a deliverable the board does not declare.")] = "",
+    type: Annotated[
+        str,
+        typer.Option(
+            "--type", help="Its type, which the card's board declares, or `free:<word>` for a deliverable the board does not declare."
+        ),
+    ] = "",
     file: Annotated[
         list[Path] | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy); repeat it: the files make one version.")
     ] = None,

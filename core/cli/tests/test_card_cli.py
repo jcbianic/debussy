@@ -344,7 +344,9 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "artifact", "--id", "1").exit_code == 2  # no --type
     assert cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "http://x.org").exit_code == 2  # not https
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--url", "https://x.org").exit_code == 2  # a file's type
-    assert cli("card", "artifact", "--id", "1", "--type", "note-de-route", "--file", str(tmp_path / "x")).exit_code == 2  # undeclared, no prefix
+    assert (
+        cli("card", "artifact", "--id", "1", "--type", "note-de-route", "--file", str(tmp_path / "x")).exit_code == 2
+    )  # undeclared, no prefix
     free = tmp_path / "x.md"
     free.write_text("une note")
     r = cli("card", "artifact", "--id", "1", "--type", "free:note-de-route", "--file", str(free))

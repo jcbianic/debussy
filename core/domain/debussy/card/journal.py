@@ -67,6 +67,7 @@ from debussy.artifact import (
 from debussy.card import boxes
 from debussy.card import measure as ms
 from debussy.card import timeline as tl
+from debussy.card.board import WORD
 from debussy.card.model import (
     ANCHOR_MAX,
     CardEntry,
@@ -87,7 +88,6 @@ from debussy.card.model import (
     running,
     stop_told,
 )
-from debussy.card.board import WORD
 from debussy.card.proposals import Earlier, carried, earlier, standing
 from debussy.card.views import (
     AgentAtWork,
