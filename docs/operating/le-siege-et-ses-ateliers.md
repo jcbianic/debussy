@@ -143,3 +143,45 @@ Pour essayer sans deuxième machine : la porte en `127.0.0.1` (`[runners] listen
 l'adresse `https://127.0.0.1:3152`. Si une instance tourne déjà sur la machine, d'autres `[ports]` (`gateway`, `console`) et un autre `[runners] port` pour
 l'instance d'essai. Ne faites jamais cet essai sur l'instance qui tient vos vraies cartes : ouvrir sa porte et y laisser un login de test ne se défait pas
 (un login n'est jamais réattribué). Créez une instance jetable (`debussy init --folder <dossier>`) et défaites-la ensuite.
+
+## Limites et sortie
+
+### L'atelier absent
+
+Un atelier qu'on n'entend plus depuis 90 s est absent : `debussy runner list` remplace `ready` par `silencieux depuis <horodatage>`. Ses cartes **attendent**
+son retour, sans repli sur le siège : relancez `debussy runner serve` dans son dossier, et la ligne redevient `ready` au battement suivant. Aucune commande
+ne retire un atelier : voir « Pas encore ».
+
+### Le certificat refait
+
+Le certificat de la porte est fait une fois (`<runtime>/runners/tls/`, valable dix ans) et jamais refait de lui-même. Chaque atelier en épingle l'empreinte à
+son `join`. Si le dossier `runners/tls/` du runtime du siège disparaît (runtime recréé ou nettoyé), le prochain `debussy start` en fait un autre : la ligne
+`runners:` donne une **nouvelle empreinte**, et chaque atelier échoue à `serve` jusqu'à refaire son `join` :
+
+```
+debussy runner join https://<adresse>:3152 --fingerprint <nouvelle empreinte> --login alice
+```
+
+dans le même dossier, avec le mot de passe du pair. Le `join` relit `runner.toml` et présente l'identifiant et le jeton qu'il y trouve : l'atelier doit garder
+son identifiant. Si ce n'était pas le cas, supprimez `.debussy-runner/runner.toml` et refaites le `join` : l'atelier prend alors un nouvel identifiant.
+
+### Ce que cette page n'a pas répété
+
+Chaque commande ci-dessus a été confrontée à son `--help` et au code de la version `v0.2.0-nightly.19`. La **répétition de bout en bout n'a pas eu lieu** : elle
+demande de jouer `debussy director invite` et le premier login dans un terminal, ce qu'un agent ne fait pas. Les lignes de sortie citées (`runners:`,
+`door fingerprint`, `joined … as runner …`, `silencieux depuis …`) sont recopiées du code, pas d'une exécution ; la variante sur deux machines, le
+refus d'un `join` sur une ancienne empreinte et le lien d'invitation (son port suit-il `[ports]` ?) restent à éprouver.
+
+## Pas encore
+
+Ce qui ne marche pas encore à l'atelier, avant de joindre. Aucune carte ouverte ne porte ces trous, sauf mention contraire ; le premier à cadrer est le premier
+de la liste, parce que c'est le seul qui immobilise des cartes sans prévenir.
+
+| Trou | Ce qu'on en ressent |
+|---|---|
+| **Sortir un atelier.** Aucune commande ne retire un atelier ni ne ramène son Directeur au siège. | Un atelier arrêté retient toutes ses cartes (absent, sans repli sur le siège). Carte à venir. |
+| **Transférer une carte.** Le transfert n'a pas de commande. | Impossible de confier une carte à un autre Directeur ou au siège. |
+| **Cloner.** L'atelier ne clone jamais, et rien ne dit où cloner, hors de cette page. | La carte ne démarre pas tant que le clone manque. |
+| **Un service.** `runner serve` tourne au premier plan, sans launchd ni systemd. | Un terminal fermé rend l'atelier absent après 90 s. |
+| **Ce qu'un atelier ne sait pas faire.** Pas de serveur de carte, ni de `run`, `test` ou `card artifact --run`, ni d'autre harnais que Claude Code. | Une partie des cartes ne peut pas y tourner. |
+| **La version.** Aucune version publiée (hors nightlies) ne contient encore `debussy runner`. | Réglé depuis `v0.2.0-nightly.18` : la page se suit sur cette nightly ou une plus récente. |
