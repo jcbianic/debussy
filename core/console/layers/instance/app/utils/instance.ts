@@ -203,6 +203,7 @@ export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: st
     case "start": return { label: t("instance.acts.start"), icon: "i-lucide-message-square-plus" };
     case "open": return { label: t("instance.acts.open"), icon: "i-lucide-arrow-right" };
     case "library": return { label: t("instance.acts.library"), icon: "i-lucide-arrow-right" };
+    case "connectors": return { label: t("instance.acts.connectors"), icon: "i-lucide-arrow-right" };
     case "agents": return { label: t("instance.acts.agents"), icon: "i-lucide-arrow-right" };
     default: return null;
   }
@@ -215,11 +216,14 @@ export const attentionAgents = (a: Attention): readonly { id: string; name: stri
   return [...seen.values()];
 };
 
-/** What an attention offers to copy: the command that logs in to a server that asked for it (`needs-auth`: none for a server that only
- * failed), and the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came; `server` is then empty). */
+/** What an attention offers to copy: the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came;
+ * `server` is then empty). A connector line offers none: the login command arrives with the domain's `command` (card 352, T4). */
 export const attentionCommands = (a: Attention): readonly { id: string; server: string; command: string }[] =>
-  a.kind === "repo_behind" ? (a.command ? [{ id: "repository", server: "", command: a.command }] : [])
-    : a.connectors.filter((c) => c.status === "needs-auth").map((c) => ({ id: c.server, server: c.server, command: `debussy account login --mcp ${c.server}` }));
+  a.kind === "repo_behind" && a.command ? [{ id: "repository", server: "", command: a.command }] : [];
+
+/** Where the act `connectors` leads: the page of the connectors, on the row of the first server the line names. */
+export const connectorsPath = (a: Attention | undefined): string =>
+  `/library/connectors${a?.connectors[0] ? `#mcp-${a.connectors[0].server}` : ""}`;
 
 /** A restart or an update seen from the page: asked, going (taken: the gateway still answers), down (it no longer does: only the console
  * sees that), back (the phase is done or failed). */

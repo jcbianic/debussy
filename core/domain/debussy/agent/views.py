@@ -838,6 +838,7 @@ class ConnectorSeen(View):
     ko: int = 0
     agents: list[AgentLink] = []
     at: str = ""
+    failed: bool = False
 
 
 class ConnectorTally(View):

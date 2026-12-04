@@ -549,6 +549,7 @@ def test_each_kind_of_connector_problem_is_one_line_with_its_tone_and_its_agents
     ]
     failed, undeclared, undefined, _, unrestricted = got
     assert [(c.server, c.status, [x.id for x in c.agents]) for c in failed.connectors] == [("github", "needs-auth", ["lead", "scout"])]
+    assert failed.act == "connectors"  # 352:C3: the line leads to the connectors, where the server's row is
     assert undeclared.connectors[0].server == "claude_ai_Gmail"
     assert (undefined.why, undefined.connectors[0].server) == ("mcp.toml : cassé", "ghost")
     assert (unrestricted.act, unrestricted.count, [x.id for x in unrestricted.agents]) == ("agents", 2, ["lead", "scout"])

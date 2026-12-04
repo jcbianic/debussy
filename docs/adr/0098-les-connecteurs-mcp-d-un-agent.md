@@ -77,7 +77,11 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
   de ceux des agents qui le nomment ; nommé par personne, le pire des lignes « compte » (agents sans clé) qui l'ont vu, et `unknown` à
   défaut. Ordre `WORST_FIRST`, puis le nom.
 - **« Vus dans les runs »** : les clés ni définies ni nommées, tirées des lignes des agents sans clé et des fuites, triées par appels.
-  Leur `source` est `claude.ai` (préfixe `claude_ai_`) ou `account`.
+  Leur `source` est `claude.ai` (préfixe `claude_ai_`) ou `account`. Une ligne y entre si un run l'a appelée **ou** l'a vue en échec
+  (champ `failed`, carte 352, T2) : un connecteur du compte en `needs-auth` n'est jamais appelé, et il doit rester visible.
+- **`mcp_failed` ne compte que la section de l'instance** (carte 352, T2) : un échec n'est un souci de l'attention que pour un serveur
+  défini ou nommé, même s'il n'a été vu que par un agent sans clé. Les autres échecs restent sous « Vus dans les runs ». L'attention
+  ne propose plus de commande de login tant que le domaine n'en porte pas (T4) ; son acte `connectors` ouvre la page des connecteurs.
 - **Usages par agent** : mode (`strict`, `account`, `unread`), état, appels, dernier run. Les appels d'un serveur sont la somme de ses
   usages, son dernier run le plus récent.
 - **Variables** : un serveur dit ses variables (`env`) présentes ou absentes, par leur nom. `.env.local` est lu par

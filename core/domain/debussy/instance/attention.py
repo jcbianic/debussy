@@ -11,8 +11,8 @@
         quota           bad    the quota is closed: a window Claude Code refused    —
                                has not started again (`window`, `until`: "" no end known, `count`: the cards
                                waiting in line for it); replaces `pace`
-        mcp_failed      bad    a connector failed in the last run that judged it (`connectors`, with the agents it   —
-                               failed for; `status` `needs-auth`: the Director's login to make)
+        mcp_failed      bad    a connector failed in the last run that judged it (`connectors`, with the agents it   connectors (the page of the connectors)
+                               failed for; `status` `needs-auth`: a server of the instance only; the login command is for the page of the connectors)
         mcp_undeclared  bad    a connector seen in the last strict run of an agent that did not name it: a leak     —
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
@@ -67,7 +67,7 @@ FIELDS = ("id", "name", "version", "icon", "language", "product", "ports", "stew
 # a brick is wired (`product`, `channel`, `ports`, the Instance Steward's post) or name the instance's state (`id`): a restart applies them
 HOT = ("name", "version", "icon", "language")
 
-Act = Literal["", "restart", "update", "start", "open", "library", "agents"]
+Act = Literal["", "restart", "update", "start", "open", "library", "agents", "connectors"]
 
 
 class Change(View):
@@ -238,7 +238,7 @@ def attention(
         out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until, count=queued))
     c = connectors or ConnectorTroubles()
     if c.failed:
-        out.append(Attention(kind="mcp_failed", tone="bad", connectors=c.failed))
+        out.append(Attention(kind="mcp_failed", tone="bad", act="connectors", connectors=c.failed))
     if c.undeclared:
         out.append(Attention(kind="mcp_undeclared", tone="bad", connectors=c.undeclared))
     if paused:

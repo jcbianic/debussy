@@ -817,7 +817,8 @@ class Entry:
 @dataclass(frozen=True)
 class Seen:
     """A connector the runs saw that the instance neither defines nor names: its `source` (`claude.ai` or `account`), its calls and the
-    `agents` whose runs saw it."""
+    `agents` whose runs saw it. `failed`: a run saw it
+    failing, called or not (it is no trouble of the attention, only a mark here)."""
 
     server: str
     source: str
@@ -825,6 +826,7 @@ class Seen:
     ko: int
     agents: tuple[str, ...]
     at: str
+    failed: bool = False
 
 
 @dataclass(frozen=True)
@@ -893,7 +895,7 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
     for id in sorted(states):
         c = states[id]
         for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.leaks):
-            if x.server not in defined and x.server not in named and x.ok + x.ko > 0:  # only those a run called
+            if x.server not in defined and x.server not in named and (x.ok + x.ko > 0 or x.state == "failed"):  # called, or failing
                 others.setdefault(x.server, []).append((id, x))
     seen = [
         Seen(
@@ -903,6 +905,7 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
             sum(x.ko for _, x in rows),
             tuple(sorted({id for id, _ in rows})),
             max(x.at for _, x in rows),
+            any(x.state == "failed" for _, x in rows),
         )
         for server, rows in others.items()
     ]
@@ -912,11 +915,13 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
 
 def troubles(found: Catalogue) -> Troubles:
     """The problems of the catalogue `found`. One trouble per server and kind, over every agent's lines and leaks (not only the ones the
-    catalogue's states keep); Vibe reads nothing, so it has none. The agents `unrestricted` are those in the mode `account`."""
+    catalogue's states keep) for `undeclared` and `undefined`; a `failed` one only for a server the instance holds (`found.entries`: defined
+    or named), the others being listed in `found.seen`; Vibe reads nothing, so it has none. The agents `unrestricted` are those in the mode `account`."""
     kinds: dict[str, dict[str, list[str]]] = {"failed": {}, "undeclared": {}, "undefined": {}}
+    held = {e.server for e in found.entries}
     said: dict[str, str] = {}  # what `init` said of a server, `needs-auth` first: it is the one that asks the Director for a login
     for u in found.rows:
-        if u.state in kinds:
+        if u.state in kinds and (u.state != "failed" or u.server in held):
             kinds[u.state].setdefault(u.server, []).append(u.agent)
             if u.status and said.get(u.server) != "needs-auth":
                 said[u.server] = u.status

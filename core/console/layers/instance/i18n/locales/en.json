@@ -34,6 +34,7 @@
       "start": "New session",
       "open": "See the session",
       "library": "See the updates",
+      "connectors": "See the connectors",
       "agents": "See the agents"
     },
     "agent": {

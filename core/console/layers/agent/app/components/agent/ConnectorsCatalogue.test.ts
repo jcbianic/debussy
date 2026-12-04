@@ -9,7 +9,7 @@ import Catalogue from "./ConnectorsCatalogue.vue";
 const entry = (server: string, state: string) => ({ server, state, defined: state !== "undefined", uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", fix: state === "failed" });
 const whole = {
   entries: [entry("sentry", "failed"), entry("github", "connected")],
-  seen: [{ server: "claude_ai_Notion", source: "claude.ai", ok: 17, ko: 0, agents: [{ id: "b", name: "Bach" }], at: "2026-11-26T09:00:00Z" }],
+  seen: [{ server: "claude_ai_Notion", source: "claude.ai", ok: 17, ko: 0, agents: [{ id: "b", name: "Bach" }], at: "2026-11-26T09:00:00Z", failed: false }, { server: "claude_ai_Gmail", source: "claude.ai", ok: 0, ko: 0, agents: [{ id: "b", name: "Bach" }], at: "2026-11-26T09:00:00Z", failed: true }],
   to_fix: 1, unreadable: "", tally: [{ state: "failed", n: 1 }, { state: "connected", n: 1 }], using: 3, absent: 2,
 };
 const props = { catalogue: whole, whole, now: Date.parse("2026-11-26T10:14:00Z") };
@@ -25,8 +25,14 @@ test("each row has the act slot, for each defined server; the connectors seen ar
   const { findAll } = await mount(Catalogue, { ...props }, { act: () => h("i", { "data-test": "act" }) });
   assert.equal(findAll("[data-test=connector-row]").length, 2);
   assert.equal(findAll("[data-test=connector-row] [data-test=act]").length, 2);
-  assert.equal(findAll("[data-test=connector-seen]").length, 1);
+  assert.equal(findAll("[data-test=connector-seen]").length, 2);
   assert.equal(findAll("[data-test=connector-seen] [data-test=act]").length, 0);
+});
+
+test("352:C1 a connector seen failing is marked so in « Vus dans les runs », and every row is an anchor for the attention's act", async () => {
+  const { find, findAll } = await mount(Catalogue, props);
+  assert.deepEqual(findAll("[data-test=connector-seen]").map((r) => [r.getAttribute("data-server"), !!r.querySelector("[data-test=connector-seen-failed]")]), [["claude_ai_Notion", false], ["claude_ai_Gmail", true]]);
+  assert.ok(find("#mcp-sentry") && find("#mcp-claude_ai_Gmail"));
 });
 
 test("nothing defined, nothing seen, says so; an unreadable file is a notice", async () => {
