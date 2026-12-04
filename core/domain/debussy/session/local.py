@@ -27,6 +27,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
@@ -35,9 +36,17 @@ from debussy.session.runner import Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 
-type StreamReader = Callable[[Path], tuple[Summary, tuple[Step, ...], RunTrace]]
-"""What a harness's adapter says of a run's stream file: its summary, its steps and its trace. The adapter reads its own run's file
-with it, and the Hub reads the file a runner pushed with the same one (`remote.Remote`): one parse, here and there."""
+type LightReader = Callable[[Path], tuple[Summary, tuple[Step, ...], RunTrace]]
+type WholeReader = Callable[[Path], RunTrace | None]
+
+
+class StreamReader(NamedTuple):
+    """What a harness's adapter says of a run's stream file: `light` its summary, its steps and its abridged trace (kept while the file
+    is unchanged), `whole` its trace in full, read again at each call and never kept (None: no file). The adapter reads its own run's
+    file with them, and the Hub reads the file a runner pushed with the same pair (`remote.Remote`): one parse, here and there."""
+
+    light: LightReader
+    whole: WholeReader
 
 SKIPPED = {"node_modules"}  # and every hidden folder
 

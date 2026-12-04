@@ -13,7 +13,7 @@ from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Report, Runners, serve
 from debussy.schema import open_ledger
 from debussy.session import performer
-from debussy.session.claude import read_stream
+from debussy.session.claude import READER
 from debussy.session.places import PlaceKey
 from debussy.session.remote import Remote
 from debussy.session.runner import Launch
@@ -41,7 +41,7 @@ class Site:
         self.there = tmp_path / "runner"
         self.runners = Runners(open_ledger(":memory:"), tmp_path / "runners")
         self.runner = self.runners.join("jc", "laptop").id
-        self.remote = Remote(self.runners, {"claude": read_stream})
+        self.remote = Remote(self.runners, {"claude": READER})
         self.hub = Counting(self.runners, self.runner, {"runtime": self.hub_root})
 
     def serving(self, performers=None):

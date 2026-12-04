@@ -28,6 +28,7 @@ from debussy.session import claude, vibe
 from debussy.session.places import PlaceKey
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits
 from debussy.session.stream import parse_stream
+from debussy.session.trace import RunTrace
 from debussy.session.views import RateWindowView
 
 
@@ -81,6 +82,10 @@ class FakeAgent:
             trace=trace,
         )
 
+    def verbatim(self, ref: Ref) -> RunTrace | None:
+        run = self._runs.get(ref.run)
+        return parse_stream(run.stream, whole=True)[2] if run is not None else None
+
     def ready(self, harness: str, runner: str = "") -> str:
         return self._unready.get(harness, "")
 
@@ -121,6 +126,10 @@ class FakeAgent:
         `timestamp` of the event that carries the call (none: the stream gives none)."""
         given: dict[str, Any] = {**({"file_path": arg} if arg else {}), **({"skill": skill} if skill else {})}
         self._tool(run, name, given, output, ok, at)
+
+    def write(self, run: str, path: str, content: str, *, output: str = "") -> None:
+        """A `Write` call: the file and what it was given, whole."""
+        self._tool(run, "Write", {"file_path": path, "content": content}, output, True)
 
     def edit(self, run: str, path: str, old: str, new: str) -> None:
         """An `Edit` call on `path`: a call and a step like any other, and the edit it made."""

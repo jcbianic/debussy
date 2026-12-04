@@ -69,8 +69,8 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.runners import Runners
+from debussy.session.claude import READER, ClaudeLocal
 from debussy.session.claude import TRAITS as CLAUDE
-from debussy.session.claude import ClaudeLocal, read_stream
 from debussy.session.fake import FakeAgent
 from debussy.session.harnesses import Harnesses
 from debussy.session.model import SESSION_STATUSES as STATUSES
@@ -171,7 +171,7 @@ def wire(
     return Sessions(
         ledger,
         # the first is the harness of a session that names none; a session at a runner goes to `Remote`, which reads a stream as Claude Code's
-        Harnesses([claude, vibe], remote=Remote(runners, {CLAUDE.harness: read_stream}) if runners is not None else None),
+        Harnesses([claude, vibe], remote=Remote(runners, {CLAUDE.harness: READER}) if runners is not None else None),
         media=settings.runtime / "media" / "sessions",
         roots=roots,
         model=env.get("DEBUSSY_MODEL", "sonnet"),

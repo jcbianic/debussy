@@ -15,6 +15,7 @@ from dataclasses import replace
 
 from debussy.session.remote import Remote
 from debussy.session.runner import AgentRunner, Events, Launch, LaunchError, Ref, Traits
+from debussy.session.trace import RunTrace
 
 
 class Harnesses:
@@ -40,6 +41,12 @@ class Harnesses:
             return self._remote.observe(ref, steps)
         runner = self._runners.get(ref.harness)
         return runner.observe(ref, steps) if runner is not None else Events(alive=False)
+
+    def verbatim(self, ref: Ref) -> RunTrace | None:
+        if ref.runner and self._remote is not None:
+            return self._remote.verbatim(ref)
+        runner = self._runners.get(ref.harness)
+        return runner.verbatim(ref) if runner is not None else None
 
     def kill(self, ref: Ref) -> None:
         if ref.runner and self._remote is not None:

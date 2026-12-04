@@ -112,6 +112,10 @@ class VibeLocal:
     def kill(self, ref: Ref) -> None:
         self._runs.stop(ref)
 
+    def verbatim(self, ref: Ref) -> RunTrace | None:
+        stream = self._runs.file(ref.run, "jsonl")
+        return read_whole_run(stream, self._runs.file(ref.run, "out") / "export.json")
+
     # --------------------------------------------------------------- internal
 
     def _run(self, launch: Launch, *, resume: bool, native: str) -> Ref:
@@ -262,3 +266,16 @@ def _parsed(stream: str, _s: tuple[int, int], export: str, _e: tuple[int, int]) 
         given = None
     read = parse_vibe(lines, given if isinstance(given, dict) else None)
     return read.summary, read.steps, read.trace, read.native
+
+
+def read_whole_run(stream: Path, export: Path) -> RunTrace | None:
+    """What a run's stream and export say, every text in full: read again at each call, never kept. None when the stream is not there."""
+    try:
+        lines = stream.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    try:
+        given = json.loads(export.read_text())
+    except OSError, ValueError:
+        given = None
+    return parse_vibe(lines, given if isinstance(given, dict) else None, whole=True).trace

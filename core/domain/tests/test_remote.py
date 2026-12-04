@@ -10,7 +10,7 @@ from debussy.kernel.clock import now, shifted
 from debussy.runners import Report, Runners
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions, Start, Tell
-from debussy.session.claude import read_stream
+from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.places import PlaceKey
 from debussy.session.remote import Remote
@@ -31,7 +31,7 @@ class Site:
         self.runner = self.runners.join("jc", "laptop").id
         self.sessions = Sessions(
             self.ledger,
-            Harnesses([self.agent], remote=Remote(self.runners, {"claude": read_stream}, clock=clock)),
+            Harnesses([self.agent], remote=Remote(self.runners, {"claude": READER}, clock=clock)),
             media=tmp_path / "media",
             roots={"runtime": tmp_path / "runtime"},
             runners=self.runners,

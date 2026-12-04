@@ -1,6 +1,7 @@
 """The seam to Claude Code holds one contract for its two adapters: what `ClaudeLocal` does with a real process, `FakeAgent` plays
 for the tests. Each case runs on both, so the fake cannot drift from the real thing."""
 
+import os
 import stat
 import sys
 import time
@@ -14,7 +15,7 @@ from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Runners, serve
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, RateWindowView, performer
-from debussy.session.claude import ClaudeLocal, read_stream
+from debussy.session.claude import READER, ClaudeLocal
 from debussy.session.harnesses import Harnesses
 from debussy.session.places import PlaceKey
 from debussy.session.remote import Remote
@@ -35,6 +36,9 @@ out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_i
 out({"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1000}}})
 out({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.2, "resetsAt": 1794236400, "status": "allowed"}}}})
 out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}})
+if os.environ.get("BIG"):  # a long input and a long answer, for the cases that read a run whole
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "Write", "input": {"file_path": "/w/big.py", "content": "w" * 5000}}]}})
+    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t3", "content": "o" * 7000}]}})
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
 open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_TOKEN"])  # for a test that cannot know the token of a run at a runner
 while not os.path.exists(gate):
@@ -69,6 +73,8 @@ class Fake:
         self.runner.usage(run, used=1000, window=200_000)
         self.runner.rate_limits(run, FIVE_HOUR)
         self.runner.say(run, "je travaille")
+        if os.environ.get("BIG"):
+            self.runner.write(run, "/w/big.py", "w" * 5000, output="o" * 7000)
 
     def transcript(self, ref: Ref) -> str:
         self.runner.transcript(ref.run, "local:cd/projects/p/s-1.jsonl")
@@ -122,7 +128,7 @@ class AtRunner:
         runners = Runners(open_ledger(":memory:"), tmp_path / "runners")
         self.id = runners.join("jc", "laptop").id
         self.turn = serve(HubInMemory(runners, self.id, {}), {"run": performer(runtime, {"DEBUSSY_CLAUDE": str(stub)})}, runtime).turn
-        self.runner = _Turning(Harnesses([], remote=Remote(runners, {"claude": read_stream})), self.id, self.turn)
+        self.runner = _Turning(Harnesses([], remote=Remote(runners, {"claude": READER})), self.id, self.turn)
 
     def started(self, ref: Ref) -> None:
         Local.started(self, ref)  # type: ignore[arg-type]
@@ -162,6 +168,10 @@ class _Turning:
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         self._turn()
         return self._hub.observe(ref, steps)
+
+    def verbatim(self, ref: Ref) -> RunTrace | None:
+        self._turn()
+        return self._hub.verbatim(replace(ref, harness="claude", runner=self._runner))
 
     def kill(self, ref: Ref) -> None:
         self._hub.kill(ref)
@@ -336,3 +346,17 @@ def test_a_launch_carries_its_files_as_keys_and_the_harness_reads_them_at_their_
             break
         time.sleep(0.02)
     assert str(runtime / "media/sessions/s-1/a.png") in ev.summary.result and "runtime:media" not in ev.summary.result
+
+
+@pytest.mark.proves("341:C7")
+def test_a_run_read_whole_gives_every_input_and_output_in_full_and_a_run_without_a_stream_gives_none(adapter, monkeypatch):
+    monkeypatch.setenv("BIG", "1")
+    ref = adapter.runner.launch(launch("r-1"))
+    adapter.started(ref)
+    adapter.end(ref, "fini")
+    adapter.until_ended(ref)
+    whole = adapter.runner.verbatim(ref)
+    assert whole is not None
+    big = next(c for c in whole.calls if c.name == "Write")
+    assert big.input == {"file_path": "/w/big.py", "content": "w" * 5000} and big.output == "o" * 7000
+    assert adapter.runner.verbatim(Ref("ghost", harness="claude")) is None
