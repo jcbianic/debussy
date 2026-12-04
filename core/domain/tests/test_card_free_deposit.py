@@ -81,7 +81,7 @@ def test_a_free_link_is_deposited_and_read_back_as_a_link(landing):
 
 def test_a_free_type_takes_no_interactive_flag_and_no_commit(landing, file):
     assert refused(lambda: landing.cards.deposit("1", "free:x", [file], HANDLER, interactive=True)) == (Kind.INVALID, "INTERACTIVE")
-    assert refused(lambda: landing.cards.deposit("1", "free:x", [file], HANDLER, commit="abc")) is not None
+    assert refused(lambda: landing.cards.deposit("1", "free:x", [file], HANDLER, commit="abc"))[0] == Kind.INVALID
 
 
 def test_a_free_type_needs_a_file_or_an_address(landing):
