@@ -21,7 +21,7 @@ from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Start, Tell
-from debussy.session.claude import read_stream
+from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 from debussy_gateway import cli
@@ -183,7 +183,7 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
 def a_runner_run(world, name="alpha"):
     """A live run of a session at a runner whose order the runner took: (the session, the secret of the take, which is the run's token)."""
     world.sessions._runner = Harnesses(
-        [world.agent], remote=Remote(world.runners, {"claude": read_stream})
+        [world.agent], remote=Remote(world.runners, {"claude": READER})
     )  # the world's router reaches runners
     runner = world.runners.join("jc", "laptop").id
     told = world.sessions.tell(

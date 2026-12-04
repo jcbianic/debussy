@@ -214,8 +214,10 @@ def interleave(t: RunTrace) -> list[Said | Call]:
     say, call = iter(t.says), iter(t.calls)
     found: list[Said | Call] = []
     for k in t.order:
-        if (source := {"s": say, "t": call}.get(k)) is not None and (item := next(source, None)) is not None:
-            found.append(item)
+        if k == "s" and (s := next(say, None)) is not None:
+            found.append(s)
+        elif k == "t" and (c := next(call, None)) is not None:
+            found.append(c)
     return [*found, *say, *call]
 
 
