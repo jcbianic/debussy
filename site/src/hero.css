@@ -5,14 +5,14 @@
 
 .lake { position: absolute; inset: 0 0 auto; height: var(--hero-h); overflow: hidden; overflow: clip; background: var(--night); }
 /* The world: on whole pixels, never leaving a gap. Its focal point (240, 255) sits right of the middle where the world is wider than
-   the screen (--moon-x), and at 43 % of the first screen: the moon rises clear of the title, over the preview. */
+   the screen (--moon-x), and at 43 % of the first screen: the moon rises clear of the title, over the film. */
 .curtain__world {
   position: absolute; width: var(--sw); height: calc(var(--sw) * 432 / 480);
   left: round(clamp(calc(100vw - var(--sw)), calc(var(--moon-x) - 240 * var(--px)), 0px), 1px);
   top: round(clamp(calc(var(--hero-h) - var(--sw) * 432 / 480), calc(var(--hero-h) * .43 - 255 * var(--px)), 0px), 1px);
 }
 
-/* ============ The hero: the scene whole, and on it two cartouches. The title in the sky's quiet corner; the preview on the water,
+/* ============ The hero: the scene whole, and on it two cartouches. The title in the sky's quiet corner; the film on the water,
    right of the moon's road, so that the moon, its reflection, the lit window and the boat stay in view. ============ */
 .hero { position: relative; --moon-x: 57vw; }
 @media (width < 1100px) { .hero { --moon-x: 50vw; } }
@@ -26,11 +26,12 @@
 .title__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: calc(1 * var(--px)); }
 .title__gh { font-size: 14px; }
 
-/* It keeps to the right half, under the moon; the boat and the lit window stay in view on its left. */
-.player { align-self: end; justify-self: end; width: min(100%, 800px, calc((var(--hero-h) * .58 - 128px) * 16 / 9), calc(50vw - 8 * var(--px) - var(--gutter))); margin: 0; padding: var(--px); }
+/* It keeps to the right half, under the moon; the boat and the lit window stay in view on its left. Its height (the 16:10 film, the
+   caption, the bar and the note) fits the water under the moon. */
+.player { align-self: end; justify-self: end; width: min(100%, 800px, calc((var(--hero-h) * .64 - 176px) * 16 / 10), calc(50vw - 8 * var(--px) - var(--gutter))); margin: 0; padding: var(--px); }
 
 /* Under 1100 px the two stack: the sky and the moon stay bare, the title sits on the water as the curtain's cartouche does, and the
-   preview follows it. */
+   film follows it. */
 @media (width < 1100px) {
   .hero__in { grid-template-columns: minmax(0, 1fr); row-gap: 40px; justify-items: center; padding-top: calc(var(--hero-h) * .54); padding-bottom: 56px; }
   .title { width: min(100%, 560px); }

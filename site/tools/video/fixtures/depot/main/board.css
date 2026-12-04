@@ -1,0 +1,17 @@
+/* The board: its columns and its cards. */
+.board-column {
+  background: #f6f4ef;
+  border: 1px solid #e2ddd2;
+  color: #2b2a27;
+}
+
+.board-column__head {
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+.board-card {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}

@@ -3,7 +3,7 @@
 Chaque phrase de la page (`site/src/`, EN dans le HTML, FR dans `site/src/fr.json`) et sa source dans le produit. Le texte FR
 traduit le texte EN : le statut vaut pour les deux langues, sauf mention.
 
-**État** : carte 324, branche `card-324` (depuis `next`, `4b112b7b9`). Page reprise de `debussy-site` (carte 252) et des cartes 288, 324 et 337 ; les phrases
+**État** : carte 327 pour la vidéo du héros (section « La vidéo de la console ») ; sinon carte 324, branche `card-324` (depuis `next`, `4b112b7b9`). Page reprise de `debussy-site` (carte 252) et des cartes 288, 324 et 337 ; les phrases
 inchangées gardent la vérification faite alors, les phrases nouvelles ou modifiées sont vérifiées sur cette branche. Les phrases du prompt
 d'installation et de son bloc (n° 45 à 61, 43 mis à jour, carte 337) sont lues dans `install.sh`, `core/cli/debussy_cli/instance.py` et `preflight.py` ; rien n'en est vu dans
 un agent lancé (essai réel : ticket T2). Hors de la section Prise en main (qui dit ce que l'essai de la carte 324 a vu), rien n'est vu dans une console lancée : tout est lu dans le code, le README,
@@ -21,7 +21,7 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
   la branche fusionnée**.
 - **P2. Dépôt public.** Les liens vers `github.com/jcbianic/debussy` et la commande d'installation sans jeton ne mènent quelque part
   qu'une fois le dépôt public.
-- **P3. Version stable.** `install.sh` installe le plus haut tag `vX.Y.Z` publié, aujourd'hui `v0.1.0`. Le rythme du quota (n° 24, 33)
+- **P3. Version stable.** `install.sh` installe le plus haut tag `vX.Y.Z` publié, aujourd'hui `v0.1.0`. Le rythme du quota (n° 29, 33)
   et la console bilingue (n° 41) n'y sont pas : **à vérifier** tant qu'une version stable qui les contient n'est pas publiée. Le
   workflow publie la page sur `main`, c'est-à-dire avec la version publiée.
 - **P4. Essai à froid.** La commande d'installation n'a jamais été rejouée sur une machine propre, sans connexion GitHub.
@@ -39,38 +39,77 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
 | # | Texte EN / FR | Source | Statut |
 |---|---|---|---|
 | 1 | Focus your attention on what matters. / Concentrez votre attention sur ce qui compte. (h1, image de partage) | README : « answer only the questions that need you » | tenue (slogan, aucun fait) |
-| 2 | Direct a team of code agents. Answer only the questions that need you. / Dirigez une équipe d'agents de code. Ne répondez qu'aux questions qui ont besoin de vous. (sous-titre, image de partage ; la seconde phrase seule en fin de séquence) | README, première phrase | tenue |
+| 2 | Direct a team of code agents. Answer only the questions that need you. / Dirigez une équipe d'agents de code. Ne répondez qu'aux questions qui ont besoin de vous. (sous-titre, image de partage) | README, première phrase | tenue |
 | 3 | Debussy is open source (Apache-2.0). Agents work in small steps you can review one by one. It runs on your machine. / Debussy est open source (Apache-2.0). Les agents avancent par petites étapes que vous relisez une à une. Il tourne sur votre machine. | README (« small steps you can review one by one », « runs on your machine ») ; `LICENSE` | tenue après P1 |
 | 4 | Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents. / Fait par Jean-Christophe Bianic. C'est l'outil avec lequel je dirige mes propres agents. | Déclaration du Directeur | tenue |
 | 5 | For developers who already run code agents every day. macOS and Linux. / Pour les développeurs qui font déjà tourner des agents de code tous les jours. macOS et Linux. | Public visé (cadrage) ; `install.sh` (`uname` : Darwin, Linux) | tenue |
-| 6 | **288** Install / Installer (bouton principal du héros, de l'en-tête, du dock, de la fin de séquence, légende 8) ; View on GitHub / Voir sur GitHub ; GitHub (en-tête) | Navigation : ancre `#install`, lien du dépôt | sans objet ; liens GitHub après P2 |
+| 6 | **288** Install / Installer (bouton principal du héros, de l'en-tête, du dock) ; View on GitHub / Voir sur GitHub ; GitHub (en-tête) | Navigation : ancre `#install`, lien du dépôt | sans objet ; liens GitHub après P2 |
 | 6 bis | **324** Docs / Docs (lien de l’en-tête, vers la page Concepts) | Navigation : `docs/concepts/index.html` | sans objet |
 | 7 | Apache-2.0 · Debussy is the name of this project; the license doesn't grant it. / Apache-2.0 · Debussy est le nom de ce projet ; la licence ne le concède pas. (pied) | `LICENSE` §6 (Trademarks) ; README, « License » | tenue après P1 |
 | 8 | **288** Debussy lets one person direct a team of code agents and answer only the questions that need them. Open source, Apache-2.0. (meta description, `og:description`, `twitter:description` ; FR : description traduite par le script) | README ; `LICENSE` | tenue après P1 |
 | 9 | **288** Image de partage (`og.png`) : n° 1, n° 2, « debussy.sh », « Open source · Apache-2.0 » ; texte alternatif « Debussy: direct a team of code agents. Answer only the questions that need you. » | n° 1, 2, 3 ; `BASE_URL` | tenue après P1 |
 
-## La séquence (aperçu simulé)
+## La vidéo de la console (carte 327)
 
-La page la dit construite pour elle : un libellé d'écran est tenu quand le mécanisme existe, même si l'exemple est inventé.
+La séquence de maquettes du héros (huit scènes, « Aperçu simulé ») est remplacée par une vidéo **filmée sur la console réelle** :
+`site/media/console-{en,fr}.mp4`, leurs posters (`.jpg`) et leurs sous-titres (`.vtt`), joués dans le même lecteur (bouton, barre de
+plans, durée, note). Produit filmé : la nightly `v0.2.0-nightly.19` (commit `812cdc36`), dans un checkout jetable hors des clones.
+La commande qui la refait, par langue, est en tête de `site/tools/video/tourner.mjs`.
 
-| # | Texte EN / FR | Source | Statut |
-|---|---|---|---|
-| 10 | **288** Simulated preview · illustrative examples / Aperçu simulé · exemples illustratifs (étiquette de la scène) | La page elle-même | tenue. Remplace la promesse d'une vraie vidéo, retirée (sans source). |
-| 11 | Preview built for this page; examples are illustrative. Shot 2 is sped up. / Aperçu construit pour cette page ; les exemples sont illustratifs. La séquence 2 est accélérée. | La page (`DUR` : la scène 2 dure 6 s) | tenue |
-| 12 | Légendes 1 à 7 : What waits for your decision ; Between two decisions, the agents produce ; The question comes with its options and its recommendation ; Every step can be reread ; You set the pace at which the quota is spent ; The decision point is written in the board's file ; A lesson comes in as a PR you merge (et leur FR) | Gloss. *Activity*, *Handler*, *Questionnaire*, *Journal*, *Pacing* ; ADR 0017 D1, 0025, 0035, 0042 D8, 0085 D1 | tenue (la légende 5 : voir P3) |
-| 13 | **288** Légende 8 : Install / Installer | Navigation | sans objet |
-| 14 | Scène 1 : Yours / À vous ; 5 in progress, Yours: 2… | `locales card` (`mine` : « Yours ») ; `locales instance` (`awaiting` : « Yours: {n} · next → ») | à vérifier : la forme exacte de la console ajoute « · next → » ; maquette |
-| 15 | Scène 2 : colonnes et états d'un board (Framing, Building, Delivery ; Plan, Review, Landing…) | Gloss. *Board*, *State*, *Column* ; `docs/examples/self.toml` | à vérifier : board inventé, couvert par n° 11 |
-| 16 | Scène 3 : Card 41 · Plan ; framing filed, plan in progress, question for you ; The architect asks ; Paginate /events: cursor or offset? … ; Cursor (recommended), Offset, Both | Gloss. *Card*, *Questionnaire* ; ADR 0025 D3 (options et recommandation) | tenue (l'agent « architecte » est celui d'une instance d'exemple) |
-| 17 | **288** Answer / Répondre (le bouton de la question) | `locales card` : `card.rail.answer`, `card.asks.reply` = « Answer » / « Répondre » | tenue. Remplace « Answer with the recommendation » et « Choose another option », absents de la console. |
-| 18 | 3 questions · answer as a batch ; Answered: cursor. 2 questions left. / 3 questions · répondre en lot ; Réponse : curseur. Il reste 2 questions. | ADR 0025 D3 bis ; `debussy card answer --batch` | tenue |
-| 19 | Scène 4 : Card 41 · traces ; Work graph (DAG) ; journal architect · framing filed … prover · demo filed ; events.py +14 −6 | Gloss. *Artifact*, *Journal*, *Decision* ; ADR 0035, 0053 | tenue (exemple) |
-| 20 | Scène 5 : Cost of card 41 · by who worked ; architect, developer, reviewer, prover | `locales card` (`cost.byWho` : « By who worked ») ; ADR 0042 D9 | tenue |
-| 21 | Scène 5 : Quota ; 5-hour window 48 % ; Week 31 % ; Pace · Follow the target / Fenêtre de 5 h ; Semaine ; Rythme · Suivre la cible | `locales account` (`target` : « Follow the target » ; fenêtres « 5 hours », « 7 days ») ; ADR 0085 | à vérifier : « Week » / « 5-hour window » ne sont pas les libellés exacts ; P3 |
-| 22 | Scène 6 : boards/k7m2qx.toml · in your instance's repository ; extrait TOML ; The board's cycle : Review, Proof, To validate (you decide), Landing | ADR 0017 D1, 0076 D1 ; `docs/examples/self.toml` | tenue (Review et Proof : board inventé, n° 15) |
-| 23 | Scène 7 : Versions · developer, v3 → v4 ; cost per card, runs to solve | Gloss. *Version (of an agent)* ; ADR 0042 D9 ; `locales agent` | à vérifier : les barres (v4 moins chère mais plus de runs) restent un arbitrage du Directeur, laissé en l'état |
-| 24 | **288** Scène 7 : Learn from its missions ; The missions to read again ; How many 3 ; the most recent, from 1 to 100 ; Open / Apprendre de ses missions ; Les missions à relire ; Combien ; les plus récentes, de 1 à 100 ; Ouvrir | `locales agent` : `learn`, `learn.title`, `learn.among`, `learn.howMany`, `learn.howManyHelp`, `learn.submit` | tenue. Remplace la liste de cartes cochées (« card 38 · 4 runs »…), que la console ne montre pas. |
-| 25 | PR · the agent's file · lessons from 3 missions ; yours to merge / PR · le fichier de l'agent · leçons de 3 missions ; à fusionner par vous | ADR 0042 D8, 0067 D1, 0101 D5 ; Gloss. *Request* (carte d'apprentissage) ; `locales agent` (`learn.help` : « Nothing changes without your decision ») | tenue |
+**Le parcours.** Sept plans, dans l'ordre demandé par le Directeur : créer une carte, que son agent cadre ; passer aussitôt à la carte
+« À valider » : ses captures, une zone tracée sur l'écran, un commentaire sur une ligne de la diff, le verdict ; revenir ensuite au cadrage
+de la carte déposée : trois propositions validées, une contestée, la carte renvoyée au cadrage ; finir sur le board. Chaque geste existe dans
+la nightly filmée ; aucun n'est remplacé par un équivalent.
+
+**Les enchaînements, sans geste inventé.** Chaque changement de page suit un geste visible : l'accueil compte « À toi », un clic déplie la
+liste, « voir #1 » ouvre la carte à valider ; les onglets du rail mènent aux captures puis à la diff ; après le verdict « Corriger », la
+console ouvre **d'elle-même** la carte n° 7 (la carte qui attend depuis le plus longtemps sur le même board :
+`core/console/layers/card/app/composables/useCardPage.ts`, `decide`), ce n'est pas un raccourci de montage ; le fil d'Ariane ramène au
+board.
+
+**Ce qui est filmé.** Une instance jetable du produit, avec l'identité donnée au tournage (`--name`, `--icon`, `--avatars`), **absente du
+dépôt** : le nom « Medicis », son logo comme icône de l'instance, et les visages de ses agents (noms de compositeurs). Leur provenance et
+leurs droits sont à confirmer par le Directeur. Un Directeur d'identifiant `jcbianic`. Le board « Debussy » et son dépôt git (une feuille de
+style, sa branche `card-1`) sont créés pour le tournage. Les cartes, leurs pièces et la diff sont **fictives**. Les agents sont le faux agent
+des e2e du produit : leurs actes (dépôt du cadrage, des captures, changements d'état, dont les retours en « Implémentation » et en
+« Cadrage » après les verdicts) sont rejoués par la CLI du produit au nom du run du handler de la carte (`site/tools/video/faux-agent.py`).
+Les gestes du Directeur (création de la carte, liste « À toi », zone, commentaire de ligne, verdicts, propositions, envois) sont de vrais
+clics et de vraies saisies dans la console, acceptés par la passerelle. La note sous le lecteur le dit.
+
+**Ce qui est retouché, et seulement cela.**
+- Le relevé de la machine de tournage (sa charge, pas le produit) est donné « au calme » au navigateur (`lib/capter.mjs`, `calm`).
+- L'instance reçoit ce qu'une instance installée a déjà : une session d'instance au travail pendant le tournage, et la déclaration des
+  connecteurs que le faux agent dit recevoir (`mcp.toml`, ADR 0098). Sans cela, l'accueil affiche des avis d'installation.
+- Les captures déposées sur la carte « Le board en thème sombre » sont deux captures du board de l'instance de démo, prises juste avant.
+- Le curseur est dessiné au montage (Playwright ne le filme pas), aux positions des éléments cliqués. La caméra zoome (au plus ×1,6) sur la
+  zone utile. Écran filmé : 1440 × 900, à l'échelle 2 ; film 1920 × 1200, muet.
+
+**Garde-fous.** Chaque capture échoue si sa page contient, même hors de l'écran, un mot que refuse `site/src/build.py`, une adresse
+e-mail, un nom de modèle ou l'avis « machine saturée » (`lib/capter.mjs`, `BANNED`). Chaque geste attend la réponse de la passerelle et
+échoue si elle le refuse ; le tournage vérifie les états des cartes après les verdicts. `site/src/build.py` n'admet, sur la seule page
+d'accueil (`Policy.media`), que les six fichiers `media/console-{en,fr}.{mp4,jpg,vtt}` (`MEDIA`) et une seule ligne qui change leur
+langue (`SWAP`) ; il vérifie qu'ils existent, pèsent au plus 10 Mo chacun, que la page a un bouton de plan par plan, et que ses
+légendes (anglais dans la page, français dans `fr.json`) sont celles des `.vtt`, aux instants où ses plans commencent.
+
+| # | Plan | Ce qu'on voit | Légende EN / FR (`cap1` à `cap7`) | Libellés et sources du produit | Statut |
+|---|---|---|---|---|---|
+| 62 | 1 | L'accueil (« À toi : 1 ») ; « + », « Nouvelle carte » : « Ce qui est demandé », « Titre », « Poser » ; la carte n° 7 posée ; le cadrage déposé, « À toi » passe à 2 ; la liste dépliée, « voir #1 » | An idea becomes a card, and its agent frames it / Une idée devient une carte, son agent la cadre | `locales board` (`newCard.brief`, `newCard.title`, `newCard.submit`, `fab.added`) ; `locales card` (`yours.label`) ; POST /cards | tenue ; le cadrage est rejoué (note) |
+| 63 | 2 | La carte n° 1 « À valider », onglet des captures : plein écran, « Zone », un rectangle tracé sur l'après, la note, « Ajouter », « Terminer la revue », « Envoyer » | On the screenshot, you point at what is wrong / Sur la capture, vous désignez ce qui cloche | `locales card` (`zone.*`, `review.finish`, `review.send`) ; POST /cards/{id}/comments avec `zone` | tenue |
+| 64 | 3 | Onglet « Diff » du rail : « + » sur une ligne ajoutée, le commentaire, « Mettre en file », « Envoyer le lot » | On the diff, a comment right on the line / Sur la diff, un commentaire sur la ligne même | `locales card` (`diff.comment`, `diff.enqueue`, `queue.send`) ; POST /cards/{id}/review | tenue |
+| 65 | 4 | La barre « Validation » : une note, « Corriger » ; la console ouvre d'elle-même la carte n° 7 | You decide, and the next card opens / Vous tranchez, la carte suivante s'ouvre | décision `validation` du board ; `useCardPage.ts`, `decide` ; retour en « Implémentation » rejoué | tenue ; l'ouverture est celle du produit |
+| 66 | 5 | La carte n° 7, son cadrage : trois propositions validées, la quatrième contestée avec sa raison, la revue envoyée | The framing is settled proposal by proposal / Le cadrage se tranche proposition par proposition | `locales card` (`review.validate`, `review.invalidate`, `review.why`, `review.add`) ; ADR 0113 (repère `[Pn]`) | tenue (ADR 0113 « proposé ») |
+| 67 | 6 | La barre « Verdict de cadrage » : une note, « Réviser le cadrage » ; le handler ramène la carte en « Cadrage » | You dispute one point and send the card back to framing / Vous contestez un point et renvoyez la carte au cadrage | décision `framing` du board (option non verte, avec note) ; le déplacement est l'acte rejoué du handler | tenue |
+| 68 | 7 | Le board : la n° 7 en « Cadrage » ; son rail : « Rien ne vous attend. » | On the board, nothing waits for you any more / Sur le board, plus rien ne vous attend | `locales board` (`awaiting.none`) ; colonnes et états du fichier du board (fictif) | tenue |
+| 69 | — | The Debussy console, filmed in seven shots / La console Debussy, filmée en sept plans (`seq_title`) ; Shot 1: a new card … Shot 7: the board / Plan 1 : une nouvelle carte … Plan 7 : le board (`ch1` à `ch7`) ; Play the video / Lire la vidéo (`play_label`) | — | Sept plans comptés dans `media/console-*.vtt` | tenue |
+| 70 | — | Recorded on the Debussy console, nightly build. Demo instance: fictional cards, agents' work replayed. / Enregistré sur la console Debussy, version nightly. Instance de démo : cartes fictives, travail des agents rejoué. (`note`) | — | Texte décidé par le Directeur ; nightly filmée ci-dessus | tenue |
+
+**Défauts du produit vus au tournage** (signalés, non masqués) : en anglais, la raison d'arrêt d'une carte mêle les langues, « Its handler
+must déposer « The build plan » » (`core/domain/debussy/cycle/judge.py` l. 52 écrit « déposer « … » » en dur), visible sur les cartes du
+board au plan 7 de la vidéo EN. Les cartes rejouées s'y disent « À l'arrêt » (le faux agent a fini son run), avec « Relancer ».
+
+**Écart à connaître.** La vidéo montre la nightly ; `install.sh` installe le plus haut tag stable (P3), qui n'a ni les propositions `[Pn]`,
+ni les zones, ni la console en français. La note dit « version nightly ». La nightly suivante change le plan 5 (carte 329 : les puces
+s'annotent d'emblée, ✓ ✗ 💬) : à refilmer avant la mise en ligne, une commande par langue.
 
 ## Quatre preuves
 
@@ -299,3 +338,9 @@ Debussy (l'agent demande, avec ses options et sa recommandation ; la décision r
 - « Simulated preview: the real video will be recorded on the console » : promesse sans source (n° 10).
 - « Answer with the recommendation », « Choose another option » (n° 17) ; « card 38 · 4 runs », « card 41 · 3 runs », « card 44 · 5 runs » (n° 24).
 - « A command-line code agent from Anthropic … The README names it. » (n° 33).
+
+## Retiré de la page par la carte 327
+
+- La séquence de maquettes (n° 10 à 25 : étiquette « Simulated preview · illustrative examples », « Sped up », note
+  « Preview built for this page… », légendes 1 à 8 et libellés des huit scènes) : remplacée par la vidéo filmée (n° 62 à 70).
+  Leurs vérifications restent dans l'historique de ce fichier.

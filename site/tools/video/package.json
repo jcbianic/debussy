@@ -1,0 +1,16 @@
+{
+  "name": "debussy-site-video",
+  "private": true,
+  "description": "Shoots the console video of the site's home page: Playwright capture on a throwaway instance of a nightly, Remotion edit and render into site/media/. A tool of the site alone: the page, its build and the product's tests never install it.",
+  "type": "module",
+  "scripts": {
+    "tourner": "node tourner.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.548"
+  }
+}

@@ -4,8 +4,8 @@ The public page of Debussy, served by GitHub Pages at <https://debussy.sh/> (wor
 push to `main` or by hand). English and French on one page.
 
 - **Build**: `python3 -I site/src/build.py` from the repository root (Python 3 alone, no dependency) writes `site/_site/`:
-  `index.html`, `404.html`, `docs/concepts/index.html`, `docs/get-started/index.html`, `og.png`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
-  (`?lang=fr` or `#fr` forces French, `?shot=3` freezes the third shot of the preview).
+  `index.html`, `404.html`, `docs/concepts/index.html`, `docs/get-started/index.html`, `og.png`, and the film's six files in `media/`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
+  (`?lang=fr` or `#fr` forces French, `?shot=3` freezes the film in the middle of its third shot).
 - **Pages and policy**: the build reasons in pages (`Page`: output path, html, policy). `POLICY` in `build.py` says once what each
   page may and must contain (install command, share tags, agent's name, absolute-path links); the guards read it. A new page is a
   new line of `POLICY`.
@@ -31,7 +31,9 @@ push to `main` or by hand). English and French on one page.
   its path (`/`); everything else is a fragment or inlined, so the page holds under a sub-path.
 - **Guards**: the build refuses any request the page would make (script, style sheet, font, image, frame, `fetch`, import), any URL
   outside its list (links to `github.com/jcbianic/debussy`, the install command in its two places, the share tags on `BASE_URL`), the agent's name
-  outside the requirements, the retired words, and a page over 350 KB (the scene alone weighs 137 KB). `build.check_site` reads the pages together: each relative link leads to a built page and to an id of it, no
+  outside the requirements, the retired words, and a page over 350 KB (the scene alone weighs 137 KB). The film is the one exception to "no request": on the home page only
+  (`Policy.media`), the closed list `MEDIA` of its files beside the page, and the one line that swaps their language (`SWAP`); each file
+  at most 10 MB, and its captions checked against the page's (`check_film`). `build.check_site` reads the pages together: each relative link leads to a built page and to an id of it, no
   `href="/…"` outside the 404, every `data-t`/`data-ta` key translated, no orphan translation. `core/tests/test_site.py` runs the
   build and makes each guard bite on a seeded page, so the fast track (`debussy test --fast`) checks the site on every pull request.
 - **The install command** is the README's, written once in `build.py` (`INSTALL`): change both together. The page shows it in two
@@ -42,5 +44,8 @@ push to `main` or by hand). English and French on one page.
 - **og.png** (1200 × 630) is committed, not built: after a change to `src/og.html`, fill it as the build does (`build.fill`, its
   `{{CSS}}` being `base.css` and `hero.css`, with `data-curtain="still"` on `<html>`) and render it in a browser at 1200 × 630, then
   replace `src/og.png`. The build checks its size.
+- **The video** of the hero (`site/media/console-{en,fr}.{mp4,jpg,vtt}`) is filmed on the console of a nightly by `site/tools/video/`
+  (Playwright capture on a throwaway demo instance, Remotion edit): a tool of the site alone, with its own `package.json`, that neither the
+  build, nor the product's install, nor its tests touch. See the head of `site/tools/video/tourner.mjs`.
 - **Traceability**: `traceabilite.md` ties each sentence of the page to its source in the product. A pull request that changes a
   sentence of the page, or a label of the console the preview shows, updates it in both languages.

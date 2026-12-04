@@ -1,1 +1,4 @@
 _site/
+# The video tool (tools/video/): its packages and its shoots, never versioned.
+tools/video/node_modules/
+tools/video/out/

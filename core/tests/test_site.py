@@ -37,7 +37,7 @@ def home(body: str = "") -> Any:
 @pytest.mark.proves("324:C1")
 def test_build_writes_the_home_page_the_404_the_doc_pages_and_the_share_image(tmp_path):
     build.build(tmp_path)
-    assert {p.name for p in tmp_path.iterdir()} == {"index.html", "404.html", "og.png", "docs"}
+    assert {p.name for p in tmp_path.iterdir()} == {"index.html", "404.html", "og.png", "docs", "media"}
 
 
 @pytest.mark.proves("324:C1")
@@ -393,3 +393,84 @@ def test_the_doc_header_sits_above_the_doc_bar_instead_of_over_it(tmp_path):
     """The home page's header floats over its sky; on a doc page it would cover the doc bar's first tab at 360 px."""
     html = built(tmp_path)[GET_STARTED]
     assert re.search(r"\.top\s*\{[^}]*position:\s*relative", html.split("/* The doc pages")[1])
+
+
+# ============ Card 327: the film of the console, on the home page ============
+
+
+def film(body: str) -> Any:
+    """A home page that plays the film: its one language swap, and what `body` adds."""
+    return home(f'<video poster="media/console-en.jpg"><source src="media/console-en.mp4"></video><script>{build.SWAP}</script>{body}')
+
+
+def test_the_home_page_may_name_the_films_files_and_swap_their_language():
+    build.check(film(""))
+
+
+@pytest.mark.parametrize(
+    ("what", "body"),
+    [
+        ("a file outside the closed list", '<img src="media/other.png">'),
+        ("a second swap", f"<script>{build.SWAP}</script>"),
+        ("a source set from a script", "<script>v.setAttribute('src', 'x.mp4')</script>"),
+        ("a source set as a property", "<script>v.src = 'x.mp4'</script>"),
+    ],
+)
+def test_the_home_page_refuses_any_other_media(what, body):
+    with pytest.raises(AssertionError):
+        build.check(film(body))
+
+
+def test_a_page_whose_policy_has_no_media_may_not_name_the_film():
+    page = build.Page("docs/x/index.html", '<video src="media/console-en.mp4"></video>', build.Policy())
+    with pytest.raises(AssertionError):
+        build.check(page)
+
+
+def media_copy(tmp_path: Path) -> Path:
+    """The film's files, copied where check_film may spoil them."""
+    media = tmp_path / "site" / "media"
+    media.mkdir(parents=True)
+    for m in build.MEDIA:
+        (media / Path(m).name).write_bytes((SRC.parent / m).read_bytes())
+    return media
+
+
+def real_home() -> Any:
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    return build.index_html(fr), fr, (SRC / "script.js").read_text(encoding="utf-8")
+
+
+def test_the_films_captions_are_the_pages_at_its_chapters_times(tmp_path):
+    page, fr, script = real_home()
+    build.check_film(page, fr, script, media_copy(tmp_path))
+
+
+def test_check_film_refuses_a_missing_file(tmp_path):
+    page, fr, script = real_home()
+    media = media_copy(tmp_path)
+    (media / "console-fr.jpg").unlink()
+    with pytest.raises(AssertionError, match="missing"):
+        build.check_film(page, fr, script, media)
+
+
+def test_check_film_refuses_a_caption_the_page_does_not_say(tmp_path):
+    page, fr, script = real_home()
+    with pytest.raises(AssertionError, match="captions"):
+        build.check_film(page, {**fr, "cap3": "Autre chose"}, script, media_copy(tmp_path))
+
+
+def test_check_film_refuses_a_script_without_the_swap_or_chapters_off_the_cues(tmp_path):
+    page, fr, script = real_home()
+    with pytest.raises(AssertionError, match="SWAP"):
+        build.check_film(page, fr, script.replace(build.SWAP, ""), media_copy(tmp_path / "a"))
+    moved = re.sub(r"const TOTAL = [\d.]+;", "const TOTAL = 99;", script)
+    with pytest.raises(AssertionError, match="chapters"):
+        build.check_film(page, fr, moved, media_copy(tmp_path))
+
+
+def test_check_film_refuses_a_file_over_its_weight(tmp_path, monkeypatch):
+    page, fr, script = real_home()
+    monkeypatch.setattr(build, "MEDIA_MAX_BYTES", 1000)
+    with pytest.raises(AssertionError, match="at most"):
+        build.check_film(page, fr, script, media_copy(tmp_path))
