@@ -15,6 +15,9 @@ class Spy:
     def record(self, paths, said, caller):
         self.recorded.append((list(paths), said, caller))
 
+    def removed(self):
+        return set()
+
 
 def test_a_gesture_is_one_record_of_what_was_touched_when_it_ends():
     spy = Spy()
