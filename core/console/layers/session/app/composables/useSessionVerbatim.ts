@@ -8,7 +8,7 @@ import type { VerbatimStep } from "../utils/sessions";
 export type ReadState = "reading" | "slow" | "whole" | "down" | "gone";
 export interface StepRead { state: ReadState; step?: VerbatimStep; signature: string }
 
-export const SLOW_MS = 150;
+const SLOW_MS = 150;
 
 export function useSessionVerbatim(session: () => string, signature: (n: number, i: number) => string = () => "") {
   const api = useSessionsApi();
