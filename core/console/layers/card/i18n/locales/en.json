@@ -389,6 +389,7 @@
       "visited": "gone through",
       "never": "never reached",
       "interactive": "Interactive",
+      "undeclared": "Undeclared",
       "observability": "Observability",
       "noSession": "No handler",
       "label": "The card's course",

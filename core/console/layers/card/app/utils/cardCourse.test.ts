@@ -34,13 +34,17 @@ test("a type with no decision (large, quick) and a card on no board draw each pi
   assert.deepEqual(rows.slice(0, 3), ["stage:framing", "piece:framing", "piece:questions"]);
   assert.equal(new Set(rows).size, rows.length, "no duplicate line");
   assert.ok(!rows.includes("heading:interactive"));
-  assert.deepEqual(named(frieze({ course: [] })), ["piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(named(frieze({ course: [] })), ["heading:undeclared", "piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
 });
 
-test("a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
+test("340:C9 a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
   const other = { ...PR, type: "notes", label: "Les notes" };
-  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-6), ["piece:pr", "piece:notes", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
-  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["piece:framing", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
+  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-7), ["piece:pr", "heading:undeclared", "piece:notes", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["heading:undeclared", "piece:framing", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
+});
+
+test("340:C9 no title « Hors déclaration » when every type deposited is placed by the course", () => {
+  assert.ok(!named(frieze({ groups: [{ label: "", types: SHELVES }] })).includes("heading:undeclared"));
 });
 
 test("no title for an empty group; the pieces to answer keep the board's order, the prototype before the questions; in the result stage the group to answer comes after the stage's pieces and before the diamond, and no piece is after a diamond", () => {

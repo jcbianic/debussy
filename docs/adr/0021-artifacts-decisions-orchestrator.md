@@ -6,6 +6,7 @@ reviennent, deux formes sur quatre).
 *Amendé par l'ADR 0022* : artefacts, décisions et orchestrateur se déclarent dans un type de carte (`[[types]]`), que le board déclare.
 *Amendé (carte 55)* : la clé `optional` d'un type d'artefact (voir « L'artefact optionnel » en fin de page).
 *Amendé (carte 67)* : le `on` d'une décision peut nommer un artefact optionnel (voir « L'artefact optionnel dans une décision » en fin de page).
+*Amendé (carte 340)* : le dépôt libre `free:<mot>` (voir « Le dépôt libre » en fin de page).
 *Amendé par l'ADR 0060* : un dépôt est une ligne mince du journal **et** une rangée de la table `artifacts` (voir « L'artefact a sa table » en fin de page) ; D5 confirmée.
 
 ## Le contexte
@@ -143,3 +144,19 @@ indépendantes. La contradiction « caché et bloquant » disparaît, puisque l'
   journal avec ses données. L'option écartée « des tables `card_artifacts` et `card_decisions` » reste écartée telle qu'elle était posée :
   une table qui remplace le journal et son ordre.
 - **D5 confirmée** : l'ordre est celui du journal ; Board juge sur les places des lignes minces, sans changer.
+
+## Le dépôt libre (amendement, carte 340)
+
+Un handler qui doit laisser un livrable que le board ne prévoit pas était refusé (`ARTIFACT`) : il s'arrêtait, ou rangeait la pièce sous
+un type déclaré qui n'était pas le bon.
+
+- **D3 amendée** : le type d'un dépôt est déclaré par le board, **ou** `free:<mot>`, toujours déposable sur une carte de board. `<mot>`
+  suit la règle `WORD` des types déclarés ; comme `WORD` interdit `:`, aucun type déclaré ne porte ce préfixe. Forme : un fichier
+  (`--file`) ou un lien (`--url`, `--title`), jamais interactif, sans recette ni plan. Mêmes droits qu'un dépôt déclaré (ADR 0018) ; deux
+  dépôts du même `free:<mot>` font deux versions. Une carte sans board reste refusée (`NO_BOARD`). Un type inconnu **sans** préfixe reste
+  refusé : le contrôle des types déclarés ne change pas.
+- **D5 amendée** : un type libre ne satisfait aucun `when = { artifact = … }` et n'entre dans aucun `on` ni aucune demande : le dépôt
+  libre n'ouvre aucune porte et, côté ADR 0102, ne change pas celle d'une décision en cours.
+- La console affiche ces dépôts à part, sous « Hors déclaration ».
+- **Option écartée : le repli automatique** d'un type inconnu vers un dépôt libre. Une faute de frappe sur un type déclaré partirait en
+  dépôt libre sans bruit, et le livrable attendu manquerait à sa porte.

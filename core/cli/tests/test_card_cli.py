@@ -360,6 +360,19 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
 
 
+@pytest.mark.proves("340:C1", "340:C2")
+def test_an_undeclared_type_is_exit_2_and_a_free_one_is_deposited(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert (
+        cli("card", "artifact", "--id", "1", "--type", "note-de-route", "--file", str(tmp_path / "x")).exit_code == 2
+    )  # undeclared, no prefix
+    free = tmp_path / "x.md"
+    free.write_text("une note")
+    r = cli("card", "artifact", "--id", "1", "--type", "free:note-de-route", "--file", str(free))
+    assert r.exit_code == 0 and "free:note-de-route" in r.output  # a free deposit (card 340)
+
+
 def test_a_framing_without_its_contract_exits_2_and_says_the_line(world, tmp_path, cli):
     world.define("auto", AUTO.replace('id = "demo"', 'id = "demo"\ncontract = "Critères d\'acceptation"', 1))
     cli("card", "create", "--title", "T", "--board", "auto")

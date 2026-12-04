@@ -1047,7 +1047,7 @@ class Cards:
         commit: str = "",
         path: str = "",
     ) -> list[ArtifactView]:
-        """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
+        """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares, or which is free (`free:<word>`, ADR 0021 amended, card 340): one version of that type.
         The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
         the address), a server (ADR 0097) a `commit` it is ready at and a `path` it opens on, no file, the other forms files. The module Artefact checks them by the form and copies each file into its media (with the
         lock released, `Artifacts.prepare`), then all are written, a line in the journal and a row in its table each, or none. A deposit
@@ -1059,7 +1059,7 @@ class Cards:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
-        a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
+        a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
         if a.recipe and a.form != "server":
             raise refused(
                 "RECIPE",
@@ -2083,11 +2083,14 @@ class Cards:
         return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=len(found), files=files)
 
     def _form(self, c: CardEntry, artifact: str) -> str:
-        """The form of an artifact's type on the card's board; a file when the board no longer declares it."""
+        """The form of an artifact's type on the card's board; for a type it does not declare (a free deposit, or a type removed), the form
+        its deposits say (`journal.undeclared_form`)."""
         try:
             return self._cycle_for(c.board).cards.artifact(Facts(type=c.type), artifact).form if c.board else "file"
         except DomainError:
-            return "file"
+            with self._lock:
+                held = self._held(c.id)
+            return j.undeclared_form(a for a in held.values() if a.deposit.type == artifact)
 
     def list(
         self,
