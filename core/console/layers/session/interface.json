@@ -8,10 +8,10 @@
   "SessionTalkHead",
   "SessionTalkPane",
   "SessionTreeView",
-  "useSessionChoice",
   "buildPairs",
   "isOngoing",
   "pairIndex",
   "sessionPath",
-  "sessionTalkHead"
+  "sessionTalkHead",
+  "useSessionChoice"
 ]
