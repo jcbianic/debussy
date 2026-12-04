@@ -22,7 +22,7 @@ export type UpdateCheck = Schemas["UpdateCheck"];
 export type Upkeep = Omit<Schemas["UpkeepState"], "phase"> & { phase: Phase };
 /** What waits in the instance's draft (GET /instance/draft): the subjects of the gestures not published yet, a publication asked, and
  * how the last one went (`outcome`). */
-export type Waiting = Schemas["Waiting"];
+export type Waiting = Schemas["debussy__instance__service__Waiting"];
 /** What waits for the Director, with its act. */
 export type Attention = Schemas["Attention"];
 export type AttentionAct = NonNullable<Attention["act"]>;

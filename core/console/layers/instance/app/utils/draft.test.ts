@@ -4,8 +4,8 @@ import { draftState, PUBLISHED_STAYS } from "./draft.ts";
 import type { Waiting } from "./instance.ts";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
-const outcome = (o: Record<string, unknown>) => ({ title: "", url: "", why: "", at: "2026-12-04T11:59:58Z", invalid: [], blockers: [], restart: [], following: "", ...o });
-const waiting = (o: Partial<Waiting> & { outcome?: unknown } = {}) => ({ armed: true, subjects: [], count: 0, asked: false, outcome: null, ...o }) as Waiting;
+const outcome = (o: { state: string } & Record<string, unknown>) => ({ title: "", url: "", why: "", at: "2026-12-04T11:59:58Z", invalid: [], blockers: [], restart: [], following: "", ...o });
+const waiting = (o: Record<string, unknown> = {}) => ({ armed: true, subjects: [], count: 0, asked: false, outcome: null, ...o }) as unknown as Waiting;
 
 test("331:C11 the pill has one state, the most pressing the draft says", () => {
   assert.equal(draftState(null, NOW), null);
