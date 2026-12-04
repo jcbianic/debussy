@@ -1,5 +1,5 @@
-// 341:B1 — the session's page is an orchestrator the presenter harness cannot mount (it reads, acts and awaits Nuxt), so its wiring is read from its source, as the board's
-// page setup is (layers/board/app/pageSetup.test.ts): the chat it draws sits in the region that reads whole texts, and takes from it what it needs to unfold. The unfolding
+// 341:B1 — the session's page is an orchestrator the presenter harness cannot mount (it reads, acts and awaits Nuxt), so its wiring is read from its source, as a page's setup is
+// read elsewhere in the console: the chat it draws sits in the region that reads whole texts, and takes from it what it needs to unfold. The unfolding
 // itself, from the chat down to the click, is tested where the same wiring is mounted (components/session/Unfold.test.ts: ThreadPane, Inspect).
 import { test } from "node:test";
 import assert from "node:assert/strict";
