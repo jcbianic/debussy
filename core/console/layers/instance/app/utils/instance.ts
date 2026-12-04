@@ -20,6 +20,9 @@ export type UpdateCheck = Schemas["UpdateCheck"];
 /** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the phase of the restart and
  * update cycle, the pause, the Product, and what waits for the Director. */
 export type Upkeep = Omit<Schemas["UpkeepState"], "phase"> & { phase: Phase };
+/** What waits in the instance's draft (GET /instance/draft): the subjects of the gestures not published yet, a publication asked, and
+ * how the last one went (`outcome`). */
+export type Waiting = Schemas["Waiting"];
 /** What waits for the Director, with its act. */
 export type Attention = Schemas["Attention"];
 export type AttentionAct = NonNullable<Attention["act"]>;

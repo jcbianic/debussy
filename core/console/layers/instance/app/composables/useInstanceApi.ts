@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceExtension, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceExtension, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -11,6 +11,10 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   update: (fresh = false) => gateway<UpdateCheck>("/api/instance/update", { query: fresh ? { fresh: true } : {} }),
   /** The upkeep: its sessions, its definition, the restart, the pause, and what waits for the Director (computed by the domain). */
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
+  /** What waits in the draft (a read of files, outside the ledger), and how the last publication went. */
+  draft: () => gateway<Waiting>("/api/instance/draft"),
+  /** Ask the `debussy start` that runs to publish the draft (202; the Director's alone); 409 `NOTHING_TO_PUBLISH`. */
+  publishDraft: () => gateway<Waiting>("/api/instance/draft/publish", { method: "POST" }),
   /** The instance's conversations in one call (the ledger alone): the Director's, the working boards' and the steward's, each assignment carrying whose turn it is (`hand`). */
   conversations: () => gateway<Schemas["Conversations"]>("/api/instance/conversations"),
   /** The assignment of the instance's steward, by its name; 404 until a first session of the instance has made it born. */
