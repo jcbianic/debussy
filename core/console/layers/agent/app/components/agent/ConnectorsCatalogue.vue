@@ -34,9 +34,9 @@ const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("age
     <BaseFold v-if="catalogue.seen.length" name="mcp-section" class="skills-fold" :title="t('agent.connector.catalogue.seen')" icon="i-lucide-cloud" data-test="connectors-seen">
       <template #meta><span>{{ catalogue.seen.length }}</span><span>{{ t("agent.connector.catalogue.seenNote") }}</span></template>
       <ul class="skills-list skills-list--rows" role="list">
-        <li v-for="s in catalogue.seen" :key="s.server" class="skills-row skills-row--cols connector-row" data-test="connector-seen" :data-server="s.server">
+        <li v-for="s in catalogue.seen" :key="s.server" class="skills-row skills-row--cols connector-row" data-test="connector-seen" :id="`mcp-${s.server}`" :data-server="s.server">
           <div class="skills-row__main"><span class="agent-skill-name mono">{{ s.server }}</span> <BasePill outline data-test="connector-source">{{ connectorSource(s.source, tongue) }}</BasePill></div>
-          <span class="skills-row__state" />
+          <span class="skills-row__state"><span v-if="s.failed" class="pill" data-tone="bad" data-test="connector-seen-failed"><UIcon name="i-lucide-circle-x" class="icon-s" aria-hidden="true" />{{ t("agent.connector.catalogue.seenFailed") }}</span></span>
           <span class="skills-row__agents"><AgentSkillHolders tab="connectors" :ids="s.agents.map((a) => a.id)" :listing="listing" /></span>
           <span class="mcp-calls">{{ s.ok }} ✓ · {{ s.ko }} ✕</span>
           <span class="mcp-run">{{ s.at ? ago(s.at, now, tongue) : "—" }}</span>

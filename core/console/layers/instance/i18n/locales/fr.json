@@ -34,6 +34,7 @@
       "start": "Nouvelle session",
       "open": "Voir la session",
       "library": "Voir les mises à jour",
+      "connectors": "Voir les connecteurs",
       "agents": "Voir les agents"
     },
     "agent": {
