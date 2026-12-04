@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -173,4 +173,43 @@ test("329:C14 an item is bare when it says nothing but its mark: no words, no fi
   assert.equal(cardFeedbackIsBare({ text: "", files: [new File(["x"], "a.png")] }), false);
   assert.equal(cardFeedbackIsBare({ text: "", attached: ["a.png"] }), false);
   assert.equal(cardFeedbackIsBare({}), true, "a waiting item with no `text` field says nothing");
+});
+
+const OPTS = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }, { id: "drop", label: "Abandonner", green: false, note: false }];
+const awaitedOn = (ids: number[], options = OPTS, id = "validation") => ({ id, label: "Validation", options, deposits: ids.map((i) => ({ id: i })) }) as never;
+
+test("349:C1 an adjust on a capture of the version a decision awaits proposes its way back, « Corriger »", () => {
+  const back = cardFeedbackBack([fbItem(5, { mark: "adjust", text: "" })], [awaitedOn([5])]);
+  assert.deepEqual(back && { decision: back.decision, option: back.option.id, label: back.option.label }, { decision: "validation", option: "fix", label: "Corriger" });
+});
+
+test("349:C5 bare « conform » marks propose nothing, a « conform » with words does", () => {
+  assert.equal(cardFeedbackBack([fbItem(5, { mark: "conform", text: "" }), fbItem(5, { mark: "conform", text: "  " })], [awaitedOn([5])]), null);
+  assert.equal(cardFeedbackBack([], [awaitedOn([5])]), null);
+  assert.equal(cardFeedbackBack([fbItem(5, { mark: "conform", text: "mais le titre" })], [awaitedOn([5])])?.option.id, "fix");
+  assert.equal(cardFeedbackBack([fbItem(5, { text: "une question" })], [awaitedOn([5])])?.option.id, "fix", "a comment with no mark says something");
+});
+
+test("349:C6 a comment on the framing a « Verdict de cadrage » awaits proposes « Réviser le cadrage »", () => {
+  const options = [{ id: "go", label: "Go", green: true, note: false }, { id: "revise", label: "Réviser le cadrage", green: false, note: true }];
+  assert.equal(cardFeedbackBack([fbItem(3, { text: "reformule" })], [awaitedOn([3], options, "framing-verdict")])?.option.label, "Réviser le cadrage");
+});
+
+test("a comment on another piece, or on an older version, proposes nothing; so does a decision with no way back but green", () => {
+  assert.equal(cardFeedbackBack([fbItem(9, { text: "x" })], [awaitedOn([5])]), null);
+  assert.equal(cardFeedbackBack([fbItem(5, { text: "x" })], []), null);
+  assert.equal(cardFeedbackBack([fbItem(5, { text: "x" })], [awaitedOn([5], [OPTS[0]!, OPTS[2]!])]), null);
+});
+
+test("when two decisions await different pieces, the first in the order of `awaited` that is commented wins", () => {
+  const two = [awaitedOn([5], OPTS, "a"), awaitedOn([6], OPTS, "b")];
+  assert.equal(cardFeedbackBack([fbItem(6, { text: "x" }), fbItem(5, { text: "y" })], two)?.decision, "a");
+  assert.equal(cardFeedbackBack([fbItem(6, { text: "x" })], two)?.decision, "b");
+});
+
+test("349:C1 the label of the way back goes lower case, except an acronym", () => {
+  assert.equal(cardFeedbackBackLabel("Corriger"), "corriger");
+  assert.equal(cardFeedbackBackLabel("Réviser le cadrage"), "réviser le cadrage");
+  assert.equal(cardFeedbackBackLabel("PR à revoir"), "PR à revoir");
+  assert.equal(cardFeedbackBackLabel(""), "");
 });
