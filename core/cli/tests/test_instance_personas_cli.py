@@ -1,5 +1,5 @@
-"""`debussy instance personas migrate` through typer, on the in-memory bricks (ADR 0096, T4): a line per agent migrated, `--json`, nothing to
-migrate on a second run, and the Director's alone."""
+"""`debussy instance personas` through typer, on the in-memory bricks (ADR 0096): the personas a library offers, pulled, upgraded or kept;
+`migrate` is gone."""
 
 import json
 import subprocess
@@ -7,45 +7,14 @@ import subprocess
 import pytest
 
 from debussy import git
-from debussy.agent import AgentEdit, AssignmentTell, Birth, Library, NewAgent
+from debussy.agent import Library
 from debussy.kernel.caller import DIRECTOR
 
 
-def agent(world, text):
-    id = world.assignments.create(NewAgent(name="tmp"), DIRECTOR).id
-    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
-    world.assignments.personas.drop("tmp", DIRECTOR)
-    (world.folder.parent / "agents" / f"{id}.toml").write_text(text)
-    return id
-
-
-def test_migrate_says_each_agent_then_nothing_to_migrate(cli, world):
-    agent(world, 'instructions = "x."\n\n[persona]\nname = "Ravel"\n')
-    agent(world, 'persona = { name = "Poulenc" }\n')
+def test_migrate_is_no_longer_a_command(cli):
+    """The former `[persona]` block is not read any more, so there is nothing left to migrate (ADR 0096)."""
     r = cli("instance", "personas", "migrate")
-    assert r.exit_code == 0, r.output
-    lines = r.output.splitlines()  # in the order of the agents' ids, which are drawn
-    assert len(lines) == 2
-    assert any("Ravel → ravel" in x for x in lines) and any("Poulenc: to migrate by hand" in x for x in lines)
-    # the inline one is still there, said again; once it is done by hand, nothing is left
-    for f in (world.folder.parent / "agents").glob("*.toml"):
-        if "persona = {" in f.read_text():
-            f.write_text("")
-    again = cli("instance", "personas", "migrate")
-    assert (again.exit_code, again.output) == (0, "nothing to migrate\n")
-
-
-def test_migrate_json_lists_what_was_done(cli, world):
-    id = agent(world, '[persona]\nname = "Ravel"\n')
-    r = cli("instance", "personas", "migrate", "--json")
-    assert r.exit_code == 0 and json.loads(r.output) == [{"agent": id, "name": "Ravel", "word": "ravel", "did": "persona"}]
-
-
-def test_a_session_cannot_migrate(cli, world):
-    id = agent(world, '[persona]\nname = "Ravel"\n')
-    told = world.assignments.tell(AssignmentTell(name="n-1", text="Go.", birth=Birth(role=id, owner="ticket:1")))
-    r = cli("instance", "personas", "migrate", env={"DEBUSSY_SESSION_ID": told.session})
-    assert r.exit_code == 3 and "[persona]" in (world.folder.parent / "agents" / f"{id}.toml").read_text()
+    assert r.exit_code == 2
 
 
 FARRENC = 'name = "Farrenc"\nface = "avatars/farrenc.png"\npersonality = "Rigoureuse."\n'
@@ -77,7 +46,7 @@ def remote(world, tmp_path):
 
 
 def test_personas_are_listed_and_pulled_with_their_avatar_and_the_refusals_have_their_codes(cli, world, remote):
-    assert cli("skills", "source", "add", "--source", "acme/templates").exit_code == 0
+    assert cli("library", "source", "add", "--source", "acme/templates").exit_code == 0
     r = cli("instance", "personas", "list")
     assert [line.split()[:2] for line in r.output.splitlines()] == [["faceless", "offered"], ["farrenc", "offered"]]
     assert cli("instance", "personas", "pull", "--persona", "ghost").exit_code == 1
@@ -91,7 +60,7 @@ def test_personas_are_listed_and_pulled_with_their_avatar_and_the_refusals_have_
 
 def test_a_persona_changed_upstream_is_upgraded_or_kept_and_a_session_may_not(cli, world, remote, spawn):
     here = world.folder.parent / "personas" / "farrenc.toml"
-    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("library", "source", "add", "--source", "acme/templates")
     cli("instance", "personas", "pull", "--persona", "farrenc")
     assert cli("instance", "personas", "keep", "--persona", "farrenc").exit_code == 3  # nothing changed upstream
     (remote / "personas" / "farrenc.toml").write_text(FARRENC.replace("Farrenc", "Farrenc II"))

@@ -21,18 +21,16 @@ export type BoardHealth = {
   draft: boolean;
   /** The file changed while the draft was being edited: taking the file back would drop the draft, saving would overwrite the change. Only while `draft`. */
   stale: boolean;
-  migration: string;
-  former: BoardView["former"];
 };
 
-/** The health of a board's file: read from the file's status, the board's own problem (its active definition no longer reads), a draft waiting, a migration and the former forms. */
-export function boardHealth({ file, board, dirty, refused = "", stale = false }: { file: BoardFile | null; board: Pick<BoardView, "problem" | "migration" | "former">; dirty: boolean; refused?: string; stale?: boolean }): BoardHealth {
+/** The health of a board's file: read from the file's status, the board's own problem (its active definition no longer reads), a draft waiting. */
+export function boardHealth({ file, board, dirty, refused = "", stale = false }: { file: BoardFile | null; board: Pick<BoardView, "problem">; dirty: boolean; refused?: string; stale?: boolean }): BoardHealth {
   const status = file?.status ?? "same";
   const problem = status === "invalid" ? file!.problem : board.problem;
   const bad = status === "invalid" || !!board.problem;
   const unchecked = bad ? "" : refused;   // an unreadable definition has no check to refuse: its own problem says it
-  const warn = status === "changed" || status === "missing" || dirty || !!unchecked || !!board.migration || board.former.length > 0;
-  return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, refused: unchecked, draft: dirty, stale: dirty && stale, migration: board.migration, former: board.former };
+  const warn = status === "changed" || status === "missing" || dirty || !!unchecked;
+  return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, refused: unchecked, draft: dirty, stale: dirty && stale };
 }
 
 /** The families of settings the page shows: the file's, in the order of its grammar, then two read across (the posts held, this machine's groups of issues). */
@@ -40,7 +38,7 @@ export type BoardFamilyId =
   | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
   | "posts" | "groups";
 export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
-export type BoardAlert = { kind: "migration" | "former" | "clone" | "routine"; place: string };
+export type BoardAlert = { kind: "clone" | "routine"; place: string };
 /** A short phrase of the tile, as a key and its figures: the view writes it in the tongue (`n` picks the plural). */
 export type BoardSay = { key: MessageKey; n?: number; params?: Record<string, string | number> };
 export type BoardFamily = {
@@ -133,7 +131,7 @@ export const BOARD_STATUS_LABEL = {
 const FILE_FAMILIES: ReadonlySet<string> = new Set(BOARD_FAMILIES.filter((f) => f.tables.length).map((f) => f.id));
 
 /** The family of a place of the file (`types[0].artifacts[1]`, `watch.pool`): the one function that cuts the vocabulary of places; null for a place no family shows. */
-export function boardFamilyOf(place: string): BoardFamilyId | null {
+function boardFamilyOf(place: string): BoardFamilyId | null {
   const head = /^\w+/.exec(place)?.[0] ?? "";
   return FILE_FAMILIES.has(head) ? (head as BoardFamilyId) : null;
 }
@@ -215,8 +213,6 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
     const entries = def.list ? Object.entries(places ?? {}).filter(([p]) => new RegExp(`^${id}\\[\\d+\\]$`).test(p)).map(([, line]) => line) : [];
     const keys = Object.keys(places ?? {}).filter((p) => boardFamilyOf(p) === id);
     const alerts: BoardAlert[] = [];
-    if (id === "repositories" && board.migration) alerts.push({ kind: "migration", place: "repositories" });
-    for (const f of board.former) if (boardFamilyOf(f.place) === id) alerts.push({ kind: "former", place: f.place });
     if (id === "repositories") for (const c of detail.clones) if (!c.present) alerts.push({ kind: "clone", place: c.repository });
     if (id === "routines") for (const r of routines) if (r.held && r.held !== "waiting" && r.held !== "running") alerts.push({ kind: "routine", place: "routines" });
     let count: number;

@@ -12,7 +12,6 @@ options, calls `Assignments.skills`, prints.
     debussy skills own --skill NAME                      a skill pulled made the instance's own: copied into skills/, to edit
     debussy skills write --skill NAME [--description T]  a skill of the instance written from nothing, in skills/
     debussy skills drop --skill NAME…                    skills out of the catalogue; refused (3) while an agent installs one
-    debussy skills source …                              hidden alias of `debussy library source` (library.py), with a notice on stderr
     debussy instance avatars list|pull                   see instance_avatars.py: the avatars those libraries offer in avatars/
 
 All but reading are the Director's (3 from a session). A session born afterwards has the new skills."""
@@ -24,12 +23,11 @@ from typing import Annotated
 import typer
 
 from debussy.agent import LibrarySkill, SkillUsage
-from debussy_cli import library, wiring
+from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 agent_skill = typer.Typer(help="The skills of an agent: those the instance's libraries hold, installed on it or not.", no_args_is_help=True)
 skills = typer.Typer(help="The instance's skills: pulled from its libraries, or its own in skills/.", no_args_is_help=True)
-skills.add_typer(library.deprecated_source(), name="source", hidden=True)
 
 Id = Annotated[str, typer.Option("--id", help="An agent's id.")]
 Names = Annotated[list[str], typer.Option("--skill", help="A skill's name; repeat it for several.")]

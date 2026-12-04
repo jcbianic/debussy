@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardHealth } from "../../utils/boardSettings.ts";
 import SettingsHealth from "./SettingsHealth.vue";
 
-const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, migration: "", former: [], ...more });
+const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, ...more });
 const props = (more = {}) => ({ health: health(), updated: "2026-11-08T13:05:00Z", busy: false, ...more });
 
 test("a file that reads says so, with the date of the active definition, and offers no act", async () => {
@@ -42,14 +42,6 @@ test("a file that changed under a draft says so, and offers to take the file bac
   await mount(SettingsHealth, props({ health: health({ tone: "warn", draft: true }) })).then(({ find: f }) => assert.equal(f("[data-test=board-health-stale]"), null));
 });
 
-test("a migration and the former forms are listed, each with what replaces it", async () => {
-  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "warn", migration: "[[repositories]]\nid = \"app\"", former: [{ place: "types[0].legacy", now: "handler" }, { place: "types[1].old", now: "" }] }) }));
-  assert.match(find("[data-test=board-health-migration]")!.textContent!, /\[\[repositories\]\]/);
-  const former = find("[data-test=board-health-former]")!.textContent!;
-  assert.match(former, /types\[0\]\.legacy.*handler/);
-  assert.match(former, /types\[1\]\.old/);
-});
-
 test("an active definition that no longer reads says why in the banner itself, once, and does not send to a notice above or below", async () => {
   const { find, findAll } = await mount(SettingsHealth, props({ health: health({ tone: "bad", problem: "decisions : se déclare dans un type de carte" }) }));
   const text = find("[data-test=board-health]")!.textContent!;
@@ -85,14 +77,6 @@ test("a definition that reads and checks has no such line", async () => {
 test("the banner counts the families of the file, those set and those by default", async () => {
   const { find } = await mount(SettingsHealth, props({ tally: { families: 13, set: 4, default: 9 } }));
   assert.match(find("[data-test=board-health-tally]")!.textContent!, /13 familles · 4 réglées · 9 par défaut/);
-});
-
-test("a former form leads to the section of its family", async () => {
-  const former = [{ place: "types[0].legacy", now: "handler" }, { place: "elsewhere", now: "" }];
-  const { find, findAll, emitted } = await mount(SettingsHealth, props({ health: health({ tone: "warn", former }) }));
-  assert.equal(findAll("[data-test=board-health-former] a").length, 1);
-  (find("[data-test=board-health-former] a") as HTMLElement).click();
-  assert.deepEqual(emitted.goto, [["types"]]);
 });
 
 test("the date and the count are two words apart, not one run together", async () => {

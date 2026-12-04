@@ -17,7 +17,7 @@ from debussy.card import BOARD_ID_MAX, IssueGroupView
 from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
-from debussy.kernel.views import Former, View
+from debussy.kernel.views import View
 
 type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
@@ -199,18 +199,6 @@ class TargetView(View):
     value: float
 
 
-class ServerRunView(View):
-    """The command a type's artifact of the form `server` launches without a recipe (ADR 0097, the former form), as the file writes it: `argv`, run without a shell in
-    `cwd` of the work folder of `repository` (empty: the default one)."""
-
-    type: str
-    artifact: str
-    label: str
-    argv: list[str]
-    cwd: str = ""
-    repository: str = ""
-
-
 class RecipeUse(View):
     """Where a recipe is cited (ADR 0099): the card type and the artifact type of it that name it, each with its label."""
 
@@ -381,10 +369,6 @@ class BoardView(View):
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
-    migration: str = (
-        ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
-    )
-    former: list[Former] = []  # where its file still says a former form, read for a version (ADR 0073): to write anew; empty: none
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -501,8 +485,6 @@ class BoardView(View):
             ],
             split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
-            migration=x.migration,
-            former=list(x.former),
             bounded=x.recruits is not None,
             file=file,
             icon=x.icon,
@@ -909,8 +891,6 @@ class Checked(View):
     start: str
     states: list[str]
     workflow: Workflow
-    migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
-    former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
     places: dict[str, int] = {}  # the line (from 1) of each setting the text writes, by its place (`states[2].steward`): `grammar.places`
 
 
@@ -1031,6 +1011,5 @@ class BoardPreview(View):
     tests: list[TestStepView]
     routines: list[RoutineView]
     recipes: list[RecipeView] = []
-    servers: list[ServerRunView] = []
     dependencies: list[Dependency] = []
     slots: list[RepositorySlot] = []

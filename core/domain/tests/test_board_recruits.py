@@ -4,6 +4,7 @@ and from the agents' files, through `Boards.recruits`."""
 
 import pytest
 
+from conftest import write_agent
 from debussy.board import NewBoard, NewRecruit, grammar, prompts
 from debussy.kernel.errors import DomainError, Kind
 
@@ -21,12 +22,12 @@ STAFFED = (
 def agents(world, **declared):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    for id, text in declared.items():
-        (folder / f"{id}.toml").write_text(text)
+    for id, (text, persona) in declared.items():
+        write_agent(folder, id, text, persona)
 
 
 def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_steward_is_the_head(world):
-    agents(world, ravel='[persona]\nname = "Ravel"\n', satie='[persona]\nname = "Satie"\n')
+    agents(world, ravel=("", 'name = "Ravel"\n'), satie=("", 'name = "Satie"\n'))
     world.define("b", STAFFED)
     recruits = world.boards.recruits("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]  # the posts' order; the head first
@@ -38,8 +39,8 @@ def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_th
 def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_otherwise(world):
     agents(
         world,
-        ravel='[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n',
-        satie='[persona]\nname = "Satie"\n',
+        ravel=('title = "Product Owner"\ndescription = "Tient le cap."\n', 'name = "Ravel"\n'),
+        satie=("", 'name = "Satie"\n'),
     )
     world.define("b", STAFFED)
     by = {r.agent: r for r in world.boards.recruits("b")}
@@ -95,7 +96,7 @@ def test_a_card_at_work_makes_its_agent_at_work_without_any_relief(world):
 
 
 def test_a_recruit_says_whether_it_has_a_face(world):
-    agents(world, ravel='[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    agents(world, ravel=("", 'name = "Ravel"\nface = "imagery/ravel.png"\n'))
     world.define("b", STAFFED)
     by = {r.agent: r for r in world.boards.recruits("b")}
     assert (by["ravel"].has_face, by["satie"].has_face) == (True, False)
@@ -120,10 +121,10 @@ def with_recruits(text, ids):
 def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_each_once_with_its_department(world):
     agents(
         world,
-        ravel='[persona]\nname = "Ravel"\n',
-        satie='[persona]\nname = "Satie"\n',
-        chopin='department = "Design"\n[persona]\nname = "Chopin"\n',
-        cage='department = "Tech"\n[persona]\nname = "Cage"\n',
+        ravel=("", 'name = "Ravel"\n'),
+        satie=("", 'name = "Satie"\n'),
+        chopin=('department = "Design"\n', 'name = "Chopin"\n'),
+        cage=('department = "Tech"\n', 'name = "Cage"\n'),
     )
     world.define("b", with_recruits(STAFFED, ["cage", "satie", "chopin"]))  # satie holds posts: listed, still once
     recruits = world.boards.recruits("b")
@@ -180,7 +181,7 @@ def test_a_board_listing_an_agent_the_instance_does_not_declare_does_not_check(w
 
 
 def roster(world, *ids):
-    agents(world, **{id: f'[persona]\nname = "{id.title()}"\n' for id in ids})
+    agents(world, **{id: ("", f'name = "{id.title()}"\n') for id in ids})
 
 
 def file_of(world, id="b"):
@@ -330,7 +331,7 @@ def test_recruited_leaves_out_a_board_that_does_not_read(world):
 def test_board_and_agent_read_each_other_without_end_the_listing_of_agents_says_the_recruits_of_the_boards(world):
     """The guard of the loop: Agent reads the places from Board (`recruited`), Board reads the agents for `recruits`: the one must never
     call the other's reading back, or `agents()` and `recruits()` would call each other without end."""
-    agents(world, cage='[persona]\nname = "Cage"\n')
+    agents(world, cage=("", 'name = "Cage"\n'))
     world.define("b", with_recruits(TWO, ["cage"]))
     assert [r.agent for r in world.boards.recruits("b")] == ["board-steward", "cage"]  # Board reads Agent ...
     [place] = world.assignments.agents().places  # ... and Agent reads Board, in the same wiring

@@ -3,6 +3,7 @@ and renaming changes the name alone. The board and the agent are named by the vi
 
 from pydantic import BaseModel
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard
 
@@ -11,9 +12,7 @@ CARD = '[[types]]\nid = "carte"\nhandler = "lucie"\n[watch]\nsteward = "faure"\n
 
 
 def persona(world, id, name):
-    folder = world.folder.parent / "agents"
-    folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n' if name else "")
+    write_agent(world.folder.parent / "agents", id, persona=f'name = "{name}"\n' if name else None)
 
 
 def test_an_assignment_names_the_agent_it_plays_and_renaming_the_persona_changes_the_name_alone(world):
@@ -27,7 +26,7 @@ def test_an_assignment_names_the_agent_it_plays_and_renaming_the_persona_changes
     assert [x.role_name for x in world.assignments.list().assignments] == ["Léa"]
 
 
-def test_an_agent_without_persona_is_named_by_its_id(world):
+def test_an_agent_with_no_cast_line_is_named_by_its_id(world):
     persona(world, "lead", "")
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     assert world.assignments.get("lead-7").assignment.role_name == "lead"

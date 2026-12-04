@@ -4,6 +4,7 @@ is, never the data of a card nor the brief of its post. A relief is not a conver
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
@@ -25,7 +26,7 @@ def refusal(fn):
 def board(world):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "dev.toml").write_text('instructions = "Tu codes."\nallowed_tools = ["Read", "Write", "Bash"]\n[persona]\nname = "Vivaldi"\n')
+    write_agent(folder, "dev", 'instructions = "Tu codes."\nallowed_tools = ["Read", "Write", "Bash"]\n', persona='name = "Vivaldi"\n')
     (folder / "lead.toml").write_text('instructions = "Tu mènes."\n')
     (folder / "other.toml").write_text('instructions = "Tu es ailleurs."\n')
     world.define("b", TEAM)

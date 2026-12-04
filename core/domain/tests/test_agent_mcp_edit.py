@@ -10,7 +10,7 @@ from debussy.agent import model as d
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 
-FILE = 'instructions = "Tu mènes."  # the lead\nallowed_tools = ["Read"]\n\n[persona]\nname = "Lead"\n'
+FILE = 'instructions = "Tu mènes."  # the lead\nallowed_tools = ["Read"]\n\n[[requires]]\nsources = ["a/b"]\n'
 MCP = '[github]\ncommand = "npx"\n\n[linear]\ncommand = "linear"\n'
 
 

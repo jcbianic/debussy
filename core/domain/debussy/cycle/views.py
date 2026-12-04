@@ -125,7 +125,7 @@ class ArtifactTypeView(View):
     run: list[str] = []  # server, or the recipe of captures or a file: the command its launch runs, split; empty for any other form
     cwd: str = ""  # server or its recipe: the folder of the repository it runs in; empty: the root
     repository: str = ""  # server or its recipe: the id of the board's repository it runs in; empty: the default one
-    recipe: str = ""  # the id of the recipe it takes its command from (ADR 0099); empty: none, or a server's flat keys, the former form
+    recipe: str = ""  # the id of the recipe it takes its command from (ADR 0099); empty: none
     ready: int = 0  # server: the seconds its launch has to answer; 0: the default
     contract: str = ""  # file: the title of the section where its markdown writes the contract's criteria; empty: it carries none
     plan: bool = False  # file: its markdown holds the `toml contract` block whose tickets carry the contract's criteria (card 311)

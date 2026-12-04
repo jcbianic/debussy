@@ -100,10 +100,6 @@ model = "opus"
 skills = ["tdd"]
 allowed_tools = ["Read"]
 disallowed_tools = ["WebFetch"]
-
-[persona]
-name = "Ravel"
-face = "avatars/ravel.png"
 """
 
 
@@ -118,6 +114,9 @@ def remote(world, tmp_path):
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "ravel.toml").write_text(RAVEL)
+    (root / "personas").mkdir()
+    (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
+    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"png")
     (root / "skills" / "tdd").mkdir(parents=True)

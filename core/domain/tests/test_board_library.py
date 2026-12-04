@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import write_agent
 from debussy import git
 from debussy.agent import Avatars, Library
 from debussy.agent.templates import Templates
@@ -65,13 +66,6 @@ label = "La vitrine"
 form = "server"
 recipe = "apercu"
 
-[[types.artifacts]]
-id = "site"
-label = "Le site"
-form = "server"
-run = "make serve"
-repository = "produit"
-
 [[repositories]]
 id = "produit"
 repository = "acme/produit"
@@ -88,7 +82,7 @@ ready = "3m"
 NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('handler = "archivist"', 'handler = "reviewer"')
 GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('handler = "archivist"', 'handler = "ghost"')
 BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
-CRITIC = 'instructions = "Tu critiques."\n[persona]\nname = "Reviewer"\n'
+CRITIC = 'instructions = "Tu critiques."\n'
 TEAM = FLOW.replace('name = "Flux"', 'name = "Équipe"\nrecruits = ["developer"]').replace(
     'handler = "archivist"', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
 )
@@ -113,10 +107,6 @@ allowed_tools = ["Bash", "Read"]
 disallowed_tools = ["WebFetch"]
 owns = ["repo:docs/"]
 skills = ["manage-card", "tdd"]
-
-[persona]
-name = "Developer"
-face = "avatars/vivaldi.png"
 """
 
 
@@ -147,6 +137,9 @@ def remote(tmp_path):
     (root / "agents" / "developer.toml").write_text(DEVELOPER)
     (root / "skills" / "manage-card").mkdir(parents=True)
     (root / "skills" / "manage-card" / "SKILL.md").write_text("---\nname: manage-card\ndescription: Tenir sa carte.\n---\n")
+    (root / "personas").mkdir()
+    (root / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/vivaldi.png"\n')
+    (root / "cast.toml").write_text('developer = "vivaldi"\n')  # the source says who plays its template
     (root / "avatars").mkdir()
     (root / "avatars" / "vivaldi.png").write_bytes(b"png")
     commit_all(root)
@@ -158,7 +151,7 @@ def lab(world, tmp_path, remote):
     """The world's boards over an upstream that plays `acme/boards` with the local repository; `ravel` is an agent of the instance."""
     instance = world.folder.parent
     (instance / "agents").mkdir(exist_ok=True)
-    (instance / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
+    write_agent(instance / "agents", "ravel", persona='name = "Ravel"\n')
     world.remotes = {}  # another source than `acme/boards`, by its address: a repository of its own
     up = Upstream(
         instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{world.remotes.get(url, remote)}", here)
@@ -206,17 +199,6 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
     assert p.text == FLOW
     assert not lab.folder.is_dir() or not any(lab.folder.glob("*.toml"))
     assert not (lab.folder.parent / "library.toml").read_text().count("[[board]]")
-
-
-def test_the_screen_of_trust_lists_the_command_of_a_server_of_the_former_form(lab):
-    p = lab.boards.preview("serveurs", "acme/boards")
-    assert [(s.type, s.artifact, s.label, s.argv, s.cwd, s.repository) for s in p.servers] == [
-        ("doc", "site", "Le site", ["make", "serve"], "", "produit"),
-    ]  # the servers that cite a recipe are in `recipes`, so that no command shows twice
-
-
-def test_a_board_without_server_shows_no_server_on_its_screen(lab):
-    assert lab.boards.preview("flux", "acme/boards").servers == []
 
 
 def test_a_post_that_a_source_offers_is_to_pull_and_one_nobody_knows_is_unknown(lab):
@@ -333,7 +315,7 @@ def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, 
     assert (face.name, face.state, face.source) == ("vivaldi.png", "to_pull", "acme/boards")
     lab.assignments.avatars.pull(["vivaldi.png"], DIRECTOR)
     assert [f.state for f in lab.assignments.answers(["developer"]).faces] == ["here"]
-    (remote / "agents" / "developer.toml").write_text(DEVELOPER.replace("vivaldi.png", "ghost.png"))
+    (remote / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/ghost.png"\n')
     commit_all(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     [face] = lab.assignments.answers(["developer"]).faces
@@ -358,7 +340,7 @@ def test_the_skill_of_an_artifact_is_a_skill_node_needed_by_that_artifact(lab):
 def test_a_word_two_agents_of_the_instance_come_from_is_unknown_and_says_both(lab):
     agents = lab.folder.parent / "agents"
     for id in ("k7m2qx", "p3n8wd"):
-        (agents / f"{id}.toml").write_text('template = "card-handler"\n[persona]\nname = "Main"\n')
+        write_agent(agents, id, 'template = "card-handler"\n', persona='name = "Main"\n')
     lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
     (node,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "card-handler"]
     assert node.answer == "inconnu" and "k7m2qx" in node.problem and "p3n8wd" in node.problem
@@ -437,7 +419,7 @@ def test_an_unknown_agent_is_refused_by_its_word_and_nothing_is_written(lab):
 def test_a_word_two_agents_come_from_is_refused_and_nothing_is_written(lab):
     agents = lab.folder.parent / "agents"
     for id in ("k7m2qx", "p3n8wd"):
-        (agents / f"{id}.toml").write_text('template = "card-handler"\n[persona]\nname = "Main"\n')
+        write_agent(agents, id, 'template = "card-handler"\n', persona='name = "Main"\n')
     lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
     before = written(lab)
     assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_AGENT")

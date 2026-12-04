@@ -5015,7 +5015,6 @@ label = "Les captures"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }, { id = "drop", label = "Abandonner", note = true }]
 [[states]]
 id = "framing"
@@ -5576,7 +5575,10 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
   // last of the file: the agent it plays stays listed on the Agents page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
+  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n');
+  mkdirSync(join(instance, "personas"), { recursive: true });
+  writeFileSync(join(instance, "personas", "air.toml"), 'name = "AIR"\n');
+  writeFileSync(join(instance, "cast.toml"), 'air = "air"\n');   // who plays it: the cast's line, never the agent's file (ADR 0096)
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/agents/air`);
   const open = page.locator("[data-test=talk-open]");
@@ -7256,7 +7258,7 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
   // A source acme/templates, a repository of its own that git finds in place of github.com/acme/ (as acme/demo), plugged as the Director does it.
   const templates = join(aside, "github", "acme", "templates");
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
-  const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n\n[persona]\nname = "Developer"\nface = "avatars/vivaldi.png"\n';
+  const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n';
   for (const [path, text] of [
     // the board of the templates, cut to what this test reads: generic, its team named by words, its steward and its handler the package's
     ["boards/tailles.toml", '[board]\nname = "Tailles"\ndescription = "Trois tailles de carte."\nrecruits = ["developer"]\nsteward = { agents = "board-steward", brief = "Tu es le steward de ce board." }\n\n'
@@ -7264,6 +7266,8 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
       + '[[types]]\nid = "m"\nlabel = "M"\nhandler = "card-handler"\n\n'
       + '[[repositories]]\nid = "produit"\nrepository = ""\nrole = "le dépôt du produit"\ndefault = true\n'],   // a slot, named at the pull
     ["agents/developer.toml", developer],
+    ["personas/vivaldi.toml", 'name = "Vivaldi"\nface = "avatars/vivaldi.png"\n'],
+    ["cast.toml", 'developer = "vivaldi"\n'],   // the source says who plays its template: the screen reads the face there
     ["skills/manage-card/SKILL.md", "---\nname: manage-card\ndescription: Tenir sa carte.\n---\n"],
   ]) {
     mkdirSync(dirname(join(templates, path)), { recursive: true });

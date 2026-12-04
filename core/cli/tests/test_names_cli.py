@@ -3,6 +3,7 @@ name what a person reads. A name that is the id says nothing more, and is not re
 
 import json
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy_cli.common import named
@@ -16,7 +17,7 @@ BOARD = (
 def persona(world, id, name):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+    write_agent(folder, id, persona=f'name = "{name}"\n')
 
 
 def test_a_name_is_shown_beside_an_id_unless_it_is_the_id():

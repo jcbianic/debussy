@@ -1,16 +1,18 @@
 """The fiche of an agent (`agent/fiche.py`): what the instance's steward is told, when the Director opens a discussion about it. Pure: it
 reads an `AgentDetail` and the agent's file, and says them in a bounded page that points back to `debussy agent show` for the rest."""
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth, agent_fiche
 
 SHOWN = 10  # the assignments a fiche lists at most (agent/fiche.py)
-FILE = 'instructions = "Tu mènes."\nmodel = "opus"\neffort = "high"\nallowed_tools = ["Read", "Bash"]\n[persona]\nname = "Léa"\n'
+FILE = 'instructions = "Tu mènes."\nmodel = "opus"\neffort = "high"\nallowed_tools = ["Read", "Bash"]\n'
+PERSONA = 'name = "Léa"\n'
 
 
 def played(world, n=1):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "lead.toml").write_text(FILE)
+    write_agent(folder, "lead", FILE, PERSONA)
     for i in range(1, n + 1):
         world.assignments.tell(
             AssignmentTell(name=f"lead-{i}", text="x", birth=Birth(role="lead", owner=f"ticket:{i}", title=f"Ticket {i}"))
@@ -36,7 +38,7 @@ def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_a
 
 def test_the_fiche_says_the_department_alone_else_no_attachment(world):
     assert "rattachement : aucun" in fiche(world) and "rend compte" not in fiche(world)
-    (world.folder.parent / "agents" / "lead.toml").write_text('department = "Tech"\n' + FILE)
+    write_agent(world.folder.parent / "agents", "lead", 'department = "Tech"\n' + FILE, PERSONA)
     page = agent_fiche(world.assignments.agent("lead"), world.assignments.agent_assignments("lead").assignments)
     assert "- service Tech" in page and "rattachement" not in page
 

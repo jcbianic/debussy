@@ -4,6 +4,7 @@
 import subprocess
 from dataclasses import replace
 
+from conftest import write_agent
 from debussy import git
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation, Library
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -58,7 +59,7 @@ def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_no
 def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_served(world, client):
     repository = world.folder.parent
     (repository / "agents").mkdir(exist_ok=True)
-    (repository / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\nface = "imagery/ravel.svg"\n')
+    write_agent(repository / "agents", "lead", persona='name = "Ravel"\nface = "imagery/ravel.svg"\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     d = client.get("/agents/lead").json()
     mine = client.get("/agents/lead/assignments", params={"among": "own"}).json()
@@ -76,7 +77,7 @@ def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refus
     assert client.get("/agents/personne").status_code == 404
     assert client.get("/agents/Pas%20un%20id").status_code == 422
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nface = "debussy.toml"\n')
+    write_agent(world.folder.parent / "agents", "lead", "", persona='name = "Lead"\nface = "debussy.toml"\n')
     assert client.get("/agents/lead/face").status_code == 422
 
 
@@ -112,7 +113,7 @@ def test_an_agents_page_counts_its_missions_and_its_comparison_route_is_gone(wor
 
 def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignment(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\nface = "imagery/ravel.svg"\n')
+    write_agent(world.folder.parent / "agents", "lead", persona='name = "Ravel"\nface = "imagery/ravel.svg"\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     owner = client.get("/sessions/lead-7").json()["session"]["owner"]
     assert owner == "assignment:1"
@@ -473,12 +474,15 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
-    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n\n[persona]\nface = "avatars/ravel.png"\n'
+    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n'
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "ravel.toml").write_text(text)
     (root / "agents" / "bad.toml").write_text(text.replace("agent show", "agent shw"))
+    (root / "personas").mkdir()
+    (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
+    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"\x89PNG\r\n\x1a\nravel")
     (root / "skills" / "tdd").mkdir(parents=True)
@@ -535,7 +539,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
 def test_the_title_of_an_agent_is_written_by_patch_and_a_bad_one_or_an_unknown_agent_is_refused(world, client):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "lead.toml").write_text('[persona]\nname = "Léa"\n')
+    write_agent(folder, "lead", persona='name = "Léa"\n')
     ok = client.patch("/agents/lead", json={"title": "Cheffe", "description": "Elle mène."})
     assert ok.status_code == 200 and (ok.json()["agent"]["title"], ok.json()["agent"]["description"]) == ("Cheffe", "Elle mène.")
     assert client.patch("/agents/ghost", json={"title": "x", "description": ""}).status_code == 404

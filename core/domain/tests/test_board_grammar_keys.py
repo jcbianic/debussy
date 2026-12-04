@@ -7,7 +7,7 @@ import textwrap
 import pytest
 
 from debussy.board import grammar
-from debussy.board.grammar import CORE_KEYS, FORMER_KEYS, KEYS
+from debussy.board.grammar import CORE_KEYS, KEYS
 from debussy.kernel.errors import DomainError
 
 INLINE = {
@@ -52,8 +52,8 @@ def docstring() -> list[tuple[str, list[str], str]]:
 
 
 def read(table: str) -> frozenset[str]:
-    """What the docstring owes a table: the keys the reader reads, bar the former forms and the core's."""
-    return KEYS[table] - FORMER_KEYS.get(table, frozenset()) - CORE_KEYS.get(table, frozenset())
+    """What the docstring owes a table: the keys the reader reads, bar the core's."""
+    return KEYS[table] - CORE_KEYS.get(table, frozenset())
 
 
 def test_the_docstring_has_the_tables_of_the_grammar_and_no_other():
@@ -77,10 +77,8 @@ def test_the_keys_written_in_a_line_are_named_in_the_text_of_their_table(table):
         assert re.search(rf"\b{key}\b", text), f"`{key}` of {table} is not named in the text of [{HOST[table]}]"
 
 
-def test_a_former_or_core_key_is_read_and_a_table_without_keys_is_unknown():
-    assert all(k in KEYS for k in {*FORMER_KEYS, *CORE_KEYS})
-    assert all(KEYS[t] >= k for t, k in CORE_KEYS.items())  # the core's keys are read, though the docstring does not list them
-    assert not any(FORMER_KEYS[t] & read(t) for t in FORMER_KEYS)
+def test_a_core_key_is_read_though_the_docstring_does_not_list_it():
+    assert all(KEYS[t] >= k for t, k in CORE_KEYS.items())
 
 
 FULL = """

@@ -8,7 +8,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from conftest import touching
+from conftest import touching, write_agent
 from debussy import agent as agent_brick
 from debussy import ids
 from debussy.agent import Assignments, AssignmentTell, Birth
@@ -76,18 +76,16 @@ def test_an_agent_is_born_then_its_first_session_started_owned_by_it_bearing_its
 # ---- its declared role (ADR 0032)
 
 
-def declare(world, id, text):
-    folder = world.folder.parent / "agents"
-    folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text(text)
+def declare(world, id, text, persona=None):
+    write_agent(world.folder.parent / "agents", id, text, persona)
 
 
 def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launched_with(world):
     declare(
         world,
         "lead",
-        'instructions = "Tu mènes le ticket."\nmodel = "sonnet"\neffort = "low"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n'
-        '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
+        'instructions = "Tu mènes le ticket."\nmodel = "sonnet"\neffort = "low"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n',
+        persona='name = "Ravel"\nface = "imagery/ravel.png"\n',
     )
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     s = world.sessions.get("lead-7").session
@@ -109,7 +107,8 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
     declare(
         world,
         "lead",
-        'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
+        'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n',
+        persona='name = "Ravel"\nface = "imagery/ravel.png"\n',
     )
     declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0076)
     declare(world, "scribe", 'effort = "low"\n')
@@ -408,7 +407,7 @@ def test_owners_read_at_once_check_the_agents_files_once_whatever_their_assignme
 
 
 def test_owners_read_at_once_are_named_by_their_key_or_their_name_and_an_unknown_one_is_not_found(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\n')
     for n in range(3):
         tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
     tell(world, "scout-0", "y", Birth(role="scout", owner="assignment:lead-0"))
@@ -503,12 +502,12 @@ def test_the_former_roles_folder_is_refused_saying_where_an_agent_is_written(wor
 
 
 def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_newest_first(world):
-    declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n', persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     first = tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     world.agent.finish(first.run, cost=0.25)
     world.sessions.sweep()
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))  # born of the same file: the same version
-    declare(world, "lead", 'model = "opus"\nskills = ["tdd", "pr"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # a new one
+    declare(world, "lead", 'model = "opus"\nskills = ["tdd", "pr"]\n', persona='name = "Ravel"\nface = "imagery/ravel.png"\n')  # a new one
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
     d = world.assignments.agent("lead")
     assert (d.agent.id, d.agent.declared_by, d.agent.model, d.agent.skills, d.agent.name, d.agent.face) == (
@@ -537,13 +536,13 @@ def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_new
 
 
 def test_a_version_is_not_made_by_its_persona_its_face_its_model_its_effort_nor_the_way_its_file_is_written(world):
-    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "sonnet"\n', persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     declare(
         world,
         "lead",
-        '# Ravel, en somme\nmodel = "opus"\neffort = "max"\ninstructions = """\nTu mènes.\n"""\n'
-        '[persona]\nface = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
+        '# Ravel, en somme\nmodel = "opus"\neffort = "max"\ninstructions = """\nTu mènes.\n"""\n',
+        persona='face = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
     )
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
@@ -609,7 +608,7 @@ def test_the_order_of_a_list_of_permissions_makes_no_version(world):
 
 
 def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
-    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "opus"\nskills = ["pr"]\n[persona]\nname = "Ravel"\n')
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "opus"\nskills = ["pr"]\n', persona='name = "Ravel"\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     kept = json.loads(world.ledger.db.execute("SELECT agent FROM assignments WHERE name = 'lead-7'").fetchone()[0])
     assert kept == {
@@ -649,7 +648,7 @@ def test_an_assignment_born_before_its_agent_was_kept_is_read_from_its_words_for
 
 
 def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_version_of_its_own(world, tmp_path):
-    declare(world, "lead", 'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
+    declare(world, "lead", 'instructions = "Tu mènes."\n', persona='name = "Ravel"\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     unkept(world, "lead-7", tmp_path)  # its instructions are read as it received them, after who it presents itself as
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
@@ -733,7 +732,7 @@ def test_the_instances_declaration_is_the_one_read(world):
 
 def test_the_face_is_the_image_its_persona_names_in_the_instances_repository(world):
     repository = world.folder.parent
-    declare(world, "lead", '[persona]\nface = "imagery/ravel.png"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.NOT_FOUND, "NO_FACE")  # named, but no such file
     (repository / "imagery").mkdir()
     (repository / "imagery" / "ravel.png").write_bytes(b"\x89PNG")
@@ -750,10 +749,10 @@ def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_
     outside.write_bytes(b"\x89PNG")
     (repository / "imagery").mkdir(parents=True)
     (repository / "imagery" / "out.png").symlink_to(outside)  # a path the grammar lets through, a file outside the repository
-    declare(world, "lead", '[persona]\nface = "imagery/out.png"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/out.png"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
     (repository / "notes.txt").write_text("secret")
-    declare(world, "lead", '[persona]\nface = "notes.txt"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "notes.txt"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
 
 
@@ -766,18 +765,18 @@ def played(world, name="lead-7", role="lead"):
 
 
 def test_the_persona_of_an_assignment_is_its_agents_name_and_face_read_from_its_file_today(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     a = played(world)
     p = world.assignments.persona(world.sessions.get("lead-7").session.owner)
     assert (p.id, p.name, p.has_face) == ("lead", "Ravel", True)
     assert world.assignments.persona(a.key) == p
-    declare(world, "lead", '[persona]\nname = "Satie"\n')  # the file of today: no migration, the reading changes
+    declare(world, "lead", "", persona='name = "Satie"\n')  # the file of today: no migration, the reading changes
     p = world.assignments.persona(a.key)
     assert (p.name, p.has_face) == ("Satie", False)
 
 
 def test_a_persona_read_again_opens_nothing_even_just_after_its_file_was_written(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # written now: a file the folder would read again
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')  # written now: a file the folder would read again
     a = played(world)
     world.assignments.persona(a.key)
     with touching() as touched:
@@ -786,13 +785,13 @@ def test_a_persona_read_again_opens_nothing_even_just_after_its_file_was_written
 
 
 def test_the_persona_carries_the_role_and_its_description_read_with_the_names_and_opening_nothing(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n')
+    declare(world, "lead", 'title = "Product Owner"\ndescription = "Tient le cap."\n', persona='name = "Ravel"\n')
     a = played(world)
     world.assignments.persona(a.key)
     with touching() as touched:
         p = world.assignments.persona(a.key)
     assert (p.title, p.description, touched) == ("Product Owner", "Tient le cap.", [])
-    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\n')
     p = world.assignments.persona(a.key)
     assert (p.title, p.description) == ("", "")
 
@@ -803,17 +802,17 @@ def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face(world):
     assert (p.id, p.name, p.has_face) == ("lead", "lead", False)
 
 
-def test_a_file_that_does_not_read_gives_a_bare_persona_and_raises_nothing(world):
-    declare(world, "lead", '[persona]\nname = "Chef"\n')
+def test_a_file_that_does_not_read_raises_nothing_and_the_cast_still_names_its_persona(world):
+    declare(world, "lead", "", persona='name = "Chef"\n')
     a = played(world)
     assert world.assignments.persona(a.key).name == "Chef"
-    declare(world, "lead", "modele = 1\n")  # does not read: the agent is read bare, nothing raised
+    declare(world, "lead", "modele = 1\n")  # does not read: nothing raised, and who plays it is `cast.toml`'s, not the file's
     p = world.assignments.persona(a.key)
-    assert (p.name, p.has_face) == ("lead", False)
+    assert (p.name, p.has_face) == ("Chef", False)
 
 
 def test_an_archived_assignment_still_has_its_persona(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    declare(world, "lead", "", persona='name = "Ravel"\n')
     told = tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     world.sessions.archive(told.session)
     a = world.assignments.get("lead-7").assignment
@@ -831,7 +830,7 @@ def test_an_owner_that_is_no_assignment_has_no_persona_and_an_assignment_there_i
 
 
 def test_an_agent_is_read_with_its_department(world):
-    declare(world, "ravel", 'department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
+    declare(world, "ravel", 'department = "Tech"\n', persona='name = "Maurice Ravel"\n')
     declare(world, "satie", 'department = "Tech"\n')
     declare(world, "faure", "")
     faure, ravel, satie = world.assignments.agents().agents
@@ -855,9 +854,9 @@ def test_the_listing_gathers_the_agents_by_department_by_name_those_without_one_
 
 
 def test_the_agents_of_a_department_are_ordered_by_their_shown_name_then_by_id(world):
-    declare(world, "a", 'department = "Tech"\n[persona]\nname = "Zoé"\n')
-    declare(world, "b", 'department = "Tech"\n[persona]\nname = "Anna"\n')
-    declare(world, "d", 'department = "Tech"\n[persona]\nname = "Anna"\n')
+    declare(world, "a", 'department = "Tech"\n', persona='name = "Zoé"\n')
+    declare(world, "b", 'department = "Tech"\n', persona='name = "Anna"\n')
+    declare(world, "d", 'department = "Tech"\n', persona='name = "Anna"\n')
     declare(world, "c", 'department = "Tech"\n')  # no name: shown by its id
     [tech] = world.assignments.agents().departments
     assert tech.agents == ["b", "d", "c", "a"]
@@ -937,14 +936,14 @@ def test_an_agent_that_declares_no_harness_runs_on_claude_code(world):
 
 
 def test_an_agent_says_its_short_title_and_without_one_none_is_made_up(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\ntitle = "Designer UX/UI"\n')
-    declare(world, "scribe", '[persona]\nname = "Satie"\n')
+    declare(world, "lead", 'title = "Designer UX/UI"\n', persona='name = "Ravel"\n')
+    declare(world, "scribe", "", persona='name = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.title, scribe.title) == ("Designer UX/UI", "")
 
 
 def test_an_agent_says_its_description_and_without_one_none_is_made_up(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\ndescription = "Dessine les écrans.\\nPense aux usages."\n')
-    declare(world, "scribe", '[persona]\nname = "Satie"\n')
+    declare(world, "lead", 'description = "Dessine les écrans.\\nPense aux usages."\n', persona='name = "Ravel"\n')
+    declare(world, "scribe", "", persona='name = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.description, scribe.description) == ("Dessine les écrans.\nPense aux usages.", "")

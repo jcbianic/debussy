@@ -8,7 +8,7 @@ import threading
 import pytest
 from pydantic import ValidationError
 
-from conftest import statted
+from conftest import statted, write_agent
 from debussy import board as board_brick
 from debussy import ids
 from debussy.board import (
@@ -457,7 +457,7 @@ def test_a_steward_no_file_names_is_the_agent_that_comes_from_the_board_steward_
 def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_and_its_post_brief_is_told_first(world):
     roles = world.folder.parent / "agents"
     roles.mkdir()
-    (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
+    write_agent(roles, "chef", 'model = "haiku"\ninstructions = "Tu diriges."\n', persona='name = "Ravel"\n')
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "chef", brief = "Regarde les cartes." }\n'))
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("steward-b")
@@ -1081,7 +1081,7 @@ def shown(b):
 
 def test_a_board_without_a_repository_reads_as_before(world):
     b = world.define("b", TWO)
-    assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""  # the Product, its file names none
+    assert shown(b) == [("product", "acme/produit", "", True)]  # the Product, its file names none
     assert [r.product for r in b.repositories] == [True]
     declared = world.define("p", TWO + '[[repositories]]\nid = "product"\nrepository = "acme/autre"\ndefault = true\n')
     assert [r.product for r in declared.repositories] == [False]  # an id says nothing: only a file that names none gets the Product
@@ -1089,58 +1089,29 @@ def test_a_board_without_a_repository_reads_as_before(world):
     assert shown(bare.get("b").board) == []
 
 
-def test_the_board_view_lists_its_repositories_and_says_when_one_is_to_migrate(world):
+def test_the_board_view_lists_its_repositories(world):
     two = (
         TWO
         + '[[repositories]]\nid = "app"\nrepository = "acme/app"\nrole = "l\'app"\ndefault = true\n'
         + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
     )
     b = world.define("c", two)
-    assert shown(b) == [("app", "acme/app", "l'app", True), ("api", "acme/api", "", False)] and b.migration == ""
-    legacy = world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    assert shown(legacy) == [("site", "acme/site", "", True)]
-    assert legacy.migration == '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n'
-    assert world.boards.check(TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')).migration == legacy.migration
+    assert shown(b) == [("app", "acme/app", "l'app", True), ("api", "acme/api", "", False)]
 
 
-@pytest.mark.parametrize("empty", ['""', '"   "'])
-def test_an_empty_former_repository_key_reads_as_a_board_on_the_product(world, empty):
-    text = TWO.replace('name = "Deux"', f'name = "Deux"\nrepository = {empty}')
-    b = world.define("e", text)
-    assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""
-    assert world.boards.check(text).migration == ""
-    body = world.sessions.get(world.boards.tell("e", "bonjour").name).messages[0].body
-    assert "à migrer" not in body
-
-
-def test_a_definition_stored_in_the_former_form_reads_as_before_and_is_flagged(world):
-    plain = TWO + '[[types]]\nid = "card"\nlabel = "Carte"\n'
-    before = world.define("old", plain)
-    legacy = plain.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')
-    world.outdate("old", legacy)  # what a ledger from before the lot holds: the former form, never read by this grammar's pass
+def test_a_definition_stored_in_a_former_form_no_longer_reads_and_its_cards_are_refused(world):
+    world.define("old", TWO + '[[types]]\nid = "card"\nlabel = "Carte"\n')
+    world.outdate("old", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
     restarted = Boards(world.store._ledger, world.assignments, BoardFiles(world.folder), product="acme/produit", clock=world.clock)
-    after = restarted.get("old").board
-    for field in ("states", "columns", "types", "start"):
-        assert getattr(after, field) == getattr(before, field)
-    assert shown(after) == [("site", "acme/site", "", True)]
-    assert after.migration == '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n'
-    assert restarted.cycles("old").cards.start == "todo"
-
-
-def test_a_legacy_board_is_told_the_text_to_write(world):
-    world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    told = world.boards.tell("d", "bonjour")
-    body = world.sessions.get(told.name).messages[0].body
-    assert "[[repositories]]" in body and 'repository = "acme/site"' in body and "à migrer" in body
-    world.define("e", TWO)
-    assert "à migrer" not in world.sessions.get(world.boards.tell("e", "bonjour").name).messages[0].body
+    assert restarted.get("old").board.problem.startswith("board.repository : clé inconnue")
+    assert kind_of(lambda: restarted.rules("old")) == (Kind.REFUSED, "UNREADABLE")
 
 
 def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
     site = world.boards.create(NewBoard(name="Site", repository="acme/site", clone=str(tmp_path / "site"))).board
     assert "un `[[repositories]]` à `default = true`" in world.sessions.get(f"steward-{site}").messages[0].body
     assert 'repository = "acme/site"' in world.sessions.get(f"steward-{site}").messages[0].body
-    world.written(site, TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    world.written(site, TWO + '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n')
     c = world.boards.get(site).clones[0]
     assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed
     flux = world.boards.create(NewBoard(name="Flux", repository="acme/produit")).board  # the Product: nothing to write

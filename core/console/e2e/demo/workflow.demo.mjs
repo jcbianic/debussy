@@ -5,7 +5,7 @@
 // Not a check of the page (its components' tests are): a shot that reads wrong is a failure of the demo, and nothing is deposited.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { demoShot, onKilled } from "../env.mjs";
@@ -116,7 +116,10 @@ test("the workflow of a board, who steps in at each state and what it takes to e
     const from = process.env.DEMO_AVATARS && join(process.env.DEMO_AVATARS, `${face}.png`);
     if (from && existsSync(from)) copyFileSync(from, join(instance.instance, "avatars", `${face}.png`));
     else writeFileSync(join(instance.instance, "avatars", `${face}.png`), solid(64, 64, colours[i % colours.length]));
-    writeFileSync(join(instance.instance, "agents", `${id}.toml`), `department = "Demo"\n[persona]\nname = "${name}"\nface = "avatars/${face}.png"\n`);
+    writeFileSync(join(instance.instance, "agents", `${id}.toml`), 'department = "Demo"\n');
+    mkdirSync(join(instance.instance, "personas"), { recursive: true });
+    writeFileSync(join(instance.instance, "personas", `${id}.toml`), `name = "${name}"\nface = "avatars/${face}.png"\n`);
+    appendFileSync(join(instance.instance, "cast.toml"), `${id} = "${id}"\n`);
   });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
   assert.equal(instance.adopt("board", BOARD).status, 0);

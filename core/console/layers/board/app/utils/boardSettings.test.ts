@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardFile } from "./boards.ts";
-import { boardFamilyOf, boardHealth, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally } from "./boardSettings.ts";
+import { boardHealth, boardProblemFamily, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally } from "./boardSettings.ts";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
-const board = (more = {}) => ({ problem: "", migration: "", former: [], ...more });
+const board = (more = {}) => ({ problem: "", ...more });
 const health = (f: BoardFile | null, more = {}, dirty = false, refused = "", stale = false) => boardHealth({ file: f, board: board(more), dirty, refused, stale });
 
 test("a file that reads and a definition alike are healthy, with nothing to say", () => {
-  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false, migration: "", former: [] });
+  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", refused: "", draft: false, stale: false });
 });
 
 test("a file read but not adopted yet, or missing, asks for attention; an invalid one is bad, and says why", () => {
@@ -32,14 +32,6 @@ test("a draft waiting for a save warns, the view still showing the active defini
   assert.equal(h.draft, true);
 });
 
-test("a migration or a former form warns and is carried to the banner", () => {
-  const former = [{ place: "types[0].legacy", now: "handler" }];
-  const h = health(file("same"), { migration: "[[repositories]]", former });
-  assert.equal(h.tone, "warn");
-  assert.equal(h.migration, "[[repositories]]");
-  assert.deepEqual(h.former, former);
-});
-
 test("an active definition whose check was refused warns and says why; an unreadable one has no check to refuse", () => {
   const h = health(file("same"), {}, false, "agent : « zz » n'est plus déclaré");
   assert.equal(h.tone, "warn");
@@ -56,14 +48,14 @@ test("a file not read yet is not an alarm", () => {
 
 // The families of the page: one per table of the file, and the two read across (the posts held, the groups of issues).
 const detail = (more = {}, board = {}) => ({
-  board: { post: false, problem: "", migration: "", former: [], states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
+  board: { post: false, problem: "", states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
   clones: [],
   ...more,
 }) as unknown as Parameters<typeof boardSettings>[0];
 const fam = (list: ReturnType<typeof boardSettings>, id: string) => list.find((f) => f.id === id)!;
 
 test("the family of a place is read in one function, whatever the form of the place", () => {
-  const of = boardFamilyOf;
+  const of = boardProblemFamily;
   assert.equal(of("board"), "board");
   assert.equal(of("board.name"), "board");
   assert.equal(of("states[2]"), "states");
@@ -97,13 +89,11 @@ test("a table with a place is set, with its entries counted from the places; the
   assert.deepEqual([fam(list, "targets").status, fam(list, "targets").count, fam(list, "targets").line], ["default", 0, 0]);
 });
 
-test("a migration, a former form, an absent clone or a held routine is a warning on its family", () => {
-  const former = [{ place: "types[0].legacy", now: "handler" }];
-  const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { migration: "[[repositories]]", former }), { "types[0]": 3, "repositories[0]": 9 }, [], [{ held: "paused" }] as never);
-  assert.equal(fam(list, "types").status, "warn");
-  assert.deepEqual(fam(list, "types").alerts.map((a) => a.kind), ["former"]);
+test("an absent clone or a held routine is a warning on its family", () => {
+  const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }), { "types[0]": 3, "repositories[0]": 9 }, [], [{ held: "paused" }] as never);
+  assert.equal(fam(list, "types").status, "set");
   assert.equal(fam(list, "repositories").status, "warn");
-  assert.deepEqual(fam(list, "repositories").alerts.map((a) => a.kind), ["migration", "clone"]);
+  assert.deepEqual(fam(list, "repositories").alerts.map((a) => a.kind), ["clone"]);
   assert.equal(fam(list, "routines").status, "warn");
   assert.equal(fam(list, "states").status, "default");
 });
@@ -202,9 +192,8 @@ test("the tally counts the families of the file alone: those set, those by defau
 });
 
 test("the alerts of every family are listed in the order of the families, each with its family and its status", () => {
-  const former = [{ place: "types[0].legacy", now: "handler" }];
-  const list = boardSettings(detail({ clones: [{ repository: "docs", path: "/x", present: false, designated: false }] }, { former }), { "types[0]": 3, "repositories[0]": 9 }, [], []);
-  assert.deepEqual(boardAlerts(list), [{ family: "repositories", status: "warn", kind: "clone", place: "docs" }, { family: "types", status: "warn", kind: "former", place: "types[0].legacy" }]);
+  const list = boardSettings(detail({ clones: [{ repository: "docs", path: "/x", present: false, designated: false }] }), { "types[0]": 3, "repositories[0]": 9 }, [], []);
+  assert.deepEqual(boardAlerts(list), [{ family: "repositories", status: "warn", kind: "clone", place: "docs" }]);
   assert.deepEqual(boardAlerts(boardSettings(detail(), {}, [], [])), []);
 });
 

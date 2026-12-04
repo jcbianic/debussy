@@ -12,7 +12,7 @@ from debussy.agent import AgentEdit, Library
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
-FILE = 'instructions = "Tu mènes."  # keep\nmodel = "opus"\n\n[persona]\nname = "Léa"\n'
+FILE = 'instructions = "Tu mènes."  # keep\nmodel = "opus"\n\n[[requires]]\nsources = ["a/b"]\n'
 
 
 @pytest.fixture
@@ -108,14 +108,14 @@ def test_a_write_is_read_back_at_once(world, lead):
 
 
 def test_a_new_key_goes_after_the_last_line_before_the_first_table_and_a_line_is_replaced_whole(skills, lead):
-    lead.write_text('instructions = "x"\nskills = ["s0"]  # mine\n\n[persona]\n')
+    lead.write_text('instructions = "x"\nskills = ["s0"]  # mine\n\n[[requires]]\nsources = ["a/b"]\n')
     skills._install("lead", ["s1"], DIRECTOR)
-    assert lead.read_text() == 'instructions = "x"\nskills = ["s0", "s1"]\n\n[persona]\n'
+    assert lead.read_text() == 'instructions = "x"\nskills = ["s0", "s1"]\n\n[[requires]]\nsources = ["a/b"]\n'
     skills._uninstall("lead", ["s0", "s1"], DIRECTOR)
-    assert lead.read_text() == 'instructions = "x"\nskills = []\n\n[persona]\n'
-    lead.write_text('instructions = "x"\n\n[persona]\n')
+    assert lead.read_text() == 'instructions = "x"\nskills = []\n\n[[requires]]\nsources = ["a/b"]\n'
+    lead.write_text('instructions = "x"\n\n[[requires]]\nsources = ["a/b"]\n')
     skills._install("lead", ["s2"], DIRECTOR)
-    assert lead.read_text() == 'instructions = "x"\nskills = ["s2"]\n\n[persona]\n'
+    assert lead.read_text() == 'instructions = "x"\nskills = ["s2"]\n\n[[requires]]\nsources = ["a/b"]\n'
 
 
 def test_a_value_the_grammar_refuses_is_refused_before_anything_is_written(world, lead):

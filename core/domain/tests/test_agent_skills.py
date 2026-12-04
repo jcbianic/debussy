@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from conftest import write_agent
 from debussy import git
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Library, parse_agent
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -68,9 +69,8 @@ def library(world, tmp_path, remote):
     return Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
 
 
-def agent_file(world, text='instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n', id="lead"):
-    (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / f"{id}.toml").write_text(text)
+def agent_file(world, text='instructions = "Tu mènes."\n', id="lead"):
+    write_agent(world.folder.parent / "agents", id, text, 'name = "Ravel"\n')
 
 
 def toml(world) -> dict[str, Any]:
@@ -173,7 +173,7 @@ def test_a_skill_made_own_counts_in_its_library_until_it_is_unplugged(world, lib
     assert funnel(library) == {"acme/skills": (2, 1, 1)}
     library._uninstall("lead", ["tdd"], DIRECTOR)
     library.remove("acme/skills", DIRECTOR)
-    assert funnel(library) == {}  # its pin stays in skills.toml, its line is gone
+    assert funnel(library) == {}  # its pin stays in library.toml, its line is gone
     assert toml(world)["skill"][0]["own"] is True
 
 
@@ -385,34 +385,21 @@ def test_a_malformed_library_toml_is_refused_saying_where(world, library):
 
 
 def test_a_malformed_lockfile_names_the_file_it_read(world, library):
-    (world.folder.parent / "skills.toml").write_text("[[source")
-    with pytest.raises(DomainError) as e:
-        library.sources()
-    assert "skills.toml" in str(e.value) and "library.toml" not in str(e.value)
     (world.folder.parent / "library.toml").write_text("[[source")
     with pytest.raises(DomainError) as e:
         library.sources()
     assert "library.toml" in str(e.value)
 
 
-# ---- the old name, skills.toml (ADR 0088)
+# ---- skills.toml is no longer read
 
 
-def test_an_instance_with_only_skills_toml_works_as_before_and_is_migrated_at_the_first_write(world, library, remote):
+def test_an_instance_with_only_skills_toml_has_no_source_and_a_write_leaves_the_file(world, library, remote):
     folder = world.folder.parent
     (folder / "skills.toml").write_text('[[source]]\nsource = "acme/skills"\n')
-    library.update("acme/skills", DIRECTOR)
-    assert [s.source for s in library.sources()] == ["acme/skills"] and not (folder / "library.toml").exists()
-    library.pull(["tdd"], DIRECTOR)
-    assert not (folder / "skills.toml").exists()
-    assert toml(world)["source"] == [{"source": "acme/skills"}] and toml(world)["skill"][0]["name"] == "tdd"
-
-
-def test_library_toml_wins_when_both_files_exist(world, library):
-    folder = world.folder.parent
-    (folder / "skills.toml").write_text('[[source]]\nsource = "old/one"\n')
-    (folder / "library.toml").write_text('[[source]]\nsource = "new/one"\n')
-    assert [s.source for s in library.sources()] == ["new/one"]
+    assert library.sources() == []
+    library.add("acme/templates", DIRECTOR)
+    assert (folder / "skills.toml").exists() and [s.source for s in library.sources()] == ["acme/templates"]
 
 
 # ---- pulled
@@ -561,9 +548,7 @@ def test_skills_are_installed_in_the_agents_file_a_librarys_pulled_first_an_unkn
     assert library._install("lead", ["tdd"], DIRECTOR) == ["tdd"]
     assert by_name(library, "lead")["tdd"].state == "pulled" and by_name(library, "lead")["tdd"].installed
     assert library._install("lead", ["pr", "tdd"], DIRECTOR) == ["tdd", "pr"]
-    assert library._installed("lead") == ["tdd", "pr"] and file.read_text() == before.replace(
-        "\n[persona]", '\nskills = ["tdd", "pr"]\n[persona]'
-    )
+    assert library._installed("lead") == ["tdd", "pr"] and file.read_text() == before + 'skills = ["tdd", "pr"]\n'
     assert library._uninstall("lead", ["tdd"], DIRECTOR) == ["pr"]
     assert refusal(lambda: library._uninstall("lead", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NOT_INSTALLED")
     assert refusal(lambda: library._install("lead", ["tdd"], SESSION)) == (Kind.REFUSED, "DIRECTOR")

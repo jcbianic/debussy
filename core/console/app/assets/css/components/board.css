@@ -258,7 +258,6 @@
 .board-health__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .board-health__body p, .board-health__body ul, .board-health__body pre { margin: 0; }
 .board-health__body pre { overflow-x: auto; }
-.board-health__former { padding-left: 18px; }
 .board-health__since { color: var(--sk-ink2); }
 .board-health__draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .board-health__alerts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }

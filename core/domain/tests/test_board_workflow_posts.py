@@ -2,6 +2,8 @@
 Steward, its watch's, each state's Stage Steward, each type's handler), the recruits each state names, the ones the team lists that
 hold nothing and are on no state, and one table of the names and faces of every agent it cites."""
 
+from conftest import write_agent
+
 TEXT = (
     '[board]\nname = "Posté"\nsteward = "ravel"\nrecruits = ["chopin", "idle"]\n'
     '[[states]]\nid = "todo"\nrecruits = ["chopin"]\n'
@@ -14,12 +16,12 @@ TEXT = (
 def agents(world, **declared):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    for id, text in declared.items():
-        (folder / f"{id}.toml").write_text(text)
+    for id, (text, persona) in declared.items():
+        write_agent(folder, id, text, persona)
 
 
 def staffed(world):
-    agents(world, **{n: f'[persona]\nname = "{n.title()}"\n' for n in ("ravel", "satie", "lucie", "faure", "chopin", "idle")})
+    agents(world, **{n: ("", f'name = "{n.title()}"\n') for n in ("ravel", "satie", "lucie", "faure", "chopin", "idle")})
     return world.boards.check(TEXT).workflow
 
 
