@@ -7,10 +7,11 @@
 import type { AgentDetail, AgentView } from "../../utils/assignments";
 import SettingsHarness from "./SettingsHarness.vue";
 import { effortSource, handWritten, headCount, modelSource, pressed, type AgentSettings, type Source } from "../../utils/agentSettings.ts";
+import type { FieldState, SettingsField } from "../../composables/useAgentSettings.ts";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { EFFORTS, MODELS, modelName } from "../../../../../app/utils/models.ts";
 
-const props = defineProps<{ agent: AgentView; settings: AgentSettings; busy?: boolean; failure?: string; saved?: number; harnesses?: AgentDetail["harnesses"]; refused?: string; dropped?: { key: string; value: string }[] }>();
+const props = defineProps<{ agent: AgentView; settings: AgentSettings; busy?: boolean; failure?: string; harnesses?: AgentDetail["harnesses"]; refused?: string; dropped?: { key: string; value: string }[]; fields?: Partial<Record<SettingsField, FieldState>>; publication?: string }>();
 const emit = defineEmits<{ edit: [change: { harness?: string; model?: string; effort?: string }] }>();
 const label = useLabel();
 const { t } = useI18n();
@@ -24,14 +25,27 @@ const readonly = computed(() => {
 const head = computed(() => headCount(props.settings, props.agent.harness ?? "claude") ?? t("agent.settings.vibeCount"));
 
 // What the page shows pressed: the file's value, or the segment just clicked while it writes.
-const chosen = ref<{ field: "model" | "effort"; value: string } | null>(null);
-const shown = (field: "model" | "effort") => (props.busy && chosen.value?.field === field ? chosen.value.value : pressed(props.settings)[field]);
+const saving = (field: "model" | "effort") => props.fields?.[field]?.state === "saving";
+const shown = (field: "model" | "effort") => (saving(field) ? props.fields![field]!.value : pressed(props.settings)[field]);
+// What a taken value still waits for: its draft published (waiting, under way, or stuck), else only the next sessions.
+const leftOf = (): string => {
+  if (props.publication === "pending") return t("agent.settings.status.leftPending");
+  if (props.publication === "publishing") return t("agent.settings.status.leftPublishing");
+  if (props.publication === "stuck") return t("agent.settings.status.leftStuck");
+  return t("agent.settings.status.leftNext");
+};
+const status = (field: "model" | "effort") => {
+  const f = props.fields?.[field];
+  if (!f) return null;
+  const text = f.state === "saving" ? t("agent.settings.status.saving") : f.state === "refused" ? t("agent.settings.status.refused", { why: f.why }) : `${t("agent.settings.status.taken")} ${leftOf()}`;
+  return { state: f.state, text, icon: { saving: "i-lucide-loader-circle", taken: "i-lucide-check", refused: "i-lucide-triangle-alert" }[f.state] };
+};
 const extra = ref("");   // the model outside the list, kept once seen
 watch(() => handWritten(props.settings), (id) => { if (id) extra.value = id; }, { immediate: true });
 const choices = (list: readonly { id: string; label: Parameters<typeof label>[0]; hint?: Parameters<typeof label>[0] }[]) => list.map((c) => ({ id: c.id, label: label(c.label), ...(c.hint ? { hint: label(c.hint) } : {}) }));
 const models = computed(() => [...choices(MODELS), ...(extra.value ? [{ id: extra.value, label: modelName(extra.value), hint: extra.value }] : [])]);
 const efforts = computed(() => EFFORTS.map((e, i) => ({ id: e.id, label: label(e.label), ...(i ? { level: i as 1 | 2 | 3 | 4 | 5, hint: label(e.label) } : {}) })));
-const edit = (field: "model" | "effort", value: string) => { chosen.value = { field, value }; emit("edit", { [field]: value }); };
+const edit = (field: "model" | "effort", value: string) => emit("edit", { [field]: value });
 const said = (s: Source) => [
   ...(s.lead ? [{ text: label(s.lead), code: false }] : []), ...(s.code ? [{ text: s.code, code: true }] : []), ...(s.key ? [{ text: label(s.key), code: false }] : []),
 ];
@@ -56,18 +70,18 @@ const facts = computed(() => [
       </div>
       <template v-else>
         <div class="agent-set">
-          <p class="agent-set__label">{{ $t('agent.settings.model') }}</p>
-          <BaseSegmented :model-value="shown('model')" :options="models" :label="$t('agent.settings.model')" :busy="busy" data-test="agent-model" @update:model-value="(v) => edit('model', v)" />
+          <p class="agent-set__label">{{ $t('agent.settings.model') }}<span v-if="status('model')" class="agent-set__status" :data-state="status('model')!.state" role="status" data-test="agent-model-status"><UIcon :name="status('model')!.icon" class="icon-s" />{{ status('model')!.text }}</span></p>
+          <BaseSegmented :model-value="shown('model')" :options="models" :label="$t('agent.settings.model')" :busy="saving('model')" data-test="agent-model" @update:model-value="(v) => edit('model', v)" />
           <p class="agent-set__source" data-test="agent-model-source"><template v-for="(part, i) in said(modelSource(settings))" :key="i"><template v-if="i"> · </template><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></p>
         </div>
         <div class="agent-set">
-          <p class="agent-set__label">{{ $t('agent.settings.effort') }}</p>
-          <BaseSegmented :model-value="shown('effort')" :options="efforts" :label="$t('agent.settings.effort')" :busy="busy" data-test="agent-effort" @update:model-value="(v) => edit('effort', v)" />
+          <p class="agent-set__label">{{ $t('agent.settings.effort') }}<span v-if="status('effort')" class="agent-set__status" :data-state="status('effort')!.state" role="status" data-test="agent-effort-status"><UIcon :name="status('effort')!.icon" class="icon-s" />{{ status('effort')!.text }}</span></p>
+          <BaseSegmented :model-value="shown('effort')" :options="efforts" :label="$t('agent.settings.effort')" :busy="saving('effort')" data-test="agent-effort" @update:model-value="(v) => edit('effort', v)" />
           <p class="agent-set__source" data-test="agent-effort-source"><template v-for="(part, i) in said(effortSource(settings, agent.harness ?? 'claude'))" :key="i"><template v-if="i"> · </template><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></p>
         </div>
       </template>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-triangle-alert" data-test="agent-settings-failure">{{ failure }}</BaseNotice>
-      <p :key="saved" class="agent-note" role="status" :data-flash="saved ? '' : undefined" data-test="agent-settings-note"><UIcon name="i-lucide-clock" class="icon-s" /><span><template v-if="saved"><span class="agent-note__saved" data-test="agent-settings-saved">{{ $t('agent.settings.saved') }} </span></template>{{ $t('agent.settings.applies') }}</span></p>
+      <p class="agent-note" data-test="agent-settings-note"><UIcon name="i-lucide-clock" class="icon-s" /><span>{{ $t('agent.settings.applies') }}</span></p>
     </div>
   </BaseFold>
 </template>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { effortSource, handWritten, headCount, modelSource, pressed, type AgentSettings } from "./agentSettings.ts";
+import { effortSource, handWritten, headCount, modelSource, pressed, publicationOf, type AgentSettings } from "./agentSettings.ts";
 
 const s = (o: Partial<AgentSettings>): AgentSettings => ({ model: "sonnet", model_from: "instance", effort: "", effort_from: "harness", ...o });
 
@@ -39,4 +39,16 @@ test("the effort's source line: the level's name and its id, or the default of t
   assert.deepEqual(effortSource(s({ effort: "high", effort_from: "agent" }), "claude"), { lead: "shell.effort.high", code: "high" });
   assert.deepEqual(effortSource(s({}), "claude"), { key: "agent.settings.from.claude" });
   assert.deepEqual(effortSource(s({}), "vibe"), { key: "agent.settings.from.vibe" });
+});
+
+test("what a taken value waits for follows the draft: nothing when it is not kept or empty, pending, under way, stuck", () => {
+  const w = (o: Record<string, unknown> = {}) => ({ armed: true, asked: false, count: 0, outcome: null, ...o });
+  assert.equal(publicationOf(undefined), "");
+  assert.equal(publicationOf(w({ armed: false, count: 2 })), "");
+  assert.equal(publicationOf(w()), "");
+  assert.equal(publicationOf(w({ count: 1 })), "pending");
+  assert.equal(publicationOf(w({ count: 1, asked: true })), "pending");
+  assert.equal(publicationOf(w({ count: 1, outcome: { state: "publishing" } })), "publishing");
+  assert.equal(publicationOf(w({ count: 1, outcome: { state: "conflict" } })), "stuck");
+  assert.equal(publicationOf(w({ outcome: { state: "published" } })), "");
 });
