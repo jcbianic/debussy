@@ -187,7 +187,7 @@ def test_an_unknown_model_is_judged_on_the_window_kept_from_a_run_that_said_it()
     assert d.context is not None and (d.context.window, d.context.share, d.context.level) == (300_000, 0.5, "ok")
 
 
-# ---- card 341: a cut is never silent: the light view carries the whole size and says whether it cut
+# ---- a cut is never silent: the light view carries the whole size and says whether it cut
 
 
 def call(name, given, output=None):
