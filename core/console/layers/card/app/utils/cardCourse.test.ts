@@ -37,13 +37,13 @@ test("a type with no decision (large, quick) and a card on no board draw each pi
   assert.deepEqual(named(frieze({ course: [] })), ["heading:undeclared", "piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
 });
 
-test("a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
+test("340:C9 a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
   const other = { ...PR, type: "notes", label: "Les notes" };
   assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-7), ["piece:pr", "heading:undeclared", "piece:notes", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
   assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["heading:undeclared", "piece:framing", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
 });
 
-test("no title « Hors déclaration » when every type deposited is placed by the course", () => {
+test("340:C9 no title « Hors déclaration » when every type deposited is placed by the course", () => {
   assert.ok(!named(frieze({ groups: [{ label: "", types: SHELVES }] })).includes("heading:undeclared"));
 });
 

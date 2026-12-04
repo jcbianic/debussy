@@ -61,16 +61,19 @@ def file(tmp_path):
     return f
 
 
+@pytest.mark.proves("340:C1")
 def test_an_undeclared_type_without_the_prefix_is_refused_as_today(landing, file):
     assert refused(lambda: landing.cards.deposit("1", "note-de-route", [file], HANDLER)) == (Kind.INVALID, "ARTIFACT")
 
 
+@pytest.mark.proves("340:C2")
 def test_a_free_file_is_deposited_and_its_line_carries_the_free_type(landing, file):
     a = landing.cards.deposit("1", "free:note-de-route", [file], HANDLER)[0]
     assert a.type == "free:note-de-route"
     assert landing.cards.deposited("1", "free:note-de-route").files[0].text == "une note"
 
 
+@pytest.mark.proves("340:C3")
 def test_a_free_link_is_deposited_and_read_back_as_a_link(landing):
     landing.cards.deposit("1", "free:lien", caller=HANDLER, url=PR)
     shelf = next(t for g in landing.cards.get("1").groups for t in g.types if t.type == "free:lien")
@@ -79,37 +82,46 @@ def test_a_free_link_is_deposited_and_read_back_as_a_link(landing):
     assert (d.form, [f.url for f in d.files]) == ("link", [PR])
 
 
+@pytest.mark.proves("340:C3")
 def test_a_free_type_takes_no_interactive_flag_and_no_commit(landing, file):
     assert refused(lambda: landing.cards.deposit("1", "free:x", [file], HANDLER, interactive=True)) == (Kind.INVALID, "INTERACTIVE")
     assert refused(lambda: landing.cards.deposit("1", "free:x", [file], HANDLER, commit="abc"))[0] == Kind.INVALID
 
 
+@pytest.mark.proves("340:C3")
 def test_a_free_type_needs_a_file_or_an_address(landing):
     assert refused(lambda: landing.cards.deposit("1", "free:x", caller=HANDLER))[0] == Kind.INVALID
 
 
+@pytest.mark.proves("340:C4")
 @pytest.mark.parametrize("type", ["free:", "free:Pas Un Mot", "free:a:b", "free:" + "a" * 41])
 def test_a_free_type_needs_a_word(landing, file, type):
     assert refused(lambda: landing.cards.deposit("1", type, [file], HANDLER)) == (Kind.INVALID, "ARTIFACT")
 
 
+@pytest.mark.proves("340:C5")
 def test_two_free_deposits_of_a_word_are_two_versions(landing, file):
     landing.cards.deposit("1", "free:note", [file], HANDLER)
     landing.cards.deposit("1", "free:note", [file], HANDLER)
     assert landing.cards.deposited("1", "free:note").version == 2
 
 
+@pytest.mark.proves("340:C6")
 def test_a_free_deposit_named_after_a_declared_type_opens_no_gate(landing, file):
+    shut = refused(lambda: landing.cards.set("2", Change.to_state("landing")))  # a card with no deposit at all
     landing.cards.deposit("1", "free:notes", [file], HANDLER)
-    assert refused(lambda: landing.cards.set("1", Change.to_state("landing"))) is not None
+    assert shut[0] == Kind.REFUSED
+    assert refused(lambda: landing.cards.set("1", Change.to_state("landing"))) == shut
 
 
+@pytest.mark.proves("340:C6")
 def test_a_free_deposit_does_not_move_the_gate(landing, file):
     before = landing.cards.get("1").gate
     landing.cards.deposit("1", "free:note", [file], HANDLER)
     assert landing.cards.get("1").gate == before
 
 
+@pytest.mark.proves("340:C8")
 def test_whoever_may_not_deposit_a_declared_type_may_not_deposit_a_free_one(landing, file):
     OTHER = Caller("session", landing.sessions.get("card-2").session.id)
     declared = refused(lambda: landing.cards.deposit("1", "notes", [file], OTHER))
