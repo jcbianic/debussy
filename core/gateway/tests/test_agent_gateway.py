@@ -708,25 +708,15 @@ def test_instructions_are_read_and_written_by_the_fingerprint_and_a_stale_one_is
     assert client.get("/agents/ghost/instructions").status_code == 404
 
 
-def test_a_patch_hands_the_commit_to_the_steward_with_the_message_and_the_get_says_where_it_stands(world, client):
+def test_a_patch_writes_the_instructions_and_the_get_says_where_the_commit_stands(world, client):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "lead.toml").write_text("instructions = 'Tu mènes.'\n")
-    asked = []
-    world.committing = lambda id, path, message, caller: asked.append((id, path, message))
     got = client.get("/agents/lead/instructions").json()
-    assert got["commit"] == {"state": "written", "hash": "", "why": ""}  # nothing commits it here: not a repository
-    put = client.patch(
-        "/agents/lead", json={"instructions": "Tu tranches.", "fingerprint": got["fingerprint"], "message": "lead : tranche"}
-    )
+    assert got["commit"] == {"state": "written", "hash": "", "why": ""}  # no draft records it here: not a repository
+    put = client.patch("/agents/lead", json={"instructions": "Tu tranches.", "fingerprint": got["fingerprint"]})
     assert put.status_code == 200 and put.json()["instructions"]["commit"]["state"] == "written"
-    assert asked == [
-        (
-            "lead",
-            "agents/lead.toml",
-            "lead : tranche\n\nCe fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit.",
-        )
-    ]
+    assert client.get("/agents/lead/instructions").json()["text"] == "Tu tranches."
 
 
 def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, tmp_path):

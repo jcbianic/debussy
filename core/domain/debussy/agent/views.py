@@ -305,8 +305,8 @@ class AgentOwn(View):
 
 
 class Commit(View):
-    """Where the commit of a file the Director wrote stands (`model.commit_state`): `committed` (with its short id in `hash`), `committing`,
-    `failed` (`why`) or `written`; read again each time, never stored."""
+    """Where the commit of a file the Director wrote stands: `committed` (with its short id in `hash`) once the draft has recorded it, `written`
+    while it has not; `committing` and `failed` (`why`) were the states of the Instance Steward's commit, which is gone. Read each time."""
 
     state: Literal["written", "committing", "committed", "failed"]
     hash: str = ""
