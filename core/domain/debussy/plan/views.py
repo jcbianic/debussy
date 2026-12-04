@@ -9,6 +9,18 @@ from debussy.plan.cut import Cut
 from debussy.plan.model import Feature, Intake, PlanChange, Release, feature_key, intake_key, name_of, release_key
 
 
+class PlanRecruit(View):
+    """An agent of the plan's team (`recruits` of `plans/plan.toml`, card 346): the agent, its name, whether its file gives it an image to
+    fetch, whether one of the Director's conversations with it about the plan runs (`working`) or has its last word (`awaits`: it waits for
+    the answer)."""
+
+    agent: str
+    agent_name: str
+    has_face: bool
+    working: bool = False
+    awaits: bool = False
+
+
 class IntakeProgress(View):
     """What an armed intake reads of its card, computed at each reading (`progress.py`): the card, its phase (`working`, `finished`,
     `failed` or `archived`), its state, its column and activity word on its board, and its sub-cards counted when it is a parent."""

@@ -653,9 +653,10 @@ INTERFACE = {
     # ticket 05 (PR F): + PlanArming and the verbs `arm` and `arming`: a ready intake is armed as a card through Card's creation, and the load of its board is asked when the Director opens the arming
     # ticket 06 (PR G): + NewFeature, FeatureView and SCHEMA_V2: a feature gathers intakes under a destination (`create` takes a `NewFeature`, `set` a `feature:N` key and `PlanChange.attached`); no verb
     # ticket 08 (PR I): + NewRelease, ReleaseView and SCHEMA_V3: a release gathers features for a delivery, made by `create`, filed and delivered by `set` (`PlanChange.filed`, `delivered`); no verb
+    # card 346 (T1a): + recruits, the plan's team (`recruits = [...]` of `plans/plan.toml`), read for the console's team region and the CLI
     "plan": (
         19,
-        8,
+        9,
     ),
     "queue": (
         26,

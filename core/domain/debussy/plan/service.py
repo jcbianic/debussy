@@ -15,6 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import overload
 
+from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card import Arm, Cards, CardView, NewCard
 from debussy.kernel.caller import Caller, is_director
@@ -40,12 +41,15 @@ from debussy.plan.views import (
     PlanArming,
     PlanIssue,
     PlanIssues,
+    PlanRecruit,
     PlanView,
     ReleaseView,
     RowView,
     TakeIssue,
     TileView,
 )
+
+OWNER = "plan:plan"  # the owner of the plan's conversations (`agent.parse_owner` accepts `plan:`): one plan, so one name
 
 
 class Plan:
@@ -57,7 +61,9 @@ class Plan:
         file: Path | None = None,
         boards: Boards | None = None,
         cards: Cards | None = None,
+        agents: Assignments | None = None,
     ):
+        self._agents = agents
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
@@ -192,6 +198,7 @@ class Plan:
         text, problem = kept, ""
         try:
             definition.horizons(found or "")
+            definition.recruits(found or "")
             text = found or ""
         except ValueError as e:
             problem = str(e)
@@ -199,6 +206,25 @@ class Plan:
             return  # nothing changed: the pass writes nothing, so the ledger's mark stays
         with self._lock, self._store.transaction():
             self._store.define(text, problem, self._clock())
+
+    def recruits(self) -> list[PlanRecruit]:
+        """The plan's team (card 346), as `plans/plan.toml` lists it, in its order: each agent with its name and face, and whether a
+        conversation of the Director with it about the plan runs or waits for his answer. An agent the instance does not declare is listed by
+        its id. The agents' files are read, the lock is not held for it."""
+        with self._lock:
+            team = definition.recruits(self._store.definition()[0])
+        known = {a.id: a for a in self._agents.agents().agents} if self._agents else {}
+        mine = [a for a in self._agents.owned(OWNER).assignments if a.thread == "talk" and not a.archived] if self._agents else []
+        return [
+            PlanRecruit(
+                agent=id,
+                agent_name=(a.name if (a := known.get(id)) else "") or id,
+                has_face=bool(a and a.face),
+                working=any(t.current is not None and t.current.busy for t in mine if t.role == id),
+                awaits=any(t.current is not None and t.current.awaits for t in mine if t.role == id),
+            )
+            for id in team
+        ]
 
     def _horizons(self) -> tuple[str, ...]:
         text, _ = self._store.definition()
