@@ -45,7 +45,9 @@ GRACE = 2.0  # seconds a command has to end on SIGTERM when its client is gone, 
 CHUNK = 65536
 AWAY = "cette commande lance du travail sur la machine du siège ; un run qui travaille ailleurs ne la demande pas"
 MACHINE = ("run", "test")  # the nouns whose every verb runs work on the Hub's machine (the queue's), and `card artifact --run`
-OUTSIDE = "un run qui travaille ailleurs ne lit aucun fichier du siège : un fichier se donne par files, en chemin relatif qui ne remonte pas"
+OUTSIDE = (
+    "un run qui travaille ailleurs ne lit aucun fichier du siège : un fichier se donne par files, en chemin relatif qui ne remonte pas"
+)
 NO_RUN = "ce jeton n'est pas celui d'un run vivant"
 _reaping: set[asyncio.Task[None]] = set()  # the kills in progress: a task kept by no one may be collected before it ends
 

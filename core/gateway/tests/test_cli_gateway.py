@@ -240,7 +240,13 @@ def test_a_cloud_run_reads_no_file_of_the_machine_through_its_arguments(served):
     )
     token = world.agent.launches[-1][0].token
     base = ("card", "artifact", "--id", "1", "--type", "review")
-    for tail in (("--file", "/etc/hosts"), ("--file", "../x"), ("--file=/etc/hosts",), ("--file", "~/.ssh/id_ed25519"), ("--file=a/../../x",)):
+    for tail in (
+        ("--file", "/etc/hosts"),
+        ("--file", "../x"),
+        ("--file=/etc/hosts",),
+        ("--file", "~/.ssh/id_ed25519"),
+        ("--file=a/../../x",),
+    ):
         status, _, out, err, code = call(client, token, *base, *tail, files={})
         assert (status, code, out) == (200, [3], b""), tail
         assert "files" in err.decode()

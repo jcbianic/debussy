@@ -269,7 +269,7 @@ class Pump:
                     raise Ended("pump", "la clé Anthropic est refusée") from None
                 if e.code < 500 and e.code != 429:
                     raise Ended("pump", f"Anthropic répond {e.code}") from None
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 pass
             failures += 1
             if failures > RETRIES:

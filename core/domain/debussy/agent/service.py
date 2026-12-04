@@ -258,7 +258,9 @@ class Assignments:
         self._w = Gestures(
             draft, agents.parent if agents is not None else None
         )  # where the verbs write, and the gesture each is (ADR 0063, D3)
-        self._outgoing = outgoing  # the repositories the owner lets leave for a cloud harness, asked of the root of a chain of owners at each launch
+        self._outgoing = (
+            outgoing  # the repositories the owner lets leave for a cloud harness, asked of the root of a chain of owners at each launch
+        )
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes

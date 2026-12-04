@@ -51,7 +51,9 @@ class _Script:
 class FakeAgent:
     def __init__(self, first_pid: int = 4000, known: Sequence[Traits] | None = None):
         self._pid = first_pid
-        self._known = tuple(known) if known is not None else (claude.TRAITS, vibe.TRAITS, managed.TRAITS)  # it plays every harness the real adapters run
+        self._known = (
+            tuple(known) if known is not None else (claude.TRAITS, vibe.TRAITS, managed.TRAITS)
+        )  # it plays every harness the real adapters run
         self._runs: dict[str, _Script] = {}
         self.launches: list[tuple[Launch, str | None]] = []  # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
