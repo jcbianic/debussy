@@ -6,9 +6,9 @@
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { EFFORTS, MODELS, effortSegments, modelName } from "../../../../../app/utils/models.ts";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
-import type { Tuned, tuningShown } from "../../utils/cardTuning.ts";
+import type { Tuned, TuningShown } from "../../utils/cardTuning.ts";
 
-const props = defineProps<{ shown: ReturnType<typeof tuningShown>; harnesses: Tuned["harnesses"]; unheld: Tuned["unheld"] }>();
+const props = defineProps<{ shown: TuningShown; harnesses: Tuned["harnesses"]; unheld: Tuned["unheld"] }>();
 const emit = defineEmits<{ pick: [field: "harness" | "model" | "effort", value: string] }>();
 const open = ref(false);
 const { t } = useI18n();
