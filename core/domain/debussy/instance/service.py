@@ -59,6 +59,7 @@ from typing import Any, Literal
 from pydantic import Field, computed_field
 
 from debussy.agent import AgentPost, Attachment
+from debussy import git
 from debussy.instance import align as aligning
 from debussy.instance import curtain, palette, rename, style
 from debussy.instance import extensions as talk
@@ -68,14 +69,14 @@ from debussy.instance.align import Aligned
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
-from debussy.instance.draft import Worktree
+from debussy.instance.draft import Outcome, Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.draft import Gestures
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.views import View
@@ -379,6 +380,33 @@ class Keeper:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
         done = self._draft.publish()
         return Published(url=done.url, title=done.title, aligned=self.align(caller, follow))
+
+    def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
+        """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
+        (`follow` asks the update, it never waits for it), and how it went kept for `published()`. None when nothing was asked."""
+        if self._draft is None or not self._draft.take():
+            return None
+        self._draft.keep(Outcome(state="publishing"))
+        done = self._published(follow)
+        self._draft.keep(done)
+        return done
+
+    def _published(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome:
+        assert self._draft is not None
+        try:
+            merged = self._draft.publish()
+        except DomainError as e:
+            return Outcome(state="conflict" if e.code == "CONFLICT" else "failed", why=e.why)
+        try:
+            aligned = self.align(DIRECTOR, follow)
+        except DomainError as e:
+            files = aligning.blockers(git.standing(self._need().folder)) if e.code == "ALIGN_BLOCKED" else []
+            return Outcome(state="align_refused", title=merged.title, url=merged.url, why=e.why, files=files)
+        return Outcome(state="published", title=merged.title, url=merged.url, files=aligned.invalid)
+
+    def published(self) -> Outcome | None:
+        """How the last publication the Director's gesture asked went (None: none yet)."""
+        return self._draft.outcome() if self._draft is not None else None
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

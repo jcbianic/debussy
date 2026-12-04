@@ -18,17 +18,33 @@ anything, and a publication refuses (`DRAFT_WRITING`) while a file is written an
 from __future__ import annotations
 
 import fcntl
+import json
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 
 from debussy import git
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import refused
+from debussy.kernel.views import View
 
 BRANCH = "debussy/draft"  # Debussy's alone: one constant
 FOLDER = "draft"  # in the runtime's folder
 LOCK = "draft.lock"
+PUBLISH = "PUBLISH"  # in the runtime's folder: a publication asked, by a gesture of the Director (card 331, T5)
+PUBLISHED = "PUBLISHED"  # in the runtime's folder: how the last publication went
+
+
+class Outcome(View):
+    """How a publication the Director's gesture asked went: `publishing`, `published` (the pull request merged and the root aligned),
+    `conflict` (the draft stays), `align_refused` (merged, the root not aligned: `files` says why), or `failed`."""
+
+    state: Literal["publishing", "published", "conflict", "align_refused", "failed"]
+    title: str = ""
+    url: str = ""
+    why: str = ""
+    files: list[str] = []
 
 
 def title(subjects: Sequence[str]) -> str:
@@ -63,6 +79,29 @@ class Worktree:
         with self._one_at_a_time():
             self._unless_busy("le geste attend qu'elle soit finie")
             git.record(self._folder, list(paths), said)
+        if is_director(caller):  # the Director's gesture is published by the `debussy start` that runs, or by the next one
+            (self._runtime / PUBLISH).write_text("")
+
+    def take(self) -> bool:
+        """The publication asked, taken: the request is removed. False when none was asked."""
+        request = self._runtime / PUBLISH
+        if not request.exists():
+            return False
+        request.unlink(missing_ok=True)
+        return True
+
+    def asked(self) -> bool:
+        return (self._runtime / PUBLISH).exists()
+
+    def keep(self, outcome: Outcome) -> None:
+        self._runtime.mkdir(parents=True, exist_ok=True)
+        (self._runtime / PUBLISHED).write_text(outcome.model_dump_json())
+
+    def outcome(self) -> Outcome | None:
+        try:
+            return Outcome.model_validate(json.loads((self._runtime / PUBLISHED).read_text()))
+        except (OSError, ValueError):
+            return None
 
     def removed(self) -> set[str]:
         return git.removed(self._folder)
