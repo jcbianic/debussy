@@ -13,20 +13,26 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
+from debussy.kernel.errors import not_found
 from debussy.session.model import Context, Run, filled
 from debussy.session.views import (
     AccessView,
     ChangeView,
     ConnectorView,
     ContextView,
+    MessageView,
     SkillView,
     ToolCount,
     ToolView,
     Trace,
     TracedRun,
     TraceStep,
+    Verbatim,
+    VerbatimRun,
+    VerbatimStep,
+    VerbatimTool,
 )
 
 MCP_TOOL = re.compile(r"mcp__(.*?)__(.*)")  # a tool of an MCP server, as the runtime names it: `mcp__<server>__<tool>`
@@ -37,8 +43,10 @@ DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
 
 @dataclass(frozen=True)
 class Call:
-    """A tool call: its name, a short line of what it was given (`arg`), what it answered (`output`, cut), whether it succeeded.
-    `skill` is the skill's name when the tool is `Skill`."""
+    """A tool call: its name, a line of what it was given (`arg`), what it answered (`output`), whether it succeeded. `skill` is the
+    skill's name when the tool is `Skill`. A parse gives it whole; `stream.abridge` cuts `arg` and `output` and drops `input` (what the
+    tool was given), the sizes of the whole texts staying: `input_size` (its JSON), `output_size`, and `input_cut` (the line leaves
+    part of the input out)."""
 
     name: str
     arg: str
@@ -46,6 +54,18 @@ class Call:
     ok: bool = True
     skill: str = ""
     at: str = ""  # when the assistant event that carried it was stamped (the ledger's form); "" when the stream did not say
+    input: dict[str, Any] = field(default_factory=dict)
+    input_size: int = 0
+    input_cut: bool = False
+    output_size: int = 0
+
+
+@dataclass(frozen=True)
+class Said:
+    """Something a run said: its `text` (cut in the light view) and the `size` of the whole, in characters."""
+
+    text: str
+    size: int
 
 
 @dataclass(frozen=True)
@@ -93,7 +113,7 @@ class Usage:
 class RunTrace:
     """What one run did. `order` interleaves `says` and `calls` as the stream did: a letter each, `s` the next say, `t` the next call."""
 
-    says: tuple[str, ...] = ()
+    says: tuple[Said, ...] = ()
     calls: tuple[Call, ...] = ()
     edits: tuple[Edit, ...] = ()
     init: Init = field(default_factory=Init)
@@ -188,22 +208,72 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], cwd: str) -> Trac
     )
 
 
-def _steps(t: RunTrace) -> list[TraceStep]:
-    """A run's words and calls, interleaved as `order` says they came; what `order` does not cover follows, words then calls."""
+def interleave(t: RunTrace) -> list[Said | Call]:
+    """A run's words and calls, interleaved as `order` says they came; what `order` does not cover follows, words then calls. The one
+    place that fixes a step's index: `Trace` and `Verbatim` both count steps by it."""
     say, call = iter(t.says), iter(t.calls)
-    steps: list[TraceStep] = []
+    found: list[Said | Call] = []
     for k in t.order:
         if k == "s" and (s := next(say, None)) is not None:
-            steps.append(TraceStep(say=s))
+            found.append(s)
         elif k == "t" and (c := next(call, None)) is not None:
-            steps.append(TraceStep(tool=_tool(c)))
-    return [*steps, *(TraceStep(say=s) for s in say), *(TraceStep(tool=_tool(c)) for c in call)]
+            found.append(c)
+    return [*found, *say, *call]
+
+
+def _steps(t: RunTrace) -> list[TraceStep]:
+    return [
+        TraceStep(say=x.text, say_size=x.size, say_cut=x.size > len(x.text)) if isinstance(x, Said) else TraceStep(tool=_tool(x))
+        for x in interleave(t)
+    ]
+
+
+def verbatim(session: str, runs: Sequence[tuple[Run, RunTrace | None, list[MessageView]]], step: int | None = None) -> Verbatim:
+    """What the runs of `session` said and did, whole: each with the messages it read and its result (its trace None: its stream was
+    not read). With `step`, only the step of that index (the one `Trace` places there) of each run, and neither messages nor result.
+    A `step` no run has is not found."""
+    out: list[VerbatimRun] = []
+    for r, t, told in runs:
+        steps = [_whole(i, x) for i, x in enumerate(interleave(t))] if t is not None else []
+        if step is not None and t is not None:
+            if step >= len(steps):
+                raise not_found("NOT_FOUND", f"pas de pas {step} au run {r.n} ({len(steps)} pas)")
+            steps = [steps[step]]
+        out.append(
+            VerbatimRun(
+                n=r.n,
+                id=r.id,
+                read=t is not None,
+                told=[] if step is not None else told,
+                steps=steps,
+                result="" if step is not None else r.result,
+            )
+        )
+    return Verbatim(session=session, runs=out)
+
+
+def _whole(i: int, x: Said | Call) -> VerbatimStep:
+    if isinstance(x, Said):
+        return VerbatimStep(i=i, say=x.text)
+    return VerbatimStep(i=i, tool=VerbatimTool(name=x.name, input=x.input, output=x.output, ok=x.ok, at=x.at))
 
 
 def _tool(c: Call) -> ToolView:
     """A call as the view shows it: the one place that reads a tool's name for its MCP server (`MCP_TOOL`)."""
     m = MCP_TOOL.match(c.name)
-    return ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=m[2] if m else "")
+    return ToolView(
+        name=c.name,
+        arg=c.arg,
+        output=c.output,
+        ok=c.ok,
+        at=c.at,
+        server=m[1] if m else "",
+        server_tool=m[2] if m else "",
+        input_size=c.input_size,
+        input_cut=c.input_cut,
+        output_size=c.output_size,
+        output_cut=c.output_size > len(c.output),
+    )
 
 
 def _cut(lines: list[str]) -> list[str]:

@@ -28,6 +28,9 @@ export type Detail = Schemas["Detail"];
 export type Trace = Schemas["Trace"];
 export type TracedRun = Schemas["TracedRun"];
 export type TraceStep = Schemas["TraceStep"];
+/** The whole text of what a run said and did, read again from its stream on demand (`GET /sessions/{key}/verbatim`). */
+export type Verbatim = Schemas["Verbatim"];
+export type VerbatimStep = Schemas["VerbatimStep"];
 export type Capacity = Schemas["Capacity"];
 /** The caps on the runs at once, where the cap comes from and its bounds; and what sets it (`PUT /sessions/ceilings`). */
 export type Ceilings = Schemas["Ceilings"];

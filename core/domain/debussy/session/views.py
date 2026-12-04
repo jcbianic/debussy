@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
 
@@ -148,6 +148,10 @@ class ToolView(View):
     at: str = ""  # when the call was made (its event's stamp); empty when the stream did not say
     server: str = ""  # the MCP server it belongs to; empty for a tool of none
     server_tool: str = ""  # its name within that server
+    input_size: int = 0  # characters of what it was given, whole (its JSON)
+    input_cut: bool = False  # `arg` does not show all of it
+    output_size: int = 0  # characters of what it answered, whole
+    output_cut: bool = False  # `output` is only an extract
 
 
 class RunModelView(View):
@@ -616,6 +620,8 @@ class TraceStep(View):
     """One step of a run: something it said on the way (`say`), or a tool it called (`tool`, with what it answered)."""
 
     say: str = ""
+    say_size: int = 0  # characters of what it said, whole
+    say_cut: bool = False  # `say` is only an extract
     tool: ToolView | None = None
 
 
@@ -625,6 +631,43 @@ class TracedRun(View):
     id: str
     n: int
     steps: list[TraceStep]
+
+
+class VerbatimTool(View):
+    """A tool call in full: what it was given (`input`, in Claude Code's keys: Vibe's are translated) and what it answered."""
+
+    name: str
+    input: dict[str, Any]
+    output: str  # an image is written `[image]`
+    ok: bool = True
+    at: str = ""
+
+
+class VerbatimStep(View):
+    """One step of a run, whole: `i` is its place among the steps of its run, the same as in `Trace`."""
+
+    i: int
+    say: str = ""
+    tool: VerbatimTool | None = None
+
+
+class VerbatimRun(View):
+    """What one run said and did, whole. `read` is False when its stream was not read (absent at the Hub, or a harness with no reader):
+    then it has no steps, which does not mean it did nothing. With a `step` asked for, `told` and `result` are left empty."""
+
+    n: int
+    id: str
+    read: bool
+    told: list[MessageView] = []
+    steps: list[VerbatimStep] = []
+    result: str = ""
+
+
+class Verbatim(View):
+    """The whole of what a session's runs said and did (`Sessions.verbatim`), read again from their streams on demand."""
+
+    session: str
+    runs: list[VerbatimRun]
 
 
 class Trace(View):

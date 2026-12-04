@@ -1,6 +1,6 @@
 // The gateway's relay for the Session brick: a function per route, no rule. The shapes are in utils/sessions.ts. Only the brick's
 // other composables call it; the pages go through them.
-import type { Ceilings, Detail, Listing, NewSessionRequest, RunnerView, SessionView, SetCeilings, Told, Trace } from "../utils/sessions";
+import type { Ceilings, Detail, Listing, NewSessionRequest, RunnerView, SessionView, SetCeilings, Told, Trace, Verbatim } from "../utils/sessions";
 import type { Tree } from "../utils/sessionTree";
 
 const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
@@ -20,6 +20,8 @@ export const useSessionsApi = (gateway = useGateway()) => ({   // with the Direc
   glimpse: (key: string) => gateway<Detail>(at(key), { query: { steps: 1 } }),
   /** What its runs did: what they said and their tools, the files changed, the context, the folder (dearer: read on demand). */
   trace: (key: string) => gateway<Trace>(`${at(key)}/trace`),
+  /** The whole of one step of one run (its input and output, or what it said), read again from the stream: on a click, never in a loop. */
+  verbatim: (key: string, run: number, step: number) => gateway<Verbatim>(`${at(key)}/verbatim`, { query: { run, step } }),
   /** A session's family: its root, its sub-sessions, what was said. */
   tree: (key: string) => gateway<Tree>(`${at(key)}/tree`),
   /** The title only; empty, it is cleared. */

@@ -14,11 +14,12 @@ from typing import Any
 
 from debussy.kernel.clock import instant, stamp
 from debussy.session.model import ModelUsage, RateWindow
-from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
+from debussy.session.trace import Call, Edit, Init, RunTrace, Said, Usage
 
 STEP_TEXT_MAX = 2000
-OUTPUT_MAX = 2000  # what one tool answered, kept
+OUTPUT_MAX = 2000  # what one tool answered, kept in the light view
 ARG_MAX = 300
+IMAGE = "[image]"  # what an image in a tool's answer is written as
 
 
 @dataclass(frozen=True)
@@ -40,9 +41,10 @@ class Summary:
     per_run: bool = False  # `cost` and `models` are the run's own (Vibe), not cumulative over the session (Claude Code); ADR 0090, D7
 
 
-def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
+def parse_stream(lines: Sequence[str], *, whole: bool = False) -> tuple[Summary, list[Step], RunTrace]:
+    """What `lines` say of a run. The parse itself cuts nothing; unless `whole`, `abridge` shortens the texts before they are given."""
     summary, steps = Summary(), list[Step]()
-    says: list[str] = []
+    says: list[Said] = []
     calls: list[Call] = []
     order: list[str] = []  # `s` a say, `t` a call, as the stream gives them
     edits: list[Edit] = []
@@ -72,14 +74,23 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
             for block in message.get("content") or []:
                 if block.get("type") == "text" and block.get("text", "").strip():
                     text = block["text"].strip()
-                    steps.append(Step("say", text[:STEP_TEXT_MAX]))
-                    says.append(text[:STEP_TEXT_MAX])
+                    steps.append(Step("say", text))
+                    says.append(Said(text, len(text)))
                     order.append("s")
                 elif block.get("type") == "tool_use":
                     name, given = str(block.get("name", "?")), block.get("input") or {}
-                    steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"[:ARG_MAX]))
+                    steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"))
                     where[str(block.get("id", ""))] = len(calls)
-                    calls.append(Call(name, _arg(name, given), skill=str(given.get("skill", "")) if name == "Skill" else "", at=at))
+                    calls.append(
+                        Call(
+                            name,
+                            _arg(name, given),
+                            skill=str(given.get("skill", "")) if name == "Skill" else "",
+                            at=at,
+                            input=given,
+                            input_size=len(json.dumps(given, ensure_ascii=False)) if given else 0,
+                        )
+                    )
                     order.append("t")
                     edits += _edits(name, given)
             usage = message.get("usage") or {}
@@ -96,7 +107,8 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
                     and (i := where.get(str(block.get("tool_use_id", "")))) is not None
                 ):
                     c = calls[i]
-                    calls[i] = Call(c.name, c.arg, _text(block.get("content"))[:OUTPUT_MAX], not block.get("is_error"), c.skill, c.at)
+                    out = _text(block.get("content"))
+                    calls[i] = replace(c, output=out, output_size=len(out), ok=not block.get("is_error"))
         elif kind == "rate_limit_event":
             limits = rate_windows(ev.get("rate_limit_info")) or limits
         elif kind == "result":
@@ -113,7 +125,26 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
             summary = replace(summary, models=served)
     summary = replace(summary, rate_limits=limits)
     trace = RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window), order="".join(order))
-    return summary, steps, trace
+    return (summary, steps, trace) if whole else abridge(summary, steps, trace)
+
+
+def abridge(summary: Summary, steps: list[Step], trace: RunTrace) -> tuple[Summary, list[Step], RunTrace]:
+    """The light view of whole facts, and the only place that cuts: a say and an output to their bounds, a tool's line to `ARG_MAX`, its
+    input dropped (`input_size` and `input_cut` say what was left out). Sizes are those of the whole texts, in code points."""
+    short = [Step(s.kind, s.text[: STEP_TEXT_MAX if s.kind == "say" else ARG_MAX]) for s in steps]
+    calls = tuple(replace(c, arg=c.arg[:ARG_MAX], output=c.output[:OUTPUT_MAX], input={}, input_cut=_input_cut(c)) for c in trace.calls)
+    says = tuple(Said(s.text[:STEP_TEXT_MAX], s.size) for s in trace.says)
+    return summary, short, replace(trace, says=says, calls=calls)
+
+
+def _input_cut(c: Call) -> bool:
+    """Whether the line of a call (`arg`, kept to `ARG_MAX`) leaves part of its input out: not when the input is empty, when it has the
+    one key the line shows and that fits, or when the line is the whole JSON of the input and fits."""
+    if not c.input:
+        return False
+    if c.arg == json.dumps(c.input, ensure_ascii=False):
+        return len(c.arg) > ARG_MAX
+    return len(c.input) > 1 or len(c.arg) > ARG_MAX
 
 
 def rate_windows(info: Any) -> tuple[RateWindow, ...]:
@@ -145,8 +176,8 @@ def _arg(name: str, given: dict[str, Any]) -> str:
     """The short line of what a tool was given: the file, the command, the pattern; else its input as JSON."""
     for key in ("file_path", "path", "command", "pattern", "skill", "url", "query"):
         if given.get(key):
-            return str(given[key])[:ARG_MAX]
-    return json.dumps(given, ensure_ascii=False)[:ARG_MAX] if given else ""
+            return str(given[key])
+    return json.dumps(given, ensure_ascii=False) if given else ""
 
 
 def _text(content: Any) -> str:
@@ -154,7 +185,7 @@ def _text(content: Any) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+        return "\n".join(IMAGE if b.get("type") == "image" else str(b.get("text", "")) for b in content if isinstance(b, dict))
     return ""
 
 

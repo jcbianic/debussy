@@ -3,10 +3,12 @@
 // one is there): each run (SessionRun), then the messages no run has read yet (SessionQueue), then the `tail` slot (what a page puts at the end of
 // the thread: it knows nothing of it, and calls `follow` when the tail grew so that the thread stays stuck to the bottom). The input is the
 // `footer` slot. Presenter: the read and the acts are the page's.
+import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { Chat } from "../../utils/chat";
 import type { InForceTab } from "../../utils/sessionInForce";
 
-const props = defineProps<{ chat: Chat; session: string; now: number }>();
+const props = defineProps<{ chat: Chat; session: string; now: number; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
+defineEmits<{ unfold: [n: number, i: number]; retry: [n: number, i: number] }>();
 const scroller = ref<HTMLElement>();
 const { atBottom, measure, toBottom, follow, leave } = useStickyScroll(scroller);
 const current = ref(props.chat.runs.length);
@@ -44,7 +46,7 @@ defineExpose({ follow: () => { follow(); void nextTick(onScroll); } });
     </SessionRunNav>
     <div ref="scroller" class="chat__scroll" data-test="chat" @scroll="onScroll">
       <BaseEmpty v-if="empty">{{ $t('session.chat.empty') }}</BaseEmpty>
-      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" @in-force="showInForce" />
+      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" :reads="reads" @in-force="showInForce" @unfold="(n, i) => $emit('unfold', n, i)" @retry="(n, i) => $emit('retry', n, i)" />
       <SessionQueue :queue="chat.queue" :session="session" :who="chat.who" :waiting="chat.waiting" :persona="chat.persona" :harness="chat.harness" />
       <slot name="tail" />
     </div>

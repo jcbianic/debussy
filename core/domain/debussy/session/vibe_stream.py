@@ -20,8 +20,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from debussy.session.stream import ARG_MAX, OUTPUT_MAX, STEP_TEXT_MAX, Step, Summary, _arg, _edits
-from debussy.session.trace import Call, RunTrace
+from debussy.session.stream import Step, Summary, _arg, _edits, abridge
+from debussy.session.trace import Call, RunTrace, Said
 
 # Vibe's tools in Claude Code's names (D4); one it has no name for here keeps its own.
 TOOLS = {
@@ -49,7 +49,7 @@ class VibeRead:
     native: str = ""
 
 
-def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None) -> VibeRead:
+def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None, *, whole: bool = False) -> VibeRead:
     entries: dict[str, dict[str, Any]] = {}  # by id, in the order first seen; a later version replaces an earlier one
     native = ""
     for line in lines:
@@ -62,7 +62,7 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None) -> VibeRead:
         native = native or str(ev.get("sessionId") or "")
         entries[str(ev.get("id") or f"#{len(entries)}")] = ev
     steps: list[Step] = []
-    says: list[str] = []
+    says: list[Said] = []
     calls: list[Call] = []
     order: list[str] = []
     edits = []
@@ -72,23 +72,36 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None) -> VibeRead:
                 b["text"] for b in ev.get("content") or [] if isinstance(b, dict) and b.get("type") == "text" and b.get("text")
             )
             if text.strip():
-                steps.append(Step("say", text.strip()[:STEP_TEXT_MAX]))
-                says.append(text.strip()[:STEP_TEXT_MAX])
+                steps.append(Step("say", text.strip()))
+                says.append(Said(text.strip(), len(text.strip())))
                 order.append("s")
         elif ev.get("type") == "effect":
             detail, state = ev.get("detail") or {}, ev.get("state") or {}
             name = TOOLS.get(str(detail.get("toolName")), str(detail.get("toolName") or "?"))
             given = _claude_input(name, detail.get("input"))
+            # `outputText` is taken as Vibe records it: nothing here says whether Vibe itself truncates, so a cut made at its source is not marked (`abridge` marks only ours).
             output = str(state.get("outputText") or (state.get("error") or {}).get("message") or "")
-            steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"[:ARG_MAX]))
-            calls.append(Call(name, _arg(name, given), output[:OUTPUT_MAX], state.get("status") != "failed", str(given.get("skill", ""))))
+            steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"))
+            calls.append(
+                Call(
+                    name,
+                    _arg(name, given),
+                    output,
+                    state.get("status") != "failed",
+                    str(given.get("skill", "")),
+                    input=given,
+                    input_size=len(json.dumps(given, ensure_ascii=False)) if given else 0,
+                    output_size=len(output),
+                )
+            )
             order.append("t")
             edits += _edits(name, given)
     trace = RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), order="".join(order))
-    return VibeRead(_summary(export, says), tuple(steps), trace, native or str((export or {}).get("session_id") or ""))
+    summary, shown, trace = (_summary(export, says), steps, trace) if whole else abridge(_summary(export, says), steps, trace)
+    return VibeRead(summary, tuple(shown), trace, native or str((export or {}).get("session_id") or ""))
 
 
-def _summary(export: dict[str, Any] | None, says: list[str]) -> Summary:
+def _summary(export: dict[str, Any] | None, says: list[Said]) -> Summary:
     if export is None:  # the run is going on: nothing is known of its cost yet
         return Summary(per_run=True)
     failed = export.get("outcome") not in NOT_ERRORS
@@ -98,7 +111,7 @@ def _summary(export: dict[str, Any] | None, says: list[str]) -> Summary:
         cost=float(cost) if isinstance(cost, int | float) else None,
         turns=steps if isinstance(steps, int) else None,
         error=failed,
-        result=message if failed and message else (says[-1] if says else ""),
+        result=message if failed and message else (says[-1].text if says else ""),
         per_run=True,
     )
 

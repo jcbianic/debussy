@@ -44,7 +44,7 @@ from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
-from debussy.session.claude import read_stream
+from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 from debussy.worksite import Worksites
@@ -519,7 +519,7 @@ class World:
         self.runners = Runners(ledger, self.folder.parent / "runtime" / "runners", clock=clock)
         self.sessions = Sessions(
             ledger,
-            Harnesses([self.agent], remote=Remote(self.runners, {"claude": read_stream}))
+            Harnesses([self.agent], remote=Remote(self.runners, {"claude": READER}))
             if remote  # a session at a runner writes its orders, taken by hand; else the fake agent runs it as it would at the Hub
             else self.agent,
             runners=self.runners,

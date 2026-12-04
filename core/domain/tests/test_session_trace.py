@@ -1,7 +1,9 @@
 import json
 
+import pytest
+
 from debussy.session.model import Run
-from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
+from debussy.session.trace import Call, Edit, Init, RunTrace, Said, Usage
 from debussy.session.trace import digest as digest_of
 
 
@@ -103,7 +105,11 @@ def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goe
 
 
 def test_a_run_s_steps_are_its_words_and_calls_in_the_order_they_came():
-    t = tr(says=("je lis", "je corrige"), calls=(Call("Read", "/w/a.py", "42 lignes"), Call("Edit", "/w/a.py", ok=False)), order="stst")
+    t = tr(
+        says=(Said("je lis", 6), Said("je corrige", 10)),
+        calls=(Call("Read", "/w/a.py", "42 lignes"), Call("Edit", "/w/a.py", ok=False)),
+        order="stst",
+    )
     (run,) = digest([(1, t)]).runs
     assert [(s.say, s.tool.name if s.tool else None) for s in run.steps] == [
         ("je lis", None),
@@ -115,7 +121,7 @@ def test_a_run_s_steps_are_its_words_and_calls_in_the_order_they_came():
 
 
 def test_what_the_order_does_not_cover_follows_words_then_calls():
-    (run,) = digest([(1, tr(says=("un", "deux"), calls=(Call("Bash", "ls"),), order="t"))]).runs
+    (run,) = digest([(1, tr(says=(Said("un", 2), Said("deux", 4)), calls=(Call("Bash", "ls"),), order="t"))]).runs
     assert [s.say or (s.tool and s.tool.name) for s in run.steps] == ["Bash", "un", "deux"]
 
 
@@ -179,3 +185,81 @@ def test_an_unknown_model_is_judged_on_the_window_kept_from_a_run_that_said_it()
     done = (1, tr(init=init, usage=Usage(used=50_000, window=300_000)))
     d = digest([done, (2, tr(init=init, usage=Usage(used=150_000)))])
     assert d.context is not None and (d.context.window, d.context.share, d.context.level) == (300_000, 0.5, "ok")
+
+
+# ---- a cut is never silent: the light view carries the whole size and says whether it cut
+
+
+def call(name, given, output=None):
+    ev = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": name, "input": given}]}}
+    back = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": output}]}}
+    return [ev, back] if output is not None else [ev]
+
+
+def light(*events):
+    (run,) = digest([(1, stream(*events))]).runs
+    return run.steps
+
+
+@pytest.mark.proves("341:C3")
+def test_341_a_write_shows_a_short_line_and_says_its_input_is_cut():
+    (step,) = light(*call("Write", {"file_path": "/w/a.py", "content": "x" * 5000}))
+    tool = step.tool
+    assert tool is not None and len(tool.arg) <= 300
+    assert tool.input_size == len(json.dumps({"file_path": "/w/a.py", "content": "x" * 5000})) and tool.input_cut is True
+
+
+def test_341_an_input_the_line_shows_whole_is_not_cut():
+    for given in ({"file_path": "/w/a.py"}, {}, {"foo": "bar"}):
+        (step,) = light(*call("Read", given))
+        assert step.tool is not None and step.tool.input_cut is False
+    (step,) = light(*call("Bash", {"command": "ls", "description": "list"}))  # the line shows the command, not the description
+    assert step.tool is not None and step.tool.input_cut is True
+
+
+def test_341_an_output_over_its_bound_is_cut_and_says_how_long_it_was():
+    (step,) = light(*call("Bash", {"command": "ls"}, "y" * 7412))
+    t = step.tool
+    assert t is not None and len(t.output) == 2000 and (t.output_size, t.output_cut) == (7412, True)
+    (step,) = light(*call("Bash", {"command": "ls"}, "y" * 1999))
+    assert step.tool is not None and (len(step.tool.output), step.tool.output_size, step.tool.output_cut) == (1999, 1999, False)
+
+
+def test_341_a_long_say_is_cut_and_says_how_long_it_was():
+    reply = {"type": "assistant", "message": {"content": [{"type": "text", "text": "z" * 3100}]}}
+    (step,) = light(reply)
+    assert (len(step.say), step.say_size, step.say_cut) == (2000, 3100, True)
+
+
+def test_341_sizes_count_code_points_not_utf16_units():
+    text = "😀" * 2010  # 2 010 code points, 4 020 UTF-16 units
+    reply = {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+    (step,) = light(reply)
+    assert (len(step.say), step.say_size, step.say_cut) == (2000, 2010, True)
+
+
+def test_341_an_image_in_an_answer_is_written_as_image():
+    (step,) = light(*call("Read", {"file_path": "/w/a.png"}, [{"type": "image", "source": {}}, {"type": "text", "text": "ok"}]))
+    assert step.tool is not None and step.tool.output == "[image]\nok"
+
+
+def test_341_whole_gives_every_text_whole_and_the_default_cuts_all_of_them():
+    from debussy.session.stream import ARG_MAX, OUTPUT_MAX, STEP_TEXT_MAX, parse_stream
+
+    events = [
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "z" * 3100}]}},
+        *call("Write", {"file_path": "/w/a", "content": "x" * 5000}, "y" * 7000),
+    ]
+    lines = [json.dumps(e) for e in events]
+    _, _, whole = parse_stream(lines, whole=True)
+    assert len(whole.says[0].text) == 3100 and len(whole.calls[0].output) == 7000 and len(whole.calls[0].input["content"]) == 5000
+    _, short, light_ = parse_stream(lines)
+    assert [len(s.text) for s in short] == [STEP_TEXT_MAX, ARG_MAX]
+    assert len(light_.says[0].text) == STEP_TEXT_MAX and len(light_.calls[0].output) == OUTPUT_MAX and light_.calls[0].input == {}
+
+
+def test_341_the_steps_of_a_detail_keep_their_bound():
+    from debussy.session.stream import parse_stream
+
+    _, steps, _ = parse_stream([json.dumps(e) for e in call("Write", {"file_path": "/w/a", "content": "x" * 5000})])
+    assert len(steps[0].text) == 300

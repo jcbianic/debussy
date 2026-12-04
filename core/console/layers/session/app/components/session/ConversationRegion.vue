@@ -35,6 +35,8 @@ watch(() => !!chat.value, async () => {
   if (had) body.value?.querySelector("textarea")?.focus({ preventScroll: true });
 }, { flush: "pre" });
 const who = computed(() => chat.value?.persona ?? persona.value);
+// The whole text of a step, read on a click and nowhere else (T3): what the light view says of a step's sizes tells when a step read whole was read too soon (`useChatVerbatim`).
+const verbatim = useChatVerbatim(() => props.session, () => chat.value);
 const busy = computed(() => sending.busy.value || annotating.busy.value);
 </script>
 
@@ -42,7 +44,7 @@ const busy = computed(() => sending.busy.value || annotating.busy.value);
   <slot name="head" :persona="who" :session="data?.session ?? null" :retitle="retitle" :busy="busy" :failure="annotating.failure.value" />
   <div ref="body" v-bind="$attrs">
     <slot />
-    <SessionChat v-if="session && chat" ref="thread" :chat="chat" :session="session" :now="now">
+    <SessionChat v-if="session && chat" ref="thread" :chat="chat" :session="session" :now="now" :reads="verbatim.reads" @unfold="verbatim.read" @retry="verbatim.retry">
       <template v-if="$slots.tail" #tail><slot name="tail" :last="chat.last ?? null" /></template>
       <template #footer>
         <slot name="footer" />

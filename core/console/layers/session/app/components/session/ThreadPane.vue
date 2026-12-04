@@ -19,9 +19,11 @@ const { t } = useI18n();
   <div v-if="slots.actions" class="thread-acts" data-test="thread-actions"><slot name="actions" /></div>
   <div class="talk__body">
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="thread-failed">{{ t('session.thread.failed') }}</BaseNotice>
-    <SessionChat v-else-if="chat" :chat="chat" :session="session" :now="now">
-      <template v-if="slots.footer" #footer><slot name="footer" /></template>
-    </SessionChat>
+    <SessionVerbatimRegion v-else-if="chat" v-slot="{ reads, read, retry }" :session="session" :chat="chat">
+      <SessionChat :chat="chat" :session="session" :now="now" :reads="reads" @unfold="read" @retry="retry">
+        <template v-if="slots.footer" #footer><slot name="footer" /></template>
+      </SessionChat>
+    </SessionVerbatimRegion>
     <BaseEmpty v-else data-test="thread-reading">{{ t('session.thread.reading') }}</BaseEmpty>
   </div>
 </template>

@@ -11,8 +11,8 @@ import { countsText, pairView, partiesOf, sequence, buildPairs, waitText, type T
 const fr = tongueOf("fr");
 const en = tongueOf("en");
 
-const say = (text: string): TraceStep => ({ say: text, tool: null });
-const call = (ok = true): TraceStep => ({ say: "", tool: { name: "Read", arg: "a", output: "", ok, at: "", server: "", server_tool: "" } });
+const say = (text: string): TraceStep => ({ say: text, say_size: text.length, say_cut: false, tool: null });
+const call = (ok = true): TraceStep => ({ say: "", say_size: 0, say_cut: false, tool: { name: "Read", arg: "a", output: "", ok, at: "", server: "", server_tool: "", input_size: 0, input_cut: false, output_size: 0, output_cut: false } });
 const steps = (notes: number, tools: number, failed: number): TraceStep[] => [
   ...Array.from({ length: notes }, () => say("note")), ...Array.from({ length: tools - failed }, () => call()), ...Array.from({ length: failed }, () => call(false)),
 ];

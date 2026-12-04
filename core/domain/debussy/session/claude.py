@@ -34,7 +34,7 @@ from typing import Any
 
 from debussy.kernel import dotenv
 from debussy.kernel.work import Work
-from debussy.session.local import Supervised, skill_set
+from debussy.session.local import StreamReader, Supervised, skill_set
 from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary, parse_stream
@@ -105,6 +105,9 @@ class ClaudeLocal:
 
     def kill(self, ref: Ref) -> None:
         self._runs.stop(ref)
+
+    def verbatim(self, ref: Ref) -> RunTrace | None:
+        return read_whole(self._runs.file(ref.run, "jsonl"))
 
     def stream(self, run: str) -> Path:
         """The file a run's stream is written to: what a runner pushes to its Hub."""
@@ -266,3 +269,16 @@ def _parsed(path: str, mtime_ns: int, size: int) -> tuple[Summary, tuple[Step, .
         return Summary(), (), RunTrace()
     summary, steps, trace = parse_stream(lines)
     return summary, tuple(steps), trace
+
+
+def read_whole(path: Path) -> RunTrace | None:
+    """What a run's stream says, every text in full: read again at each call, never kept (a stream weighs up to megabytes). None when
+    the file is not there."""
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    return parse_stream(lines, whole=True)[2]
+
+
+READER = StreamReader(read_stream, read_whole)  # what the Hub reads a Claude Code run pushed to it with (`remote.Remote`)

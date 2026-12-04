@@ -79,3 +79,21 @@ test("it says now only in a replay", async () => {
   assert.equal((await open()).find("[data-test=join-now]"), null);
   assert.ok((await open({ replay: true })).find("[data-test=join-now]"));
 });
+
+test("341:C4 the star's panel unfolds the same call whole, through the same region", async () => {
+  const content = Array.from({ length: 60 }, (_, i) => `row ${i}`).join("\n");
+  serve();
+  gateway.on("GET /api/sessions/s2", { session: { id: "s2", name: "d1", status: "idle", owner: "director" }, runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-01-01T00:00:00Z", ended_at: "2026-01-01T00:01:00Z", cost_usd: 0, turns: 1 }], messages: [] });
+  gateway.on("GET /api/sessions/s2/trace", { runs: [{ n: 1, id: "r1", steps: [
+    { say: "", say_size: 0, say_cut: false, tool: { name: "Write", arg: "/w/a.py", output: "ok", ok: true, input_size: content.length + 30, input_cut: true, output_size: 2, output_cut: false } },
+  ] }] });
+  gateway.on("GET /api/sessions/s2/verbatim", { session: "s2", runs: [{ n: 1, id: "r1", read: true, told: [], result: "", steps: [{ i: 0, say: "", tool: { name: "Write", input: { file_path: "/w/a.py", content }, output: "ok", ok: true, at: "" } }] }] });
+  const { find } = await mount(RelationsJoin, props());
+  await settle();
+  (find(".work__line") as HTMLElement).click();
+  await settle();
+  (find(".call__line") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/sessions/s2/verbatim").map((c) => c.query), [{ run: 1, step: 0 }]);
+  assert.equal(find("[data-test=input-block] pre")?.textContent, content);
+});

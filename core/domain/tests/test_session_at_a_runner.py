@@ -14,7 +14,7 @@ from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Runners, serve
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions, SetCeilings, Start, Tell, performer
-from debussy.session.claude import ClaudeLocal, read_stream
+from debussy.session.claude import READER, ClaudeLocal
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 
@@ -59,7 +59,7 @@ class World:
             self.turn = serve(
                 HubInMemory(runners, self.runner, roots), {"run": performer(there, {"DEBUSSY_CLAUDE": str(stub)})}, there
             ).turn
-            harnesses = Harnesses([FakeAgent()], remote=Remote(runners, {"claude": read_stream}))  # the Hub runs nothing itself
+            harnesses = Harnesses([FakeAgent()], remote=Remote(runners, {"claude": READER}))  # the Hub runs nothing itself
         self.sessions = Sessions(ledger, harnesses, media=hub / "media", roots=roots, runners=runners)
         self.owner = director("jc") if self.runner else DIRECTOR  # a runner's ceilings are its Director's, the Hub's any Director's
 

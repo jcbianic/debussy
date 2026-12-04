@@ -261,6 +261,12 @@ What a session's runs did, read from what its harness reported: what they said, 
 context is. It is read apart, because it costs more. French: *trace*.
 _Avoid_: Log, history, telemetry
 
+**Verbatim**:
+The whole text of what a run said and did: every message it read, word it said, call with its input and its output, and its result, with
+nothing cut. It is read again from the run's stream when asked, one step at a time, and never kept. The **trace** keeps extracts and marks
+each cut; the verbatim is what a cut leaves out. French: *texte entier*.
+_Avoid_: Transcript (the file a harness keeps of a session; `debussy session transcript` prints the verbatim), full log
+
 **Tell**:
 The one act of speaking to a session: it starts it, resumes it, queues the message while a run goes, or holds it while a soft barrier
 objects. French: *dire*.

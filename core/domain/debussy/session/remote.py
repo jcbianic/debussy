@@ -4,6 +4,7 @@
                            at the take, never written), its ref the run's id
   observe(ref, n)          the run from its order: not taken, it waits (`Events.waiting`); not taken and its runner silent, it is
                            cancelled and withdrawn (`Events.withdrawn`)
+  verbatim(ref)            the run's whole trace, read again from the stream the runner pushed (None: the order is not taken)
   kill(ref)                an order not taken is cancelled
 
 It is given to `Harnesses` (`remote=`), which sends it every run of a session that works at a runner. It names no harness."""
@@ -52,7 +53,9 @@ class Remote:
         if order.report is not None and order.report.why:  # the runner ended its order saying why it would not run: a refusal
             return Events(alive=False, withdrawn=order.report.why)
         summary, steps_, trace = (
-            self._readers[ref.harness](self._runners.stream(order.id)) if ref.harness in self._readers else ((Summary(), (), RunTrace()))
+            self._readers[ref.harness].light(self._runners.stream(order.id))
+            if ref.harness in self._readers
+            else ((Summary(), (), RunTrace()))
         )
         done = order.report
         return Events(
@@ -64,6 +67,13 @@ class Remote:
             native=done.native if done else "",
             transcript=PlaceKey(done.transcript) if done and done.transcript else None,
         )
+
+    def verbatim(self, ref: Ref) -> RunTrace | None:
+        """The run's whole trace, read again from the stream the runner pushed; None when the order was not taken or the harness has no reader."""
+        order = self._order(ref.run)
+        if order is None or not order.taken_at or ref.harness not in self._readers:
+            return None
+        return self._readers[ref.harness].whole(self._runners.stream(order.id))
 
     def ready(self, harness: str, runner: str = "") -> str:
         return "" if harness in self._readers else f"le harnais {harness!r} n'est pas encore à l'atelier"
