@@ -625,14 +625,14 @@ def test_the_instance_reads_its_repository_now_and_fetches_at_most_once_a_minute
 def test_a_failed_fetch_keeps_the_last_figures_and_says_why_and_when(world, repo, tmp_path):
     k = repo.keeper(world, tmp_path)
     ok = k.repository(fresh=True)
-    assert ok.failed == "" and ok.checked_at == repo.at
+    assert ok.failed is False and ok.checked_at == repo.at
     repo.works = False
     repo.at = shifted(repo.at, 120)
     v = k.repository(fresh=True)
     assert (v.behind, v.gap) == (1, "behind")  # the remote refs did not move: the figures stand
-    assert v.failed and v.checked_at == repo.at and v.fetched_at == "2026-01-01T09:00:00Z"
+    assert v.failed is True and v.checked_at == repo.at and v.fetched_at == "2026-01-01T09:00:00Z"
     repo.works, repo.at = True, shifted(repo.at, 120)
-    assert k.repository(fresh=True).failed == ""
+    assert k.repository(fresh=True).failed is False
 
 
 @pytest.mark.proves("343:C9")

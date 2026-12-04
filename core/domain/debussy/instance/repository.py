@@ -48,7 +48,7 @@ class InstanceRepository(View):
     command: str = ""  # the command that pulls, composed by the module Git; the console copies it
     fetched_at: str = ""  # the last fetch that worked (git's FETCH_HEAD)
     checked_at: str = ""  # the last try, worked or not
-    failed: str = ""  # why the last try failed; empty when it worked
+    failed: bool = False  # the last try did not work; the console says it in its own words
     read_at: str = ""
 
     @computed_field  # type: ignore[prop-decorator]
@@ -85,7 +85,7 @@ class Watch:
     ):
         self._folder, self._look, self._fetch, self._clock = folder, look, fetch, clock
         self._lock = threading.Lock()
-        self._tried, self._failed = "", ""
+        self._tried, self._failed = "", False
         self._last = InstanceRepository(folder=str(folder))
 
     def last(self) -> InstanceRepository:
@@ -100,7 +100,7 @@ class Watch:
                 if due:
                     self._tried = at
             if due:
-                failed = "" if self._fetch(self._folder) else "the remote did not answer"
+                failed = not self._fetch(self._folder)
                 with self._lock:
                     self._failed = failed
                 p = self._look(self._folder)

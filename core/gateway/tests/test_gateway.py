@@ -600,7 +600,7 @@ def test_a_merge_not_pulled_shows_behind_after_a_fresh_check_and_leaves_once_pul
     git(demo_folder, "pull", "-q", "--ff-only")
     r = demo.get("/instance/repository").json()
     assert (r["gap"], r["behind"], r["commit"] != "") == ("", 0, True)
-    assert demo.get("/instance/repository").json()["failed"] == ""
+    assert demo.get("/instance/repository").json()["failed"] is False
     demo.get("/instance/repository")  # the attention follows the last reading
     assert "repo_behind" not in [a["kind"] for a in demo.get("/instance/upkeep").json()["attention"]]
 
