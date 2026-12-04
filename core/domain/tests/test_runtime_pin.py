@@ -42,55 +42,53 @@ def test_the_runtime_says_the_version_the_instance_pins(world, tmp_path):
     assert world.debussy.runtime.about().pinned is None  # bare: no instance
 
 
-def test_repin_moves_the_pin_to_the_newest_version_then_syncs_and_leaves_the_rest_of_the_file(world, tmp_path):
+def test_repin_moves_the_pin_to_the_newest_version_in_the_folder_it_is_given_then_locks_and_leaves_the_rest_of_the_file(world, tmp_path):
     here, file = installed(world, tmp_path)
-    synced: list[str] = []
-    moved = here.repin(lambda: synced.append(file.read_text()))
+    locked: list[str] = []
+    moved = here.repin(file.parent, lambda folder: locked.append((folder / "pyproject.toml").read_text()))
     assert (moved.before, moved.after) == ("0.1.0", "0.2.0")
-    assert file.read_text() == PYPROJECT.format(tag="0.2.0") and synced == [PYPROJECT.format(tag="0.2.0")]  # synced on the new pin
-    assert here.about().pinned == "0.2.0"  # what it says of the pin follows it
+    assert file.read_text() == PYPROJECT.format(tag="0.2.0") and locked == [PYPROJECT.format(tag="0.2.0")]  # locked on the new pin
+    assert here.pin() == "0.2.0"  # what it says of the pin follows it
 
 
-@pytest.mark.parametrize("stop", [RuntimeError("uv sync failed"), KeyboardInterrupt()])
-def test_whatever_stops_the_sync_puts_the_file_back_as_it_was_and_syncs_again(world, tmp_path, stop):
+def test_the_draft_s_file_is_moved_and_the_root_s_is_not(world, tmp_path):
+    here, file = installed(world, tmp_path)
+    draft = tmp_path / "draft"
+    draft.mkdir()
+    (draft / "pyproject.toml").write_text(PYPROJECT.format(tag="0.1.0"))
+    assert here.repin(draft, lambda folder: None).after == "0.2.0"
+    assert (draft / "pyproject.toml").read_text() == PYPROJECT.format(tag="0.2.0") and file.read_text() == PYPROJECT.format(tag="0.1.0")
+
+
+@pytest.mark.parametrize("stop", [RuntimeError("uv lock failed"), KeyboardInterrupt()])
+def test_whatever_stops_the_lock_puts_the_file_back_as_it_was(world, tmp_path, stop):
     here, file = installed(world, tmp_path)
     before = file.read_text()
-    synced: list[str] = []
+    locked: list[str] = []
 
-    def sync():
-        synced.append(file.read_text())
-        if len(synced) == 1:
-            raise stop
+    def lock(folder):
+        locked.append(file.read_text())
+        raise stop
 
     with pytest.raises(type(stop)):
-        here.repin(sync)
-    assert file.read_text() == before and synced == [PYPROJECT.format(tag="0.2.0"), before]  # the packages back on the former pin
-
-
-def test_a_sync_that_fails_again_on_the_way_back_still_leaves_the_file_as_it_was(world, tmp_path):
-    here, file = installed(world, tmp_path)
-    before = file.read_text()
-
-    def sync():
-        raise RuntimeError("no network")
-
-    with pytest.raises(RuntimeError, match="no network"):
-        here.repin(sync)
-    assert file.read_text() == before
+        here.repin(file.parent, lock)
+    assert file.read_text() == before and locked == [PYPROJECT.format(tag="0.2.0")]  # the lock saw the new pin once, nothing is retried
 
 
 def test_a_nightly_instance_moves_to_the_newest_nightly(world, tmp_path):
     here, file = installed(world, tmp_path, channel="nightly", published=("0.1.0", "0.2.0-nightly.1", "0.2.0-nightly.2"))
-    assert here.repin(lambda: None).after == "0.2.0-nightly.2" and 'tag = "v0.2.0-nightly.2"' in file.read_text()
+    assert here.repin(file.parent, lambda f: None).after == "0.2.0-nightly.2" and 'tag = "v0.2.0-nightly.2"' in file.read_text()
 
 
 def test_nothing_is_moved_without_a_pin_nor_above_the_newest_version(world, tmp_path):
     path = '[tool.uv.sources]\ndebussy-cli = { path = "/src/debussy/core/cli", editable = true }\n'
     here, file = installed(world, tmp_path, pyproject=path)
-    assert code(lambda: here.repin(pytest.fail)) == (Kind.REFUSED, "NO_PIN") and file.read_text() == path  # nothing synced
+    assert code(lambda: here.repin(file.parent, pytest.fail)) == (Kind.REFUSED, "NO_PIN") and file.read_text() == path  # nothing synced
     here, file = installed(world, tmp_path, published=("0.1.0",))
-    assert code(lambda: here.repin(pytest.fail)) == (Kind.REFUSED, "UP_TO_DATE") and file.read_text() == PYPROJECT.format(tag="0.1.0")
-    assert code(lambda: world.debussy.runtime.repin(pytest.fail)) == (Kind.NOT_FOUND, "NO_INSTANCE")
+    assert code(lambda: here.repin(file.parent, pytest.fail)) == (Kind.REFUSED, "UP_TO_DATE") and file.read_text() == PYPROJECT.format(
+        tag="0.1.0"
+    )
+    assert code(lambda: world.debussy.runtime.repin(tmp_path, pytest.fail)) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 
 def test_an_installed_debussy_is_updated_when_it_has_a_pin_to_move_and_somewhere_to_move_it(world, tmp_path):
@@ -136,16 +134,17 @@ def pinning(world, tmp_path, text):
 def test_every_debussy_source_moves_with_the_pin_and_nothing_else(world, tmp_path):
     here, file = pinning(world, tmp_path, ALL.format(cli="0.2.0-nightly.17", extra="0.2.0-nightly.15"))
     assert here.about().pinned == "0.2.0-nightly.17"
-    here.repin(lambda: None, "0.2.0-nightly.18")
+    here.repin(file.parent, lambda f: None, "0.2.0-nightly.18")
     moved = file.read_text()
-    assert here.about().pinned == "0.2.0-nightly.18"
+    assert here.pin() == "0.2.0-nightly.18"
     assert moved.count("v0.2.0-nightly.18") == 2
     assert 'tag = "v1.0.0"' in moved and 'tag = "v0.0.1"' in moved  # not Debussy's repository: left as it was
 
 
 @pytest.mark.proves("331:C7")
 def test_the_runtime_names_the_sources_that_disagree_with_the_cli(world, tmp_path):
-    here, _ = pinning(world, tmp_path, ALL.format(cli="0.2.0-nightly.17", extra="0.2.0-nightly.15"))
+    here, file = pinning(world, tmp_path, ALL.format(cli="0.2.0-nightly.17", extra="0.2.0-nightly.15"))
     assert here.about().discordant == ["debussy-extra"]
-    here.repin(lambda: None, "0.2.0-nightly.18")
-    assert here.about().discordant == []
+    here.repin(file.parent, lambda f: None, "0.2.0-nightly.18")
+    again, _ = pinning(world, tmp_path, file.read_text())  # a process reads the pin once: the next one sees it whole
+    assert again.about().discordant == []
