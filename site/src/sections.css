@@ -53,7 +53,8 @@
 .agent .step__note { max-width: 66ch; }
 /* The Copy button stays in view while the prompt is read. */
 .cmd--prompt .cmd__copy { align-self: flex-start; position: sticky; top: 0; }
-.cmd--prompt pre { font-size: 14px; }
+/* The prompt is read in full at any width: it wraps (under its text), whereas the two commands by hand keep next's scrolling `pre` on a phone. */
+.cmd--prompt pre { font-size: 14px; white-space: pre-wrap; overflow-x: visible; overflow-wrap: anywhere; }
 .cmd--prompt code { display: block; }
 /* One block per line of the prompt: a numbered line and its follow-ups wrap under their text, not under the number. */
 .pl { display: block; }
