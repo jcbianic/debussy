@@ -3,6 +3,7 @@
 Par défaut, la console de Debussy n'écoute que sur `127.0.0.1` : on ne l'ouvre que depuis la machine qui l'exécute, le **siège**. Cette note dit comment la
 rendre joignable depuis les postes du réseau local, pour qu'un second Directeur y entre sous son propre login, et comment faire sans l'exposer, par un
 tunnel SSH ou un VPN. Elle ne dit pas que le login protège de quoi que ce soit d'autre que d'une machine du réseau qui ne tient aucun secret (ADR 0018, D3).
+Pour que ce pair fasse aussi tourner ses cartes sur sa propre machine, voir [le siège et ses ateliers](le-siege-et-ses-ateliers.md).
 
 ## Ce que le siège expose, et ce qu'il n'expose pas
 
