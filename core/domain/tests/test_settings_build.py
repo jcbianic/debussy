@@ -302,31 +302,6 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
     assert rank("director", "x") == (1, 2, 2)  # a role no agent declares: no function
 
 
-def test_a_handlers_session_is_ranked_the_same_by_the_former_word_of_its_function(tmp_path):
-    ranks = []
-    for word in ("handler", "orchestrator"):
-        d = _instance(tmp_path / word, f'[priority]\nposts = ["board-steward", "{word}"]\n')
-        card = d.cards.create(NewCard(title="x", board="a")).id
-        key = d.assignments.birth("agent-1", Birth(role="card-handler", owner=f"card:{card}")).key
-        rank = d.ranking()
-        assert rank is not None
-        ranks.append(rank(key, "card-handler")[0])
-    assert ranks[0] == ranks[1]
-
-
-def test_a_priority_that_says_the_former_functions_and_master_words_ranks_the_same_as_its_posts(tmp_path):
-    ranks = []
-    for name, table in (
-        ("new", 'posts = ["instance-steward", "board-steward"]'),
-        ("old", 'functions = ["instance-master", "board-master"]'),
-    ):
-        d = _instance(tmp_path / name, f"[priority]\n{table}\n")
-        rank = d.ranking()
-        assert rank is not None
-        ranks.append((rank("board:a", "instance-steward"), rank("board:a", "board-steward"), rank("board:a", "ravel")))
-    assert ranks[0] == ranks[1] == ((0, 0, 0), (1, 0, 0), (2, 0, 0))
-
-
 def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_read_once_a_pass(tmp_path):
     d = _instance(tmp_path, '[priority]\nposts = ["instance-steward", "board-steward"]\n')
     reads = 0

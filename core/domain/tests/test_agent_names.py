@@ -6,7 +6,7 @@ import tomllib
 
 import pytest
 
-from conftest import statted, touching
+from conftest import statted, touching, write_agent
 from debussy import git
 from debussy.agent import AgentEdit, Library, NewAgent
 from debussy.agent.templates import Templates
@@ -14,23 +14,23 @@ from debussy.ids import Ids
 from debussy.kernel.caller import DIRECTOR
 
 
-def born(world, text):
+def born(world, text="", persona=None):
     """An agent of the instance, at an emitted id, whose file says `text`."""
     id = world.assignments.create(NewAgent(name="x"), DIRECTOR).id
-    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)  # born cast; the file's own block is what these tests read
-    write(world, id, text)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)  # born uncast: `write_agent` casts its persona
+    write(world, id, text, persona)
     return id
 
 
-def write(world, id, text):
-    (world.folder.parent / "agents" / f"{id}.toml").write_text(text)
+def write(world, id, text="", persona=None):
+    write_agent(world.folder.parent / "agents", id, text, persona)
 
 
 def test_two_agents_of_the_same_name_are_told_apart_by_their_department_else_their_template(world):
-    tech = born(world, 'department = "Tech"\n[persona]\nname = "Verdi"\n')
-    ops = born(world, 'department = "Ops"\n[persona]\nname = "Verdi"\n')
-    hr = born(world, 'template = "hr"\n[persona]\nname = "Ravel"\n')
-    dev = born(world, 'template = "dev"\n[persona]\nname = "Ravel"\n')
+    tech = born(world, 'department = "Tech"\n', persona='name = "Verdi"\n')
+    ops = born(world, 'department = "Ops"\n', persona='name = "Verdi"\n')
+    hr = born(world, 'template = "hr"\n', persona='name = "Ravel"\n')
+    dev = born(world, 'template = "dev"\n', persona='name = "Ravel"\n')
     names = world.assignments.agent_names([tech, ops, hr, dev])
     assert names == {tech: "Verdi (Tech)", ops: "Verdi (Ops)", hr: "Ravel (hr)", dev: "Ravel (dev)"}
 
@@ -42,15 +42,15 @@ def test_an_agent_with_no_persona_is_shown_by_its_template_else_unnamed_never_by
 
 
 def test_a_name_changed_in_its_file_is_read_at_the_next_call(world):
-    one = born(world, '[persona]\nname = "Verdi"\n')
+    one = born(world, persona='name = "Verdi"\n')
     assert world.assignments.agent_names([one]) == {one: "Verdi"}
-    two = born(world, '[persona]\nname = "Verdi"\n')  # a second Verdi appears: both are told apart no more than they can be
-    write(world, two, '[persona]\nname = "Satie"\n')
+    two = born(world, persona='name = "Verdi"\n')  # a second Verdi appears: both are told apart no more than they can be
+    write(world, two, persona='name = "Satie"\n')
     assert world.assignments.agent_names([one, two]) == {one: "Verdi", two: "Satie"}
 
 
 def test_a_second_call_with_nothing_changed_opens_nothing(world):
-    one = born(world, '[persona]\nname = "Verdi"\n')
+    one = born(world, persona='name = "Verdi"\n')
     world.assignments.agent_names([one])
     with touching() as touched:
         assert world.assignments.agent_names([one]) == {one: "Verdi"}
@@ -58,8 +58,8 @@ def test_a_second_call_with_nothing_changed_opens_nothing(world):
 
 
 def test_a_read_that_names_agents_many_times_stats_their_files_once(world):
-    one = born(world, '[persona]\nname = "Verdi"\n')
-    two = born(world, '[persona]\nname = "Satie"\n')
+    one = born(world, persona='name = "Verdi"\n')
+    two = born(world, persona='name = "Satie"\n')
     world.assignments.agent_names([one])
     with statted(world.folder.parent / "agents") as once:
         world.assignments.agent_names([one])
@@ -72,16 +72,16 @@ def test_a_read_that_names_agents_many_times_stats_their_files_once(world):
 
 
 def test_a_name_changed_during_a_read_is_read_at_the_next(world):
-    one = born(world, '[persona]\nname = "Verdi"\n')
+    one = born(world, persona='name = "Verdi"\n')
     with world.assignments.naming():
         assert world.assignments.agent_names([one]) == {one: "Verdi"}
-        write(world, one, '[persona]\nname = "Satie"\n')
+        write(world, one, persona='name = "Satie"\n')
         assert world.assignments.agent_names([one]) == {one: "Verdi"}  # the read sees its agents as its first name found them
     assert world.assignments.agent_names([one]) == {one: "Satie"}
 
 
 def test_naming_no_agent_stats_nothing(world):
-    born(world, '[persona]\nname = "Verdi"\n')
+    born(world, persona='name = "Verdi"\n')
     with statted(world.folder.parent / "agents") as seen:
         assert world.assignments.agent_names([]) == {}
     assert seen == []
@@ -89,7 +89,7 @@ def test_naming_no_agent_stats_nothing(world):
 
 def test_the_listing_gives_each_agent_its_shown_name_and_its_post_holders_too(world):
     hr = born(world, 'template = "hr"\n')
-    verdi = born(world, '[persona]\nname = "Verdi"\n')
+    verdi = born(world, persona='name = "Verdi"\n')
     listed = {a.id: a for a in world.assignments.agents().agents}
     assert (listed[hr].shown, listed[hr].name, listed[verdi].shown) == ("hr", "", "Verdi")
 

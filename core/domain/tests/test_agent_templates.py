@@ -206,10 +206,6 @@ skills = ["tdd", "pr"]
 allowed_tools = ["Bash(debussy *)", "Read"]
 disallowed_tools = ["WebFetch"]
 owns = ["repo:docs/"]
-
-[persona]
-name = "Ravel"
-face = "avatars/ravel.png"
 """
 
 
@@ -227,6 +223,9 @@ def remote(tmp_path):
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "ravel.toml").write_text(RAVEL)
+    (root / "personas").mkdir()
+    (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
+    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template: the preview reads it
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"png")
     (root / "skills" / "tdd").mkdir(parents=True)
@@ -369,11 +368,37 @@ def test_a_face_the_instance_holds_is_not_missing_and_a_face_no_library_offers_n
     (instance.folder.parent / "avatars" / "ravel.png").write_bytes(b"png")
     p = instance.assignments.templates.preview("ravel", "acme/templates")
     assert (p.face, p.face_missing, p.face_offer) == ("avatars/ravel.png", False, "")
-    (remote / "agents" / "faceless.toml").write_text('instructions = "x"\n\n[persona]\nface = "avatars/nobody.png"\n')
+    (remote / "agents" / "faceless.toml").write_text('instructions = "x"\n')
+    (remote / "personas" / "nobody.toml").write_text('name = "Nobody"\nface = "avatars/nobody.png"\n')
+    (remote / "cast.toml").write_text('ravel = "chopin"\nfaceless = "nobody"\n')
     commit_all(remote)
     instance.assignments.skills.update("", DIRECTOR)
     q = instance.assignments.templates.preview("faceless", "acme/templates")
     assert (q.face_missing, q.face_offer) == (True, "")
+
+
+def test_a_face_the_source_keeps_in_a_subfolder_is_offered_by_its_flat_name_and_held_when_the_instance_has_it_flat(instance, remote):
+    (remote / "avatars" / "musiciens").mkdir()
+    (remote / "avatars" / "musiciens" / "ravel.png").write_bytes(b"png")
+    (remote / "avatars" / "ravel.png").unlink()
+    (remote / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/musiciens/ravel.png"\n')
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    p = instance.assignments.templates.preview("ravel", "acme/templates")
+    assert (p.face, p.face_missing, p.face_offer) == ("avatars/musiciens/ravel.png", True, "ravel.png")
+    (instance.folder.parent / "avatars").mkdir()
+    (instance.folder.parent / "avatars" / "ravel.png").write_bytes(b"png")  # where a pull of the avatar writes it
+    p = instance.assignments.templates.preview("ravel", "acme/templates")
+    assert (p.face_missing, p.face_offer) == (False, "")
+
+
+@pytest.mark.parametrize("cast", ["", "ravel = 3\n", 'ravel = "ghost"\n', "ravel = [\n"])
+def test_a_source_that_gives_no_readable_link_to_a_persona_gives_the_template_no_face(instance, remote, cast):
+    (remote / "cast.toml").write_text(cast)
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    p = instance.assignments.templates.preview("ravel", "acme/templates")
+    assert (p.face, p.face_missing, p.face_offer) == ("", False, "")
 
 
 def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):

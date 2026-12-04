@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from typer.testing import CliRunner
 
+from conftest import write_agent
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.instance import read
@@ -90,7 +91,7 @@ def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_t
     assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
-    (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n[persona]\nname = "Ravel"\n')
+    write_agent(world.folder.parent / "agents", "lead", 'model = "opus"\n', persona='name = "Ravel"\n')
     world.debussy = replace(world.debussy, assignments=assignments)
     lines = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
     assert lines[0].split() == ["lead", "instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
@@ -101,9 +102,11 @@ def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_t
 def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_its_versions(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "lead.toml").write_text(
-        'instructions = "Tu mènes.\\nLa suite."\nmodel = "opus"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n'
-        '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\npersonality = "Précis."\n'
+    write_agent(
+        agents,
+        "lead",
+        'instructions = "Tu mènes.\\nLa suite."\nmodel = "opus"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n',
+        persona='name = "Ravel"\nface = "imagery/ravel.png"\npersonality = "Précis."\n',
     )
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
@@ -186,7 +189,7 @@ def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monk
 def test_agent_show_prints_its_department_and_list_its_department(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "ravel.toml").write_text('department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
+    write_agent(agents, "ravel", 'department = "Tech"\n', persona='name = "Maurice Ravel"\n')
     (agents / "faure.toml").write_text("")
     ravel = agent(world, monkeypatch, "show", "--name", "ravel", noun="agent").output.splitlines()
     assert "department Tech" in ravel and not any("reports to" in x for x in ravel)

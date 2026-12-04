@@ -608,7 +608,7 @@ SHOTS = SELF.replace(
     'axes = { device = ["mobile", "desktop"], theme = ["dark", "light"] }\n\n[[types.artifacts]]\nid = "demo"',
 ).replace(
     '[[states]]\nid = "framing"',
-    '[[types.decisions]]\nid = "screens"\nlabel = "Les écrans"\non = ["screens"]\nby = "director"\n'
+    '[[types.decisions]]\nid = "screens"\nlabel = "Les écrans"\non = ["screens"]\n'
     'options = [{ id = "ok", label = "Validé", green = true }]\n\n[[states]]\nid = "framing"',
     1,
 )

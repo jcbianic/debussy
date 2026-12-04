@@ -61,15 +61,6 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
           </template>
           <template v-else>{{ t("board.library.emptyList") }}</template>
         </dd>
-        <dt>{{ t("board.library.servers") }}</dt>
-        <dd>
-          <template v-if="screen.servers.length">
-            <span v-for="v in screen.servers" :key="`${v.type}/${v.artifact}`" class="template-screen__item template-screen__item--line" data-test="screen-server">
-              <span class="mono">{{ v.type }}/{{ v.artifact }} : {{ v.argv.join(" ") }}</span><template v-if="v.cwd"> · {{ t("board.library.cwd", { cwd: v.cwd }) }}</template><template v-if="v.repository"> · {{ v.repository }}</template>
-            </span>
-          </template>
-          <template v-else>{{ t("board.library.noServer") }}</template>
-        </dd>
         <dt>{{ t("board.library.routines") }}</dt>
         <dd>
           <template v-if="screen.routines.length">

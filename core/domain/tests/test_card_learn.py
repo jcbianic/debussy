@@ -4,6 +4,7 @@ learn kept apart (`cards.learns`). Through the interface, on the world's ledger 
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth, Learning
 from debussy.board import HANDLER_ROLE
 from debussy.card import Change, Learn, NewCard
@@ -31,7 +32,8 @@ id = "done"
 end = "success"
 """
 
-FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"\n'
+FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n'
+PERSONA = 'name = "Ravel"\n'
 
 
 def refusal(fn):
@@ -46,7 +48,7 @@ def learnable(world):
     world.define("own", SELF)
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "lead.toml").write_text(FILE)
+    write_agent(folder, "lead", FILE, PERSONA)
     world.registry.adopt(["lead"], "agent")
     world.played = world.assignments.tell(
         AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1", title="Mène le ticket 1"))
@@ -95,7 +97,7 @@ def test_a_learning_of_another_agent_is_not_held_by_the_first(learnable):
 def test_without_an_own_board_no_card_and_no_assignment_is_born(world):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "lead.toml").write_text(FILE)
+    write_agent(folder, "lead", FILE, PERSONA)
     world.registry.adopt(["lead"], "agent")
     world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
     world.define("a", SELF.replace("self = true\n", ""))
@@ -116,7 +118,7 @@ def test_an_unknown_agent_or_nothing_to_read_is_refused_as_agent_says(learnable)
     w = learnable
     e = refusal(lambda: w.cards.create(Learn("ghost", Learning())))
     assert (e.kind, e.code) == (Kind.NOT_FOUND, "UNKNOWN")
-    (w.folder.parent / "agents" / "scribe.toml").write_text(FILE)
+    write_agent(w.folder.parent / "agents", "scribe", FILE, PERSONA)
     w.registry.adopt(["scribe"], "agent")
     e = refusal(lambda: w.cards.create(Learn("scribe", Learning(among="all"))))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOTHING")
@@ -125,7 +127,7 @@ def test_an_unknown_agent_or_nothing_to_read_is_refused_as_agent_says(learnable)
 
 def test_a_title_is_clipped_to_a_line(learnable):
     w = learnable
-    (w.folder.parent / "agents" / "lead.toml").write_text(FILE.replace("Ravel", "R" * 200))
+    write_agent(w.folder.parent / "agents", "lead", FILE, PERSONA.replace("Ravel", "R" * 200))
     assert len(w.cards.create(Learn("lead", Learning(among="all"))).title) <= TITLE_MAX
 
 

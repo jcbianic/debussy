@@ -1,6 +1,7 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
+from conftest import write_agent
 from debussy.card import Change, NewCard
 from debussy.ids import is_issued
 
@@ -134,14 +135,8 @@ def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client
 
 def test_a_board_says_its_repositories(client, world):
     world.define("b", FLOW + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
-    world.define("c", FLOW.replace('name = "Flux"', 'name = "Flux"\nrepository = "acme/site"', 1))
     b = client.get("/boards/b").json()["board"]
-    assert (
-        b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}]
-        and b["migration"] == ""
-    )
-    c = client.get("/boards/c").json()["board"]
-    assert c["repositories"][0]["repository"] == "acme/site" and "[[repositories]]" in c["migration"]
+    assert b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}]
 
 
 def test_a_boards_repositories_are_designated_each_through_the_same_route(client, world, tmp_path):
@@ -331,7 +326,7 @@ def test_a_preset_of_the_board_is_applied_at_once(client, world):
 def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board_file(client, world):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "chopin.toml").write_text('[persona]\nname = "Chopin"\n')
+    write_agent(folder, "chopin", persona='name = "Chopin"\n')
     world.define("livraison", FLOW)
     r = client.get("/boards/livraison/recruitable")
     assert r.status_code == 200 and r.json() == [{"agent": "chopin", "agent_name": "Chopin", "has_face": False}]
@@ -354,7 +349,7 @@ def test_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     for id in ("chopin", "ravel"):
-        (folder / f"{id}.toml").write_text(f'[persona]\nname = "{id.title()}"\n')
+        write_agent(folder, id, persona=f'name = "{id.title()}"\n')
     world.define("livraison", FLOW)
     assert client.post("/boards/livraison/recruits/ravel/conversations", json={"text": "x"}).status_code == 409  # NOT_RECRUIT
     client.post("/boards/livraison/recruits", json={"agent": "chopin"})

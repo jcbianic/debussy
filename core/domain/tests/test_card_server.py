@@ -23,6 +23,10 @@ run = "python3 -m http.server {port} --bind 127.0.0.1"
 cwd = "web"
 ready = "3m"
 
+[[recipes]]
+id = "boom"
+run = "python3 -c 'import sys; print(\\"boom\\"); sys.exit(3)'"
+
 [[types]]
 id = "work"
 
@@ -36,7 +40,7 @@ recipe = "apercu"
 id = "broken"
 label = "Le cassé"
 form = "server"
-run = "python3 -c 'import sys; print(\\"boom\\"); sys.exit(3)'"
+recipe = "boom"
 
 [[types.artifacts]]
 id = "notes"

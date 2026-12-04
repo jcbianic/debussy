@@ -1,6 +1,5 @@
 """Who plays an agent (ADR 0096), through `Assignments`: a persona is `personas/<word>.toml`, `cast.toml` says which agent it plays, the
-persona of the day is read at each display and each launch, and the former `[persona]` block is read for one more version, only where
-`cast.toml` has no line. Reading writes nothing."""
+persona of the day is read at each display and each launch; with no line in `cast.toml` an agent has none. Reading writes nothing."""
 
 import hashlib
 
@@ -62,7 +61,7 @@ def test_a_persona_file_changed_is_read_at_the_next_read(world):
     assert world.assignments.agent_names([id]) == {id: "Clara"}
 
 
-def test_an_agent_without_persona_is_named_by_its_title_then_its_template_then_unnamed(world):
+def test_an_agent_with_no_cast_line_is_named_by_its_title_then_its_template_then_unnamed(world):
     titled = agent(world, 'title = "Chef"\ntemplate = "hr"\n')
     templated = agent(world, 'template = "hr"\n')
     bare = agent(world, "")
@@ -77,18 +76,18 @@ def launch_id(world, id):
     return world.assignments.get(f"l-{id}").assignment.id
 
 
-def test_the_former_block_is_read_only_when_cast_has_no_line(world):
-    id = agent(world, '[persona]\nname = "Ancien"\n')
-    assert world.assignments.agent_names([id]) == {id: "Ancien"}
+def test_without_a_line_of_cast_an_agent_has_no_persona(world):
+    id = agent(world)
+    assert world.assignments.agent_names([id]) == {id: "agent sans nom"}
     persona(world, "farrenc", FARRENC)
     cast(world, **{id: "farrenc"})
     assert world.assignments.agent_names([id]) == {id: "Farrenc"}
 
 
 def test_a_line_to_an_unknown_word_gives_no_persona_and_is_signalled(world):
-    id = agent(world, '[persona]\nname = "Ancien"\n')
+    id = agent(world)
     cast(world, **{id: "ghost"})
-    assert world.assignments.agent_names([id]) == {id: "agent sans nom"}  # the line is a choice: the former block does not replace it
+    assert world.assignments.agent_names([id]) == {id: "agent sans nom"}  # the line is a choice
     assert world.assignments.miscast().unknown == ["ghost"]
 
 
@@ -111,9 +110,9 @@ def test_a_double_written_by_hand_is_signalled_and_both_agents_launch(world):
 
 
 def test_an_unreadable_cast_casts_nobody_and_stops_nothing(world):
-    id = agent(world, '[persona]\nname = "Ancien"\n')
+    id = agent(world)
     (root(world) / "cast.toml").write_text("not = [toml")
-    assert world.assignments.agent_names([id]) == {id: "Ancien"}
+    assert world.assignments.agent_names([id]) == {id: "agent sans nom"}
     assert world.assignments.miscast().unreadable.startswith("cast.toml")
     assert launch(world, id).kit is not None
 
@@ -135,7 +134,7 @@ def test_replacing_a_pulled_agent_file_keeps_its_persona(world):
 
 
 def test_reading_writes_nothing(world):
-    id = agent(world, '[persona]\nname = "Ancien"\n')
+    id = agent(world)
     persona(world, "farrenc", FARRENC)
     cast(world, **{agent(world): "farrenc"})
     (root(world) / "avatars").mkdir()

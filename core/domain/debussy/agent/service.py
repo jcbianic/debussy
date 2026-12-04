@@ -842,7 +842,7 @@ class Assignments:
         offered = {a.name: a.source for a in self.avatars.list() if a.state == "offered"}
         faces: dict[str, FaceAnswer] = {}
         for g in (g for g in pulled if g.face):
-            name = g.face.removeprefix("avatars/")
+            name = identity.flat(g.face).removeprefix("avatars/")
             source = offered.get(g.face_offer, "") if g.face_offer else ""
             state = "here" if not g.face_missing else "to_pull" if source else "unknown"
             faces.setdefault(name, FaceAnswer(name=name, state=state, source=source))
@@ -1593,6 +1593,8 @@ class Assignments:
             raise not_found("NO_FACE", error or f"l'agent {id!r} n'a pas de visage : la persona qui le joue n'en nomme pas (face)")
         repository = self._agents.parent.resolve()
         path = (repository / face).resolve()
+        if not path.is_file():  # the exact path first; a library's avatar is written flat (`identity.flat`)
+            path = (repository / identity.flat(face)).resolve()
         if not identity.an_image(face) or not path.is_relative_to(repository):
             raise invalid("FACE", f"{face} : le visage est une image du dépôt de l'instance ({', '.join(identity.FACES)})")
         if not path.is_file():

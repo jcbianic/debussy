@@ -12,7 +12,7 @@ from debussy.agent import AgentEdit, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
-FILE = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "sonnet"\n\n[persona]\nname = "Léa"\n'
+FILE = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "sonnet"\n\n[[requires]]\nsources = ["a/b"]\n'
 SESSION = Caller("session", "s1")
 
 
@@ -42,7 +42,7 @@ def test_a_click_from_sonnet_to_opus_changes_the_model_line_alone(world, lead):
 
 def test_default_removes_the_key_and_the_page_says_the_instance_s_model(world, lead):
     world.assignments.edit("lead", AgentEdit(model="", effort="high"), DIRECTOR)
-    assert "model" not in lead.read_text().split("[persona]")[0].replace("instructions", "")
+    assert "model" not in lead.read_text().split("[[requires]]")[0].replace("instructions", "")
     s = settings(world)
     assert (s.model, s.model_from, s.effort, s.effort_from) == ("sonnet", "instance", "high", "agent")
     world.assignments.edit("lead", AgentEdit(effort=""), DIRECTOR)
@@ -101,7 +101,7 @@ def test_only_the_director_edits_and_the_file_stays_as_it_was(world, lead):
 
 def test_an_agent_with_no_file_is_not_found_and_an_atypical_file_refused_for_the_hand(world, lead):
     assert code(lambda: world.assignments.edit("ghost", AgentEdit(model="opus"), DIRECTOR)) == ("NOT_FOUND", "NO_FILE")
-    text = '[persona]\ntitle = """\nun\ndeux"""\nname = "Léa"\n'
+    text = 'title = """\nun\ndeux"""\nmodel = "opus"\n'
     lead.write_text(text)
     assert code(lambda: world.assignments.edit("lead", AgentEdit(model="opus"), DIRECTOR)) == ("INVALID", "BAD_AGENT")
     assert lead.read_text() == text
@@ -110,7 +110,7 @@ def test_an_agent_with_no_file_is_not_found_and_an_atypical_file_refused_for_the
 # the harness
 
 WHY = "Mistral Vibe n'est pas connecté : sa clé manque."
-BOTH = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\neffort = "xhigh"\n\n[persona]\nname = "Léa"\n'
+BOTH = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\neffort = "xhigh"\n\n[[requires]]\nsources = ["a/b"]\n'
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ def test_switching_to_vibe_removes_model_and_effort_in_the_same_write(world, ful
     monkeypatch.setattr(os, "replace", spy)
     edited = world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
     assert len(writes) == 1  # one replace: the file never says vibe and opus
-    assert full.read_text() == '# Lead\ninstructions = "Tu mènes."  # keep\nharness = "vibe"\n\n[persona]\nname = "Léa"\n'
+    assert full.read_text() == '# Lead\ninstructions = "Tu mènes."  # keep\nharness = "vibe"\n\n[[requires]]\nsources = ["a/b"]\n'
     assert [(k.key, k.value) for k in edited.dropped] == [("model", "opus"), ("effort", "xhigh")]
     assert edited.agent.harness == "vibe"
 

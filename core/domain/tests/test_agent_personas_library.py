@@ -98,6 +98,23 @@ def test_a_persona_is_pulled_with_its_avatar_at_the_same_version(instance, remot
     assert (listed.state, listed.source, len(listed.version), listed.update) == ("pulled", "acme/templates", 7, "")
 
 
+def test_a_face_the_source_keeps_in_a_subfolder_is_found_where_the_pull_writes_it_flat(instance, remote):
+    (remote / "avatars" / "musiciens").mkdir()
+    (remote / "avatars" / "musiciens" / "chopin.png").write_bytes(PNG + b"2")
+    (remote / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/musiciens/chopin.png"\n')
+    commit(remote)
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    a.personas.pull(["chopin"], DIRECTOR)
+    assert (root(instance) / "avatars" / "chopin.png").read_bytes() == PNG + b"2"  # the library's images are written flat
+    id = a.create(NewAgent(name="x"), DIRECTOR).id
+    a.edit(id, AgentEdit(persona="chopin"), DIRECTOR)
+    assert a.face(id).read_bytes() == PNG + b"2"  # the persona file is copied as it is: its face still says the subfolder
+    (root(instance) / "avatars" / "musiciens").mkdir()
+    (root(instance) / "avatars" / "musiciens" / "chopin.png").write_bytes(b"own")
+    assert a.face(id).read_bytes() == b"own"  # the exact path comes first: an instance already migrated sees what it saw
+
+
 def test_a_persona_whose_face_the_source_lacks_is_refused_and_nothing_is_written(instance, remote):
     (remote / "avatars" / "farrenc.png").unlink()
     commit(remote)

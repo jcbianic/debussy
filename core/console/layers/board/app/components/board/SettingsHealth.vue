@@ -1,13 +1,12 @@
 <script setup lang="ts">
-// The banner above both modes: how the board's file stands (reads, edited by hand, invalid, missing), since when its active definition holds, what is to be written anew (the
-// migration, the former forms), and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file), and, if the file changed under it, that saving would overwrite that change (the way to take the file back). Presenter.
+// The banner above both modes: how the board's file stands (reads, edited by hand, invalid, missing), since when its active definition holds, and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file), and, if the file changed under it, that saving would overwrite that change (the way to take the file back). Presenter.
 import type { BoardFamilyAlert, BoardHealth } from "../../utils/boardSettings";
 
 const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { families: number; set: number; default: number }; alerts?: BoardFamilyAlert[] }>();
 defineEmits<{ save: []; reset: []; resume: []; goto: [family: string] }>();
 const { t } = useI18n();
 const label = useLabel();
-const ALERT = { clone: tk("board.settings.alert.clone"), routine: tk("board.settings.alert.routine"), migration: tk("board.settings.alert.migration"), former: tk("board.settings.alert.former") } as const;
+const ALERT = { clone: tk("board.settings.alert.clone"), routine: tk("board.settings.alert.routine") } as const;
 const { shortTime } = useFormat();
 const statusText = computed(() => {
   const { status } = props.health;
@@ -45,14 +44,6 @@ const statusText = computed(() => {
         <span>{{ t("board.settings.health.stale") }}</span>
         <UButton size="xs" color="neutral" variant="outline" :label="t('board.settings.health.resume')" icon="i-lucide-file-down" data-test="board-health-resume" @click="$emit('resume')" />
       </div>
-      <div v-if="health.migration" data-test="board-health-migration">
-        <p>{{ t("board.settings.health.migration") }}</p>
-        <pre>{{ health.migration }}</pre>
-      </div>
-      <ul v-if="health.former.length" class="board-health__former" data-test="board-health-former">
-        <li v-for="f in health.former" :key="f.place">
-          <a v-if="boardFamilyOf(f.place)" :href="`#board-settings-${boardFamilyOf(f.place)}`" :title="t('board.settings.health.goto')" @click.prevent="$emit('goto', boardFamilyOf(f.place)!)"><code>{{ f.place }}</code></a><code v-else>{{ f.place }}</code> — {{ f.now ? t("board.settings.health.formerNow", { now: f.now }) : t("board.settings.health.formerRemove") }}</li>
-      </ul>
     </div>
   </section>
 </template>

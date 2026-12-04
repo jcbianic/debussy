@@ -10,7 +10,7 @@ import os
 import re
 from pathlib import Path
 
-from conftest import touching
+from conftest import touching, write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
@@ -104,14 +104,14 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     world.define(  # its cards have an handler: a card's tree is read from it
         "b",
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n'
-        '[[types.artifacts]]\nid = "app"\nform = "server"\nrun = "true"\n'  # a card's server: its state is read from a file, a process and a port
-        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n',
+        '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "serve"\n'  # a card's server: its state is read from a file, a process and a port
+        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[[recipes]]\nid = "serve"\nrun = "true"\n',
     )
     world.clone("b")
     world.with_servers(tmp_path / "servers")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     agent = world.folder.parent / "agents" / "card-handler.toml"
-    agent.write_text('[persona]\nname = "Mozart"\n')  # a persona to read: the label of its sessions
+    write_agent(agent.parent, "card-handler", "", persona='name = "Mozart"\n')  # a persona to read: the label of its sessions
     old = agent.stat().st_mtime - 60  # settled: a file changed a moment ago is read again, by design (agent/folder.py)
     os.utime(agent, (old, old))
     os.utime(agent.parent, (old, old))

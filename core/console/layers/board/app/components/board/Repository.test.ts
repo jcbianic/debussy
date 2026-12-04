@@ -21,7 +21,6 @@ test("the form to designate another path is folded: the clone itself is said by 
 test("the facts of the repositories are the section's, no longer this block's: it keeps the form", async () => {
   const { find } = await mount(Repository, props());
   assert.equal(find("[data-test=board-repository]"), null);
-  assert.equal(find("[data-test=board-migration]"), null);
 });
 
 test("each repository has its clone and its path to designate, acting on its own repository", async () => {

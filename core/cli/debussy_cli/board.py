@@ -115,7 +115,6 @@ from debussy.board import (
 from debussy.card import RoutineRun, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
-from debussy.kernel.views import Former
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 
@@ -169,9 +168,6 @@ def board_text(b: BoardView) -> str:
     ]
     if not b.repositories:
         lines.append("repository none")
-    if b.migration:
-        lines.append(migration_text(b.migration))
-    lines += [former_text(f) for f in b.former]
     for r in b.recipes:  # ADR 0099: its command, where it runs, its delay for a server, and the artifacts that cite it
         where = f" ({r.repository + ':' if r.repository else ''}{r.cwd})" if r.cwd or r.repository else ""
         ready = f", ready {every_text(r.ready // 60)}" if r.ready else ""
@@ -259,22 +255,12 @@ def create(
     )
 
 
-def migration_text(migration: str) -> str:
-    """What a file that still says `[board] repository` is to say instead."""
-    return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
-
-
 def recruit_text(r: Recruit) -> str:
     """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
     then its posts, or its department when it holds none (nothing if it says none)."""
     what = "; ".join(r.posts) or r.department
     progress = f", {r.cards} card{'s' if r.cards > 1 else ''} in progress" if r.cards else ""
     return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
-
-
-def former_text(f: Former) -> str:
-    """A former form a file still says (ADR 0073), a line each: where it is, and what it says now."""
-    return f"to migrate: {f.text}"
 
 
 @app.command()
@@ -287,11 +273,7 @@ def check(file: File = None, as_json: Json = False) -> None:
     output(
         wiring.debussy().boards.check(text),
         as_json,
-        lambda c: (
-            f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})"
-            + (f"\n{migration_text(c.migration)}" if c.migration else "")
-            + "".join(f"\n{former_text(f)}" for f in c.former)
-        ),
+        lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})",
     )
 
 

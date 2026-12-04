@@ -1050,17 +1050,6 @@ class PersonaView(View):
     update: str = ""  # the short id of the version its source holds when the file differs there
 
 
-class Migrated(View):
-    """What the migration did of one agent that carried the former `[persona]` (ADR 0096): its `agent` (the id, for the CLI), its `name`, the
-    `word` of its persona (empty when it has none to write) and what was `did`: `persona` (a file written, its line and the agent),
-    `cast` (a file of that word taken again), `agent` (only the block removed), or `manual: <why>` (nothing touched)."""
-
-    agent: str
-    name: str
-    word: str
-    did: str
-
-
 class NewPersona(BaseModel):
     """What the Director writes of a persona: a name, a face (a relative path of the instance's repository) and a personality."""
 

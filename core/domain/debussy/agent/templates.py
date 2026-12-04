@@ -16,7 +16,7 @@ no version).
                                   `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown.
                                   Given `pins` (`{skill: version}`, as the preview showed them to pin), the skills a plugged source offers are
                                   pinned first, at those versions (REFUSED MOVED when a copy moved, nothing written then); no source is plugged
-    .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`): INVALID
+    .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`, its face read from the source's own `cast.toml`, `<word> = "<persona>"`, and that persona's file: none when the source gives no link): INVALID
                                   (BAD_AGENT) for a file that is no TOML, that the grammar refuses (`[[test]]`, a routine) or that carries a
                                   `template` line; REFUSED (EXISTS) for a template already pulled from that source. Its `skills_needed` say each skill's state; its `commands` carry `wrong`; a pull with one wrong is INVALID (BAD_COMMAND)
     .diff(word)                   the file of the agent from the template against it, line by line
@@ -33,12 +33,13 @@ import contextvars
 import json
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from pathlib import Path
+from dataclasses import replace
+from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from debussy.agent import learning
 from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
+from debussy.agent.identity import AGENTS, Agent, cited, flat, parse, template_of, wrong
 from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids
@@ -146,9 +147,9 @@ class Templates:
         offer, _, text, agent = self._load(word, source)
         if offer.pulled:
             raise self._exists(offer.pulled)
-        face = (agent.persona.face if agent.persona is not None else "") or ""
+        face = self._face_of(offer)
         missing = bool(face) and not self._has(face)
-        name = face.removeprefix("avatars/")
+        name = flat(face).removeprefix("avatars/")
         return AgentPreview(
             word=word,
             source=source,
@@ -308,11 +309,29 @@ class Templates:
             )
         return found
 
+    def _face_of(self, offer: Offer) -> str:
+        """The face of the persona that plays the template in its source: the `cast.toml` beside the source's `agents/` says which persona
+        (`<word> = "<persona>"`), `personas/<persona>.toml` of the same version gives the face. Empty when the source gives no link, no
+        such persona or a file that does not read: a preview shows what it can, it never refuses for this."""
+        root = PurePosixPath(offer.path).parent.parent
+
+        def read(path: PurePosixPath) -> dict[str, object]:
+            try:
+                return tomllib.loads(self._up.read(replace(offer, path=path.as_posix()))[1].decode())
+            except DomainError, UnicodeDecodeError, tomllib.TOMLDecodeError:
+                return {}
+
+        persona = read(root / "cast.toml").get(offer.name)
+        if not isinstance(persona, str) or KIND.fullmatch(persona) is None:
+            return ""
+        face = read(root / "personas" / f"{persona}.toml").get("face")
+        return face if isinstance(face, str) else ""
+
     def _has(self, face: str) -> bool:
         """Whether the instance's repository holds the image `face` names (a path out of it holds none)."""
         if self._agents is None or face.startswith("/") or ".." in face.split("/"):
             return False
-        return (self._agents.parent / face).is_file()
+        return (self._agents.parent / face).is_file() or (self._agents.parent / flat(face)).is_file()
 
     def _words(self) -> builtins.list[str]:
         """The words the agents pulled from a source answer to."""

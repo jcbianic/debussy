@@ -1,4 +1,4 @@
-"""`debussy library source …` through typer, and `debussy skills source …` as its hidden alias (ADR 0093, D9)."""
+"""`debussy library source …` through typer (ADR 0093, D9)."""
 
 from __future__ import annotations
 
@@ -18,14 +18,11 @@ def test_a_source_is_plugged_listed_updated_and_unplugged_by_library_source(cli,
     assert "no library" in cli("library", "source", "list").output
 
 
-def test_skills_source_gives_the_same_stdout_and_a_notice_on_stderr(cli, world, remote):
-    cli("library", "source", "add", "--source", "acme/skills")
-    new, old = cli("library", "source", "list"), cli("skills", "source", "list")
-    assert old.stdout == new.stdout
-    assert "deprecated" in old.stderr and "library source" in old.stderr and not new.stderr
+def test_skills_source_is_an_unknown_command(cli, world, remote):
+    assert cli("skills", "source", "list").exit_code == 2
 
 
-def test_skills_help_hides_source_and_the_commands_list_has_the_new_one():
+def test_skills_help_has_no_source_and_the_commands_list_has_library_source():
     from typer.testing import CliRunner
 
     from debussy_cli.app import app

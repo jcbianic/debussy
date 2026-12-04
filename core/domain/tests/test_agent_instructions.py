@@ -13,7 +13,7 @@ from debussy.kernel.errors import DomainError
 
 SESSION = Caller("session", "s1")
 HEAD = '# Lead, the one who leads\nmodel = "opus"  # keep\n'
-TAIL = '\n[persona]\n# its name\nname = "Léa"\n'
+TAIL = '\n[[requires]]\n# where\nsources = ["a/b"]\n'
 BEFORE = "# says who\n"
 TEXTS = [
     "Tu mènes.",

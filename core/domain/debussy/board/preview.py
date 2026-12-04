@@ -24,7 +24,6 @@ from debussy.board.views import (
     PostAnswer,
     RecipeView,
     RepositorySlot,
-    ServerRunView,
     TestStepView,
     routine_view,
 )
@@ -85,12 +84,6 @@ def screen(word: str, source: str, version: str, text: str, x: Definition, told:
         tests=[TestStepView.of(t) for t in x.tests],
         routines=[routine_view(r) for r in x.routines],
         recipes=[RecipeView.of(r, x) for r in x.recipes],
-        servers=[
-            ServerRunView(type=t.id, artifact=a.id, label=a.label, argv=list(a.run), cwd=a.cwd, repository=a.repository)
-            for t in x.cards.types
-            for a in t.artifacts
-            if a.form == "server" and not a.recipe
-        ],
         dependencies=tree(x, told, commit),
         slots=[RepositorySlot(id=r.id, role=r.role, default=r.default) for r in x.repositories if not r.repository],
     )

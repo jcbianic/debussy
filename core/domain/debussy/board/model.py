@@ -37,9 +37,6 @@ READ_ONLY: Literal["declared", "real"] = "declared"
 STEWARD_ROLE = "board-steward"
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-FORMER_ORCHESTRATOR = (
-    "orchestrator"  # the former word of the handler's post, read for a version (ADR 0073): a card type's key, a priority's function
-)
 BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
     "board-steward",
     "stage-steward",
@@ -48,7 +45,6 @@ BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
 )
 RELIEVE_AFTER = "steward_relieve_after"  # a stage steward's relief after that many cards entered its state (ADR 0042, D5 amended)
 STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0074), and of a stage steward's delay
-FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0074)
 FUNCTIONS = {
     BOARD_STEWARD: "Board Steward",
     STAGE_STEWARD: "Stage Steward",

@@ -7,7 +7,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
+const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], problem: "decisions : se déclare dans un type de carte" };
 
 test("a board whose cards await the Director wears their number as a warning badge, and none when there is none to wait or to say", () => {
   const counts = (awaiting: Record<string, number>) => ({ boards: { flux: { todo: 3 } }, awaiting });
