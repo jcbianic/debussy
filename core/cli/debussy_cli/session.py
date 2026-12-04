@@ -12,6 +12,10 @@
     debussy session trace [--name N] [--json]
         what its runs did: where it works, the files changed, the skills, the connectors, the tools, how full the context is, and
         each run's tools; without --name, the declared session
+    debussy session transcript [--name N] [--run n] [--json]
+        the whole of what its runs said and did, run by run: the messages it read, what it said, each call with its input and its output
+        in full, its result. Every value is printed as it is (no JSON escaping, no indentation), so that grep finds it; --run n: that
+        run alone; --json: the `Verbatim` view; a run whose stream is gone says so; without --name, the declared session
     debussy session trail [--name N] [--limit N] [--json]
         the acts on a session, newest first (at, who, verb, how it went, run, detail): every act, a refusal too; at most --limit
         lines (default 50, 0: all); without --name, the declared session
@@ -48,7 +52,21 @@ from typing import Annotated, Any
 import typer
 
 from debussy.kernel.errors import invalid, not_found
-from debussy.session import STATUSES, Attachment, CostByModel, Detail, Listing, SetCeilings, Start, Tell, Trace, TrailLine, Tree, TreeNode
+from debussy.session import (
+    STATUSES,
+    Attachment,
+    CostByModel,
+    Detail,
+    Listing,
+    SetCeilings,
+    Start,
+    Tell,
+    Trace,
+    TrailLine,
+    Tree,
+    TreeNode,
+    Verbatim,
+)
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
@@ -192,6 +210,42 @@ def trace(name: Name = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.trace(target), as_json, text)
+
+
+@app.command()
+@guarded
+def transcript(
+    name: Name = "",
+    run: Annotated[int | None, typer.Option("--run", min=1, help="Only the run of this number.")] = None,
+    as_json: Json = False,
+) -> None:
+    """What a session's runs said and did, whole: each run's messages, words, calls (input and output in full) and result."""
+    target = name or declared()
+    if not target:
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+
+    def text(v: Verbatim) -> str:
+        lines: list[str] = []
+        for r in v.runs:
+            lines.append(f"=== run {r.n} {r.id}")
+            if not r.read:
+                lines.append("(flux absent : ce que le run a dit et fait n'a pas pu être relu)")
+            lines += [f"--- told [{m.sender_name}]\n{m.body}" for m in r.told]
+            for x in r.steps:
+                if x.tool is None:
+                    lines.append(f"--- step {x.i} say\n{x.say}")
+                    continue
+                lines.append(f"--- step {x.i} {x.tool.name}{'' if x.tool.ok else ' (failed)'}")
+                lines += [
+                    f"--- input {k}\n{val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)}"
+                    for k, val in x.tool.input.items()
+                ]
+                lines.append(f"--- output\n{x.tool.output}")
+            if r.result:
+                lines.append(f"--- result\n{r.result}")
+        return "\n".join(lines)
+
+    output(wiring.debussy().sessions.verbatim(target, run), as_json, text)
 
 
 @app.command()
