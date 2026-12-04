@@ -178,6 +178,7 @@ test("each act has its button, and those that restart everything want a confirma
   for (const act of ["start", "open", "library"] as const) assert.ok(instanceActButton(act, FR_TONGUE)!.label && !instanceActButton(act, FR_TONGUE)!.confirm);
   assert.equal(instanceActButton("start", FR_TONGUE)!.label, "Nouvelle session");
   assert.equal(instanceActButton("library", FR_TONGUE)!.label, "Voir les mises à jour");
+  assert.equal(instanceActButton("connectors", FR_TONGUE)!.label, "Voir les connecteurs");
   assert.equal(instanceActButton("", FR_TONGUE), null);
 });
 

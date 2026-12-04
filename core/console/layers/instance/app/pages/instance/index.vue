@@ -39,6 +39,7 @@ async function act(a: AttentionAct) {
   else if (a === "start") await upkept.start();
   else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
   else if (a === "library") await navigateTo("/library/updates");
+  else if (a === "connectors") await navigateTo(connectorsPath(upkeep.value?.attention?.find((x) => x.act === "connectors")));
   else if (a === "agents") await navigateTo("/agents");
 }
 const toast = useToast();
