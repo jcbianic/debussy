@@ -98,3 +98,9 @@ def test_the_glossary_guard_bites() -> None:
 
     long_entry = "# Debussy\n\n**Marker** (*repère*):\n" + "Word. " * 3 + "x" * 290 + "\n_Avoid_: Flag\n"
     assert overlong_entries(long_entry) == [message(3, "Marker", 4, len("Word. " * 3 + "x" * 290))]
+
+
+def test_the_glossary_header_states_the_rule() -> None:
+    header = GLOSSARY.read_text().split("## Language")[0]
+    assert f"{MAX_SENTENCES} sentences and {MAX_CHARACTERS} characters at most" in header
+    assert "core/tests/test_glossary.py" in header

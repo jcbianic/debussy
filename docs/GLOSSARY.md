@@ -1,7 +1,7 @@
 # Debussy
 
 Debussy lets one Director, or a few peers, get a lot of work done by agents without losing control of it. These are its words; the
-code, the commands and the console speak them. Each word is defined in a sentence or two: how it works is in the ADRs.
+code, the commands and the console speak them. Each word is defined in 2 sentences and 300 characters at most, its _Avoid_ line and French aside (`core/tests/test_glossary.py`): how it works is in the ADR it cites.
 
 ## Language
 
