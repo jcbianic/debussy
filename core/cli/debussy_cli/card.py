@@ -485,7 +485,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"{c.id}  « {c.title} »",
             f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}  theme {c.theme or '-'}",
             f"director {c.director or '- (shared)'}",
-            *([f"tuning {tuned(c.tuning) if c.tuning else 'agent defaults'}"] if c.tuning or d.tunable else []),
+            *([f"tuning {tuned(c.tuning) if c.tuning else 'agent defaults'}"] if c.tuning or d.tuned else []),
             f"seen {d.seen}",
             *activity_lines(d.activity),
             *gate_lines(d.gates),

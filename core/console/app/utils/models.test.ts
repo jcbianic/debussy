@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EFFORTS, MODELS, effortSegments, modelName } from "./models.ts";
+import { EFFORTS, MODELS, effortSegments, modelChoiceLabel, modelName } from "./models.ts";
 
 test("the first choice of each list is the default, the empty value", () => {
   assert.equal(MODELS[0]?.id, "");
@@ -24,4 +24,10 @@ test("effortSegments gives each effort but the default its level, one to five, a
   assert.deepEqual(segments.map((s) => [s.id, s.level]), [["", undefined], ["low", 1], ["medium", 2], ["high", 3], ["xhigh", 4], ["max", 5]]);
   assert.equal(segments[3]?.hint, segments[3]?.label);
   assert.equal("hint" in segments[0]!, false);
+});
+
+test("modelChoiceLabel says a model of the list by its label and any other as modelName does", () => {
+  const say = (k: string) => `<${k}>`;
+  assert.equal(modelChoiceLabel("sonnet", say), "<shell.model.sonnet>");
+  assert.equal(modelChoiceLabel("claude-opus-5-5", say), "Opus 5.5");
 });

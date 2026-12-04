@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 export type Tuned = Schemas["Tuned"];
-export type TuningRequest = { harness?: string; model?: string; effort?: string };
+export type TuningRequest = Schemas["Tuning-Input"];
 type Field = "model" | "effort";
 type Picked = { model: string; effort: string };
 /** `harness`: the one chosen, "" for the agent's own (the default); `by`: the model and the effort chosen for each harness. */
@@ -26,7 +26,7 @@ export function tuningShown(tuned: Tuned, d: TuningDraft) {
   const count = chosenCount(tuned, d);
   return {
     harness: harnessId(tuned, d), model: own.model || tuned.model, effort: own.effort || tuned.effort, count,
-    locked: locked(tuned, d), from: tuned.harness_from === "agent" ? ("agent" as const) : ("instance" as const),
+    locked: locked(tuned, d), from: tuned.agent_file ? ("agent" as const) : ("instance" as const),   // the agent's file or, with none, the instance
     origin: {
       harness: d.harness ? "chosen" : tuned.harness_from, model: own.model ? "chosen" : tuned.model_from, effort: own.effort ? "chosen" : tuned.effort_from,
     },

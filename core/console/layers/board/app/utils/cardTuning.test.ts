@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { emptyTuning, locked, pickHarness, pickValue, tuningRequest, tuningShown, type Tuned } from "./cardTuning.ts";
 
 const tuned = (more: Partial<Tuned> = {}): Tuned => ({
-  harness: "claude", harness_from: "agent", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", cleared: [], unheld: [],
+  harness: "claude", harness_from: "agent", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", cleared: [], unheld: [], agent_file: true,
   harnesses: [{ harness: "claude", name: "Claude Code", default: true, models: true, why: "" }, { harness: "vibe", name: "Mistral Vibe", default: false, models: false, why: "" }],
   ...more,
 });
@@ -14,8 +14,9 @@ test("353:C1 untouched, the summary says the agent's defaults and nothing is req
   assert.equal(tuningRequest(tuned(), emptyTuning()), undefined);
 });
 
-test("353:C1 an agent with no file says the instance's defaults", () => {
-  assert.equal(tuningShown(tuned({ harness_from: "instance", model_from: "instance", effort_from: "harness", effort: "" }), emptyTuning()).from, "instance");
+test("353:C1 an agent with a file says its own defaults, even when the file names no harness; one with no file says the instance's", () => {
+  assert.equal(tuningShown(tuned({ harness_from: "instance" }), emptyTuning()).from, "agent");
+  assert.equal(tuningShown(tuned({ agent_file: false, harness_from: "instance", model_from: "instance", effort_from: "harness", effort: "" }), emptyTuning()).from, "instance");
 });
 
 test("353:C3 a model chosen is the value, its origin says it was chosen, the count follows and the request carries it alone", () => {

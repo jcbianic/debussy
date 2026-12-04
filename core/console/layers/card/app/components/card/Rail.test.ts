@@ -15,7 +15,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, tunable: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
+  title_provisional: false, tuned: null, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], ahead: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -406,7 +406,7 @@ test("the gates ahead of a card are a section of the rail, open when the Directo
 });
 
 test("353:C11 the rail shows the card's tuning, read only, after its agents, only on a card of a type that offers it", async () => {
-  const { find, findAll, set } = await mount(Rail, { detail: { ...detail(null, "flux"), tunable: true }, busy: false, failure: "" });
+  const { find, findAll, set } = await mount(Rail, { detail: { ...detail(null, "flux"), tuned: { harness: "claude", harness_from: "instance", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", harnesses: [], unheld: [], cleared: [], agent_file: true } }, busy: false, failure: "" });
   const titles = findAll(".fold__title").map((t) => t.textContent);
   assert.ok(titles.indexOf("Réglage") > titles.indexOf("Conversations") && titles.indexOf("Réglage") > -1, titles.join(" | "));
   assert.ok(find("[data-test=card-rail-tuning]"));

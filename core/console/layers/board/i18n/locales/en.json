@@ -113,7 +113,7 @@
       "fromAgent": "agent's default",
       "fromInstance": "instance's default",
       "fromHarness": "harness's default",
-      "effortAuto": "Claude Code decides",
+      "effortAuto": "the harness decides",
       "effortNone": "default effort",
       "defaultsAgent": "agent's defaults",
       "defaultsInstance": "instance's defaults",
