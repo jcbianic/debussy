@@ -1,11 +1,11 @@
 /* The curtain's own palette (card 132): a work of the brand, the same over every palette; the mode alone changes it. */
-.curtain, .curtain-failed, .curtain-door {   /* light: a print on paper */
+.curtain, .curtain-failed, .curtain-door, .curtain-music {   /* light: a print on paper */
   --sk-curtain-night: #f2ebdc; --sk-curtain-haze: #dccfb4; --sk-curtain-ink: #262634; --sk-curtain-shine: #7c7f98;
   --sk-curtain-moon: #cf4a33; --sk-curtain-accent: #1e3f8f; --sk-curtain-star: #7c7f98; --sk-curtain-sea: #cf4a33;
   --sk-curtain-word: #262634; --sk-curtain-status: #55576a;
   --sk-curtain-field: #faf6ec; --sk-curtain-alert: #a8321f;
 }
-html.dark .curtain, html.dark .curtain-failed, html.dark .curtain-door {   /* dark: a nocturne */
+html.dark .curtain, html.dark .curtain-failed, html.dark .curtain-door, html.dark .curtain-music {   /* dark: a nocturne */
   --sk-curtain-night: #0b1027; --sk-curtain-haze: #1f2b57; --sk-curtain-ink: #03050d; --sk-curtain-shine: #8fa0d8;
   --sk-curtain-moon: #f4ecd6; --sk-curtain-accent: #ffc96b; --sk-curtain-star: #f4ecd6; --sk-curtain-sea: #8fa0d8;
   --sk-curtain-word: #f4ecd6; --sk-curtain-status: #a9b5e4;

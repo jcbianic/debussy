@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { h } from "vue";
+import { h, nextTick } from "vue";
 import { mount } from "../../../test/mount.ts";
 import Curtain from "./Curtain.vue";
+import { ROOM } from "../../utils/curtain.ts";
 
 test("down: the drawing, the word and the status; no button, nothing to do but wait", async () => {
   const { find } = await mount(Curtain, { state: "down" });
@@ -124,4 +125,131 @@ test("failed: the alert and the failed cartouche name the instance, with the men
   assert.match(failed.querySelector("[role=alert]")!.textContent!, /^Medicis ne répond pas\.$/);
   assert.ok(failed.querySelector(".curtain__word path"));
   assert.match(failed.querySelector(".curtain__by")!.textContent!, /propulsé par Debussy v0\.4\.2/);
+});
+
+const link = (root: Element | null) => root?.querySelector<HTMLAnchorElement>("a[data-test=curtain-listen]") ?? null;
+
+test("down: the listening line is in the waiting cartouche, and nothing of Spotify is loaded", async () => {
+  const { find } = await mount(Curtain, { state: "down" });
+  const a = find("[data-test=curtain] .curtain__cartouche a[data-test=curtain-listen]") as HTMLAnchorElement;
+  assert.equal(a.getAttribute("href"), "https://open.spotify.com/track/06FOI8vMw8ch8oNmWssBsi");
+  assert.equal(document.querySelector("iframe"), null);
+  assert.equal([...document.querySelectorAll("[src]")].filter((e) => /spotify\.com/.test(e.getAttribute("src")!)).length, 0);
+});
+
+test("failed: the listening line follows « Réessayer », which keeps the focus", async () => {
+  const { find } = await mount(Curtain, { state: "failed" });
+  const retry = find("[data-test=curtain-retry]")!;
+  const a = link(find("[data-test=curtain-failed]"))!;
+  assert.ok(a, "the failed cartouche holds the line");
+  assert.ok(retry.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(document.activeElement === retry);
+  assert.equal(document.querySelector("iframe"), null);
+});
+
+test("the line is the same under its two writings: the string's (down) and Vue's (failed)", async () => {
+  const down = await mount(Curtain, { state: "down" });
+  const a = link(down.find("[data-test=curtain]"))!;
+  const mine = { href: a.href, target: a.target, rel: a.rel, text: a.textContent, d: a.querySelector("path")!.getAttribute("d"), hidden: a.querySelector(".curtain__hidden")!.textContent };
+  down.unmount();
+  const failed = await mount(Curtain, { state: "failed" });
+  const b = link(failed.find("[data-test=curtain-failed]"))!;
+  assert.deepEqual({ href: b.href, target: b.target, rel: b.rel, text: b.textContent, d: b.querySelector("path")!.getAttribute("d"), hidden: b.querySelector(".curtain__hidden")!.textContent }, mine);
+  failed.unmount();
+});
+
+// The room for the player (ROOM, utils/curtain.ts) is the window's: a test sets its answer, and fires the change a resize or a turn would.
+type Query = { matches: boolean; addEventListener: (e: string, f: () => void) => void; removeEventListener: (e: string, f: () => void) => void };
+function window_(matches: boolean) {
+  const was = window.matchMedia;
+  const asked: string[] = [];
+  const listeners = new Set<() => void>();
+  const query: Query = { matches, addEventListener: (_, f) => listeners.add(f), removeEventListener: (_, f) => listeners.delete(f) };
+  window.matchMedia = ((q: string) => { asked.push(q); return query; }) as never;
+  return { asked, listeners, resize: async (now: boolean) => { query.matches = now; for (const f of [...listeners]) f(); await nextTick(); }, restore: () => { window.matchMedia = was; } };
+}
+/** The embed announces itself: a message from Spotify's origin, from the iframe's window (happy-dom loads none: one is stood in). */
+const ready = (frame: Element) => {
+  const w = {};
+  Object.defineProperty(frame, "contentWindow", { value: w, configurable: true });
+  const event = new MessageEvent("message", { origin: "https://open.spotify.com", data: { type: "ready" } });
+  Object.defineProperty(event, "source", { value: w });
+  window.dispatchEvent(event);
+};
+const inRoom = async (matches: boolean, run: (w: ReturnType<typeof window_>) => Promise<void>) => { const w = window_(matches); try { await run(w); } finally { w.restore(); } };
+
+test("up, with room: the music cartouche follows the door in the DOM, and the focus order is the field, the button, then the player", async () => {
+  await inRoom(true, async (w) => {
+    const { find, unmount } = await mount(Curtain, { state: "up" }, { default: () => [h("input", { "data-test": "in" }), h("button", { "data-test": "go" })] });
+    await nextTick();
+    assert.deepEqual(w.asked, [ROOM]);
+    const music = find(".curtain-music")!;
+    assert.ok(find(".curtain-door")!.compareDocumentPosition(music) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const [input, go, frame] = [find("[data-test=in]")!, find("[data-test=go]")!, find("iframe")!];
+    assert.ok(input.compareDocumentPosition(go) & Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(go.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.equal(music.querySelector("[autofocus], [tabindex]:not([tabindex='0']):not([tabindex^='-'])"), null);
+    assert.equal(find(".curtain-door a[data-test=curtain-listen]"), null, "the door holds no line when the player is there");
+    unmount();
+  });
+});
+
+test("up, with no room: no player, no iframe, nothing asked of Spotify; the listening line is in the door's cartouche, after the form", async () => {
+  await inRoom(false, async () => {
+    const { find, unmount } = await mount(Curtain, { state: "up" }, { default: () => [h("input", { "data-test": "in" }), h("button", { "data-test": "go" })] });
+    await nextTick();
+    assert.equal(find(".curtain-music"), null);
+    assert.equal(document.querySelector("iframe"), null);
+    assert.equal([...document.querySelectorAll("[src]")].filter((e) => /spotify\.com/.test(e.getAttribute("src")!)).length, 0);
+    const a = find(".curtain-door a[data-test=curtain-listen]")!;
+    assert.equal(a.getAttribute("href"), "https://open.spotify.com/track/06FOI8vMw8ch8oNmWssBsi");
+    assert.ok(find("[data-test=go]")!.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+  });
+});
+
+test("the player mounts and unmounts as the window gains or loses its room, and each return starts unready", async () => {
+  await inRoom(false, async (w) => {
+    const { find, unmount } = await mount(Curtain, { state: "up" });
+    assert.equal(find(".curtain-music"), null);
+    await w.resize(true);
+    assert.ok(find(".curtain-music iframe"));
+    assert.equal(find(".curtain-door a[data-test=curtain-listen]"), null);
+    ready(find("iframe")!);
+    await nextTick();
+    assert.equal(find(".curtain-music")!.getAttribute("data-ready"), "");
+    await w.resize(false);
+    assert.equal(find(".curtain-music"), null);
+    assert.equal(document.querySelector("iframe"), null);
+    assert.ok(find(".curtain-door a[data-test=curtain-listen]"));
+    await w.resize(true);
+    assert.equal(find(".curtain-music")!.hasAttribute("data-ready"), false);
+    unmount();
+    assert.equal(w.listeners.size, 0, "the listener goes with the curtain");
+  });
+});
+
+test("down and failed: no music cartouche, no iframe, whatever the room", async () => {
+  await inRoom(true, async () => {
+    for (const state of ["down", "failed"] as const) {
+      const { find, unmount } = await mount(Curtain, { state });
+      assert.equal(find(".curtain-music"), null);
+      assert.equal(document.querySelector("iframe"), null);
+      unmount();
+    }
+  });
+});
+
+test("up, down, up: the music comes back unready", async () => {
+  await inRoom(true, async () => {
+    const { find, set, unmount } = await mount(Curtain, { state: "up" });
+    ready(find("iframe")!);
+    await nextTick();
+    assert.equal(find(".curtain-music")!.getAttribute("data-ready"), "");
+    await set({ state: "down" });
+    assert.equal(find(".curtain-music"), null);
+    await set({ state: "up" });
+    assert.equal(find(".curtain-music")!.hasAttribute("data-ready"), false);
+    unmount();
+  });
 });

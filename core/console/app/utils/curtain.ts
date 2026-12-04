@@ -66,10 +66,27 @@ const word = drawWord(GLYPH, "debussy")!.d;
 
 const defs = `<svg class="curtain__defs" aria-hidden="true"><defs>${patterns}<symbol id="curtain-word" viewBox="0 0 34 8"><path d="${word}"/></symbol></defs></svg>`;
 
+/** Clair de lune, Debussy, on Spotify: the track's page (the listening line's link), the embed (the door's player, card 320), the origin its
+ *  messages come from, and the quaver, five by six pixels of the scene. If the track leaves the catalogue, this is the one place to change. */
+export const CLAIR_DE_LUNE = {
+  track: "https://open.spotify.com/track/06FOI8vMw8ch8oNmWssBsi",
+  embed: "https://open.spotify.com/embed/track/06FOI8vMw8ch8oNmWssBsi?theme=0",
+  origin: "https://open.spotify.com",
+  note: "M2 0.5h2M2 1.5h1M4 1.5h1M2 2.5h1M1 3.5h2M0 4.5h3M0 5.5h2",
+} as const;
+
+/** The wide windows (card 320), where the door's music is beside the door, on its right. The scale of the scene grows with the window's height as
+ *  well as its width, and so do the door and the player: the heights cap the width the player needs (its right edge keeps 16 px: held by a test). */
+export const WIDE = "(min-width: 1180px) and (max-height: 1296px), (min-width: 1230px) and (max-height: 1728px), (min-width: 1300px) and (max-height: 2160px)";
+
+/** Where the door's music has room, measured on the real scene: WIDE, beside the door; tall and narrow, above the moon; anywhere else the player is
+ *  not mounted (no request to Spotify) and the door holds the listening line. */
+export const ROOM = `${WIDE}, (max-width: 960px) and (min-height: 660px) and (max-height: 864px), (min-height: 900px)`;
+
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** What the cartouche says: `status` and `slow` in the reader's words; `name` (the instance, or none: the word « debussy ») and `by` (the mention, only with a name). */
-export interface Words { status: string; slow: string; name?: string | null; by?: string | null }
+export interface Words { status: string; slow: string; name?: string | null; by?: string | null; listen?: { label: string; where: string } }
 
 /** The instance's name as the cartouche draws it: in pixels, else in text (aria-hidden: the status says it); none: the word « debussy ». */
 export function nameHtml(name: string | null | undefined): string {
@@ -83,8 +100,13 @@ export function byHtml(name: string | null | undefined, by: string | null | unde
   return `<p class="curtain__by"><span class="curtain__by-name">${escape(name)} · </span>${escape(by)}</p>`;
 }
 
-/** The whole curtain: the defs (patterns and word), the scene (hidden from assistive technology) and the cartouche: the instance's name (else the word), the status
- *  (what is going on: a restart, a cold start), the slow line and the mention, all in the reader's words (`words`). */
+const listenLine = ({ label, where }: { label: string; where: string }) =>
+  `<a class="curtain__listen" href="${CLAIR_DE_LUNE.track}" target="_blank" rel="noopener noreferrer" data-test="curtain-listen">` +
+  `<svg class="curtain__note" viewBox="0 0 5 6" aria-hidden="true"><path d="${CLAIR_DE_LUNE.note}"/></svg>` +
+  `<span>${escape(label)}</span><span class="curtain__hidden"> ${escape(where)}</span></a>`;
+
+/** The whole curtain the defs (patterns and word), the scene (hidden from assistive technology) and the cartouche: the instance's name (else the word), the status
+ *  (what is going on: a restart, a cold start), the slow line and the mention, all in the reader's words (`words`), then, when `listen` is given, the listening line (a link to Clair de lune, in a new tab; its label and its mention for a screen reader). Without `listen`, no line: the cold start's curtain stays as it was. */
 export function curtainHtml(scene: string, words: Words): string {
   return [
     '<div class="curtain" data-test="curtain">',
@@ -95,6 +117,7 @@ export function curtainHtml(scene: string, words: Words): string {
     `<p class="curtain__status" role="status">${escape(words.status)}</p>`,
     `<p class="curtain__slow">${escape(words.slow)}</p>`,
     byHtml(words.name, words.by),
+    words.listen ? listenLine(words.listen) : "",
     "</div>",
     "</div>",
   ].join("");
