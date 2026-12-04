@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
 
@@ -631,6 +631,43 @@ class TracedRun(View):
     id: str
     n: int
     steps: list[TraceStep]
+
+
+class VerbatimTool(View):
+    """A tool call in full: what it was given (`input`, in Claude Code's keys: Vibe's are translated) and what it answered."""
+
+    name: str
+    input: dict[str, Any]
+    output: str  # an image is written `[image]`
+    ok: bool = True
+    at: str = ""
+
+
+class VerbatimStep(View):
+    """One step of a run, whole: `i` is its place among the steps of its run, the same as in `Trace`."""
+
+    i: int
+    say: str = ""
+    tool: VerbatimTool | None = None
+
+
+class VerbatimRun(View):
+    """What one run said and did, whole. `read` is False when its stream was not read (absent at the Hub, or a harness with no reader):
+    then it has no steps, which does not mean it did nothing. With a `step` asked for, `told` and `result` are left empty."""
+
+    n: int
+    id: str
+    read: bool
+    told: list[MessageView] = []
+    steps: list[VerbatimStep] = []
+    result: str = ""
+
+
+class Verbatim(View):
+    """The whole of what a session's runs said and did (`Sessions.verbatim`), read again from their streams on demand."""
+
+    session: str
+    runs: list[VerbatimRun]
 
 
 class Trace(View):

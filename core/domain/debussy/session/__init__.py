@@ -13,6 +13,7 @@ another brick, an extension):
     sessions.held("ticket:12", "reviewer")   # that session (SessionView), the one not archived first, or None
     sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
+    sessions.verbatim("demo", run=1, step=0)   # the whole of what its runs said and did (one run, one step), read again from their streams
     sessions.archive("demo", caller); sessions.sweep()   # sweep(rank=): the order a brick above gives to what waits; what an owner says at each launch
                                # (when its session gives way to a new one, the tools it expects: `LaunchTerms`) is `terms`, given at `wire`; so is `labels`, how the sessions of an
                                # owner are read (`SessionView.label`, and `names` and every `x_name`): the owner's label, else the name, which stays the address
@@ -135,6 +136,7 @@ from debussy.session.views import (
     TrailLine,
     Tree,
     TreeNode,
+    Verbatim,
 )
 
 
@@ -260,6 +262,7 @@ __all__ = [
     "TrailLine",
     "Tree",
     "TreeNode",
+    "Verbatim",
     "check_files",
     "performer",
     "rate_windows_of",

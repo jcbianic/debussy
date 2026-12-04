@@ -48,6 +48,7 @@ class StreamReader(NamedTuple):
     light: LightReader
     whole: WholeReader
 
+
 SKIPPED = {"node_modules"}  # and every hidden folder
 
 

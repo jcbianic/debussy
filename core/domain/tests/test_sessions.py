@@ -816,6 +816,98 @@ def test_a_trace_read_on_some_runs_holds_only_their_steps_skills_and_counts(worl
     assert world.sessions.trace("alpha", runs=set()).runs == []
 
 
+def _said_between(world, run, name, given, output):
+    """A call whose result comes after something the run said: what a run does while a tool works."""
+    world.agent._write(
+        run, {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "late", "name": name, "input": given}]}}
+    )
+    world.agent._write(run, {"type": "assistant", "message": {"content": [{"type": "text", "text": "j'attends"}]}})
+    world.agent._write(run, {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "late", "content": output}]}})
+
+
+@pytest.mark.proves("341:C6")
+def test_verbatim_gives_every_input_and_output_whole_in_order_with_what_each_run_read_and_its_result(world):
+    t1 = tell(world, "alpha", "premier mot", START)
+    world.agent.say(t1.run, "s" * 3100)
+    world.agent.write(t1.run, "/w/big.py", "w" * 5000, output="o" * 7412)
+    world.agent.finish(t1.run, result="r" * 2500, cost=0.1)
+    world.sessions.sweep()
+    t2 = tell(world, "alpha", "second mot")
+    world.agent.call(t2.run, "Read", "/w/a.py", output="42 lignes")
+
+    v = world.sessions.verbatim("alpha")
+    assert v.session == t1.session and [(r.n, r.id, r.read) for r in v.runs] == [(1, t1.run, True), (2, t2.run, True)]
+    first, second = v.runs
+    assert [m.body for m in first.told] == ["premier mot"] and [m.body for m in second.told] == ["second mot"]
+    assert [(s.i, s.say) for s in first.steps if not s.tool] == [(0, "s" * 3100)]
+    big = first.steps[1].tool
+    assert first.steps[1].i == 1 and big is not None
+    assert (big.name, big.input, big.output) == ("Write", {"file_path": "/w/big.py", "content": "w" * 5000}, "o" * 7412)
+    assert first.result == "r" * 2500 and second.result == ""
+    assert second.steps[0].tool is not None and second.steps[0].tool.input == {"file_path": "/w/a.py"}
+
+
+def test_verbatim_of_one_step_is_the_step_trace_places_there_and_leaves_out_what_the_run_told_and_its_result(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.say(t.run, "d'abord")
+    _said_between(world, t.run, "Bash", {"command": "ls", "description": "d" * 400}, "sortie")
+    world.agent.call(t.run, "Read", "/w/a.py", output="fin")
+    world.agent.finish(t.run, result="fait", cost=0.1)
+
+    placed = [(s.say, s.tool and s.tool.name) for s in world.sessions.trace("alpha").runs[0].steps]
+    assert placed == [("d'abord", None), ("", "Bash"), ("j'attends", None), ("", "Read")]
+    for i, (say, tool) in enumerate(placed):
+        [r] = world.sessions.verbatim("alpha", run=1, step=i).runs
+        [s] = r.steps
+        assert (s.i, s.say, s.tool and s.tool.name) == (i, say, tool)
+        assert r.told == [] and r.result == ""
+    [r] = world.sessions.verbatim("alpha", run=1, step=1).runs
+    assert r.steps[0].tool is not None and r.steps[0].tool.output == "sortie" and r.steps[0].tool.input["description"] == "d" * 400
+
+
+def test_verbatim_refuses_a_step_without_a_run_and_does_not_find_what_is_not_there(world):
+    tell(world, "alpha", "x", START)
+    with pytest.raises(DomainError) as e:
+        world.sessions.verbatim("alpha", step=0)
+    assert e.value.kind is Kind.INVALID
+    for key, run, step in [("nope", None, None), ("alpha", 9, None), ("alpha", 1, 5)]:
+        world.agent.call(world.sessions.get("alpha").runs[0].id, "Read", "/w/a.py")
+        with pytest.raises(DomainError) as e:
+            world.sessions.verbatim(key, run=run, step=step)
+        assert e.value.kind is Kind.NOT_FOUND
+
+
+def test_verbatim_of_a_run_whose_stream_is_gone_says_it_was_not_read(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.call(t.run, "Read", "/w/a.py")
+    world.agent.verbatim = lambda ref: None
+    [r] = world.sessions.verbatim("alpha").runs
+    assert (r.read, r.steps) == (False, []) and [m.body for m in r.told] == ["x"]
+
+
+def test_verbatim_reads_the_stream_again_at_each_call(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.say(t.run, "un")
+    assert [s.say for s in world.sessions.verbatim("alpha").runs[0].steps] == ["un"]
+    world.agent.say(t.run, "deux")
+    assert [s.say for s in world.sessions.verbatim("alpha").runs[0].steps] == ["un", "deux"]
+
+
+def test_verbatim_is_read_with_the_lock_released(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.say(t.run, "un")
+    verbatim = world.agent.verbatim
+    held: list[bool] = []
+
+    def watching(ref):
+        held.append(not world.lock_free())
+        return verbatim(ref)
+
+    world.agent.verbatim = watching
+    world.sessions.verbatim("alpha")
+    assert held == [False]
+
+
 def test_the_trace_of_runs_that_did_nothing_yet_is_empty(world):
     d = world.sessions.trace(tell(world, "", "x", Start(cwd="/w")).name)
     assert d.changes == [] and d.skills == [] and d.context is None and d.access is None

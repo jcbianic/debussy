@@ -123,6 +123,7 @@ from debussy.session.views import (
     Trace,
     TrailLine,
     Tree,
+    Verbatim,
 )
 
 
@@ -497,6 +498,24 @@ class Sessions:
             s = self._need(key)
             kept = [r for r in self._store.runs(s.id) if runs is None or r.id in runs]
         return tr.digest(s.id, [(r, self._runner.observe(self._ref(r, s)).trace) for r in kept], located(s.cwd, self._roots))
+
+    def verbatim(self, key: str, run: int | None = None, step: int | None = None) -> Verbatim:
+        """The whole of what a session's runs said and did: every text in full, and the messages each run read, read again from their
+        streams at each call (nothing is kept: a stream weighs megabytes) with the lock released. `run` is the number of a run, `step`
+        the index of a step among those of that run (the one `trace` places there): `step` asks for `run`. A run whose stream is not
+        read says so (`read` False) rather than answering short."""
+        if step is not None and run is None:
+            raise invalid("INVALID", "un pas se demande avec son run : --run n")
+        with self._lock:
+            s = self._need(key)
+            kept = [r for r in self._store.runs(s.id) if run is None or r.n == run]
+            if not kept:
+                raise not_found("NOT_FOUND", f"pas de run {run} dans la session {key!r}")
+            messages = self._store.messages(s.id) if step is None else []
+            named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
+        names = self._read(named)
+        told = {r.id: [MessageView.of(m, names) for m in messages if m.run == r.id] for r in kept}
+        return tr.verbatim(s.id, [(r, self._runner.verbatim(self._ref(r, s)), told[r.id]) for r in kept], step)
 
     def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
         """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
