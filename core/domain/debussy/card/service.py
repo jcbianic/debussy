@@ -101,7 +101,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork, Tuned
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork, Tuned, Tuning
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
@@ -524,11 +524,12 @@ class Cards:
             raise invalid("NOT_TUNABLE", f"le type {type or 'par défaut'} du board {board or '(aucun)'} n'offre pas de réglage")
         return post
 
-    def tuning(self, board: str, type: str = "") -> Tuned:
+    def tuning(self, board: str, type: str = "", harness: str = "") -> Tuned:
         """The tuning a card of this type of `board` is offered (card 353): the defaults of the agent that takes it and where each comes
         from, and the harnesses it may be tuned to, as the form of a new card shows them; INVALID `NOT_TUNABLE` when the type offers none.
-        Read once when the form opens, never polled."""
-        return self._agents.tuning(self._tunable(board, type).role)
+        Given a `harness`, what that one clears and does not hold of the agent's file (the warning shown when it is chosen). Read when the form
+        opens and when a harness is chosen, never polled."""
+        return self._agents.tuning(self._tunable(board, type).role, Tuning(harness=harness) if harness else None)
 
     def _armed(self, req: Arm, caller: Caller) -> bi.Newborn:
         """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""

@@ -220,8 +220,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.search(q, limit)
 
     @r.get("/tuning", response_model=Tuned)  # before `/{id}`: read once, when the form of a new card opens, never polled
-    def card_tuning(board: str, type: str = "") -> Tuned:
-        return bricks().cards.tuning(board, type)
+    def card_tuning(board: str, type: str = "", harness: str = "") -> Tuned:
+        return bricks().cards.tuning(board, type, harness)
 
     @r.get("/servers", response_model=ServersView)  # before `/{id}`
     def card_servers() -> ServersView:
