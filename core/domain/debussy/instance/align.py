@@ -24,6 +24,7 @@ from debussy.kernel.views import View
 
 LOCK = "align.lock"  # in the runtime's folder: one alignment at a time
 DEFINITION = ("boards", "agents")  # the folders of the definition
+DEPENDENCIES = ("pyproject.toml", "uv.lock")  # a merge that moves one of them takes the update's path, the pin moved or not
 
 
 class Aligned(View):
@@ -95,7 +96,7 @@ def align(
         moved = git.forward(root)
         after = pin()
         done = Aligned(start=moved.start, end=moved.end, changed=list(moved.paths), pin_before=before, pin_after=after, left=left(stands))
-        if after is not None and after != before:
+        if after is not None and (after != before or any(path in DEPENDENCIES for path in moved.paths)):
             return done.model_copy(update={"following": follow(after)})
         reloaded = reload()
         bad = [f"boards/{b.id}.toml : {b.why}" for b in reloaded.boards if b.state == "invalid"]

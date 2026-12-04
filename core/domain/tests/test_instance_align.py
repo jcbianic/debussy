@@ -111,3 +111,30 @@ def test_a_root_already_aligned_changes_nothing_and_says_so(instance_repo):
     r = instance_repo
     done = align(r)
     assert done.start == done.end and done.changed == []
+
+
+@pytest.mark.proves("331:C3")
+def test_a_lock_the_remote_moved_with_the_pin_unchanged_is_followed_by_the_caller(instance_repo):
+    r = instance_repo
+    r.land({"uv.lock": "version = 1\n"}, "lock")
+    asked = []
+
+    def follow(version):
+        asked.append(version)
+        return "asked"
+
+    done = align(r, follow)
+    assert asked == ["0.0.1"] and done.following == "asked" and done.reloaded is None
+
+
+def test_a_change_of_pyproject_alone_without_a_pin_move_is_followed_too(instance_repo):
+    r = instance_repo
+    r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.1") + "# deps\n"}, "deps")
+    asked = []
+
+    def follow(version):
+        asked.append(version)
+        return "asked"
+
+    done = align(r, follow)
+    assert asked == ["0.0.1"] and done.following == "asked"
