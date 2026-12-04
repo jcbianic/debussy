@@ -388,7 +388,7 @@ delegation's text (ADR 0067). French: *brief*.
 _Avoid_: Complement, guide, instructions (the agent's)
 
 **Team**:
-The agents of a board: the **holders** of its posts, the Board Steward's first (its **head**), then the **recruits** its file lists
+The agents of a board or of the plan. A board's: the **holders** of its posts, the Board Steward's first (its **head**), then the **recruits** its file lists
 without a post. A recruit gives no right: the post does (ADR 0079). A state may name the recruits expected there (`[[states]] recruits`, a **stage recruit**): drawn on the workflow, it gives no right either (ADR 0079, amended). French: *équipe*, *titulaire*, *recrue*, *recrue d'état*.
 _Avoid_: Member, assigned
 
