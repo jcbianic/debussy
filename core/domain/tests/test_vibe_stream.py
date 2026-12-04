@@ -5,7 +5,7 @@ The fixtures of `derive-du-code/` were written by hand from the installed code (
 import json
 from pathlib import Path
 
-from debussy.session.trace import Call, Edit
+from debussy.session.trace import Edit, Said
 from debussy.session.vibe_stream import parse_vibe
 
 FIXTURES = Path(__file__).parent / "fixtures" / "vibe"
@@ -25,7 +25,7 @@ def test_a_new_run_is_summed_up_with_its_cost_and_its_native_id():
     assert r.summary.per_run is True
     assert r.summary.models == ()  # Vibe does not split a run's usage by model
     assert [(s.kind, s.text) for s in r.steps] == [("say", "Bonjour !")]
-    assert r.trace.says == ("Bonjour !",)
+    assert r.trace.says == (Said("Bonjour !", 9),)
 
 
 def test_a_resumed_run_costs_what_it_cost_alone():
@@ -62,7 +62,7 @@ def test_a_run_with_no_key_has_no_id():
 def test_tools_are_read_in_claude_names_with_their_outputs_and_edits():
     r = read(DERIVED / "tools")
     assert [c.name for c in r.trace.calls] == ["Bash", "Write", "Edit", "Read", "Skill", "Bash"]
-    assert r.trace.calls[0] == Call("Bash", "ls -1", "a.txt\nb.txt\n", True)
+    assert (c := r.trace.calls[0]) and (c.name, c.arg, c.output, c.ok) == ("Bash", "ls -1", "a.txt\nb.txt\n", True)
     assert r.trace.calls[4].skill == "tdd"
     assert r.trace.calls[5].ok is False
     assert r.trace.edits == (Edit("/work/notes.md", "", "# Notes\n"), Edit("/work/a.txt", "foo", "bar"))
@@ -88,4 +88,21 @@ def test_the_last_version_of_an_entry_wins():
     }
     last = {**first, "generationStatus": "completed", "content": [{"type": "text", "text": "Bonjour"}]}
     r = parse_vibe([json.dumps(first), "pas du json", json.dumps(last)], None)
-    assert r.trace.says == ("Bonjour",)
+    assert r.trace.says == (Said("Bonjour", 7),)
+
+
+def test_341_a_vibe_output_is_cut_in_the_light_view_and_the_result_stays_whole():
+    effect = {
+        "type": "effect",
+        "id": "e1",
+        "detail": {"toolName": "bash", "input": {"command": "ls"}},
+        "state": {"status": "completed", "outputText": "o" * 7412},
+    }
+    say = {"type": "message", "id": "m1", "role": "assistant", "content": [{"type": "text", "text": "r" * 3100}]}
+    lines = [json.dumps(effect), json.dumps(say)]
+    r = parse_vibe(lines, {"outcome": "finished"})
+    c = r.trace.calls[0]
+    assert (len(c.output), c.output_size) == (2000, 7412) and r.trace.says[0].size == 3100 and len(r.trace.says[0].text) == 2000
+    assert len(r.summary.result) == 3100  # the result is the last say, whole
+    whole = parse_vibe(lines, {"outcome": "finished"}, whole=True)
+    assert len(whole.trace.calls[0].output) == 7412 and whole.trace.calls[0].input == {"command": "ls"}

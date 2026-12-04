@@ -349,7 +349,7 @@ def test_read_stream_traces_the_tools_their_outputs_the_edits_the_skills_and_the
     p = tmp_path / "r.jsonl"
     p.write_text("\n".join(json.dumps(e) for e in TRACED) + "\n")
     _, _, trace = read_stream(p)
-    assert trace.says == ("je lis",) and trace.order == "stttt"  # the say, then the four calls
+    assert [s.text for s in trace.says] == ["je lis"] and trace.order == "stttt"  # the say, then the four calls
     assert [(c.name, c.ok, c.output) for c in trace.calls] == [
         ("Read", True, "42 lignes"),
         ("Edit", False, "édité"),

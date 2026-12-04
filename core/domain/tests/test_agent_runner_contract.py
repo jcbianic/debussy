@@ -19,7 +19,7 @@ from debussy.session.harnesses import Harnesses
 from debussy.session.places import PlaceKey
 from debussy.session.remote import Remote
 from debussy.session.runner import AgentRunner, Events, Launch, Ref
-from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
+from debussy.session.trace import Call, Edit, Init, RunTrace, Said, Usage
 
 # A stand-in for `claude -p`: it sets up, calls a tool, edits a file, reports its context and the account's rate limits, says one
 # step, then waits until the test lets it end (a file named after the run) and prints its result, the text of that file.
@@ -44,8 +44,11 @@ out({"type": "result", "result": open(gate).read(), "total_cost_usd": 0.01, "num
 
 # What a run of that stand-in leaves, on either adapter once it has ended.
 TRACE = RunTrace(
-    says=("je travaille",),
-    calls=(Call("Read", "/w/a.py", "42 lignes", True, ""), Call("Edit", "/w/a.py", "", True, "")),
+    says=(Said("je travaille", 12),),
+    calls=(
+        Call("Read", "/w/a.py", "42 lignes", True, "", input_size=24, output_size=9),
+        Call("Edit", "/w/a.py", "", True, "", input_size=62, input_cut=True),
+    ),
     edits=(Edit("/w/a.py", "x", "y"),),
     init=Init("plan", "sonnet-x", ("Read",), (("github", "connected"),), seen=True),
     usage=Usage(1000, 200_000),

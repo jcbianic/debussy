@@ -148,6 +148,10 @@ class ToolView(View):
     at: str = ""  # when the call was made (its event's stamp); empty when the stream did not say
     server: str = ""  # the MCP server it belongs to; empty for a tool of none
     server_tool: str = ""  # its name within that server
+    input_size: int = 0  # characters of what it was given, whole (its JSON)
+    input_cut: bool = False  # `arg` does not show all of it
+    output_size: int = 0  # characters of what it answered, whole
+    output_cut: bool = False  # `output` is only an extract
 
 
 class RunModelView(View):
@@ -616,6 +620,8 @@ class TraceStep(View):
     """One step of a run: something it said on the way (`say`), or a tool it called (`tool`, with what it answered)."""
 
     say: str = ""
+    say_size: int = 0  # characters of what it said, whole
+    say_cut: bool = False  # `say` is only an extract
     tool: ToolView | None = None
 
 

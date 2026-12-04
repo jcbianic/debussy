@@ -13,7 +13,7 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from debussy.session.model import Context, Run, filled
 from debussy.session.views import (
@@ -37,8 +37,10 @@ DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
 
 @dataclass(frozen=True)
 class Call:
-    """A tool call: its name, a short line of what it was given (`arg`), what it answered (`output`, cut), whether it succeeded.
-    `skill` is the skill's name when the tool is `Skill`."""
+    """A tool call: its name, a line of what it was given (`arg`), what it answered (`output`), whether it succeeded. `skill` is the
+    skill's name when the tool is `Skill`. A parse gives it whole; `stream.abridge` cuts `arg` and `output` and drops `input` (what the
+    tool was given), the sizes of the whole texts staying: `input_size` (its JSON), `output_size`, and `input_cut` (the line leaves
+    part of the input out)."""
 
     name: str
     arg: str
@@ -46,6 +48,18 @@ class Call:
     ok: bool = True
     skill: str = ""
     at: str = ""  # when the assistant event that carried it was stamped (the ledger's form); "" when the stream did not say
+    input: dict[str, Any] = field(default_factory=dict)
+    input_size: int = 0
+    input_cut: bool = False
+    output_size: int = 0
+
+
+@dataclass(frozen=True)
+class Said:
+    """Something a run said: its `text` (cut in the light view) and the `size` of the whole, in characters."""
+
+    text: str
+    size: int
 
 
 @dataclass(frozen=True)
@@ -93,7 +107,7 @@ class Usage:
 class RunTrace:
     """What one run did. `order` interleaves `says` and `calls` as the stream did: a letter each, `s` the next say, `t` the next call."""
 
-    says: tuple[str, ...] = ()
+    says: tuple[Said, ...] = ()
     calls: tuple[Call, ...] = ()
     edits: tuple[Edit, ...] = ()
     init: Init = field(default_factory=Init)
@@ -194,16 +208,32 @@ def _steps(t: RunTrace) -> list[TraceStep]:
     steps: list[TraceStep] = []
     for k in t.order:
         if k == "s" and (s := next(say, None)) is not None:
-            steps.append(TraceStep(say=s))
+            steps.append(TraceStep(say=s.text, say_size=s.size, say_cut=s.size > len(s.text)))
         elif k == "t" and (c := next(call, None)) is not None:
             steps.append(TraceStep(tool=_tool(c)))
-    return [*steps, *(TraceStep(say=s) for s in say), *(TraceStep(tool=_tool(c)) for c in call)]
+    return [
+        *steps,
+        *(TraceStep(say=s.text, say_size=s.size, say_cut=s.size > len(s.text)) for s in say),
+        *(TraceStep(tool=_tool(c)) for c in call),
+    ]
 
 
 def _tool(c: Call) -> ToolView:
     """A call as the view shows it: the one place that reads a tool's name for its MCP server (`MCP_TOOL`)."""
     m = MCP_TOOL.match(c.name)
-    return ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=m[2] if m else "")
+    return ToolView(
+        name=c.name,
+        arg=c.arg,
+        output=c.output,
+        ok=c.ok,
+        at=c.at,
+        server=m[1] if m else "",
+        server_tool=m[2] if m else "",
+        input_size=c.input_size,
+        input_cut=c.input_cut,
+        output_size=c.output_size,
+        output_cut=c.output_size > len(c.output),
+    )
 
 
 def _cut(lines: list[str]) -> list[str]:
