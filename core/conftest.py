@@ -43,7 +43,7 @@ from debussy.plan import Plan
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import FakeAgent, Sessions
+from debussy.session import FakeAgent, Sessions, Start, Tell
 from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
@@ -740,6 +740,22 @@ class World:
         sites = Worksites(root, benches=benches, merges=self._merges)
         self.cards._worksite = self.cards.servers._worksite = self.cards._pass._worksite = sites
         return sites
+
+    def runner_run(self, name: str = "alpha") -> tuple[str, str]:
+        """A live run of a session at a runner whose order the runner took: (the session, the secret of the take, which is the run's token)."""
+        self.sessions._runner = Harnesses([self.agent], remote=Remote(self.runners, {"claude": READER}))  # the router reaches runners
+        runner = self.runners.join("jc", "laptop").id
+        told = self.sessions.tell(
+            Tell(
+                owner=f"ticket:{name}",
+                role="lead",
+                name=name,
+                text="go",
+                start=Start(cwd="runtime:work/1", instructions="x", runner=runner),
+            )
+        )
+        (order,) = self.runners.pending(runner, 0)
+        return told.session, self.runners.take(runner, order.id).secret
 
     def close(self) -> None:
         """A login a test left under way stopped: its `claude auth login`, a process, would wait for its code until the worker ends."""

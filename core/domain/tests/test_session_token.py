@@ -8,9 +8,6 @@ import pytest
 from debussy.kernel.caller import DIRECTOR
 from debussy.schema import MIGRATIONS
 from debussy.session import SCHEMA_V22, Start, Tell
-from debussy.session.claude import READER
-from debussy.session.harnesses import Harnesses
-from debussy.session.remote import Remote
 
 
 def tell(world, name):
@@ -85,14 +82,6 @@ def test_a_live_run_s_token_is_borne_by_its_session_and_run_and_an_ended_one_is_
 def test_a_token_says_whether_its_run_works_away_from_the_machine(world):
     here = tell(world, "here")
     assert world.sessions.bearer(world.agent.launches[-1][0].token).away is False and here.run
-    world.sessions._runner = Harnesses([world.agent], remote=Remote(world.runners, {"claude": READER}))
-    runner = world.runners.join("jc", "laptop").id
-    world.sessions.tell(
-        Tell(
-            owner="ticket:there", role="lead", name="there", text="go", start=Start(cwd="runtime:work/1", instructions="x", runner=runner)
-        ),
-        DIRECTOR,
-    )
-    (order,) = world.runners.pending(runner, 0)
-    bearer = world.sessions.bearer(world.runners.take(runner, order.id).secret)
+    _, secret = world.runner_run("there")
+    bearer = world.sessions.bearer(secret)
     assert bearer is not None and bearer.away is True

@@ -21,9 +21,6 @@ from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Start, Tell
-from debussy.session.claude import READER
-from debussy.session.harnesses import Harnesses
-from debussy.session.remote import Remote
 from debussy_gateway import cli
 from debussy_gateway.app import create_app
 
@@ -187,22 +184,9 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
     assert "/on/the/runners/machine" not in out and out.strip().splitlines()[-1] != "/"
 
 
-def a_runner_run(world, name="alpha"):
-    """A live run of a session at a runner whose order the runner took: (the session, the secret of the take, which is the run's token)."""
-    world.sessions._runner = Harnesses(
-        [world.agent], remote=Remote(world.runners, {"claude": READER})
-    )  # the world's router reaches runners
-    runner = world.runners.join("jc", "laptop").id
-    told = world.sessions.tell(
-        Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="runtime:work/1", instructions="x", runner=runner))
-    )
-    (order,) = world.runners.pending(runner, 0)
-    return told.session, world.runners.take(runner, order.id).secret
-
-
 def test_a_runner_run_s_cli_acts_as_its_session_through_the_door(served):
     world, client = served
-    session, secret = a_runner_run(world)
+    session, secret = world.runner_run()
     other, _, _ = a_run(world, "beta")
     status, _, out, err, code = call(client, secret, "whoami", env={"DEBUSSY_SESSION_ID": other}, files={})
     assert status == 200 and code == [0], err
@@ -212,7 +196,7 @@ def test_a_runner_run_s_cli_acts_as_its_session_through_the_door(served):
 @pytest.mark.proves("334:C1")
 def test_a_verb_of_the_machine_from_a_runner_run_is_refused(served):
     world, client = served
-    _, secret = a_runner_run(world)
+    _, secret = world.runner_run()
     for argv in (("run", "--", "true"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
         status, _, out, err, code = call(client, secret, *argv, files={})
         assert (status, code, out) == (200, [3], b""), argv  # refused: the stream says it, exit 3
