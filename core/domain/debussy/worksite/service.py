@@ -42,6 +42,7 @@ from pathlib import Path
 from debussy import git
 from debussy.git import Pull, Ref, Topology, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
+from debussy.kernel.process import runs
 from debussy.runners import Runners
 from debussy.worksite import model as m
 from debussy.worksite.copies import Copies, github
@@ -392,8 +393,8 @@ class Worksites:
         if found is None or found.state not in ("starting", "up"):
             return found
         now = time.time() if now is None else now
+        alive = _alive(found.pid)  # before the code: the leader writes it, then ends; read after, a leader seen gone has said it
         code = _code(files.rc)
-        alive = _alive(found.pid)
         start = _lstart(found.pid) if alive else ""
         same = not found.lstart or start == found.lstart or (not start and code is not None)
         answers = alive and same and found.state == "starting" and _answers(found.port)
@@ -447,16 +448,10 @@ def _answers(port: int) -> bool:
 
 
 def _alive(pgid: int) -> bool:
-    """Whether the group exists. A leader that is our child and has ended is reaped here, so that it is no zombie keeping the group alive."""
+    """Whether the group still runs (`runs`). A leader that is our child and has ended is reaped here, so that no zombie is left of it."""
     with suppress(ChildProcessError):
         os.waitpid(pgid, os.WNOHANG)
-    try:
-        os.killpg(pgid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return runs(pgid)
 
 
 def _signal(pgid: int, sig: int) -> None:

@@ -2,8 +2,11 @@
 deposited on what a brick holds are kept."""
 
 import hashlib
+import os
 import re
+import signal
 import sqlite3
+import subprocess
 import time
 from pathlib import Path
 from types import ModuleType
@@ -16,6 +19,7 @@ from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media, read_text
 from debussy.kernel.period import BUCKET_S, PERIODS, SPAN_S, STEP, checked_period, slot
+from debussy.kernel.process import PROC, _state_in, runs
 from debussy.kernel.settings import Settings, checkout
 from debussy.kernel.sqlite import PAIRS, Ledger, _statements, pairs
 from debussy.kernel.text import TITLE_MAX, duration, opening_title
@@ -700,3 +704,35 @@ def test_a_file_is_read_as_text_or_says_why_not(tmp_path):
 
 def test_a_duration_is_said_in_seconds_minutes_hours_or_days():
     assert [duration(s) for s in (0, 59, 60, 3599, 3900, 86399, 183600)] == ["0s", "59s", "1m", "59m", "1h05", "23h59", "2d03h"]
+
+
+def test_a_group_runs_while_a_member_runs_and_not_once_it_is_only_a_zombie():
+    child = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    try:
+        assert runs(child.pid)
+        os.kill(child.pid, signal.SIGKILL)
+        while _state_in(PROC / str(child.pid) / "stat", child.pid) != "Z":
+            time.sleep(0.01)
+        os.killpg(child.pid, 0)  # the zombie keeps its group there, left unreaped as an orphan's would be by a slow init
+        assert not runs(child.pid)
+    finally:
+        child.kill()
+        child.wait()
+    assert not runs(child.pid)  # reaped: the group is gone
+
+
+def _proc(tmp_path: Path, *stats: str) -> Path:
+    for pid, stat in enumerate(stats, 100):
+        (tmp_path / str(pid)).mkdir(parents=True)
+        (tmp_path / str(pid) / "stat").write_text(stat)
+    (tmp_path / "self").mkdir(parents=True)  # not a process: never read
+    return tmp_path
+
+
+def test_a_group_s_members_are_read_from_proc_by_their_state_whatever_their_name(tmp_path):
+    g = os.getpgrp()  # a group that is there: `runs` asks `proc` of it only then
+    zombies = (f"100 (sh) Z 1 {g} 0", f"101 (a) S 1 b) Z 1 {g} 0", f"102 (other) S 1 {g + 1} 0")
+    assert not runs(g, _proc(tmp_path / "z", *zombies))
+    assert runs(g, _proc(tmp_path / "r", *zombies, f"103 (python3) S 1 {g} 0"))
+    assert runs(g, _proc(tmp_path / "none", f"100 (other) R 1 {g + 1} 0"))  # none of the group seen: another namespace's /proc
+    assert runs(g, tmp_path / "missing")  # no /proc (macOS): the group being there is all that is known

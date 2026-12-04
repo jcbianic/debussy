@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.process import runs
 from debussy.worksite import Server, Worksites
 from debussy.worksite import model as m
 
@@ -97,11 +98,8 @@ def wait_until(sites: Worksites, key: str, name: str, states: tuple[str, ...], w
 
 
 def gone(pid: int) -> bool:
-    try:
-        os.killpg(pid, 0)
-    except ProcessLookupError:
-        return True
-    return False
+    """The group runs nothing: gone, or zombies an init has not reaped yet (`runs`)."""
+    return not runs(pid)
 
 
 def pid_of(tmp_path: Path, key: str, name: str) -> int:
