@@ -1,0 +1,17 @@
+/* The board: its columns and its cards, in the console's theme. */
+.board-column {
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-line);
+  color: var(--sk-text);
+}
+
+.board-column__head {
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+.board-card {
+  background: #1f1e1c;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+}

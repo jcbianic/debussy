@@ -1,0 +1,21 @@
+{
+  "_": "The captions of the video's seven shots, one per plan of the timeline, in order. lib/rendre.mjs writes them into site/media/console-<lang>.vtt at the plans' times; site/src/build.py checks that the page's captions (English in site/src/body-1.html, French in site/src/fr.json) say the same, and that its chapters (START and TOTAL of site/src/script.js) start at the cues' times.",
+  "fr": [
+    "Une idée devient une carte, son agent la cadre",
+    "Sur la capture, vous désignez ce qui cloche",
+    "Sur la diff, un commentaire sur la ligne même",
+    "Vous tranchez, la carte suivante s’ouvre",
+    "Le cadrage se tranche proposition par proposition",
+    "Vous contestez un point et renvoyez la carte au cadrage",
+    "Sur le board, plus rien ne vous attend"
+  ],
+  "en": [
+    "An idea becomes a card, and its agent frames it",
+    "On the screenshot, you point at what is wrong",
+    "On the diff, a comment right on the line",
+    "You decide, and the next card opens",
+    "The framing is settled proposal by proposal",
+    "You dispute one point and send the card back to framing",
+    "On the board, nothing waits for you any more"
+  ]
+}
