@@ -83,7 +83,6 @@
       "effort": "Effort",
       "chosen": "choisi pour cette carte",
       "fromAgent": "défaut de l'agent",
-      "fromInstance": "défaut de l'instance",
       "harnessDefaults": "défauts de {harness}",
       "effortAuto": "Claude Code choisit"
     },

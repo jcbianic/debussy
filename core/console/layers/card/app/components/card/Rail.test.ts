@@ -404,3 +404,12 @@ test("the gates ahead of a card are a section of the rail, open when the Directo
   await set({ detail: detail(null, "flux") });
   assert.equal(find("[data-test=rail-gates]"), null);
 });
+
+test("353:C11 the rail shows the card's tuning, read only, after its agents, only on a card of a type that offers it", async () => {
+  const { find, findAll, set } = await mount(Rail, { detail: { ...detail(null, "flux"), tunable: true }, busy: false, failure: "" });
+  const titles = findAll(".fold__title").map((t) => t.textContent);
+  assert.ok(titles.indexOf("Réglage") > titles.indexOf("Conversations") && titles.indexOf("Réglage") > -1, titles.join(" | "));
+  assert.ok(find("[data-test=card-rail-tuning]"));
+  await set({ detail: detail(null, "flux") });
+  assert.equal(find("[data-test=card-rail-tuning]"), null);
+});

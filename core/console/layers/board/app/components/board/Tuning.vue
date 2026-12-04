@@ -26,7 +26,7 @@ const effortText = computed(() => { const e = EFFORTS.find((c) => c.id === props
 const summary = computed(() => {
   const s = props.shown;
   const parts = [harnessName(s.harness), ...(s.locked ? [t("board.tuning.harnessDefaults", { harness: harnessName(s.harness) })] : [modelText.value, effortText.value])];
-  const tail = s.count ? t("board.tuning.nChosen", { n: s.count }, s.count) : t(s.from === "agent" ? "board.tuning.defaultsAgent" : "board.tuning.defaultsInstance");
+  const tail = s.count ? t("board.tuning.nChosen", { n: s.count }, s.count) : (s.from === "agent" ? t("board.tuning.defaultsAgent") : t("board.tuning.defaultsInstance"));
   return `${parts.join(" · ")} — ${tail}`;
 });
 const source = (field: "harness" | "model" | "effort") => {
