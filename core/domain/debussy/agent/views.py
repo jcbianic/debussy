@@ -9,15 +9,38 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
+from debussy.agent import identity, rewording
 from debussy.agent import model as d
-from debussy.agent import rewording
 from debussy.agent.identity import Agent, Persona
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
+from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 from debussy.kernel.usual import UsualRange
 from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionState, SessionView
+
+
+class Tuning(BaseModel):
+    """What a card asks of the agent that takes it, at its creation (card 353, ADR 0115): the `harness` its sessions run on, the `model` and the
+    `effort` they work with. Each is optional, empty is the agent file's own. The model is a free word, as in the file; the effort one of its
+    list. Fixed at creation: nothing edits it."""
+
+    harness: str = ""
+    model: str = ""
+    effort: str = ""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("effort")
+    @classmethod
+    def _effort(cls, v: str) -> str:
+        if v and (why := identity.effort_refusal(v)):
+            raise invalid("TUNING", f"effort : {why}")
+        return v
+
+    def __bool__(self) -> bool:
+        return bool(self.harness or self.model or self.effort)
 
 
 class Birth(BaseModel):
@@ -35,7 +58,11 @@ class Birth(BaseModel):
     runner: str = ""  # the runner its sessions work at (ADR 0106), for good; empty: the Hub's. A delegation and a relief keep their giver's
     read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0079)
 
-    model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
+    tuning: Tuning | None = (
+        None  # what the card of a handler asked at its creation (card 353): laid over the role's harness, model and effort
+    )
+
+    model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, or a card's tuning's, not the birth's
 
     @field_validator("role")
     @classmethod

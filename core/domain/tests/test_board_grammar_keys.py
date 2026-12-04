@@ -206,7 +206,7 @@ handler = {handler}
 """
 
 
-def tuned(handler='{ agents = "dev", tunable = true }', board="") -> grammar.Definition:
+def tuned(handler='{ agents = "dev", tunable = true }', board=""):
     return grammar.parse(TUNABLE.format(handler=handler, board=board))
 
 

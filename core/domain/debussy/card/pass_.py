@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach, Tuning
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.board import Board as Boards
@@ -202,6 +202,7 @@ class Pass:
             brief=d.briefed(c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother)),
             threshold=o.threshold,
             runner=runner,
+            tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,  # the one place a card's tuning is read: nothing inherits it
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth, files=self._attached(c) if at else [])
 

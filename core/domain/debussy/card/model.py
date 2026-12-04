@@ -121,6 +121,7 @@ class CardEntry:
     )
     director: str = ""  # the login of the Director of the card (ADR 0102), fixed at birth; empty: a shared card
     theme: str = ""  # the subject of the product it moved forward (ADR 0111), one short line; empty: none
+    tuning: str = ""  # what it asked of its handler's agent at its creation (ADR 0115), the JSON of the values chosen alone, fixed at birth; empty: none
 
 
 @dataclass(frozen=True)

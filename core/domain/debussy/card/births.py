@@ -79,7 +79,8 @@ def plain(req: NewCard, caller: Caller) -> Newborn:
     if req.type.strip() and not board:
         raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
     check_files([len(f.data) for f in req.files])
-    entry = CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller)
+    tuning = req.tuning.model_dump_json(exclude_defaults=True) if req.tuning else ""
+    entry = CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller, tuning=tuning)
     return Newborn(entry, req.type, req.ask, derived, req.files)
 
 

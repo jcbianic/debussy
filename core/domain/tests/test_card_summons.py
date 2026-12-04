@@ -40,6 +40,7 @@ class Posting:
 
     role: str
     brief: str
+    tunable: bool = False
     after: int = 0
     pruning: bool = False
     archiving: bool = False

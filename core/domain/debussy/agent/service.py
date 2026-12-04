@@ -151,6 +151,7 @@ from debussy.agent.views import (
     SkillSource,
     SkillUsage,
     StrictPlan,
+    Tuning,
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
@@ -1079,7 +1080,7 @@ class Assignments:
                         keys[k] = None
                         if mine is not None and getattr(mine, k):
                             dropped.append(AgentKey(key=k, value=getattr(mine, k)))
-        if not next(h.models for h in held if h.harness == target) and any(keys.get(k) for k in ("model", "effort")):
+        if identity.untaken(next(h.models for h in held if h.harness == target), keys.get("model"), keys.get("effort")):
             raise refused("HARNESS", f"{id} tourne sur {target} : son modèle et son effort restent ceux du harnais")
         return keys, dropped
 
@@ -1958,7 +1959,18 @@ class Assignments:
             and (clash := identity.conflict({**self._keepers(), birth.role: instance}, of=birth.role))
         ):
             raise invalid("BAD_AGENT", f"{self._agents}/{birth.role}.toml owns : {clash}")
-        return instance or Agent(birth.role)
+        return self._tuned(instance or Agent(birth.role), birth.tuning)
+
+    def _tuned(self, agent: Agent, tuning: Tuning | None) -> Agent:
+        """`agent` with the tuning a card asked laid over it (card 353, D4), before the assignment keeps it: its kept agent, its model, its
+        effort, its harness and every launch's kit then carry it, never a `Start` (a kit is worked out again from the agent kept)."""
+        if not tuning:
+            return agent
+        held = self._runs_on()
+        asked = None if not tuning.harness else "" if tuning.harness == held[0].harness else tuning.harness
+        on = tuning.harness or self._on(agent).harness
+        models = next(h.models for h in held if h.harness == on)
+        return identity.tuned(agent, asked, tuning.model, tuning.effort, models)
 
     def _read(self, id: str) -> Agent | None:
         """The agent `agents/<id>.toml` declares (None: no instance, or no such file); INVALID when it does not read, or when its id has the

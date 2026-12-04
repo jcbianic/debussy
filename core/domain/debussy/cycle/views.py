@@ -19,10 +19,11 @@ class PostView(View):
     function: str
     agent: str
     agent_name: str = ""  # its name, what a person reads: the brick that knows the agents says it (`PostView.named`); its id until then
+    tunable: bool = False  # a card type's handler post: its cards are created with a tuning, a harness, a model, an effort (ADR 0115)
 
     @classmethod
     def of(cls, p: d.Post) -> PostView:
-        return cls(function=p.function, agent=p.agent, agent_name=p.agent)
+        return cls(function=p.function, agent=p.agent, agent_name=p.agent, tunable=p.tunable)
 
     def named(self, names: Mapping[str, str]) -> PostView:
         """Its holder by its name (`names`: by id; an id with none stays its own)."""

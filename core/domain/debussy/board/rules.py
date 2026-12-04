@@ -62,7 +62,7 @@ class Posts:
             return None
         role = t.handler.agent
         brief = _told(t.handler, prompts.handler(self._board, self._x, t, self._own()))
-        return Posting(role=role, brief=brief, threshold=t.handler.threshold)
+        return Posting(role=role, brief=brief, threshold=t.handler.threshold, tunable=t.handler.tunable)
 
     def stage(self, state: str) -> Posting | None:
         """What the stage steward of `state` is given (its agent and its brief), or None when the state names none
