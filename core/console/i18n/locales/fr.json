@@ -777,7 +777,8 @@
       "slow": "C'est plus long que d'habitude…",
       "poweredBy": "propulsé par Debussy v{version}",
       "listen": "Clair de lune — Debussy",
-      "listenWhere": "(Spotify, nouvel onglet)"
+      "listenWhere": "(Spotify, nouvel onglet)",
+      "player": "Clair de lune, lecteur Spotify"
     },
     "owner": {
       "director": "Directeur"
