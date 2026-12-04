@@ -98,7 +98,7 @@ class Templates:
         draft: Draft | None = None,
     ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
-        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where a pulled agent is written (card 331)
+        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where a pulled agent is written (ADR 0063, D3)
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
         self._library, self._faces = library, faces

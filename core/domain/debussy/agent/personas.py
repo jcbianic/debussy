@@ -148,7 +148,7 @@ class Personas:
         upstream: Upstream | None = None,
         draft: Draft | None = None,
     ):
-        """`draft`: where the verbs write (card 331), the instance's folder itself when none; `runtime`: where the lock of the writes is; `names`: what a person reads of agents (`Assignments.agent_names`); `has_file`:
+        """`draft`: where the verbs write (ADR 0063, D3), the instance's folder itself when none; `runtime`: where the lock of the writes is; `names`: what a person reads of agents (`Assignments.agent_names`); `has_file`:
         whether an agent has a file, both given by the service; `upstream`: the instance's, shared by every kind (on its own, one over the
         lockfile of `instance`)."""
         shared = upstream or Upstream(

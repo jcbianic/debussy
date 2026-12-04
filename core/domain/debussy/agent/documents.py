@@ -89,7 +89,7 @@ class Documents:
         draft: Draft | None = None,
     ):
         self._agents, self._runtime, self._owns, self._repo = agents, runtime, owns, repo
-        self._w = Gestures(draft, agents.parent.resolve() if agents is not None else None)  # a document of the instance's scope is its definition (card 331)
+        self._w = Gestures(draft, agents.parent.resolve() if agents is not None else None)  # a document of the instance's scope is its definition (ADR 0063, D3)
         self._clock = clock or now
 
     # ------------------------------------------------------------------------------------------------------------------- reads

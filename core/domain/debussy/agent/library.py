@@ -114,7 +114,7 @@ class Library:
         draft: Draft | None = None,
     ):
         self._agents = agents
-        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where the verbs write (card 331), and the gesture each is
+        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where the verbs write (ADR 0063, D3), and the gesture each is
         self._files = Folder(agents, runtime, self._w.at)  # the one door that writes an agent's file
         self._own = agents.parent / OWN if agents is not None else None
         shared = upstream

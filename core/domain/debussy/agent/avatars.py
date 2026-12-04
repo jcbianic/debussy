@@ -94,7 +94,7 @@ class Avatars:
         draft: Draft | None = None,
     ):
         self._folder = instance / FOLDER if instance is not None else None
-        self._w = Gestures(draft, instance)  # where the verbs write (card 331)
+        self._w = Gestures(draft, instance)  # where the verbs write (ADR 0063, D3)
         shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
         self._up = declared(shared)
 

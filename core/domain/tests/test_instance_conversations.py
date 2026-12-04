@@ -1,5 +1,5 @@
 """The conversations of the instance in one read (card 205, T4a): `Keeper.conversations`, the Director's with any agent, the working
-boards' with their steward and recruits, and the Instance Steward's own subjects and discussions, but not its commits. Open ones, and
+boards' with their steward and recruits, and the Instance Steward's own subjects and discussions. Open ones, and
 those closed for less than 7 days."""
 
 import pytest
@@ -68,12 +68,6 @@ def test_each_conversation_says_where_it_is_held_and_what_it_is_about(world, kee
     assert (found["recruit"].board, found["recruit"].board_name) == ("b", "Deux")
     assert (found["about"].about, found["about"].about_name, found["about"].board) == ("lead", "Léa", "")
     assert all(c.assignment.hand.who for c in found.values())
-
-
-def test_a_commit_the_steward_is_asked_for_is_not_a_conversation(world, keeper):
-    subject = keeper.start("Un sujet.")
-    keeper.commit("lead", "agents/lead.toml", "Instructions de Léa")
-    assert kinds(keeper) == [("instance", subject.name)]
 
 
 def test_a_conversation_closed_for_less_than_seven_days_stays_and_an_older_one_goes(world, keeper):

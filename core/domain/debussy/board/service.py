@@ -148,7 +148,7 @@ from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now, shifted
-from debussy.kernel.draft import Draft, InPlace
+from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
@@ -349,9 +349,10 @@ class Boards:
             self._agents.templates.pull(n.word, caller, source=n.source, version=versions.get(n.source, ""))
         files = self._drafted()
         id = self._ids.emit("board", avoid=set(files.ids()) | set(self._folder().ids()))
-        files.write(id, text)
-        self._recorded(id, "pull", caller)
-        lib.record(Pulled(id, source, offer.path, commit))
+        with Gestures(self._draft).gesture(f"board pull {id}", caller) as touched:  # the file and the lockfile's line are one gesture
+            files.write(id, text)
+            touched(f"{FOLDER}/{id}{SUFFIX}")
+            lib.record(Pulled(id, source, offer.path, commit))
         return BoardOffer(word=word, source=source, state="pulled", board=id)
 
     def _library(self) -> Declared:
