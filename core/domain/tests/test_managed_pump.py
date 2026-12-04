@@ -602,9 +602,9 @@ def test_a_launch_whose_kit_carries_no_outgoing_repository_is_refused_and_nothin
     api = anthropic()
     c = cloud(tmp_path, api)
     for kit in (Kit(), Kit(agent="a", outgoing=())):
-        with pytest.raises(LaunchError, match="le board n'autorise aucun dépôt à partir"):
+        with pytest.raises(LaunchError, match="aucun dépôt n'est autorisé à partir"):
             c.launch(launch(tmp_path, kit=kit))
-    with pytest.raises(LaunchError, match="le board n'autorise aucun dépôt à partir"):
+    with pytest.raises(LaunchError, match="aucun dépôt n'est autorisé à partir"):
         c.send("sesn_1", launch(tmp_path, kit=Kit()))
     assert api.received == []
 

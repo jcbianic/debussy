@@ -44,7 +44,7 @@ class Kit(BaseModel):
     skills alone, the repository's out). `context`: the text of the repository's context, given back as instructions; empty for none (a kit
     kept with its former `context_file` is read without it). `model`, `effort`: as the agent declares them.
     `mcp`: the MCP servers it is given, by name (ADR 0097): None, not said (the harness passes nothing: the account's connectors stay);
-    `{}`, strict with no server; the values of the variables are never in it. `outgoing`: the repositories (`owner/name`) of the owner's board
+    `{}`, strict with no server; the values of the variables are never in it. `outgoing`: the repositories (`owner/name`) of the owner's work
     that may leave for the provider of a cloud harness (ADR 0115, D9), none by default; a local harness ignores it."""
 
     agent: str = ""

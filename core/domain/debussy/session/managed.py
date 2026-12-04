@@ -167,9 +167,7 @@ class ManagedCloud:
             raise LaunchError(why)
         outgoing = (launch.kit or Kit()).outgoing
         if not outgoing:
-            raise LaunchError(
-                "le board n'autorise aucun dépôt à partir chez Anthropic (outgoing = true sur un de ses [[repositories]]) : rien ne part"
-            )
+            raise LaunchError("aucun dépôt n'est autorisé à partir chez Anthropic (outgoing = true sur un [[repositories]]) : rien ne part")
         if not native and not dotenv.read(self._home / ".env", GITHUB_TOKEN):
             raise LaunchError(
                 f"le jeton GitHub manque ({GITHUB_TOKEN} dans {self._home / '.env'}) : les dépôts partants ne se montent pas sans lui"
