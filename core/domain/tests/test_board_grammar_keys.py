@@ -190,3 +190,44 @@ def test_the_reader_refuses_a_key_a_line_does_not_know(table):
     with pytest.raises(DomainError) as e:
         grammar.parse(FULL.replace(old, new, 1))
     assert "zzz" in e.value.why
+
+
+TUNABLE = """
+[board]
+name = "B"
+{board}
+
+[[states]]
+id = "todo"
+
+[[types]]
+id = "idea"
+handler = {handler}
+"""
+
+
+def tuned(handler='{ agents = "dev", tunable = true }', board="") -> grammar.Definition:
+    return grammar.parse(TUNABLE.format(handler=handler, board=board))
+
+
+def test_a_card_type_exposes_its_tuning_in_the_long_form_of_its_handler():
+    assert tuned().cards.types[0].handler.tunable is True
+
+
+def test_a_card_type_exposes_nothing_by_default():
+    assert tuned('{ agents = "dev", brief = "Le travail." }').cards.types[0].handler.tunable is False
+    assert tuned('"dev"').cards.types[0].handler.tunable is False
+
+
+def test_tunable_is_a_boolean():
+    with pytest.raises(DomainError) as e:
+        tuned('{ agents = "dev", tunable = "oui" }')
+    assert "types[0].handler.tunable" in e.value.why
+
+
+@pytest.mark.parametrize("board", ['steward = { agents = "chef", tunable = true }'])
+def test_tunable_is_refused_outside_the_handler_of_a_type_and_says_where_it_goes(board):
+    with pytest.raises(DomainError) as e:
+        tuned(board=board)
+    assert "board.steward.tunable" in e.value.why
+    assert "types[].handler" in e.value.why
