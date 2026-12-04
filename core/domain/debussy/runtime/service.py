@@ -11,14 +11,15 @@ and its restart and update asked of the `debussy start` that runs.
     last()                the last check that answered, or None: nothing here touches the network
     phase()               where the restart and update cycle is (`cycle.Phase`)
     restart()             ask the `debussy start` that runs to restart
-    update(version=None)  ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
-                          default the newest; REFUSED from a checkout (FROM_CHECKOUT, ADR 0064 D2), to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
+    update(version=None, agreed=False)
+                          ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
+                          default the newest (`agreed`: the version a merge pinned, taken as it is: the merge was the agreement); REFUSED from a checkout (FROM_CHECKOUT, ADR 0064 D2), to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
                           version rides on the request, and on the cycle's record for the console to show
     pin()                 the version the instance's pyproject.toml pins now (`about().pinned` is read once): None when it pins no tag
     follow(sync)          an installed Debussy's update to the pin a merge moved: the ledger copied, `sync` run; the pin is not written
     repin(folder, lock, version=None)
                           an installed Debussy's update, first step: the instance's pin moved to `version` (default: the newest its channel
-                          offers) in the `pyproject.toml` of `folder`, the draft's (ADR 0064 D4 amended, card 331), and its lock made by
+                          offers, or the one that runs: a way out) in the `pyproject.toml` of `folder`, the draft's (ADR 0064 D4 amended, card 331), and its lock made by
                           `lock(folder)`, which the caller provides; a lock that fails puts both files back as they were. Nothing is
                           committed or pushed here: the draft is published, then the alignment follows the pin
 
@@ -132,14 +133,15 @@ class Runtime:
     def restart(self) -> Restart:
         return Restart(asked_at=self._cycle._ask("restart"))
 
-    def update(self, version: str | None = None) -> Restart:
+    def update(self, version: str | None = None, *, agreed: bool = False) -> Restart:
         if self._checkout is not None:
             raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
         if self._bare:
             return Restart(asked_at=self._cycle._ask("update"))
         if pinned(self._pin_file()) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        return Restart(asked_at=self._cycle._ask("update", self._target(version)))
+        target = version.removeprefix("v") if agreed and version else self._target(version)  # a merge was the agreement: no channel check
+        return Restart(asked_at=self._cycle._ask("update", target))
 
     def repin(self, folder: Path, lock: Callable[[Path], object], version: str | None = None) -> Repin:
         if self._checkout is not None:
@@ -148,7 +150,7 @@ class Runtime:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         if pinned(self._pin_file()) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        after = self._target(version)
+        after = version.removeprefix("v") if version and version.removeprefix("v") == self._updates.known().running else self._target(version)
         file, locked = folder / self._pyproject.name, folder / "uv.lock"
         text = file.read_text()
         if (before := pinned(text)) is None:

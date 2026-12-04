@@ -38,3 +38,28 @@ def test_the_director_asks_a_publication_for_what_a_session_wrote_and_nothing_wa
         assert asked.status_code == 202 and asked.json()["asked"] is True
         debussy.instance.publish_asked(follows)
         assert client.get("/instance/draft").json()["outcome"]["state"] == "published"
+
+
+@pytest.mark.proves("331:C14")
+def test_the_console_s_update_waits_in_the_draft_as_a_pin_the_publisher_merges_and_the_alignment_asks(drafted_repo, monkeypatch):
+    def lock(folder):
+        (folder / "uv.lock").write_text("lock\n")
+
+    monkeypatch.setattr("debussy_gateway.instance.locked", lock)
+    r = drafted_repo
+    r.world.published = ["0.0.2"]
+    debussy = r.world.debussy_for(r.settings)
+
+    def follow(version):
+        debussy.runtime.update(version, agreed=True)
+        return "asked"
+
+    with TestClient(create_app(debussy, sweep_every=0, update_every=0, watch_every=0)) as client:
+        asked = client.post("/instance/update", json={"version": "0.0.2"})
+        assert asked.status_code == 202 and (asked.json()["subjects"], asked.json()["asked"]) == (["Pin Debussy 0.0.2"], True)
+        assert client.get("/instance/upkeep").json()["phase"]["state"] == "nothing"  # nothing is asked of the cycle before the merge
+        done = debussy.instance.publish_asked(follow)
+        assert done.state == "published" and done.title == "Pin Debussy 0.0.2"
+        phase = client.get("/instance/upkeep").json()["phase"]
+        assert (phase["state"], phase["kind"], phase["target"]) == ("asked", "update", "0.0.2")
+        assert debussy.runtime.pin() == "0.0.2"  # the root follows what was merged (`about().pinned` is read once, for what runs)

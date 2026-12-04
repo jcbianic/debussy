@@ -24,7 +24,7 @@ instance's module):
 
 Behind it: update.py (the versions: tags of Debussy's repository), pin.py (the version the instance's
 pyproject.toml pins, read and moved: pure), cycle.py (the restart and update cycle: its files and their order, and an update's stages),
-backup.py (the ledger kept before an update), store.py (the engine that serves the ledger, in it: SCHEMA_V2; SCHEMA_V3 drops the former mode table), service.py (`Runtime`).
+backup.py (the ledger kept before an update), lock.py (the lock of a pin moved in the draft: `uv lock`), store.py (the engine that serves the ledger, in it: SCHEMA_V2; SCHEMA_V3 drops the former mode table), service.py (`Runtime`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
 
@@ -37,6 +37,7 @@ from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
+from debussy.runtime.lock import locked
 from debussy.runtime.service import Restart, Runtime
 from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
@@ -67,6 +68,7 @@ def wire(
 
 
 __all__ = [
+    "locked",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",

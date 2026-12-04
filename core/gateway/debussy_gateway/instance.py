@@ -64,6 +64,69 @@ GET  /styles, GET /styles/{word}/preview?source=, POST /styles/{word}/pull {sour
                         the kind `style` the same way (ADR 0093, D12), [StyleView] with its `base` and its `values`; 422 `BAD_STYLE`
                         (naming the key) for a file that is no style, 404 NO_SOURCE | NO_STYLE, 409 MOVED | EXISTS
 POST /instance/update {version}
+                        update Debussy (202) to `version` of its channel (default: the last): its pin and lock written in the draft as « Pin
+                        Debussy N », the publication asked as any gesture of the Director's (`Waiting`, as GET /instance/draft says it); the
+                        merge then aligns the root, and the alignment asks the update, whose stages are `phase` of GET /instance/upkeep. A
+                        checkout is refused, and an instance with no draft has its pin written in place and the update asked at once. No body
+                        is the default. 422 for a version the channel does not offer (and one asked of a checkout), `LOCK_FAILED` when `uv lock`
+                        fails (the draft is as it was), 409 when the instance pins Debussy by no tag or there is nothing above the running
+                        version, 404 when Debussy runs bare
+GET  /instance/curtain  {file, scene, layers, bytes}: the scene of the waiting screen the instance declares (`[instance] curtain`), read at each
+                        ask (no restart), checked and rewritten (ADR 0114): `scene` null when it declares none (the lake); 422
+                        `BAD_CURTAIN`, with the line and the reason, for a file that is absent, outside the folder or refused
+GET  /instance/favicon  the console's favicon, drawn from that icon (an SVG); 404 as the icon
+GET  /instance/update?fresh=
+                        {running, latest, behind: [versions above the running one], up_to_date, source, checked_at}: the last
+                        check (the gateway checks at start and then every few hours, `app.create_app(update_every=)`), or, with
+                        fresh, one now (the console's « Vérifier »); 404 when Debussy's repository does not answer
+GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
+                        says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
+                        phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused,
+                        ledger: the schema version of the ledger now, reads: the one this Debussy reads up to (they differ when
+                        another Debussy migrated the ledger, or an older copy replaced it: `ledger_mismatch` in attention),
+                        attention: what waits for the Director, the most pressing first, each with its act}
+GET  /instance/draft    {armed, subjects, count, asked, outcome}: what waits in the draft (one subject a gesture, oldest first), whether a
+                        publication is asked and not taken yet, and how the last one went (`outcome`: state publishing | published |
+                        conflict | align_refused | failed, with title, url, why, files); a read of files, outside the ledger
+POST /instance/draft/publish
+                        ask the `debussy start` that runs to publish the draft (202): the Director's alone (a gesture of his publishes
+                        by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH`, 404 `NO_DRAFT`
+GET  /instance/conversations
+                        {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
+                        assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
+                        working boards' with their steward and recruits, the instance's own subjects and discussions (never its commits);
+                        the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205)
+POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
+                        may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
+GET  /instance/shortcuts {chosen: {command id: [keys]}, problem}: the console's shortcuts the instance chooses, its `[shortcuts]`
+                        tables as the file says them now (read at each ask: no restart; `problem`, why they do not read); none bare
+PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those tables; as the file now says them; 422 for a key
+                        that is no shortcut or one given to two commands, 409 when the file chooses them elsewhere, 404 bare
+POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a new session of the instance on its shortcuts: the
+                        brief, their grammar and the console's commands (which the console alone knows) with their keys, then the
+                        text; 404 when Debussy runs bare
+GET  /instance/extensions
+                        [{name, state: loaded | off | absent | failed, why}]: the extensions the instance declares and how each loaded
+                        (as at its start: a change of `debussy.toml` shows after a restart); the core names none (ADR 0057)
+POST /instance/extensions/sessions {text, extension}
+                        a new session of the instance on its extensions, or on one (`extension`: its name; left out: in general), told
+                        how they are declared and their state now: it is the session that edits `debussy.toml`, never the console;
+                        404 for a name the instance does not declare, or when Debussy runs bare
+POST /instance/reload   what needs no restart, done now: the boards synced ({synced: {registered, adopted, relieved}}), the agents' files
+                        read again ({agents: [{id, state: valid | invalid | new | changed, why}]}), the boards that do not read
+                        ({boards: [{id, state: invalid | unreadable | unloaded, why}]}), and what still needs a restart (`restart`: the
+                        fields of `debussy.toml` that differ; `problem` when it does not read)
+POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
+                        definition does not read, 404 when Debussy runs bare
+GET  /palettes            [PaletteView]: the palettes the instance pulled and those the plugged libraries offer, each with its tokens by mode
+                        (`light`, `dark`), `update` set when its file moved in its source; read when shown, never polled
+GET  /palettes/{word}/preview?source=   the screen of a palette of that source, written nowhere; 422 `BAD_PALETTE` (naming the key and the mode)
+                        for a file that is no palette, 404 NO_SOURCE | NO_PALETTE
+POST /palettes/{word}/pull {source, version}   the file copied as `palettes/<word>.toml` and its line kept; 409 MOVED | EXISTS
+GET  /styles, GET /styles/{word}/preview?source=, POST /styles/{word}/pull {source, version}
+                        the kind `style` the same way (ADR 0093, D12), [StyleView] with its `base` and its `values`; 422 `BAD_STYLE`
+                        (naming the key) for a file that is no style, 404 NO_SOURCE | NO_STYLE, 409 MOVED | EXISTS
+POST /instance/update {version}
                         ask the `debussy start` that runs to update Debussy and run again on the new code (202): a checkout pulled and
                         synced, an installed Debussy moved to `version` of its channel (default: the last), its pin rewritten and
                         pushed; where it is, the cycle's stages, is `phase` of GET /instance/upkeep. No body is the default. 422 for a
@@ -93,7 +156,7 @@ from debussy.instance import (
 )
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
-from debussy.runtime import Restart, UpdateCheck
+from debussy.runtime import Restart, UpdateCheck, locked
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 
@@ -202,9 +265,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def restart(who: Who) -> Restart:
         return bricks().instance.restart(caller=who)
 
-    @r.post("/update", response_model=Restart, status_code=202)
-    def update(who: Who, body: UpdateTarget | None = None) -> Restart:
-        return bricks().instance.update(version=body.version if body else None, caller=who)
+    @r.post("/update", response_model=Waiting, status_code=202)
+    def update(who: Who, body: UpdateTarget | None = None) -> Waiting:
+        return bricks().instance.update(version=body.version if body else None, caller=who, lock=locked)
 
     return r
 

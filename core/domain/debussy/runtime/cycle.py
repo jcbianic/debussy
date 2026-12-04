@@ -10,9 +10,8 @@ else names them. Its interface, the verbs of both halves and one read:
                                       is opened and the request removed, in that order, so that the phase never falls to nothing between
                                       them; returns its kind, or None when nothing is asked
     cycle.advance(stage)              an update goes on: `preparing` (what `take` opens it at), `ready` (the next code is prepared aside
-                                      while Debussy serves), `switching` (it stops, the new code runs), `pinning` (up on the new code,
-                                      its pin committed and pushed): what the console follows. Nothing once failed or settled
-    cycle.pin_failed(why)             the update went through but its pin could not be pushed: said on the cycle, which stays done
+                                      while Debussy serves), `switching` (it stops, the new code runs): what the console follows.
+                                      Nothing once failed or settled (`pinning` and `pin`, which the former code wrote, still read)
     cycle.fail(why)                   a step failed: Debussy keeps the former code, or restarts on the former definition
     cycle.settle(debussy)             everything is up again, on that version of Debussy: the cycle taken is done (it went through
                                       unless a step failed); a restart asked of a `start` that was gone is dropped. Returns the kind
@@ -54,7 +53,7 @@ class Phase(View):
     debussy: str = ""  # done: the version of Debussy that came up
     target: str = ""  # an update: the version it was asked to reach (empty: its checkout's next commits)
     stage: Stage = ""  # an update going: where it is (empty: not an update, or over)
-    pin: str = ""  # done: why the new version's pin could not be pushed, empty when it was (or there was none to push)
+    pin: str = ""  # what the former code said of a pin it could not push; nothing writes it now, a record may still hold it
 
 
 class Record(BaseModel):
@@ -96,10 +95,6 @@ class Cycle:
     def advance(self, stage: Stage) -> None:
         if (r := self._open()) is not None and r.kind == "update":
             self._keep(r.model_copy(update={"stage": stage}))
-
-    def pin_failed(self, why: str) -> None:
-        if (r := self._open()) is not None:
-            self._keep(r.model_copy(update={"pin": why}))
 
     def fail(self, why: str) -> None:
         if (r := self._open()) is not None:

@@ -7,7 +7,7 @@
     DEFAULT_BRANCHES                           the names a remote's default branch is looked for under, in order (ADR 0105, D4)
 
 The delay is 30 s: a read of a clone or a remote that takes longer is not answering, and what waits behind it (a page, a pass) must
-not. A caller whose work is longer says so (`publish_pin`: a push is the network, 60 s; `clone`: a whole copy, 120 s)."""
+not. A caller whose work is longer says so (`draft.publish`: a push is the network, 60 s; `clone`: a whole copy, 120 s)."""
 
 from __future__ import annotations
 
