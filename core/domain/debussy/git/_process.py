@@ -3,6 +3,8 @@
 
     git(*args, folder=None, timeout=TIMEOUT)   `git -C folder <args>` (`git <args>` with no folder), captured, never prompting; a git that
                                                cannot run or does not answer in time is a `Done` that failed, not an exception
+    held(folder)                               a lock on the repository `folder` is in, shared by a `fetch` and a `push` (another process too);
+                                               waits at most `timeout`, then goes on without it (git's own lock then says no)
     content(*args, folder)                     what `git -C folder <args>` prints as bytes (a file's content, not text); None when it fails
     DEFAULT_BRANCHES                           the names a remote's default branch is looked for under, in order (ADR 0105, D4)
 
@@ -11,8 +13,12 @@ not. A caller whose work is longer says so (`draft.publish`: a push is the netwo
 
 from __future__ import annotations
 
+import fcntl
 import os
 import subprocess
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,7 +48,14 @@ def _run[T: (str, bytes)](args: tuple[str, ...], folder: Path | None, timeout: f
     """`git`, started: the one `subprocess.run` of the module, its output captured as `text` (str) or as bytes."""
     argv = ["git", *(["-C", str(folder)] if folder is not None else []), *args]
     return subprocess.run(
-        argv, capture_output=True, text=text is str, timeout=timeout, check=False, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        argv,
+        capture_output=True,
+        text=text is str,
+        timeout=timeout,
+        check=False,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
     )
 
 
@@ -60,3 +73,31 @@ def content(*args: str, folder: Path) -> bytes | None:
     except OSError, subprocess.TimeoutExpired:
         return None
     return r.stdout if r.returncode == 0 else None
+
+
+@contextmanager
+def held(folder: Path, timeout: float = TIMEOUT) -> Iterator[None]:
+    """The repository's lock (`<git-common-dir>/debussy.lock`, an `flock`), so that a `fetch` and a `push` of two processes do not meet on a
+    ref (`cannot lock ref`). A folder in no repository holds nothing; a lock not had in `timeout` is gone without."""
+    at = git("rev-parse", "--path-format=absolute", "--git-common-dir", folder=folder)
+    if not at.ok or not at.out.strip():
+        yield
+        return
+    try:
+        fd = os.open(Path(at.out.strip()) / "debussy.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        yield
+        return
+    try:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.05)
+        yield
+    finally:
+        os.close(fd)  # closing releases the lock

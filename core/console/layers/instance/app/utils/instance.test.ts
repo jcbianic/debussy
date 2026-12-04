@@ -39,7 +39,7 @@ test("the lag is counted in versions, never in commits", () => {
 });
 
 test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
-  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], names: [], window: "", until: "", ledger: 75, reads: 74 };
+  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], names: [], window: "", until: "", ledger: 75, reads: 74, command: "" };
   assert.equal(ledgerMismatch({ ...upkeepAt("nothing"), attention: [alert] }), alert);
   assert.equal(ledgerMismatch(upkeepAt("nothing")), null);
   assert.equal(ledgerMismatch(null), null);

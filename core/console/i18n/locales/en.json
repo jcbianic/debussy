@@ -737,6 +737,12 @@
         "tagDetail": "{n} version above {running} | {n} versions above {running}",
         "notUpdatable": "{detail}; an installed Debussy with no tag pin (the instance's pyproject.toml) cannot be updated from here"
       },
+      "repo_behind": {
+        "title": "The instance's repository has {n} commit the instance does not run | The instance's repository has {n} commits the instance does not run"
+      },
+      "repo_ahead": {
+        "title": "{n} commit of the instance is not pushed | {n} commits of the instance are not pushed"
+      },
       "changed": {
         "title": "The definition has changed since the start"
       },

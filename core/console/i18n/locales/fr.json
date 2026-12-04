@@ -737,6 +737,12 @@
         "tagDetail": "{n} version au-dessus de {running} | {n} versions au-dessus de {running}",
         "notUpdatable": "{detail} ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"
       },
+      "repo_behind": {
+        "title": "Le dépôt de l'instance a {n} commit que l'instance ne fait pas tourner | Le dépôt de l'instance a {n} commits que l'instance ne fait pas tourner"
+      },
+      "repo_ahead": {
+        "title": "{n} commit de l'instance n'est pas poussé | {n} commits de l'instance ne sont pas poussés"
+      },
       "changed": {
         "title": "La définition a changé depuis le démarrage"
       },

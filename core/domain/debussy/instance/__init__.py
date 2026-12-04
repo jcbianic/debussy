@@ -26,6 +26,7 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.curtain()                          # the scene of the waiting screen the instance declares (`[instance] curtain`, read at each ask,
                                               # checked and rewritten by curtain.py: a file refused is refused whole), or none: the lake
     keeper.icon()                             # the file of the instance's icon
+    keeper.repository(fresh)                  # where the folder stands against its followed branch (a fetch first with `fresh`)
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
     keeper.shortcuts(); keeper.set_shortcuts(chosen); keeper.start_shortcuts(text, commands, caller)
@@ -43,7 +44,7 @@ the module (the CLI, the gateway, `debussy.build`):
 
 Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), align.py (the root brought up to its remote: the rule that stops it, the order), draft.py (the draft: a worktree where the definition's writes wait, and their publication), upkeep.py (the instance's sessions, who may restart and
-update), attention.py (what waits for the Director, pure), service.py (`Keeper`).
+update), attention.py (what waits for the Director, pure), repository.py (where the folder stands against its followed branch, card 343), service.py (`Keeper`).
 
 `rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).
 """
@@ -57,10 +58,12 @@ from debussy import git
 from debussy.account import Closed
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.git import Position, position
 from debussy.instance.align import Aligned
 from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Worktree
 from debussy.instance.palette import PaletteView
+from debussy.instance.repository import InstanceRepository, Watch, followed
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -92,6 +95,8 @@ def wire(
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
     draft: Worktree | None = None,
     clock: Callable[[], str] = now,
+    look: Callable[[Path], Position] = position,
+    fetch: Callable[[Path], bool] = followed,
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
     here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
@@ -120,6 +125,7 @@ def wire(
         extensions=extensions,
         upstream=upstream,
         draft=draft,
+        watch=Watch(settings.instance.folder, look=look, fetch=fetch, clock=clock) if settings.instance else None,
     )
 
 
@@ -159,6 +165,7 @@ __all__ = [
     "Conversations",
     "Created",
     "CurtainView",
+    "InstanceRepository",
     "Keeper",
     "PaletteView",
     "Reloaded",

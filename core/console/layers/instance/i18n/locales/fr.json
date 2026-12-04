@@ -306,6 +306,39 @@
     "skins": {
       "kind": "Skins",
       "parent": "Bibliothèque"
+    },
+    "repository": {
+      "toPull": "{n} commit à tirer | {n} commits à tirer",
+      "notPushed": "{n} non poussé | {n} non poussés",
+      "aria": "Dépôt de l'instance : {parts}",
+      "railBehind": "↓{n} à tirer",
+      "railAhead": "↑{n} non poussé",
+      "upToDate": "À jour",
+      "title": "Dépôt de {name}",
+      "runsOn": "Tourne sur {commit} · {branch} → {upstream}",
+      "incoming": "À tirer",
+      "aheadHere": "{n} commit ici, pas poussé | {n} commits ici, pas poussés",
+      "modified": "{n} fichier modifié, non commité | {n} fichiers modifiés, non commités",
+      "checked": "Vérifié {ago}",
+      "never": "Jamais vérifié",
+      "check": "Vérifier maintenant",
+      "checking": "vérification…",
+      "copy": "Copier la commande",
+      "copied": "Commande copiée",
+      "copyFailed": "Copie impossible",
+      "rebase": "Les deux côtés ont avancé : un simple tirage refuserait, la commande rebase vos commits sur ceux du distant.",
+      "failed": "Dernière vérification échouée {ago} : le dépôt distant n'a pas répondu",
+      "gone": "Branche suivie supprimée sur le distant",
+      "none": "Pas un dépôt git",
+      "untracked": "Aucune branche suivie",
+      "detached": "HEAD détachée",
+      "commit": "Commit",
+      "follows": "Suit",
+      "position": "Position",
+      "modifiedLabel": "Modifiés",
+      "checkedLabel": "Vérifié",
+      "badge": "↓{n}",
+      "files": "{n} fichier | {n} fichiers"
     }
   }
 }

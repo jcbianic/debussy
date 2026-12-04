@@ -9,6 +9,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         change, a restart asked and how the last one went, the pause, and what waits for the
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
     curtain()           the scene of the waiting screen the instance declares (`curtain`), read at each ask, checked and rewritten (curtain.py)
+    repository(fresh)   where the instance's folder stands against its followed branch (repository.py); `fresh` fetches first
     icon()              the file of the instance's icon (`icon` in its definition), inside its folder
     favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
@@ -78,6 +79,7 @@ from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Outcome, Worktree
 from debussy.instance.palette import PaletteView
+from debussy.instance.repository import InstanceRepository, Watch
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
@@ -153,10 +155,12 @@ class Keeper:
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
         upstream: Upstream | None = None,
         draft: Worktree | None = None,
+        watch: Watch | None = None,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
+        self._repo = watch
         here = definition.folder if definition else None
         self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
         self._palettes = self._styles = None
@@ -206,6 +210,7 @@ class Keeper:
             closed=st.closed,
             queued=st.quota_queued,
             update=self._runtime.last(),
+            repository=self._repo.last() if self._repo else None,
             unfilled=self._upkeep.unfilled(),
             avatars=self._upkeep.avatars(),
             personas=self._upkeep.personas(),
@@ -215,6 +220,11 @@ class Keeper:
             reads=runs.reads,
         )
         return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads})
+
+    def repository(self, fresh: bool = False) -> InstanceRepository:
+        """Where the instance's folder stands against the branch it follows: a local reading each time; `fresh` fetches first, at most once
+        a minute. `none` when Debussy runs bare."""
+        return self._repo.read(fresh) if self._repo else InstanceRepository()
 
     def icon(self) -> Path:
         i = self._need()

@@ -23,6 +23,9 @@ export type Upkeep = Omit<Schemas["UpkeepState"], "phase"> & { phase: Phase };
 /** What waits in the instance's draft (GET /instance/draft): the subjects of the gestures not published yet, a publication asked, and
  * how the last one went (`outcome`). */
 export type Waiting = Schemas["debussy__instance__service__Waiting"];
+
+/** Where the instance's folder stands against the branch it follows (GET /instance/repository); `gap` is the domain's rule of the pill. */
+export type InstanceRepository = Schemas["InstanceRepository"];
 /** What waits for the Director, with its act. */
 export type Attention = Schemas["Attention"];
 export type AttentionAct = NonNullable<Attention["act"]>;
@@ -212,9 +215,11 @@ export const attentionAgents = (a: Attention): readonly { id: string; name: stri
   return [...seen.values()];
 };
 
-/** The command that logs in to a server that asked for it (`needs-auth`): none for a server that only failed. */
-export const attentionLogins = (a: Attention): readonly { server: string; command: string }[] =>
-  a.connectors.filter((c) => c.status === "needs-auth").map((c) => ({ server: c.server, command: `debussy account login --mcp ${c.server}` }));
+/** What an attention offers to copy: the command that logs in to a server that asked for it (`needs-auth`: none for a server that only
+ * failed), and the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came; `server` is then empty). */
+export const attentionCommands = (a: Attention): readonly { id: string; server: string; command: string }[] =>
+  a.kind === "repo_behind" ? (a.command ? [{ id: "repository", server: "", command: a.command }] : [])
+    : a.connectors.filter((c) => c.status === "needs-auth").map((c) => ({ id: c.server, server: c.server, command: `debussy account login --mcp ${c.server}` }));
 
 /** A restart or an update seen from the page: asked, going (taken: the gateway still answers), down (it no longer does: only the console
  * sees that), back (the phase is done or failed). */

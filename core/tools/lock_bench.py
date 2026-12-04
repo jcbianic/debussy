@@ -113,7 +113,7 @@ def serve(port: int) -> None:
 
     from debussy_gateway.app import create_app
 
-    app = create_app(sweep_every=0, update_every=0, watch_every=0)
+    app = create_app(sweep_every=0, update_every=0, repository_every=0, watch_every=0)
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, lifespan="off", log_level="warning"))
     th = threading.Thread(target=srv.run, daemon=True)
     th.start()

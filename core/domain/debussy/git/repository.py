@@ -7,7 +7,8 @@ tree a folder is in (a look at the folders, no process).
     head(repo, ref)        the short id of the commit `ref` (HEAD) is at; None when git cannot say, never raises
     clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills); `whole=True`:
                            every branch and no working tree, made aside then renamed, so that a folder is there whole or not at all
-    refresh(folder)        that copy's `origin` fetched, deleted branches pruned, in 30 s at most; whether it worked, never raises (card 226)
+    refresh(folder, prune, remote)   that copy's `origin` (`remote=None`: the remote its branch follows) fetched, deleted branches pruned, in 30 s
+                           at most, under the repository's lock; whether it worked, never raises (cards 226, 343)
     update(folder)         that copy put at its remote's HEAD, detached, whatever happened to the branch (a force-push, a rename)
     root(folder)           the root of the tree `folder` is in, or None when it is in none
     tagged(repo)           each commit a tag brings and the first tag that holds it (tags in the order of their date, one `rev-list` a tag), as
@@ -28,7 +29,7 @@ import tarfile
 from contextlib import suppress
 from pathlib import Path
 
-from debussy.git._process import content, git
+from debussy.git._process import content, git, held
 from debussy.kernel.errors import invalid, not_found
 
 CLONE_TIMEOUT = 120.0  # a whole copy of a repository, not a question: longer than the launcher's default
@@ -78,14 +79,17 @@ def clone(url: str, folder: Path, *, whole: bool = False) -> None:
     building.replace(folder)
 
 
-def refresh(folder: Path, prune: bool = True) -> bool:
-    """`folder`'s `origin` fetched, the branches it no longer has pruned unless `prune` is False (a clone keeps its `origin/card-*` once their
-    branch is merged and deleted): whether it worked. Raises nothing; a copy or a clone is read as it is when not."""
+def refresh(folder: Path, prune: bool = True, remote: str | None = "origin") -> bool:
+    """`folder`'s `remote` fetched (`None`: the one its branch follows), the branches it no longer has pruned unless `prune` is False (a clone
+    keeps its `origin/card-*` once their branch is merged and deleted): whether it worked. Under the repository's lock, shared with the
+    pin's push. Raises nothing; a copy or a clone is read as it is when not."""
     at = git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=folder)
     path = Path(at.out.strip()) if at.ok and at.out.strip() else None
     before = _mtime(path)
-    if git("fetch", *(["--prune"] if prune else []), "origin", folder=folder).ok:  # the process's own 30 s
-        return True
+    args = ["fetch", *(["--prune"] if prune else []), *([remote] if remote else ["--no-auto-maintenance"])]
+    with held(folder):
+        if git(*args, folder=folder).ok:  # the process's own 30 s
+            return True
     if path is not None and before is not None:  # git empties FETCH_HEAD before it connects: a failed try must not pass for a fetch
         with suppress(OSError):
             os.utime(path, ns=(before, before))

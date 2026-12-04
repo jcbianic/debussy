@@ -306,6 +306,39 @@
     "skins": {
       "kind": "Skins",
       "parent": "Library"
+    },
+    "repository": {
+      "toPull": "{n} commit to pull | {n} commits to pull",
+      "notPushed": "{n} not pushed | {n} not pushed",
+      "aria": "Instance repository: {parts}",
+      "railBehind": "↓{n} to pull",
+      "railAhead": "↑{n} not pushed",
+      "upToDate": "Up to date",
+      "title": "{name}'s repository",
+      "runsOn": "Runs on {commit} · {branch} → {upstream}",
+      "incoming": "To pull",
+      "aheadHere": "{n} commit here, not pushed | {n} commits here, not pushed",
+      "modified": "{n} file modified, not committed | {n} files modified, not committed",
+      "checked": "Checked {ago}",
+      "never": "Never checked",
+      "check": "Check now",
+      "checking": "checking…",
+      "copy": "Copy the command",
+      "copied": "Command copied",
+      "copyFailed": "Copy failed",
+      "rebase": "Both sides moved: a plain pull would refuse, the command rebases your commits onto the remote's.",
+      "failed": "Last check failed {ago}: the remote did not answer",
+      "gone": "Followed branch deleted on the remote",
+      "none": "Not a git repository",
+      "untracked": "No followed branch",
+      "detached": "Detached HEAD",
+      "commit": "Commit",
+      "follows": "Follows",
+      "position": "Position",
+      "modifiedLabel": "Modified",
+      "checkedLabel": "Checked",
+      "badge": "↓{n}",
+      "files": "{n} file | {n} files"
     }
   }
 }

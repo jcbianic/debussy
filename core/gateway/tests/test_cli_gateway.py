@@ -93,7 +93,14 @@ def test_without_a_token_or_with_the_director_s_session_cli_answers_401(served, 
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
     settings = Settings(home=None, runtime=tmp_path / "runtime", instance=None)
-    app = create_app(world.debussy_for(settings), directors=Directors(tmp_path / "director"), sweep_every=0, update_every=0, watch_every=0)
+    app = create_app(
+        world.debussy_for(settings),
+        directors=Directors(tmp_path / "director"),
+        sweep_every=0,
+        update_every=0,
+        repository_every=0,
+        watch_every=0,
+    )
     with TestClient(app) as door:
         assert door.post("/director", json={"key": "la-cle"}).status_code == 204  # the Director's session, the cookie the client keeps
         assert door.get("/sessions").status_code == 200  # it opens every other route
@@ -126,7 +133,7 @@ def live(file_world, tmp_path, monkeypatch):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    app = create_app(file_world.debussy_for(settings), sweep_every=0, update_every=0, watch_every=0)
+    app = create_app(file_world.debussy_for(settings), sweep_every=0, update_every=0, repository_every=0, watch_every=0)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

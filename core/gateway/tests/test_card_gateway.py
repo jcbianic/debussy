@@ -1133,7 +1133,7 @@ def test_the_gateway_going_down_stops_every_server(world, tmp_path):
     world.cards.create(NewCard(title="T", board="served"))
     assert sites.open("1", [r.id for r in world.boards.repositories("served")])
     world.cards.deposit("1", "app", [], Caller("session", "x"), commit="0123abc")
-    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)):
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)):
         assert world.cards.servers.switch("1", "app", True).state == "starting"
         assert [s.card for s in world.cards.servers.live().servers] == [1]
     assert world.cards.servers.live().servers == []  # `debussy stop`, a restart, an update: the lifespan ends, nothing runs on
