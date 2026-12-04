@@ -1,0 +1,51 @@
+// The whole text of the steps of a conversation, read on demand (card 341, ADR 0104 D3: the region reads, the presenters present). A step is asked by its
+// run's number and its place (`read(n, i)`, a click), read once, and kept under `n:i` with its state: `reading` (asked), `slow` (still waiting after 150 ms:
+// only then does a loading mark appear), `whole`, `down` (the Hub did not answer: `retry` reads again), `gone` (the stream is no longer there: only the extract
+// remains). Never read in a loop. `signature(n, i)` is what the light view says of the step (its sizes): a read step is read again when it changes (a tool that
+// was still going when it was read).
+import type { VerbatimStep } from "../utils/sessions";
+
+export type ReadState = "reading" | "slow" | "whole" | "down" | "gone";
+export interface StepRead { state: ReadState; step?: VerbatimStep; signature: string }
+
+export const SLOW_MS = 150;
+
+export function useSessionVerbatim(session: () => string, signature: (n: number, i: number) => string = () => "") {
+  const api = useSessionsApi();
+  const reads = reactive<Record<string, StepRead>>({});
+  const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+  const asked = new Map<string, number>();   // the latest ask of a step: an answer to an older one is dropped
+
+  async function fetchStep(n: number, i: number) {
+    const id = `${n}:${i}`;
+    const ask = (asked.get(id) ?? 0) + 1;
+    asked.set(id, ask);
+    const sig = signature(n, i);
+    clearTimeout(waiting.get(id));
+    const before = reads[id]?.step;
+    reads[id] = { state: "reading", signature: sig, ...(before ? { step: before } : {}) };
+    waiting.set(id, setTimeout(() => { if (reads[id]?.state === "reading") reads[id] = { ...reads[id]!, state: "slow" }; }, SLOW_MS));
+    let next: StepRead;
+    try {
+      const run = (await api.verbatim(session(), n, i)).runs.find((r) => r.n === n);
+      const step = run?.read ? run.steps.find((s) => s.i === i) : undefined;
+      next = step ? { state: "whole", step, signature: sig } : { state: "gone", signature: sig };
+    } catch (e) {
+      next = { state: (e as { statusCode?: number }).statusCode === 404 ? "gone" : "down", signature: sig };
+    }
+    if (asked.get(id) !== ask) return;
+    clearTimeout(waiting.get(id));
+    reads[id] = next;
+  }
+
+  /** Reads the step once; a step read whole whose signature changed is read again. A failure waits for `retry`. */
+  function read(n: number, i: number) {
+    const was = reads[`${n}:${i}`];
+    if (was && !(was.state === "whole" && was.signature !== signature(n, i))) return;
+    void fetchStep(n, i);
+  }
+  const retry = (n: number, i: number) => { void fetchStep(n, i); };
+
+  onBeforeUnmount(() => { waiting.forEach((t) => clearTimeout(t)); waiting.clear(); });
+  return { reads, read, retry };
+}
