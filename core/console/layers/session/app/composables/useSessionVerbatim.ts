@@ -1,4 +1,4 @@
-// The whole text of the steps of a conversation, read on demand (card 341, ADR 0104 D3: the region reads, the presenters present). A step is asked by its
+// The whole text of the steps of a conversation, read on demand (ticket 341, ADR 0104 D3: the region reads, the presenters present). A step is asked by its
 // run's number and its place (`read(n, i)`, a click), read once, and kept under `n:i` with its state: `reading` (asked), `slow` (still waiting after 150 ms:
 // only then does a loading mark appear), `whole`, `down` (the Hub did not answer: `retry` reads again), `gone` (the stream is no longer there: only the extract
 // remains). Never read in a loop. `signature(n, i)` is what the light view says of the step (its sizes): a read step is read again when it changes (a tool that

@@ -51,7 +51,7 @@ test("an output that is whole has no mark", async () => {
   assert.equal(findAll(".cut").length, 0);
 });
 
-// Unfolding to read whole (card 341, T3): the region reads, the presenter shows the state it is given and asks with `unfold`.
+// Unfolding to read whole (341, T3): the region reads, the presenter shows the state it is given and asks with `unfold`.
 const cutTool = { ...base, input_cut: true, input_size: 4812, output: "y".repeat(2000), output_size: 7412, output_cut: true };
 const whole = { i: 1, say: "", tool: { name: "Write", input: { file_path: "/w/a.py", mode: "w", content: "x\n".repeat(300) }, output: "y".repeat(7412), ok: true, at: "" } };
 const unfoldIn = async (props: Record<string, unknown>) => {

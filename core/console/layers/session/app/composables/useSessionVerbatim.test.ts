@@ -1,4 +1,4 @@
-// The whole text of a step, read on demand and once (card 341, T3): its state per step (`n:i`), 150 ms before « slow », a Hub that does not answer, a stream that is gone.
+// The whole text of a step, read on demand and once (341, T3): its state per step (`n:i`), 150 ms before « slow », a Hub that does not answer, a stream that is gone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, startEach, tick } from "../../../../test/composable.ts";
