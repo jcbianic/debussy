@@ -110,5 +110,9 @@ def publish(root: Path, folder: Path, branch: str, title: str, body: str, gh: Gh
     merge_pull(gh, folder, url)
     git("push", "-q", "origin", "--delete", branch, folder=folder, timeout=PUSH)
     git("fetch", "-q", "--prune", "origin", folder=root, timeout=PUSH)
-    _must(folder, "reset", "-q", "--hard", f"origin/{base}")
+    if not git("reset", "-q", "--keep", f"origin/{base}", folder=folder).ok:  # not --hard: a verb may have written while this merged
+        raise refused(
+            "DRAFT_WRITING",
+            "un geste écrit dans le brouillon que la fusion vient de changer : la publication est faite, le brouillon n'est pas remis à la base",
+        )
     return Published(url, title)

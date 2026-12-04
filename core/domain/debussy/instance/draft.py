@@ -75,7 +75,12 @@ class Worktree:
             self._unless_busy("il se publie quand elle est finie")
             if written := git.dirty(self._folder):
                 raise refused(
-                    "DRAFT_WRITING", "un geste écrit dans le brouillon : il se publie quand il l'a enregistré (" + ", ".join(written) + ")"
+                    "DRAFT_WRITING",
+                    "un geste écrit dans le brouillon : il se publie quand il l'a enregistré ("
+                    + ", ".join(written)
+                    + "); un geste abandonné se jette avec `git -C "
+                    + str(self._folder)
+                    + " checkout -- .`",
                 )
             subjects = self.waiting()
             if not subjects:
