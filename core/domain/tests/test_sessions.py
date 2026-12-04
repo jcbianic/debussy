@@ -649,7 +649,7 @@ def test_no_effort_is_the_claude_default(world):
 def test_each_harness_says_its_default_model(world):
     """What an agent of a harness runs on when its file names no model: the instance's for Claude Code, none for Vibe (the instance's
     default is a Claude alias, never given to another CLI)."""
-    assert [(h.harness, h.model) for h in world.sessions.harnesses()] == [("claude", "sonnet"), ("vibe", "")]
+    assert [(h.harness, h.model) for h in world.sessions.harnesses()] == [("claude", "sonnet"), ("vibe", ""), ("managed", "")]
 
 
 def test_the_harnesses_say_why_one_cannot_launch(world):
@@ -657,6 +657,7 @@ def test_the_harnesses_say_why_one_cannot_launch(world):
     assert [(h.harness, h.why) for h in world.sessions.harnesses()] == [
         ("claude", ""),
         ("vibe", "Mistral Vibe n'est pas connecté : sa clé manque."),
+        ("managed", ""),
     ]
 
 

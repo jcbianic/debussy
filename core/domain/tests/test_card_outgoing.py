@@ -6,7 +6,7 @@ ACT = '[board]\nname = "Act"\n[[types]]\nid = "idea"\nhandler = "card-handler"\n
 REPOS = (
     '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\noutgoing = true\n'
     '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
-    '[[repositories]]\nid = "docs"\nrepository = "acme/docs"\noutgoing = true\n'
+    '[[repositories]]\nid = "docs"\nrepository = "acme/docs"\n'
 )
 
 
@@ -16,7 +16,7 @@ def card(world, board):
 
 def test_a_card_outgoing_repositories_are_those_its_board_marks_and_no_other(world):
     world.define("act", ACT + REPOS)
-    assert world.cards.outgoing(card(world, "act")) == ("acme/app", "acme/docs")
+    assert world.cards.outgoing(card(world, "act")) == ("acme/app",)
 
 
 def test_a_board_that_marks_none_sends_nothing(world):
