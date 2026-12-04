@@ -15,6 +15,8 @@ const NONE: Picked = { model: "", effort: "" };
 const harnessId = (tuned: Tuned, d: TuningDraft) => d.harness || tuned.harness;
 const picked = (tuned: Tuned, d: TuningDraft): Picked => d.by[harnessId(tuned, d)] ?? NONE;
 
+export type TuningShown = ReturnType<typeof tuningShown>;
+
 /** The harness retained takes no model and no effort: its sessions keep its own (Vibe's). */
 export const locked = (tuned: Tuned, d: TuningDraft) => tuned.harnesses.find((h) => h.harness === harnessId(tuned, d))?.models === false;
 
