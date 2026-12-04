@@ -76,3 +76,25 @@ def test_an_alignment_launched_by_hand_rewrites_the_outcome(drafted_repo):
     with pytest.raises(DomainError):
         keeper.align(DIRECTOR, follows)
     assert keeper.draft().outcome.state == "align_refused" and "pyproject.toml" in "".join(keeper.draft().outcome.blockers)
+
+
+def test_a_publication_made_directly_takes_the_request_a_gesture_left(drafted_repo):
+    """`update apply` with no `debussy start`: the gesture asks, `instance.publish` publishes; the request must not outlive it."""
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    keeper = r.world.keeper(r.settings)
+    assert keeper.draft().asked
+    keeper.publish(DIRECTOR, follows)
+    assert not keeper.draft().asked and keeper.draft().subjects == []
+
+
+def test_a_request_left_over_by_a_direct_publication_changes_no_outcome(drafted_repo):
+    """The next `debussy start` finds a request and nothing waiting: it is dropped, and the last outcome (here: none, then a published one) stays."""
+    r = drafted_repo
+    keeper = r.world.keeper(r.settings)
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    done = keeper.publish_asked(follows)
+    assert done.state == "published"
+    keeper._draft.ask()  # a stale request: what an older version left on the disk
+    assert keeper.publish_asked(follows) is None
+    assert keeper.draft().outcome == done and not keeper.draft().asked

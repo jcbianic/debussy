@@ -420,12 +420,15 @@ class Keeper:
         if self._draft is None:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
         done = self._draft.publish()
+        self._draft.take()  # what a gesture asked is done: no request outlives it (the next `debussy start` would publish nothing and say it failed)
         return Published(url=done.url, title=done.title, aligned=self._aligned(follow, done.title, done.url))
 
     def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
         """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
         (`follow` asks the update, it never waits for it), and how it went kept for `draft().outcome`. None when nothing was asked."""
-        if self._draft is None or not self._draft.take():
+        if (
+            self._draft is None or not self._draft.take() or not self._draft.waiting()
+        ):  # a request with nothing behind it changes no outcome
             return None
         self._draft.keep(Outcome(state="publishing"))
         return self._draft.keep(self._published(follow))
