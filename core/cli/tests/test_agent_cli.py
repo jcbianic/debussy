@@ -602,7 +602,8 @@ def test_edit_strict_alone_prints_the_plan_then_writes_an_empty_key_and_on_a_key
     path = attach_instance(world)
     r = agent(world, monkeypatch, "edit", "--id", "lead", "--strict", noun="agent")
     assert r.exit_code == 0, r.output
-    assert "keeps: none" in r.output and "mcp none" in r.output and "mcp = []" in path.read_text()
+    assert "keeps: none" in r.output and "Strict alone gives it none" in r.output
+    assert "Attaching one" not in r.output and "confirm with" not in r.output and "mcp none" in r.output and "mcp = []" in path.read_text()
     raw = path.read_bytes()
     r = agent(world, monkeypatch, "edit", "--id", "lead", "--strict", noun="agent")
     assert r.exit_code == 0 and path.read_bytes() == raw and "keeps" not in r.output

@@ -260,7 +260,7 @@ def edit_agent(
     if persona or no_persona:
         req.persona = persona
     if strict and not (connect or disconnect or account) and (plan := debussy.assignments.strict_plan(id, [])):
-        typer.echo(strict_text(id, plan), err=True)  # None: the agent has a key, or its harness reads no connector
+        typer.echo(strict_text(id, plan, confirmed=True), err=True)  # None: the agent has a key, or its harness reads no connector
     try:
         done = debussy.assignments.edit(id, req, caller_of(debussy))
     except DomainError as e:
@@ -284,18 +284,19 @@ def edit_text(e: AgentEdited, cast: bool, servers: bool = False) -> str:
     return "\n".join(lines)
 
 
-def strict_text(id: str, plan: Any) -> str:
-    """What the passage to strict of `id` keeps and loses, and how to confirm it."""
+def strict_text(id: str, plan: Any, confirmed: bool = False) -> str:
+    """What the passage to strict of `id` keeps and loses, and how to confirm it (`confirmed`: `--strict` alone, which writes `mcp = []`)."""
     if plan is None:
         return f"{id} goes strict: confirm with --strict"
     kept = [f"{k.server} ({k.ok + k.ko} calls{', called' if k.called else ''})" for k in plan.keeps if k.kept]
     lost = [f"{x.server} ({x.ok + x.ko} calls{', to define in mcp.toml' if x.to_define else ''})" for x in plan.loses]
     return "\n".join(
         [
-            f"{id} has no key mcp: its sessions get the account's {plan.account} connectors. Attaching one makes it strict.",
+            f"{id} has no key mcp: its sessions get the account's {plan.account} connectors. "
+            + ("Strict alone gives it none." if confirmed else "Attaching one makes it strict."),
             "keeps: " + (", ".join(kept) or "none"),
             f"loses: {', '.join(lost) or 'none called'}" + (f"; {plan.never_called} never called" if plan.never_called else ""),
-            "confirm with --strict",
+            *([] if confirmed else ["confirm with --strict"]),
         ]
     )
 
