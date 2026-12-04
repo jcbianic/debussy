@@ -246,7 +246,7 @@ def test_an_edit_that_asks_nothing_writes_nothing_and_answers_the_agent(world, l
     assert lead.read_text() == FILE and done.agent.id == "lead" and (done.instructions, done.skills) == (None, None)
 
 
-# a card's tuning, laid over the agent where its assignment is born (card 353)
+# an owner's tuning, laid over the agent where its assignment is born (ADR 0115)
 
 
 def test_a_birth_with_a_tuning_works_with_it_and_a_harness_the_instance_does_not_run_is_invalid(world, lead):

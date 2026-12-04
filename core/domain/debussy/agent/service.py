@@ -1964,9 +1964,9 @@ class Assignments:
         return self._tuned(instance or Agent(birth.role), birth.tuning)
 
     def tuning(self, role: str, asked: Tuning | None = None) -> Tuned:
-        """The tuning a card of `role` would have (card 353): the defaults and where each comes from, as the form shows them, or, given
+        """The tuning an owner of `role` would give (ADR 0115): the defaults and where each comes from, as the form shows them, or, given
         `asked`, what is retained of it: unknown harness INVALID (`BAD_AGENT`), one that cannot launch REFUSED (`HARNESS`, Session's words),
-        and what the harness clears (`cleared`) or does not hold of the agent's file (`unheld`, its relief counted: a card's handler has a
+        and what the harness clears (`cleared`) or does not hold of the agent's file (`unheld`, its relief counted: an owner's assignment has a
         threshold). Reads the agent's file, the lock released."""
         d.checked_role(role)
         agent = self._read(role) or Agent(role)
@@ -1994,7 +1994,7 @@ class Assignments:
         )
 
     def _tuned(self, agent: Agent, tuning: Tuning | None) -> Agent:
-        """`agent` with the tuning a card asked laid over it (card 353, D4), before the assignment keeps it: its kept agent, its model, its
+        """`agent` with the tuning its owner asked laid over it (ADR 0115, D4), before the assignment keeps it: its kept agent, its model, its
         effort, its harness and every launch's kit then carry it, never a `Start` (a kit is worked out again from the agent kept)."""
         if not tuning:
             return agent

@@ -1818,7 +1818,7 @@ class Cards:
             title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",
             board_icon=board.icon if board else "",
-            tunable=board is not None and (post := board.cards.handler(c.type)) is not None and post.tunable,
+            tunable=t is not None and t.handler is not None and t.handler.tunable,
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=shown,

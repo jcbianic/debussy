@@ -590,18 +590,18 @@ def _comment(block: list[str]) -> str:
 
 
 def effort_refusal(effort: str) -> str:
-    """Why `effort` is no effort an agent may have (the list `EFFORTS`: the file's rule, and a card's tuning's); empty when it is one."""
+    """Why `effort` is no effort an agent may have (the list `EFFORTS`: the file's rule, and a tuning's); empty when it is one."""
     return "" if effort in EFFORTS else f"parmi {', '.join(EFFORTS)}, pas {effort!r}"
 
 
 def untaken(models: bool, model: str | None, effort: str | None) -> bool:
     """Whether a model or an effort is given to a harness that has no list of models (`HarnessView.models` false): its sessions keep the
-    harness's own. The one rule: an edit of the agent's file refuses it, a card's tuning clears it. Pure."""
+    harness's own. The one rule: an edit of the agent's file refuses it, a tuning clears it. Pure."""
     return not models and bool(model or effort)
 
 
 def tuned(agent: Agent, harness: str | None, model: str, effort: str, models: bool) -> Agent:
-    """`agent` with what is asked laid over what its file says (card 353, D4: asked, then the file, then the instance's): the harness
+    """`agent` with what is asked laid over what its file says (ADR 0115, D4: asked, then the file, then the instance's): the harness
     (`None`: the agent's own, `""` the default's), the model, the effort (empty: the agent's own). A harness that has no models takes none
     of the two, the file's neither (`untaken`). Pure: no version is made of a harness, a model or an effort (`model.fingerprint`)."""
     laid = replace(
