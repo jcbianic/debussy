@@ -40,7 +40,7 @@ test("an agent is at work when the board says so, quiet otherwise, and says noth
 });
 
 test("the head of a board is the holder of its steward's post, none without one; a recruit's face says whom a click talks to", () => {
-  const held = (agent: string) => ({ function: "board-steward", agent, agent_name: agent });
+  const held = (agent: string) => ({ function: "board-steward", agent, agent_name: agent, tunable: false });
   assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel"), undefined, FR_TONGUE), "Parler à RAVEL");

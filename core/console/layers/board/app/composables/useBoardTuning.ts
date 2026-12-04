@@ -5,11 +5,11 @@ import { emptyTuning, pickHarness as harness, pickValue as value, tuningRequest,
 
 export function useBoardTuning(board: MaybeRefOrGetter<string>, type: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
-  const { data: tuned } = useRead<Tuned | null>(() => `board-tuning-${toValue(board)}-${toValue(type)}`, () => api.tuning(toValue(board), toValue(type)), { default: () => null, watch: [() => toValue(board), () => toValue(type)] });
+  const { data: tuned } = useRead<Tuned | null, null>(() => `board-tuning-${toValue(board)}-${toValue(type)}`, () => api.tuning(toValue(board), toValue(type)), { default: () => null, watch: [() => toValue(board), () => toValue(type)] });
   const draft = ref(emptyTuning());
   watch([() => toValue(board), () => toValue(type)], () => { draft.value = emptyTuning(); });
   const chosen = () => draft.value.harness;   // what a harness chosen does not hold of the agent's file: read when it is chosen, once
-  const { data: warned } = useRead<Tuned | null>(() => `board-tuning-${toValue(board)}-${toValue(type)}-${chosen()}`, () => (chosen() ? api.tuning(toValue(board), toValue(type), chosen()) : Promise.resolve(null)), { default: () => null, watch: [chosen] });
+  const { data: warned } = useRead<Tuned | null, null>(() => `board-tuning-${toValue(board)}-${toValue(type)}-${chosen()}`, () => (chosen() ? api.tuning(toValue(board), toValue(type), chosen()) : Promise.resolve(null)), { default: () => null, watch: [chosen] });
   const unheld = computed(() => (chosen() ? (warned.value?.unheld ?? []) : []));
   const shown = computed(() => (tuned.value ? tuningShown(tuned.value, draft.value) : null));
   const request = computed(() => (tuned.value ? tuningRequest(tuned.value, draft.value) : undefined));
