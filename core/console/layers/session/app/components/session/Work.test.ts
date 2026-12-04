@@ -34,6 +34,8 @@ test("a say that is cut ends with the mark, a whole one does not", async () => {
   const { find, findAll } = await mount(Work, { steps: [cut, ...steps], live: false });
   (find(".work__line") as HTMLButtonElement).click();
   await nextTick();
+  (find("[data-test=say-more]") as HTMLButtonElement).click();
+  await nextTick();
   assert.deepEqual(findAll(".work__steps .cut").map((m) => m.textContent?.replace(/\s/g, " ")), ["coupé ici · 4 sur 3 100 car."]);
 });
 
@@ -46,9 +48,9 @@ test("a cut tool or say, unfolded, asks for its step by the run's number and its
   await nextTick();
   (find(".call__line") as HTMLButtonElement).click();
   await nextTick();
-  assert.deepEqual(emitted.unfold, undefined);   // 2:1 is already read whole: nothing to ask
+  assert.deepEqual(emitted.unfold, [[2, 1]]);   // already read whole: it asks all the same, the region knows whether the step changed
   assert.equal(find("[data-test=output-block] pre")?.textContent, "fait");
-  assert.equal(findAll("[data-test=say-more]").length, 0);   // « long » is one line: no fold
+  assert.equal(findAll("[data-test=say-more]").length, 1);   // a cut say always folds
 });
 
 test("a step not read yet asks, and Réessayer asks again, each with the run and the step", async () => {

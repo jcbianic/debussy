@@ -114,3 +114,12 @@ test("a stream that is gone says that only the extract remains, and the extract 
   assert.equal(find("[data-test=retry]"), null);
   assert.equal(findAll(".cut").length, 2);
 });
+
+test("341:B3 a call already read whole still asks at each unfolding: the region decides whether the step changed since", async () => {
+  const m = await unfoldIn({ read: { state: "whole", step: whole } });
+  (m.find(".call__line") as HTMLButtonElement).click();
+  await nextTick();
+  (m.find(".call__line") as HTMLButtonElement).click();
+  await nextTick();
+  assert.equal(m.emitted.unfold!.length, 2);
+});

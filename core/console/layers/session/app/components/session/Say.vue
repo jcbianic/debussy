@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What an agent said on the way, in markdown. Over seven lines it is folded in a fade, with « Lire tout · 3,1 k car. » and then « Replier ». A say that is cut (`cut`:
-// the brick says it) asks the region for the whole when it is first unfolded (`unfold`); the extract shows at once with the mark, and `read` (see ReadNote) says
+// What an agent said on the way, in markdown. Over seven lines (or whenever it is cut) it is folded in a fade, with « Lire tout · 3,1 k car. » and then « Replier ». A say that is cut (`cut`:
+// the brick says it) asks the region for the whole each time it is unfolded (the region reads it once, again if the step changed) (`unfold`); the extract shows at once with the mark, and `read` (see ReadNote) says
 // how the reading goes; once whole, it replaces the extract and the mark goes.
 import type { StepRead } from "../../composables/useSessionVerbatim";
 
@@ -10,12 +10,12 @@ const emit = defineEmits<{ unfold: []; retry: [] }>();
 const tongue = useTongue();
 const { t } = useI18n();
 const open = ref(false);
-let asked = false;   // once: the region keeps the read, the click only asks
-const long = computed(() => props.text.split("\n").length > FOLD_LINES);
+// A cut say always folds, however few lines its extract has: the fold is where the whole is asked.
+const long = computed(() => props.cut || props.text.split("\n").length > FOLD_LINES);
 const whole = computed(() => (props.read?.state === "whole" ? props.read.step?.say || null : null));
 function toggle() {
   open.value = !open.value;
-  if (open.value && props.cut && !props.read && !asked) { asked = true; emit("unfold"); }
+  if (open.value && props.cut) emit("unfold");   // the region reads once, and again when the step changed
 }
 </script>
 

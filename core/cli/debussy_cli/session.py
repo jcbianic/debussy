@@ -229,7 +229,7 @@ def transcript(
         for r in v.runs:
             lines.append(f"=== run {r.n} {r.id}")
             if not r.read:
-                lines.append("(flux absent : ce que le run a dit et fait n'a pas pu être relu)")
+                lines.append("(stream missing: what the run said and did could not be read back)")
             lines += [f"--- told [{m.sender_name}]\n{m.body}" for m in r.told]
             for x in r.steps:
                 if x.tool is None:

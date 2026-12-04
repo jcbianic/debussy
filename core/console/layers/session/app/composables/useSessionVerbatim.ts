@@ -3,6 +3,7 @@
 // only then does a loading mark appear), `whole`, `down` (the Hub did not answer: `retry` reads again), `gone` (the stream is no longer there: only the extract
 // remains). Never read in a loop. `signature(n, i)` is what the light view says of the step (its sizes): a read step is read again when it changes (a tool that
 // was still going when it was read).
+import type { Chat } from "../utils/chat";
 import type { VerbatimStep } from "../utils/sessions";
 
 export type ReadState = "reading" | "slow" | "whole" | "down" | "gone";
@@ -46,6 +47,22 @@ export function useSessionVerbatim(session: () => string, signature: (n: number,
   }
   const retry = (n: number, i: number) => { void fetchStep(n, i); };
 
+  // Another session: nothing read of the last one is its. An answer still on its way is dropped (its ask is no longer the latest).
+  watch(session, () => {
+    waiting.forEach((t) => clearTimeout(t));
+    waiting.clear();
+    asked.forEach((v, k) => asked.set(k, v + 1));
+    for (const k of Object.keys(reads)) delete reads[k];
+  });
+
   onBeforeUnmount(() => { waiting.forEach((t) => clearTimeout(t)); waiting.clear(); });
   return { reads, read, retry };
+}
+
+/** The reading of a chat's steps, for whoever draws it (`SessionChat`: `:reads`, `@unfold`, `@retry`): a step's signature is what the light view says of it now, its sizes. */
+export function useChatVerbatim(session: () => string, chat: () => Chat | null | undefined) {
+  return useSessionVerbatim(session, (n, i) => {
+    const s = chat()?.runs.find((r) => r.n === n)?.steps[i];
+    return `${s?.say_size}:${s?.tool?.input_size}:${s?.tool?.output_size}`;
+  });
 }

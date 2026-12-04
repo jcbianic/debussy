@@ -79,6 +79,7 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None, *, whole: bo
             detail, state = ev.get("detail") or {}, ev.get("state") or {}
             name = TOOLS.get(str(detail.get("toolName")), str(detail.get("toolName") or "?"))
             given = _claude_input(name, detail.get("input"))
+            # `outputText` is taken as Vibe records it: nothing here says whether Vibe itself truncates, so a cut made at its source is not marked (`abridge` marks only ours).
             output = str(state.get("outputText") or (state.get("error") or {}).get("message") or "")
             steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"))
             calls.append(

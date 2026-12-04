@@ -49,11 +49,13 @@ useHead({ title: computed(() => name.value) });
       <BaseSegmented :model-value="tab" :options="tabs" :label="t('session.page.view')" data-test="session-tab" @update:model-value="showTab" />
       <SessionStatus :status="data.session.status" />
     </template>
-    <SessionChat v-if="tab === 'chat'" :chat="chat" :session="data.session.id" :now="now">
-      <template #footer>
-        <SessionComposer v-model="draft" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
-      </template>
-    </SessionChat>
+    <SessionVerbatimRegion v-if="tab === 'chat'" v-slot="{ reads, read, retry }" :session="data.session.id" :chat="chat">
+      <SessionChat :chat="chat" :session="data.session.id" :now="now" :reads="reads" @unfold="read" @retry="retry">
+        <template #footer>
+          <SessionComposer v-model="draft" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
+        </template>
+      </SessionChat>
+    </SessionVerbatimRegion>
     <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
       <template #inspector>
         <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.label || inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />

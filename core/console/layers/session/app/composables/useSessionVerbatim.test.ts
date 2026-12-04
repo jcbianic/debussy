@@ -82,3 +82,21 @@ test("a step whose size changed in the light view is read again", async () => {
   assert.equal(gateway.to(ROUTE).length, 2);
   await unmount();
 });
+
+test("341:B1 what was read of one session is not given for another: a new session forgets every step", async () => {
+  gateway.on(ROUTE, answer());
+  gateway.on("GET /api/sessions/s2/verbatim", answer(true, "autre"));
+  const { ref } = await import("vue");
+  const key = ref("s1");
+  const { result: v, unmount } = await mountComposable(() => useSessionVerbatim(() => key.value));
+  v.read(1, 1);
+  await settle();
+  assert.equal(v.reads["1:1"]?.step?.say, "tout");
+  key.value = "s2";
+  await settle();
+  assert.equal(v.reads["1:1"], undefined);
+  v.read(1, 1);
+  await settle();
+  assert.equal(v.reads["1:1"]?.step?.say, "autre");
+  await unmount();
+});

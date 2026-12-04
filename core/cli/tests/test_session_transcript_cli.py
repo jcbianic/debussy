@@ -50,7 +50,7 @@ def test_a_stream_that_was_not_read_is_written(world, cli):
     world.agent.call(t.run, "Read", "/w/a.py")
     world.agent.verbatim = lambda ref: None
     r = cli("session", "transcript", "--name", "alpha")
-    assert r.exit_code == 0 and "flux absent" in r.output and "premier mot" in r.output
+    assert r.exit_code == 0 and "stream missing" in r.output and "premier mot" in r.output
 
 
 def test_exit_codes(world, cli):

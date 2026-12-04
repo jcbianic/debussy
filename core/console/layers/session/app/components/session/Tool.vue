@@ -17,7 +17,7 @@ const whole = computed(() => (props.read?.state === "whole" ? props.read.step?.t
 const parts = computed(() => (whole.value ? inputParts(whole.value.input) : null));
 function toggle() {
   open.value = !open.value;
-  if (open.value && cut.value && !props.read) emit("unfold");
+  if (open.value && cut.value) emit("unfold");   // each time: the region reads once, and again when the step changed
 }
 </script>
 
@@ -44,7 +44,7 @@ function toggle() {
         <div v-if="tool.input_cut && read?.state !== 'reading' && read?.state !== 'slow'" class="cut" role="note">{{ $t('session.cut.input', { size: textSize(tool.input_size, tongue) }) }}</div>
         <div v-else-if="tool.input_cut" class="blk" data-test="input-skeleton">
           <div class="blk__head"><span class="blk__label">{{ t('session.verbatim.input') }}</span><span class="blk__size">{{ textSize(tool.input_size, tongue) }}</span></div>
-          <div class="blk__skel" aria-hidden="true"><i style="width: 62%" /><i style="width: 88%" /><i style="width: 74%" /><i style="width: 40%" /></div>
+          <div class="blk__skel" aria-hidden="true"><i /><i /><i /><i /></div>
         </div>
         <pre v-if="tool.output" class="tool-arg tool-output mono" data-test="tool-output">{{ tool.output }}</pre>
         <div v-if="tool.output_cut" class="cut" role="note">{{ shownOf(tool.output, tool.output_size, tongue) }}</div>

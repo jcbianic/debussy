@@ -355,7 +355,7 @@
       "present": "present"
     },
     "cut": {
-      "chars": "{n} chars",
+      "chars": "{n} char | {n} chars",
       "kchars": "{n} k chars",
       "pill": "Abridged: the line does not show the whole input, which is {size}.",
       "input": "input abridged · {size} in all",
@@ -369,7 +369,7 @@
       "loading": "Reading the whole text…",
       "down": "The whole text could not be read: the Hub is not answering.",
       "retry": "Try again",
-      "gone": "This run's stream is no longer at the Hub: only the extract remains.",
+      "gone": "This run's stream is not available at the Hub: only the extract remains.",
       "readAll": "Read all",
       "fold": "Fold"
     }

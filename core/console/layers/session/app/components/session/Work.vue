@@ -6,7 +6,7 @@
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { TraceStep } from "../../utils/sessions";
 
-const props = defineProps<{ steps: TraceStep[]; live: boolean; n?: number; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
+const props = defineProps<{ steps: TraceStep[]; live: boolean; n: number; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
 defineEmits<{ unfold: [n: number, i: number]; retry: [n: number, i: number] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -24,8 +24,8 @@ const work = computed(() => runWork(props.steps, tongue.value));
     </button>
     <ol v-if="open" class="work__steps">
       <li v-for="(s, i) in steps" :key="i">
-        <SessionTool v-if="s.tool" :tool="s.tool" :read="reads?.[`${n}:${i}`]" @unfold="$emit('unfold', n ?? 0, i)" @retry="$emit('retry', n ?? 0, i)" />
-        <SessionSay v-else :text="s.say" :size="s.say_size" :cut="s.say_cut" :read="reads?.[`${n}:${i}`]" @unfold="$emit('unfold', n ?? 0, i)" @retry="$emit('retry', n ?? 0, i)" />
+        <SessionTool v-if="s.tool" :tool="s.tool" :read="reads?.[`${n}:${i}`]" @unfold="$emit('unfold', n, i)" @retry="$emit('retry', n, i)" />
+        <SessionSay v-else :text="s.say" :size="s.say_size" :cut="s.say_cut" :read="reads?.[`${n}:${i}`]" @unfold="$emit('unfold', n, i)" @retry="$emit('retry', n, i)" />
       </li>
     </ol>
   </div>

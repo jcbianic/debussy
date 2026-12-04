@@ -27,5 +27,5 @@ test("an input is told as short pairs, then as blocks for what is long (over 80 
 test("a value that is not a string is written as its JSON, and lines are counted in the size of a block", () => {
   assert.deepEqual(inputParts({ edits: [{ a: 1 }] }).pairs, [["edits", "[{\"a\":1}]"]]);
   assert.equal(blockSize("a\nb\nc", tongueOf("fr")), "3 lignes · 5 car.");
-  assert.equal(blockSize("a", tongueOf("en")), "1 line · 1 chars");
+  assert.equal(blockSize("a", tongueOf("en")), "1 line · 1 char");
 });

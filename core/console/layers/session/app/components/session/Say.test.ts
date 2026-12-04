@@ -24,10 +24,8 @@ test("over seven lines it is folded, with « Lire tout » and its size; one clic
   assert.ok(find("[data-folded]"));
 });
 
-test("341:C2 unfolding a say that is cut asks for the whole once; one that is whole asks nothing", async () => {
+test("341:C2 unfolding a say that is cut asks for the whole; one that is whole asks nothing", async () => {
   const cut = await mount(Say, { text: long, size: 3100, cut: true });
-  await click(cut.find("[data-test=say-more]"));
-  await click(cut.find("[data-test=say-more]"));
   await click(cut.find("[data-test=say-more]"));
   assert.equal(cut.emitted.unfold!.length, 1);
   const whole = await mount(Say, { text: long, size: 3100, cut: false });
@@ -54,4 +52,20 @@ test("a Hub that does not answer offers Réessayer; a stream that is gone leaves
   await click(gone.find("[data-test=say-more]"));
   assert.match(gone.find("[data-test=read-gone]")?.textContent ?? "", /seul l'extrait reste/);
   assert.ok(gone.find(".cut"));
+});
+
+test("341:B2 a say cut at a few lines is folded too, with « Lire tout », and asks for the whole", async () => {
+  const m = await mount(Say, { text: "un paragraphe\n\nun autre", size: 7412, cut: true });
+  assert.ok(m.find("[data-folded]"));
+  assert.match(m.find("[data-test=say-more]")?.textContent ?? "", /Lire tout/);
+  await click(m.find("[data-test=say-more]"));
+  assert.deepEqual(m.emitted.unfold, [[]]);
+});
+
+test("341:B3 a say asks again each time it is unfolded while the region has no whole for it", async () => {
+  const m = await mount(Say, { text: "court", size: 7412, cut: true });
+  await click(m.find("[data-test=say-more]"));
+  await click(m.find("[data-test=say-more]"));
+  await click(m.find("[data-test=say-more]"));
+  assert.equal(m.emitted.unfold!.length, 2);
 });
