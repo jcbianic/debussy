@@ -75,6 +75,18 @@
         "link": "Link"
       }
     },
+    "tuning": {
+      "title": "Tuning",
+      "locked": "set at creation",
+      "harness": "Harness",
+      "model": "Model",
+      "effort": "Effort",
+      "chosen": "chosen for this card",
+      "fromAgent": "agent's default",
+      "fromInstance": "instance's default",
+      "harnessDefaults": "{harness}'s defaults",
+      "effortAuto": "Claude Code decides"
+    },
     "rail": {
       "learns": "Makes {name} learn",
       "asked": "Asked from {name}",
