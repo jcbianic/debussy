@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, mountComposable, settle, startEach } from "../../../../../test/composable.ts";
 import { cardFeedbackStore } from "../../utils/cardFeedback.ts";
+import { useCardFeedback } from "../../composables/useCardFeedback.ts";
 import FeedbackRegion from "./FeedbackRegion.vue";
 
 startEach(import.meta.url);
@@ -195,5 +196,46 @@ test("349:risk1 a refusal STALE keeps the buffer, says the refusal, and « Envoy
   assert.ok(find("[data-test=card-stale]"), "the refusal is said");
   assert.equal(find("[data-test=review-finish-count]")!.textContent, "1", "the buffer is kept");
   assert.ok(find("[data-test=card-buffer-send]"), "« Envoyer seulement » stays");
+  unmount();
+});
+
+test("« Tout vu » follows the buffer: a bare « conform » offers one button, an adjust added then offers the way back, the adjust marked « conform » takes it back", async () => {
+  keep("7", [{ ...adjust(""), mark: "conform", line: 1 }]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7", shape: "seen" });
+  await settle();
+  const other = await mountComposable(() => useCardFeedback(() => "7"));   // another mount on the card: the buffer is shared
+  await settle();
+  assert.equal(find("[data-test=card-buffer-send-back]"), null);
+  other.result.add({ ...adjust(""), line: 2 });
+  await settle();
+  assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
+  other.result.add({ ...adjust(""), mark: "conform", line: 2 });
+  await settle();
+  assert.equal(find("[data-test=card-buffer-send-back]"), null, "a review of bare « conform » marks goes back to nothing");
+  assert.equal(find("[data-test=card-seen-send]")!.textContent!.trim().replace(/\s+/g, " "), "Envoyer la revue 2");
+  await other.unmount(); unmount();
+});
+
+test("a refusal STALE then « Envoyer seulement » that goes through closes the window and empties the summary", async () => {
+  keep("7", [adjust()]);
+  const line = { id: 9, actor_name: "Vivaldi", at: "2026-12-04T10:00:00Z", kind: "note", text: "x" };
+  let reads = 0;
+  gateway.on("GET /api/cards/7", () => (++reads > 1 ? { ...AWAITING, seen: 14, gate: 9, journal: [line] } : AWAITING));
+  gateway.on("POST /api/cards/7/decisions", () => { throw Object.assign(new Error("stale"), { data: { code: "STALE" } }); });
+  gateway.on("POST /api/cards/7/comments", {});
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7", always: true });
+  await settle();
+  open(find);
+  await settle();
+  const summary = find(".card-review-pop textarea") as HTMLTextAreaElement;
+  summary.value = "Bilan"; summary.dispatchEvent(new Event("input"));
+  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.ok(find("[data-test=card-stale]"));
+  (find("[data-test=card-buffer-send]") as HTMLButtonElement).click();
+  await settle();
+  assert.equal(find("[data-popover]")!.hasAttribute("data-open"), false, "sent: the window closes");
+  assert.equal((find(".card-review-pop textarea") as HTMLTextAreaElement).value, "", "the summary that went is not kept");
   unmount();
 });

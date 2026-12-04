@@ -257,8 +257,46 @@ test("a failure of one send is not shown again once the other kind of send went 
   result.add(item({ mark: "adjust" }));
   result.open();
   assert.equal(await result.send("", true), false);
-  assert.match(result.sendFailure.value, /réseau|\S/);
+  assert.match(result.sendFailure.value, /réseau/);
   assert.equal(await result.send("", false), true);
   assert.equal(result.sendFailure.value, "");
+  await unmount();
+});
+
+const awaiting = (card: string) => {
+  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", note: true, green: false }];
+  gateway.on(`GET /api/cards/${card}`, { card: { id: Number(card) }, groups, handler: null, seen: 3, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] });
+};
+
+test("349:C1 once worked out, the way back follows the buffer: a bare « conform » then an adjust proposes it, and the adjust marked « conform » takes it back", async () => {
+  fresh();
+  awaiting("14");
+  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "14"));
+  await settle();
+  result.add(item({ artifact: 5, mark: "conform", text: "", line: 1 }));
+  result.open();
+  assert.equal(result.back.value, null);
+  result.add(item({ artifact: 5, mark: "adjust", text: "", line: 2 }));
+  await settle();
+  assert.equal(result.back.value?.option.id, "fix");
+  result.add(item({ artifact: 5, mark: "conform", text: "", line: 2 }));   // the mark takes the place of the adjust, which said nothing else
+  await settle();
+  assert.equal(result.back.value, null);
+  await unmount();
+});
+
+test("the way back is not worked out before the window or the form asks for it, and `seen` is not read again when the buffer changes", async () => {
+  fresh();
+  awaiting("15");
+  gateway.on("POST /api/cards/15/decisions", {});
+  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "15"));
+  await settle();
+  result.add(item({ mark: "adjust" }));
+  assert.equal(result.back.value, null, "nothing opened yet");
+  result.open();
+  result.add(item({ text: "autre", line: 3 }));
+  await settle();
+  assert.equal(await result.send("", true), true);
+  assert.equal((gateway.to("POST /api/cards/15/decisions")[0]!.body as { seen: number }).seen, 3);
   await unmount();
 });

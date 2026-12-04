@@ -62,11 +62,15 @@ export function useCardFeedback(card: () => string) {
    *  on what the Director had in front of him. A refusal STALE reads the card again and works it out anew. */
   const back = shallowRef<ReturnType<typeof cardFeedbackBack>>(null);
   const opened = ref(false);
-  const work = () => { const d = detail(); if (!d) return false; decider.catchUp(); back.value = cardFeedbackBack(sendable.value.map((r) => r.item), d.awaited ?? []); return true; };
+  const armed = ref(false);
+  const compute = () => { const d = detail(); if (!d) return false; back.value = cardFeedbackBack(sendable.value.map((r) => r.item), d.awaited ?? []); return true; };
+  const work = () => { if (!detail()) return false; decider.catchUp(); return compute(); };
   /** The window opens (or « Tout vu » is drawn): the card is read as it is now. Without the card yet, it is worked out when it comes. */
-  const open = () => { opened.value = !work(); };
+  const open = () => { armed.value = true; opened.value = !work(); };
   watch(() => detail(), () => { if (opened.value) opened.value = !work(); });
-  watch(card, () => { back.value = null; opened.value = false; });
+  // Once asked for, the way back follows what goes: an item added, or a mark that takes the place of another, changes it (`seen` stays where the opening froze it).
+  watch(sendable, () => { if (armed.value && !opened.value) compute(); });
+  watch(card, () => { back.value = null; opened.value = false; armed.value = false; });
   /** The sendable items in one request, the review's summary first if one is written (a comment on the first item's artifact as a whole); sent,
    *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. With `withBack` and a way back (`back`), it is one decision instead:
    *  the way back is taken, the summary is its note and the items are its comments (all or none). */
@@ -82,9 +86,9 @@ export function useCardFeedback(card: () => string) {
     const way = withBack ? back.value : null;
     const done = way
       ? await decider.decide({ decision: way.decision, option: way.option.id, note: summary.trim(), comments: sendable.value.map((r) => toComment(r.item)) })
-      : await sending.run(async () => { await api.comment(at, [...(summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : []), ...sendable.value.map((r) => toComment(r.item))]); });
+      : await sending.run(async () => { await api.comment(at, [...(summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : []), ...sendable.value.map((r) => toComment(r.item))]); decider.dismiss(); });   // a refusal STALE left before is over once this went: said before `busy` falls, which is when the window looks
     if (decider.stale.value) work();
-    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); back.value = null; decider.dismiss(); await refresh(); }
+    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); back.value = null; await refresh(); }
     return done;
   };
   /** Whom the send names: the card's handler, else the session that made the artifact of the first item sent. */
