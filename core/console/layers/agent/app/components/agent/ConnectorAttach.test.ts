@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { ConnectorEntry } from "../../utils/agentConnectors.ts";
 import Attach from "./ConnectorAttach.vue";
 
-const entry = (server: string, variables: ConnectorEntry["variables"] = []) => ({ fix: false, server, state: "connected", defined: true, uses: [], variables, ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" }) as ConnectorEntry;
+const entry = (server: string, variables: ConnectorEntry["variables"] = []) => ({ fix: false, server, state: "connected", defined: true, uses: [], variables, ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", kind: "local" }) as ConnectorEntry;
 
 test("each candidate shows the variables it lacks, by name; ticked ones are attached together", async () => {
   const { find, findAll, emitted } = await mount(Attach, { candidates: [entry("github"), entry("sentry", [{ name: "SENTRY_TOKEN", present: false }, { name: "SENTRY_ORG", present: true }])] });
@@ -23,4 +23,9 @@ test("with nothing left to attach, it says so and offers no act", async () => {
   const { find } = await mount(Attach, { candidates: [] });
   assert.ok(find("[data-test=attach-none]"));
   assert.equal(find("[data-test=attach-go]"), null);
+});
+
+test("352:C5 each candidate carries the pastille of its kind", async () => {
+  const { findAll } = await mount(Attach, { candidates: [{ ...entry("github"), kind: "local" }, { ...entry("notion"), kind: "remote" }] });
+  assert.deepEqual(findAll("[data-test=attach-server] [data-test=connector-kind]").map((k) => k.textContent!.trim()), ["local", "distant"]);
 });

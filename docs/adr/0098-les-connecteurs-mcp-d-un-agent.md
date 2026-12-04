@@ -2,8 +2,7 @@
 
 **Statut** : accepté (2026-11-26), cadrage de la carte 185 validé par le Directeur. **Amende** l'ADR 0090 (le Kit gagne `mcp`) et
 l'ADR 0066 (ce que l'isolation d'une session écarte : les connecteurs du compte, en plus des skills du dépôt). Le numéro est le premier
-libre de `next` à la rédaction : à revérifier à la fusion. Les sections « Connexion distante » (T1c) et « État » (T2) viendront avec
-leurs tickets.
+libre de `next` à la rédaction : à revérifier à la fusion. La section « Connexion distante » (T1c, carte 352) amende D2 ; « État » (T2) est venue avec son ticket.
 
 ## Le contexte
 
@@ -19,7 +18,7 @@ Mesuré (T0, `claude` 2.1.332) : le `-` est gardé tel quel ; le `.` et l'espace
 
 **D2. `mcp.toml`, à la racine de l'instance**, commité : une table par serveur, avec `command` (texte), `args` (liste) et `env` (liste
 de noms `^[A-Z_][A-Z0-9_]*$`). Une clé inconnue, un `env` écrit en table (donc avec des valeurs), un nom de `kernel.work.CONTEXT`
-(ADR 0075) ou `url` (pas encore : T1c) rendent le fichier entier illisible. Un fichier illisible ne définit rien : les agents qui
+(ADR 0075) ou `url` mêlé à `command` rendent le fichier entier illisible. Un fichier illisible ne définit rien : les agents qui
 nomment des serveurs partent sans aucun (on ferme plutôt que d'ouvrir) et la raison est dite (`AgentView.mcp_problem`,
 `debussy agent show`, le rail de l'agent). Le fichier est relu quand son `stat` change : un ajout est pris au lancement suivant, sans
 redémarrage (mesuré : la config est reprise à chaque lancement, même en `--resume`).
@@ -48,6 +47,23 @@ jamais élargie. Un agent qui ne restreint pas ses outils n'en reçoit aucun ajo
 
 **D9. Version de l'agent** : `mcp` entre dans `VERSIONED`, retiré de l'empreinte quand il vaut `None` : aucun agent existant ne change
 de version ; `mcp = []` diffère de l'absence de clé.
+
+## Connexion distante (T1c, carte 352)
+
+**Amende D2.** Une table de `mcp.toml` se définit par `command` (serveur local) **ou** par `url` (serveur distant), jamais les deux : sa
+sorte se déduit de cette clé. Un serveur distant admet `url`, `transport` (`http` par défaut, `sse` admis), `env` et `headers`.
+
+- **`url`** est en `https`, ou en `http` vers `localhost`, `127.0.0.1` ou `[::1]` seulement.
+- **`headers`** est une table nom → gabarit. Chaque valeur contient au moins une `${VAR}`, chaque `${VAR}` est déclarée dans `env`, et le
+  texte autour est admis (`"Bearer ${TOKEN}"`). Un en-tête écrit en dur, qui serait un secret commité, rend le fichier illisible.
+- **Lancement.** `<runtime>/mcp/*.json` porte `type`, `url` et `headers`, ces derniers remplis depuis `.env.local` (D3 et D4 valent
+  tels quels : 0600 dans un dossier 0700). Un en-tête dont une variable manque est omis, comme une variable `env` d'un serveur local. Une
+  seule méthode, `McpServer.config`, traduit un serveur en entrée `mcpServers`.
+- **Ce que ça n'est pas.** Aucun serveur n'est écrit dans les réglages propres de Claude Code et il n'y a pas de login OAuth : un
+  serveur distant ne s'ouvre que par un en-tête que `.env.local` fournit (mesures de la carte 352, M1 = non et M2a = non).
+- **Une version antérieure de Debussy** lit `url` comme une clé qu'elle ne connaît pas : le fichier est illisible, donc elle ferme.
+- **Console.** Une pastille de sorte (`local`, `distant`) paraît sur le catalogue et dans « Attacher » ; la page d'un serveur distant
+  montre son url et les gabarits de ses en-têtes, jamais une valeur.
 
 ## État (T2)
 

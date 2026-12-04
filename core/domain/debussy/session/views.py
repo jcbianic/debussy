@@ -8,6 +8,7 @@ filter matches (`kernel.caller.key`: a session by its id, `director`, `ticket:12
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -21,15 +22,42 @@ from debussy.session import model as d
 from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
 from debussy.session.places import PlaceKey
 
+_VARIABLE = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)\}")
+
 
 class McpServer(BaseModel):
-    """A local MCP server an agent is given (ADR 0097): the `command` that starts it, its `args`, and the names of the variables it is given
-    (`env`), never their values: those are read from the instance's `.env.local` at each launch. `url`: a remote server's (T1c), empty here."""
+    """An MCP server an agent is given (ADR 0097, ADR 0098 T1c), of one kind: `local` (a `command` that starts it, its `args`) or `remote` (a
+    `url`, reached by `transport`, `http` or `sse`, with `headers` as templates holding `${VAR}`). `env` names the variables it is given,
+    never their values: those are read from the instance's `.env.local` at each launch, and `config` is the one place that fills them."""
 
     command: str = ""
     args: tuple[str, ...] = ()
     env: tuple[str, ...] = ()
     url: str = ""
+    transport: str = "http"
+    headers: dict[str, str] = {}
+
+    @property
+    def kind(self) -> str:
+        return "remote" if self.url else "local"
+
+    def config(self, values: Mapping[str, str]) -> dict[str, Any]:
+        """The entry of `mcpServers` for this server, `values` the variables `.env.local` gives: a variable it lacks is left out, and a
+        header that needs one with it."""
+        if self.kind == "local":
+            entry: dict[str, Any] = {"command": self.command, "args": list(self.args)}
+            if found := {n: values[n] for n in self.env if values.get(n)}:
+                entry["env"] = found
+            return entry
+        entry = {"type": self.transport, "url": self.url}
+        filled = {}
+        for header, template in self.headers.items():
+            used = _VARIABLE.findall(template)
+            if all(values.get(n) for n in used):
+                filled[header] = _VARIABLE.sub(lambda m: values[m.group(1)], template)
+        if filled:
+            entry["headers"] = filled
+        return entry
 
 
 class Kit(BaseModel):

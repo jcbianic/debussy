@@ -102,6 +102,7 @@ MCP = (
     '[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN"]\n'
     '[notes]\ncommand = "x"\nenv = ["NOTES_KEY", "NOTES_EMPTY"]\n'
     '[plain]\ncommand = "y"\n'
+    '[notion]\nurl = "https://mcp.example.com/mcp"\nenv = ["NOTION_TOKEN"]\nheaders = { Authorization = "Bearer ${NOTION_TOKEN}" }\n'
 )
 
 
@@ -111,7 +112,7 @@ def instance(world):
     (root / "agents").mkdir(exist_ok=True)
     (root / "agents" / "lead.toml").write_text('mcp = ["github", "notes", "plain", "ghost"]\n')
     (root / "mcp.toml").write_text(MCP)
-    (root / ".env.local").write_text(f"GITHUB_TOKEN={SECRET}\nNOTES_EMPTY=\n")
+    (root / ".env.local").write_text(f"GITHUB_TOKEN={SECRET}\nNOTION_TOKEN={SECRET}\nNOTES_EMPTY=\n")
     a = Assignments(world.ledger, world.sessions, ids=world.registry, agents=root / "agents")
     a.tell(AssignmentTell(name="lead-7", text="Commence.", birth=LEAD))
     run = world.agent.launches[-1][0].run
@@ -186,3 +187,13 @@ def test_a_server_page_says_its_tools_with_the_agents_that_called_them_and_where
         (page.entry.ok, page.entry.ko) == (sum(x.ok for x in u.days), sum(x.ko for x in u.days)) == (2, 1)
     )  # the head is what the bars add up to
     assert SECRET not in instance.connector("github").model_dump_json()
+
+
+@pytest.mark.proves("352:C5")
+def test_a_remote_server_says_its_kind_and_its_url_and_never_a_value(instance):
+    by = {e.server: e for e in instance.connectors().entries}
+    assert (by["github"].kind, by["ghost"].kind) == ("local", "")  # an undefined server has no kind
+    page = instance.connector("notion")
+    assert (page.entry.kind, page.url, page.transport) == ("remote", "https://mcp.example.com/mcp", "http")
+    assert page.headers == {"Authorization": "Bearer ${NOTION_TOKEN}"}  # the template, never the value
+    assert SECRET not in page.model_dump_json() and SECRET not in instance.connectors().model_dump_json()

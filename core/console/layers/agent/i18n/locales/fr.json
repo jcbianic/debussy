@@ -603,7 +603,8 @@
         "colCalls": "Appels · 30 j",
         "colLast": "Dernier",
         "noAgent": "aucun",
-        "agentsOf": "{n} agent | {n} agents"
+        "agentsOf": "{n} agent | {n} agents",
+        "localWhy": "se règle dans .env.local"
       },
       "account": "compte",
       "next": "prochaine mission",
@@ -715,6 +716,10 @@
         "addNote": "Prend effet à la prochaine mission de l'agent.",
         "unreadWhy": "Vibe ignore mcp",
         "detachFrom": "Détacher"
+      },
+      "kind": {
+        "local": "local",
+        "remote": "distant"
       }
     },
     "instructions": {

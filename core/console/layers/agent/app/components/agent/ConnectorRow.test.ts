@@ -26,3 +26,19 @@ test("the name is a link to the server's page", async () => {
   const { find } = await mount(ConnectorRow, { entry: entry({ server: "github" }), now });
   assert.equal(find("[data-test=connector-name]")!.getAttribute("href"), "/library/connectors/github");
 });
+
+test("352:C5 a defined server carries the pastille of its kind, a server no file defines none", async () => {
+  const local = await mount(ConnectorRow, { entry: entry({ kind: "local" }), now });
+  assert.match(local.find("[data-test=connector-kind]")!.textContent!, /local/);
+  const remote = await mount(ConnectorRow, { entry: entry({ kind: "remote" }), now });
+  assert.match(remote.find("[data-test=connector-kind]")!.textContent!, /distant/);
+  const none = await mount(ConnectorRow, { entry: entry({ state: "undefined", defined: false, kind: "" }), now });
+  assert.equal(none.find("[data-test=connector-kind]"), null);
+});
+
+test("352:C5 a local server that fails says its fix lives in .env.local", async () => {
+  const { find } = await mount(ConnectorRow, { entry: entry({ state: "failed", kind: "local" }), now });
+  assert.match(find("[data-test=connector-why]")!.textContent!, /\.env\.local/);
+  const ok = await mount(ConnectorRow, { entry: entry({ state: "failed", kind: "remote" }), now });
+  assert.equal(ok.find("[data-test=connector-why]"), null);
+});

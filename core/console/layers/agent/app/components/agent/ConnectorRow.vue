@@ -18,11 +18,13 @@ const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => 
     <div class="skills-row__main">
       <NuxtLink :to="connectorPath(entry.server)" class="agent-skill-name mono" data-test="connector-name">{{ entry.server }}</NuxtLink>
       <span v-if="!entry.defined" class="agent-title skills-row__desc" data-test="connector-undefined">{{ t("agent.connector.catalogue.notDefined") }}</span>
+      <AgentConnectorKind :kind="entry.kind" />
       <AgentConnectorVariables :variables="entry.variables" />
     </div>
     <span class="skills-row__state">
       <span class="pill" :data-tone="state.tone" data-test="connector-state"><UIcon :name="state.icon" class="icon-s" aria-hidden="true" />{{ state.label }}</span>
       <span v-if="status" class="mcp-why agent-title" data-test="connector-status">{{ status }}</span>
+      <span v-if="entry.state === 'failed' && entry.kind === 'local'" class="mcp-why agent-title" data-test="connector-why">{{ t("agent.connector.catalogue.localWhy") }}</span>
     </span>
     <span class="skills-row__agents"><AgentSkillHolders tab="connectors" :ids="[...new Set(entry.uses.map((u) => u.agent))]" :listing="listing" /></span>
     <span class="mcp-calls" :aria-label="calls.label" data-test="connector-calls">{{ calls.text }}</span>

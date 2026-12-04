@@ -80,7 +80,12 @@ def test_a_server_added_to_mcp_toml_is_given_at_the_next_launch(world):
         '[github]\ncommand = "npx"\nenv = ["DEBUSSY_HOME"]\n',  # a variable of the instance's context (ADR 0075)
         '[github]\ncommand = "npx"\nenv = ["token"]\n',  # not a name of a variable
         '[github]\ncommand = "npx"\ncwd = "/"\n',  # an unknown key
-        '[github]\nurl = "https://example.com/mcp"\n',  # a remote server: not yet
+        '[github]\nurl = "https://example.com/mcp"\ncommand = "npx"\n',  # two kinds
+        '[github]\nurl = "https://example.com/mcp"\nargs = []\n',  # a key of the other kind
+        '[github]\nurl = "https://example.com/mcp"\nheaders = { Authorization = "Bearer ghp_secret" }\n',  # a header written in clear
+        '[github]\nurl = "https://example.com/mcp"\nheaders = { Authorization = "Bearer ${TOKEN}" }\n',  # ${TOKEN} not in env
+        '[github]\nurl = "http://example.com/mcp"\n',  # http beyond localhost
+        '[github]\nurl = "https://example.com/mcp"\ntransport = "ws"\n',  # an unknown transport
         "[github]\n",  # nothing to start
         '[Bad_Name]\ncommand = "npx"\n',  # a name the grammar refuses
         "[github\n",  # not TOML
@@ -119,3 +124,15 @@ def test_a_server_name_that_breaks_the_grammar_is_refused(world, bad):
     with pytest.raises(DomainError) as e:
         assignments(world).tell(AssignmentTell(name="lead-7", text="go", birth=LEAD))
     assert e.value.code == "BAD_AGENT" and ".mcp" in e.value.why
+
+
+REMOTE = 'url = "https://mcp.example.com/mcp"\nenv = ["TOKEN"]\nheaders = { Authorization = "Bearer ${TOKEN}" }\n'
+
+
+@pytest.mark.proves("352:C5")
+def test_a_url_table_is_a_remote_server_an_agent_can_name(world):
+    a = born(world, 'mcp = ["notion", "local"]\n', mcp=f'[notion]\n{REMOTE}\n[local]\n{NOTES}\n[loop]\nurl = "http://localhost:8080/mcp"\n')
+    mcp = launched(world, a).mcp or {}
+    assert mcp["notion"].kind == "remote" and mcp["notion"].url == "https://mcp.example.com/mcp"
+    assert mcp["notion"].transport == "http" and mcp["notion"].headers == {"Authorization": "Bearer ${TOKEN}"}
+    assert mcp["local"].kind == "local" and a.agent("lead").agent.mcp_problem == ""
