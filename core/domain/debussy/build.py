@@ -304,6 +304,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
+        outgoing=lambda owner: cards.outgoing(owner),
         upstream=upstream,
         committed=lambda path: git.committed(draft.root, path) if draft is not None else None,
         draft=draft,

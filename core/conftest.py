@@ -553,6 +553,7 @@ class World:
             team=lambda owner: self.team(owner),
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
+            outgoing=lambda owner: self.cards.outgoing(owner),
             clock=clock,
             committed=lambda path: git_committed(self.draft.root if self.draft is not None else self.folder.parent, path),
             draft=self.draft,

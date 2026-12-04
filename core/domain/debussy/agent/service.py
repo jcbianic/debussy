@@ -222,6 +222,7 @@ class Assignments:
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
         paused: Callable[[str], bool] = lambda owner: False,
+        outgoing: Callable[[str], tuple[str, ...]] = lambda owner: (),
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
         upstream: Upstream | None = None,
@@ -257,6 +258,7 @@ class Assignments:
         self._w = Gestures(
             draft, agents.parent if agents is not None else None
         )  # where the verbs write, and the gesture each is (ADR 0063, D3)
+        self._outgoing = outgoing  # the repositories an owner's board lets leave for a cloud harness, asked of the root of a chain of owners at each launch
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
@@ -1550,6 +1552,8 @@ class Assignments:
         e = a.entry
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads, self._played(e.role)) if e.agent else None
+        if kit is not None:
+            kit = kit.model_copy(update={"outgoing": self._outgoing(root)})
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
         return LaunchTerms(
             at=self._at(a, current),

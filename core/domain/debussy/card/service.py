@@ -842,6 +842,15 @@ class Cards:
         elsewhere = sum(1 for s in mine if s.owner.startswith("assignment:") and s.owner not in here)
         return AgentWork(board=board, agent=agent, cards=cards, sessions=sessions, elsewhere=elsewhere)
 
+    def outgoing(self, owner: str) -> tuple[str, ...]:
+        """The repositories (`owner/name`) of a card's board that its file marks outgoing, which may leave for a cloud harness (ADR 0115,
+        D9); none for any other owner, a card there is none of, or a board that marks none. The Agent brick reads it, handed by the
+        composition root, to fill a kit."""
+        known = self.known([owner]).get(owner)
+        if known is None:
+            return ()
+        return tuple(r.repository for r in self._boards.repositories(known.board) if r.outgoing)
+
     def known(self, owners: Sequence[str]) -> dict[str, Known]:
         """What the ledger holds of each card among these owners (`card:<n>`), read at once: its title, its board, its state, and whether
         the Director put it aside (ADR 0059); any other owner, or a card there is none of, is left out; an archived card is read too. The one

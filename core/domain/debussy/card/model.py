@@ -684,6 +684,7 @@ class Cloned(Protocol):
     default: bool
     path: str
     present: bool
+    outgoing: bool
 
 
 def diff_brief(n: int) -> str:
