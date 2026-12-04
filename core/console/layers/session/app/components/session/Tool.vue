@@ -19,6 +19,9 @@ function toggle() {
   open.value = !open.value;
   if (open.value && cut.value) emit("unfold");   // each time: the region reads once, and again when the step changed
 }
+// What the light view says of the call now. When it changes while the call is open (the output of a call that was still going), the region is asked again:
+// a whole read of the step as it was must not hide, unmarked, what came since (the extract shows while it reads, `whole` is only held for a state that is whole).
+watch(() => [props.tool.input_size, props.tool.output_size, props.tool.output, props.tool.ok], () => { if (open.value && (cut.value || props.read)) emit("unfold"); });
 </script>
 
 <template>

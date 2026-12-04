@@ -123,3 +123,17 @@ test("341:B3 a call already read whole still asks at each unfolding: the region 
   await nextTick();
   assert.equal(m.emitted.unfold!.length, 2);
 });
+
+test("341:B3 an output that arrives while the call is open is never hidden: the call asks again, and shows the extract meanwhile", async () => {
+  const running = { ...cutTool, output: "", output_size: 0, output_cut: false };
+  const m = await unfoldIn({ tool: running, read: { state: "whole", step: { ...whole, tool: { ...whole.tool, output: "" } } } });
+  assert.equal(m.emitted.unfold!.length, 1);
+  assert.equal(m.find("[data-test=output-block]"), null);
+  // the run answers: the light view now carries the output (the region's read of the step is no longer the step's)
+  await m.set({ tool: { ...running, output: "fini", output_size: 4 }, read: { state: "reading", step: whole } });
+  assert.equal(m.emitted.unfold!.length, 2);
+  assert.equal(m.find("[data-test=tool-output]")?.textContent, "fini");
+  // read again: the whole output replaces the extract
+  await m.set({ read: { state: "whole", step: { ...whole, tool: { ...whole.tool, output: "fini" } } } });
+  assert.equal(m.find("[data-test=output-block]") !== null, true);
+});
