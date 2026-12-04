@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from debussy.git._process import Done, git
+from debussy.git._process import Done, git, held
 from debussy.kernel.errors import refused
 
 TIMEOUT = 60.0  # a push is the network: twice the launcher's default
@@ -54,7 +54,9 @@ def publish_pin(folder: Path, version: str) -> Published:
     )
     if not (r := _git(folder, "commit", "--quiet", "-m", subject, "-m", body, "--", *files, code="PIN_NOT_COMMITTED")).ok:
         raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {r.said or 'sans un mot'}")
-    if not (r := _git(folder, "push", "--quiet", code="PIN_NOT_PUSHED")).ok:
+    with held(folder, TIMEOUT):  # a fetch of the same repository waits for the push (card 343)
+        r = _git(folder, "push", "--quiet", code="PIN_NOT_PUSHED")
+    if not r.ok:
         advanced = any(w in r.err for w in ("rejected", "fetch first", "non-fast-forward"))
         raise refused(
             "PIN_NOT_PUSHED",

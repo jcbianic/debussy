@@ -20,7 +20,11 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     tags(url)                                Debussy's own versions: the tags its repository publishes
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills);
                                               `clone(…, whole=True)`, every branch and no working tree: the seat's copy of a repository to read
-    refresh(folder)                           a copy's origin fetched (pruned, unless `prune=False`: a clone's), 30 s at most: whether it worked (cards 226, 250)
+    refresh(folder, prune, remote)            a copy's origin fetched (pruned, unless `prune=False`: a clone's; `remote=None`: the remote its branch
+                                              follows), 30 s at most, under the repository's lock the pin's push shares: whether it worked (cards 226, 250, 343)
+    position(folder)                          where a folder stands against the branch it follows (`Position`): commit, branch, upstream, behind,
+                                              ahead, the first five commits to pull, tracked files modified, last fetch, the command that pulls;
+                                              one local read, no network, no lock, nothing moved; `answered=False` when there is no repository (card 343)
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     tagged(repo)                              each commit a tag brings and the first tag that holds it, read by ranges (a card's release)
     revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
@@ -59,7 +63,7 @@ from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tagged, tags, update
 from debussy.git.topology import Branched, Topology, WorktreeState
-from debussy.git.tree import Drift, Tree, clone_tree, drift, is_repository, tree, unpushed
+from debussy.git.tree import Drift, Position, Tree, clone_tree, drift, is_repository, position, tree, unpushed
 
 __all__ = [
     "GH",
@@ -71,6 +75,7 @@ __all__ = [
     "Gh",
     "Issue",
     "IssueProject",
+    "Position",
     "Pull",
     "Ref",
     "Topology",
@@ -89,6 +94,7 @@ __all__ = [
     "is_pull",
     "is_repository",
     "locate",
+    "position",
     "publish_pin",
     "pulled",
     "refresh",

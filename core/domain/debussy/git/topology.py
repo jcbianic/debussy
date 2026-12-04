@@ -155,3 +155,32 @@ def status(out: str) -> tuple[int, bool]:
     """`status --porcelain=v2 --branch`: lines `1` and `2` (changed, renamed), `?` (untracked) count as files modified, `u` is a conflict."""
     kinds = [line[:1] for line in out.splitlines() if line[:2] in ("1 ", "2 ", "u ", "? ")]
     return sum(k != "u" for k in kinds), "u" in kinds
+
+
+@dataclass(frozen=True)
+class Heading:
+    """What the `# branch.*` headers of `status --porcelain=v2 --branch` say."""
+
+    commit: str = ""  # the full id of HEAD; empty before the first commit
+    branch: str = ""  # empty when HEAD is detached
+    upstream: str = ""  # the branch followed, `origin/main`; empty when it follows none
+    ahead: int = 0
+    behind: int = 0
+    gone: bool = False  # it follows a branch the remote no longer has: headers say the upstream but no `branch.ab`
+
+
+def branch(out: str) -> Heading:
+    """The headers `# branch.oid`, `branch.head`, `branch.upstream` and `branch.ab` understood."""
+    h = {k: v for line in out.splitlines() if line.startswith("# branch.") and len(parts := line[2:].split(" ", 1)) == 2 for k, v in [parts]}
+    ab = h.get("branch.ab", "").split()
+    upstream = h.get("branch.upstream", "")
+    name = h.get("branch.head", "")
+    oid = h.get("branch.oid", "")
+    return Heading(
+        "" if oid == "(initial)" else oid,
+        "" if name in ("", "(detached)") else name,
+        upstream,
+        int(ab[0].lstrip("+")) if len(ab) == 2 else 0,
+        int(ab[1].lstrip("-")) if len(ab) == 2 else 0,
+        bool(upstream) and not ab,
+    )
