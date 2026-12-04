@@ -18,7 +18,7 @@ export interface MdSpan { from: number; to: number }
 
 export interface MdList extends MdSpan { kind: "list"; ordered: boolean; start: number; items: MdItem[] }
 /** An item's span is its own lines (its continuation lines too), not its sub-items'. */
-export interface MdItem extends MdSpan { inline: MdInline[]; sub: MdList | null }
+export interface MdItem extends MdSpan { inline: MdInline[]; sub: MdList | null; code?: { lang: string; text: string }[] }
 
 export type MdBlock =
   | ({ kind: "heading"; level: number; id: string; inline: MdInline[] } & MdSpan)
@@ -103,7 +103,7 @@ const listOf = (m: RegExpExecArray, at: number): MdList => ({ kind: "list", orde
 const itemAt = (text: string, at: number): MdItem => ({ inline: parseInline(text), sub: null, from: at + 1, to: at + 1 });
 
 /** The list that starts at line `start`: its items, an indented item under the one before (one level), a blank line between items
- * kept, an indented line the rest of its item. Returns it and the line after it. */
+ * kept (or between an item and its fence), an indented line the rest of its item, an indented fence its code (blank lines and item-like lines included). Returns it and the line after it. */
 function parseList(lines: string[], start: number): [MdList, number] {
   const first = ITEM.exec(lines[start]!)!;
   const base = first[1]!.length;
@@ -122,9 +122,18 @@ function parseList(lines: string[], start: number): [MdList, number] {
     else if (!line.trim()) {
       let j = i;
       while (j < lines.length && !lines[j]!.trim()) j++;
-      if (j === lines.length || !ITEM.test(lines[j]!) || ITEM.exec(lines[j]!)![1]!.length < base) break;
+      const fenced = j < lines.length && !!last && /^\s/.test(lines[j]!) && FENCE.test(lines[j]!);   // an indented fence after the blank line is still the item's
+      if (j === lines.length || (!fenced && (!ITEM.test(lines[j]!) || ITEM.exec(lines[j]!)![1]!.length < base))) break;
       i = j;
       continue;
+    } else if (/^\s/.test(line) && last && FENCE.test(line)) {
+      const open = FENCE.exec(line)!;
+      const indent = /^\s*/.exec(line)![0].length;
+      const code: string[] = [];
+      while (++i < lines.length && !closes(lines[i]!, open[1]!)) code.push(lines[i]!.replace(new RegExp(`^\\s{0,${indent}}`), ""));
+      const item = last.sub?.items[last.sub.items.length - 1] ?? last;
+      (item.code ??= []).push({ lang: open[2] ?? "", text: code.join("\n") });
+      item.to = Math.min(i, lines.length - 1) + 1;
     } else if (/^\s/.test(line) && last) {
       const item = last.sub?.items[last.sub.items.length - 1] ?? last;
       item.inline.push({ kind: "br" }, ...parseInline(line.trim()));
@@ -135,6 +144,9 @@ function parseList(lines: string[], start: number): [MdList, number] {
   }
   return [list, i];
 }
+
+/** Whether `line` closes a fence opened by `open` (its marks): the same mark, repeated at least as many times, and nothing else. */
+const closes = (line: string, open: string) => new RegExp(`^${open[0] === "`" ? "`" : "~"}{${open.length},}$`).test(line.trim());
 
 /** A text's blocks, in order. */
 export function parseMarkdown(source: string): MdBlock[] {
@@ -174,7 +186,7 @@ export function parseMarkdown(source: string): MdBlock[] {
     const at = i;
     if (m) {
       const code: string[] = [];
-      while (++i < lines.length && !lines[i]!.trim().startsWith(m[1]!)) code.push(lines[i]!);
+      while (++i < lines.length && !closes(lines[i]!, m[1]!)) code.push(lines[i]!);
       blocks.push({ kind: "code", lang: m[2] ?? "", text: code.join("\n"), from: at + 1, to: Math.min(i, lines.length - 1) + 1 });
       i++;
     } else if ((m = HEADING.exec(line))) {

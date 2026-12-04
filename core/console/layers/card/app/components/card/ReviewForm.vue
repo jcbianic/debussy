@@ -11,6 +11,7 @@ const emit = defineEmits<{ add: [text: string, files: File[], mark?: "conform" |
 const draft = ref(props.seed ?? "");
 const attached = ref<File[]>([]);
 const armed = ref(!!props.armed && !!props.marks);   // 👎 was pressed (or the field opened from a proposal's ✗): the mark waits for its reason
+watch(() => props.armed, (now) => { armed.value = !!now && !!props.marks; });   // a ✗ on the unit the field is under arms it, whatever is written
 function add(mark?: "conform" | "adjust") {
   const text = draft.value.trim();
   const m = mark ?? (armed.value ? "adjust" : undefined);

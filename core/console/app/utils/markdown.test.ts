@@ -167,3 +167,45 @@ test("a text's units are its blocks and each list item alone, numbered as in its
   assert.ok(c.kind === "list");
   assert.deepEqual([c.ordered, c.start], [false, 1]);
 });
+
+const v1 = "# Plan\n\n- un\n  suite de un\n  - sous\n- deux\n\n1. Lancer :\n   ```bash\n   pnpm test\n\n   pnpm lint\n   ```\n2. Vérifier\n\nFin.";
+
+test("329:C7 a fenced block inside an item stays in it, blank lines too, and the list goes on after it", () => {
+  const units = markdownUnits(parseMarkdown(v1));
+  assert.deepEqual(units.map((u) => [u.from, u.to]), [[1, 1], [3, 4], [5, 5], [6, 6], [8, 13], [14, 14], [16, 16]]);
+  const run = units[4]!.block;
+  assert.ok(run.kind === "list");
+  assert.deepEqual(run.items[0]!.code, [{ lang: "bash", text: "pnpm test\n\npnpm lint" }]);
+  const next = units[5]!.block;
+  assert.ok(next.kind === "list");
+  assert.deepEqual([next.ordered, next.start, next.items[0]!.code], [true, 2, undefined]);
+  assert.equal(units[6]!.block.kind, "paragraph");
+});
+
+test("329:C7 a line that reads as an item inside a fence in an item stays code, and an unclosed fence runs to the end", () => {
+  const [kept] = parseMarkdown("- a\n  ```\n  - x\n  ```\n- b");
+  assert.ok(kept?.kind === "list");
+  assert.deepEqual(kept.items.map((i) => [i.from, i.to]), [[1, 4], [5, 5]]);
+  assert.deepEqual(kept.items[0]!.code, [{ lang: "", text: "- x" }]);
+  const [open] = parseMarkdown("- a\n  ```\n  - x\n- y");
+  assert.ok(open?.kind === "list");
+  assert.deepEqual(open.items.map((i) => [i.from, i.to]), [[1, 4]]);
+  assert.deepEqual(open.items[0]!.code, [{ lang: "", text: "- x\n- y" }]);
+});
+
+test("329:C9 a blank line between an item and its indented fence leaves the code in the item, and the list goes on", () => {
+  const blocks = parseMarkdown("- step one\n\n  ```sh\n  make\n  ```\n- step two");
+  assert.deepEqual(blocks.map((b) => b.kind), ["list"]);
+  const [list] = blocks;
+  assert.ok(list?.kind === "list");
+  assert.deepEqual(list.items.map((i) => [i.from, i.to]), [[1, 5], [6, 6]]);
+  assert.deepEqual(list.items[0]!.code, [{ lang: "sh", text: "make" }]);
+});
+
+test("329:C13 a line that only begins with the fence's marks does not close it: the close is the marks alone, as long as the opening", () => {
+  const [list, after] = parseMarkdown("- a\n  ```\n  ```py\n  x\n  ```\n- b\n\n````\n```\n````\nFin");
+  assert.ok(list?.kind === "list");
+  assert.deepEqual(list.items.map((i) => [i.from, i.to]), [[1, 5], [6, 6]]);
+  assert.deepEqual(list.items[0]!.code, [{ lang: "", text: "```py\nx" }]);
+  assert.deepEqual([after?.kind, (after as { text?: string }).text], ["code", "```"]);
+});

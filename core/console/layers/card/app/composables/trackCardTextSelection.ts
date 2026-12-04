@@ -51,7 +51,7 @@ export function trackCardTextSelection(root: Ref<HTMLElement | null>, enabled: R
   const clear = () => { picked.value = null; };
   const pressed = (e: Event) => {
     const target = ELEMENT(e.target as Node | null);
-    if ((e as PointerEvent).pointerType !== "mouse" || !target || !root.value?.contains(target) || target.closest("[data-ask], .source__inset")) return;
+    if ((e as PointerEvent).pointerType !== "mouse" || !target || !root.value?.contains(target) || target.closest("[data-ask], .source__inset, .source__judge")) return;
     pressing = true;
     clear();
   };

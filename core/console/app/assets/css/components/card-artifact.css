@@ -156,11 +156,15 @@
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
 .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
 .source__tally { margin-left: auto; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); }
-.source__row[data-proposal] { position: relative; }
-.source__row[data-proposal="conform"] { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }
-.source__row[data-proposal="adjust"] { background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
+.source__row:is([data-proposal], [data-item]) { position: relative; }
+.source__row:is([data-proposal="conform"], [data-mark="conform"]) { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }
+.source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
 .source__judge { display: inline-flex; gap: 4px; margin: 0 8px 0 24px; }   /* ✓ ✗ set back from the proposal's text */
-.source__table--md .source__judge { display: flex; margin: 2px 0 4px 24px; }
+/* Formatted view: ✓ ✗ 💬 are a column of an item's row, at the end of its first line and outside its cell (a selection never takes them): their width, the « reprise » label of a `[Pn]` included, pushes the text aside, never over it. Hidden by opacity alone: `visibility` or `display` would take the buttons out of the Tab order. */
+.source__table--md .source__row[data-item] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 8px; }
+.source__table--md .source__judge { position: static; margin: 0; flex-wrap: wrap; justify-content: flex-end; max-width: 40vw; user-select: none; opacity: 0; transition: opacity 0.12s; }
+.source__table--md .source__row:is(:hover, :focus-within, [data-proposal], [data-mark]) .source__judge { opacity: 1; }
+@media (hover: none) { .source__table--md .source__judge { opacity: 0.55; } }
 .source__judge button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); cursor: pointer; }
 .source__judge button[data-mark="conform"][aria-pressed="true"] { border-color: var(--sk-ok); color: var(--sk-ok); }
 .source__judge button[data-mark="adjust"][aria-pressed="true"] { border-color: var(--sk-bad); color: var(--sk-bad); }

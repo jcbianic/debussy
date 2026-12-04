@@ -2,7 +2,7 @@
 // The text of a file deposited on a card, numbered as the brick numbers it (nothing is counted here), drawn as a code review draws a file: a head
 // with its name, then a table of « units », each carrying the lines it takes in the source: a line in the Source view, a block or a list item of
 // the markdown in the Formatted view (`formatted`, drawn by BaseMarkdown from `lines.join("\n")`, the same lines the brick counts, never from
-// another text, each unit around a BaseMarkdownBlock; it has no gutter: it reads as a document, the range and the passages commented are tinted and ruled on the block itself, and only the selection comments). The Source view draws its lines as a code review does (CardTextUnit: its gutter says the line), with its gestures: hovering a unit shows a blue « + » on its number; a click on it opens the comment
+// another text, each unit around a BaseMarkdownBlock; it has no gutter: it reads as a document, the range and the passages commented are tinted and ruled on the block itself, and a selection comments; a bullet also has its own ✓ ✗ 💬). The Source view draws its lines as a code review does (CardTextUnit: its gutter says the line), with its gestures: hovering a unit shows a blue « + » on its number; a click on it opens the comment
 // field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
 // number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
@@ -16,7 +16,6 @@
 import type { CardArtifact } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
-import type { CardProposalState } from "../../utils/cardProposals";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
 type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;
@@ -55,9 +54,15 @@ const queuedHere = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && 
 const standing = computed(() => cardProposalsStanding(props.deposit.proposals ?? [], mine.value, props.deposit.id));
 const tally = computed(() => cardProposalsTally(standing.value));
 const proposalAt = computed(() => new Map(standing.value.map((s) => [s.line, s])));
+const lineMarks = computed(() => cardLineMarks(live.value, mine.value, props.deposit.id));
+/** A bullet of the Formatted view (not of a diff, a capture or the Source view) offers ✓ ✗ 💬; with `[Pn]` or not. */
+const itemOf = (x: { unit: { block: { kind: string } } }) => marks.value && !!props.formatted && x.unit.block.kind === "list";
+const hasItems = computed(() => !!props.formatted && marks.value && cardTextHasItems(props.lines));
+/** The mark a bullet that is no proposal holds: the one waiting, else the one sent (the last one wins, ✓ and ✗ never both). */
+const markOf = (u: CardUnit) => { if (proposalAt.value.has(u.from)) return undefined; const m = lineMarks.value.get(u.from); return m ? (m.pending ?? m.mark ?? undefined) : undefined; };
 const stateOf = (u: CardUnit) => { const s = proposalAt.value.get(u.from); return s ? (s.pending ?? s.mark ?? "open") : undefined; };
 const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
-const armed = ref(false);   // the field was opened by a proposal's ✗: its mark is armed
+const armed = ref(false);   // the field was opened by the ✗ of a bullet or a proposal: its mark is armed
 const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 const queuedAt = computed(() => cardNotesByUnit(units.value, queuedHere.value));
 const lost = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && !whole({ line: c.line!, end_line: c.end_line })));
@@ -98,19 +103,25 @@ function pick() {
   document.getSelection()?.removeAllRanges();
 }
 function close() { range.value = null; start.value = null; composing.value = false; armed.value = false; }
-/** ✓ or ✗ on a proposal: ✓ puts the mark in the buffer at once (on a ✓ already waiting, takes it out); ✗ opens the field on its line with « invalidée » armed. */
-function judge(u: CardUnit, s: CardProposalState, mark: "conform" | "adjust") {
+/** ✓ or ✗ on a bullet or a proposal: ✓ puts the mark in the buffer at once (on a bare ✓ already waiting, takes it out; over a ✗ it only emits its mark, the buffer's rule takes the ✗'s place); ✗ opens the field on the whole item with « invalidée » armed; 💬 opens it with no mark. */
+function judge(u: CardUnit, mark: "conform" | "adjust") {
   if (mark === "conform") {
-    if (s.pending === "conform" && s.queued !== null) emit("discard", s.queued);
-    else emit("comment", { artifact: props.deposit.id, line: u.from, quote: props.lines[u.from - 1] ?? "", text: "", mark });
+    const m = lineMarks.value.get(u.from);
+    if (armed.value && composing.value && range.value?.line === u.from) close();
+    if (m?.pending === "conform" && m.queued !== null && m.bare) emit("discard", m.queued);
+    else if (m && !m.pending && m.mark === "conform") return;   // already sent: nothing to take out, nothing to add
+    else emit("comment", { artifact: props.deposit.id, line: u.from, ...(u.to > u.from ? { end_line: u.to } : {}), quote: props.lines[u.from - 1] ?? "", text: "", mark });
     return;
   }
+  open(u, true);
+}
+function open(u: CardUnit, arm: boolean) {
   start.value = u;
   range.value = { line: u.from, end_line: u.to };
-  armed.value = true;
+  armed.value = arm;
   composing.value = true;
 }
-const judged = (u: CardUnit) => (mark: "conform" | "adjust") => { const s = proposalAt.value.get(u.from); if (s) judge(u, s, mark); };
+const judged = (u: CardUnit) => (mark: "conform" | "adjust") => judge(u, mark);
 /** A click on a number: that unit marked (again: unmarked); with shift, the range from the last one marked alone. The field, if open, follows. */
 function mark(u: CardUnit, e: MouseEvent) {
   if (e.shiftKey && start.value) { range.value = cardUnitRange(start.value, u); return; }
@@ -191,11 +202,11 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
-      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
+      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :item="itemOf(x)" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @talk="open(x, false)">
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.from)" #notes>

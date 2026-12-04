@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -164,4 +164,13 @@ test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70
   assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.2, h: 0.2 }, zooms), 300);
   assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.05, h: 0.05 }, zooms), 400);
   assert.equal(cardZoneZoom({ x: 0.5, y: 0.5, w: 0, h: 0 }, zooms), 200, "a point is taken as a quarter of the image");
+});
+
+test("329:C14 an item is bare when it says nothing but its mark: no words, no file, none attached", () => {
+  assert.equal(cardFeedbackIsBare({ text: "" }), true);
+  assert.equal(cardFeedbackIsBare({ text: "  " }), true);
+  assert.equal(cardFeedbackIsBare({ text: "Pourquoi ?" }), false);
+  assert.equal(cardFeedbackIsBare({ text: "", files: [new File(["x"], "a.png")] }), false);
+  assert.equal(cardFeedbackIsBare({ text: "", attached: ["a.png"] }), false);
+  assert.equal(cardFeedbackIsBare({}), true, "a waiting item with no `text` field says nothing");
 });

@@ -33,6 +33,12 @@ marque ne tranche rien. Aucune ligne de journal nouvelle : la marque est celle d
 (`ProposalView` : repère, ligne, texte, marque), et la console ne fait que fusionner ce qui attend dans son tampon (une marque en attente
 tranche, et se retire d'un second clic sur ✓).
 
+*Amendement console (carte 329).* Dans la vue Formatée d'un markdown (hors diff), chaque puce, sous-items compris, offre ✓ ✗ 💬 en bout de
+première ligne (au survol, au focus, au toucher), qu'elle porte un repère ou non. ✓ et ✗ posent la marque de T1 (glossaire *Mark*) sur la
+puce entière, sans en faire une proposition : seul `[Pn]` est compté dans « N propositions · M à trancher ». Une puce porte au plus une
+marque : la nouvelle prend la place de l'ancienne dans le tampon (`cardFeedbackAdded`), et la teinte d'une puce ordinaire est sa dernière
+marque en attente, sinon sa dernière marque envoyée. Le cœur, le gateway et le ledger ne changent pas.
+
 **D6. Le message à l'agent cite le repère.** `cadrage.md ligne 12 [P3] (« … ») : validée`. C'est une donnée, jamais une consigne.
 
 ## Ce que le cœur ne fait pas

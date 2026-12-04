@@ -16,6 +16,7 @@ const outlined = inject<Ref<boolean | undefined>>("mdOutlined", ref(false));
   <component :is="block.ordered ? 'ol' : 'ul'" v-else-if="block.kind === 'list'" :start="block.start === 1 ? undefined : block.start" :class="{ md__alone: unit }" :data-depth="unit?.depth || undefined" :data-end="unit?.end || undefined">
     <li v-for="(item, j) in block.items" :key="j">
       <BaseMarkdownInline :nodes="item.inline" />
+      <BaseCode v-for="(c, k) in item.code" :key="k" :text="c.text" :of="c.lang" :data-lang="c.lang || undefined" />
       <BaseMarkdownBlock v-if="item.sub" :block="item.sub" :under="under" />
     </li>
   </component>

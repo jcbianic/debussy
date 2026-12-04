@@ -8,6 +8,9 @@ export type CardUnit = { from: number; to: number };
 export const cardTextUnits = (lines: readonly string[], formatted: boolean): CardUnit[] =>
   formatted ? markdownUnits(parseMarkdown(lines.join("\n"))).map(({ from, to }) => ({ from, to })) : lines.map((_, i) => ({ from: i + 1, to: i + 1 }));
 
+/** Whether the markdown made from `lines` has a list item: the Formatted view then offers ✓ ✗ 💬 on its bullets. */
+export const cardTextHasItems = (lines: readonly string[]): boolean => parseMarkdown(lines.join("\n")).some((b) => b.kind === "list");
+
 /** The unit a line belongs to: the first one that ends at or after it (a blank line goes to the next one; past the last, the last one); -1 with no unit. */
 export const cardUnitAt = (units: readonly CardUnit[], line: number): number => {
   const i = units.findIndex((u) => u.to >= line);
