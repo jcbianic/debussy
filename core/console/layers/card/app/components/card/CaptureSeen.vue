@@ -5,7 +5,7 @@ import type { CardSeenZone } from "../../utils/cardFeedback";
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; items?: readonly CardSeenZone[] }>(), { zones: 0, items: () => [] });
+withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; items?: readonly CardSeenZone[] }>(), { zones: 0, items: () => [] });
 const emit = defineEmits<{ go: [pos: number]; zone: [index: number] }>();
 const word = (r: CardStepRow) => (r.state.mark === "conform" ? t("card.captures.markConform") : r.state.mark === "adjust" ? t("card.captures.markAdjust") : "");
 </script>
