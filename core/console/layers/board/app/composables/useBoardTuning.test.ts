@@ -47,3 +47,19 @@ test("another type is another agent's defaults: they are read again and the draf
   assert.equal(result.request.value, undefined);
   await unmount();
 });
+
+test("353:C4 choosing a harness reads what it does not hold of the agent, once; the default harness warns of nothing", async () => {
+  const unheld = [{ kind: "pattern", name: "Bash(rm *)" }, { kind: "relief", name: "" }];
+  gateway.on(AT, (call: { query?: Record<string, unknown> }) => (call.query?.harness === "vibe" ? { ...TUNED, harness: "vibe", harness_from: "asked", unheld } : TUNED));
+  const { result, unmount } = await mountComposable(() => useBoardTuning(shallowRef("impromptu"), shallowRef("")));
+  await settle();
+  assert.deepEqual(result.unheld.value, []);
+  result.pickHarness("vibe");
+  await settle();
+  assert.deepEqual(result.unheld.value, unheld);
+  assert.deepEqual(gateway.to(AT).map((c) => c.query?.harness), [undefined, "vibe"]);
+  result.pickHarness("claude");
+  await settle();
+  assert.deepEqual(result.unheld.value, []);
+  await unmount();
+});
