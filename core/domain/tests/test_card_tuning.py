@@ -4,8 +4,9 @@ Through the interface, on an in-memory ledger."""
 
 import pytest
 
-from debussy.agent import Tuning
-from debussy.card import NewCard
+from debussy.agent import Delegation, Tuning
+from debussy.card import NewCard, Split, SubCard
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 
 BOARD = """
@@ -102,3 +103,16 @@ def test_a_tuning_makes_no_version_of_the_agent(world, lead):
     make(world)
     make(world, Tuning(model="haiku", effort="max"), title="Réglée")
     assert [v.number for v in world.assignments.agent("lead").versions] == [1]
+
+
+@pytest.mark.proves("353:C12")
+def test_a_delegation_of_the_handler_and_the_sub_cards_of_a_split_take_their_own_agent_s_setting(world, lead):
+    (world.folder.parent / "agents" / "satie.toml").write_text('model = "haiku"\n')
+    card = make(world, Tuning(model="sonnet", effort="low"))
+    world.assignments.delegate(Delegation(to="satie", text="Relis."), Caller("session", handler(world, card).current.id))
+    [delegated] = world.assignments.owned(handler(world, card).key).assignments
+    assert (delegated.model, delegated.effort) == ("haiku", "")
+    made = world.cards.split(str(card), Split(cards=[SubCard(title="A", type="work"), SubCard(title="B", type="work")]))
+    for sub in made:
+        assert world.cards.get(str(sub.id)).card.tuning is None
+        assert (handler(world, sub.id).model, handler(world, sub.id).effort) == ("opus", "high")

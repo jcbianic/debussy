@@ -1305,3 +1305,28 @@ def test_the_card_s_detail_carries_the_contract_get_computes(client, world, tmp_
     got = client.get("/cards/1").json()["contract"]
     assert got == world.cards.get("1").contract.model_dump(mode="json")
     assert (got["criteria"], got["promised"]) == (1, 2)
+
+
+TUNABLE = """
+[board]
+name = "Missions"
+[[types]]
+id = "work"
+handler = { agents = "lead", tunable = true }
+[[types]]
+id = "plain"
+handler = "lead"
+[[states]]
+id = "build"
+"""
+
+
+def test_a_card_is_posted_with_a_tuning_the_view_reads_back_and_a_type_that_does_not_offer_it_is_refused(client, world):
+    world.define("ms", TUNABLE)
+    r = client.post("/cards", json={"title": "Légère", "board": "ms", "tuning": {"model": "sonnet", "effort": "low"}})
+    assert r.status_code == 201 and r.json()["tuning"] == {"harness": "", "model": "sonnet", "effort": "low"}
+    assert client.get("/cards/1").json()["card"]["tuning"]["model"] == "sonnet"
+    refused = client.post("/cards", json={"title": "Non", "board": "ms", "type": "plain", "tuning": {"model": "opus"}})
+    assert refused.status_code == 422
+    assert client.post("/cards", json={"title": "Fort", "board": "ms", "tuning": {"effort": "enorme"}}).status_code == 422
+    assert client.get("/cards", params={"board": "ms"}).json()["total"] == 1

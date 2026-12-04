@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.agent import AgentEdit, AssignmentTell, Birth
+from debussy.agent import AgentEdit, AssignmentTell, Birth, Tuning
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -244,3 +244,21 @@ def test_a_stale_fingerprint_refuses_the_whole_edit_before_anything_is_written(w
 def test_an_edit_that_asks_nothing_writes_nothing_and_answers_the_agent(world, lead):
     done = world.assignments.edit("lead", AgentEdit(), DIRECTOR)
     assert lead.read_text() == FILE and done.agent.id == "lead" and (done.instructions, done.skills) == (None, None)
+
+
+# a card's tuning, laid over the agent where its assignment is born (card 353)
+
+
+def test_a_birth_with_a_tuning_works_with_it_and_a_harness_the_instance_does_not_run_is_invalid(world, lead):
+    world.assignments.tell(
+        AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1", tuning=Tuning(model="haiku")))
+    )
+    assert (settings(world).model, world.sessions.get("lead-1").session.model) == ("sonnet", "haiku")  # the file is the agent's, untouched
+    asked = AssignmentTell(name="lead-2", text="x", birth=Birth(role="lead", owner="ticket:2", tuning=Tuning(harness="gpt")))
+    assert code(lambda: world.assignments.tell(asked)) == ("INVALID", "BAD_AGENT")
+
+
+def test_an_effort_outside_the_list_is_no_tuning():
+    with pytest.raises(DomainError) as e:
+        Tuning(effort="enormous")
+    assert (e.value.kind.name, e.value.code) == ("INVALID", "TUNING")
