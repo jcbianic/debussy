@@ -82,3 +82,12 @@ test("the « seen » shape draws the send form of « Tout vu » when something w
   assert.ok(find("[data-test=card-seen-send]"));
   unmount();
 });
+
+test("`always` keeps the button where a bar has its place, off while nothing waits", async () => {
+  keep("7", []);
+  gateway.on("GET /api/cards/7", DETAIL);
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7", always: true });
+  await settle();
+  assert.ok((find("[data-test=review-finish]") as HTMLButtonElement).disabled);
+  unmount();
+});

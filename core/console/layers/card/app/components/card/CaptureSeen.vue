@@ -1,16 +1,12 @@
 <script setup lang="ts">
 // « Tout vu »: the last step of the walk, the sum-up before the review goes (its lead counts the zones that wait, `zones`, beside the marks). Each config with its state (« En attente » when a mark or a text waits in the
-// buffer) and a « Revoir » that goes back to it (`go`); then the summary field and « Envoyer la revue (n) », through the same `send(summary)` as
-// « Terminer la revue ». Presenter.
+// buffer) and a « Revoir » that goes back to it (`go`); then, in the `send` slot, the send (CardFeedbackRegion draws it). Presenter.
 import type { CardSeenZone } from "../../utils/cardFeedback";
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; items?: readonly CardSeenZone[]; count: number; to: string; busy: boolean; failure: string }>(), { zones: 0, items: () => [] });
-const emit = defineEmits<{ go: [pos: number]; send: [summary: string]; zone: [index: number] }>();
-const summary = ref("");
-function send() { emit("send", summary.value.trim()); }
-watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) summary.value = ""; });
+const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; items?: readonly CardSeenZone[] }>(), { zones: 0, items: () => [] });
+const emit = defineEmits<{ go: [pos: number]; zone: [index: number] }>();
 const word = (r: CardStepRow) => (r.state.mark === "conform" ? t("card.captures.markConform") : r.state.mark === "adjust" ? t("card.captures.markAdjust") : "");
 </script>
 
@@ -39,13 +35,6 @@ const word = (r: CardStepRow) => (r.state.mark === "conform" ? t("card.captures.
         </li>
       </ol>
     </section>
-    <form v-if="count" class="card-seen__send" :aria-label="t('card.review.finishTitle')" data-test="card-seen-form" @submit.prevent="send">
-      <BaseComposer v-model="summary" surface="capture" mode="form" :aria-label="t('card.review.summary')" :placeholder="t('card.review.summaryPlaceholder')" data-test="card-seen-summary" @submit="send" />
-      <div class="card-seen__foot">
-        <span>{{ to ? t("card.review.lead", { n: count, to }, count) : t("card.review.leadNobody", { n: count }, count) }}</span>
-        <UButton type="submit" color="success" icon="i-lucide-check" :loading="busy" :disabled="busy" data-test="card-seen-send">{{ busy ? t("card.queue.sending") : t("card.review.send") }} <span class="num">{{ count }}</span></UButton>
-      </div>
-    </form>
-    <p v-else class="card-seen__lead">{{ t("card.captures.seenNothing") }}</p>
+    <slot name="send" />
   </article>
 </template>

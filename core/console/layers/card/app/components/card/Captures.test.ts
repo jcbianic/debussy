@@ -5,7 +5,7 @@ import { CAPTURES, CAPTURES_AT_COMMITS } from "../../../test/fixtures.ts";
 import type { CardShelf } from "../../utils/cards.ts";
 import Captures from "./Captures.vue";
 
-const props = { shelf: CAPTURES, card: 16, count: 2, to: "", busy: false, failure: "" };
+const props = { shelf: CAPTURES, card: 16 };
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 
 test("the first key is open with what to expect, its configs, its two sides under their refs, and what is paired", async () => {
@@ -70,10 +70,9 @@ const type = async (el: Element | null, value: string) => {
   await Promise.resolve();
 };
 const sendButton = (find: (s: string) => Element | null) => find("[data-test=review-finish]") as HTMLButtonElement;
-const lead = (find: (s: string) => Element | null) => find("[data-test=review-finish-pop] .card-review-pop__lead")!.textContent;
 
 test("a config is marked 👍 or 👎 or commented, each put in the buffer in one click, one item each, and each one goes on to the next config", async () => {
-  const { find, emitted, set } = await mount(Captures, { ...props, count: 0, to: "Vivaldi" });
+  const { find, emitted } = await mount(Captures, props);
   assert.equal(sendButton(find).disabled, true);
   assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, true, "the text alone needs a text");
   assert.equal(find("[data-test=card-validate]"), null, "no switch any more");
@@ -97,9 +96,6 @@ test("a config is marked 👍 or 👎 or commented, each put in the buffer in on
   await type(find("[data-test=card-note]"), "Le bandeau manque.");
   click(find("[data-test=card-buffer-add]"));   // the text alone: no mark
   assert.deepEqual(emitted.buffer![2]![0], { artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", text: "Le bandeau manque." });
-  await set({ count: 3 });
-  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));   // « Envoyer la revue », in the popover
-  assert.deepEqual(emitted.send, [[""]]);
 });
 
 test("the three buttons sit on one row under the field, 👍 in success tone, 👎 in warning tone, the field above them", async () => {
@@ -186,23 +182,14 @@ test("the bar counts the configs by what the review will say: the marks sent, th
   assert.doesNotMatch(find("[data-test=card-acts]")!.textContent! + find("[data-test=card-tally]")!.textContent!, /valid|verdict/i);
 });
 
-test("the footer counts the buffer and names whom it sends to; empty, it cannot send", async () => {
-  const { find, set } = await mount(Captures, { ...props, count: 3, to: "Vivaldi" });
-  assert.equal(find("[data-test=review-finish-count]")!.textContent, "3");
-  assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble à Vivaldi.");
-  assert.equal(sendButton(find).disabled, false);
-  await set({ to: "" });
-  assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble.");
-  await set({ count: 0 });
+test("the bar's `finish` slot holds the review's region, its button off while nothing waits (what it counts and sends is the region's, FeedbackRegion.test.ts)", async () => {
+  const { find } = await mount(Captures, props);
   assert.equal(sendButton(find).disabled, true);
 });
 
-
-test("with no capture deposited it says so, and a refusal is shown", async () => {
-  const { find } = await mount(Captures, { ...props, shelf: { ...CAPTURES, versions: [] }, failure: "pas de capture" });
+test("with no capture deposited it says so", async () => {
+  const { find } = await mount(Captures, { ...props, shelf: { ...CAPTURES, versions: [] } });
   assert.match(find("[data-test=card-captures]")!.textContent!, /Aucune capture n.est encore déposée/);
-  const withPlan = await mount(Captures, { ...props, failure: "pas de capture" });
-  assert.match(withPlan.find("[data-test=card-captures]")!.textContent!, /pas de capture/);
 });
 
 const two = { ...props, shelf: CAPTURES_AT_COMMITS };
@@ -421,14 +408,14 @@ test("in full screen the keys still step, « n / N » follows, the footer keeps 
   await Promise.resolve();
   click(find("[data-test=card-mark-conform]"));
   await Promise.resolve();
-  assert.equal(find("[data-test=review-finish-count]")!.textContent, "2");   // the footer is still there, full screen
+  assert.ok(find("[data-test=review-finish]"), "the footer is still there, full screen");
   const shown = find("[data-test=card-shots]")!.getAttribute("data-mode");
   click(find("[data-test=viewer-full]"));
   await Promise.resolve();
   assert.equal(find("[data-test=card-captures]")!.hasAttribute("data-full"), false);
   assert.equal(find("[data-test=viewer-count]")!.textContent, "3 / 4");
   assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), shown);
-  assert.equal(find("[data-test=review-finish-count]")!.textContent, "2");
+  assert.ok(find("[data-test=review-finish]"));
 });
 
 test("a file dropped on a config's note goes with its item in the buffer", async () => {
@@ -495,18 +482,13 @@ test("« Revenir » after a feedback goes back to the config it left; the line d
   assert.ok(find("[data-test=card-just]") === null);
 });
 
-test("the review goes from « Tout vu » by the same send(summary), the pending marks being what it counts", async () => {
+test("« Tout vu » counts the pending marks, and leaves the send to the region in its `send` slot", async () => {
   const pending = [{ artifact: 22, type: "screens", version: 1, text: "", mark: "conform" as const }];
-  const { find, emitted } = await mount(Captures, { ...props, count: 1, pending });
+  const { find } = await mount(Captures, { ...props, pending });
   click(find("[data-test=card-seg-end]"));
   await Promise.resolve();
   assert.match(find("[data-test=card-seen-row-0]")!.textContent!, /conforme\s*En attente/);
-  const field = find("[data-test=card-seen-summary]") as HTMLTextAreaElement;
-  field.value = "Bien.";
-  field.dispatchEvent(new Event("input"));
-  await Promise.resolve();
-  find("[data-test=card-seen-form]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.send, [["Bien."]]);
+  assert.match(find("[data-test=card-seen]")!.textContent!, /Rien en attente/, "the region, with no buffer kept for the card");
 });
 
 test("← → walk the configs through the viewer's step, then « Tout vu », and stop there", async () => {

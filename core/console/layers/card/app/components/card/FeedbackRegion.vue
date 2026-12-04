@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The region of a card's review buffer (ADR 0104 D3): the one way out of it. It reads the card under the page's own key (`card-<n>`), reads the buffer and
 // sends alone (useCardFeedback). `shape` says what it draws: « Terminer la revue (n) », a button (`button`, in a header or a bar) or stretched to its column
-// (`block`, the rail), or the send of « Tout vu » (`seen`). The presenters around it leave it a slot and know nothing of the send.
-const props = withDefaults(defineProps<{ card: string; shape?: "button" | "block" | "seen" }>(), { shape: "button" });
+// (`block`, the rail), drawn once something waits (`always`: where a bar keeps its place, off while nothing waits), or the send of « Tout vu » (`seen`). The presenters around it leave it a slot and know nothing of the send.
+const props = withDefaults(defineProps<{ card: string; shape?: "button" | "block" | "seen"; always?: boolean }>(), { shape: "button", always: false });
 const { t } = useI18n();
 const feedback = useCardFeedback(() => props.card);
 </script>
@@ -15,5 +15,5 @@ const feedback = useCardFeedback(() => props.card);
     </template>
     <p v-else class="card-seen__lead">{{ t("card.captures.seenNothing") }}</p>
   </template>
-  <CardReviewFinish v-else-if="feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" :block="shape === 'block'" @send="feedback.send" />
+  <CardReviewFinish v-else-if="always || feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" :block="shape === 'block'" @send="feedback.send" />
 </template>

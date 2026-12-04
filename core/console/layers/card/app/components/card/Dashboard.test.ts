@@ -163,7 +163,6 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   const item = emitted.buffer![0]![0] as { artifact: number; text: string; mark?: string; type: string };
   assert.deepEqual([item.artifact, item.text, item.mark, item.type], [22, "Trop sombre.", undefined, CAPTURES.type]);
   assert.equal((find("[data-test=review-finish]") as HTMLButtonElement).disabled, true);
-  assert.equal(emitted.sendFeedback, undefined, "an empty buffer sends nothing");
 });
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
