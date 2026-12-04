@@ -6,6 +6,8 @@ import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackGroups, cardFeedbackRe
 import { cardKept } from "../utils/cardDrafts";
 import type { CardComment, CardDetail, CardRefusal } from "../utils/cards";
 
+/** The cards whose review is going out: a second send of the same card (another button of the page) waits for nothing, it does not start. */
+const going = new Set<string>();
 const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
 
 const stored = (card: string): CardFeedbackItem[] => {
@@ -69,14 +71,18 @@ export function useCardFeedback(card: () => string) {
    *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. With `withBack` and a way back (`back`), it is one decision instead:
    *  the way back is taken, the summary is its note and the items are its comments (all or none). */
   const send = async (summary = "", withBack = false) => {
-    if (!sendable.value.length) return false;
+    if (!sendable.value.length || going.has(at)) return false;
+    going.add(at);
+    try { return await sendOnce(summary, withBack); } finally { going.delete(at); }
+  };
+  const sendOnce = async (summary: string, withBack: boolean) => {
     const sent = new Set(sendable.value.map((r) => r.index));
     const way = withBack ? back.value : null;
     const done = way
       ? await decider.decide({ decision: way.decision, option: way.option.id, note: summary.trim(), comments: sendable.value.map((r) => toComment(r.item)) })
       : await sending.run(async () => { await api.comment(at, [...(summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : []), ...sendable.value.map((r) => toComment(r.item))]); });
     if (decider.stale.value) work();
-    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); back.value = null; await refresh(); }
+    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); back.value = null; decider.dismiss(); await refresh(); }
     return done;
   };
   /** Whom the send names: the card's handler, else the session that made the artifact of the first item sent. */

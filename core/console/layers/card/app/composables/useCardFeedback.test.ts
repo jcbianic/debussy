@@ -212,3 +212,36 @@ test("349:C2 a decision sent with the review carries the files of each comment, 
   assert.equal(result.count.value, 0);
   await unmount();
 });
+
+test("two sends of the same card at once (two buttons of the page) are one request", async () => {
+  fresh();
+  gateway.on("GET /api/cards/11", { card: { id: 11 }, groups, handler: null });
+  gateway.on("POST /api/cards/11/comments", {});
+  const a = await mountComposable(() => useCardFeedback(() => "11"));
+  const b = await mountComposable(() => useCardFeedback(() => "11"));
+  await settle();
+  a.result.add(item());
+  const [one, two] = await Promise.all([a.result.send(), b.result.send()]);
+  assert.deepEqual([one, two].sort(), [false, true]);
+  assert.equal(gateway.to("POST /api/cards/11/comments").length, 1);
+  await a.unmount(); await b.unmount();
+});
+
+test("a plain send that goes through clears the refusal STALE a way-back send had left", async () => {
+  fresh();
+  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", note: true, green: false }];
+  let reads = 0;
+  const line = { id: 9, actor_name: "V", at: "2026-12-04T10:00:00Z", kind: "note", text: "x" };
+  gateway.on("GET /api/cards/12", () => ({ card: { id: 12 }, groups, handler: null, seen: ++reads > 1 ? 4 : 3, gate: reads > 1 ? 9 : 0, journal: [line], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] }));
+  gateway.on("POST /api/cards/12/decisions", () => { throw Object.assign(new Error("stale"), { data: { code: "STALE" } }); });
+  gateway.on("POST /api/cards/12/comments", {});
+  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "12"));
+  await settle();
+  result.add(item({ mark: "adjust" }));
+  result.open();
+  assert.equal(await result.send("", true), false);
+  assert.ok(result.stale.value);
+  assert.equal(await result.send("", false), true);
+  assert.equal(result.stale.value, null);
+  await unmount();
+});
