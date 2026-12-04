@@ -36,5 +36,5 @@ export function inputParts(input: Record<string, unknown>): { pairs: [string, st
 /** « 3 lignes · 5 car. »: the head of a block that is whole. */
 export function blockSize(text: string, { label, t, language }: Tongue): string {
   const n = text.split("\n").length;
-  return t(BLOCK, { lines: label(LINES, { n }), size: t("session.cut.chars", { n: NUMBERS[language].format(codePoints(text)) }) });
+  return label(BLOCK, { lines: label(LINES, { n }), size: t("session.cut.chars", { n: NUMBERS[language].format(codePoints(text)) }) });
 }
