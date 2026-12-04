@@ -36,12 +36,23 @@
     <div class="wrap">
       <div class="install cartouche">
         <h2 class="section__h" id="install-title"><span class="pxt" data-t="install_h">Install.</span></h2>
+        <div class="agent">
+          <h3 class="agent__h" id="prompt-title" data-t="p_h">Have your agent install it</h3>
+          <div class="cmd cmd--prompt" role="group" aria-labelledby="prompt-title">
+            <pre id="cmd-prompt" tabindex="0"><code>{{PROMPT}}</code></pre>
+            <button class="cmd__copy" type="button" data-copy="cmd-prompt" data-what="prompt"><span data-t="copy">Copy</span></button>
+          </div>
+          <p class="step__note" data-t="p_n">Paste it into a session of your code agent. It checks the requirements, asks you before installing any of them and before creating the instance, then hands back to you: <code>debussy start</code> runs in your own terminal, where you choose your login and password.</p>
+        </div>
+
+        <div class="byhand">
+          <p class="byhand__h" data-t="byhand">Or by hand</p>
         <ol class="steps">
           <li class="step">
             <h3 class="step__h" data-t="s1h">Install the <code>debussy</code> command</h3>
             <div class="cmd">
               <pre id="cmd-install" tabindex="0"><code>{{INSTALL}}</code></pre>
-              <button class="cmd__copy" type="button" data-copy="cmd-install"><span data-t="copy">Copy</span></button>
+              <button class="cmd__copy" type="button" data-copy="cmd-install" data-what="command"><span data-t="copy">Copy</span></button>
             </div>
             <p class="step__note" data-t="s1n">It installs the <code>debussy</code> command, and says what is still missing from the requirements above.</p>
           </li>
@@ -50,11 +61,12 @@
             <div class="cmd">
               <pre id="cmd-start" tabindex="0"><code>debussy init <span class="nw">--name "My instance"</span> <span class="nw">--product owner/repo</span> <span class="nw">--folder my-instance</span></code>
 <code>cd my-instance &amp;&amp; debussy start</code></pre>
-              <button class="cmd__copy" type="button" data-copy="cmd-start"><span data-t="copy">Copy</span></button>
+              <button class="cmd__copy" type="button" data-copy="cmd-start" data-what="command"><span data-t="copy">Copy</span></button>
             </div>
             <p class="step__note" data-t="s2n">The first <code>start</code> builds the console, then prints its link: open it.</p>
           </li>
-        </ol>
+          </ol>
+        </div>
         <span class="sr-only" role="status" id="copy-status"></span>
         <div class="call__more">
           <a class="btn btn--ghost" href="{{REPO}}#start-a-new-instance"><span data-t="call_readme">Read the README</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a>
