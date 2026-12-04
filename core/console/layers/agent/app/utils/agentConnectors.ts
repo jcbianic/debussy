@@ -104,3 +104,10 @@ export const connectorTargets = (listing: { agents: readonly { id: string; shown
   (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => {
     return { id: a.id, name: a.shown, named: !!a.mcp?.includes(entry.server), mode: a.mcp_mode as ConnectorTarget["mode"], unread: a.mcp_mode === "unread" };
   });
+
+export type Mode = "account" | "strict" | "none";
+
+/** The step a click on a mode opens, by the pair (from, to): a click never writes. The passage out of the account is the strict dialog (prefilled for strict, empty
+ *  for none), the way back and the detach of every server a banner, and none → strict the « Attacher » list. */
+export const modeStep = (from: Mode, to: Mode): "dialog" | "banner" | "attach" | null =>
+  from === to ? null : from === "account" ? "dialog" : to === "strict" ? "attach" : "banner";

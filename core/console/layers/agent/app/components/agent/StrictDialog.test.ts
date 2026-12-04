@@ -50,3 +50,11 @@ test("ticking a server keeps it (the picked list is the parent's), confirming em
   assert.deepEqual(emitted["update:open"], [[false]]);
   assert.equal(emitted.confirm?.length, 1);
 });
+
+test("352:C10 with no box ticked the button says no connector and the line to be written is mcp = []", async () => {
+  const { find } = await mount(StrictDialog, { ...props, asked: [], picked: [] });
+  assert.match(find("[data-test=strict-go]")!.textContent!, /Passer à aucun connecteur/);
+  assert.match(find("[data-test=strict-empty]")!.textContent!, /mcp = \[\]/);
+  const ticked = await mount(StrictDialog, props);
+  assert.equal(ticked.find("[data-test=strict-empty]"), null);
+});

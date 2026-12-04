@@ -92,3 +92,102 @@ test("the version a mission born now is of is read from the agent's page, and sa
   await settle();
   assert.match(find("[data-test=agent-mcp-version]")!.textContent!, /v14 · effective à la prochaine mission/);
 });
+
+const NONE = { ...KEY, declared: [], lines: [], mode: "none", attachable: ["github", "linear"] };
+const seg = (find: (s: string) => Element | null, i: number) => click(find(`[data-test=agent-mcp-mode] button:nth-child(${i})`));
+
+test("a click on a segment sends nothing, whatever the mode it asks", async () => {
+  serve(KEY);
+  const { find } = await mount(Region, props);
+  await settle();
+  await seg(find, 1);
+  await seg(find, 3);
+  assert.deepEqual(patches(), []);
+  assert.ok(find("[data-test=mode-banner]"));
+});
+
+test("352:C10 strict → account: a banner, Annuler writes nothing, the act sends account, and the toast's Annuler puts the key back", async () => {
+  serve(KEY);
+  const { find } = await mount(Region, props);
+  await settle();
+  await seg(find, 1);
+  await click(find("[data-test=mode-cancel]"));
+  assert.equal(find("[data-test=mode-banner]"), null);
+  assert.deepEqual(patches(), []);
+  await seg(find, 1);
+  await click(find("[data-test=mode-go]"));
+  assert.deepEqual(patches(), [{ account: true }]);
+  assert.equal(find("[data-test=mode-banner]"), null);
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.deepEqual(patches()[1], { strict: true, connect: ["github"] });
+});
+
+test("352:C10 after the write the rail's read says account: the segment pressed is Compte", async () => {
+  serve(KEY);
+  gateway.on("PATCH /api/agents/r", () => { serve(NO_KEY); return { agent: "r" }; });
+  const { find } = await mount(Region, props);
+  await settle();
+  await seg(find, 1);
+  await click(find("[data-test=mode-go]"));
+  assert.equal(find("[data-test=agent-mcp-mode] button[aria-pressed=true]")!.textContent!.trim(), "Compte");
+});
+
+test("strict → none: a banner, then disconnect of every server, with an Annuler that connects them back", async () => {
+  serve({ ...KEY, declared: ["github", "linear"], lines: [line("github"), line("linear")] });
+  const { find } = await mount(Region, props);
+  await settle();
+  await seg(find, 3);
+  assert.deepEqual(patches(), []);
+  await click(find("[data-test=mode-go]"));
+  assert.deepEqual(patches(), [{ disconnect: ["github", "linear"] }]);
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.deepEqual(patches()[1], { connect: ["github", "linear"] });
+});
+
+test("none → account: a banner with no server named, then account", async () => {
+  serve(NONE);
+  const { find } = await mount(Region, props);
+  await settle();
+  await seg(find, 1);
+  assert.match(find("[data-test=mode-banner]")!.textContent!, /plus rien n'est nommé/);
+  await click(find("[data-test=mode-go]"));
+  assert.deepEqual(patches(), [{ account: true }]);
+});
+
+test("352:C10 account → none: the dialog opens empty, validating it sends strict with connect [], and Annuler returns to the account", async () => {
+  serve(NO_KEY);
+  gateway.on("GET /api/agents/r/strict", () => ({ ...NO_KEY.strict, keeps: NO_KEY.strict.keeps.map((k) => ({ ...k, kept: false })) }));
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  await seg(find, 3);
+  assert.ok(find("[data-test=strict-dialog]"));
+  assert.deepEqual(patches(), []);
+  assert.equal(findAll("[data-test=strict-keep-row] input").filter((i) => (i as HTMLInputElement).checked).length, 0);
+  assert.match(find("[data-test=strict-go]")!.textContent!, /Passer à aucun connecteur/);
+  await click(find("[data-test=strict-go]"));
+  assert.deepEqual(patches(), [{ connect: [], strict: true }]);
+  assert.equal(find("[data-test=strict-dialog]"), null);
+  assert.match(nuxt.toasts[0]!.title, /Ravel ne reçoit plus aucun connecteur/);
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.deepEqual(patches()[1], { account: true });
+});
+
+test("account → strict: the dialog opens with the servers called ticked, asking none", async () => {
+  serve(NO_KEY);
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  await seg(find, 2);
+  assert.deepEqual(findAll("[data-test=strict-keep-row] input").map((i) => (i as HTMLInputElement).checked), [true, false]);
+  assert.deepEqual(findAll("[data-test=strict-keep-row] input").map((i) => (i as HTMLInputElement).disabled), [false, false]);
+  assert.deepEqual(patches(), []);
+});
+
+test("none → strict opens the Attacher list and sends nothing", async () => {
+  serve(NONE);
+  const { find } = await mount(Region, props);
+  await settle();
+  await seg(find, 2);
+  await settle();
+  assert.ok(document.querySelector("[data-test=attach-pop]"));
+  assert.deepEqual(patches(), []);
+});
