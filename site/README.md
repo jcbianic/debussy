@@ -4,9 +4,26 @@ The public page of Debussy, served by GitHub Pages at <https://debussy.sh/> (wor
 push to `main` or by hand). English and French on one page.
 
 - **Build**: `python3 -I site/src/build.py` from the repository root (Python 3 alone, no dependency) writes `site/_site/`:
-  `index.html`, `404.html`, `og.png`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
+  `index.html`, `404.html`, `docs/concepts/index.html`, `docs/get-started/index.html`, `og.png`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
   (`?lang=fr` or `#fr` forces French, `?shot=3` freezes the third shot of the preview).
-- **Sources**: `src/` (head, bodies, CSS, script, icons, the embedded font JetBrains Mono, OFL, the 404, the share image and its
+- **Pages and policy**: the build reasons in pages (`Page`: output path, html, policy). `POLICY` in `build.py` says once what each
+  page may and must contain (install command, share tags, agent's name, absolute-path links); the guards read it. A new page is a
+  new line of `POLICY`.
+- **Doc pages**: `DOCS` in `build.py` lists them in reading order (slug, English title and description); the doc bar, the pager and the
+  footer's list follow it. Each page is a fragment `src/docs/<slug>.html` (the content of `<main>`, ending with `{{PAGER}}`) inside
+  `src/docs/frame.html` (header, doc bar, footer), with `docs/docs.css`. To add one: a line of `DOCS`, the fragment, its French keys in
+  `fr.json` (`doc_<slug>`, `doc_<slug>_tab`, `doc_<slug>_meta`, plus its own), a line of `POLICY`, and a section of `traceabilite.md`
+  that cites each key. Links between pages are relative and name `index.html` (from disk, a folder opens its listing). A doc page's
+  policy (`translated`, `max_words`) makes the build refuse a text with no `data-t` or `translate="no"` ancestor, a label with no
+  `data-ta`, a word the glossary retires (ticket, task, workflow, pipeline, kanban, role, orchestrator, worker, in both languages,
+  on the text and the French values, not on attributes) and more than 1 000 English words in `<main>`.
+- **One language for the whole site**: the French of the pages is in `src/fr.json` (`~` is the narrow no-break space), except the few passing strings the scripts say through `Lang.say({en, fr})`
+  (the copy labels of `copy.js`, play and pause in `script.js`): the build does not check those, nor the retired words in them. The build injects into
+  each page only the keys it uses, and fails on a key with no French text or a French text no page uses. `src/lang.js` is the one
+  place of the language rule (`?lang=`, then `#fr`/`#en`, then the saved `debussy-lang`, then the browser) and gives
+  `Lang.now()`, `Lang.t(key)`, `Lang.say({en, fr})`, `Lang.on(fn)`. After each change it adds `?lang=` to every relative link to
+  another page: from disk, `localStorage` is not shared between pages in every browser, the address is.
+- **Sources**: `src/` (head, bodies, CSS, script, `lang.js`, `copy.js`, `fr.json`, icons, the embedded font JetBrains Mono, OFL, the 404, the share image and its
   drawing `og.html`). The scene is the console's curtain (ADR 0114): the build reads its drawing, its palette, its pixel letters and
   what moves it from their only copy under `core/console/app/`, and redraws none of it. The logo is `brand/logo/` (v6a, *Le Fuseau*),
   its only copy: the build turns its marks into the page's symbols and favicon, and the product's README shows its lockups.
@@ -14,7 +31,9 @@ push to `main` or by hand). English and French on one page.
   its path (`/`); everything else is a fragment or inlined, so the page holds under a sub-path.
 - **Guards**: the build refuses any request the page would make (script, style sheet, font, image, frame, `fetch`, import), any URL
   outside its list (links to `github.com/jcbianic/debussy`, the install command in its two places, the share tags on `BASE_URL`), the agent's name
-  outside the requirements, the retired words, and a page over 350 KB (the scene alone weighs 137 KB).
+  outside the requirements, the retired words, and a page over 350 KB (the scene alone weighs 137 KB). `build.check_site` reads the pages together: each relative link leads to a built page and to an id of it, no
+  `href="/…"` outside the 404, every `data-t`/`data-ta` key translated, no orphan translation. `core/tests/test_site.py` runs the
+  build and makes each guard bite on a seeded page, so the fast track (`debussy test --fast`) checks the site on every pull request.
 - **The install command** is the README's, written once in `build.py` (`INSTALL`): change both together. The page shows it in two
   places only: its own block (`#cmd-install`) and the agent prompt (`#cmd-prompt`), which `build.py` builds from it (`PROMPT`).
 - **The agent prompt** is `PROMPT` in `build.py`, English only on both languages, shown in full above "Or by hand", drawn line by line (a numbered line wraps under its text; `--language`, the other flags and `| sh` are never cut) and copied as

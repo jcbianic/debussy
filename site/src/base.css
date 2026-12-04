@@ -95,12 +95,17 @@ code { padding: 1px 6px; background: var(--field); color: var(--moon); font: inh
 .top { position: absolute; inset: 0 0 auto; z-index: 20; }
 .top__bar { display: flex; align-items: center; gap: 24px; height: 72px; }
 .brand { display: inline-flex; padding: 8px 0; color: var(--moon); text-decoration: none; --u: var(--px); }
-.top__gh { font-size: 14px; }
+.top__gh, .top__link { font-size: 14px; }
+.nav { display: flex; gap: 22px; margin-left: auto; }
+.nav a { font-size: 14px; text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
 .lang { display: inline-flex; margin-left: auto; border: var(--px) solid var(--haze); background: var(--night); }
 .lang button { min-width: 44px; min-height: 34px; padding: 0 8px; border: 0; background: none; color: var(--status); font: 700 13px/1 var(--font); cursor: pointer; }
 .lang button[aria-pressed="true"] { background: var(--moon); color: var(--night); }
 .lang button:not([aria-pressed="true"]):hover { color: var(--moon); }
-@media (width <= 640px) { .top .btn, .top__gh { display: none; } .top__bar { height: 64px; } }
+.nav ~ .lang { margin-left: 0; }
+@media (width <= 1020px) { .nav { display: none; } .nav ~ .lang { margin-left: auto; } }
+@media (width <= 640px) { .top .btn, .top__gh { display: none; } .top__bar { height: 64px; } /* Docs stays */ }
 
 /* Mobile: the call to action docks at the thumb once the hero's has scrolled away. */
 .dock { display: none; }

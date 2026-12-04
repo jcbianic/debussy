@@ -1,0 +1,395 @@
+"""The site's build (site/src/build.py) refuses a page that is wrong, and does so on every pull request, not only at publication.
+
+The build reasons in pages: each one has a policy (what it may and must contain), and `check_site` reads the pages together (links,
+anchors, the French dictionary). Each guard is shown to bite on a seeded page. The words the guards refuse are built by
+concatenation or reversed, so that the repository's own greps do not find them here.
+"""
+
+import importlib.util
+import json
+import re
+from html import unescape
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+SRC = Path(__file__).resolve().parents[2] / "site" / "src"
+spec = importlib.util.spec_from_file_location("site_build", SRC / "build.py")
+assert spec is not None
+assert spec.loader is not None
+build: Any = importlib.util.module_from_spec(spec)  # a script, not a package: loaded by its path
+spec.loader.exec_module(build)
+
+HOME = build.POLICY["index.html"]
+NOT_FOUND = build.POLICY["404.html"]
+BANNED_WORD = build.BANNED[0]  # a retired word, read from the page's own list (stored reversed there, so greps do not find it)
+
+
+def home(body: str = "") -> Any:
+    html = (
+        f'<p>{body}</p><pre id="cmd-install"><code>{build.INSTALL}</code></pre>'
+        f'<pre id="cmd-prompt"><code>{build.prompt_html(build.PROMPT)}</code></pre>' + "".join(build.SHARE)
+    )
+    return build.Page("index.html", html, HOME)
+
+
+@pytest.mark.proves("324:C1")
+def test_build_writes_the_home_page_the_404_the_doc_pages_and_the_share_image(tmp_path):
+    build.build(tmp_path)
+    assert {p.name for p in tmp_path.iterdir()} == {"index.html", "404.html", "og.png", "docs"}
+
+
+@pytest.mark.proves("324:C1")
+def test_a_clean_seeded_page_passes():
+    build.check(home("Hello."))
+
+
+@pytest.mark.parametrize(
+    ("what", "body"),
+    [
+        ("a request", "<script>fetch('x')</script>"),
+        ("the agent's name", "Ask " + "Claude" + " Code."),
+        ("a retired word", BANNED_WORD),
+        ("a remote url", '<a href="https://example.org/x">x</a>'),
+    ],
+)
+@pytest.mark.proves("324:C1")
+def test_check_refuses_a_page_that_is_wrong(what, body):
+    with pytest.raises(AssertionError):
+        build.check(home(body))
+
+
+@pytest.mark.proves("324:C1")
+def test_check_refuses_a_page_over_350_kb():
+    with pytest.raises(AssertionError):
+        build.check(home("x" * (350 * 1024)))
+
+
+def test_check_refuses_the_install_command_where_the_policy_gives_none():
+    page = build.Page("docs/x/index.html", f"<p>{build.INSTALL}</p>", build.Policy())
+    with pytest.raises(AssertionError):
+        build.check(page)
+
+
+def test_check_refuses_the_install_command_a_third_time_on_the_home_page():
+    page = home()
+    third = build.Page(page.path, page.html + build.INSTALL, page.policy)
+    with pytest.raises(AssertionError):
+        build.check(third)
+
+
+@pytest.mark.proves("324:C1")
+def test_the_agent_may_be_named_in_the_requirements_of_the_home_page_only():
+    needs = '<section class="section needs-s" id="needs"><p>' + "Claude" + " Code</p></section>"
+    build.check(home(needs))
+
+
+@pytest.mark.proves("324:C2")
+def test_the_404_may_link_by_absolute_path_and_must_not_carry_the_share_tags():
+    page = build.Page("404.html", f'<a href="{build.BASE_PATH}">back</a>', NOT_FOUND)
+    build.check(page)
+    with pytest.raises(AssertionError):
+        build.check(build.Page("404.html", page.html + build.SHARE[0], NOT_FOUND))
+
+
+def doc(path: str, body: str) -> Any:
+    return build.Page(path, body, build.Policy())
+
+
+@pytest.mark.proves("324:C2")
+def test_check_site_accepts_links_that_lead_to_a_page_and_an_anchor():
+    a = doc("index.html", '<a href="docs/x/index.html#top">x</a><a href="#here" id="here">y</a>')
+    b = doc("docs/x/index.html", '<h1 id="top">x</h1><a href="../../index.html#here">home</a>')
+    build.check_site([a, b], {})
+
+
+@pytest.mark.proves("324:C2")
+def test_check_site_refuses_a_link_to_a_page_that_is_absent():
+    a = doc("index.html", '<a href="docs/missing/index.html">x</a>')
+    with pytest.raises(AssertionError, match="missing"):
+        build.check_site([a], {})
+
+
+@pytest.mark.proves("324:C2")
+def test_check_site_refuses_an_anchor_that_is_absent():
+    a = doc("index.html", '<a href="docs/x/index.html#nope">x</a>')
+    b = doc("docs/x/index.html", '<h1 id="top">x</h1>')
+    with pytest.raises(AssertionError, match="nope"):
+        build.check_site([a, b], {})
+
+
+@pytest.mark.proves("324:C2")
+def test_check_site_refuses_a_same_page_anchor_that_is_absent():
+    with pytest.raises(AssertionError, match="nope"):
+        build.check_site([doc("index.html", '<a href="#nope">x</a>')], {})
+
+
+@pytest.mark.proves("324:C2")
+def test_check_site_reads_the_links_inside_french_values_too():
+    a = doc("index.html", '<p data-t="k">x</p>')
+    with pytest.raises(AssertionError, match="gone"):
+        build.check_site([a], {"k": 'voir <a href="gone/index.html">ici</a>'})
+
+
+@pytest.mark.proves("324:C2")
+def test_check_site_refuses_an_absolute_path_link_except_on_the_404():
+    with pytest.raises(AssertionError):
+        build.check_site([doc("index.html", '<a href="/x">x</a>')], {})
+    build.check_site([build.Page("404.html", '<a href="/debussy/">x</a>', NOT_FOUND)], {})
+
+
+@pytest.mark.proves("324:C7")
+def test_check_site_refuses_a_key_without_a_french_text():
+    with pytest.raises(AssertionError, match="lonely"):
+        build.check_site([doc("index.html", '<p data-t="lonely">x</p>')], {})
+    with pytest.raises(AssertionError, match="lonely"):
+        build.check_site([doc("index.html", '<p data-ta="title:lonely" title="x">x</p>')], {})
+
+
+@pytest.mark.proves("324:C7")
+def test_check_site_refuses_a_french_text_no_page_uses():
+    with pytest.raises(AssertionError, match="orphan"):
+        build.check_site([doc("index.html", "<p>x</p>")], {"orphan": "x"})
+
+
+@pytest.mark.proves("324:C2", "324:C7")
+def test_the_real_site_is_consistent(tmp_path):
+    """Every page built, every key translated, no translation orphaned: `build()` raises otherwise."""
+    build.build(tmp_path)
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    assert "meta" in fr
+
+
+def test_the_script_of_a_page_carries_only_the_keys_it_uses(tmp_path):
+    page = build.Page("p.html", '<p data-t="a">x</p>', build.Policy())
+    script = build.page_script(page, {"a": "A", "b": "B</script>"}, "")
+    assert '"a"' in script
+    assert '"b"' not in script
+    escaped = build.page_script(build.Page("p.html", '<p data-t="b">x</p>', build.Policy()), {"b": "B</script>"}, "")
+    assert "</script>" not in escaped
+    assert "<\\/script>" in escaped
+
+
+# ============ T2: the Concepts page and the doc guards ============
+
+REPO_ROOT = SRC.parents[1]
+CONCEPTS = "docs/concepts/index.html"
+AVOIDED = "orches" + "trator"  # a word the glossary retires, built by concatenation so that the core's greps do not find it here
+
+
+def built(tmp_path: Path) -> dict[str, str]:
+    build.build(tmp_path)
+    return {str(p.relative_to(tmp_path)): p.read_text(encoding="utf-8") for p in tmp_path.rglob("*.html")}
+
+
+def concepts_page(body: str, **policy: Any) -> Any:
+    return build.Page(CONCEPTS, f"<main>{body}</main>", build.Policy(translated=True, **policy))
+
+
+@pytest.mark.proves("324:C1")
+def test_build_writes_the_concepts_page(tmp_path):
+    assert CONCEPTS in built(tmp_path)
+
+
+@pytest.mark.proves("324:C4")
+def test_concepts_has_the_three_anchored_concepts_each_with_a_definition_a_rubric_and_an_example(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    assert {"board", "card", "agent"} <= set(build.IDS.findall(html))
+    sections = re.findall(r'<section class="concept" id="(\w+)".*?</section>', html, re.S)
+    assert sections == ["board", "card", "agent"]
+    for m in re.finditer(r'<section class="concept" id="(\w+)".*?</section>', html, re.S):
+        section = m.group(0)
+        assert 'class="concept__def"' in section, m.group(1)
+        assert "concept__do" in section, m.group(1)
+        assert 'class="file"' in section or 'class="card"' in section, m.group(1)
+
+
+@pytest.mark.proves("324:C3")
+def test_the_home_page_links_to_concepts_and_concepts_links_back_home(tmp_path):
+    pages = built(tmp_path)
+    assert 'href="docs/concepts/index.html"' in pages["index.html"]
+    assert 'href="../../index.html"' in pages[CONCEPTS]
+
+
+@pytest.mark.proves("324:C3")
+def test_the_doc_bar_marks_the_page_being_read_and_the_pager_leads_home(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    assert re.search(
+        r'<a [^>]*aria-current="page"[^>]*href="index.html"|<a [^>]*href="[^"]*concepts/index.html"[^>]*aria-current="page"', html
+    )
+    assert 'class="pager"' in html
+
+
+@pytest.mark.proves("324:C7")
+def test_a_doc_page_refuses_a_text_that_is_not_translated():
+    with pytest.raises(AssertionError, match="translated"):
+        build.check(concepts_page("<p>Hello there.</p>"))
+    build.check(concepts_page('<p data-t="k">Hello there.</p>'))
+    build.check(concepts_page('<pre translate="no">model = "x"</pre>'))
+
+
+@pytest.mark.proves("324:C7")
+def test_a_doc_page_refuses_a_label_that_is_not_translated():
+    with pytest.raises(AssertionError, match="translated"):
+        build.check(concepts_page('<a href="#x" aria-label="Go">.</a>'))
+    with pytest.raises(AssertionError, match="translated"):
+        build.check(concepts_page('<a href="#x" title="Go">.</a>'))
+    build.check(concepts_page('<a href="#x" data-ta="aria-label:go" aria-label="Go">.</a>'))
+
+
+@pytest.mark.proves("324:C5")
+def test_a_doc_page_refuses_a_word_it_must_avoid_in_its_text_but_not_in_an_attribute():
+    with pytest.raises(AssertionError, match="avoid"):
+        build.check(concepts_page(f'<p data-t="k">The {AVOIDED}s work.</p>'))
+    with pytest.raises(AssertionError, match="avoid"):
+        build.check(concepts_page('<p data-t="k">A Ticket.</p>'))
+    build.check(concepts_page('<div role="group" data-ta="aria-label:k" aria-label="A ticket"><p data-t="k">Clean.</p></div>'))
+    build.check(concepts_page('<div role="group"><p data-t="k">Clean.</p></div>'))
+
+
+@pytest.mark.proves("324:C5")
+def test_check_site_refuses_a_word_to_avoid_in_the_french_text_of_a_doc_page():
+    page = concepts_page('<p data-t="k">Clean.</p>')
+    with pytest.raises(AssertionError, match="avoid"):
+        build.check_site([page], {"k": "Une tâche"})
+    with pytest.raises(AssertionError, match="avoid"):
+        build.check_site([page], {"k": "Le rôle"})
+    build.check_site([page], {"k": "Une carte"})
+
+
+@pytest.mark.proves("324:C4")
+def test_a_doc_page_is_capped_at_1000_english_words_pre_included():
+    def page(n: int) -> Any:
+        return concepts_page(f'<p data-t="k">{"w " * (n - 3)}</p><pre translate="no">a b c</pre>', max_words=1000)
+
+    build.check(page(1000))
+    with pytest.raises(AssertionError, match="words"):
+        build.check(page(1001))
+
+
+def excerpt_lines(html: str, section: str, fr: dict[str, str]) -> list[str]:
+    """The lines of the <pre> of a section, rendered with the French values (the original labels), tags dropped."""
+    block = re.search(rf'<section class="concept" id="{section}".*?</section>', html, re.S)
+    assert block
+    pre_match = re.search(r"<pre[^>]*>(.*?)</pre>", block.group(0), re.S)
+    assert pre_match
+    pre = pre_match.group(1)
+    pre = re.sub(r'<span[^>]*data-t="([^"]+)"[^>]*>.*?</span>', lambda m: fr[m.group(1)], pre, flags=re.S)
+    return unescape(re.sub(r"<[^>]+>", "", pre)).replace(chr(0x202F), " ").splitlines()
+
+
+@pytest.mark.parametrize(
+    ("section", "source"),
+    [("board", "docs/examples/self.toml"), ("agent", "core/domain/debussy/agent/templates/card-handler.toml")],
+)
+@pytest.mark.proves("324:C4")
+def test_each_excerpt_is_the_real_file_line_for_line_in_order(tmp_path, section, source):
+    html = built(tmp_path)[CONCEPTS]
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    real = [line.rstrip() for line in (REPO_ROOT / source).read_text(encoding="utf-8").splitlines()]
+    at = 0
+    for line in excerpt_lines(html, section, fr):
+        if not line.strip() or "…" in line:
+            continue
+        assert line.rstrip() in real[at:], f"{section}: not in {source}, after line {at}: {line!r}"
+        at = real.index(line.rstrip(), at) + 1
+
+
+@pytest.mark.proves("324:C8")
+def test_every_key_of_the_concepts_page_is_cited_in_its_section_of_the_traceability(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    keys = build.page_keys(html)
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(r"^## Docs · Concepts\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section, "traceabilite.md has no section « Docs · Concepts »"
+    missing = sorted(k for k in keys if f"`{k}`" not in section.group(1))
+    assert not missing, f"keys not cited in traceabilite.md: {missing}"
+
+
+# ============ T3: Get started, and the home page's way to it ============
+
+GET_STARTED = "docs/get-started/index.html"
+
+
+@pytest.mark.proves("324:C1")
+def test_build_writes_the_get_started_page(tmp_path):
+    assert GET_STARTED in built(tmp_path)
+
+
+def test_get_started_shows_the_install_command_once(tmp_path):
+    assert built(tmp_path)[GET_STARTED].count(build.INSTALL) == 1
+
+
+def test_get_started_has_seven_steps_in_order(tmp_path):
+    html = built(tmp_path)[GET_STARTED]
+    assert re.findall(r'<li class="step" id="(step-\d)"', html) == [f"step-{n}" for n in range(1, 8)]
+
+
+@pytest.mark.proves("324:C3")
+def test_the_home_page_leads_to_get_started_with_a_primary_button_beside_the_readme(tmp_path):
+    html = built(tmp_path)["index.html"]
+    assert re.search(r'<a class="btn btn--primary" href="docs/get-started/index\.html"[^>]*>', html)
+    assert re.search(
+        r'<a class="btn btn--ghost" href="[^"]*#start-a-new-instance"[^>]*><span data-t="call_readme">Read the README</span></a>', html
+    )
+
+
+@pytest.mark.proves("324:C3")
+def test_the_two_doc_pages_lead_to_each_other_and_home(tmp_path):
+    pages = built(tmp_path)
+    assert 'href="../get-started/index.html"' in pages[CONCEPTS]
+    assert 'href="../concepts/index.html"' in pages[GET_STARTED]
+    assert 'href="../../index.html"' in pages[GET_STARTED]
+    assert 'href="../../index.html#needs"' in pages[GET_STARTED]  # step 1 points to the requirements, it does not copy them
+
+
+def test_each_concept_reference_of_get_started_aims_at_a_concept_that_exists(tmp_path):
+    pages = built(tmp_path)
+    anchors = set(re.findall(r'href="\.\./concepts/index\.html#(\w+)"', pages[GET_STARTED]))
+    assert anchors == {"board", "card", "agent"}
+    assert anchors <= set(build.IDS.findall(pages[CONCEPTS]))
+
+
+def test_the_step_titles_of_the_install_section_keep_their_text_in_one_span(tmp_path):
+    """At 360 px a `code` in a flex title must not be split from its words: the text sits in one span, as in Get started."""
+    html = built(tmp_path)["index.html"]
+    assert re.search(r'<h3 class="step__h"><span data-t="s1h">', html)
+    assert re.search(r'<h3 class="step__h"><span data-t="s2h">', html)
+
+
+def test_step_6_says_where_the_question_arrives(tmp_path):
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    assert "Yours" in built(tmp_path)[GET_STARTED]
+    assert "À vous" in fr["g6do"]
+
+
+@pytest.mark.proves("324:C8")
+def test_every_key_of_get_started_is_cited_in_its_section_of_the_traceability(tmp_path):
+    keys = build.page_keys(built(tmp_path)[GET_STARTED])
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(r"^## Docs · Prise en main\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section, "traceabilite.md has no section « Docs · Prise en main »"
+    missing = sorted(k for k in keys if f"`{k}`" not in section.group(1))
+    assert not missing, f"keys not cited in traceabilite.md: {missing}"
+
+
+GET_STARTED = "docs/get-started/index.html"
+
+
+@pytest.mark.proves("324:C3")
+def test_a_command_block_of_a_doc_page_has_the_home_pages_shape(tmp_path):
+    """Same blocks as the home page: the command, then its Copy button, side by side; no header row of its own to be squeezed."""
+    html = built(tmp_path)[GET_STARTED]
+    blocks = re.findall(r'<div class="cmd">(.*?)\n\s*</div>', html, re.S)
+    assert blocks
+    for block in blocks:
+        assert "cmd__bar" not in block
+        assert re.match(r"\s*<pre\b.*</pre>\s*<button class=\"cmd__copy\"", block, re.S)
+
+
+@pytest.mark.proves("324:C3")
+def test_the_doc_header_sits_above_the_doc_bar_instead_of_over_it(tmp_path):
+    """The home page's header floats over its sky; on a doc page it would cover the doc bar's first tab at 360 px."""
+    html = built(tmp_path)[GET_STARTED]
+    assert re.search(r"\.top\s*\{[^}]*position:\s*relative", html.split("/* The doc pages")[1])

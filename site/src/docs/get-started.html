@@ -1,0 +1,101 @@
+  <div class="dochead">
+    <h1 data-t="doc_get_started">Get started</h1>
+    <p class="dochead__lede" data-t="g_lede">From installing Debussy to the first question an agent asks you, in seven steps.</p>
+  </div>
+
+  <div class="doc gs">
+    <nav class="toc toc--steps" data-ta="aria-label:toc_label" aria-label="On this page">
+      <div class="toc__in">
+        <p class="label" data-t="toc_h">On this page</p>
+        <ol>
+          <li><a href="#step-1"><span>1</span><span data-t="g1t">What you need</span></a></li>
+          <li><a href="#step-2"><span>2</span><span data-t="g2t">Install</span></a></li>
+          <li><a href="#step-3"><span>3</span><span data-t="g3t">Start an instance</span></a></li>
+          <li><a href="#step-4"><span>4</span><span data-t="g4t">First board</span></a></li>
+          <li><a href="#step-5"><span>5</span><span data-t="g5t">First card</span></a></li>
+          <li><a href="#step-6"><span>6</span><span data-t="g6t">Answer</span></a></li>
+          <li><a href="#step-7"><span>7</span><span data-t="g7t">Stop and update</span></a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="doc__body">
+      <ol class="steps">
+        <li class="step" id="step-1">
+          <h2 class="step__h"><span data-t="g1h">Check what you need</span></h2>
+          <p class="step__do" data-t="g1do">The requirements are on the home page, under <a href="../../index.html#needs">What you need</a>. The installer also says what is still missing.</p>
+        </li>
+
+        <li class="step" id="step-2">
+          <h2 class="step__h"><span data-t="g2h">Install the <code>debussy</code> command</span></h2>
+            <div class="cmd">
+              <pre translate="no" tabindex="0" id="g-install"><span class="cmd__p" aria-hidden="true">$ </span><code>{{INSTALL}}</code></pre>
+              <button class="cmd__copy" type="button" data-copy="g-install"><span data-t="copy">Copy</span></button>
+            </div>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g2see"><b>You see</b> the <code>debussy</code> command installed, and what is still missing from the requirements.</span></p>
+        </li>
+
+        <li class="step" id="step-3">
+          <h2 class="step__h"><span data-t="g3h">Create and start an instance</span></h2>
+            <div class="cmd">
+              <pre translate="no" tabindex="0" id="g-start"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy init --name "My instance" --product owner/repo --folder my-instance</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>cd my-instance &amp;&amp; debussy start</code></pre>
+              <button class="cmd__copy" type="button" data-copy="g-start"><span data-t="copy">Copy</span></button>
+            </div>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g3see"><b>You see</b> the terminal ask for a login, a name and a password of 12 characters at least: the console opens with them. Then <code>start</code> builds the console and ends on its address, ending in <code>/login</code>. Open it and sign in.</span></p>
+          <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="g3acc">No agent runs until your agents’ account is signed in for this instance. In the console, open <b>Account</b> and connect it; or in a terminal, run <code>debussy account login</code>.</span></p>
+            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html"><span data-t="ref_intro">Director, instance, Product</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+
+        <li class="step" id="step-4">
+          <h2 class="step__h"><span data-t="g4h">Create your first board</span></h2>
+            <div class="cmd">
+              <pre translate="no" tabindex="0" id="g-board"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board create --name "API" --brief "Changes to our API, from framing to merged pull request. I decide myself, right after the framing."</code></pre>
+              <button class="cmd__copy" type="button" data-copy="g-board"><span data-t="copy">Copy</span></button>
+            </div>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g4see"><b>You see</b> <code>creating</code>, the board’s id, then its name. Keep the id: it is what <code>--board</code> takes. The board is not ready yet.</span></p>
+          <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g4ready"><b>It is ready</b> when its steward has written its file: the board is in <code>debussy board list</code>, with its states, and <code>boards/&lt;id&gt;.toml</code> is in your instance. Until then, <code>card create</code> refuses and says the board is still being created.</span></p>
+          <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="g4warn">This step runs an agent: it spends your quota.</span></p>
+            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html#board"><span data-t="c_board">Board</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+
+        <li class="step" id="step-5">
+          <h2 class="step__h"><span data-t="g5h">Create your first card</span></h2>
+          <p class="step__do" data-t="g5do">Once the board is ready, in the console, on your board: <b>New card</b>. Or from a terminal, with the board’s id, not its name:</p>
+            <div class="cmd">
+              <pre translate="no" tabindex="0" id="g-card"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy card create --board <span class="ph" data-t="ph_id">board-id</span> --title "Paginate /events" --brief "Clients read too many events at once. Paginate the endpoint."</code></pre>
+              <button class="cmd__copy" type="button" data-copy="g-card"><span data-t="copy">Copy</span></button>
+            </div>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g5see"><b>You see</b> the card on its board, at its first state. Its agent starts on it.</span></p>
+            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html#card"><span data-t="c_card">Card</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a><a href="../concepts/index.html#agent"><span data-t="c_agent">Agent</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+
+        <li class="step" id="step-6">
+          <h2 class="step__h"><span data-t="g6h">Answer its question</span></h2>
+          <p class="step__do" data-t="g6do">In the console, open <b>Yours</b>.</p>
+            <p class="step__note" data-t="g6see">When an agent needs you, it asks, with the options and the one it recommends. Answer it: the decision is yours.</p>
+            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html#card"><span data-t="ref_dec">A decision is always yours</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+
+        <li class="step" id="step-7">
+          <h2 class="step__h"><span data-t="g7h">Stop, then update</span></h2>
+          <p class="step__do" data-t="g7do">Ctrl-C in the terminal where it runs, or from another terminal in the same folder:</p>
+            <div class="cmd">
+              <pre translate="no" tabindex="0" id="g-stop"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy stop</code></pre>
+              <button class="cmd__copy" type="button" data-copy="g-stop"><span data-t="copy">Copy</span></button>
+            </div>
+          <p class="step__note" data-t="g7do2">To update:</p>
+            <div class="cmd">
+              <pre translate="no" tabindex="0" id="g-update"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy update check</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>debussy update apply</code></pre>
+              <button class="cmd__copy" type="button" data-copy="g-update"><span data-t="copy">Copy</span></button>
+            </div>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g7see"><b>You see</b> <code>update check</code> say whether a newer version is published. With an installed Debussy, <code>update apply</code> moves your instance to it, and the next <code>debussy start</code> runs it.</span></p>
+            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html"><span data-t="ref_intro">Director, instance, Product</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+      </ol>
+      <span class="sr-only" role="status" id="copy-status"></span>
+
+      {{PAGER}}
+    </div>
+  </div>

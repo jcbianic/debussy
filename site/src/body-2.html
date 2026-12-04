@@ -49,7 +49,7 @@
           <p class="byhand__h" data-t="byhand">Or by hand</p>
         <ol class="steps">
           <li class="step">
-            <h3 class="step__h" data-t="s1h">Install the <code>debussy</code> command</h3>
+            <h3 class="step__h"><span data-t="s1h">Install the <code>debussy</code> command</span></h3>
             <div class="cmd">
               <pre id="cmd-install" tabindex="0"><code>{{INSTALL}}</code></pre>
               <button class="cmd__copy" type="button" data-copy="cmd-install" data-what="command"><span data-t="copy">Copy</span></button>
@@ -57,7 +57,7 @@
             <p class="step__note" data-t="s1n">It installs the <code>debussy</code> command, and says what is still missing from the requirements above.</p>
           </li>
           <li class="step">
-            <h3 class="step__h" data-t="s2h">Start a new instance</h3>
+            <h3 class="step__h"><span data-t="s2h">Start a new instance</span></h3>
             <div class="cmd">
               <pre id="cmd-start" tabindex="0"><code>debussy init <span class="nw">--name "My instance"</span> <span class="nw">--product owner/repo</span> <span class="nw">--folder my-instance</span></code>
 <code>cd my-instance &amp;&amp; debussy start</code></pre>
@@ -69,7 +69,8 @@
         </div>
         <span class="sr-only" role="status" id="copy-status"></span>
         <div class="call__more">
-          <a class="btn btn--ghost" href="{{REPO}}#start-a-new-instance"><span data-t="call_readme">Read the README</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn--primary" href="docs/get-started/index.html" data-t="call_gs">Get started</a>
+          <a class="btn btn--ghost" href="{{REPO}}#start-a-new-instance"><span data-t="call_readme">Read the README</span></a>
           <a class="call__url" href="{{REPO}}">github.com/jcbianic/debussy</a>
         </div>
       </div>

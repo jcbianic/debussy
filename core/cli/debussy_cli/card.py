@@ -385,7 +385,7 @@ def create(
     ] = "",
     brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
-    board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
+    board: Annotated[str, typer.Option(help="The board it sits on, by id (fixed at creation).")] = "",
     state: Annotated[str, typer.Option(help="Its first state, a word.")] = "",
     type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
     ask: AskTypes = None,
