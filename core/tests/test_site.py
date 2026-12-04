@@ -400,7 +400,7 @@ def test_the_doc_header_sits_above_the_doc_bar_instead_of_over_it(tmp_path):
 
 def film(body: str) -> Any:
     """A home page that plays the film: its one language swap, and what `body` adds."""
-    return home(f"<video poster=\"media/console-en.jpg\"><source src=\"media/console-en.mp4\"></video><script>{build.SWAP}</script>{body}")
+    return home(f'<video poster="media/console-en.jpg"><source src="media/console-en.mp4"></video><script>{build.SWAP}</script>{body}')
 
 
 def test_the_home_page_may_name_the_films_files_and_swap_their_language():
