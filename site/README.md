@@ -42,5 +42,8 @@ push to `main` or by hand). English and French on one page.
 - **og.png** (1200 × 630) is committed, not built: after a change to `src/og.html`, fill it as the build does (`build.fill`, its
   `{{CSS}}` being `base.css` and `hero.css`, with `data-curtain="still"` on `<html>`) and render it in a browser at 1200 × 630, then
   replace `src/og.png`. The build checks its size.
+- **The video** of the hero (`site/media/console-{en,fr}.{mp4,jpg,vtt}`) is filmed on the console of a nightly by `site/tools/video/`
+  (Playwright capture on a throwaway demo instance, Remotion edit): a tool of the site alone, with its own `package.json`, that neither the
+  build, nor the product's install, nor its tests touch. See the head of `site/tools/video/tourner.mjs`.
 - **Traceability**: `traceabilite.md` ties each sentence of the page to its source in the product. A pull request that changes a
   sentence of the page, or a label of the console the preview shows, updates it in both languages.
