@@ -87,6 +87,7 @@ from debussy.card.model import (
     running,
     stop_told,
 )
+from debussy.card.board import WORD
 from debussy.card.proposals import Earlier, carried, earlier, standing
 from debussy.card.views import (
     AgentAtWork,
@@ -138,6 +139,7 @@ from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, is_director, key, shown
+from debussy.kernel.errors import invalid
 from debussy.kernel.usual import UsualRange
 from debussy.kernel.views import UsualRangeView
 
@@ -181,10 +183,38 @@ TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a 
 GATE = ("decision", "state", "artifact", "demand", "reply")  # the core's kinds of line that change what a decision is taken on (ADR 0102)
 
 
+FREE = "free:"  # the prefix of a free deposit's type (card 340, ADR 0021): a word no declared type can carry, `WORD` forbids the colon
+
+
+def is_free(type: str) -> bool:
+    """Whether `type` is a free deposit's: the prefix `free:`, whatever follows."""
+    return type.startswith(FREE)
+
+
+def free_type(type: str, link: bool) -> ArtifactTypeView | None:
+    """The type of a free deposit `free:<word>`, a link when `link`, else a file; none for a type without the prefix (the board's to
+    declare). The word follows the rule of a declared type's, or it is refused `ARTIFACT`. Never interactive, no recipe, no plan."""
+    if not is_free(type):
+        return None
+    if not WORD.fullmatch(type[len(FREE) :]):
+        raise invalid("ARTIFACT", f"{type!r} : après « {FREE} », un mot (minuscules, chiffres, - et _, 40 caractères au plus)")
+    return ArtifactTypeView(id=type, label=type, form="link" if link else "file", optional=True)
+
+
+def undeclared_form(held: Iterable[Artifact]) -> str:
+    """The form of a type the board does not declare, read on what was deposited under it: a link when its last deposit has an address
+    and no file, else a file."""
+    last = max(held, key=lambda a: a.place, default=None)
+    return "link" if last and last.deposit.url and not last.deposit.file else "file"
+
+
 def changes_gate(line: Entry) -> bool:
     """Whether `line` changes the gate of a decision: one of the core's `GATE` kinds, or a line of the Director that names the line it
-    answers (`to`: the board's answer to a question, whatever its kind). A progress, a comment, a message, a closing word, a life line,
-    a question and what any other writes in answer to a line answer nothing the Director decides on: a decision taken before them stands."""
+    answers (`to`: the board's answer to a question, whatever its kind). A free deposit (card 340) is a line of the `artifact` kind that
+    belongs to no gate. A progress, a comment, a message, a closing word, a life line, a question and what any other writes in answer
+    to a line answer nothing the Director decides on: a decision taken before them stands."""
+    if line.kind == "artifact" and is_free(str(line.data.get("type", ""))):
+        return False
     return line.kind in GATE or (bool(answered(line)) and is_director(line.actor))
 
 
@@ -1047,7 +1077,7 @@ def groups(
                 ArtifactsOfType(
                     type=t,
                     label=a.label if a else t,
-                    form=a.form if a else "file",
+                    form=a.form if a else undeclared_form(x for v in held_versions for x in v.artifacts),
                     description=a.description if a else "",
                     count=sum(len(v.deposits) for v in versions),
                     awaited=t in asked,
