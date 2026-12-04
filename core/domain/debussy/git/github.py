@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
-from debussy.kernel.errors import DomainError, not_found, refused
+from debussy.kernel.errors import DomainError, Kind, not_found, refused
 
 GH = "gh"  # the command line of GitHub, unless the environment names another (DEBUSSY_GH)
 LIMIT = 100
@@ -162,6 +162,14 @@ def open_pull(gh: Gh, folder: Path, head: str, base: str, title: str, body: str)
     return lines[-1].strip()
 
 
+class Conflicted(DomainError):
+    """REFUSED `CONFLICT`, with the address (`url`) of the pull request that stays open."""
+
+    def __init__(self, why: str, url: str):
+        super().__init__(Kind.REFUSED, "CONFLICT", why)
+        self.url = url
+
+
 def merge_pull(gh: Gh, folder: Path, url: str) -> None:
     """The pull request at `url` merged as a squash. REFUSED `CONFLICT` when GitHub says it cannot be merged cleanly (the branch stays
     as it is, to be resolved by an agent); any other refusal is `GITHUB`'s, with what `gh` said."""
@@ -169,9 +177,8 @@ def merge_pull(gh: Gh, folder: Path, url: str) -> None:
         gh._run(["pr", "merge", url, "--squash"], f"gh pr merge {url}", folder)
     except DomainError as e:
         if e.code == "GITHUB" and ("not mergeable" in e.why or "conflict" in e.why.lower()):
-            raise refused(
-                "CONFLICT",
-                "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent",
+            raise Conflicted(
+                "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent", url
             ) from None
         raise
 

@@ -372,9 +372,27 @@ class Keeper:
         """The instance's root brought up to its remote and what the new definition says taken up (ADR 0064 D5, card 331): open to the Director
         and to a session (the lander). REFUSED `ALIGN_BLOCKED` (the root is not in a state to be aligned, each cause named), `ALIGN_BUSY`,
         `ALIGN_FETCH`, `NO_REPOSITORY`. When the pin moved, `follow(version)` is the caller's: it asks the `debussy start` that runs for the update, or
-        does it here; nothing is reloaded then, the restart does it."""
+        does it here; nothing is reloaded then, the restart does it. Every alignment, however it was launched, rewrites the draft's outcome: the
+        pull request an earlier refusal was waiting on stays named."""
+        waiting = self._draft.outcome() if self._draft is not None else None
+        kept = waiting if waiting is not None and waiting.state == "align_refused" else None
+        return self._aligned(follow, kept.title if kept else "", kept.url if kept else "")
+
+    def _aligned(self, follow: Callable[[str], Literal["asked", "moved"]], title: str = "", url: str = "") -> Aligned:
         i = self._need()
-        return aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
+        try:
+            done = aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
+        except DomainError as e:
+            if e.code == "ALIGN_BLOCKED" and self._draft is not None:
+                blockers = aligning.blockers(git.standing(i.folder))
+                self._draft.keep(Outcome(state="align_refused", title=title, url=url, why=e.why, blockers=blockers))
+            raise
+        if self._draft is not None:
+            restart = done.reloaded.restart if done.reloaded is not None else []
+            self._draft.keep(
+                Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
+            )
+        return done
 
     def draft(self) -> Waiting:
         d = self._draft
@@ -402,7 +420,7 @@ class Keeper:
         if self._draft is None:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
         done = self._draft.publish()
-        return Published(url=done.url, title=done.title, aligned=self.align(caller, follow))
+        return Published(url=done.url, title=done.title, aligned=self._aligned(follow, done.title, done.url))
 
     def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
         """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
@@ -410,22 +428,24 @@ class Keeper:
         if self._draft is None or not self._draft.take():
             return None
         self._draft.keep(Outcome(state="publishing"))
-        done = self._published(follow)
-        self._draft.keep(done)
-        return done
+        return self._draft.keep(self._published(follow))
 
     def _published(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome:
         assert self._draft is not None
         try:
             merged = self._draft.publish()
         except DomainError as e:
-            return Outcome(state="conflict" if e.code == "CONFLICT" else "failed", why=e.why)
+            return Outcome(state="conflict" if e.code == "CONFLICT" else "failed", why=e.why, url=getattr(e, "url", ""))
         try:
-            aligned = self.align(DIRECTOR, follow)
+            self._aligned(follow, merged.title, merged.url)
         except DomainError as e:
-            files = aligning.blockers(git.standing(self._need().folder)) if e.code == "ALIGN_BLOCKED" else []
-            return Outcome(state="align_refused", title=merged.title, url=merged.url, why=e.why, files=files)
-        return Outcome(state="published", title=merged.title, url=merged.url, files=aligned.invalid)
+            refused_by_root = self._draft.outcome()
+            if e.code == "ALIGN_BLOCKED" and refused_by_root is not None:
+                return refused_by_root
+            return Outcome(state="align_refused", title=merged.title, url=merged.url, why=e.why)
+        done = self._draft.outcome()
+        assert done is not None
+        return done
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

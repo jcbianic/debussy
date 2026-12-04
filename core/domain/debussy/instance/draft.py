@@ -27,7 +27,9 @@ from typing import Literal
 from pydantic import Field
 
 from debussy import git
+from debussy.instance.attention import Change
 from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.clock import now
 from debussy.kernel.errors import refused
 from debussy.kernel.views import View
 
@@ -40,13 +42,19 @@ PUBLISHED = "PUBLISHED"  # in the runtime's folder: how the last publication wen
 
 class Outcome(View):
     """How a publication the Director's gesture asked went: `publishing`, `published` (the pull request merged and the root aligned),
-    `conflict` (the draft stays), `align_refused` (merged, the root not aligned: `files` says why), or `failed`."""
+    `conflict` (the draft stays; `url` is the pull request that stays open), `align_refused` (merged, the root not aligned: `blockers` say why),
+    or `failed`. After an alignment, `invalid` are the files of the definition that do not read, `restart` what only a restart applies and
+    `following` the update the alignment asked or did (they come from the alignment, `at` is when the outcome was kept)."""
 
     state: Literal["publishing", "published", "conflict", "align_refused", "failed"]
     title: str = ""
     url: str = ""
     why: str = ""
-    files: list[str] = Field(default_factory=list)
+    at: str = ""
+    invalid: list[str] = Field(default_factory=list)
+    blockers: list[str] = Field(default_factory=list)
+    restart: list[Change] = Field(default_factory=list)
+    following: Literal["", "asked", "moved"] = ""
 
 
 def title(subjects: Sequence[str]) -> str:
@@ -99,9 +107,12 @@ class Worktree:
     def asked(self) -> bool:
         return (self._runtime / PUBLISH).exists()
 
-    def keep(self, outcome: Outcome) -> None:
+    def keep(self, outcome: Outcome) -> Outcome:
+        """The outcome kept, stamped with the time."""
+        stamped = outcome.model_copy(update={"at": now()})
         self._runtime.mkdir(parents=True, exist_ok=True)
-        (self._runtime / PUBLISHED).write_text(outcome.model_dump_json())
+        (self._runtime / PUBLISHED).write_text(stamped.model_dump_json())
+        return stamped
 
     def outcome(self) -> Outcome | None:
         try:

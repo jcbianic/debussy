@@ -7,6 +7,7 @@ import pytest
 
 from conftest import BOARD, git
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError
 
 
 def follows(version):
@@ -29,6 +30,7 @@ def test_a_board_the_director_edits_is_published_aligned_and_shown_with_no_other
     assert r.head() == r.origin() and git(r.root, "status", "--porcelain") == ""
     assert r.world.boards.get("x").board.name == "Deux"
     assert keeper.draft().outcome == done
+    assert done.at and done.url and (done.invalid, done.blockers, done.restart, done.following) == ([], [], [], "")
     assert keeper.publish_asked(follows) is None  # the request was taken: nothing more to do
 
 
@@ -45,7 +47,8 @@ def test_a_root_dirtied_between_the_merge_and_the_alignment_is_said_and_the_pull
     keeper = r.world.keeper(r.settings)
     (r.root / "pyproject.toml").write_text("# dirtied\n")
     done = keeper.publish_asked(follows)
-    assert done.state == "align_refused" and "pyproject.toml" in "".join(done.files)
+    assert done.state == "align_refused" and "pyproject.toml" in "".join(done.blockers) and done.invalid == []
+    assert done.url and done.at
     assert "board edit x" in merged_titles(r)[-1] and keeper.draft().outcome == done
 
 
@@ -55,3 +58,21 @@ def test_a_draft_that_conflicts_is_said_as_the_outcome(drafted_repo):
     r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
     done = r.world.keeper(r.settings).publish_asked(follows)
     assert done.state == "conflict" and r.drafted() == ["board edit x"]
+    assert done.url.startswith("http") and done.at  # the pull request that stays open: the Director follows it
+
+
+def test_an_alignment_launched_by_hand_rewrites_the_outcome(drafted_repo):
+    r = drafted_repo
+    keeper = r.world.keeper(r.settings)
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    (r.root / "pyproject.toml").write_text("# dirtied\n")
+    refused = keeper.publish_asked(follows)
+    assert refused.state == "align_refused"
+    git(r.root, "checkout", "--", "pyproject.toml")
+    keeper.align(DIRECTOR, follows)
+    done = keeper.draft().outcome
+    assert (done.state, done.blockers) == ("published", []) and done.url == refused.url  # the merged pull request it was waiting on
+    (r.root / "pyproject.toml").write_text("# dirtied again\n")
+    with pytest.raises(DomainError):
+        keeper.align(DIRECTOR, follows)
+    assert keeper.draft().outcome.state == "align_refused" and "pyproject.toml" in "".join(keeper.draft().outcome.blockers)
