@@ -5,7 +5,7 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 const NUMBERS = { fr: new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }), en: new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }) };
 
 /** The characters of `text`, in code points. */
-export const codePoints = (text: string): number => [...text].length;
+const codePoints = (text: string): number => [...text].length;
 
 /** « 412 car. », « 4,8 k car. »: a size in characters, in thousands from the first thousand. */
 export function textSize(n: number, { language, t }: Tongue): string {

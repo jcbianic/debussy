@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { codePoints, textSize } from "./verbatim.ts";
+import { shownOf, textSize } from "./verbatim.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 test("a size is written in characters, from a thousand in k, in the reader's language", () => {
@@ -11,8 +11,7 @@ test("a size is written in characters, from a thousand in k, in the reader's lan
 });
 
 test("an extract is counted in code points, as the brick counts it, not in UTF-16 units", () => {
-  const text = "😀".repeat(2010);
-  assert.equal(text.length, 4020);
-  assert.equal(codePoints(text), 2010);
-  assert.equal(codePoints("abc"), 3);
+  const text = "😀".repeat(2000);
+  assert.equal(text.length, 4000);
+  assert.equal(shownOf(text, 2010, tongueOf("en")), "cut here · 2,000 of 2,010 chars");
 });
