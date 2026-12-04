@@ -1235,12 +1235,13 @@ class _Reader:
                 )
             tunable = value.get("tunable", False)
             if "tunable" in value and function != HANDLER:
-                raise self.bad(f"{at}.tunable", "se déclare dans la forme longue du handler d'un type : types[].handler = { agents = …, tunable = true }")
+                raise self.bad(
+                    f"{at}.tunable",
+                    "se déclare dans la forme longue du handler d'un type : types[].handler = { agents = …, tunable = true }",
+                )
             if not isinstance(tunable, bool):
                 raise self.bad(f"{at}.tunable", f"true ou false, pas {tunable!r}")
-            return replace(
-                self.post(value["agents"], f"{at}.agents", function), threshold=threshold, brief=brief.strip(), tunable=tunable
-            )
+            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold, brief=brief.strip(), tunable=tunable)
         if isinstance(value, str):
             return Post(function, self.agent_named(value, at))
         if isinstance(value, (list, dict)):

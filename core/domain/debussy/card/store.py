@@ -229,6 +229,12 @@ SCHEMA_V25 = """
     ALTER TABLE cards ADD COLUMN theme TEXT NOT NULL DEFAULT '';
 """
 
+# The card's tuning (ADR 0115): the harness, the model and the effort it asked of its handler's agent, the JSON of the values chosen alone, fixed
+# at creation; empty: nothing chosen. The cards before it chose nothing.
+SCHEMA_V26 = """
+    ALTER TABLE cards ADD COLUMN tuning TEXT NOT NULL DEFAULT '';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -301,8 +307,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from, director)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from, director, tuning)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -321,6 +327,7 @@ class CardStore:
                 c.learns,
                 c.asked_from,
                 c.director,
+                c.tuning,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -607,4 +614,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         asked_from=r["asked_from"],
         director=r["director"],
         theme=r["theme"],
+        tuning=r["tuning"],
     )

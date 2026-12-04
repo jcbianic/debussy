@@ -470,7 +470,7 @@ class Cards:
             ln.Measure: (None, self._measured),
         }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
         self._births: dict[type, Callable[[Any, Caller], bi.Newborn]] = {
-            NewCard: bi.plain,
+            NewCard: self._plain,
             Arm: self._armed,
             Learn: self._learning,
             NewRequest: self._requested,
@@ -511,6 +511,14 @@ class Cards:
         bi.permitted(birth, caller)
         card = self._add(self._births[type(birth)](birth, caller), caller)
         return cast(R, Requested(card=card, session=self._handler_session(card.id)) if isinstance(birth, NewRequest) else card)
+
+    def _plain(self, req: NewCard, caller: Caller) -> bi.Newborn:
+        """Read first for a card created by hand: when it asks a tuning, that its type exposes it (NOT_TUNABLE), before anything is written."""
+        if req.tuning:
+            post = self._boards.rules(req.board).cards.handler(req.type.strip()) if req.board.strip() else None
+            if post is None or not post.tunable:
+                raise invalid("NOT_TUNABLE", f"le type {req.type or 'par défaut'} du board {req.board or '(aucun)'} n'offre pas de réglage")
+        return bi.plain(req, caller)
 
     def _armed(self, req: Arm, caller: Caller) -> bi.Newborn:
         """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""

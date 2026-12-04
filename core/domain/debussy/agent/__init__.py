@@ -35,6 +35,8 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
+    Birth(role="lead", owner="card:7", tuning=Tuning(model="sonnet", effort="low"))   # what a card asked at its creation (card 353, ADR 0115):
+                                  # laid over the role's harness, model and effort where the assignment is born, kept with it for every launch
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
     assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
@@ -190,6 +192,7 @@ from debussy.agent.views import (
     SkillUsage,
     StrictPlan,
     TemplateView,
+    Tuning,
     Unfilled,
 )
 from debussy.kernel.draft import Draft
@@ -320,6 +323,7 @@ __all__ = [
     "StrictPlan",
     "TemplateView",
     "Told",
+    "Tuning",
     "Unfilled",
     "agent_fiche",
     "parse_agent",

@@ -232,7 +232,9 @@ class Post:
     agent: str
     threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
     brief: str = ""  # the work to do at this post, told first to each agent an assignment of it gives (ADR 0067); empty: none
-    tunable: bool = False  # a card type's handler post only: its cards may be created with a tuning, a harness, a model, an effort (ADR 0115)
+    tunable: bool = (
+        False  # a card type's handler post only: its cards may be created with a tuning, a harness, a model, an effort (ADR 0115)
+    )
 
 
 @dataclass(frozen=True)
