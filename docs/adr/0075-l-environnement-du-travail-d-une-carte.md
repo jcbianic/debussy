@@ -4,7 +4,7 @@
 runtime de l'instance. Toujours. Tout en déléguant dans le worktree de la carte », puis « écris l'ADR et commence par l'étape 1 ».
 D1 et D2 sont livrées par #783, D3 et D4 ensuite. Le handler (ADR 0073) est l'agent que cet ADR appelait d'abord l'orchestrateur. **Amende** l'ADR 0015, D5 (les sessions n'héritent plus du dossier de l'instance),
 l'ADR 0052 (un job ne reçoit plus le contexte de son appelant) et l'ADR 0056, D8 (une carte ne travaille plus dans le clone de son board).
-Laisse l'ADR 0063 intact : Debussy fait un dossier, jamais un worktree.
+Laisse l'ADR 0063 intact : Debussy fait un dossier, jamais un worktree. Amendé par la carte 348 (ce que le glossaire ne dit plus).
 
 ## Le problème
 
@@ -117,3 +117,12 @@ Le Directeur a décidé que le CLI d'un agent n'ouvre plus jamais le ledger. Cet
 - **Limite inchangée** : même utilisateur du système, un agent hostile peut encore chercher le fichier du ledger ; l'ADR 0018 ne change pas.
   La séparation physique vient avec T4.
 - **Les mots** : *run token* / jeton de run, *Hub* / siège et *Runner* / atelier entrent au glossaire. Le code de T1 n'emploie ni Hub ni Runner.
+
+## Amendement du 2026-12-04 (carte 348) : ce que le glossaire ne dit plus
+
+Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
+
+- **Un travail détaché ne survit pas à son run.** Le jeton de run meurt avec son run (`Sessions.bearer` ne rend rien d'un run fini) : une
+  commande qu'un job détaché, resté en vie après la fin du run qui l'a demandé, lance encore avec ce jeton est refusée à la porte
+  (`401 NO_RUN`, `gateway/cli.py`).
+- **Le jeton n'est gardé que haché.** Il voyage dans `DEBUSSY_TOKEN` ; le ledger ne garde que son SHA-256 (ADR 0106, D8).

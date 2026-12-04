@@ -1,7 +1,7 @@
 # ADR 0102 — Les Directeurs nommés : un login signe chaque acte, une carte a son Directeur, une décision dit ce qu'elle a vu
 
 **Statut** : proposé (2026-11-28), carte 222 de l'instance medicis, « MDir T2 : des Directeurs nommés ». L'ADR 0018 garde son
-amendement pour T3 (plusieurs logins, réseau local) ; l'ADR 0027 voit son login se scinder en identifiant et nom.
+amendement pour T3 (plusieurs logins, réseau local) ; l'ADR 0027 voit son login se scinder en identifiant et nom. Amendé par la carte 348 (ce que le glossaire ne dit plus).
 
 ## Le problème
 
@@ -53,3 +53,12 @@ la passerelle (a2) tient les bords, là où l'appelant entre ; le reste est acce
 
 Plusieurs logins, l'exposition réseau, la ligne « N chez un pair », une partie de relations par login, le changement de Directeur d'une
 carte après sa naissance (T3).
+
+## Amendement du 2026-12-04 (carte 348) : ce que le glossaire ne dit plus
+
+Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
+
+- **Masquer un board (carte 287).** Un Directeur nommé sort un board de *sa* barre latérale, et l'y remet : le ledger le garde sous son
+  login, si bien que le choix le suit d'une machine à l'autre ; un board est montré par défaut. Ce n'est ni une **pause** (qui arrête le
+  board pour tous) ni un droit : le board tourne comme avant et tout autre accès reste ouvert. Le Directeur anonyme est refusé (`NO_LOGIN`),
+  faute d'un login pour le garder (`Boards.hide`, `board/service.py`).

@@ -3,7 +3,7 @@
 **Statut** : accepté (2026-11-30), le Directeur : Go du cadrage de la carte 248 ; livré par la pile T4.2a, T4.2b, T4.3a, T4.3b, T4.4. Amendé par la carte 300 (D1, D4, D8, D9 précisées ; D11 et D12 ajoutées). Cet ADR est écrit
 avec la première tranche (le registre) et dit déjà ce que les suivantes tiendront. Il a pris le premier numéro libre sur `next` au moment
 du commit : 0105 est réclamé par trois pull requests ouvertes (#1049, #1064, #1066). Amende l'ADR 0090 (le routeur), l'ADR 0049 (le
-plafond du siège), l'ADR 0075 (le jeton de run) et l'ADR 0083, D3 (le clone par défaut).
+plafond du siège), l'ADR 0075 (le jeton de run) et l'ADR 0083, D3 (le clone par défaut). Amendé par la carte 348 (ce que le glossaire ne dit plus).
 
 ## Le contexte
 
@@ -69,3 +69,15 @@ d'atelier (exit 3, « pas encore à l'atelier : T5 »).
 ## Ce qui la ferait revenir
 
 Un atelier joignable par le siège, ou une session qui change d'atelier.
+
+## Amendement du 2026-12-04 (carte 348) : ce que le glossaire ne dit plus
+
+Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
+
+- **Un ordre est donné dans l'ordre, pris une fois, fini une fois.** Le siège écrit les ordres d'un atelier ; `pending(after)` les rend dans
+  l'ordre où ils ont été donnés, `take` ne prend un ordre qu'une fois (le secret de la prise est frappé alors, D8) et `report` ne le dit
+  fini qu'une fois, après sa prise. La sortie d'un ordre est poussée par décalage (`push(order, offset, data)`) : une même poussée
+  rejouée ne change rien, un trou est refusé (`runners/hub.py`, `runners/service.py`). Une clé, par laquelle celui qui l'a écrit le retrouve,
+  et un corps opaque accompagnent le genre `<famille>.<verbe>`.
+- **Le lanceur, côté siège.** Le lanceur reste le client de la passerelle de l'ADR 0075 (amendement de la carte 221) : chaque commande part
+  avec son jeton de run, il n'ouvre jamais le ledger ; D12 dit ce qu'il devient dans un atelier.

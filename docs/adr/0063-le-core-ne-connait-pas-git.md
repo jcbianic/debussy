@@ -4,7 +4,7 @@
 (« la carte n'a pas à connaître la notion de diff ») qui a remonté jusqu'à Git lui-même : « si on peut s'en passer, il faut s'en
 passer » ; « un module Git pour vraiment ce qu'on n'arrive pas à déléguer à l'agent ». Inventaire et reliquat : issue #604.
 **Amende** l'ADR 0056 (le clone n'est plus fait par Debussy), l'ADR 0033 (la version d'une capture est un commit déclaré), l'ADR 0015
-(`instance init` n'initialise plus de dépôt ; le Product n'est plus vérifié).
+(`instance init` n'initialise plus de dépôt ; le Product n'est plus vérifié). Amendé par la carte 348 (ce que le glossaire ne dit plus).
 
 ## Le contexte
 
@@ -88,3 +88,11 @@ Les deux gardes restent sans exception.
   `debussy update apply`.
 
 Une garde qui échoue est git qui revient : on retire la fuite, on n'ajoute pas d'exception.
+
+## Amendement du 2026-12-04 (carte 348) : ce que le glossaire ne dit plus
+
+Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
+
+- **Un dossier qui n'est pas un dépôt n'a pas de brouillon** (D3, carte 331). Quand le dossier de l'instance n'est le dépôt de personne, le
+  brouillon (`<runtime>/draft`, branche `debussy/draft`) n'existe pas : la définition s'écrit sur place, et `NO_DRAFT` refuse ce qui en
+  demanderait un (`instance/service.py`). Avec un dépôt, un geste fait un commit dans le brouillon et la racine n'a qu'un écrivain, `align`.

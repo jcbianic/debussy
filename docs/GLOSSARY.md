@@ -9,8 +9,8 @@ code, the commands and the console speak them. Each word is defined in a sentenc
 
 **Director**:
 A person who directs Debussy: they own the intent and take the decisions, known by their login. Debussy takes as a Director whoever
-opened the hub's door, at the console or at a terminal outside any session: from the network the door **establishes** which one by
-their login; at the hub it stays declared, never proven (ADR 0018, 0027, 0107). French: *Directeur*.
+opened the hub's door: from the network the door **establishes** which one by their login, at the hub it stays declared, never proven
+(ADR 0018, 0027, 0107). French: *Directeur*.
 _Avoid_: User, operator, admin
 
 **Director's key**:
@@ -19,16 +19,13 @@ console's door too, by the link `debussy start` prints; it never opens it when t
 _Avoid_: Token, password, authentication (it proves nothing)
 
 **Align** (the instance's root):
-Bring the root of the instance's repository up to its remote and take up what the new definition says: `debussy instance align` checks the
-root (on the default branch, nothing the remote lacks, no tracked file modified, no untracked file in `boards/`, `agents/` or a `*.toml`),
-fetches, fast-forwards and nothing else, then reloads the boards and agents, or, when the pin moved, follows it by an update (ADR 0064, D5).
-It never merges, rebases nor commits. French: *aligner*.
+Bring the root of the instance's repository up to its remote and take up what the new definition says, by fast-forward only: it never
+merges, rebases nor commits (ADR 0064, D5). French: *aligner*.
 _Avoid_: Sync (the boards' own pass), pull
 
 **Draft** (the instance's definition):
-A worktree of the instance's repository (`<runtime>/draft`, branch `debussy/draft`) where what Debussy writes of the definition (a board's
-file, for now) waits: one commit a gesture, the root left alone, so that the root has one writer, `align`. A folder that is no repository of
-its own keeps no draft: the definition is written in place (ADR 0063, D3 amended). French: *brouillon*.
+A worktree of the instance's repository where what Debussy writes of the definition (a board's file, for now) waits, so that the root has
+one writer, `align` (ADR 0063, D3 amended). French: *brouillon*.
 _Avoid_: Staging, pending changes, working copy
 
 **Publish** (the draft):
@@ -43,17 +40,13 @@ French: *pair*.
 _Avoid_: Co-director, colleague, partner, party
 
 **Named Director**:
-A Director who signs as a *login*: `director(login)`, whose key is `director:<login>`. The anonymous Director (`DIRECTOR`, key `director`)
-is whoever opens the door with the key, and the author of the lines from before. Both are recognised by `is_director`, never by an
-equality (ADR 0102). French: *Directeur nommé*.
+A Director who signs as a *login*, whose key is `director:<login>`; the anonymous Director is whoever opens the door with the key.
+Both are recognised by `is_director`, never by an equality (ADR 0102). French: *Directeur nommé*.
 _Avoid_: User, account
 
 **Director's login**:
-A Director's immutable identifier, `[a-z][a-z0-9-]{0,31}`, the `<login>` of `director:<login>`; it signs their acts and never changes.
-It carries a display name apart (what a person reads, which may change), a hashed password of 12 characters at least and a
-generation, which rises each time the password is set again and when the login is revoked. A login is never given again once
-revoked, so that the journal never changes author. The door is a boundary against a machine of the network that holds no secret, and
-against nothing else: neither a session of the seat nor a peer (ADR 0018 D3, ADR 0107). French: *login du Directeur*.
+A Director's immutable identifier, the `<login>` of `director:<login>`: it signs their acts, never changes and is never given again once
+revoked. It carries a display name apart, which may change (ADR 0107, D1). French: *login du Directeur*.
 _Avoid_: Account (a harness's account is another thing: the brick Account, the page *Compte*), user, profile
 
 **Badge**:
@@ -136,9 +129,8 @@ tagged on the way to the next one and never moved (ADR 0015). French: *canal*, *
 _Avoid_: Track, ring, snapshot, release candidate
 
 **Launcher**:
-The `debussy` that the work Debussy launches for an agent finds first on its PATH: it reaches the instance for the agent, while the
-code the agent builds carries no context of the instance (ADR 0075). With a hub it is a client of the hub: it carries each command with
-its **run token** and never opens the ledger. It is neither a **run** nor a **runner**. French: *lanceur*.
+The `debussy` that the work Debussy launches for an agent finds first on its PATH: it reaches the instance for the agent, while the code the
+agent builds carries no context of the instance (ADR 0075, 0106). It is neither a **run** nor a **runner**. French: *lanceur*.
 _Avoid_: Shim, wrapper, alias, remote CLI
 
 **Git**:
@@ -169,7 +161,8 @@ How a place is named across the hub and a runner, by a root and a relative path 
 _Avoid_: Path, URL, address
 
 **Order**:
-What the hub writes for a runner to do (`run.launch`, `site.open`…): a kind `<family>.<verb>`, an opaque body, and the key by which its writer finds it again. It is given in order, taken once and ended once, and its output stream is pushed by offset. The runner always calls the hub, never the reverse. French: *ordre*.
+What the hub writes for a runner to do (`run.launch`, `site.open`…): a kind, an opaque body and the key by which its writer finds it again.
+The runner always calls the hub, never the reverse (ADR 0106). French: *ordre*.
 _Avoid_: Channel, canal, job (the queue's), task, command
 
 **Runner token**:
@@ -203,8 +196,8 @@ has none until one takes it. French: *Directeur de la carte*.
 _Avoid_: Owner, assignee, requester
 
 **Stale**:
-Said of a Director's act on a card that changed since they read it (a peer acted, a new deposit came): it is refused, nothing is
-written, and they read again. A decision carries `seen`, the last place of the card's journal they read (ADR 0102). `STALE` refuses an act; the `stale` of an owed piece (`Owed.stale`, the module Cycle) refuses nothing: it says a deposit predates the last answer, so the piece is owed again. French: *périmé*.
+Said of a Director's act on a card that changed since they read it (a peer acted, a new deposit came): it is refused, nothing is written,
+and they read again (ADR 0102). Not the *stale* of an owed piece in the module Cycle, which refuses nothing. French: *périmé*.
 _Avoid_: Conflict, outdated, late
 
 ### Sessions
@@ -221,8 +214,7 @@ _Avoid_: Job, task, turn (an exchange inside a run)
 
 **Run token**:
 The secret a run is given at its launch, which its CLI presents to the hub with each command: the hub derives the caller from it, that
-run's session, for as long as the run goes on. A job it asked for carries it too, but a detached one that outlives its run is refused
-(exit 3). It names the run, proved at the door and never a boundary (ADR 0018, 0075). Carried in `DEBUSSY_TOKEN`; only its SHA-256 is kept. French: *jeton de run*.
+run's session, for as long as the run goes on. It names the run, proved at the door and never a boundary (ADR 0018, 0075). French: *jeton de run*.
 _Avoid_: Token alone (an artifact's deposit has one), key (a party's, the Director's), session id, credential
 
 **Message**:
@@ -292,9 +284,8 @@ the queue's holds its line, and a card's puts it aside (*frozen*, in the console
 _Avoid_: Freeze (but for a card), maintenance mode
 
 **Hide** (a board):
-A named Director takes a board out of *their own* sidebar, and shows it again: kept by the ledger under their login, so it follows them from
-machine to machine; a board is shown by default. It is neither a **pause** (which stops the board for everyone) nor a right: the board
-runs as before and every other access to it stays open. Refused to the anonymous Director. French: *masquer*, *afficher*.
+A named Director takes a board out of *their own* sidebar, and shows it again, under their login. It is neither a **pause** (which stops
+the board for everyone) nor a right: the board runs as before (ADR 0102). French: *masquer*, *afficher*.
 _Avoid_: Subscribe, unsubscribe, follow
 
 **Capacity**:
@@ -371,9 +362,8 @@ of a card type. Every assignment it gives is its agent's (ADR 0042, 0074). Frenc
 _Avoid_: Role, seat (the seat of the instance is the **Hub**), slot, position, function (the former word)
 
 **Steward**:
-The post that watches over a scope: the **Instance Steward** (the whole instance), a **Board Steward** (a board, whose file it writes and
-keeps), a **Stage Steward** (told each card that enters its state) and a **Task Steward** (told of its board's stalled cards). A steward
-moves no card and holds none back, and is relieved at its threshold (ADR 0074). French: *steward*.
+The post that watches over a scope: the **Instance Steward**, a **Board Steward** (whose file it writes and keeps), a **Stage Steward** or a **Task Steward**.
+A steward moves no card and holds none back, and is relieved at its threshold (ADR 0074). French: *steward*.
 _Avoid_: Master (the former word, ADR 0074), supervisor, taskmaster, watcher
 
 **Handler**:
@@ -389,7 +379,7 @@ _Avoid_: Complement, guide, instructions (the agent's)
 
 **Team**:
 The agents of a board: the **holders** of its posts, the Board Steward's first (its **head**), then the **recruits** its file lists
-without a post. A recruit gives no right: the post does (ADR 0079). A state may name the recruits expected there (`[[states]] recruits`, a **stage recruit**): drawn on the workflow, it gives no right either (ADR 0079, amended). French: *équipe*, *titulaire*, *recrue*, *recrue d'état*.
+without a post. A recruit gives no right: the post does (ADR 0079). French: *équipe*, *titulaire*, *recrue*, *recrue d'état*.
 _Avoid_: Member, assigned
 
 **Department**:
@@ -434,8 +424,7 @@ _Avoid_: Revision, release (a plan's)
 
 **Ids**:
 The module that issues the ids of boards and agents and keeps their registry: an **issued id** is six Crockford characters (`k7m2qx`),
-drawn by Debussy, never chosen nor typed, and it never changes (ADR 0076). A file committed at the form of an issued id is adopted
-when first read, whichever registry meets it; one named by a word is refused (card 322). French: *id émis*.
+drawn by Debussy, never chosen nor typed, and it never changes (ADR 0076). French: *id émis*.
 _Avoid_: Slug, handle, key (a party's), uuid
 
 **Name**:
@@ -524,9 +513,8 @@ An artifact of screenshots, each said by its key, its side (before or after) and
 _Avoid_: Screenshot set, proof, evidence
 
 **Mark**:
-The Director's appreciation on a place of an artifact, `conform` or `adjust`, with a text or without. On a capture it reads *conforme* /
-*à ajuster*; on a line of a text, *validée* / *invalidée*. A mark moves nothing: no gate, no state. One per place (a capture, a line).
-French: *marque*. _Avoid_: Verdict (a card's word, ADR 0108)
+The Director's appreciation on a place of an artifact, `conform` or `adjust`, with a text or without. A mark moves nothing: no gate, no state;
+one per place (ADR 0033, 0113). French: *marque*. _Avoid_: Verdict (a card's word, ADR 0108)
 
 **Proposal**:
 A bullet of a markdown text that opens with its **marker** (`- [P3] …`), read when the text is deposited and settled one by one by the
@@ -540,8 +528,7 @@ proposal. French: *repère*. _Avoid_: Id, tag, number
 
 **Contract**:
 The grid of a card's **criteria** and the **proofs** each promises, which its framing writes and the measure will fill (ADR 0072, card 308).
-A board names the artifact type that carries it (`contract = "<section title>"`); the core names no type. Read when the framing is
-deposited and refused `CONTRACT` when ill formed; promising judges nothing and blocks nothing. French: *contrat*.
+A board names the artifact type that carries it; promising judges nothing and blocks nothing. French: *contrat*.
 _Avoid_: Spec, checklist, acceptance test
 
 **Criterion**:
@@ -554,7 +541,7 @@ Its cell reads *promised* until a measure fills it. French: *preuve promise*. _A
 
 **Finding** (*constat*):
 A bullet or a heading of the review that opens with `[Rn]` or `[Rn: C3, C5]`, read when the review is deposited (ADR 0072, card 309). One that
-names a criterion of the **contract** contests its row; one that names none is **off contract**. An `Rn` stands once in a file. French:
+names a criterion of the **contract** contests its row; one that names none is **off contract**. French:
 *constat*. _Avoid_: Issue, remark, defect
 
 **Relevé** (*statement*):
@@ -638,8 +625,7 @@ _Avoid_: Permission, scope, sandbox
 
 **Parent card**:
 A card **split** into 2 to 20 **sub-cards** on its board, in one act: the sub-cards name it, and its board says what it does once they
-have ended (ADR 0069). It may declare a branch its sub-cards take as their default base, and it and its sub-cards may `tell` each other,
-never sisters (ADR 0109). Its board may make a state wait for its sub-cards to end, or to be *framed* (a decision green on each of them, card 274). French: *carte mère*, *sous-carte*, *découpage*.
+have ended (ADR 0069). It and its sub-cards may `tell` each other, never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
 
 **Theme**:
@@ -665,9 +651,8 @@ French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
 **Place (in a board's file)**:
-Where the file writes a setting, named in the grammar's own words (`board.name`, `states[2].steward`, `types[0].artifacts[1]`,
-`routines[0].when`) and given with its line, from 1 (`Checked.places`, `grammar.places`). The word of an error's location and of a
-former form's (`Former.place`). Not the place of a line in a journal, nor the group and rank of a board in its list.
+Where the file writes a setting, named in the grammar's own words (`board.name`, `states[2].steward`) and given with its line, from 1: the
+word of an error's location. Not the place of a line in a journal, nor the group and rank of a board in its list.
 _Avoid_: Path, location
 French: *lieu*.
 
@@ -714,9 +699,8 @@ against it, and nothing is refused for it (ADR 0078). French: *cible*, *écart*,
 _Avoid_: Objective, SLA, KPI, budget
 
 **Tracked figure**:
-A metric a board's file declares it follows (`[targets.usual]`, ADR 0078), taken from Card's closed vocabulary, with the **side** that worries
-(high, low or both) and, if wanted, a **target** set by hand. It asks nothing of the pass and sends no message. French: *métrique suivie*,
-*côté*. The usual range stays reserved to what card 261 computes.
+A metric a board's file declares it follows, taken from Card's closed vocabulary, with the **side** that worries (high, low or both) and, if
+wanted, a **target** set by hand (ADR 0078). It asks nothing of the pass and sends no message. French: *métrique suivie*, *côté*.
 _Avoid_: KPI
 
 **Arm**:
@@ -733,9 +717,8 @@ A git copy of one of a board's repositories on a runner, made by an agent: Debus
 _Avoid_: Checkout, workspace, worktree
 
 **Copy**:
-A repository the core keeps on its machine to read, never to work in: one folder per `owner/name` under `<runtime>/copies/`, in lower
-case. One word for the Library's **sources** (ADR 0093) and the seat's **read copy** of a board's repositories, to read a card's diff
-(card 226, ADR 0105 D4, D6). Neither a **clone** nor a worktree. French: *copie*.
+A repository the core keeps on its machine to read, never to work in: one word for the Library's **sources** and the seat's **read copy**
+of a board's repositories (ADR 0093, 0103). Neither a **clone** nor a worktree. French: *copie*.
 _Avoid_: Mirror, cache, read clone
 
 **Worksite**:
@@ -744,11 +727,8 @@ delegations work too (ADR 0083); its **bench** is beside it, not in it. French: 
 _Avoid_: Workspace, sandbox, worktree
 
 **Bench**:
-A card's own folder in the instance's runtime, `<runtime>/benches/<n>/` (`~/.local/state/debussy/<instance>/benches/<n>/`), outside
-any repository, where its agent prepares the files it will deposit: made when the card wakes, with or without a repository, given to the
-handler as data in its brief (never as its working folder), and gone with the card (ADR 0083, cards 296 and 333; it was
-`<instance>/.cards/<n>/`, ignored by a `.gitignore`). Not the copy Debussy keeps of a deposited
-artifact (`<runtime>/media/`), and not a work folder. French: *établi*.
+A card's own folder in the instance's runtime, outside any repository, where its agent prepares the files it will deposit: made when the card
+wakes and gone with it (ADR 0083). Not the copy Debussy keeps of a deposited artifact, and not a work folder. French: *établi*.
 _Avoid_: Scratch, drafts, tmp
 
 **Clone tree**:
@@ -790,9 +770,8 @@ releases and placed on horizons. One per instance; it moves no card, it only arm
 _Avoid_: Roadmap (its tab), backlog, project, board
 
 **Intake**:
-An idea or a GitHub issue taken into the plan before any card: *raw*, *unclear*, then *ready* (its board, type and brief are enough),
-and *armed* once its one card is born (a parent card perhaps); *finished* when that card ended in success, computed. It leaves by being
-*dropped*, with a reason, or *merged* into another. French: *entrée*.
+An idea or a GitHub issue taken into the plan before any card: *raw*, *unclear*, *ready*, then *armed* once its one card is born. It leaves by
+being *dropped*, with a reason, or *merged* into another (ADR 0110). French: *entrée*.
 _Avoid_: Entry (a gate's), item, ticket, issue (GitHub's)
 
 **Feature**:
