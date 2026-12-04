@@ -12,6 +12,10 @@ POST /plan/features                a feature (`title`, `destination`): 201, its 
 POST /plan/releases               a release (`name`, `date` indicative, `AAAA-MM-JJ`): 201, its view; 422 without a name or with a wrong date. A feature is filed in it, and it is
                                    placed or delivered (the Director's, 409 `DIRECTOR` for any other, 409 `DELIVERED` twice), by `/plan/changes`
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
+GET  /plan/recruits                the plan's team (`recruits` of `plans/plan.toml`): each agent with its name, face, and whether a conversation runs or awaits the Director's answer
+POST /plan/recruits/{agent}/conversations   {text, conversation?, new?, files?}  the Director's message to a recruit, in one of its conversations about the plan (201, `Told`;
+                                   409 `NOT_RECRUIT`, `DIRECTOR` or `PAUSED`, 404 for an unknown conversation or agent)
+GET  /plan/recruits/{agent}/conversations   its conversations about the plan, newest first, and `read_only` (declared | real)
 POST /plan/changes                 one decision on an intake (`key`, `change`): answers `Changed`, whose `before` undoes it; 422 for a refusal, 404 for an unknown intake"""
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from debussy.board import Talks
 from debussy.build import Debussy
 from debussy.card import CardView
 from debussy.plan import (
@@ -34,17 +39,26 @@ from debussy.plan import (
     PlanArming,
     PlanChange,
     PlanIssues,
+    PlanRecruit,
     PlanView,
     ReleaseView,
     TakeIssue,
     intake_key,
 )
+from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 
 
 class Decision(BaseModel):
     key: str
     change: PlanChange
+
+
+class Say(BaseModel):
+    text: str = ""  # may be empty when files go with it
+    conversation: str = ""
+    new: bool = False
+    files: list[Attachment] = []
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -81,6 +95,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/releases", response_model=ReleaseView, status_code=201)
     def create_release(body: NewRelease, who: Who) -> ReleaseView:
         return bricks().plans.create(body, who)
+
+    @r.get("/recruits", response_model=list[PlanRecruit])
+    def get_recruits() -> list[PlanRecruit]:
+        return bricks().plans.recruits()
+
+    @r.post("/recruits/{agent}/conversations", response_model=Told, status_code=201)
+    def talk_to_recruit(agent: str, body: Say, who: Who) -> Told:
+        return bricks().plans.talk(agent, body.text, who, conversation=body.conversation, new=body.new, files=body.files)
+
+    @r.get("/recruits/{agent}/conversations", response_model=Talks)
+    def recruit_conversations(agent: str) -> Talks:
+        return bricks().plans.talks(agent)
 
     @r.post("/changes", response_model=Changed)
     def change_plan(body: Decision, who: Who) -> Changed:

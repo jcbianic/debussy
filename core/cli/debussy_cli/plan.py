@@ -7,7 +7,8 @@ debussy plan merge --id N --into M                        merged into another in
 debussy plan show [--json]                                the intakes still to triage
 debussy plan issues [--fresh] [--json]                    the issues of the boards' groups still to take in (GitHub is asked anew with --fresh)
 debussy plan take --board … [--group …] --number N        an issue taken into the plan, raw
-debussy plan arm --id N [--json]                          a ready intake armed: its card is born, once (an idea by a new card, an issue by arming it)
+debussy plan arm --id N [--json]                          a ready intake armed: its card is born, once (an idea by a new card, an issue by arming it); the Director's alone (exit 3 for a session)
+debussy plan talk --agent … [--conversation … | --new] [--json] "…"   a message to a recruit of the plan (`recruits` of `plans/plan.toml`), read-only; the Director's act, exit 3 for a session or an agent outside the team
 debussy plan feature add --title … [--destination …] [--json]   a feature: a title and what is true once its intakes are finished
 debussy plan attach --id N --feature M                    an intake attached to a feature, whose horizon it takes
 debussy plan block --id N [--by M …]                      an intake made to wait for others (the set is replaced; none: it waits for nothing)
@@ -22,6 +23,7 @@ from typing import Annotated
 
 import typer
 
+from debussy.kernel.errors import invalid
 from debussy.plan import Cut, NewFeature, NewIdea, NewRelease, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -132,6 +134,25 @@ def arm(id: Id, as_json: Json = False) -> None:
     debussy = wiring.debussy()
     card = debussy.plans.arm(intake_key(id), caller_of(debussy))
     output(card, as_json, lambda c: f"{id} armed: card {c.id} « {c.title} » on {c.board}")
+
+
+@app.command()
+@guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    agent: Annotated[str, typer.Option(help="A recruit of the plan's team (`recruits` of `plans/plan.toml`).")] = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the recruit.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to a recruit of the plan, in one of its conversations about it (by default the newest not archived; the first message
+    opens it): it reads the plan and sorts it, held to read only, and arming is refused it. The Director's act: refused inside a session
+    (exit 3), and for an agent that is not of the team (`NOT_RECRUIT`)."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    told = debussy.plans.talk(agent, " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @app.command()
