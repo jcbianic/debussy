@@ -31,7 +31,7 @@ l'anonyme, une session et le moteur voient tout. (Construit au ticket b.)
 
 **D5. `seen` et STALE.** Une décision porte `seen`, la dernière place lue du journal de la carte, obligatoire. Le contrôle appartient à
 Card, sous la transaction existante, **avant** `allow` du board : si une ligne qui change la porte est passée depuis `seen`, le refus est
-`STALE` (409, 3 en CLI). Changent la porte : `decision`, `state`, `artifact`, `demand`, `reply` et toute ligne **du Directeur** qui nomme celle à
+`STALE` (409, 3 en CLI). Changent la porte : `decision`, `state`, `artifact` (sauf un dépôt libre `free:<mot>`, carte 340), `demand`, `reply` et toute ligne **du Directeur** qui nomme celle à
 laquelle elle répond (`to`) ; liste fermée : la réponse d'un handler à une ligne ne la change pas. `progress`, `comment`, un message ou
 une `question` ne la changent pas non plus. `seen` au-delà de la dernière place du journal est `INVALID` (`SEEN`). La console reprend
 `seen` sur la carte relue après un acte de sa page (`catchUp`) : une ligne d'un pair arrivée pendant l'acte est donc tenue pour vue, un

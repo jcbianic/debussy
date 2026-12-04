@@ -77,6 +77,8 @@
         which): a file is kept by Debussy, an address stays in the journal, which says it. A server is deposited with neither file nor
         address; Debussy launches none, the Director does, in the console.
         --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
+        T = free:<word>: a deliverable the board does not declare, a file or an address, never interactive; it opens no gate and the
+        console shows it apart, « Hors déclaration ». A type without the prefix that the board does not declare is refused (exit 2)
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
     debussy card decide --id N --seen S --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
@@ -1065,7 +1067,7 @@ def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for th
 @guarded
 def artifact(
     id: Id = "",
-    type: Annotated[str, typer.Option("--type", help="Its type, which the card's board declares.")] = "",
+    type: Annotated[str, typer.Option("--type", help="Its type, which the card's board declares, or `free:<word>` for a deliverable the board does not declare.")] = "",
     file: Annotated[
         list[Path] | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy); repeat it: the files make one version.")
     ] = None,
