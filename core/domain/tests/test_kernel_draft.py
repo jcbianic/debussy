@@ -1,11 +1,13 @@
 """`kernel.draft.Gestures`: a verb that writes says what it touched, and the draft records one gesture; a verb that calls another is one gesture."""
 
+from pathlib import Path
+
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.draft import Gestures
 
 
 class Spy:
-    root = "/x"
+    root = Path("/x")
 
     def __init__(self):
         self.recorded = []
