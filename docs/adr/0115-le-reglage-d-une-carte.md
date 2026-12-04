@@ -39,6 +39,13 @@ réglage : chacun prend celui de son propre agent. Un handler qui renaît pour l
 **D6. La règle d'un harnais sans liste de modèles est écrite une fois.** Un harnais qui n'a pas de `models` ne prend ni modèle ni effort
 (`identity.untaken`). L'édition du fichier de l'agent la sert pour refuser ; la superposition d'un réglage la sert pour effacer.
 
+**D7. Le non-lançable est refusé, le non-tenu est dit.** Un harnais inconnu est `INVALID`, un harnais qui ne peut pas lancer (compte non
+connecté) est `REFUSED` `HARNESS` avec la raison de Session, avant toute écriture : aucune carte n'est créée. Un harnais qui lance mais ne
+tient pas tout ce que le fichier de l'agent déclare (motifs refusés, connecteurs, relève au seuil de contexte : `identity.unheld`) ne refuse
+pas : la carte naît, et une ligne de son journal, écrite par le core dans la transaction de sa naissance, dit « ⚠ non tenu par <harnais> : … ».
+Le modèle et l'effort qu'un tel harnais efface ne sont pas gardés sur la carte (`Tuned.cleared`). Le formulaire lit le tout en une fois
+(`Cards.tuning`, `GET /cards/tuning`), jamais sondé.
+
 ## Ce que cette décision amende
 
 - **ADR 0067 D1** (« un agent est le fichier de l'instance, et rien d'autre ») : l'agent n'est plus seul à décider de son réglage. La

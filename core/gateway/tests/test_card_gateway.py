@@ -1330,3 +1330,13 @@ def test_a_card_is_posted_with_a_tuning_the_view_reads_back_and_a_type_that_does
     assert refused.status_code == 422
     assert client.post("/cards", json={"title": "Fort", "board": "ms", "tuning": {"effort": "enorme"}}).status_code == 422
     assert client.get("/cards", params={"board": "ms"}).json()["total"] == 1
+    assert client.get("/cards/1").json()["tunable"] is True
+
+
+def test_the_form_of_a_new_card_reads_the_tuning_it_is_offered_once_and_a_type_that_offers_none_is_refused(client, world):
+    world.define("ms", TUNABLE)
+    got = client.get("/cards/tuning", params={"board": "ms", "type": "work"}).json()
+    assert (got["harness"], got["model_from"], got["effort_from"]) == ("claude", "instance", "harness")
+    assert [h["harness"] for h in got["harnesses"]] == ["claude", "vibe"]
+    assert client.get("/cards/tuning", params={"board": "ms", "type": "plain"}).status_code == 422
+    assert client.get("/cards/tuning", params={"board": "absent"}).status_code in (404, 422)

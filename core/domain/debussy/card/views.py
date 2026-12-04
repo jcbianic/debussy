@@ -1141,6 +1141,7 @@ class CardDetail(View):
     contract: ContractView | None = None  # what its framing promises (card 308); None: its type declares no contract, or no framing yet
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
+    tunable: bool = False  # its type offers a tuning at creation (ADR 0115): the page then shows the one it has, even when it chose nothing
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
 

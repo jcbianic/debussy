@@ -22,6 +22,8 @@ another brick, an extension):
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
     cards.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
+    cards.tuning("self", "idea")                   # the tuning a new card of this type is offered (ADR 0115, `Tuned`): its agent's defaults and where each comes from, the harnesses it may be tuned to;
+                                                   # INVALID `NOT_TUNABLE` when the type offers none; read once when the form opens. `NewCard(tuning=Tuning(model="sonnet"))` asks one
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)

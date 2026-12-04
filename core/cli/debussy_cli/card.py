@@ -1,7 +1,7 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
     debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--harness H] [--model M] [--effort E] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --harness, --model, --effort: the tuning of its handler for this card alone, fixed at creation (ADR 0115); exit 2 on a type that does not offer it or a value that does not hold. --ask:
+        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --harness, --model, --effort: the tuning of its handler for this card alone, fixed at creation (ADR 0115); exit 2 on a type that does not offer it or a value that does not hold, 3 for a harness that cannot launch (its reason is printed), and says in the journal what the harness does not hold. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card request TEXT [--from ORIGIN] [--json]
         a request for an evolution (ADR 0101): a card of the instance's own board, TEXT its brief, its handler started. ORIGIN says where it is
@@ -485,7 +485,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"{c.id}  « {c.title} »",
             f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}  theme {c.theme or '-'}",
             f"director {c.director or '- (shared)'}",
-            *([f"tuning {tuned(c.tuning)}"] if c.tuning else []),
+            *([f"tuning {tuned(c.tuning) if c.tuning else 'agent defaults'}"] if c.tuning or d.tunable else []),
             f"seen {d.seen}",
             *activity_lines(d.activity),
             *gate_lines(d.gates),
