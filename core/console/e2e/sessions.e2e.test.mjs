@@ -3376,6 +3376,49 @@ test("a zone is traced with the mouse, noted, kept across a reload, sent in the 
   assert.equal(await page.locator("[data-test=card-captures]").getAttribute("data-zoom"), "150");
 });
 
+const ECRANS_VALIDATION = `${ECRANS.replace('label = "En revue"\n', 'label = "En revue"\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nwhen = { decision = "validation" }\n').replace('[[states]]', '[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["screens"]\noptions = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]\n[[states]]')}`;
+
+test("349: a zone « à ajuster » on the demo a decision awaits, then « Envoyer et corriger »: one decision, the review as comments, and the card no longer awaits the Director", EACH, async () => {
+  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS_VALIDATION);
+  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à corriger", board: "ecrans" }) })).json();
+  const dir = join(tmp, "retour");
+  mkdirSync(dir, { recursive: true });
+  const files = [["avant-mobile.png", [200, 80, 60]], ["apres-mobile.png", [60, 160, 90]], ["apres-desktop.png", [60, 90, 160]]].map(([n, rgb]) => { const f = join(dir, n); writeFileSync(f, solid(300, 500, rgb)); return f; });
+  const manifest = join(dir, "manifeste.toml");
+  writeFileSync(manifest, MANIFEST);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f])).status, 0);
+  for (let i = 0; i < 50 && !JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.some((c) => c.card.id === id); i++) await new Promise((r) => setTimeout(r, 200));
+  assert.ok(JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.some((c) => c.card.id === id), "the demo's decision awaits the Director");
+  const after = "[data-test=card-shot-after]";
+  await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
+  await page.locator("[data-test=card-captures]").waitFor();
+  await hydrated();
+  await page.locator(`${after} img`).waitFor();
+  await page.click("[data-test=card-zone]");
+  const box = await page.locator(`${after} [data-test=zone-layer]`).boundingBox();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  await page.fill("[data-test=zone-note]", "Le bouton déborde.");
+  await page.keyboard.press("Enter");
+  await page.locator(`${after} [data-test=zone][data-state=pending]`).waitFor();
+  const decisions = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/(decisions|comments)$/.test(r.url())) decisions.push(r.url().split("/").pop()); });
+  await page.click(".page-head [data-test=review-finish]");
+  assert.match(await page.locator("[data-test=card-buffer-send-back]").innerText(), /Envoyer et corriger/);
+  assert.match(await page.locator("[data-test=card-buffer-send]").innerText(), /Envoyer seulement/);
+  await page.click("[data-test=card-buffer-send-back]");
+  await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
+  assert.deepEqual(decisions, ["decisions"], "one send, one decision, no comments request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.match(journal.stdout, /après, zone 20–60 % × 20–40 % : Le bouton déborde\./);
+  assert.match(journal.stdout, /Corriger/);
+  assert.equal(JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.some((c) => c.card.id === id), false, "the card left « À vous »");
+});
+
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';
