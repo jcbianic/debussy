@@ -69,17 +69,29 @@ entrées libres quand les lignes sont `none`, des entrées sinon). Toutes les co
 
 **D9. L'ordre du plan ne pilote jamais l'exécution.** L'ordre d'affichage est un champ `seq` ; il ne devient ni un état, ni une Priorité
 (ADR 0038), ni une place dans une file. Le glossaire ne nomme pas cet ordre : *Order* est celui du Hub (ADR 0106), on écrit « in order »
-et le code dit `seq`. Une session peut réordonner le plan : le cadrage l'accepte et ne réserve que « livrée ». Si un agent en abuse, une
-décision qui amendera cet ADR réservera les actes de tri au Directeur.
+et le code dit `seq`. Une session peut réordonner le plan : le cadrage l'accepte et ne réserve que « livrée ». Amendement (carte 346) : une
+session, dont une recrue du plan (D11), trie le plan (`create`, `set`, `take`) ; la clause « si un agent en abuse » est levée pour le tri
+et tenue pour armer, que D3 réserve au Directeur.
 
 **D10. La console du plan naît en régions (ADR 0104, D3).** La page Planification orchestre ; ses régions passent par leurs composables et
 n'appellent pas la passerelle. Elle ne reprend ni `BaseColumns` (l'exécution) ni les habitudes de la page du board. `GET /plan` ne lit que
 le ledger, sondé et relu sur `/changes`, avec un seul `Cards.progress` en lot ; `issues` (« À trier » côté GitHub) n'est jamais sondé.
 
+**D11. Le plan a une équipe : des recrues, pas des postes (carte 346).** `recruits = ["<agent>", …]` au premier niveau de
+`plans/plan.toml`, à côté de `horizons` : de la définition, versionnée avec l'instance, lue à `sync` et gardée dans le ledger comme les
+horizons (une liste fausse laisse debout la dernière définition valide, avec son problème ; sans clé, l'équipe est vide). Une recrue est
+un agent déjà déclaré, rattaché au plan sans poste, sans tirage et sans droit (ADR 0079). Le Directeur lui parle (`Plan.talk`,
+`Plan.talks`) dans une conversation que `plan:plan` possède, nommée `talk-plan-<agent>` et attribuée à « Planification » : elle travaille
+dans le dossier de l'instance, en lecture seule *déclarée* (les mêmes outils retirés que pour une recrue de board, Bash restant entier :
+ADR 0079, D7, risque accepté), avec un brief qui ne donne que des données et des pointeurs (`debussy plan show`) et le fait qu'armer lui
+est refusé. Un agent hors de l'équipe est refusé par `NOT_RECRUIT` ; la page de l'agent lui parle toujours (ADR 0050). Recruter et
+renvoyer depuis la console, et la trace de qui a *trié* une entrée (`created_by` ne garde que qui l'a notée), viennent à la carte suivante.
+
 ## L'interface et le ledger
 
-Sept verbes, épinglés dans `INTERFACE` et ajoutés tranche par tranche, chaque fois par décision : `read(cut)`, `issues(fresh)`,
-`create(new, caller)`, `set(id, change, caller)` qui rend `Changed(before, after)`, `arm(id, caller)`, `arming(id)` et `sync()`. Les
+Onze verbes, épinglés dans `INTERFACE` et ajoutés tranche par tranche, chaque fois par décision : `read(cut)`, `issues(fresh)`,
+`create(new, caller)`, `set(id, change, caller)` qui rend `Changed(before, after)`, `arm(id, caller)` (le Directeur seul : `DIRECTOR`),
+`arming(id)` et `sync()`, puis, à la carte 346, `recruits()`, `talk(agent, text, caller)`, `talks(agent)` et `named(owners)` (D11). Les
 variantes de `Change` : T1 `triaged`, `dropped`, `merged`, `placed` ; T2 `attached`, `blocked_by` ; T3 `in_release`, `delivered`. Annuler
 se fait par l'acte inverse, grâce à `Changed.before`.
 
