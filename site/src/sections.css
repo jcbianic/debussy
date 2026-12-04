@@ -46,3 +46,21 @@
 .call__more { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 48px; }
 .call__url { font-size: 14px; }
 @media (width <= 480px) { .call__more .btn { flex: 1 1 100%; } }
+
+/* The prompt to paste into one's agent, above the two steps by hand. */
+.agent { display: flex; flex-direction: column; }
+.agent__h { margin-bottom: 14px; font-size: 15px; line-height: 1.45; letter-spacing: .04em; }
+.agent .step__note { max-width: 66ch; }
+/* The Copy button stays in view while the prompt is read. */
+.cmd--prompt .cmd__copy { align-self: flex-start; position: sticky; top: 0; }
+/* The prompt is read in full at any width: it wraps (under its text), whereas the two commands by hand keep next's scrolling `pre` on a phone. */
+.cmd--prompt pre { font-size: 14px; white-space: pre-wrap; overflow-x: visible; overflow-wrap: anywhere; }
+.cmd--prompt code { display: block; }
+/* One block per line of the prompt: a numbered line and its follow-ups wrap under their text, not under the number. */
+.pl { display: block; }
+.pl--item { padding-left: 3ch; text-indent: -3ch; }
+.pl__n { color: var(--accent); }
+/* Or by hand: the label sits on a rule, the steps keep their own look. */
+.byhand { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
+.byhand__h { display: flex; align-items: center; gap: 14px; margin: 0; color: var(--ink3); font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; }
+.byhand__h::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

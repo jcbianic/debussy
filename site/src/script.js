@@ -81,6 +81,9 @@
     // installer
     install_h: "Installer.",
     copy: "Copier",
+    p_h: "Faites-le installer par votre agent",
+    p_n: "Collez-le dans une session de votre agent de code. Il vérifie les prérequis, vous demande avant d’en installer un et avant de créer l’instance, puis vous rend la main~: <code>debussy start</code> se lance dans votre propre terminal, où vous choisissez votre login et votre mot de passe. Le prompt est en anglais~; votre agent vous répond en français.",
+    byhand: "Ou à la main",
     s1h: "Installer la commande <code>debussy</code>",
     s1n: "Elle installe la commande <code>debussy</code>, et dit ce qui manque encore parmi les prérequis ci-dessus.",
     s2h: "Lancer une nouvelle instance",
@@ -90,8 +93,8 @@
   };
   /* What changes as the page lives, in both languages. */
   const LIVE = {
-    en: { meta: document.querySelector("meta[name=description]").content, play: "Play the sequence", pause: "Pause the sequence", copied: "Copied", copied_sr: "Command copied.", selected: "Selected", selected_sr: "Command selected: copy it with your keyboard." },
-    fr: { meta: "Debussy permet à une personne de diriger une équipe d’agents de code et de ne répondre qu’aux questions qui ont besoin d’elle. Open source, Apache-2.0.", play: "Lire la séquence", pause: "Mettre la séquence en pause", copied: "Copié", copied_sr: "Commande copiée.", selected: "Sélectionnée", selected_sr: "Commande sélectionnée~: copiez-la au clavier." },
+    en: { meta: document.querySelector("meta[name=description]").content, play: "Play the sequence", pause: "Pause the sequence", copied: "Copied", selected: "Selected", command_copied_sr: "Command copied.", command_selected_sr: "Command selected: copy it with your keyboard.", prompt_copied_sr: "Prompt copied.", prompt_selected_sr: "Prompt selected: copy it with your keyboard." },
+    fr: { meta: "Debussy permet à une personne de diriger une équipe d’agents de code et de ne répondre qu’aux questions qui ont besoin d’elle. Open source, Apache-2.0.", play: "Lire la séquence", pause: "Mettre la séquence en pause", copied: "Copié", selected: "Sélectionné", selected_command: "Sélectionnée", command_copied_sr: "Commande copiée.", command_selected_sr: "Commande sélectionnée~: copiez-la au clavier.", prompt_copied_sr: "Prompt copié.", prompt_selected_sr: "Prompt sélectionné~: copiez-le au clavier." },
   };
   const fr = (s) => s.replace(/~/g, NB);
 
@@ -203,11 +206,11 @@
   /* ============ Commands: copy one, or select it where the clipboard is refused ============ */
   const copyStatus = $("#copy-status");
   document.querySelectorAll("[data-copy]").forEach((btn) => {
-    const label = btn.querySelector("[data-t]"), block = document.getElementById(btn.dataset.copy);
+    const label = btn.querySelector("[data-t]"), block = document.getElementById(btn.dataset.copy), what = btn.dataset.what;
     const text = () => [...block.querySelectorAll("code")].map((c) => c.textContent).join("\n");
     let timer = 0;
     const flag = (k) => {
-      label.textContent = live(k); copyStatus.textContent = live(k + "_sr"); btn.toggleAttribute("data-done", k === "copied");
+      label.textContent = fr(LIVE[lang][`${k}_${what}`] ?? LIVE[lang][k]); copyStatus.textContent = live(`${what}_${k}_sr`); btn.toggleAttribute("data-done", k === "copied");
       clearTimeout(timer);
       timer = setTimeout(() => { label.innerHTML = lang === "fr" ? fr(FR.copy) : EN.copy; btn.removeAttribute("data-done"); copyStatus.textContent = ""; }, 2200);
     };

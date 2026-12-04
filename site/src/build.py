@@ -5,7 +5,7 @@ index.html  = head.html, a <style> of base.css + hero.css + seq.css + sections.c
 404.html    = 404.html, with base.css and hero.css; GitHub Pages serves it for any missing address under the site.
 og.png      = the share image (1200 x 630), drawn from og.html and committed; copied as is (see site/README.md).
 Placeholders: {{FONT}} {{SCENE}} {{SCENE_DEFS}} {{SCENE_CSS}} {{BAND}} {{PALETTE}} {{GLYPHS}} {{ICONS}} {{FAVICON}} {{CSS}} {{BASE_URL}} {{BASE_PATH}}
-{{REPO}} {{INSTALL}} {{DESCRIPTION}} {{OG_ALT}}, and <span class="pxt">: a text the build draws in the scene's pixel letters.
+{{REPO}} {{PROMPT}} {{INSTALL}} {{DESCRIPTION}} {{OG_ALT}}, and <span class="pxt">: a text the build draws in the scene's pixel letters.
 The logo comes from site/brand/logo/, the only copy: its SVGs become the page's symbols and its favicon.
 The scene is the console's curtain (ADR 0114), read from its only copy in core/console: the drawing, its palette, its letters and
 what moves it. Nothing of it is redrawn here.
@@ -14,6 +14,7 @@ Usage, from the repository root: python3 -I site/src/build.py            (writes
                                  python3 -I site/src/build.py <folder>   (the Pages workflow: _site)
 """
 import base64, re, shutil, struct, sys
+from html import escape, unescape
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -23,6 +24,20 @@ BASE_PATH = urlparse(BASE_URL).path
 REPO = "https://github.com/jcbianic/debussy"
 # The install command, the same as the product's README: shown as text to copy, never fetched by the page.
 INSTALL = "curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | sh"
+# The prompt the visitor pastes into their agent: English only, read in full on the page, copied exactly as shown. It carries the
+# install command (one source, INSTALL) and cannot name the agent or its binary (see the guards).
+PROMPT = f"""Install Debussy on this machine for me. Speak to me in the language I write to you in.
+
+1. Check this is macOS or Linux; otherwise stop and tell me.
+2. Run: {INSTALL}
+   If it lists things "still to install", tell me what they are and ask before installing each one.
+   If node is older than 22, tell me and ask before upgrading it.
+   If debussy is not found afterwards, run `uv tool update-shell` and use ~/.local/bin/debussy for now.
+3. Ask me, and wait for my answers: the instance's name, its Product (the GitHub repository it moves forward, owner/name), and the folder to create it in.
+4. Run: debussy init --name "<name>" --product <owner/name> --folder <folder> --language <fr if I write to you in French, en otherwise>
+   It prints "created in <absolute path>", then exits with code 1: that is expected, the instance is created.
+   Its message is either "no Director has a login", or that the code agent is not found by this shell: then tell me, I have to install it before I start.
+5. Do not run `debussy start`. Tell me to run `cd <absolute path> && debussy start` in my own terminal (a new one if debussy was not found afterwards): it asks for my login and password, which only I should type, then prints the console's address."""
 DESCRIPTION = ("Debussy lets one person direct a team of code agents and answer only the questions that need them. "
                "Open source, Apache-2.0.")
 OG_ALT = "Debussy: direct a team of code agents. Answer only the questions that need you."
@@ -165,6 +180,23 @@ def favicon() -> str:
     return "data:image/svg+xml," + quote(" ".join(svg.replace('"', "'").split()), safe=" =:/'<>(),.;{}-")
 
 
+def prompt_html(prompt: str) -> str:
+    """The prompt as one block per line, for the page only: text, in order, with a newline closing each line but the last, so the
+    <code>'s textContent is PROMPT. A numbered line (or an indented one) wraps under its text; flags and `| sh` stay whole."""
+    out = []
+    lines = prompt.split("\n")
+    for i, line in enumerate(lines):
+        text = escape(line, quote=False)
+        for keep in ("--name", "--product", "--folder", "--language", "| sh"):
+            text = text.replace(keep, f'<span class="nw">{keep}</span>')
+        numbered = re.match(r"(\d+\.)( .*)", text, re.S)
+        if numbered:
+            text = f'<span class="pl__n">{numbered.group(1)}</span>{numbered.group(2)}'
+        kind = "pl pl--gap" if not line else "pl pl--item" if numbered or line.startswith(" ") else "pl"
+        out.append(f'<span class="{kind}">{text}{"" if i == len(lines) - 1 else chr(10)}</span>')
+    return "".join(out)
+
+
 def fill(html: str) -> str:
     import json
     html = pixel_titles(html)
@@ -173,7 +205,7 @@ def fill(html: str) -> str:
                        ("GLYPHS", json.dumps(glyphs(), ensure_ascii=False, separators=(",", ":"))),
                        ("FONT", font("jetbrains-mono-latin.woff2")),
                        ("ICONS", read("icons.svg") + logo_symbols()), ("FAVICON", favicon()),
-                       ("BASE_URL", BASE_URL), ("BASE_PATH", BASE_PATH), ("REPO", REPO), ("INSTALL", INSTALL),
+                       ("BASE_URL", BASE_URL), ("BASE_PATH", BASE_PATH), ("REPO", REPO), ("PROMPT", prompt_html(PROMPT)), ("INSTALL", INSTALL),
                        ("DESCRIPTION", DESCRIPTION), ("OG_ALT", OG_ALT)):
         html = html.replace("{{" + key + "}}", value)
     html = html.replace("{{SCENE_DEFS}}", scene_defs(html))
@@ -200,7 +232,8 @@ def not_found_html() -> str:
 # may appear, each where it is listed, and the list is kept narrow on purpose:
 #   1. LINK: the href of an <a> to the product's repository, REPO, alone or with an #anchor. A link only leaves the page when
 #      clicked; it loads nothing.
-#   2. INSTALL: the install command, shown as text for the reader to copy, verbatim and exactly once on the home page.
+#   2. INSTALL: the install command, shown as text for the reader to copy, verbatim, on the home page and only in its two places:
+#      its own block (#cmd-install) and the prompt (#cmd-prompt, built from PROMPT, which carries it).
 #   3. SHARE: on the home page, the canonical link and the og:url, og:image and twitter:image tags, on BASE_URL only. Read by the
 #      sites a link is shared on, never by the page.
 #   (And the SVG namespace inside the favicon's data: URI, a name that is never fetched.)
@@ -227,11 +260,39 @@ AGENT = "Claude Code"
 NEEDS = re.compile(r'<section class="section needs-s" id="needs".*?</section>', re.S)
 
 
+# The prompt is drawn line by line (a numbered line wraps under its text, `--language` and `| sh` are never cut), so its <code> holds
+# <span>s. Only these spans may appear, and the text under them, entities decoded, must be PROMPT exactly: "Copy" copies the
+# <code>'s textContent, so what is copied is what is shown.
+PROMPT_BLOCK = re.compile(r'(<pre id="cmd-prompt"[^>]*><code>)(.*?)(</code></pre>)', re.S)
+SPAN = re.compile(r'</span>|<span class="(?:pl(?: pl--gap| pl--item)?|pl__n|nw)">')
+
+
+def check_prompt(checked: str, page: str) -> str:
+    """Check #cmd-prompt, and return the page with that block reduced to its plain text, for the guards that follow."""
+    block = PROMPT_BLOCK.search(checked)
+    assert block, f"{page}: #cmd-prompt must be one <pre><code> holding the prompt"
+    inner = block.group(2)
+    plain = SPAN.sub("", inner)
+    assert "<" not in plain, f"{page}: #cmd-prompt may hold only the <span>s of the prompt's lines, no other tag"
+    assert unescape(plain) == PROMPT, f"{page}: the prompt shown differs from PROMPT, so \"Copy\" would copy something else"
+    lines = PROMPT.split("\n")
+    assert len(re.findall(r'<span class="pl(?: pl--gap| pl--item)?">', inner)) == len(lines), f"{page}: each line of the prompt must be its own span"
+    assert inner.count('<span class="pl__n">') == sum(bool(re.match(r"\d+\. ", l)) for l in lines), f"{page}: each numbered line must colour its number"
+    for kept in ("--name", "--product", "--folder", "--language", "| sh"):
+        assert f'<span class="nw">{kept}</span>' in inner, f"{page}: {kept} must never be cut across two lines"
+    return checked[:block.start(2)] + plain + checked[block.end(2):]
+
+
 def check(html: str, page: str) -> None:
     """Refuse a page that loads anything, links outside the list, or says a banned word. Raises AssertionError."""
     checked = re.sub(r"<!--.*?-->", "", html, flags=re.S)
     home = page == "index.html"
-    assert checked.count(INSTALL) == (1 if home else 0), f"{page}: the install command must appear once, verbatim, on the home page"
+    if home:
+        checked = check_prompt(checked, page)
+    assert checked.count(INSTALL) == (2 if home else 0), f"{page}: the install command must appear twice on the home page (#cmd-install and #cmd-prompt), nowhere else"
+    for id_ in (("cmd-install", "cmd-prompt") if home else ()):
+        block = re.search(rf'<pre id="{id_}"[^>]*>(.*?)</pre>', checked, re.S)
+        assert block and block.group(1).count(INSTALL) == 1, f"{page}: the install command must appear once in #{id_}"
     for tag in SHARE:
         assert checked.count(tag) == (1 if home else 0), f"{page}: share tag {tag}: once on the home page, nowhere else"
         checked = checked.replace(tag, "")

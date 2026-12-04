@@ -3,7 +3,9 @@
 Chaque phrase de la page (`site/src/`, EN dans le HTML, FR dans le dictionnaire de `script.js`) et sa source dans le produit. Le texte FR
 traduit le texte EN : le statut vaut pour les deux langues, sauf mention.
 
-**État** : carte 288, branche `card-288` (depuis `next`, `13937cf2`). Reprise de la page de `debussy-site` (carte 252) ; les phrases
+**État** : carte 337 (prompt d'installation par agent, branche `card-337` depuis `next`, `5011b9b39`) : les phrases du prompt et de son
+bloc (n° 45 à 61, 43 mis à jour) sont lues dans `install.sh`, `core/cli/debussy_cli/instance.py` et `preflight.py` ; rien n'est vu dans
+un agent lancé (essai réel : ticket T2). Avant elle, carte 288, branche `card-288` (depuis `next`, `13937cf2`). Reprise de la page de `debussy-site` (carte 252) ; les phrases
 inchangées gardent la vérification faite alors sur `next` (`1b1a30e`), les phrases nouvelles ou modifiées (marquées **288**) sont
 vérifiées sur cette branche. Rien n'est vu dans une console lancée : tout est lu dans le code, le README, les ADR, le glossaire et
 les fichiers de langue de la console.
@@ -24,6 +26,14 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
   et la console bilingue (n° 41) n'y sont pas : **à vérifier** tant qu'une version stable qui les contient n'est pas publiée. Le
   workflow publie la page sur `main`, c'est-à-dire avec la version publiée.
 - **P4. Essai à froid.** La commande d'installation n'a jamais été rejouée sur une machine propre, sans connexion GitHub.
+
+- **P5. Prompt d'installation.** Le prompt (n° 45 à 61) est **tenu une fois publiée** une version stable dont `init` (1) prend
+  `--language`, (2) s'arrête sans login, et (3) s'exécute depuis une installation, hors de toute instance. Aujourd'hui aucune des trois :
+  le `init` de `v0.1.0`, la seule version stable, refuse `--language` (code 2) et ne s'arrête pas sur « no Director has a login » ; et sur une
+  installation (hors checkout), `init` sort en `NO_INSTANCE` avant toute création (`instance.py:127` `wiring.settings()`, puis
+  `settings.py:75` et `:128`), si bien que le prompt casse à l'étape 4 : défaut à corriger dans le code, voir le diagnostic de la carte 337
+  (`init-diagnostic.md`). La page ne se publie pas (`workflow_dispatch`) avant cette version ; fusionner sur `next` ne publie rien (le
+  workflow ne publie que depuis `main`).
 
 ## En-tête, héros, pied
 
@@ -93,7 +103,24 @@ La page la dit construite pour elle : un libellé d'écran est tenu quand le mé
 | 40 | **288** It installs the `debussy` command, and says what is still missing from the requirements above. / Elle installe la commande `debussy`, et dit ce qui manque encore parmi les prérequis ci-dessus. | README « Install », mot pour mot | tenue |
 | 41 | **288** 2 · Start a new instance / Lancer une nouvelle instance ; `debussy init --name "My instance" --product owner/repo --folder my-instance` puis `cd my-instance && debussy start` | README « Start a new instance », titre et commandes mot pour mot | tenue |
 | 42 | **288** The first `start` builds the console, then prints its link: open it. / Le premier `start` construit la console, puis affiche son lien : ouvrez-le. | README « Start a new instance », mot pour mot | tenue |
-| 43 | **288** Read the README / Lire le README (vers `#start-a-new-instance`) ; github.com/jcbianic/debussy ; Copy / Copied / Selected | Navigation | sans objet ; après P2 |
+| 43 | **288** Read the README / Lire le README (vers `#start-a-new-instance`) ; github.com/jcbianic/debussy ; Copy / Copied / Selected ; **337** statuts lus par les lecteurs d'écran : Prompt copied. / Prompt copié. ; Prompt selected: copy it with your keyboard. / Prompt sélectionné : copiez-le au clavier. (pour le bouton du prompt ; « Command copied. » et ses variantes pour les deux étapes) ; Selected / Sélectionnée (étapes à la main, FR) | Navigation | sans objet ; après P2 |
+| 45 | **337** Have your agent install it / Faites-le installer par votre agent (titre du bloc du prompt) | — | sans objet |
+| 46 | **337** Paste it into a session of your code agent. It checks the requirements, asks you before installing any of them and before creating the instance, then hands back to you: `debussy start` runs in your own terminal, where you choose your login and password. / Collez-le dans une session de votre agent de code. Il vérifie les prérequis, vous demande avant d'en installer un et avant de créer l'instance, puis vous rend la main : `debussy start` se lance dans votre propre terminal, où vous choisissez votre login et votre mot de passe. (note ; FR seulement : Le prompt est en anglais ; votre agent vous répond en français.) | Prompt, étapes 2, 3 et 5 (n° 52, 55, 59 à 61) ; `preflight.py` (« no Director has a login », le login se choisit au premier `start` dans un terminal) ; ADR 0107 ; cadrage 337, décision 4 (prompt en anglais seul, réponse dans la langue du Directeur) | tenue après P5 |
+| 47 | **337** Or by hand / Ou à la main (titre des deux étapes) | — | sans objet |
+| 48 | **337** « Install Debussy on this machine for me. » (prompt, texte anglais seul sur les deux langues, copié tel qu'affiché : garde du build) | Consigne à l'agent ; cadrage 337, décision 4 | sans objet (consigne) |
+| 49 | **337** « Speak to me in the language I write to you in. » | Consigne à l'agent ; cadrage 337, décision 4 | sans objet (consigne) |
+| 50 | **337** « 1. Check this is macOS or Linux; otherwise stop and tell me. » | `install.sh` l. 23 (`*) fail "… is not supported: Debussy installs on macOS and Linux"`) : l'installeur s'arrête aussi, l'agent le dit | tenue |
+| 51 | **337** « 2. Run: `curl -fsSL … \| sh` » (la commande du n° 39, une seule constante `INSTALL` ; le prompt est construit à partir d'elle) | README « Install » ; en-tête de `install.sh` | tenue après P2 ; à vérifier : P4 |
+| 52 | **337** « If it lists things "still to install", tell me what they are and ask before installing each one. » | `install.sh` l. 58-60 (`say "still to install before \`debussy start\`:$missing"`) ; règle de Debussy : un agent demande une décision, il ne la prend pas | tenue |
+| 53 | **337** « If node is older than 22, tell me and ask before upgrading it. » | README Requirements (Node 22) ; `install.sh` l. 58 vérifie que `node` est présent (`has node`), pas sa version : la ligne comble ce trou (ajout du plan, pas du premier jet du cadrage) | tenue |
+| 54 | **337** « If debussy is not found afterwards, run `uv tool update-shell` and use ~/.local/bin/debussy for now. » | Conditionnée sur le fait, pas sur un message : sans `uv`, `install.sh` l. 49 ajoute `~/.local/bin` au PATH du script seul, `uv tool install` (l. 54) y dépose `debussy`, et le message de la l. 62 n'est jamais affiché, alors que le shell de l'agent ne connaît pas `debussy`. `uv tool update-shell` : message de la l. 62 | tenue |
+| 55 | **337** « 3. Ask me, and wait for my answers: the instance's name, its Product (the GitHub repository it moves forward, owner/name), and the folder to create it in. » | `instance.py` (`--name`, `--product OWNER/NAME`, `--folder`) ; Gloss. *Product* ; cadrage 337, décision 3 | tenue |
+| 56 | **337** « 4. Run: `debussy init --name "<name>" --product <owner/name> --folder <folder> --language <fr if I write to you in French, en otherwise>` » | `instance.py` l. 11 (`--language fr\|en`, rien d'autre ; `de` sort en code 2) ; `--folder` est relatif au dossier courant de l'agent | tenue après P5 |
+| 57 | **337** « It prints "created in <absolute path>", then exits with code 1: that is expected, the instance is created. » | `instance.py` l. 139 (`created in {folder}`) et l. 118-121 (l'instance est créée avant la sortie) ; `preflight.py` (`ensure` sort en code 1) ; ADR 0107 | tenue après P5 |
+| 58 | **337** « Its message is either "no Director has a login", or that the code agent is not found by this shell: then tell me, I have to install it before I start. » | `preflight.py` l. 35-43 (l'agent de code est testé avant le login : « is not found by this shell ») et l. 56 (« no Director has a login ») | tenue après P5 |
+| 59 | **337** « 5. Do not run `debussy start`. » | `preflight.py` (« qui tape le mot de passe est celui qui s'en sert ») ; cadrage 337, décision 2 (`start` tourne en continu) | tenue |
+| 60 | **337** « Tell me to run `cd <absolute path> && debussy start` in my own terminal (a new one if debussy was not found afterwards). » | README « Start a new instance » ; `install.sh` l. 62 (un terminal déjà ouvert ne connaît pas `debussy`) | tenue après P5 |
+| 61 | **337** « It asks for my login and password, which only I should type, then prints the console's address. » | `preflight.py` (`_ask_login`) ; README « Start a new instance » | tenue après P5 |
 
 ## 404
 
