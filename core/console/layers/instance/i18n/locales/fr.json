@@ -225,7 +225,7 @@
       "head": "Brouillon",
       "waiting": "{n} en attente",
       "writtenBy": "Écrits par une session ou le moteur : rien n'est encore sur la branche par défaut.",
-      "branch": "master",
+      "branch": "branche par défaut",
       "publish": "Publier",
       "republish": "Republier",
       "retry": "Réessayer",
