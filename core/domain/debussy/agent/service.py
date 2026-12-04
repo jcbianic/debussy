@@ -250,8 +250,12 @@ class Assignments:
             (),
             _Personas(),
         )  # the personas worked out, and the stamps of the files they come from
-        self._committed = committed  # the short id of a file's last commit in the draft when it is recorded there: the brick above's, the module Git's
-        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where the verbs write, and the gesture each is (ADR 0063, D3)
+        self._committed = (
+            committed  # the short id of a file's last commit in the draft when it is recorded there: the brick above's, the module Git's
+        )
+        self._w = Gestures(
+            draft, agents.parent if agents is not None else None
+        )  # where the verbs write, and the gesture each is (ADR 0063, D3)
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
@@ -259,7 +263,9 @@ class Assignments:
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
         home = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
-        upstream = upstream or Upstream(agents.parent / FILE if agents is not None else None, home / "skills", draft=draft)  # one for every kind
+        upstream = upstream or Upstream(
+            agents.parent / FILE if agents is not None else None, home / "skills", draft=draft
+        )  # one for every kind
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream, draft=draft
         )  # the libraries, the catalogue, what is installed

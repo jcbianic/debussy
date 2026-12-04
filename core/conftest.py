@@ -1005,7 +1005,9 @@ class InstanceRepo:
         self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
         (self.root / ".git" / "info").mkdir(exist_ok=True)
-        (self.root / ".git" / "info" / "exclude").write_text("runtime/\n")  # the world's bricks keep their locks there; a real instance has its runtime elsewhere
+        (self.root / ".git" / "info" / "exclude").write_text(
+            "runtime/\n"
+        )  # the world's bricks keep their locks there; a real instance has its runtime elsewhere
         self.world = World(folder=self.root / "boards", ledger_at=None)
         self.world.registry.adopt(["x"], "board")
         self.world.boards.sync()

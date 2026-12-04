@@ -20,7 +20,9 @@ def land(repo, files):
 
 
 def declared(repo):
-    land(repo, {"agents/ravel.toml": 'instructions = "Tu mènes."\n', "skills/s1/SKILL.md": SKILL, "personas/ravel.toml": 'name = "Ravel"\n'})
+    land(
+        repo, {"agents/ravel.toml": 'instructions = "Tu mènes."\n', "skills/s1/SKILL.md": SKILL, "personas/ravel.toml": 'name = "Ravel"\n'}
+    )
 
 
 def edit_instructions(world, who):

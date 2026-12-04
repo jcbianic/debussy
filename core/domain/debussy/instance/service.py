@@ -154,7 +154,9 @@ class Keeper:
             self._palettes = Copied(
                 upstream, here, "palette", "palettes", palette.fields, PaletteView, a="une palette", the="la palette", adr="D3", draft=draft
             )
-            self._styles = Copied(upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10", draft=draft)
+            self._styles = Copied(
+                upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10", draft=draft
+            )
 
     def about(self) -> About:
         return self._about(self._runtime.about())

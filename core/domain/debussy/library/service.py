@@ -109,7 +109,9 @@ class Upstream:
         draft: Draft | None = None,
     ):
         self.file, self.home = file, home
-        self.gestures = Gestures(draft, file.parent if file is not None else None)  # where the lockfile is written (card 331), and the gesture
+        self.gestures = Gestures(
+            draft, file.parent if file is not None else None
+        )  # where the lockfile is written (card 331), and the gesture
         self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared

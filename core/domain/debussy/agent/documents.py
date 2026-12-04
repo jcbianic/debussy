@@ -89,7 +89,9 @@ class Documents:
         draft: Draft | None = None,
     ):
         self._agents, self._runtime, self._owns, self._repo = agents, runtime, owns, repo
-        self._w = Gestures(draft, agents.parent.resolve() if agents is not None else None)  # a document of the instance's scope is its definition (ADR 0063, D3)
+        self._w = Gestures(
+            draft, agents.parent.resolve() if agents is not None else None
+        )  # a document of the instance's scope is its definition (ADR 0063, D3)
         self._clock = clock or now
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -143,7 +145,9 @@ class Documents:
         if len(text.encode()) > LIMIT:
             raise invalid("DOCUMENT", f"plus de {LIMIT // 1024} Ko : un document de la page tient dans cette taille")
         found = self._find(id, path)
-        file = self._w.at(found.file) if self._agents is not None and found.file.is_relative_to(self._agents.parent.resolve()) else found.file
+        file = (
+            self._w.at(found.file) if self._agents is not None and found.file.is_relative_to(self._agents.parent.resolve()) else found.file
+        )
         with self._w.gesture(f"document edit {id}", caller) as touched:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text)

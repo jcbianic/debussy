@@ -114,12 +114,16 @@ class Library:
         draft: Draft | None = None,
     ):
         self._agents = agents
-        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where the verbs write (ADR 0063, D3), and the gesture each is
+        self._w = Gestures(
+            draft, agents.parent if agents is not None else None
+        )  # where the verbs write (ADR 0063, D3), and the gesture each is
         self._files = Folder(agents, runtime, self._w.at)  # the one door that writes an agent's file
         self._own = agents.parent / OWN if agents is not None else None
         shared = upstream
         if shared is None:  # on its own, it still counts what a source offers of the other kinds
-            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh, draft=draft)
+            shared = Upstream(
+                agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh, draft=draft
+            )
             avatars.declared(shared)
             templates.declared(shared)
             personas.declared(shared)
@@ -553,7 +557,7 @@ class Library:
         )
 
     def _text(self, id: str, drafted: bool = False) -> str:
-        path = (self._w.at(self._agents) if drafted and self._agents is not None else self._agents)
+        path = self._w.at(self._agents) if drafted and self._agents is not None else self._agents
         path = path / f"{id}.toml" if path is not None else None
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")

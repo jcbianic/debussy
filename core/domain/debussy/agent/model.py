@@ -953,4 +953,3 @@ def tally(entries: Sequence[Entry]) -> tuple[tuple[str, int], ...]:
 def agents_using(entries: Sequence[Entry]) -> int:
     """How many distinct agents use a server of the catalogue."""
     return len({u.agent for e in entries for u in e.uses})
-

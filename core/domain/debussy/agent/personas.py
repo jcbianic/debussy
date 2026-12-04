@@ -158,7 +158,9 @@ class Personas:
         self._avatars = avatars.declared(shared)  # a persona pulled brings its avatar, at the same version
         self._root = instance
         self._w = Gestures(draft, instance)
-        self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(f"drafting-{id(self)}", default=False)  # inside a write: read what the draft holds
+        self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(
+            f"drafting-{id(self)}", default=False
+        )  # inside a write: read what the draft holds
         self._home = runtime
         self._names = names
         self._has_file = has_file
