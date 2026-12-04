@@ -231,7 +231,11 @@ def edit_agent(
     ] = [],  # noqa: B006
     disconnect: Annotated[list[str], typer.Option("--disconnect", help="An MCP server to detach.")] = [],  # noqa: B006
     strict: Annotated[
-        bool, typer.Option("--strict", help="Confirm that an agent with no key mcp goes strict: it loses the account's connectors.")
+        bool,
+        typer.Option(
+            "--strict",
+            help="Confirm that an agent with no key mcp goes strict: it loses the account's connectors. Alone, it writes `mcp = []`: none.",
+        ),
     ] = False,
     account: Annotated[
         bool, typer.Option("--account", help="Remove its key mcp: its sessions get the account's connectors again.")
@@ -240,7 +244,8 @@ def edit_agent(
 ) -> None:
     """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
     `skills`), its MCP servers (`mcp`: attach, detach, `--account` for the account's again). An agent with no key goes strict on its first
-    `--connect`, which is refused (3) with what it keeps and loses until `--strict` confirms. A server `mcp.toml` does not define, or one
+    `--connect`, which is refused (3) with what it keeps and loses until `--strict` confirms; `--strict` alone prints the same plan and writes
+    `mcp = []` (no connector), and writes nothing on an agent that has a key. A server `mcp.toml` does not define, or one
     the key does not hold, is 1; a combination that makes no sense is 2. The next mission takes it, one under way keeps its own.
     Refused (3) when another agent plays that persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
     debussy = wiring.debussy()
@@ -249,18 +254,20 @@ def edit_agent(
     if not id.strip() or not (persona or no_persona or add or remove or connect or disconnect or strict or account):
         raise invalid(
             "EDIT",
-            "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill, --connect, --disconnect, --account",
+            "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill, --connect, --disconnect, --strict, --account",
         )
     req = AgentEdit(install=add, uninstall=remove, connect=connect, disconnect=disconnect, strict=strict, account=account)
     if persona or no_persona:
         req.persona = persona
+    if strict and not (connect or disconnect or account) and (plan := debussy.assignments.strict_plan(id, [])):
+        typer.echo(strict_text(id, plan), err=True)  # None: the agent has a key, or its harness reads no connector
     try:
         done = debussy.assignments.edit(id, req, caller_of(debussy))
     except DomainError as e:
         if e.code == "STRICT":
             typer.echo(strict_text(id, debussy.assignments.strict_plan(id, connect)), err=True)
         raise
-    output(done, as_json, lambda e: edit_text(e, req.persona is not None, bool(req.connect or req.disconnect or req.account)))
+    output(done, as_json, lambda e: edit_text(e, req.persona is not None, bool(req.connect or req.disconnect or req.strict or req.account)))
     for name, why in done.uncallable.items():
         typer.echo(f"{id}: {name} not callable: {skill.REASONS[why].format(name=name)}", err=True)
 

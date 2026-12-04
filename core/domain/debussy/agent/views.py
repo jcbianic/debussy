@@ -941,7 +941,7 @@ class AgentEdit(BaseModel):
     uninstall: list[str] = []  # skills uninstalled from it
     connect: list[str] = []  # MCP servers attached to it (`mcp.toml` defines them); on an agent with no key, only with `strict`
     disconnect: list[str] = []  # MCP servers detached from it (they are in its key)
-    strict: bool = False  # confirms the passage of an agent with no key to strict: its sessions no longer get the account's connectors
+    strict: bool = False  # confirms the passage of an agent with no key to strict: its sessions no longer get the account's connectors; alone, it writes `mcp = []`
     account: bool = False  # removes its key `mcp`: its sessions get the account's connectors again (alone: no connect, no disconnect)
 
 
