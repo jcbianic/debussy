@@ -41,6 +41,9 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
+    assignments.tuning("lead", Tuning(harness="vibe", model="sonnet"))   # the tuning a card of this agent would have (`Tuned`): what is retained and where each
+                                  # value comes from, the harnesses offered, what is cleared and what the harness does not hold of its file; INVALID for a harness
+                                  # the instance does not run, REFUSED `HARNESS` for one that cannot launch. Without a request: the defaults, what a form shows
     assignments.edit("lead", AgentEdit(model="opus", effort=""), DIRECTOR)   # the one write verb of an agent, the Director's: a field left out
                                   # is not touched, "" is the default and removes the key. Its harness, model and effort (`harness` switches it, the
                                   # model and the effort going in the same write, `AgentEdited.dropped`), its title and description, its
@@ -192,6 +195,7 @@ from debussy.agent.views import (
     SkillUsage,
     StrictPlan,
     TemplateView,
+    Tuned,
     Tuning,
     Unfilled,
 )
@@ -323,6 +327,7 @@ __all__ = [
     "StrictPlan",
     "TemplateView",
     "Told",
+    "Tuned",
     "Tuning",
     "Unfilled",
     "agent_fiche",

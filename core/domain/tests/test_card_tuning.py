@@ -116,3 +116,51 @@ def test_a_delegation_of_the_handler_and_the_sub_cards_of_a_split_take_their_own
     for sub in made:
         assert world.cards.get(str(sub.id)).card.tuning is None
         assert (handler(world, sub.id).model, handler(world, sub.id).effort) == ("opus", "high")
+
+
+WHY = "Mistral Vibe n'est pas connecté : sa clé manque."
+RICH = 'instructions = "Tu mènes."\nmodel = "opus"\neffort = "high"\ndisallowed_tools = ["Bash(rm *)"]\nmcp = ["github"]\n'
+
+
+@pytest.mark.proves("353:C7")
+def test_a_harness_that_cannot_launch_is_refused_with_its_reason_and_no_card_is_made(world, lead):
+    world.agent.unready("vibe", WHY)
+    with pytest.raises(DomainError) as e:
+        make(world, Tuning(harness="vibe"))
+    assert (e.value.kind.name, e.value.code, WHY in str(e.value)) == ("REFUSED", "HARNESS", True)
+    assert world.cards.list(board="ms").cards == []
+    assert code(lambda: make(world, Tuning(harness="gpt"))) == ("INVALID", "BAD_AGENT")
+
+
+@pytest.mark.proves("353:C9")
+def test_a_harness_without_models_clears_the_model_and_the_effort_and_the_journal_says_what_it_does_not_hold(world, lead):
+    lead.write_text(RICH)
+    card = make(world, Tuning(harness="vibe", model="sonnet", effort="low"))
+    h = handler(world, card)
+    assert (h.model, h.effort) == ("", "")
+    assert (launch_kit(world, card).model, launch_kit(world, card).effort) == ("", "")
+    assert world.cards.get(str(card)).card.tuning == Tuning(harness="vibe")  # what is kept is what holds
+    line = next(e.text for e in world.cards.get(str(card)).journal if "non tenu" in e.text)
+    assert line.startswith("⚠ non tenu par Mistral Vibe :") and "Bash(rm *)" in line and "github" in line
+
+
+def test_a_harness_that_holds_all_writes_no_such_line(world, lead):
+    card = make(world, Tuning(model="sonnet"))
+    assert not [e for e in world.cards.get(str(card)).journal if "non tenu" in e.text]
+
+
+def test_the_form_reads_the_defaults_and_where_each_comes_from_and_a_choice_what_is_cleared_and_not_held(world, lead):
+    lead.write_text(RICH)
+    free = world.cards.tuning("ms", "work")
+    assert (free.harness, free.harness_from, free.model, free.model_from, free.effort, free.effort_from) == (
+        "claude", "instance", "opus", "agent", "high", "agent")  # fmt: skip
+    assert [(h.harness, h.models, h.why) for h in free.harnesses] == [("claude", True, ""), ("vibe", False, "")]
+    chosen = world.assignments.tuning("lead", Tuning(harness="vibe", model="sonnet"))
+    assert (chosen.harness, chosen.harness_from, chosen.model, chosen.model_from) == ("vibe", "asked", "", "harness")
+    assert [(k.key, k.value) for k in chosen.cleared] == [("model", "sonnet"), ("effort", "high")]
+    assert [(u.kind, u.name) for u in chosen.unheld] == [("pattern", "Bash(rm *)"), ("connector", "github"), ("relief", "")]
+    assert world.assignments.tuning("lead", Tuning(model="haiku")).model_from == "asked"
+
+
+def test_the_form_of_a_type_that_does_not_offer_the_tuning_is_refused(world, lead):
+    assert code(lambda: world.cards.tuning("ms", "plain")) == ("INVALID", "NOT_TUNABLE")

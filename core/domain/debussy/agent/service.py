@@ -151,6 +151,8 @@ from debussy.agent.views import (
     SkillSource,
     SkillUsage,
     StrictPlan,
+    Tuned,
+    TunedHarness,
     Tuning,
     Unfilled,
 )
@@ -1960,6 +1962,36 @@ class Assignments:
         ):
             raise invalid("BAD_AGENT", f"{self._agents}/{birth.role}.toml owns : {clash}")
         return self._tuned(instance or Agent(birth.role), birth.tuning)
+
+    def tuning(self, role: str, asked: Tuning | None = None) -> Tuned:
+        """The tuning a card of `role` would have (card 353): the defaults and where each comes from, as the form shows them, or, given
+        `asked`, what is retained of it: unknown harness INVALID (`BAD_AGENT`), one that cannot launch REFUSED (`HARNESS`, Session's words),
+        and what the harness clears (`cleared`) or does not hold of the agent's file (`unheld`, its relief counted: a card's handler has a
+        threshold). Reads the agent's file, the lock released."""
+        d.checked_role(role)
+        agent = self._read(role) or Agent(role)
+        laid = self._tuned(agent, asked)  # INVALID for a harness the instance does not run
+        views = self._sessions.harnesses()
+        on = next(h for h in views if h.harness == self._on(laid).harness)
+        if asked and asked.harness and on.why:
+            raise refused("HARNESS", on.why)
+        merged = replace(agent, model=(asked.model if asked else "") or agent.model, effort=(asked.effort if asked else "") or agent.effort)
+        asked = asked or Tuning()
+
+        def origin(value: str | None, chosen: str, kept: str | None, fallback: str) -> str:
+            return "asked" if value and chosen else "agent" if value and kept else fallback
+
+        return Tuned(
+            harness=on.harness,
+            harness_from="asked" if asked.harness else "agent" if agent.harness else "instance",
+            model=laid.model or on.model,
+            model_from=origin(laid.model, asked.model, agent.model, "instance" if on.model else "harness"),
+            effort=laid.effort or "",
+            effort_from=origin(laid.effort, asked.effort, agent.effort, "harness"),
+            harnesses=[TunedHarness(harness=h.harness, name=h.name, default=h.default, models=h.models, why=h.why) for h in views],
+            unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True)],
+            cleared=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(merged, k)) and not getattr(laid, k)],
+        )
 
     def _tuned(self, agent: Agent, tuning: Tuning | None) -> Agent:
         """`agent` with the tuning a card asked laid over it (card 353, D4), before the assignment keeps it: its kept agent, its model, its

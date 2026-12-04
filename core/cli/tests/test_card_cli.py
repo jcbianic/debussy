@@ -2049,7 +2049,8 @@ def test_the_flags_of_a_tuning_make_a_card_that_says_it_and_a_type_that_does_not
     assert made.exit_code == 0
     assert "tuning model sonnet  effort low" in cli("card", "show", "--id", "1").output
     assert cli("card", "create", "--title", "Libre", "--board", "ms").exit_code == 0
-    assert "tuning" not in cli("card", "show", "--id", "2").output
+    assert "tuning agent defaults" in cli("card", "show", "--id", "2").output  # the type offers it, the card chose nothing
+    assert "tuning" not in cli("card", "show", "--id", "1").output.replace("tuning model sonnet  effort low", "")
     refused = cli("card", "create", "--title", "Non", "--board", "ms", "--type", "plain", "--model", "opus")
     assert refused.exit_code == 2 and "NOT_TUNABLE" in refused.output + str(refused.stderr)
     assert world.cards.list(board="ms").total == 2

@@ -997,6 +997,34 @@ class AgentHarness(View):
     unheld: list[AgentUnheld] = []
 
 
+class TunedHarness(View):
+    """A harness a card may be tuned to, as Session says it: `name` (what a person calls its CLI), whether it takes a `models` list (else its
+    sessions keep the harness's own model and effort), `why` it cannot launch ("" when it can), whether it is the `default` one."""
+
+    harness: str
+    name: str = ""
+    default: bool = False
+    models: bool = True
+    why: str = ""
+
+
+class Tuned(View):
+    """The tuning a card of this agent would have (card 353): the harness, the model and the effort retained, each with where it comes from
+    (`asked`, `agent`, its file, `instance`, the instance's own, or `harness`, the harness's); the `harnesses` offered; what the retained
+    harness does not hold of the agent's file (`unheld`) and what it clears of what was asked or written (`cleared`: a harness without models takes
+    no model and no effort). Without a request, the defaults: what the form shows."""
+
+    harness: str
+    harness_from: str = "instance"
+    model: str = ""
+    model_from: str = "instance"
+    effort: str = ""
+    effort_from: str = "harness"
+    harnesses: list[TunedHarness] = []
+    unheld: list[AgentUnheld] = []
+    cleared: list[AgentKey] = []
+
+
 class AgentSettings(View):
     """What an agent's sessions run on, and where each value comes from: `model_from` is `agent` (its file says it), `instance` (the
     instance's model, `DEBUSSY_MODEL`) or `harness` (the harness's own default: Vibe's); `effort_from` is `agent` or `harness`."""
