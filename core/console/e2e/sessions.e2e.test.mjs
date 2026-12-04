@@ -3914,7 +3914,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.keyboard.press("l");
   await page.click("[data-test=agent-learn-among] button:has-text('Toutes')");
   await page.click("button[type=submit]:has-text('Ouvrir')");
-  await page.waitForURL(/\/cards\/\d+$/);
+  await page.waitForURL(/\/cards\/\d+\?vue=echange$/);
   const learns = page.locator("[data-test=card-learns]");
   await learns.waitFor();
   assert.match(await learns.innerText(), /Fait apprendre\s+\S/);
