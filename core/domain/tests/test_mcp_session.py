@@ -155,7 +155,9 @@ def test_vibe_ignores_mcp(tmp_path):
     assert words({"github": GITHUB}) == words(None) == words({})
 
 
-NOTION = McpServer(url="https://mcp.notion.com/mcp", headers={"Authorization": "Bearer ${NOTION_TOKEN}", "X-Team": "${TEAM}"}, env=("NOTION_TOKEN", "TEAM"))
+NOTION = McpServer(
+    url="https://mcp.notion.com/mcp", headers={"Authorization": "Bearer ${NOTION_TOKEN}", "X-Team": "${TEAM}"}, env=("NOTION_TOKEN", "TEAM")
+)
 
 
 @pytest.mark.proves("352:C5")

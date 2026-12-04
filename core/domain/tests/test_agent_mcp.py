@@ -131,7 +131,7 @@ REMOTE = 'url = "https://mcp.example.com/mcp"\nenv = ["TOKEN"]\nheaders = { Auth
 
 @pytest.mark.proves("352:C5")
 def test_a_url_table_is_a_remote_server_an_agent_can_name(world):
-    a = born(world, 'mcp = ["notion", "local"]\n', mcp=f"[notion]\n{REMOTE}\n[local]\n{NOTES}\n[loop]\nurl = \"http://localhost:8080/mcp\"\n")
+    a = born(world, 'mcp = ["notion", "local"]\n', mcp=f'[notion]\n{REMOTE}\n[local]\n{NOTES}\n[loop]\nurl = "http://localhost:8080/mcp"\n')
     mcp = launched(world, a).mcp or {}
     assert mcp["notion"].kind == "remote" and mcp["notion"].url == "https://mcp.example.com/mcp"
     assert mcp["notion"].transport == "http" and mcp["notion"].headers == {"Authorization": "Bearer ${TOKEN}"}
