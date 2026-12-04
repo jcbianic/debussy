@@ -10,22 +10,22 @@ A decision is read and written in one transaction, under the ledger's lock. Noth
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import overload
 
-from debussy.agent import Assignments
-from debussy.board import Boards
+from debussy.agent import Assignments, Birth
+from debussy.board import Boards, Talks
 from debussy.card import Arm, Cards, CardView, NewCard
-from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import instant, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import TITLE_MAX, checked_title
+from debussy.kernel.text import TITLE_MAX, checked_title, clipped_title
 from debussy.plan import cut as c
-from debussy.plan import definition, files, graph, progress
+from debussy.plan import definition, files, graph, progress, prompts
 from debussy.plan import model as m
 from debussy.plan.store import PlanStore
 from debussy.plan.views import (
@@ -48,7 +48,9 @@ from debussy.plan.views import (
     TakeIssue,
     TileView,
 )
+from debussy.session import Attachment, Told
 
+THREAD = "Planification"  # what the plan's owner is called: French in the domain, as `board.THREADS`
 OWNER = "plan:plan"  # the owner of the plan's conversations (`agent.parse_owner` accepts `plan:`): one plan, so one name
 
 
@@ -225,6 +227,52 @@ class Plan:
             )
             for id in team
         ]
+
+    def talk(
+        self,
+        agent: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
+        """A message from the Director to a recruit of the plan (card 346, ADR 0110 D11, ADR 0079), in one of their conversations about it:
+        an assignment of the recruit owned by `plan:plan` (`Assignments.converse` at a place, the one door: its refusals are its own,
+        `DIRECTOR`, `PAUSED` and `UNKNOWN`), named `talk-plan-<agent>`, working in the instance's folder, read-only, told who it speaks to
+        and where to read the plan (`prompts.talk`). The conversation named, a new one if `new`, else the newest not archived. Refused for an
+        agent that is none of the team (`NOT_RECRUIT`): the agent's own page still talks to it (ADR 0050)."""
+        if self._agents is None or self._file is None:
+            raise not_found("NOT_FOUND", "pas d'instance où parler du plan")
+        with self._lock:
+            team = definition.recruits(self._store.definition()[0])
+        if agent not in team:
+            raise refused(
+                "NOT_RECRUIT", f"{agent} n'est pas de l'équipe du plan : il se recrute dans `plans/plan.toml` avant qu'on lui parle"
+            )
+        known = {a.id: a for a in self._agents.agents().agents}
+        who = (a.name if (a := known.get(agent)) else "") or agent
+        workdir = self._file.parent.parent
+        birth = Birth(
+            role=agent,
+            owner=OWNER,
+            title=clipped_title(f"{who} · {THREAD}"),
+            cwd=str(workdir),
+            brief=prompts.talk(str(workdir)),
+            read_only=True,
+        )
+        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+
+    def talks(self, agent: str) -> Talks:
+        """The conversations `agent` holds with the Director about the plan, newest first, archived ones too, and how it is held to read
+        them (`Talks.read_only`, the board's default)."""
+        mine = [a for a in self._agents.owned(OWNER).assignments if a.thread == "talk" and a.role == agent] if self._agents else []
+        return Talks(conversations=mine)
+
+    def named(self, owners: Iterable[str]) -> dict[str, str]:
+        """What Agent shows of the plan's owner (card 89, 346): `plan:plan` is « Planification », when it is among `owners`."""
+        return {OWNER: THREAD} if OWNER in set(owners) else {}
 
     def _horizons(self) -> tuple[str, ...]:
         text, _ = self._store.definition()

@@ -17,7 +17,7 @@ another brick, an extension):
     plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
     plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on (the ledger alone, asked when the arming opens)
-    plans.arm("intake:3", caller)   the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
+    plans.arm("intake:3", caller)   the Director's alone (DIRECTOR for a session): the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.set("intake:3", PlanChange.blocked_by("intake:2"))   # waits for these, all of them replaced; refused: itself, a cycle (CYCLE), an armed one (ARMED)
                             IntakeView.blockers/blocked/frontier and FeatureView.frontier: read at each reading, never kept; `arm` is refused BLOCKED while one holds
@@ -26,12 +26,16 @@ another brick, an extension):
     plans.set("release:1", PlanChange.delivered(), caller)  # the Director's alone (DIRECTOR, exit 3 for a session): it freezes the composition and leaves the read, unless a card reopens
     plans.read(Cut(columns="release"))   # a column per release to deliver, in order, and one for what has none; PlanView.releases
     plans.recruits()        [PlanRecruit]: the plan's team (`recruits = [...]` of its file), each agent with its name, face, and whether a conversation runs or awaits
+    plans.talk("satie", "Trie ceci", caller)   Told: a message from the Director to a recruit, in a conversation `plan:plan` owns (`talk-plan-<agent>`), read-only, in the
+                            instance's folder; `conversation=`, `new=True`, `files=`; refused NOT_RECRUIT (not of the team), DIRECTOR (a session), PAUSED, UNKNOWN
+    plans.talks("satie")    Talks: that agent's conversations about the plan, newest first, archived too, with how it is held to read (`declared`)
+    plans.named(owners)     {"plan:plan": "Planification"}: what Agent shows of the plan's owner, handed to it by `build.py`
     plans.sync()            the plan's file (`plans/plan.toml`: `horizons = [...]`, `recruits = [...]`) read into the ledger, the last valid definition standing
     wire(ledger, file=…, boards=…, cards=…)   the brick on the ledger
     SCHEMA_V1, SCHEMA_V2, SCHEMA_V3    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (an intake, its sorting and `PlanChange`: pure), progress.py (what an intake reads of its card, and a feature's count of its intakes: pure), graph.py (the dependencies as a graph over intake numbers, its cycles and its merged survivors: pure), cut.py (the closed list of cuts: pure),
-definition.py (the horizons, as a file says them: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
+definition.py (the horizons and the team, as a file says them: pure), prompts.py (what a recruit is told first about the plan: pure), files.py (the plan's file, read), views.py (what crosses the interface), store.py (its tables), service.py (`Plan`). Refusals are
 `kernel.errors.DomainError`s."""
 
 from __future__ import annotations

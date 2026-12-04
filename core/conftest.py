@@ -549,7 +549,11 @@ class World:
             recruits=lambda: self.boards.recruited(),
             works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
-            places=lambda owners: {**self.boards.named(owners), **{o: k.title for o, k in self.cards.known(owners).items()}},
+            places=lambda owners: {
+                **self.boards.named(owners),
+                **self.plans.named(owners),
+                **{o: k.title for o, k in self.cards.known(owners).items()},
+            },
             team=lambda owner: self.team(owner),
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
@@ -641,7 +645,12 @@ class World:
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.plans = Plan(
-            ledger, clock=clock, boards=self.boards, cards=self.cards
+            ledger,
+            clock=clock,
+            file=self.folder.parent / "plans" / "plan.toml",
+            boards=self.boards,
+            cards=self.cards,
+            agents=self.assignments,
         )  # the plan: intakes taken in before a card is born (ADR 0110)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
         for verb in (

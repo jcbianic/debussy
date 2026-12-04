@@ -601,7 +601,7 @@ class Talks(View):
     Agent, and its brief asks it to write nothing, but Bash stays whole: measured 2026-11-19), or `real` once a launch can bound Bash."""
 
     conversations: list[AssignmentView] = []
-    read_only: Literal["declared", "real"]
+    read_only: Literal["declared", "real"] = d.READ_ONLY  # said once, here: the plan's recruits are held as a board's are (card 346)
 
 
 class Recruitable(View):
