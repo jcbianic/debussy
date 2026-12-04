@@ -202,7 +202,7 @@ class Pass:
             brief=d.briefed(c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother)),
             threshold=o.threshold,
             runner=runner,
-            tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,  # the one place a card's tuning is read: nothing inherits it
+            tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,  # the one place a launch takes a card's tuning: nothing inherits it
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth, files=self._attached(c) if at else [])
 

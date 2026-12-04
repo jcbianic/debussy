@@ -1,7 +1,8 @@
 # ADR 0115 — Le réglage d'une carte : harnais, modèle et effort, choisis à la création, appliqués où naît l'affectation
 
-**Statut** : proposé (2026-12-04), carte 353 de l'instance medicis. Construit au ticket T1 (le core, la CLI et l'API) ; la console (T2)
-et l'exposition sur le type d'Impromptu (T3) viennent ensuite. Amende **ADR 0067 D1** et **ADR 0090 D5**.
+**Statut** : proposé (2026-12-04), carte 353 de l'instance medicis. Construit en deux temps : le core, la CLI et l'API, puis la console
+(le repli du formulaire, le volet en lecture seule). Un type de carte l'expose en déclarant `tunable = true` à son handler : cette
+déclaration appartient à l'instance, pas au dépôt. Amende **ADR 0067 D1** et **ADR 0090 D5**.
 
 ## Le problème
 
@@ -32,7 +33,8 @@ aucune version : modèle, effort et harnais n'entrent pas dans `model.fingerprin
 **D4. Précédence : demandé, puis le fichier de l'agent, puis le défaut de l'instance.** Un effort seul choisi laisse le modèle du fichier ;
 un agent sans fichier prend le défaut de l'instance. L'agent ne dit jamais « carte » : pour lui, c'est « demandé à la naissance ».
 
-**D5. Rien n'hérite.** Un seul endroit lit `cards.tuning` : `pass_.address`, qui en fait `Birth.tuning`. Les délégations (`delegate`
+**D5. Rien n'hérite.** Un seul endroit s'en sert pour lancer : `pass_.address`, qui en fait `Birth.tuning` (la vue de la carte, `CardView.tuning`, le relit
+pour l'afficher). Les délégations (`delegate`
 construit sa `Birth`), les sous-cartes d'un split, `Arm`, les routines, les demandes d'évolution et les conversations n'ont pas de
 réglage : chacun prend celui de son propre agent. Un handler qui renaît pour la même carte retrouve son réglage.
 
@@ -44,7 +46,9 @@ connecté) est `REFUSED` `HARNESS` avec la raison de Session, avant toute écrit
 tient pas tout ce que le fichier de l'agent déclare (motifs refusés, connecteurs, relève au seuil de contexte : `identity.unheld`) ne refuse
 pas : la carte naît, et une ligne de son journal, écrite par le core dans la transaction de sa naissance, dit « ⚠ non tenu par <harnais> : … ».
 Le modèle et l'effort qu'un tel harnais efface ne sont pas gardés sur la carte (`Tuned.cleared`). Le formulaire lit le tout en une fois
-(`Cards.tuning`, `GET /cards/tuning`), jamais sondé. Cette lecture accepte un paramètre facultatif `harness` : donné, la réponse dit ce que
+(`Cards.tuning`, `GET /cards/tuning`), jamais sondé. `Tuned.agent_file` dit si l'agent a un fichier : ce sont alors « les défauts de l'agent », sinon
+ceux de l'instance. La page d'une carte porte le même `Tuned` (`CardDetail.tuned`), calculé par Agent pour ce que la carte a demandé, avec
+l'origine de chaque valeur et sans refuser un harnais dont le compte s'est déconnecté depuis : la console l'affiche, elle ne recalcule rien. Cette lecture accepte un paramètre facultatif `harness` : donné, la réponse dit ce que
 ce harnais efface et ne tient pas du fichier de l'agent (`Tuned.cleared`, `Tuned.unheld`), ce que la console lit quand le Directeur le choisit,
 pour avertir avant la création ; sans lui, ce sont les défauts.
 

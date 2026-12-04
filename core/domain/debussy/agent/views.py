@@ -1021,6 +1021,7 @@ class Tuned(View):
     harnesses: list[TunedHarness] = []
     unheld: list[AgentUnheld] = []
     cleared: list[AgentKey] = []
+    agent_file: bool = False  # the agent has a file: its defaults are the agent's, else the instance's (what the form calls them)
 
 
 class AgentSettings(View):

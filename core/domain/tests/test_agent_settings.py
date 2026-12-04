@@ -255,7 +255,7 @@ def test_a_birth_with_a_tuning_works_with_it_and_a_harness_the_instance_does_not
     )
     assert (settings(world).model, world.sessions.get("lead-1").session.model) == ("sonnet", "haiku")  # the file is the agent's, untouched
     asked = AssignmentTell(name="lead-2", text="x", birth=Birth(role="lead", owner="ticket:2", tuning=Tuning(harness="gpt")))
-    assert code(lambda: world.assignments.tell(asked)) == ("INVALID", "BAD_AGENT")
+    assert code(lambda: world.assignments.tell(asked)) == ("INVALID", "BAD_TUNING")
 
 
 def test_an_effort_outside_the_list_is_no_tuning():
