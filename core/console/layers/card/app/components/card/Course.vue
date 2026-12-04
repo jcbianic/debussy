@@ -25,7 +25,7 @@ function onKey(e: KeyboardEvent) {
   to?.focus();
 }
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
-const SECTION = { interactive: tk("card.course.interactive"), observability: tk("card.course.observability") };
+const SECTION = { interactive: tk("card.course.interactive"), undeclared: tk("card.course.undeclared"), observability: tk("card.course.observability") };
 /** What a piece's button is called: its name, then its state in words (never the mark's colour alone), then the Director's demand on it. */
 const pieceName = (r: { tab: string; label: string; state: keyof typeof PIECE }) => [r.label, tongue.value.label(PIECE[r.state]), cardDemandMark(props.detail.demands, r.tab, tongue.value)].filter(Boolean).join(", ");
 const PIECE = { awaits: tk("card.frieze.awaits"), decided: tk("card.frieze.decided"), expected: tk("card.frieze.expected"), optional: tk("card.frieze.optional"), deposited: tk("card.frieze.deposited") };

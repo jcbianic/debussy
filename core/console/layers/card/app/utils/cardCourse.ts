@@ -5,7 +5,7 @@ import { type CardDetail, type CardStage, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_
 /** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
 export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
 /** The titled groups of the frieze: the pieces to answer, just before the decision they come with, and the foot (the Échange, the Journal, the Timeline). */
-export type CardCourseSection = "interactive" | "observability";
+export type CardCourseSection = "interactive" | "undeclared" | "observability";
 /** The decision a result stage absorbs into its own line: one block, one title, the decision's state beside it. */
 export type CardCourseVerdict = { decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string };
 /** A line of the frieze, in the order of the course. `future`: what is yet to come (drawn dotted). A `tool` is a view every card has (the Diff and the Metrics in the result stage, the Échange, the Journal and the Timeline at the foot).
@@ -19,7 +19,7 @@ export type CardCourseRow =
 
 /** The frieze of a card's course: a line per stage, per decision, per piece, in the order of the course. Before a decision, the pieces to answer (role `answer`) under the title « Interactif », the others after it;
  *  the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges. The result stage with one decision is a single block: its line carries the decision's
- *  state, then the piece judged, the Diff, the Metrics, the pieces of the stage and the group to answer, no piece after; with several, the diamonds close it. The foot, titled « Observabilité »,
+ *  state, then the piece judged, the Diff, the Metrics, the pieces of the stage and the group to answer, no piece after; with several, the diamonds close it. What the course does not place follows, under « Hors déclaration ». The foot, titled « Observabilité »,
  *  holds the Échange, the Journal and the Timeline. The rule that places a piece (and spares one) is the module Cycle's; this only orders. */
 export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>): CardCourseRow[] {
   const shelves = d.groups.flatMap((g) => g.types);
@@ -65,10 +65,10 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partia
       ...g.decisions.flatMap((x) => [...interactive(x, x.status === "upcoming"), ...(one ? [] : [diamond(x)])]),
     );
   });
-  // What the card deposited that its type's course does not place (a card on no board, a type its board no longer declares) stays one click away.
+  // What the card deposited that its type's course does not place (a free deposit `free:<word>`, a type its board no longer declares) stays one click away, under « Hors déclaration ».
   const placed = new Set(rows.flatMap((r) => (r.kind === "piece" ? [r.tab] : [])));
-  const strays = shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }, false));
-  const body = [...rows, ...strays];
+  const strays = shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }, false, undefined, "undeclared"));
+  const body = [...rows, ...(strays.length ? [{ kind: "heading", key: "heading:undeclared", section: "undeclared", future: false } as const] : []), ...strays];
   // The Contrat line follows the first piece of the type that carries the contract (the framing), once; without a grid there is none.
   const at = d.contract ? body.findIndex((r) => r.kind === "piece" && r.tab === d.contract!.type) : -1;
   if (at >= 0) body.splice(at + 1, 0, tool(CARD_CONTRACT_TAB));
