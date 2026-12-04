@@ -1,7 +1,7 @@
 // The tuning of a card in the form that creates it (ADR 0115, card 353): the defaults of the agent that takes the card first, read once
 // when the form opens (not polled; again if the board or the type changes: another agent, other defaults), and the draft the Director
 // builds on them. What it gives to the page is `request`: only what was chosen.
-import { emptyTuning, pickHarness as harness, pickValue as value, tuningRequest, tuningShown, type Tuned } from "../utils/cardTuning";
+import { emptyTuning, pickHarness as harness, pickValue as value, tuningRequest, tuningShown, type Tuned } from "../utils/cardTuning.ts";
 
 export function useBoardTuning(board: MaybeRefOrGetter<string>, type: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
