@@ -1,6 +1,7 @@
 // The Plan brick's pure model in the console: the shapes the gateway returns (GET /plan) and what the sorting form is made of. What the brick
 // decided (which intakes are raw, in which order) is shown, never recomputed. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 export type PlanView = Schemas["PlanView"];
@@ -16,6 +17,18 @@ export type PlanFeatureView = Schemas["FeatureView"];
 export type PlanRelease = Schemas["ReleaseView"];
 export type PlanTile = PlanView["columns"][number]["tiles"][number];
 export type PlanRow = NonNullable<PlanView["rows"]>[number];
+export type PlanRecruit = Schemas["PlanRecruit"];
+export type PlanTalks = Schemas["Talks"];
+export type PlanTold = Schemas["Told"];
+/** Who a message to a recruit is for: a conversation by its name, or a new one; none: the newest not archived. */
+export interface PlanTalkAim { conversation?: string; new?: boolean }
+
+/** The panel of a recruit's conversation: who, and where (the plan's name, in the reader's language). */
+export const planTalkTitle = (agent: string, place: string): string => `${agent} · ${place}`;
+
+/** What the panel says of the rights of the recruit it talks to. The word is the brick's (`Talks.read_only`: `declared` or `real`): the console only phrases it. */
+export const planTalkContext = (readOnly: PlanTalks["read_only"], { t }: Tongue): string =>
+  readOnly === "declared" ? t("plan.talk.contextDeclared") : t("plan.talk.context");
 
 /** What the form of a ranking says for the feature: none, one the plan has (its key), or a new one to make first. */
 export const PLAN_NEW_FEATURE = "__new";

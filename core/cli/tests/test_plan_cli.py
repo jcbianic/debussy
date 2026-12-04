@@ -2,6 +2,9 @@
 
 import json
 
+from conftest import write_agent
+from debussy.session import Start, Tell
+
 
 def idea(cli, title="Un tri des idées", *more):
     r = cli("plan", "idea", "--title", title, "--brief", "Pour ne pas les perdre", *more)
@@ -118,3 +121,35 @@ def test_a_release_is_added_a_feature_filed_in_it_and_only_the_director_delivers
     assert done.exit_code == 0 and done.output.strip() == "release 1 delivered"
     assert cli("plan", "release", "deliver", "--id", "1").exit_code == 3
     assert cli("plan", "release", "attach", "--feature", "1", "--release", "2").exit_code == 3  # frozen
+
+
+def team(world, *ids):
+    folder = world.folder.parent / "agents"
+    for id in ("satie", "ravel"):
+        write_agent(folder, id, persona=f'name = "{id.title()}"\n')
+    file = world.folder.parent / "plans" / "plan.toml"
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("recruits = [" + ", ".join(f'"{i}"' for i in ids) + "]\n")
+    world.plans.sync()
+
+
+def test_346_c4_talk_answers_for_a_recruit_and_an_agent_outside_the_team_exits_3(world, cli):
+    team(world, "satie")
+    said = cli("plan", "talk", "--agent", "satie", "Où", "en", "est", "le", "plan", "?")
+    assert said.exit_code == 0 and said.output.startswith("started talk-plan-satie")
+    assert json.loads(cli("plan", "talk", "--agent", "satie", "Encore", "--json").output)["name"] == "talk-plan-satie"
+    out = cli("plan", "talk", "--agent", "ravel", "x")
+    assert out.exit_code == 3 and "NOT_RECRUIT" in out.output
+    assert cli("plan", "talk", "x").exit_code == 2  # no --agent
+
+
+def test_346_c5_a_session_cannot_arm_but_sorts(world, cli):
+    world.define("p", '[board]\nname = "Produit"\n\n[[types]]\nid = "idea"\n\n[[states]]\nid = "framing"\n')
+    idea(cli)
+    me = world.sessions.tell(Tell(name="satie-talk", text="x", start=Start())).session
+    sorted_ = cli("plan", "triage", "--id", "1", "--to", "ready", "--board", "p", "--type", "idea", env={"DEBUSSY_SESSION_ID": me})
+    assert sorted_.exit_code == 0
+    armed = cli("plan", "arm", "--id", "1", env={"DEBUSSY_SESSION_ID": me})
+    assert armed.exit_code == 3 and "DIRECTOR" in armed.output
+    assert world.cards.list().cards == []
+    assert cli("plan", "arm", "--id", "1").exit_code == 0  # the Director's

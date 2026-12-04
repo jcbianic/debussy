@@ -9,7 +9,7 @@ import pytest
 from debussy.board import GroupIssues
 from debussy.card import Arm, Change, Split, SubCard
 from debussy.git import Issue
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewIdea, PlanChange, TakeIssue
 
@@ -73,6 +73,24 @@ def test_a_ready_idea_is_born_as_a_card_with_its_title_its_brief_and_its_type(w)
     got = w.cards.get(str(card.id)).card
     assert (got.title, got.brief, got.board, got.type) == ("Un tri des idées", "Pour ne pas les perdre", "p", "idea")
     assert seen(w, key).card == card.id
+
+
+SESSION = Caller("session", "s1")
+
+
+def test_346_c5_a_session_that_arms_is_refused_and_no_card_is_born(w):
+    key = ready_idea(w)
+    with pytest.raises(DomainError) as e:
+        w.plans.arm(key, SESSION)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+    assert w.cards.list().cards == []
+    assert seen(w, key).card is None
+
+
+def test_346_c5_a_session_may_triage_but_not_arm(w):
+    key = w.plans.create(NewIdea(title="À trier"), SESSION).key
+    w.plans.set(key, PlanChange.triaged("ready", board="p", type="idea", brief="b"), SESSION)
+    assert seen(w, key).triage == "ready"
 
 
 def test_a_ready_issue_is_born_by_arm_and_keeps_its_issue(w):

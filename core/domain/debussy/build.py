@@ -299,7 +299,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,
-        places=lambda owners: {**boards.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
+        places=lambda owners: {**boards.named(owners), **plans.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
@@ -359,7 +359,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         named_for=queue_named(sessions, assignments, cards),
     )  # the root reads the machine, the boards and the agents for it
     plans = plan.wire(
-        ledger, file=s.instance.folder / "plans" / "plan.toml" if s.instance else None, boards=boards, cards=cards
+        ledger, file=s.instance.folder / "plans" / "plan.toml" if s.instance else None, boards=boards, cards=cards, agents=assignments
     )  # above Board and Card, beside the instance's module; its file is read where the boards' folder is
     return Debussy(
         sessions=sessions,

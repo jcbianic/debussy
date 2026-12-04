@@ -600,7 +600,7 @@ class Boards:
         with self._lock:
             b = self._need(key)
         mine = [a for a in self._agents.owned(f"board:{b.id}").assignments if a.thread == "talk" and a.role == agent]
-        return Talks(conversations=mine, read_only=d.READ_ONLY)
+        return Talks(conversations=mine)
 
     def _steward_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
         """A conversation of the board's steward, a relief of its Board Steward's post (ADR 0039, 0042): its agent the post's

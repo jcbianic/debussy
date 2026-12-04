@@ -2,7 +2,7 @@
 // on come from the board's own route (/boards), asked by this layer, never through the board layer. Only the brick's other composables call
 // it; the pages and the regions go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { PlanArming, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanRelease, PlanView } from "../utils/plan";
+import type { PlanArming, PlanRecruit, PlanTalkAim, PlanTalks, PlanTold, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanRelease, PlanView } from "../utils/plan";
 import { planNumber } from "../utils/plan";
 
 export const usePlanApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -26,6 +26,13 @@ export const usePlanApi = (gateway = useGateway()) => ({   // with the Director'
   arming: (key: string) => gateway<PlanArming>(`/api/plan/intakes/${planNumber(key)}/arming`),
   /** A ready intake armed: its card is born. */
   arm: (key: string) => gateway<Schemas["CardView"]>(`/api/plan/intakes/${planNumber(key)}/arm`, { method: "POST" }),
+  /** The agents of the plan's team (`recruits` of `plans/plan.toml`): their files are read, so not on every tick. */
+  recruits: () => gateway<PlanRecruit[]>("/api/plan/recruits"),
+  /** The conversations of a recruit about the plan, newest first, and how it is held to read: read when its conversation is shown. */
+  talks: (agent: string) => gateway<PlanTalks>(`/api/plan/recruits/${encodeURIComponent(agent)}/conversations`),
+  /** A message from the Director to a recruit about the plan (read-only), in the conversation `aim` names, a new one, or by default the newest not archived. */
+  tell: (agent: string, text: string, aim: PlanTalkAim = {}) =>
+    gateway<PlanTold>(`/api/plan/recruits/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...aim } }),
   /** The boards, with the types of card each knows: where an intake may be armed. Reads the boards' files, so not on every tick. */
   boards: () => gateway<Pick<Schemas["BoardListing"], "boards">>("/api/boards", { query: { limit: 200 } }),
 });

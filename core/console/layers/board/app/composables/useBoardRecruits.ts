@@ -47,16 +47,11 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const open = computed({ get: () => !!agent.value, set: (v: boolean) => { if (!v) agent.value = ""; } });
   // A panel closed reads the recruits again: what was said in it changes who waits for the Director, which decides the tab the next opening takes.
   watch(agent, (now, was) => { if (was && !now) void recruited.refresh(); });
-  const picked = ref("");   // a conversation's name; "": the agent's default
-  const fresh = ref(false);   // a new conversation being begun
   const { data: detail, refresh: reload } = useRead(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruitTalks(toValue(board), agent.value) : Promise.resolve(null)), { watch: [agent] });
 
   const conversations = computed(() => detail.value?.conversations ?? []);
   // The conversation by default is the newest not archived (the brick lists them newest first), as `tell` aims at it.
-  const latest = computed(() => conversations.value.find((c) => !c.archived) ?? null);
-  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : latest.value?.current ?? null));
-  const selected = computed(() => (fresh.value ? "" : picked.value || latest.value?.name || ""));
-  const target = computed<BoardRecruitTalk>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : {}));
+  const { fresh, session, selected, target, pick, begin, reset, born } = useSessionChoice(conversations);
   /** The panel's title: who is spoken to, and where (the board's name). */
   const spoken = computed(() => recruits.value.find((r) => r.agent === agent.value)?.agent_name || agent.value);
   const title = computed(() => boardTalkTitle(spoken.value, toValue(boardName) || toValue(board)));
@@ -64,17 +59,15 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only, tongue.value) : ""));
 
   /** Open the panel on a recruit, at its default conversation. */
-  const show = (who: string) => { picked.value = ""; fresh.value = false; agent.value = who; tab.value = boardAgentTab(recruits.value.find((r) => r.agent === who) ?? { awaits: false }); };
+  const show = (who: string) => { reset(); agent.value = who; tab.value = boardAgentTab(recruits.value.find((r) => r.agent === who) ?? { awaits: false }); };
   /** Open the panel on the conversation, whatever the agent waits on. */
   const talk = (who: string) => { show(who); tab.value = "talk"; };
-  const pick = (name: string) => { picked.value = name; fresh.value = false; };
-  const begin = () => { fresh.value = true; };
   /** Say `text` to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. A refusal is thrown to the sender (the region), which keeps the draft. */
   const tell = async (text: string): Promise<void> => {
     if (!agent.value) throw new Error("nobody is shown: nothing to tell");
     await api.recruitTell(toValue(board), agent.value, text, target.value);
     await reload();
-    if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
+    born();
   };
   return { reload, recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, tab, talk, title, context, fresh, conversations, selected, session, show, pick, begin, tell };
 }

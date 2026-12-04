@@ -12,5 +12,6 @@
   "isOngoing",
   "pairIndex",
   "sessionPath",
-  "sessionTalkHead"
+  "sessionTalkHead",
+  "useSessionChoice"
 ]

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planColumns, planCut, planCutQuery, planPath, planRows, planTab, planTabQuery, planTabs } from "./planAddress.ts";
+import { planColumns, planCut, planCutQuery, planPath, planRecruit, planRecruitQuery, planRows, planTab, planTabQuery, planTabs } from "./planAddress.ts";
 import { PLAN_COMMANDS } from "./planCommands.ts";
 import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -71,4 +71,19 @@ test("the road offers its two axes of columns as links that keep its view and it
     ["Release", "/plan?vue=route&coupe=release%3Afeature%3Aall", false],
   ]);
   assert.deepEqual(planColumns(fr, { columns: "release", rows: "none", scope: "all" }).map((c) => [c.to, c.active]), [["/plan?vue=route", false], ["/plan?vue=route&coupe=release%3Anone%3Aall", true]]);
+});
+
+test("346:C2 the recruit whose conversation is open is read from ?recrue=, none being the empty id", () => {
+  assert.equal(planRecruit({}), "");
+  assert.equal(planRecruit({ recrue: "satie" }), "satie");
+  assert.equal(planRecruit({ recrue: ["satie", null] }), "satie");
+  assert.equal(planRecruit({ recrue: "" }), "");
+  assert.deepEqual(planRecruitQuery("satie"), { recrue: "satie" });
+  assert.deepEqual(planRecruitQuery(""), {});
+});
+
+test("346:C2 the tabs keep the open conversation in their links", () => {
+  const fr = tongueOf("fr");
+  assert.deepEqual(planTabs(fr, undefined, "satie").map((t) => t.to), ["/plan?recrue=satie", "/plan?vue=route&recrue=satie"]);
+  assert.deepEqual(planTabs(fr).map((t) => t.to), ["/plan", "/plan?vue=route"]);
 });

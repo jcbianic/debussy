@@ -653,9 +653,10 @@ INTERFACE = {
     # ticket 05 (PR F): + PlanArming and the verbs `arm` and `arming`: a ready intake is armed as a card through Card's creation, and the load of its board is asked when the Director opens the arming
     # ticket 06 (PR G): + NewFeature, FeatureView and SCHEMA_V2: a feature gathers intakes under a destination (`create` takes a `NewFeature`, `set` a `feature:N` key and `PlanChange.attached`); no verb
     # ticket 08 (PR I): + NewRelease, ReleaseView and SCHEMA_V3: a release gathers features for a delivery, made by `create`, filed and delivered by `set` (`PlanChange.filed`, `delivered`); no verb
+    # card 346 (T1a): + talk, talks, named (a conversation with a recruit, held by `plan:plan`; named is handed to Agent's `places` by build.py), + PlanRecruit and recruits, the plan's team (`recruits = [...]` of `plans/plan.toml`), read for the console's team region and the CLI
     "plan": (
-        19,
-        8,
+        20,
+        12,
     ),
     "queue": (
         26,
@@ -2027,7 +2028,7 @@ def test_the_agent_guard_bites():
 # instruction, which leaves with the next pull request that moves it to a template. Both lists only shrink. What a refusal says (read
 # by whoever was refused) and a docstring are not told to an agent: they are not read.
 
-COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|run|instance|test)\b(?: [a-z][a-z-]*)?")
+COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|plan|card|run|instance|test)\b(?: [a-z][a-z-]*)?")
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
@@ -2041,6 +2042,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a steward reads its board
     "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
+    "plan/prompts.py": {"debussy plan show"},  # where a plan's recruit reads the plan (card 346)
     "card/model.py": {"debussy card show"},
     "card/service.py": {"debussy card show"},
     "session/model.py": {"debussy session show"},

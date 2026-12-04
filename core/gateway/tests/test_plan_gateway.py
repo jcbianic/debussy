@@ -1,5 +1,7 @@
 """The Plan brick over HTTP: the plan read, an idea typed in (201), a decision taken (`Changed`), and the refusals' codes."""
 
+from conftest import write_agent
+
 IDEA = {"title": "Un tri des idées", "brief": "Pour ne pas les perdre"}
 
 
@@ -87,3 +89,34 @@ def test_a_release_is_made_filled_read_and_delivered_and_leaves_the_read(client)
     again = client.post("/plan/changes", json={"key": "release:1", "change": {"kind": "delivered"}})
     assert (again.status_code, again.json()["code"]) == (409, "DELIVERED")
     assert client.post("/plan/changes", json={"key": "release:9", "change": {"kind": "delivered"}}).status_code == 404
+
+
+def team(world, *ids):
+    folder = world.folder.parent / "agents"
+    for id in ("satie", "ravel"):
+        write_agent(folder, id, persona=f'name = "{id.title()}"\n')
+    file = world.folder.parent / "plans" / "plan.toml"
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(f"recruits = {list(ids)!r}\n".replace("'", '"'))
+    world.plans.sync()
+
+
+def test_346_c1_the_team_is_read_with_names_and_faces(client, world):
+    assert client.get("/plan/recruits").json() == []
+    team(world, "satie")
+    assert client.get("/plan/recruits").json() == [
+        {"agent": "satie", "agent_name": "Satie", "has_face": False, "working": False, "awaits": False}
+    ]
+
+
+def test_346_c2_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held_to_read(client, world):
+    team(world, "satie")
+    assert client.post("/plan/recruits/ravel/conversations", json={"text": "x"}).json()["code"] == "NOT_RECRUIT"
+    assert client.post("/plan/recruits/ravel/conversations", json={"text": "x"}).status_code == 409
+    r = client.post("/plan/recruits/satie/conversations", json={"text": "Où en est le plan ?"})
+    assert r.status_code == 201 and r.json()["name"] == "talk-plan-satie"
+    client.post("/plan/recruits/satie/conversations", json={"text": "Autre", "new": True})
+    listed = client.get("/plan/recruits/satie/conversations").json()
+    assert listed["read_only"] == "declared"
+    assert [c["name"] for c in listed["conversations"]] == ["talk-plan-satie.2", "talk-plan-satie"]
+    assert client.post("/plan/recruits/satie/conversations", json={"text": "x", "conversation": "nope"}).status_code == 404

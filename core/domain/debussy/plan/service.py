@@ -10,21 +10,22 @@ A decision is read and written in one transaction, under the ledger's lock. Noth
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import overload
 
-from debussy.board import Boards
+from debussy.agent import Assignments, Birth
+from debussy.board import Boards, Talks
 from debussy.card import Arm, Cards, CardView, NewCard
-from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import instant, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import TITLE_MAX, checked_title
+from debussy.kernel.text import TITLE_MAX, checked_title, clipped_title
 from debussy.plan import cut as c
-from debussy.plan import definition, files, graph, progress
+from debussy.plan import definition, files, graph, progress, prompts
 from debussy.plan import model as m
 from debussy.plan.store import PlanStore
 from debussy.plan.views import (
@@ -40,12 +41,17 @@ from debussy.plan.views import (
     PlanArming,
     PlanIssue,
     PlanIssues,
+    PlanRecruit,
     PlanView,
     ReleaseView,
     RowView,
     TakeIssue,
     TileView,
 )
+from debussy.session import Attachment, Told
+
+THREAD = "Planification"  # what the plan's owner is called: French in the domain, as `board.THREADS`
+OWNER = "plan:plan"  # the owner of the plan's conversations (`agent.parse_owner` accepts `plan:`): one plan, so one name
 
 
 class Plan:
@@ -57,7 +63,9 @@ class Plan:
         file: Path | None = None,
         boards: Boards | None = None,
         cards: Cards | None = None,
+        agents: Assignments | None = None,
     ):
+        self._agents = agents
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
@@ -109,7 +117,10 @@ class Plan:
     def arm(self, key: str, caller: Caller) -> CardView:
         """A ready intake born as a card, by Card's common creation: `NewCard` for an idea, `Arm` for an issue. Once: an intake that has its
         card is refused (ARMED), so is one not ready (NOT_READY). The intake then reads its card's state, which no change of the plan can
-        undo. One arming at a time, under a lock of its own (the ledger's is not held while Card reaches GitHub)."""
+        undo. One arming at a time, under a lock of its own (the ledger's is not held while Card reaches GitHub). Arming starts production and spends
+        budget: the Director's act alone, a session is refused (DIRECTOR) before anything is read or taken (ADR 0110 D3)."""
+        if not is_director(caller):
+            raise refused("DIRECTOR", "armer une entrée est l'acte du Directeur")
         if self._cards is None:
             raise not_found("NOT_FOUND", "pas de carte à armer")
         with self._arming:
@@ -189,6 +200,7 @@ class Plan:
         text, problem = kept, ""
         try:
             definition.horizons(found or "")
+            definition.recruits(found or "")
             text = found or ""
         except ValueError as e:
             problem = str(e)
@@ -196,6 +208,71 @@ class Plan:
             return  # nothing changed: the pass writes nothing, so the ledger's mark stays
         with self._lock, self._store.transaction():
             self._store.define(text, problem, self._clock())
+
+    def recruits(self) -> list[PlanRecruit]:
+        """The plan's team (card 346), as `plans/plan.toml` lists it, in its order: each agent with its name and face, and whether a
+        conversation of the Director with it about the plan runs or waits for his answer. An agent the instance does not declare is listed by
+        its id. The agents' files are read, the lock is not held for it."""
+        with self._lock:
+            team = definition.recruits(self._store.definition()[0])
+        known = {a.id: a for a in self._agents.agents().agents} if self._agents else {}
+        mine = [a for a in self._agents.owned(OWNER).assignments if a.thread == "talk" and not a.archived] if self._agents else []
+        return [
+            PlanRecruit(
+                agent=id,
+                agent_name=(a.name if (a := known.get(id)) else "") or id,
+                has_face=bool(a and a.face),
+                working=any(t.current is not None and t.current.busy for t in mine if t.role == id),
+                awaits=any(t.current is not None and t.current.awaits for t in mine if t.role == id),
+            )
+            for id in team
+        ]
+
+    def talk(
+        self,
+        agent: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
+        """A message from the Director to a recruit of the plan (card 346, ADR 0110 D11, ADR 0079), in one of their conversations about it:
+        an assignment of the recruit owned by `plan:plan` (`Assignments.converse` at a place, the one door: its refusals are its own,
+        `DIRECTOR`, `PAUSED` and `UNKNOWN`), named `talk-plan-<agent>`, working in the instance's folder, read-only, told who it speaks to
+        and where to read the plan (`prompts.talk`). The conversation named, a new one if `new`, else the newest not archived. Refused for an
+        agent that is none of the team (`NOT_RECRUIT`): the agent's own page still talks to it (ADR 0050)."""
+        if self._agents is None or self._file is None:
+            raise not_found("NOT_FOUND", "pas d'instance où parler du plan")
+        with self._lock:
+            team = definition.recruits(self._store.definition()[0])
+        if agent not in team:
+            raise refused(
+                "NOT_RECRUIT", f"{agent} n'est pas de l'équipe du plan : il se recrute dans `plans/plan.toml` avant qu'on lui parle"
+            )
+        known = {a.id: a for a in self._agents.agents().agents}
+        who = (a.name if (a := known.get(agent)) else "") or agent
+        workdir = self._file.parent.parent
+        birth = Birth(
+            role=agent,
+            owner=OWNER,
+            title=clipped_title(f"{who} · {THREAD}"),
+            cwd=str(workdir),
+            brief=prompts.talk(str(workdir)),
+            read_only=True,
+        )
+        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+
+    def talks(self, agent: str) -> Talks:
+        """The conversations `agent` holds with the Director about the plan, newest first, archived ones too, and how it is held to read
+        them (`Talks.read_only`, the board's default)."""
+        mine = [a for a in self._agents.owned(OWNER).assignments if a.thread == "talk" and a.role == agent] if self._agents else []
+        return Talks(conversations=mine)
+
+    def named(self, owners: Iterable[str]) -> dict[str, str]:
+        """What Agent shows of the plan's owner (card 89, 346): `plan:plan` is « Planification », when it is among `owners`."""
+        return {OWNER: THREAD} if OWNER in set(owners) else {}
 
     def _horizons(self) -> tuple[str, ...]:
         text, _ = self._store.definition()

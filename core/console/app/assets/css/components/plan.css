@@ -135,3 +135,36 @@
 .plan-release__name { margin: 0; font-size: 15px; font-weight: 600; }
 .plan-release__date { color: var(--sk-ink2); font-size: 12.5px; }
 .plan-release__state { margin-left: auto; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+
+/* PlanTeamRegion: the recruits in the rail (a list; faces alone while a conversation is open), or the line that declares the team. */
+.plan-team { display: flex; flex-direction: column; gap: 8px; }
+.plan-team__rights { margin: 0 4px; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.45; }
+.plan-recruits { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.plan-recruit__talk { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 6px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.plan-recruit__talk:hover, .plan-recruit__talk:focus-visible { background: var(--sk-sunk); }
+.plan-recruit__face, .plan-team__face { position: relative; display: inline-flex; flex: none; }
+.plan-recruit[data-awaits] .plan-recruit__face::before, .plan-team__face[data-awaits]::after { content: ""; position: absolute; top: -1px; right: -1px; z-index: 1; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 2px var(--sk-ground); }
+.plan-recruit__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.plan-recruit__name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-weight: 600; }
+.plan-recruit__awaits { color: var(--sk-human); font-size: 12px; font-weight: 500; line-height: 1.3; }
+.plan-recruit__state { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.plan-recruit__state::before { content: ""; flex: none; width: 9px; height: 9px; border: 1.5px solid var(--sk-ink2); border-radius: 50%; }
+.plan-recruit[data-presence="working"] .plan-recruit__state { color: var(--sk-ink); }
+.plan-recruit[data-presence="working"] .plan-recruit__state::before { border-color: var(--sk-accent); background: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 28%, transparent); }
+.plan-recruit[data-presence="working"] .persona__face, .plan-team__face[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.plan-team__faces { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 2px; }
+.plan-team__face { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.plan-team__face .persona__face { width: 32px; height: 32px; border: 1.5px solid var(--sk-line2); font-size: 13px; }
+.plan-team__face[aria-current="true"] .persona__face { border-color: var(--sk-ink); }
+.plan-team__faces small { color: var(--sk-ink3); font-size: 12px; }
+.plan-team__source { display: flex; align-items: center; gap: 6px; margin: 2px 4px 0; color: var(--sk-ink3); font-size: 12px; }
+.plan-team__source code { font-size: 11.5px; }
+.plan-team__empty { display: grid; gap: 10px; padding: 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.plan-team__empty h3 { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 600; }
+.plan-team__empty p { margin: 0; }
+.plan-snippet { margin: 0; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre; overflow-x: auto; }
+
+/* PlanTalkRegion: the conversation in the rail, from edge to edge (the rail's padding is taken back), under a rule. */
+.plan-talk { display: flex; flex-direction: column; min-height: 0; margin: 0 -14px; border-top: 1px solid var(--sk-line); }
+.plan-talk .talk__body { flex: 1; min-height: 0; padding: 12px 14px 0; }
+.plan-talk__unknown { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; }

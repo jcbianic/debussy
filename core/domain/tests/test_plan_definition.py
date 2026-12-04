@@ -82,3 +82,32 @@ def test_live_is_not_an_horizon_the_file_may_declare(tmp_path):
     plan, _ = plan_on(tmp_path, 'horizons = ["q1", "live"]\n')
     plan.sync()
     assert keys(plan) == ["now", "next", "later", ""] and "live" in plan.read(CUT).problem
+
+
+def teams(plan):
+    return [r.agent for r in plan.recruits()]
+
+
+def test_346_c1_the_file_declares_the_team_in_order_and_without_the_key_the_team_is_empty(tmp_path):
+    plan, file = plan_on(tmp_path, 'horizons = ["q1"]\nrecruits = ["satie", "ravel"]\n')
+    plan.sync()
+    assert teams(plan) == ["satie", "ravel"]
+    file.write_text('horizons = ["q1"]\n')
+    plan.sync()
+    assert teams(plan) == []
+    file.write_text("recruits = []\n")
+    plan.sync()
+    assert teams(plan) == []
+
+
+def test_346_c1_a_team_that_is_wrong_leaves_the_last_valid_definition_and_says_why(tmp_path):
+    plan, file = plan_on(tmp_path, 'recruits = ["satie"]\n')
+    plan.sync()
+    for bad in ('recruits = "satie"', 'recruits = ["satie", "satie"]', "recruits = [1]", 'recruits = [""]'):
+        file.write_text(bad)
+        plan.sync()
+        assert teams(plan) == ["satie"], bad
+        assert plan.read(CUT).problem != "", bad
+    file.write_text('recruits = ["ravel"]')
+    plan.sync()
+    assert (teams(plan), plan.read(CUT).problem) == (["ravel"], "")

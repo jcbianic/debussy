@@ -139,6 +139,13 @@ Cette couture a quatre adaptateurs, ce qui la justifie (*Frugal*).
 
 `useCardPage` disparaît ; la page ne garde que l'onglet (`?vue=`), les miettes et la liste de ses commandes.
 
+**Amendement (carte 346, T0) : le choix du fil entre dans la couche session.** Prendre un fil, en commencer un, viser le bon et
+montrer celui qu'un premier message fait naître quittent `useAgentConversation` et `useBoardRecruits` pour `useSessionChoice`, un
+composable sans effet que la couche session liste dans son `interface.json`. Il vit chez le propriétaire, pas dans `SessionTalkPane` :
+le tiroir démonte son contenu à la fermeture, et le panneau d'une recrue à chaque onglet. Le fil choisi doit leur survivre, comme le
+brouillon de `useSessionTalk`. `useBoardSteward` garde le sien : son fil par défaut est la session du steward, il se parcourt au
+clavier et cède la place au mode évolution. Usagers : l'agent (conversation et discussion), la recrue d'un board, la recrue du plan.
+
 **D4. Un présentateur reste un présentateur, et son interface est bornée.** Il reçoit des props, émet des événements, n'a aucun effet.
 S'y ajoute une borne : 20 entrées au plus, props, `v-model` et événements compris (`debussy/narrow-interface`). La médiane est à 4 ; la
 borne ne laisse que huit dettes : Dashboard 94, ArtifactPage 46, Rail 39, StewardsPanel 32, Steward 27, Talk 25, TalkPane 25, le Rail
