@@ -255,7 +255,9 @@ def test_update_apply_of_a_checkout_names_no_version(verb, FakeStack):
 
 
 @pytest.mark.proves("331:C10")
-def test_a_publication_the_director_asked_is_done_by_the_loop_and_debussy_runs_on(wheel, runtime, tmp_path, installed_verb, FakeStack, monkeypatch):
+def test_a_publication_the_director_asked_is_done_by_the_loop_and_debussy_runs_on(
+    wheel, runtime, tmp_path, installed_verb, FakeStack, monkeypatch
+):
     published = []
 
     def publish_asked(follow):

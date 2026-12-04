@@ -28,7 +28,7 @@ def test_a_board_the_director_edits_is_published_aligned_and_shown_with_no_other
     assert "board edit x" in merged_titles(r)[-1]
     assert r.head() == r.origin() and git(r.root, "status", "--porcelain") == ""
     assert r.world.boards.get("x").board.name == "Deux"
-    assert keeper.published() == done
+    assert keeper.draft().outcome == done
     assert keeper.publish_asked(follows) is None  # the request was taken: nothing more to do
 
 
@@ -46,7 +46,7 @@ def test_a_root_dirtied_between_the_merge_and_the_alignment_is_said_and_the_pull
     (r.root / "pyproject.toml").write_text("# dirtied\n")
     done = keeper.publish_asked(follows)
     assert done.state == "align_refused" and "pyproject.toml" in "".join(done.files)
-    assert "board edit x" in merged_titles(r)[-1] and keeper.published() == done
+    assert "board edit x" in merged_titles(r)[-1] and keeper.draft().outcome == done
 
 
 def test_a_draft_that_conflicts_is_said_as_the_outcome(drafted_repo):

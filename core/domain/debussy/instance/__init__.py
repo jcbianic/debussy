@@ -65,7 +65,7 @@ from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
-from debussy.instance.service import About, Keeper, chosen_shortcuts
+from debussy.instance.service import About, Keeper, Waiting, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import FUNCTIONS, Conversations, Reloaded, Upkeep, UpkeepState
@@ -165,6 +165,7 @@ __all__ = [
     "Shortcuts",
     "StyleView",
     "UpkeepState",
+    "Waiting",
     "chosen_shortcuts",
     "create",
     "drafting",

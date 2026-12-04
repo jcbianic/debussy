@@ -24,6 +24,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
+
 from debussy import git
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import refused
@@ -44,7 +46,7 @@ class Outcome(View):
     title: str = ""
     url: str = ""
     why: str = ""
-    files: list[str] = []
+    files: list[str] = Field(default_factory=list)
 
 
 def title(subjects: Sequence[str]) -> str:
@@ -80,7 +82,11 @@ class Worktree:
             self._unless_busy("le geste attend qu'elle soit finie")
             git.record(self._folder, list(paths), said)
         if is_director(caller):  # the Director's gesture is published by the `debussy start` that runs, or by the next one
-            (self._runtime / PUBLISH).write_text("")
+            self.ask()
+
+    def ask(self) -> None:
+        self._runtime.mkdir(parents=True, exist_ok=True)
+        (self._runtime / PUBLISH).write_text("")
 
     def take(self) -> bool:
         """The publication asked, taken: the request is removed. False when none was asked."""
@@ -100,7 +106,7 @@ class Worktree:
     def outcome(self) -> Outcome | None:
         try:
             return Outcome.model_validate(json.loads((self._runtime / PUBLISHED).read_text()))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
 
     def removed(self) -> set[str]:

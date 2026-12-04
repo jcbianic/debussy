@@ -312,7 +312,8 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         while True:
             died = st.wait(until=lambda: cycle.phase().state == "asked" or _publication_asked(s))
             if died == stack.RESTART:
-                _publish(settings)  # the one publisher: the Director's gestures, one at a time, whoever wrote them
+                if _publication_asked(s):
+                    _publish(settings)  # the one publisher: the Director's gestures, one at a time, whoever wrote them
                 if cycle.phase().state != "asked":
                     continue
             if died != stack.RESTART or cycle.take() != "update":

@@ -39,6 +39,12 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         or, when the pin moved, `follow(version)` the caller's (align.py)
     draft()             what waits in the draft, the subjects of the gestures not published yet (empty: none; `armed=False`: the instance
                         keeps no draft, its definition is written in place)
+    ask_publication(caller)
+                        the Director asks the draft's publication: the request left for the publisher (the loop of `debussy start`); the Director's
+                        alone; REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`. A gesture of the Director asks it by itself (`Worktree.record`)
+    publish_asked(follow)
+                        the publisher's: the publication asked, done (published, the root aligned, `follow` asks the update and never waits),
+                        how it went kept in `draft().outcome`; None when nothing was asked
     publish(caller, follow)
                         the draft published, as a pull request merged in a squash, then the root aligned (`align`): the Director's alone;
                         REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `CONFLICT` (the draft stays, untouched), `DRAFT_BUSY`
@@ -58,8 +64,8 @@ from typing import Any, Literal
 
 from pydantic import Field, computed_field
 
-from debussy.agent import AgentPost, Attachment
 from debussy import git
+from debussy.agent import AgentPost, Attachment
 from debussy.instance import align as aligning
 from debussy.instance import curtain, palette, rename, style
 from debussy.instance import extensions as talk
@@ -90,6 +96,8 @@ class Waiting(View):
 
     armed: bool  # the instance keeps a draft (a repository of its own); False: its definition is written in place
     subjects: list[str] = Field(default_factory=list)
+    asked: bool = False  # a publication is asked and not taken yet (the `debussy start` that runs takes it, else the next one)
+    outcome: Outcome | None = None  # how the last publication the Director's gesture asked went
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -369,7 +377,22 @@ class Keeper:
         return aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
 
     def draft(self) -> Waiting:
-        return Waiting(armed=self._draft is not None, subjects=self._draft.waiting() if self._draft is not None else [])
+        d = self._draft
+        if d is None:
+            return Waiting(armed=False)
+        return Waiting(armed=True, subjects=d.waiting(), asked=d.asked(), outcome=d.outcome())
+
+    def ask_publication(self, caller: Caller) -> Waiting:
+        """The Director asks for the draft to be published: the request is left for the publisher (the loop of `debussy start`), which does it.
+        REFUSED `DIRECTOR_ONLY`, `NO_DRAFT`, `NOTHING_TO_PUBLISH`."""
+        if not is_director(caller):
+            raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
+        if self._draft is None:
+            raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
+        if not self._draft.waiting():
+            raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
+        self._draft.ask()
+        return self.draft()
 
     def publish(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Published:
         """What waits in the draft published, then the root aligned: the Director's alone (a session writes the draft, it does not publish what
@@ -383,7 +406,7 @@ class Keeper:
 
     def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
         """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
-        (`follow` asks the update, it never waits for it), and how it went kept for `published()`. None when nothing was asked."""
+        (`follow` asks the update, it never waits for it), and how it went kept for `draft().outcome`. None when nothing was asked."""
         if self._draft is None or not self._draft.take():
             return None
         self._draft.keep(Outcome(state="publishing"))
@@ -403,10 +426,6 @@ class Keeper:
             files = aligning.blockers(git.standing(self._need().folder)) if e.code == "ALIGN_BLOCKED" else []
             return Outcome(state="align_refused", title=merged.title, url=merged.url, why=e.why, files=files)
         return Outcome(state="published", title=merged.title, url=merged.url, files=aligned.invalid)
-
-    def published(self) -> Outcome | None:
-        """How the last publication the Director's gesture asked went (None: none yet)."""
-        return self._draft.outcome() if self._draft is not None else None
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

@@ -22,6 +22,12 @@ GET  /instance/upkeep   {sessions: the instance's sessions, newest first, define
                         ledger: the schema version of the ledger now, reads: the one this Debussy reads up to (they differ when
                         another Debussy migrated the ledger, or an older copy replaced it: `ledger_mismatch` in attention),
                         attention: what waits for the Director, the most pressing first, each with its act}
+GET  /instance/draft    {armed, subjects, count, asked, outcome}: what waits in the draft (one subject a gesture, oldest first), whether a
+                        publication is asked and not taken yet, and how the last one went (`outcome`: state publishing | published |
+                        conflict | align_refused | failed, with title, url, why, files); a read of files, outside the ledger
+POST /instance/draft/publish
+                        ask the `debussy start` that runs to publish the draft (202): the Director's alone (a gesture of his publishes
+                        by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH`, 404 `NO_DRAFT`
 GET  /instance/conversations
                         {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
                         assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
@@ -73,7 +79,18 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Conversations, CurtainView, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
+from debussy.instance import (
+    About,
+    ConsoleCommand,
+    Conversations,
+    CurtainView,
+    PaletteView,
+    Reloaded,
+    Shortcuts,
+    StyleView,
+    UpkeepState,
+    Waiting,
+)
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -168,6 +185,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/extensions/sessions", response_model=Told)
     def start_extensions(body: SayExtensions, who: Who) -> Told:
         return bricks().instance.start_extensions(body.text, body.extension, files=body.files, caller=who)
+
+    @r.get("/draft", response_model=Waiting)
+    def draft() -> Waiting:
+        return bricks().instance.draft()
+
+    @r.post("/draft/publish", response_model=Waiting, status_code=202)
+    def publish(who: Who) -> Waiting:
+        return bricks().instance.ask_publication(who)
 
     @r.post("/reload", response_model=Reloaded)
     def reload() -> Reloaded:
