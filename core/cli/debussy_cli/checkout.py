@@ -55,6 +55,7 @@ from debussy.kernel import settings as kernel_settings
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.work import Work
 from debussy.queue import inside_a_job
 from debussy.runtime import UpdateCheck, locked
@@ -62,6 +63,13 @@ from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.run import follow
 from debussy_cli.stack import Command, Site
+
+
+def way_out() -> str:
+    """What a person does when an update failed after its merge: an update to the version that runs, which is a pull request that pins it again
+    (ADR 0064 D6)."""
+    v = debussy_version()
+    return f"the way out is an update to {v} (`debussy update apply --version {v}`: a pull request that pins it again)"
 
 
 def sync_step(s: Site) -> Command:

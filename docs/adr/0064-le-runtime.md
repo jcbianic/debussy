@@ -32,6 +32,12 @@ le runtime réécrit l'épingle, synchronise, redémarre, puis **commite et pous
 jour n'est pas le travail d'un agent (ADR 0063, D3) : ce commit est celui de Debussy. Un push refusé (un autre host a poussé
 entre-temps) n'est pas fusionné : le runtime échoue et le dit.
 
+> *Amendement du 2026-12 (carte 331) : le runtime ne commite plus l'épingle et ne la pousse plus. Mettre à jour, c'est écrire
+> l'épingle et son `uv.lock` au brouillon et le publier : la PR « Pin Debussy N+1 » est fusionnée, puis `align` fait la bascule
+> (D5). Le stage `pinning`, `Cycle.pin_failed` et `publish_pin` partent (D4 bis, D4 ter). Une publication refusée laisse l'épingle au
+> brouillon et Debussy sur N. Une synchronisation qui échoue après la fusion fait sortir `align` en échec, Debussy reste sur N et le
+> dit ; la sortie est une mise à jour vers N (D6), c'est-à-dire une PR qui ré-épingle N.*
+
 **D5. Le runtime tient le dépôt de l'instance aligné sur son distant, en avance rapide seulement.** Il consulte le distant comme il
 consulte les tags de Debussy ; quand le distant a avancé (une épingle poussée par un autre host, une définition changée), il tire. Il
 ne fusionne jamais : un arbre modifié ou des commits divergents arrêtent l'alignement, que l'attention signale. Un host B qui tire une

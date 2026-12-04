@@ -185,15 +185,9 @@ def _update_installed(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Se
         if console:  # the former sources again, whether or not the new ones were laid out
             with suppress(stack.StartError, DomainError):
                 stack.stage_console(s, version=debussy_version(), keep=(stack.SERVED,))
-        typer.echo(f"UPDATE: {e}; Debussy keeps running as it was; {way_out()}", err=True)
+        typer.echo(f"UPDATE: {e}; Debussy keeps running as it was; {checkout.way_out()}", err=True)
         return _failed(cycle, why)
     return _ready(cycle, f"to {version}, ")
-
-
-def way_out() -> str:
-    """What a person does when an update failed after its merge: an update to the version that runs, which is a pull request that pins it again."""
-    v = debussy_version()
-    return f"the way out is an update to {v} (`debussy update apply --version {v}`: a pull request that pins it again)"
 
 
 def _failed(cycle: Cycle, why: str) -> bool:

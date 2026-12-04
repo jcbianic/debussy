@@ -223,7 +223,13 @@ def follower(d: Debussy, site: stack.Site) -> Callable[[str], Literal["asked", "
             d.runtime.update(version, agreed=True)
             _follow_to_the_switch(d)
             return "asked"
-        d.runtime.follow(lambda: checkout._run("ALIGN", site, [checkout.sync_step(site)]))
+        try:
+            d.runtime.follow(lambda: checkout._run("ALIGN", site, [checkout.sync_step(site)]))
+        except typer.Exit:  # the pin is the merge's and stays: Debussy keeps its version
+            typer.echo(
+                f"ALIGN: the pull request is merged and the root aligned, but the packages did not sync; {checkout.way_out()}", err=True
+            )
+            raise
         return "moved"
 
     return follow
@@ -248,7 +254,7 @@ def _follow_to_the_switch(d) -> None:  # type: ignore[no-untyped-def]
     while True:
         phase = d.runtime.phase()
         if phase.state == "failed" or phase.why:  # a step failed: the cycle stays going until the start that runs settles it
-            typer.echo(f"ALIGN: the update to {phase.target} failed: {phase.why}", err=True)
+            typer.echo(f"ALIGN: the update to {phase.target} failed: {phase.why}; {checkout.way_out()}", err=True)
             raise typer.Exit(1)
         if phase.stage == "switching" or phase.state == "done":
             return
