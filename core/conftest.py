@@ -1034,6 +1034,8 @@ class InstanceRepo:
 
     def drafted(self) -> list[str]:
         """The subjects of the commits the draft holds beyond `origin/main`, oldest first."""
+        if not self.draft.is_dir():  # a verb that refused before it wrote, and a sweep that only reads, make no draft
+            return []
         return git(self.draft, "log", "--reverse", "--format=%s", "origin/main..HEAD").splitlines()
 
     def land(self, files: dict[str, str], message: str) -> None:

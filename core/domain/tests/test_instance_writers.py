@@ -4,7 +4,7 @@ whoever asks. A verb only the Director may do refuses a session and writes nothi
 
 import pytest
 
-from conftest import git
+from conftest import BOARD, git
 from debussy.agent import AgentEdit, NewAgent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
@@ -71,14 +71,20 @@ def test_the_instances_own_files_are_the_drafts_too(drafted_repo):
 
 
 @pytest.mark.proves("331:C11")
-def test_a_skill_updated_waits_in_the_draft_and_nothing_is_published(drafted_repo):
+def test_what_a_session_writes_waits_in_the_draft_the_root_is_unchanged_and_publish_then_carries_it_to_the_root(drafted_repo):
+    """C11, as the review restated it: a skill's verbs refuse a session (`session_may=False` above), so the writer is a session that writes a
+    board, as in `test_instance_publisher.py`. Its write waits (the pill's `Publier (1)` is `keeper.draft()`), the root is not touched and
+    nothing is published; once the Director publishes, the root holds it and nothing waits."""
     r = drafted_repo
-    declared(r)
-    r.world.assignments.skills.edit("s1", SKILL + "Encore.\n", DIRECTOR)
+    r.world.boards.edit("x", BOARD.format(name="Deux"), SESSION)
     keeper = r.world.keeper(r.settings)
-    assert keeper.draft().subjects == ["skill edit s1"]
-    assert git(r.root, "status", "--porcelain") == ""
+    head = r.head()
+    assert keeper.draft().subjects == ["board edit x"]
+    assert git(r.root, "status", "--porcelain") == "" and r.head() == head
     assert not (r.remote.parent / "gh-state" / "prs.json").exists()
+    keeper.publish(DIRECTOR, lambda version: pytest.fail(f"the pin moved to {version}"))
+    assert keeper.draft().subjects == [] and r.head() == r.origin() != head
+    assert 'name = "Deux"' in (r.root / "boards" / "x.toml").read_text()
 
 
 @pytest.mark.proves("331:C13")
