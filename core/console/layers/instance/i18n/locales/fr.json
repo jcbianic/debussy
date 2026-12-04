@@ -186,7 +186,6 @@
       "prepCheckout": "Préparation : git pull, uv sync, console à côté",
       "ready": "Prête",
       "switch": "Bascule sur le nouveau code",
-      "pin": "Épingle poussée",
       "done": "Réussie",
       "restartBack": "Debussy est revenu",
       "restarting": "Redémarrage de Debussy",
@@ -209,8 +208,7 @@
       "stage": {
         "preparing": "préparation",
         "ready": "prête",
-        "switching": "bascule",
-        "pinning": "épingle"
+        "switching": "bascule"
       }
     },
     "update": {
