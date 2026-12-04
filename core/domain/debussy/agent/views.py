@@ -866,6 +866,7 @@ class ConnectorEntry(View):
     n: int = 0
     at: str = ""
     fix: bool = False  # failed, undefined or lacking a variable (`model.needs_fix`)
+    kind: str = ""  # `local` or `remote`, from its definition in `mcp.toml`; empty when it is not defined
 
 
 class ConnectorSeen(View):
@@ -932,11 +933,15 @@ class ConnectorUsage(View):
 
 
 class ConnectorPage(View):
-    """One server: its `entry` and its definition in `mcp.toml` (`command` and `args`, empty when it is not defined), `unreadable`, why the file defines nothing."""
+    """One server: its `entry` and its definition in `mcp.toml` (`command` and `args` of a local one, `url`, `transport` and the `headers`
+    templates of a remote one; empty when it is not defined), `unreadable`, why the file defines nothing."""
 
     entry: ConnectorEntry
     command: str = ""
     args: list[str] = []
+    url: str = ""
+    transport: str = ""
+    headers: dict[str, str] = {}
     unreadable: str = ""
     usage: ConnectorUsage = ConnectorUsage()
 
