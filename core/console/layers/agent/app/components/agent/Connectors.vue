@@ -2,12 +2,12 @@
 // An agent's MCP connectors (ADR 0098): a tally by state, what the agent's key says (or that it has none and receives the account's, with the
 // line to write to restrict it), a table of its servers with their state, last run and calls over 30 days, and apart what its runs saw
 // without it declaring them. Agent's rule gives the lines already sorted, worst first, and the state of each: nothing is judged here.
-// Presenter: attaching and detaching are the region's (`attach`, `detach`); an act bar gives the key's mode and « Attacher », a row's ⊘ detaches, and an
+// Presenter: attaching and detaching are the region's (`attach`, `detach`); an act bar gives the key's mode as a segmented control « Reçoit » (a click writes nothing: it emits `mode`, or opens « Attacher » for none → strict, and the region opens the step that writes; its `banner` slot sits under the bar) and « Attacher », a row's ⊘ detaches, and an
 // agent with no key gets the column « En strict » (what the passage would keep or lose).
-import { connectorMode, connectorTally, type AgentConnectors, type ConnectorEntry, type ConnectorLine } from "../../utils/agentConnectors.ts";
+import { connectorTally, modeStep, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type Mode } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string; version?: number }>();
-defineEmits<{ attach: [servers: string[]]; detach: [server: string] }>();
+const emit = defineEmits<{ attach: [servers: string[]]; detach: [server: string]; mode: [to: Mode] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const mode = computed(() => props.connectors.mode);
@@ -24,15 +24,23 @@ const rowAttrs = (l: ConnectorLine) => ({ "data-test": "agent-mcp", ...(l.pendin
 const tally = computed(() => connectorTally(props.connectors, tongue.value));
 const none = computed(() => props.connectors.declared != null && !props.connectors.declared.length);
 const unread = computed(() => props.connectors.unread);
-const modePill = computed(() => connectorMode(mode.value, tongue.value));
+const MODES = computed(() => [
+  { id: "account" as const, label: t("agent.connector.mode.account"), icon: "i-lucide-cloud", hint: t("agent.connector.mode.accountHint") },
+  { id: "strict" as const, label: t("agent.connector.mode.strict"), icon: "i-lucide-shield", hint: t("agent.connector.mode.strictHint") },
+  { id: "none" as const, label: t("agent.connector.mode.none"), icon: "i-lucide-circle-slash", hint: t("agent.connector.mode.noneHint") },
+]);
+const attaching = ref(false);
+const ask = (to: Mode) => { if (modeStep(mode.value as Mode, to) === "attach") attaching.value = true; else emit("mode", to); };
 </script>
 
 <template>
   <div class="mcp" data-test="agent-mcp-view">
     <div v-if="acts" class="mcp-bar" data-test="agent-mcp-bar">
-      <span class="pill" data-outline :data-mode="mode" data-test="agent-mcp-mode"><UIcon :name="modePill.icon" class="icon-s" aria-hidden="true" />{{ modePill.label }}</span>
-      <AgentConnectorAttach :candidates="candidates ?? []" :busy="busy" @attach="$emit('attach', $event)" />
+      <div class="mcp-mode"><span>{{ t("agent.connector.mode.label") }}</span>
+        <BaseSegmented :model-value="(mode as Mode)" :options="MODES" :label="t('agent.connector.mode.label')" :busy="busy" data-test="agent-mcp-mode" @update:model-value="ask" /></div>
+      <AgentConnectorAttach v-model:open="attaching" :candidates="candidates ?? []" :busy="busy" @attach="$emit('attach', $event)" />
     </div>
+    <slot name="banner" />
     <p v-if="version && pending" class="mcp-version agent-title" data-test="agent-mcp-version">{{ t("agent.connector.version", { n: version }) }}</p>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="agent-mcp-failure">{{ failure }}</BaseNotice>
     <template v-if="none">

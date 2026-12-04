@@ -303,6 +303,9 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .mcp-cmd code { min-width: 0; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
 .mcp-cmd .mcp-why { flex-basis: 100%; }
 .mcp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mcp-mode { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
+.mcp-band { display: grid; gap: 10px; min-width: 0; }
+.mcp-band .strict__acts { justify-content: flex-start; flex-wrap: wrap; }
 .strict { display: grid; gap: 14px; }
 .strict__figures { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
 .strict__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
