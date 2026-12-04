@@ -7,7 +7,7 @@ import Settings from "./Settings.vue";
 
 const agent = (o: Partial<AgentView> = {}): AgentView => ({ id: "lead", harness: "claude", model: "", effort: "", declared_by: ["instance"], error: "", ...o }) as AgentView;
 const settings = (o: Partial<AgentSettings> = {}): AgentSettings => ({ model: "sonnet", model_from: "instance", effort: "", effort_from: "harness", ...o });
-const props = (o: Record<string, unknown> = {}) => ({ agent: agent(), settings: settings(), busy: false, failure: "", saved: 0, ...o });
+const props = (o: Record<string, unknown> = {}) => ({ agent: agent(), settings: settings(), busy: false, failure: "", ...o });
 const group = (el: Element | null) => [...el!.querySelectorAll("button")];
 const pressedOf = (el: Element | null) => group(el).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.getAttribute("data-value") ?? b.textContent!.trim());
 
@@ -59,15 +59,15 @@ test("a click emits the one field changed: a model, « Default » as the empty v
   assert.deepEqual(emitted.edit, [[{ model: "opus" }], [{ effort: "high" }]]);
 });
 
-test("while the write is under way every segment is disabled and the one chosen beats", async () => {
+test("while the write is under way its group is disabled and the one chosen beats; the other group is not", async () => {
   const { find, set } = await mount(Settings, props());
   group(find("[data-test=agent-model]"))[2]!.click();
-  await set({ busy: true });
+  await set({ busy: true, fields: { model: { state: "saving", value: "opus", why: "" } } });
   const buttons = group(find("[data-test=agent-model]"));
   assert.equal(buttons.every((b) => b.hasAttribute("disabled")), true);
   assert.equal(buttons[2]!.getAttribute("aria-pressed"), "true");
   assert.equal(buttons[2]!.hasAttribute("data-busy"), true);
-  assert.equal(group(find("[data-test=agent-effort]")).every((b) => b.hasAttribute("disabled")), true);
+  assert.equal(group(find("[data-test=agent-effort]")).some((b) => b.hasAttribute("disabled")), false);
 });
 
 test("on a refusal the notice says the brick's words and the segment is back on the file's value", async () => {
@@ -94,12 +94,10 @@ test("a model the list does not hold is a sixth segment named as a person says i
   assert.deepEqual(pressedOf(find("[data-test=agent-model]")), ["Haiku"]);
 });
 
-test("the note under the groups says it holds for the next sessions; « Enregistré. » comes only after a save", async () => {
-  const { find, set } = await mount(Settings, props());
+test("the note under the groups says it holds for the next sessions", async () => {
+  const { find } = await mount(Settings, props());
   assert.match(find("[data-test=agent-settings-note]")!.textContent!, /Vaut pour ses prochaines sessions\./);
   assert.equal(find("[data-test=agent-settings-saved]"), null);
-  await set({ saved: 1 });
-  assert.match(find("[data-test=agent-settings-saved]")!.textContent!, /Enregistré\./);
 });
 
 test("an agent on Vibe reads Vibe's defaults as facts, with the lock line, and has no control", async () => {
@@ -122,4 +120,36 @@ test("an agent whose file does not read is read-only, with the reason the brick 
   const { find } = await mount(Settings, props({ agent: agent({ error: "ligne 3 : clé inconnue" }) }));
   assert.match(find("[data-test=agent-settings-readonly]")!.textContent!, /ligne 3 : clé inconnue/);
   assert.equal(find("[data-test=agent-effort]"), null);
+});
+
+test("a field being saved is said beside its label, its chosen segment pressed, and the other group stays clickable", async () => {
+  const { find } = await mount(Settings, props({ busy: true, fields: { model: { state: "saving", value: "opus", why: "" } } }));
+  assert.match(find("[data-test=agent-model-status]")!.textContent!, /Écriture en cours/);
+  assert.deepEqual(pressedOf(find("[data-test=agent-model]")), ["Opus"]);
+  assert.equal(find("[data-test=agent-effort-status]"), null);
+  assert.ok(group(find("[data-test=agent-effort]")).every((b) => !b.disabled));
+});
+
+test("a taken field says it is taken and that it applies to the next sessions", async () => {
+  const { find } = await mount(Settings, props({ fields: { effort: { state: "taken", value: "high", why: "" } } }));
+  const status = find("[data-test=agent-effort-status]")!;
+  assert.equal(status.getAttribute("data-state"), "taken");
+  assert.match(status.textContent!, /Pris en compte/);
+  assert.match(status.textContent!, /prochaines sessions/);
+});
+
+test("a taken field says the publication still to come while the draft waits, as it is under way, or stuck", async () => {
+  const said = async (publication: string) => (await mount(Settings, props({ publication, fields: { model: { state: "taken", value: "opus", why: "" } } }))).find("[data-test=agent-model-status]")!.textContent!;
+  assert.match(await said("pending"), /publication/i);
+  assert.doesNotMatch(await said("pending"), /prochaines sessions/);
+  assert.match(await said("pending"), /publication/i);
+  assert.match(await said("publishing"), /publication en cours/i);
+  assert.match(await said("stuck"), /bloquée/i);
+});
+
+test("a refused field says why", async () => {
+  const { find } = await mount(Settings, props({ fields: { model: { state: "refused", value: "opus", why: "éditez-le à la main" } } }));
+  const status = find("[data-test=agent-model-status]")!;
+  assert.equal(status.getAttribute("data-state"), "refused");
+  assert.match(status.textContent!, /Refusé.*éditez-le à la main/);
 });

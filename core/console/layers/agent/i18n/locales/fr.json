@@ -232,7 +232,6 @@
       "vibeLocked": "Le choix du modèle et de l'effort de Vibe viendra avec la liste de ses modèles.",
       "noFile": "Cet agent n'a pas de fichier : son modèle et son effort ne se règlent qu'une fois son fichier écrit.",
       "unreadable": "Son fichier ne se lit pas ({why}) : il se corrige à la main.",
-      "saved": "Enregistré.",
       "applies": "Vaut pour ses prochaines sessions.",
       "from": {
         "instance": "défaut de l'instance",
@@ -263,6 +262,15 @@
         "pattern": "l'interdit",
         "connector": "le connecteur",
         "relief": "la relève au seuil de contexte"
+      },
+      "status": {
+        "saving": "Écriture en cours…",
+        "taken": "Pris en compte.",
+        "refused": "Refusé : {why}",
+        "leftNext": "S'applique à ses prochaines sessions.",
+        "leftPending": "En attente de la publication du brouillon.",
+        "leftPublishing": "Publication en cours.",
+        "leftStuck": "Publication bloquée : voir l'en-tête."
       }
     },
     "rail": {

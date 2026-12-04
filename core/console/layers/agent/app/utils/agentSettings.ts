@@ -45,3 +45,15 @@ export const effortSource = (s: AgentSettings, harness: string): Source => {
   }
   return { key: harness === "vibe" ? FROM.vibe : FROM.claude };
 };
+
+/** What a value taken into the file still waits for, from the instance's draft (`GET /instance/draft`, which the header reads under the key
+ * `instance-draft`): `pending` (its gesture waits to be published, or the publication is asked), `publishing` (under way), `stuck` (the
+ * draft keeps its writes: a conflict or a failure), `""` when nothing waits (no draft kept, or all published). */
+export type Draft = { armed: boolean; asked: boolean; count: number; outcome?: { state: string } | null };
+export const publicationOf = (w: Draft | null | undefined): "" | "pending" | "publishing" | "stuck" => {
+  if (!w?.armed) return "";
+  const state = w.outcome?.state;
+  if (state === "publishing") return "publishing";
+  if (w.count && (state === "conflict" || state === "failed")) return "stuck";
+  return w.asked || w.count ? "pending" : "";
+};

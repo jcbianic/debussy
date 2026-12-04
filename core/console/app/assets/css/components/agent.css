@@ -386,18 +386,16 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-set__label { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .agent-set__row { display: flex; align-items: center; gap: 8px; margin: 0; }
 .agent-set__source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; margin: 0; color: var(--sk-ink2); font-size: 12px; line-height: 1.4; }
+.agent-set__status { display: inline-flex; align-items: baseline; gap: 4px; margin-left: 8px; color: var(--sk-ink2); font-size: 12px; font-weight: 400; }
+.agent-set__status[data-state="taken"] { color: var(--sk-ok); }
+.agent-set__status[data-state="refused"] { color: var(--sk-bad); }
 .agent-set__source code { color: var(--sk-ink); font-size: 11.5px; }
 /* A group holds on one line in the 320 px rail (Default and five efforts, 8 px of padding where base.css gives 12); it wraps only when a model
    outside the list makes a sixth segment. */
 .agent-set .segmented { display: flex; flex-wrap: wrap; gap: var(--sk-stroke); overflow: hidden; background: var(--sk-line2); }
 .agent-set .segmented button { flex: 1 1 auto; padding: 5px 8px; border-left: 0; }
-/* What the settings hold for: « Enregistré. » comes after a save, in the `info` tone, then fades by itself (an animation, no timer). */
+/* What the settings hold for: the next sessions (the status of each field, beside its label, says where its own value stands). */
 .agent-note { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; color: var(--sk-ink2); font-size: 12px; line-height: 1.4; }
-.agent-note[data-flash] { animation: agent-note-flash 2.4s ease-out both; }
-.agent-note__saved { animation: agent-note-saved 2.4s ease-out both; }
-@keyframes agent-note-flash { from { background: color-mix(in oklab, var(--sk-info) 14%, transparent); color: var(--sk-ink); } to { background: transparent; color: var(--sk-ink2); } }
-@keyframes agent-note-saved { 0%, 85% { opacity: 1; } 100% { opacity: 0; font-size: 0; } }
-@media (prefers-reduced-motion: reduce) { .agent-note[data-flash] { animation: none; } }
 
 /* The harness group: two equal halves, each with its logo; a harness that cannot launch is greyed (card 196, T4b). */
 .agent-set .segmented--harness button { display: inline-flex; flex: 1 1 0; padding: 8px; font-size: 13.5px; align-items: center; justify-content: center; gap: 6px; }
