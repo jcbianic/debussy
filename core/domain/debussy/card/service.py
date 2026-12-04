@@ -168,6 +168,7 @@ from debussy.card.views import (
     CardView,
     CloneTree,
     ColumnDrain,
+    Comment,
     Commented,
     Comments,
     CostFamily,
@@ -458,11 +459,11 @@ class Cards:
         )
         self._kinds: dict[type, tuple[Callable[[str, Any], object] | None, Callable[[CardEntry, Any, Caller, _Pen, Any], _Penned]]] = {
             Write: (lambda key, line: self._asker(key, line.to), self._written),  # read first: whom the line it answers asked
-            Decide: (None, self._decided),
+            Decide: (self._sources_of, self._decided),  # read first, as a send of comments: the sources of the files commented at a line
             Ask: (None, self._demanded),
             Progress: (None, self._progressed),
             Branch: (None, self._branched),
-            Comments: (lambda key, line: {r.artifact: self._source(key, r.artifact) for r in line.comments if r.line}, self._commented),
+            Comments: (self._sources_of, self._commented),
             Review: (self._diff_of, self._reviewed),  # read first: the diff of the card's branch, and each comment's place in it
             Answers: (None, self._replied),
             ln.Measure: (None, self._measured),
@@ -1311,7 +1312,11 @@ class Cards:
             route,
         )
 
-    def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, _: None) -> _Penned:
+    def _sources_of(self, key: str, line: Comments | Decide) -> dict[int, Sequence[str]]:
+        """What a send of comments reads first, the lock released: the lines of each file commented at a line (`source`)."""
+        return {r.artifact: self._source(key, r.artifact) for r in line.comments if r.line}
+
+    def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]) -> _Penned:
         """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
         A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes its handler, and a
         refused message leaves the decision taken. Any decision ends the card's servers: starting one again costs nothing. It is
@@ -1327,20 +1332,33 @@ class Cards:
         if j.gate(journal) > line.seen:
             raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)), line.seen)
         rules = self._cycle_for(c.board).cards
-        ok = rules.allow(self._facts(c, journal, held), line.decision, line.option, line.note)
+        made, spoken = self._remarked(c, line.comments, caller, pen, sources)  # judged and kept, written after the decision is allowed
+        note = ln.returned_note(line.note, [m.said for m in made]) if made else line.note.strip()
+        ok = rules.allow(self._facts(c, journal, held), line.decision, line.option, note)
         ahead = rules.gates(self._facts(c, journal, held))
-        note = line.note.strip()
         names = pen.keep(line.files)
         choice = Choice(ok.decision, ok.option, note, ok.green)
+        for m in made:
+            pen.put(m.entry)
         e = pen.put(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, line.seen, names))
         asked = self._ask(c, line.ask, caller, pen.put) if line.ask is not None else None
         taken = j.taken(e, self._names([caller]))
         opened = rules.gates(self._facts(c, *self._journal(c.id)))
         return _Penned(
             lambda told, why: Decided(taken=taken, told=told, why=why),
-            self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else "", ahead, opened), names),
+            self._with_paths(
+                c, self._decision_message(taken.text, ok.green, line, made, spoken, asked.text if asked else "", ahead, opened), names
+            ),
             then=lambda: self._decided_then(c, caller),
         )
+
+    @staticmethod
+    def _decision_message(
+        taken: str, green: bool, line: Decide, made: Sequence[ln.Remark], spoken: Sequence[str], asked: str, ahead: Any, opened: Any
+    ) -> str:
+        """What the handler is told of a decision: the decision, with the summary for its note when comments came with it, then them."""
+        text = ln.decision_told(taken, green, line.note.strip(), asked, ahead, opened)
+        return text + (f"\n\n{ln.comments_told(spoken, made, decided=True)}" if made else "")
 
     def _decided_then(self, c: CardEntry, caller: Caller) -> None:
         """What follows a decision, the lock released: the card's servers end, and when it is a sub-card, its board's reunions are asked,
@@ -1430,11 +1448,23 @@ class Cards:
         Director's mark, or both; the last mark of a key and config holds for the capture's commit), a zone of one, any other
         artifact but a questionnaire as a whole, a line or a range of a file's text (`sources`: its lines, read first with the lock
         released, as `source` numbers them; the first line's text is kept), a box of a dag. A comment moves nothing."""
+        made, spoken = self._remarked(c, line.comments, caller, pen, sources)
+        for m in made:
+            pen.put(m.entry)
+        body = ln.comments_told(spoken, made)
+        text = "\n".join(m.said for m in made)
+        return _Penned(lambda told, why: Commented(text=text, count=len(made), told=told, why=why), body)
+
+    def _remarked(
+        self, c: CardEntry, comments: Sequence[Comment], caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]
+    ) -> tuple[list[ln.Remark], list[str]]:
+        """What a send of comments makes (`ln.remark`: judged on the card as it is, its files kept) and what each says, then where its
+        files are; nothing is written: the caller puts the lines, with what else is written with them."""
         journal, held = self._journal(c.id)
         words = self._words([c]).get((c.board, c.type), Words())
         made: list[ln.Remark] = []
-        spoken: list[str] = []  # what each says, then where its files are
-        for r in line.comments:
+        spoken: list[str] = []
+        for r in comments:
             a = held.get(r.artifact)
             names = pen.keep(r.files)
             stamp = ln.Stamp(c.id, self._clock(), caller, c.state)
@@ -1453,11 +1483,7 @@ class Cards:
             if a is not None and made[-1].on == "zone":  # the capture's path told beside the place
                 said += f"\n  capture : {self._artifacts.path(f'card:{c.id}', a)}"
             spoken.append(self._with_paths(c, said, names))
-        for m in made:
-            pen.put(m.entry)
-        body = ln.comments_told(spoken, made)
-        text = "\n".join(m.said for m in made)
-        return _Penned(lambda told, why: Commented(text=text, count=len(made), told=told, why=why), body)
+        return made, spoken
 
     def _diff_of(self, key: str, line: Review) -> tuple[str, str, builtins.list[ln.Spotted]]:
         """What a review reads first, the lock released: the diff of the card's branch as git says it now (its branch, its last

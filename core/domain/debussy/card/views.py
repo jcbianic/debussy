@@ -476,6 +476,7 @@ class Decide(BaseModel, Writes["Decided"]):
     )  # the place of the last line of the card's journal the Director read (`CardDetail.seen`): a line that changed the gate since refuses it, STALE (ADR 0102)
     ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
     files: list[Attachment] = []  # kept by the card, named by the decision's line and told with its note (ADR 0080)
+    comments: list[Comment] = []  # a send of comments written with the decision, before it, in its transaction (card 349)
 
 
 class Pruned(View):

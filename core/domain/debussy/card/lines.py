@@ -95,6 +95,8 @@ def checked[L: Writes[object]](line: L, caller: Caller) -> L:
     of the size its kind takes, each comment of the shape its place takes (a mark is the Director's)."""
     if isinstance(line, Comments):
         _checked_comments(line.comments, caller)
+    if isinstance(line, Decide) and line.comments:
+        _checked_comments(line.comments, caller)
     if isinstance(line, Review):
         if not line.comments:
             raise invalid("REVIEW", "un lot de revue porte au moins un commentaire")
@@ -271,14 +273,19 @@ def _on_mark(r: Comment, where: tuple[str, str, str], expect: str, line: Callabl
     return Remark(line(mark=r.mark), j.mark_said(*where, r.mark, expect, r.text.strip()), "mark", r.mark)
 
 
-def comments_told(spoken: Sequence[str], made: Sequence[Remark]) -> str:
+def returned_note(summary: str, said: Sequence[str]) -> str:
+    """The note of a decision that carries comments: the summary, then a dash for each comment (what it says, no paths)."""
+    return "\n".join([s for s in (summary.strip(),) if s] + [f"- {t}" for t in said])
+
+
+def comments_told(spoken: Sequence[str], made: Sequence[Remark], decided: bool = False) -> str:
     """What the card's handler is told of a send of comments, once: each one (`spoken`: what it says, then where its files are),
     and what an `adjust` means when one is on a capture (a line's mark says its own word); boxes only: each line already says whose
     it is and where."""
     if all(m.on == "box" for m in made):
         return "\n".join(spoken)
     adjusted = any(m.on == "mark" and m.mark == "adjust" for m in made)
-    return "Retour :\n" + "\n".join(f"- {t}" for t in spoken) + (f"\n\n{j.ADJUST_NOTE}" if adjusted else "")
+    return "Retour :\n" + "\n".join(f"- {t}" for t in spoken) + (f"\n\n{j.ADJUST_NOTE if decided else j.ADJUST_TOLD}" if adjusted else "")
 
 
 # ------------------------------------------------------------------------------------- comments on lines of the diff

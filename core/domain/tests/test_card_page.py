@@ -852,6 +852,21 @@ def test_an_adjust_tells_what_was_expected_and_ends_the_message_once_with_what_t
     assert lines[-1] == ending and lines.count(ending) == 1
 
 
+@pytest.mark.proves("349:C3")
+def test_an_adjust_sent_with_a_decision_keeps_the_statement_and_drops_the_sentence_that_the_card_stays(shots, tmp_path):
+    [a] = [c.id for c in put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")]
+    (tmp_path / "d.txt").write_text("d")
+    shots.cards.deposit("1", "demo", [tmp_path / "d.txt"], HANDLER)
+    shots.cards.write(
+        "1",
+        Decide(seen=seen_of(shots.cards, "1"), decision="validation", option="fix", comments=[Comment(artifact=a, mark="adjust")]),
+        DIRECTOR,
+    )
+    told = shots.sessions.get("card-1").messages[-1].body
+    assert told.startswith("Décision, Validation : Corriger.") and "À ajuster : ces écrans ne tiennent pas l'attendu" in told
+    assert "la carte ne bouge pas" not in told
+
+
 def test_a_mark_with_a_text_and_an_expect_says_both(shots, tmp_path):
     [a] = [c.id for c in put(shots, tmp_path, shot("a.png", expect="Ça tient."), commit="aaaaaaa")]
     shots.cards.write("1", Comment(artifact=a, mark="adjust", text="Trop haut"), DIRECTOR)

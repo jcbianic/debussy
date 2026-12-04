@@ -363,6 +363,24 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     assert deposit.id != questions.id
 
 
+@pytest.mark.proves("349:C7")
+def test_a_decision_carries_its_comments_and_writes_them_before_it(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    shown = world.cards.deposit("1", "demo", [f])[0]
+    seen = client.get("/cards/1").json()["seen"]
+    body = {"decision": "validation", "option": "fix", "note": "À reprendre.", "seen": seen}
+    comments = [{"artifact": shown.id, "text": "Trop bas."}]
+    too_many = client.post("/cards/1/decisions", json={**body, "comments": comments * 101})
+    assert too_many.status_code == 422 and too_many.json()["code"] == "COMMENT"
+    decided = client.post("/cards/1/decisions", json={**body, "comments": comments})
+    assert decided.status_code == 200 and decided.json()["taken"]["note"] == "À reprendre.\n- demo.gif : « Trop bas. »"
+    kinds = [e["kind"] for e in client.get("/cards/1").json()["journal"]]
+    assert kinds[-2:] == ["comment", "decision"]
+
+
 def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     world.define("auto", AUTO + '[[types.artifacts]]\nid = "questions"\nform = "questionnaire"\n')
     client.post("/cards", json={"title": "T", "board": "auto"})
