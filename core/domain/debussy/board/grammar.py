@@ -910,6 +910,8 @@ class _Reader:
         self.unique([r.repository for r in found if r.repository], "repositories")  # slots, empty, are no repository twice
         if found and sum(r.default for r in found) != 1:
             raise self.bad("repositories", "un dépôt, et un seul, est par défaut (default = true)")
+        if sum(r.outgoing for r in found) > 1:
+            raise self.bad("repositories", "un seul dépôt part chez Anthropic par board (outgoing = true)")
         return found
 
     def connected(self, x: dict[str, Any], at: str) -> Repository:

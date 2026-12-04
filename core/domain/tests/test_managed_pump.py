@@ -46,7 +46,9 @@ class Anthropic:
         cut_after: int | None = None,
         hold: bool = False,
         after_result: list[dict[str, Any]] | None = None,
+        drop_results: int = 0,
     ):
+        self.drop_results = drop_results  # the first posts of a tool's result are cut: the connection closes with no answer
         self.script = script or [TURN]
         self.after_result = after_result or []  # what it emits when a custom tool's result arrives
         self.cut_after = cut_after
@@ -83,6 +85,10 @@ class Anthropic:
                 if outer.refuse:
                     return self._json(401, {})
                 body = self._body()
+                if outer.drop_results and any(e.get("type") == "user.custom_tool_result" for e in body.get("events", [])):
+                    outer.drop_results -= 1
+                    self.close_connection = True
+                    return
                 outer.received.append(("POST", self.path, body))
                 if self.path == "/v1/environments":
                     return self._json(200, {"id": "env_1"})
@@ -521,6 +527,27 @@ def test_a_stream_cut_after_the_call_does_not_run_it_twice(tmp_path, anthropic, 
 
 
 @pytest.mark.proves("334:C2")
+def test_a_cut_while_the_result_is_sent_reconnects_and_the_deposit_is_made_once(tmp_path, anthropic, door):
+    deposits: list[str] = []
+
+    def answer(body):
+        deposits.append(body["files"]["avis.md"])  # the Card's side: one artifact per run of the command
+        return 200, "déposé", "", 0
+
+    hq = door(answer)
+    api = anthropic(
+        [call(1, argv=["card", "artifact", "--id", "7", "--file", "avis.md"], files={"avis.md": "Bon travail"})],
+        cut_after=1,
+        after_result=AFTER,
+        drop_results=2,
+    )
+    c = tooled(tmp_path, api, hq)
+    assert wait_ended(c, c.launch(launch(tmp_path))).exit_code == 0
+    assert len(deposits) == 1 and len(api.sent("user.custom_tool_result")) == 1
+    assert (tmp_path / "managed-home" / "sessions" / "sesn_1.tools").read_text().split() == ["start", "evt_101", "done", "evt_101"]
+
+
+@pytest.mark.proves("334:C2")
 def test_a_pump_that_died_between_start_and_done_does_not_replay_and_answers_lost_before_the_message(tmp_path, anthropic, door):
     hq = door()
     api = anthropic()
@@ -610,18 +637,24 @@ def test_a_launch_whose_kit_carries_no_outgoing_repository_is_refused_and_nothin
 
 
 @pytest.mark.proves("334:C8")
-def test_each_outgoing_repository_is_mounted_with_the_token_which_is_in_no_file_of_the_run(tmp_path, anthropic):
+def test_the_outgoing_repository_is_mounted_with_the_token_which_is_in_no_file_of_the_run(tmp_path, anthropic):
     api = anthropic()
     c = cloud(tmp_path, api)
-    kit = Kit(agent="a", outgoing=("acme/site", "acme/docs"))
+    kit = Kit(agent="a", outgoing=("acme/site",))
     wait_ended(c, c.launch(launch(tmp_path, kit=kit)))
     (created,) = api.posts("/v1/sessions")
-    assert created["resources"] == [
-        {"type": "github_repository", "url": f"https://github.com/{r}", "authorization_token": PAT} for r in ("acme/site", "acme/docs")
-    ]
+    assert created["resources"] == [{"type": "github_repository", "url": "https://github.com/acme/site", "authorization_token": PAT}]
     for f in (tmp_path / "logs").iterdir():  # the stream, the pump's configuration, its stderr: the token is in none
         assert PAT not in f.read_text(errors="replace"), f.name
     assert not [s for s in api.sent("user.message") if PAT in json.dumps(s)]
+
+
+def test_a_launch_with_two_outgoing_repositories_is_refused_and_nothing_is_sent(tmp_path, anthropic):
+    api = anthropic()
+    c = cloud(tmp_path, api)
+    with pytest.raises(LaunchError, match="un seul dépôt"):
+        c.launch(launch(tmp_path, kit=Kit(agent="a", outgoing=("acme/site", "acme/docs"))))
+    assert api.received == []
 
 
 def test_the_outgoing_repositories_are_no_part_of_the_content_of_the_platforms_agent(tmp_path, anthropic):

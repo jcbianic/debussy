@@ -232,27 +232,49 @@ class Pump:
     def _tool(self, ev: dict[str, Any]) -> None:
         """Answer one call of the tool, at most once: its journal says whether it started, and whether its result is sent."""
         ident = str(ev.get("id"))
+        self.dir.joinpath("sessions").mkdir(parents=True, exist_ok=True)
         journal = self.dir / "sessions" / f"{self.sid}.tools"
-        try:
-            marks = [x.split() for x in journal.read_text().splitlines()]
-        except OSError:
-            marks = []
-        if ("done", ident) in map(tuple, marks):
-            return
-        if ("start", ident) in map(tuple, marks):
-            text, failed = LOST, True
-        else:
-            self._mark(journal, "start", ident)
-            text, failed = self._execute(ev)
-        self._send(
-            {
-                "type": "user.custom_tool_result",
-                "custom_tool_use_id": ident,
-                "content": [{"type": "text", "text": text}],
-                "is_error": failed,
-            }
-        )
-        self._mark(journal, "done", ident)
+        with open(self.dir / "sessions" / f"{self.sid}.tools.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # a second pump of the session (the first one still stopping) waits its turn
+            try:
+                marks = [tuple(x.split()) for x in journal.read_text().splitlines()]
+            except OSError:
+                marks = []
+            if ("done", ident) in marks:
+                return
+            if ("start", ident) in marks:
+                text, failed = LOST, True
+            else:
+                self._mark(journal, "start", ident)
+                text, failed = self._execute(ev)
+            self._deliver(
+                {
+                    "type": "user.custom_tool_result",
+                    "custom_tool_use_id": ident,
+                    "content": [{"type": "text", "text": text}],
+                    "is_error": failed,
+                }
+            )
+            self._mark(journal, "done", ident)
+
+    def _deliver(self, ev: dict[str, Any]) -> None:
+        """Send a result the command already ran for: a cut is tried again, as the stream's are, and never runs the command again."""
+        failures = 0
+        while True:
+            try:
+                self.api.call("POST", f"/v1/sessions/{self.sid}/events", {"events": [ev]})
+                return
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403):
+                    raise Ended("pump", "la clé Anthropic est refusée") from None
+                if e.code < 500 and e.code != 429:
+                    raise Ended("pump", f"Anthropic répond {e.code}") from None
+            except (OSError, ValueError):
+                pass
+            failures += 1
+            if failures > RETRIES:
+                raise Ended("platform", "la plateforme ne répond plus") from None
+            time.sleep(min(self.cfg.get("backoff", 1.0) * failures, 10.0))
 
     @staticmethod
     def _mark(journal: Path, what: str, ident: str) -> None:

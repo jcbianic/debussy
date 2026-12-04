@@ -2001,6 +2001,13 @@ def test_a_repository_is_outgoing_only_when_its_file_says_so():
     assert e.value.kind is Kind.INVALID and "repositories[0].outgoing" in e.value.why
 
 
+def test_a_board_with_two_outgoing_repositories_is_refused():
+    two = OUTGOING.format(value="true") + '[[repositories]]\nid = "docs"\nrepository = "acme/docs"\noutgoing = true\n'
+    with pytest.raises(DomainError) as e:
+        grammar.parse(minimal(two))
+    assert e.value.kind is Kind.INVALID and "un seul dépôt part" in e.value.why
+
+
 def test_a_board_template_that_marks_a_repository_outgoing_is_refused():
     """Rien ne part chez qui tire le template : le drapeau est l'acte de celui qui possède le board."""
     text = minimal(OUTGOING.format(value="true"))
