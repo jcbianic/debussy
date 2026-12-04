@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, attachable, connectorMode, connectorTargets, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
+import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, attachable, connectorMode, connectorTargets, modeStep, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR = tongueOf("fr");
 
@@ -81,4 +81,10 @@ test("the targets of a server: the agents the files declare, ticked where their 
   const entry = { server: "github" };
   const targets = connectorTargets({ agents: [a("r", ["github"]), a("s", []), a("c", null), a("x", ["github"], []), a("v", null, ["instance"], "unread")] }, entry);
   assert.deepEqual(targets.map((t) => [t.id, t.named, t.mode, t.unread]), [["r", true, "strict", false], ["s", false, "none", false], ["c", false, "account", false], ["v", false, "unread", true]]);
+});
+
+test("a click on a mode never writes: it names the step that does, by the pair (from, to)", () => {
+  const table = [["account", "strict", "dialog"], ["account", "none", "dialog"], ["strict", "account", "banner"], ["none", "account", "banner"], ["strict", "none", "banner"], ["none", "strict", "attach"]] as const;
+  for (const [from, to, step] of table) assert.equal(modeStep(from, to), step, `${from} → ${to}`);
+  for (const m of ["account", "strict", "none"] as const) assert.equal(modeStep(m, m), null);
 });

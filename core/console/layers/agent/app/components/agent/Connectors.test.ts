@@ -57,9 +57,9 @@ test("without a key: a warning says what it receives, no line to copy is offered
   assert.equal(findAll("[data-test=agent-mcp-detach]").length, 0);
 });
 
-test("the act bar says the key's mode in a pill, and attaching emits the servers asked", async () => {
+test("the act bar says the key's mode as a segmented control, and attaching emits the servers asked", async () => {
   const { find, emitted } = await mount(Connectors, { ...props, candidates: [{ server: "slack", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" }] });
-  assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /strict/);
+  assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /Strict/);
   (find("[data-test=attach-pop] input") as HTMLInputElement).click();
   await new Promise((r) => setTimeout(r));
   (find("[data-test=attach-go]") as HTMLButtonElement).click();
@@ -78,8 +78,8 @@ test("on a strict key each row has a Détacher, which emits its server; a refusa
 test("a key that names nothing says so and draws no table", async () => {
   const { find } = await mount(Connectors, { ...props, connectors: { ...strict, declared: [], mode: "none", lines: [], leaks: [], problems: 0 } });
   assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /mcp = \[\]/);
-  assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /aucun/);
-  assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /--account/);   // the way back to the account's connectors is said
+  assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /Aucun/);
+  assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /« Compte » lui rend/);   // the way back to the account's connectors is said, by the mode control
   assert.ok(find("[data-test=attach-trigger]"));   // attaching stays possible: no warning, it loses nothing
   assert.equal(find("table"), null);
 });
@@ -120,4 +120,23 @@ test("with nothing pending there is no pill and no version line", async () => {
   const { find } = await mount(Connectors, { ...props, version: 14 });
   assert.equal(find("[data-test=agent-mcp-next]"), null);
   assert.equal(find("[data-test=agent-mcp-version]"), null);
+});
+
+test("the mode is a segmented control « Reçoit »: the current one pressed, a click emits the mode asked and nothing else", async () => {
+  const { find, findAll, emitted } = await mount(Connectors, props);
+  const seg = findAll("[data-test=agent-mcp-mode] button");
+  assert.deepEqual(seg.map((b) => [b.textContent!.trim(), b.getAttribute("aria-pressed")]), [["Compte", "false"], ["Strict", "true"], ["Aucun", "false"]]);
+  assert.match(find("[data-test=agent-mcp-bar]")!.textContent!, /Reçoit/);
+  (seg[2] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.mode, [["none"]]);
+  assert.equal(emitted.attach, undefined);
+  assert.equal(emitted.detach, undefined);
+});
+
+test("none → strict opens the Attacher list here and emits nothing", async () => {
+  const { findAll, emitted } = await mount(Connectors, { ...props, connectors: { ...strict, declared: [], mode: "none", lines: [], leaks: [] } as AgentConnectors, candidates: [] });
+  (findAll("[data-test=agent-mcp-mode] button")[1] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(emitted.mode, undefined);
+  assert.ok(document.querySelector("[data-test=attach-pop]"));
 });
