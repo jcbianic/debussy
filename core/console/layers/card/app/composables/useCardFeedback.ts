@@ -20,8 +20,13 @@ const keep = (card: string, items: CardFeedbackItem[]) => {
 /** What goes to the gateway: the comment alone, without where it was made nor what it quotes. */
 const toComment = ({ artifact, text, mark, line, end_line, box, zone, files }: CardFeedbackItem): CardComment => ({ artifact, text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(zone ? { zone } : {}), ...(files?.length ? { files } : {}) });
 
-export function useCardFeedback(card: () => string, detail: () => Pick<CardDetail, "groups" | "handler"> | null | undefined, refresh: () => Promise<unknown>) {
+/** `card` is the card's identifier. The composable reads the card itself, under the key the page reads (`card-<n>`: same data, same timer, not a request more,
+ *  as useCardContract does) for the groups that say what an item is on and the handler it is sent to; sent, the card is read again. */
+export function useCardFeedback(card: () => string) {
   const api = useCardsApi();
+  const read = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
+  const detail = () => read.data.value as Pick<CardDetail, "groups" | "handler"> | null | undefined;
+  const refresh = () => read.refresh();
   const sending = useAct();
   const acquire = (c: string) => {
     const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), users: 0, read: false };

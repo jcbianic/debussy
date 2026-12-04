@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import { cardFeedbackStore, type CardFeedbackItem } from "../utils/cardFeedback.ts";
 import type { CardDetail } from "../utils/cards.ts";
 import { useCardFeedback } from "./useCardFeedback.ts";
@@ -15,7 +15,11 @@ const fresh = () => {
 };
 
 const groups = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }, { id: 6, pruned: true }] }] }] }] as unknown as CardDetail["groups"];
-const use = (card = "42", refresh = async () => {}, handler: { label: string } | null = { label: "Vivaldi" }) => useCardFeedback(() => card, () => ({ groups, handler }) as unknown as Pick<CardDetail, "groups" | "handler">, refresh);
+/** The composable reads the card itself, under the key the page reads: the fake gateway answers its read with the groups and the handler. */
+const use = (card = "42", handler: { label: string } | null = { label: "Vivaldi" }, shown: CardDetail["groups"] = groups) => {
+  gateway.on(`GET /api/cards/${card}`, { card: { id: Number(card) }, groups: shown, handler });
+  return useCardFeedback(() => card);
+};
 const item = (extra: Partial<CardFeedbackItem> = {}): CardFeedbackItem => ({ artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...extra });
 
 test("an item is added, amended and discarded, and the buffer is kept for the card", async () => {
@@ -74,15 +78,17 @@ test("files are not kept, only their names: read back without them, the item is 
 test("one send makes one request with the sendable items, empties the buffer and reads the card again", async () => {
   fresh();
   gateway.on("POST /api/cards/4/comments", { count: 2 });
-  let read = 0;
-  const { result, unmount } = await mountComposable(() => use("4", async () => { read += 1; }));
+  const { result, unmount } = await mountComposable(() => use("4"));
+  await settle();
+  const before = gateway.to("GET /api/cards/4").length;
   result.add(item({ line: 1, text: "Ligne", quote: "un" }));
   result.add(item({ text: "Boîte", box: "b1" }));
   assert.equal(await result.send(), true);
   assert.equal(gateway.to("POST /api/cards/4/comments").length, 1);
   assert.deepEqual(gateway.to("POST /api/cards/4/comments")[0]!.body, [{ artifact: 5, text: "Ligne", line: 1 }, { artifact: 5, text: "Boîte", box: "b1" }]);
   assert.equal(result.count.value, 0);
-  assert.equal(read, 1);
+  await settle();
+  assert.equal(gateway.to("GET /api/cards/4").length, before + 1, "the card is read again");
   await unmount();
 });
 
@@ -114,13 +120,15 @@ test("a pruned or gone item is left out of the send and stays in the buffer", as
 test("a refusal keeps the whole buffer and says why", async () => {
   fresh();
   gateway.on("POST /api/cards/6/comments", () => { throw gateway.failure(422, "ligne 9 hors du fichier"); });
-  let read = 0;
-  const { result, unmount } = await mountComposable(() => use("6", async () => { read += 1; }));
+  const { result, unmount } = await mountComposable(() => use("6"));
+  await settle();
+  const before = gateway.to("GET /api/cards/6").length;
   result.add(item({ line: 9 }));
   assert.equal(await result.send(), false);
   assert.equal(result.count.value, 1);
   assert.match(result.sendFailure.value, /ligne 9/);
-  assert.equal(read, 0);
+  await settle();
+  assert.equal(gateway.to("GET /api/cards/6").length, before, "no read after a refusal");
   await unmount();
 });
 
@@ -137,17 +145,20 @@ test("the files of an item go as uploads", async () => {
 test("the send is for the handler, else for the session that made the artifact, else for nobody", async () => {
   fresh();
   const withAuthor = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5, actor_kind: "session", actor_name: "Bach" }] }] }] }];
-  const one = await mountComposable(() => useCardFeedback(() => "8", () => ({ groups: withAuthor, handler: null }) as never, async () => {}));
+  const one = await mountComposable(() => use("8", null, withAuthor as never));
+  await settle();
   one.result.add(item());
   assert.equal(one.result.to.value, "Bach");
   await one.unmount();
   fresh();
   const two = await mountComposable(() => use("9"));
+  await settle();
   two.result.add(item());
   assert.equal(two.result.to.value, "Vivaldi");
   await two.unmount();
   fresh();
-  const none = await mountComposable(() => use("10", async () => {}, null));
+  const none = await mountComposable(() => use("10", null));
+  await settle();
   none.result.add(item());
   assert.equal(none.result.to.value, "");
   await none.unmount();

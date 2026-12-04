@@ -7,7 +7,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const tongue = useTongue();
   const card = useCard(id);
   const { data } = card;
-  const feedback = useCardFeedback(() => id.value, () => data.value, card.refresh);
+  const feedback = useCardFeedback(() => id.value);
   const drafts = useCardDrafts(() => id.value);
   const inbox = useCardPrototypeInbox(() => id.value);
   const proposal = computed(() => (inbox.proposal.value && data.value ? cardPrototypeProposal(inbox.proposal.value, data.value.groups, tongue.value) : ""));
