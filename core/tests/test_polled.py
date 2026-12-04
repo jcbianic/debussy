@@ -10,11 +10,14 @@ import os
 import re
 from pathlib import Path
 
-from conftest import touching
+from fastapi.testclient import TestClient
+
+from conftest import BOARD, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
+from debussy_gateway.app import create_app
 
 CONSOLE = Path(__file__).resolve().parents[1] / "console"
 
@@ -31,7 +34,11 @@ TOUCHING = {
     "/cards/board/{}/releases": "the first tag of each delivered card: GitHub's merged pull requests (one `gh pr list`) and the clone's tags (a process a tag), read on demand once the lens opens, then every 5 minutes while it stays open",
     "/runners": "each runner's last beat, read from its small file under <runtime>/runners (a beat is kept in a file and moves no mark: ADR 0106): every 10 s while the Observabilité page is shown",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
+    "/instance/draft": "what waits in the instance's draft and how the last publication went: the draft's gestures (a git log of its worktree) and two small files under <runtime>",
 }
+
+# Those of them whose read touches something only when the instance keeps a draft: the world of the test below has none.
+ARMED = {"/instance/draft"}
 
 
 def _call(text: str, at: int) -> str:
@@ -144,7 +151,18 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         demo.get("/account/quota", params={"harness": "vibe"})
     assert sorted(set(t)) == [], "the quota of Mistral Vibe is read from the ledger alone (no request to Mistral)"
     assert {r: t for r, t in touched.items() if t and r not in TOUCHING} == {}
-    assert [r for r in TOUCHING if not touched[r]] == [], "no longer touches anything: leaves TOUCHING"
+    assert [r for r in TOUCHING if not touched[r] and r not in ARMED] == [], "no longer touches anything: leaves TOUCHING"
+
+
+def test_the_draft_s_read_touches_the_outside_once_the_instance_keeps_a_draft(drafted_repo):
+    """`/instance/draft` reads nothing in a world with no draft (`armed: false`), which the test above is: it is read here, armed."""
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), Caller(kind="session", ref="s"))
+    with TestClient(create_app(r.world.debussy_for(r.settings), sweep_every=0, update_every=0, watch_every=0)) as client:
+        assert client.get("/instance/draft").json()["count"] == 1  # warm
+        with touching() as t:
+            client.get("/instance/draft")
+    assert sorted(set(t)) != [], "no longer touches anything: leaves TOUCHING"
 
 
 def test_the_polled_reads_are_read_from_the_consoles_source():
