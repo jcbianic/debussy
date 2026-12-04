@@ -5,6 +5,8 @@
 const recruit = defineModel<string>("recruit", { default: "" });
 const { t } = useI18n();
 const { recruits } = usePlanTeam();
+const FILE = "plans/plan.toml";   // where the team is declared (data, not a message): the line to write is its first key
+const SNIPPET = `# ${FILE}\nrecruits = ["ravel"]`;
 const label = (r: { agent_name: string; awaits: boolean }) => t("plan.team.talk", { name: r.agent_name }) + (r.awaits ? ` · ${t("plan.team.awaits")}` : "");
 const persona = (r: { agent: string; agent_name: string; has_face: boolean }) => ({ id: r.agent, name: r.agent_name, has_face: r.has_face });
 </script>
@@ -14,8 +16,7 @@ const persona = (r: { agent: string; agent_name: string; has_face: boolean }) =>
     <div v-if="!recruits.length" class="plan-team__empty" data-test="plan-team-empty">
       <h3>{{ t("plan.team.emptyTitle") }}</h3>
       <p>{{ t("plan.team.emptyBody") }}</p>
-      <pre class="plan-snippet"><span class="plan-snippet__note"># plans/plan.toml</span>
-recruits = ["ravel"]</pre>
+      <pre class="plan-snippet">{{ SNIPPET }}</pre>
       <p>{{ t("plan.team.emptyPr") }}</p>
     </div>
     <div v-else-if="recruit" class="plan-team__faces" role="list" :aria-label="t('plan.team.label')">
@@ -37,7 +38,7 @@ recruits = ["ravel"]</pre>
           </button>
         </li>
       </ul>
-      <p class="plan-team__source"><UIcon name="i-lucide-file" class="icon-s" /><i18n-t keypath="plan.team.source" tag="span"><template #file><code>plans/plan.toml</code></template></i18n-t></p>
+      <p class="plan-team__source"><UIcon name="i-lucide-file" class="icon-s" /><i18n-t keypath="plan.team.source" tag="span"><template #file><code>{{ FILE }}</code></template></i18n-t></p>
     </template>
   </section>
 </template>

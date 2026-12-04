@@ -163,7 +163,6 @@
 .plan-team__empty h3 { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 600; }
 .plan-team__empty p { margin: 0; }
 .plan-snippet { margin: 0; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre; overflow-x: auto; }
-.plan-snippet__note { color: var(--sk-ink3); }
 
 /* PlanTalkRegion: the conversation in the rail, from edge to edge (the rail's padding is taken back), under a rule. */
 .plan-talk { display: flex; flex-direction: column; min-height: 0; margin: 0 -14px; border-top: 1px solid var(--sk-line); }
