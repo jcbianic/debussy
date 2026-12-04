@@ -1,7 +1,7 @@
 # ADR 0115 — La session qui travaille ailleurs : un harnais cloud, piloté par le siège
 
 **Statut** : suspendu (2026-12-04), motif « hors abonnement ». Proposé le 2026-12-03 (Farrenc), carte 334, « sessions Claude Cloud
-qui déposent leurs artefacts sur le siège local ». Seul D5 est construit, réduit à l'atelier (voir « Suspendu »). Le reste du texte
+qui déposent leurs artefacts sur le siège local ». Seuls D5, réduit à l'atelier, et le motif du dernier échec (D8, dans `card show`) sont construits (voir « Suspendu »). Le reste du texte
 est celui de la proposition : il n'est pas en vigueur.
 
 ## Le contexte
