@@ -1,7 +1,7 @@
 import type { Learning } from "../utils/assignments";
 
 // Ask an agent to learn from its assignments (ADR 0042, D8), from its page: the dialog open or not, the Director's choice, the sending.
-// Once the request is accepted, it opens a page to follow (`made`, the gateway's answer) and the Director is led to the card's conversation with its handler. A refusal of
+// Once the request is accepted, it opens a page to follow (`made`, the gateway's answer) and the Director is led to the conversation with its handler. A refusal of
 // the brick stays in `failure`, the dialog open.
 export function useAgentLearning(id: Ref<string>) {
   const api = useAssignmentsApi();

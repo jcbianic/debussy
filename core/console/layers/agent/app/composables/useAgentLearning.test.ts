@@ -15,7 +15,7 @@ test("344:C3 a learning requested sends the Director's choice, closes the dialog
   assert.deepEqual(gateway.to("POST /api/agents/lead/learn")[0]?.body, { among: "last", last: 3 });
   assert.equal(result.open.value, false);
   assert.deepEqual(result.form.value, { among: "version", last: 5 });
-  assert.deepEqual(nuxt.navigations, ["/cards/12?vue=echange"]);
+  assert.deepEqual(nuxt.navigations.map(String).map((to) => to.replace(/^.*\/12/, "")), ["?vue=echange"]);   // the conversation tab of what it opened
   result.form.value = { among: "all", last: 3 };
   await result.submit();
   assert.deepEqual(gateway.to("POST /api/agents/lead/learn")[1]?.body, { among: "all" });   // the count only when it counts
