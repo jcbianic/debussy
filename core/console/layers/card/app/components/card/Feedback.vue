@@ -2,18 +2,16 @@
 // A card's feedback buffer, its review in waiting: what the Director commented on its artifacts and has not sent, grouped by artifact version,
 // each comment drawn as its thread is in the text (« En attente », its menu to edit it in place or delete it: `amend`, `discard`), under where it
 // was made (the lines and the first of them quoted, a box, the whole), which opens it there (`open`); marked when its version is not the latest,
-// its file pruned, its artifact gone (these two are not sent) or its files lost. At its foot, « Terminer la revue (n) » (CardReviewFinish), whose
-// popover sends them all as one batch with a summary if one is written (`send`) to whom it is for (`to`), drawn only once something waits (the
-// empty buffer says how to fill it). What the gateway refused is said in the popover, the buffer kept. Nothing is sent by itself.
+// its file pruned, its artifact gone (these two are not sent) or its files lost. At its foot, the `finish` slot, drawn only once something waits (the
+// empty buffer says how to fill it): whoever knows the card puts « Terminer la revue (n) » there (CardFeedbackRegion). Nothing is sent by itself.
 import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ groups: readonly CardFeedbackGroup[]; to: string; who?: Voice; sending?: boolean; failure?: string }>();
-const emit = defineEmits<{ send: [summary: string]; discard: [index: number]; amend: [index: number, text: string, files?: File[]]; open: [group: CardFeedbackGroup, item: CardFeedbackItem] }>();
+const props = defineProps<{ groups: readonly CardFeedbackGroup[]; who?: Voice }>();
+const emit = defineEmits<{ discard: [index: number]; amend: [index: number, text: string, files?: File[]]; open: [group: CardFeedbackGroup, item: CardFeedbackItem] }>();
 const total = computed(() => props.groups.reduce((n, g) => n + g.rows.length, 0));
-const sendable = computed(() => props.groups.reduce((n, g) => n + g.rows.filter((r) => r.sendable).length, 0));
 const flagText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("card.feedback.newer", { n: g.version }) : tongue.value.label(CARD_FEEDBACK_FLAGS[mark]!));
 const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, item.side ?? "after", tongue.value) : item.line ? t("card.feedback.atLine", { line: cardSpanText({ line: item.line, end_line: item.end_line }) }) : item.box ? t("card.feedback.box", { box: item.box }) : t("card.feedback.whole"));
 </script>
@@ -36,6 +34,6 @@ const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, i
         </template>
       </CardReviewNote>
     </section>
-    <CardReviewFinish v-if="total" :count="sendable" :to="to" :sending="sending" :failure="failure" block @send="(summary) => emit('send', summary)" />
+    <slot v-if="total" name="finish" />
   </section>
 </template>

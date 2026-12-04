@@ -7,8 +7,8 @@
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; count: number; to: string; busy: boolean; failure: string }>();
-const emit = defineEmits<{ go: [pos: number]; send: [summary: string] }>();
+const props = defineProps<{ rows: readonly CardStepRow[]; pos: number }>();
+const emit = defineEmits<{ go: [pos: number] }>();
 const seen = computed(() => props.pos >= props.rows.length);
 const here = computed(() => props.rows[props.pos]);
 const groups = computed(() => props.rows.reduce<{ key: string; rows: CardStepRow[] }[]>((all, r) => {
@@ -75,6 +75,6 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
     <span class="card-progress__tally num" data-test="card-tally">
       <span data-mark="conform" :data-n="tally.conform"><span class="card-progress__word">{{ t("card.captures.tallyOk", { n: tally.conform }, tally.conform) }}</span></span> · <span data-mark="adjust" :data-n="tally.adjust"><span class="card-progress__word">{{ t("card.captures.tallyAdjust", { n: tally.adjust }) }}</span></span> · <span data-mark="none" :data-n="tally.none"><span class="card-progress__word">{{ t("card.captures.tallyNone", { n: tally.none }) }}</span></span><template v-if="tally.pending"> · <span class="card-progress__wait" data-mark="wait" :data-n="tally.pending"><span class="card-progress__word">{{ t("card.captures.tallyWait", { n: tally.pending }) }}</span></span></template>
     </span>
-    <CardReviewFinish v-if="!seen" class="card-progress__finish" :count="count" :to="to" :sending="busy" :failure="failure" @send="(summary) => emit('send', summary)" />
+    <span v-if="!seen" class="card-progress__finish"><slot name="finish" /></span>
   </nav>
 </template>

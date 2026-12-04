@@ -8,7 +8,7 @@ import pytest
 from conftest import seen_of
 from debussy import card as card_brick
 from debussy.board import HANDLER_ROLE
-from debussy.card import Change, Decide, NewCard, Write
+from debussy.card import Change, Comment, Decide, NewCard, Write
 from debussy.card.store import CardStore
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -710,3 +710,110 @@ def test_a_card_gone_past_the_verdict_is_not_made_stray_by_a_later_plan(planned,
     planned.cards.set(c, Change.to_state("build"))
     deposit(planned, c, "plan", tmp_path)  # in build: freshness is judged at the entry only
     assert planned.cards.get(c).card.state == "build" and planned.cards.on_board("planned").strays == []
+
+
+# ---- a decision that carries comments (card 349)
+
+
+@pytest.fixture
+def reviewed(auto, tmp_path):
+    """A card at its validation: the demo deposited, the Director's verdict awaited."""
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    decide(auto, c, "framing", "go")
+    auto.cards.set(c, Change.to_state("build"))
+    demo = deposit(auto, c, "demo", tmp_path)
+    auto.cards.set(c, Change.to_state("review"))
+    return c, demo
+
+
+def with_comments(w, c, decision, option, comments, note="", caller=DIRECTOR):
+    return w.cards.write(c, Decide(decision=decision, option=option, note=note, seen=seen_of(w.cards, c), comments=comments), caller)
+
+
+@pytest.mark.proves("349:C2")
+def test_a_decision_carrying_comments_writes_them_then_the_decision_and_takes_the_card_off_the_awaiting(reviewed, auto):
+    c, demo = reviewed
+    decided = with_comments(auto, c, "validation", "fix", [Comment(artifact=demo.id, text="Le bandeau déborde.")], note="À reprendre.")
+    d = auto.cards.get(c)
+    assert decided.taken.note == "À reprendre.\n- f.txt : « Le bandeau déborde. »"
+    assert d.awaited == [] and [x.text for x in d.decisions][-1] == "Validation : Corriger"
+    assert c not in [x.card.id for x in auto.cards.awaiting().cards]
+
+
+@pytest.mark.proves("349:C3")
+def test_the_handler_is_told_the_decision_then_the_comments_in_one_message_that_does_not_say_the_card_stays(reviewed, auto):
+    c, demo = reviewed
+    before = len(auto.sessions.get("card-1").messages)
+    with_comments(auto, c, "validation", "fix", [Comment(artifact=demo.id, text="Trop haut.")], note="À reprendre.")
+    [told] = [m.body for m in auto.sessions.get("card-1").messages[before:]]
+    assert told.startswith("Décision, Validation : Corriger.\nNote : À reprendre.")
+    assert "Retour :\n- f.txt : « Trop haut. »" in told and "la carte ne bouge pas" not in told
+
+
+@pytest.mark.proves("349:C6")
+def test_a_comment_on_the_framing_with_revise_writes_that_decision(auto, tmp_path):
+    c = new(auto)
+    framing = deposit(auto, c, "framing", tmp_path)
+    decided = with_comments(auto, c, "framing", "revise", [Comment(artifact=framing.id, text="Trop large.")])
+    assert (decided.taken.option, decided.taken.note) == ("revise", "- f.txt : « Trop large. »")  # the option's note is the comments
+    assert auto.cards.get(c).awaited == []
+
+
+@pytest.mark.proves("349:C7")
+def test_a_session_may_not_decide_with_comments_and_the_journal_stays(reviewed, auto):
+    c, demo = reviewed
+    lines = len(auto.cards.get(c).decisions)
+    for caller in (HANDLER, FREE):
+        assert kind_of(
+            lambda caller=caller: with_comments(auto, c, "validation", "fix", [Comment(artifact=demo.id, text="x")], caller=caller)
+        ) == (
+            Kind.REFUSED,
+            "DIRECTOR_ONLY",
+        )
+    d = auto.cards.get(c)
+    assert len(d.decisions) == lines and [x.id for x in d.awaited] == ["validation"]
+
+
+def test_a_decision_carrying_comments_has_the_shape_of_a_send(reviewed, auto):
+    c, demo = reviewed
+    from debussy.card.model import COMMENT_MAX
+
+    many = [Comment(artifact=demo.id, text=str(i)) for i in range(COMMENT_MAX + 1)]
+    assert kind_of(lambda: with_comments(auto, c, "validation", "fix", many, note="n")) == (Kind.INVALID, "COMMENT")
+    empty = [Comment(artifact=demo.id)]
+    assert kind_of(lambda: with_comments(auto, c, "validation", "fix", empty, note="n")) == (Kind.INVALID, "COMMENT")
+    assert decide(auto, c, "validation", "ok").taken.green  # no comments: as before
+
+
+def test_a_decision_with_a_comment_refused_writes_neither_the_comment_nor_the_decision(reviewed, auto):
+    c, demo = reviewed
+    mark = lambda: len(auto.cards.get(c).artifacts)  # noqa: E731
+    journal = auto.cards.get(c).seen
+    bad = [Comment(artifact=demo.id, text="ok"), Comment(artifact=9999, text="absent")]
+    with pytest.raises(DomainError):
+        with_comments(auto, c, "validation", "fix", bad, note="n")
+    assert auto.cards.get(c).seen == journal and [x.id for x in auto.cards.get(c).awaited] == ["validation"] and mark()
+
+
+def test_a_decision_refused_stale_writes_no_comment(reviewed, auto, tmp_path):
+    c, demo = reviewed
+    read = seen_of(auto.cards, c)
+    deposit(auto, c, "demo", tmp_path)  # the gate changed since the reading
+    after = auto.cards.get(c).seen
+    line = Decide(decision="validation", option="fix", seen=read, comments=[Comment(artifact=demo.id, text="Zorglub")])
+    assert kind_of(lambda: auto.cards.write(c, line, DIRECTOR))[1] == "STALE"
+    assert auto.cards.get(c).seen == after  # not a line more: neither the comment nor the decision
+
+
+def test_a_comment_on_a_line_of_a_text_passes_in_a_decision(reviewed, auto, tmp_path):
+    c, _ = reviewed
+    text = deposit(auto, c, "demo", tmp_path, "t.txt", body="un\ndeux\ntrois")
+    decided = with_comments(auto, c, "validation", "fix", [Comment(artifact=text.id, line=2, text="Pourquoi ?")])
+    assert "Pourquoi ?" in decided.taken.note
+
+
+def test_an_option_that_asks_for_a_note_takes_the_comments_for_it(reviewed, auto):
+    c, demo = reviewed
+    assert kind_of(lambda: decide(auto, c, "validation", "fix")) == (Kind.INVALID, "NOTE")
+    assert with_comments(auto, c, "validation", "fix", [Comment(artifact=demo.id, text="Non.")]).taken.note.startswith("- ")

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mount } from "../../../../../test/mount.ts";
+import { h } from "vue";
+import { mount as mountWith } from "../../../../../test/mount.ts";
 import CaptureProgress from "./CaptureProgress.vue";
 
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
@@ -9,7 +10,9 @@ const rows = [
   { pos: 1, key: "board", keyLabel: "Le board", where: "desktop · light", state: { mark: "adjust", pending: true, note: false } },
   { pos: 2, key: "card", keyLabel: "La carte", where: "sans axe", state: { pending: false, note: false } },
 ];
-const props = { rows, pos: 1, count: 2, to: "Vivaldi", busy: false, failure: "" };
+const props = { rows, pos: 1 };
+/** The bar leaves the review's send a slot: a stand-in fills it here (the region that does, with its own test, is FeedbackRegion). */
+const mount = (component: Parameters<typeof mountWith>[0], p: Record<string, unknown> = props) => mountWith(component, p, { finish: () => h("button", { "data-test": "review-finish" }, "Terminer la revue") });
 
 test("the bar says where one is, groups the segments by key, ends on the review, and marks each config's state", async () => {
   const { find, findAll } = await mount(CaptureProgress, props);
@@ -26,10 +29,9 @@ test("the bar says where one is, groups the segments by key, ends on the review,
   assert.equal(find("[data-test=card-seg-end]")!.getAttribute("aria-current"), "false");
 });
 
-test("the count follows those states and says how many wait to be sent; the review button counts the buffer", async () => {
+test("the count follows those states and says how many wait to be sent", async () => {
   const { find } = await mount(CaptureProgress, props);
   assert.match(find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " "), /1 conforme · 1 à ajuster · 1 sans avis · 1 en attente d'envoi/);
-  assert.equal(find("[data-test=review-finish-count]")!.textContent, "2");
 });
 
 test("the arrows, a segment and the end step ask for a step; the first has no previous, the last config's next says Tout vu", async () => {
@@ -53,11 +55,9 @@ test("on Tout vu the bar names it, the next is off and there is no « Terminer l
   assert.equal(find("[data-test=review-finish]"), null);
 });
 
-test("the send of the review goes up with its summary", async () => {
-  const { find, emitted } = await mount(CaptureProgress, props);
-  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(emitted.send, [[""]]);
+test("the review's send is whatever fills the `finish` slot, at the end of the bar", async () => {
+  const { find } = await mount(CaptureProgress, props);
+  assert.equal(find(".card-progress__finish [data-test=review-finish]")?.textContent, "Terminer la revue");
 });
 
 test("the groups carry no label and the bar is one row", async () => {
@@ -65,7 +65,6 @@ test("the groups carry no label and the bar is one row", async () => {
   assert.equal(find(".card-progress__key"), null);
   assert.equal(find("[data-test=card-feedback-count]"), null, "the review button already carries the count");
   assert.equal(findAll(".card-progress > *").length, 5, "nav, where, track, tally, finish: on one flex row");
-  assert.equal(find("[data-test=review-finish]")!.getAttribute("aria-label"), "Terminer la revue 2");
   assert.equal(find("[data-test=card-progress-list]")!.getAttribute("data-icon"), "i-lucide-list");
   const seen = await mount(CaptureProgress, { ...props, pos: 3 });
   assert.match(seen.find("[data-test=card-progress-where]")!.textContent!, /Tout vu/);

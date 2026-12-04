@@ -442,8 +442,10 @@ def line_said(
 
 ADJUST_NOTE = (
     "À ajuster : ces écrans ne tiennent pas l'attendu ou la note. Redéposer au nouveau commit ouvre une nouvelle version ; "
-    "un dépôt partiel y laisse manquer les écrans conformes. Ce n'est pas un verdict : la carte ne bouge pas."
-)  # what the handler is told once, at the end of a message that holds an `adjust`: a statement, no order (ADR 0017, A12)
+    "un dépôt partiel y laisse manquer les écrans conformes."
+)
+ADJUST_STILL = "Ce n'est pas un verdict : la carte ne bouge pas."
+ADJUST_TOLD = f"{ADJUST_NOTE} {ADJUST_STILL}"  # what the handler is told once, at the end of a message that holds an `adjust`: a statement, no order (ADR 0017, A12)
 
 
 def mark_said(key: str, config: str, commit: str, mark: Mark | None, expect: str, text: str) -> str:

@@ -1078,7 +1078,10 @@
       "leadNobody": "{n} pending comment. | {n} pending comments, sent together.",
       "summary": "Summary comment",
       "summaryPlaceholder": "A word on the review as a whole (optional)",
-      "send": "Submit review"
+      "send": "Submit review",
+      "sendBack": "Send and {option}",
+      "sendOnly": "Send only",
+      "back": "{decision}: {option}, with your review as the note."
     },
     "server": {
       "label": "Server of {name}",

@@ -2,7 +2,7 @@
 // drawn on a capture. Tested by `pnpm test`.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
-import { type CardView, type CardShelf, type CardZone, type CardComment, cardArtifactPath } from "./cards.ts";
+import { type CardView, type CardShelf, type CardZone, type CardComment, type CardAwaited, type CardOption, cardArtifactPath, cardMainOption } from "./cards.ts";
 import { cardIsRecord } from "./cardDrafts.ts";
 
 /** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
@@ -146,3 +146,18 @@ export const cardFeedbackTo = (handler: { label: string } | null | undefined, au
 /** Where a click on an item of the buffer leads: the page of its version, on its file, at its line when it has one (`#L<n>`, the anchor of the source's row). */
 export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFeedbackGroup, "type" | "version">, item: Pick<CardFeedbackItem, "artifact" | "line">) =>
   `${cardArtifactPath(card, group.type, group.version)}?f=${item.artifact}${item.line ? `#L${item.line}` : ""}`;
+
+/** The way back a review proposes: the first decision the card awaits one of whose deposits (those of the current version) is commented by an item that says something (a bare `conform` says nothing),
+ *  with the option that goes back (`cardMainOption` with a note, never the green one); null when there is none. */
+export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifact" | "mark" | "text" | "files" | "attached">[], awaited: readonly Pick<CardAwaited, "id" | "label" | "options" | "deposits">[]): { decision: string; label: string; option: CardOption } | null {
+  const said = items.filter((i) => i.mark !== "conform" || !cardFeedbackIsBare(i));
+  for (const a of awaited) {
+    if (!said.some((i) => a.deposits.some((d) => d.id === i.artifact))) continue;
+    const option = cardMainOption(a.options, "-");
+    if (option && !option.green) return { decision: a.id, label: a.label, option };
+  }
+  return null;
+}
+
+/** The label of an option as it goes in « Envoyer et <option> »: its first letter in lower case, unless the label opens with an acronym (two capitals). */
+export const cardFeedbackBackLabel = (label: string): string => (/^\p{Lu}{2}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));

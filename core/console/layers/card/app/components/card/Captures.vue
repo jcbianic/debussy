@@ -18,8 +18,8 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 
-const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; count: number; to: string; busy: boolean; failure: string; pending?: readonly CardFeedbackItem[] }>(), { pending: () => [] });
-const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; send: [summary: string]; amend: [index: number, text: string]; discard: [index: number] }>();
+const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[] }>(), { pending: () => [] });
+const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; amend: [index: number, text: string]; discard: [index: number] }>();
 
 type Mode = "side" | "sweep" | "commits";
 const sides = computed(() => [{ id: "before" as const, label: t("card.captures.before"), tone: "before" }, { id: "after" as const, label: t("card.captures.after"), tone: "after" }]);
@@ -324,11 +324,14 @@ watch([zoneOn, shown, version, against, side], settleZone);
         <CardCaptureZoneList :zones="listed" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
       </section>
       </template>
-      <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @zone="showSeen" @send="(summary) => emit('send', summary)" />
+      <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" @go="go" @zone="showSeen">
+        <template #send><CardFeedbackRegion :card="String(card)" shape="seen" /></template>
+      </CardCaptureSeen>
       <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
       <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
-      <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
-      <CardCaptureProgress :rows="rows" :pos="pos" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
+      <CardCaptureProgress :rows="rows" :pos="pos" @go="go">
+        <template #finish><CardFeedbackRegion :card="String(card)" always /></template>
+      </CardCaptureProgress>
     </template>
   </BaseViewer>
 </template>

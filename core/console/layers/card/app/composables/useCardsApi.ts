@@ -58,8 +58,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   relieve: (id: string, reason: string) => gateway<Schemas["Told"]>(`${at(id)}/relieve`, { method: "POST", body: { reason } }),
   /** Back at work: its handler is told, in one message, what was kept for it. */
   resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),
-  /** A decision its board declares, told to its handler. */
-  decide: async (id: string, body: CardDecideBody) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body: await uploaded(body) }),
+  /** A decision its board declares, told to its handler; its `comments` (a review sent with it) go with their files, as `comment` sends them. */
+  decide: async (id: string, { comments, ...body }: CardDecideBody) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body: { ...(await uploaded(body)), ...(comments ? { comments: await Promise.all(comments.map(uploaded)) } : {}) } }),
   /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its handler. */
   demand: (id: string, body: Schemas["Ask"]) => gateway<Schemas["Written"]>(`${at(id)}/demand`, { method: "POST", body }),
   /** A line of a kind its type declares, written to its journal and told to its handler. */
