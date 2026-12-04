@@ -1185,7 +1185,7 @@ class Assignments:
         """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now, and the
         plan of its passage to strict for the servers it called (the variables `.env.local` gives, by name). A read of the ledger and of
         the stat of `mcp.toml` and `.env.local`, the lock released for the files."""
-        seen = self._sessions.servers_seen(role=id)
+        seen = self._sessions.servers_seen([id])[id]
         names = self._sessions.names({x.session for x in seen})
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
@@ -1206,7 +1206,7 @@ class Assignments:
         d.checked_agent(id)
         known = self._organisation({id})
         mine, error = known.declared[id]
-        seen = self._sessions.servers_seen(role=id)
+        seen = self._sessions.servers_seen([id])[id]
         defined, _ = self._connectors.read()
         on = self._on(mine if not error else None)
         found = d.connectors(
@@ -1224,11 +1224,11 @@ class Assignments:
         """The servers `mcp.toml` defines, why it is unreadable, and `model.connectors` of each agent `known` declares, by id."""
         defined, unreadable = self._connectors.read()
         states = {}
-        for id, (mine, error) in known.declared.items():
-            if mine is not None and not error:
-                seen = self._sessions.servers_seen(role=id)
-                on = self._on(mine)
-                states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
+        read = {id: mine for id, (mine, error) in known.declared.items() if mine is not None and not error}
+        seen = self._sessions.servers_seen(read)  # one read for every agent, not one each
+        for id, mine in read.items():
+            on = self._on(mine)
+            states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen[id], "connector" in on.unheld)
         return defined, unreadable, states
 
     def connectors(self) -> ConnectorCatalogue:

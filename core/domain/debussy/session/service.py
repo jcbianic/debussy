@@ -514,27 +514,30 @@ class Sessions:
             kept = self._store.kept_skills(role)
         return [SkillCalls(name=n, calls=c, last=at) for n, c, at in d.skills_added(kept, [(r.started_at, read[r.id]) for r in live])]
 
-    def servers_seen(self, role: str = "", days: int = 30) -> builtins.list[ServerSeen]:
-        """What the runs of `role` (all when empty) that ended in the last `days` days said of each MCP server, by server and by whether
-        the run was given it (see `ServerSeen`). Kept at the end of each run: a read of the ledger alone, and a live run says nothing."""
+    def servers_seen(self, roles: Iterable[str], days: int = 30) -> dict[str, builtins.list[ServerSeen]]:
+        """What the runs of each of `roles` that ended in the last `days` days said of each MCP server, by role, then by server and by
+        whether the run was given it (see `ServerSeen`); a role that said nothing has none. Kept at the end of each run: one read of
+        the ledger alone whatever the number of roles, and a live run says nothing."""
+        found: dict[str, builtins.list[ServerSeen]] = {r: [] for r in roles}
         with self._lock:
-            rows = self._store.servers_seen(role, _before(self._clock(), days))
-        return [
-            ServerSeen(
-                server=r["server"],
-                given=None if r["given"] is None else bool(r["given"]),
-                ok=r["ok"],
-                ko=r["ko"],
-                session=r["session"],
-                n=r["n"],
-                at=r["at"],
-                verdict=r["verdict"],
-                status=r["status"],
-                latest=bool(r["latest"]),
-                last_given=bool(r["last_given"]),
+            rows = self._store.servers_seen(list(found), _before(self._clock(), days)) if found else []
+        for r in rows:
+            found[r["role"]].append(
+                ServerSeen(
+                    server=r["server"],
+                    given=None if r["given"] is None else bool(r["given"]),
+                    ok=r["ok"],
+                    ko=r["ko"],
+                    session=r["session"],
+                    n=r["n"],
+                    at=r["at"],
+                    verdict=r["verdict"],
+                    status=r["status"],
+                    latest=bool(r["latest"]),
+                    last_given=bool(r["last_given"]),
+                )
             )
-            for r in rows
-        ]
+        return found
 
     def server_usage(self, server: str, days: int = 30) -> ServerUsage:
         """What the ended runs of the last `days` days (today included) called of the MCP server `server` (ADR 0098, D11): its calls day
