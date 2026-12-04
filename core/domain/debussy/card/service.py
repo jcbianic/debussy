@@ -235,6 +235,7 @@ from debussy.cycle import (
     DIRECTOR_ONLY,
     DIRECTOR_WORDS,
     ArtifactTypeView,
+    CardTypeView,
     Child,
     Cycles,
     DecisionView,
@@ -516,6 +517,18 @@ class Cards:
         """Read first for a card created by hand: when it asks a tuning, that its type exposes it (NOT_TUNABLE), before anything is written."""
         tuned = self._agents.tuning(self._tunable(req.board, req.type).role, req.tuning) if req.tuning else None
         return bi.plain(req, caller, tuned)
+
+    def _tuned(self, c: CardEntry, t: CardTypeView | None) -> Tuned | None:
+        """The tuning the handler of `c` runs with, from Agent (ADR 0115): what the card asked laid over its agent's file, each value with its
+        origin, the harness's `models` and its name; nothing when its type offers none. It says what the card was given, whatever the
+        account of its harness is now."""
+        if t is None or t.handler is None or not t.handler.tunable:
+            return None
+        asked = Tuning.model_validate_json(c.tuning) if c.tuning else None
+        try:
+            return self._agents.tuning(t.handler.agent, asked, check=False)
+        except DomainError:  # a harness the instance no longer runs: the page reads without it
+            return None
 
     def _tunable(self, board: str, type: str) -> Posting:
         """The post of the handler of `board`'s card type `type` (empty: the board's first) when it offers a tuning; else INVALID `NOT_TUNABLE`."""
@@ -1820,6 +1833,7 @@ class Cards:
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",
             board_icon=board.icon if board else "",
             tunable=t is not None and t.handler is not None and t.handler.tunable,
+            tuned=self._tuned(c, t),
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=shown,

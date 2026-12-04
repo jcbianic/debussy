@@ -1963,17 +1963,19 @@ class Assignments:
             raise invalid("BAD_AGENT", f"{self._agents}/{birth.role}.toml owns : {clash}")
         return self._tuned(instance or Agent(birth.role), birth.tuning)
 
-    def tuning(self, role: str, asked: Tuning | None = None) -> Tuned:
+    def tuning(self, role: str, asked: Tuning | None = None, *, check: bool = True) -> Tuned:
         """The tuning an owner of `role` would give (ADR 0115): the defaults and where each comes from, as the form shows them, or, given
         `asked`, what is retained of it: unknown harness INVALID (`BAD_AGENT`), one that cannot launch REFUSED (`HARNESS`, Session's words),
         and what the harness clears (`cleared`) or does not hold of the agent's file (`unheld`, its relief counted: an owner's assignment has a
-        threshold). Reads the agent's file, the lock released."""
+        threshold). Reads the agent's file, the lock released. `check=False`: a harness that cannot launch is not refused (a page that shows what an owner was given
+        says it, whatever the account is now)."""
         d.checked_role(role)
-        agent = self._read(role) or Agent(role)
+        file = self._read(role)
+        agent = file or Agent(role)
         laid = self._tuned(agent, asked)  # INVALID for a harness the instance does not run
         views = self._sessions.harnesses()
         on = next(h for h in views if h.harness == self._on(laid).harness)
-        if asked and asked.harness and on.why:
+        if check and asked and asked.harness and on.why:
             raise refused("HARNESS", on.why)
         merged = replace(agent, model=(asked.model if asked else "") or agent.model, effort=(asked.effort if asked else "") or agent.effort)
         asked = asked or Tuning()
@@ -1991,6 +1993,7 @@ class Assignments:
             harnesses=[TunedHarness(harness=h.harness, name=h.name, default=h.default, models=h.models, why=h.why) for h in views],
             unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True)],
             cleared=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(merged, k)) and not getattr(laid, k)],
+            agent_file=file is not None,
         )
 
     def _tuned(self, agent: Agent, tuning: Tuning | None) -> Agent:
@@ -2000,7 +2003,7 @@ class Assignments:
             return agent
         held = self._runs_on()
         if tuning.harness and tuning.harness not in [h.harness for h in held]:
-            raise invalid("BAD_AGENT", f"harnais parmi {', '.join(h.harness for h in held)}, pas {tuning.harness!r}")
+            raise invalid("BAD_TUNING", f"harnais parmi {', '.join(h.harness for h in held)}, pas {tuning.harness!r}")
         asked = None if not tuning.harness else "" if tuning.harness == held[0].harness else tuning.harness
         on = tuning.harness or self._on(agent).harness
         models = next(h.models for h in held if h.harness == on)

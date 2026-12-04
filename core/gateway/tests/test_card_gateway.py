@@ -1340,4 +1340,4 @@ def test_the_form_of_a_new_card_reads_the_tuning_it_is_offered_once_and_a_type_t
     assert [h["harness"] for h in got["harnesses"]] == ["claude", "vibe"]
     assert client.get("/cards/tuning", params={"board": "ms", "type": "work", "harness": "vibe"}).json()["harness_from"] == "asked"
     assert client.get("/cards/tuning", params={"board": "ms", "type": "plain"}).status_code == 422
-    assert client.get("/cards/tuning", params={"board": "absent"}).status_code in (404, 422)
+    assert client.get("/cards/tuning", params={"board": "absent"}).status_code == 404

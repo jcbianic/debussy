@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from debussy.agent import AssignmentView, Tuning
+from debussy.agent import AssignmentView, Tuned, Tuning
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.card import stats as st
 from debussy.card import timeline as tl
@@ -1142,6 +1142,9 @@ class CardDetail(View):
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
     tunable: bool = False  # its type offers a tuning at creation (ADR 0115): the page then shows the one it has, even when it chose nothing
+    tuned: Tuned | None = (
+        None  # the tuning its handler runs with, each value with its origin (`Tuned`, worked out by Agent): None when its type offers none
+    )
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
 

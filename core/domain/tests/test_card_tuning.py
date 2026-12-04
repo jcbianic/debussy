@@ -92,7 +92,7 @@ def test_a_type_that_does_not_expose_the_tuning_refuses_one_and_no_card_is_made(
 
 
 @pytest.mark.proves("353:C10")
-def test_the_agent_s_file_changed_after_the_creation_changes_neither_the_next_launch_nor_a_rebirth(world, lead):
+def test_the_agent_s_file_changed_after_the_creation_does_not_change_the_next_launch(world, lead):
     card = make(world, Tuning(model="sonnet", effort="low"))
     lead.write_text('instructions = "Tu mènes."\nmodel = "haiku"\neffort = "max"\n')
     kit = launch_kit(world, card)
@@ -129,7 +129,7 @@ def test_a_harness_that_cannot_launch_is_refused_with_its_reason_and_no_card_is_
         make(world, Tuning(harness="vibe"))
     assert (e.value.kind.name, e.value.code, WHY in str(e.value)) == ("REFUSED", "HARNESS", True)
     assert world.cards.list(board="ms").cards == []
-    assert code(lambda: make(world, Tuning(harness="gpt"))) == ("INVALID", "BAD_AGENT")
+    assert code(lambda: make(world, Tuning(harness="gpt"))) == ("INVALID", "BAD_TUNING")
 
 
 @pytest.mark.proves("353:C9")
@@ -168,6 +168,33 @@ def test_the_form_reads_what_a_harness_chosen_does_not_hold_of_the_agent_that_ta
     assert (vibe.harness, vibe.harness_from) == ("vibe", "asked")
     assert [(u.kind, u.name) for u in vibe.unheld] == [("pattern", "Bash(rm *)"), ("connector", "github"), ("relief", "")]
     assert world.cards.tuning("ms", "work", "claude").unheld == []
+
+
+def test_the_form_says_whether_the_agent_has_a_file_which_is_what_its_defaults_are_called(world, lead):
+    assert world.cards.tuning("ms", "work").agent_file is True
+    lead.unlink()
+    free = world.cards.tuning("ms", "work")
+    assert (free.agent_file, free.model_from) == (False, "instance")
+
+
+@pytest.mark.proves("353:C11")
+def test_the_page_of_a_card_carries_the_tuning_it_runs_with_and_where_each_comes_from_even_before_any_session(world, lead):
+    asked = world.cards.get(str(make(world, Tuning(model="sonnet")))).tuned
+    assert (asked.harness, asked.model, asked.model_from, asked.effort, asked.effort_from) == ("claude", "sonnet", "asked", "high", "agent")
+    plain = world.cards.get(str(make(world))).tuned
+    assert (plain.model, plain.model_from, plain.agent_file) == ("opus", "agent", True)
+    vibe = world.cards.get(str(make(world, Tuning(harness="vibe")))).tuned
+    assert (vibe.harness, vibe.harness_from, [h.models for h in vibe.harnesses if h.harness == "vibe"]) == ("vibe", "asked", [False])
+
+
+def test_the_page_of_a_card_carries_no_tuning_when_its_type_offers_none(world, lead):
+    assert world.cards.get(str(make(world, type="plain"))).tuned is None
+
+
+def test_the_page_of_a_card_still_reads_when_its_harness_has_since_stopped_launching(world, lead):
+    card = make(world, Tuning(harness="vibe"))
+    world.agent.unready("vibe", WHY)
+    assert world.cards.get(str(card)).tuned.harness == "vibe"
 
 
 def test_the_form_of_a_type_that_does_not_offer_the_tuning_is_refused(world, lead):
