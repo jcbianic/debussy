@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chosenCount, emptyTuning, locked, pickHarness, pickValue, tuningRequest, tuningShown, type Tuned } from "./cardTuning.ts";
+import { emptyTuning, locked, pickHarness, pickValue, tuningRequest, tuningShown, type Tuned } from "./cardTuning.ts";
 
 const tuned = (more: Partial<Tuned> = {}): Tuned => ({
   harness: "claude", harness_from: "agent", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", cleared: [], unheld: [],
@@ -31,7 +31,7 @@ test("353:C4 a harness without models is locked, asks no model nor effort, and t
   d = pickHarness(d, tuned(), "vibe");
   assert.equal(locked(tuned(), d), true);
   assert.deepEqual(tuningRequest(tuned(), d), { harness: "vibe" });
-  assert.equal(chosenCount(tuned(), d), 1);
+  assert.equal(tuningShown(tuned(), d).count, 1);
   d = pickHarness(d, tuned(), "claude");   // the agent's own harness is the default: nothing chosen for the harness
   assert.equal(locked(tuned(), d), false);
   assert.deepEqual(tuningRequest(tuned(), d), { model: "sonnet", effort: "xhigh" });

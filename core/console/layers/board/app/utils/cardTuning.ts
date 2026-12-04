@@ -34,7 +34,7 @@ export function tuningShown(tuned: Tuned, d: TuningDraft) {
 }
 
 /** How many of the three the Director chose; a locked harness counts for itself alone. */
-export const chosenCount = (tuned: Tuned, d: TuningDraft) => (d.harness ? 1 : 0) + (locked(tuned, d) ? 0 : (picked(tuned, d).model ? 1 : 0) + (picked(tuned, d).effort ? 1 : 0));
+const chosenCount = (tuned: Tuned, d: TuningDraft) => (d.harness ? 1 : 0) + (locked(tuned, d) ? 0 : (picked(tuned, d).model ? 1 : 0) + (picked(tuned, d).effort ? 1 : 0));
 
 export function pickValue(d: TuningDraft, tuned: Tuned, field: Field, value: string): TuningDraft {
   const id = harnessId(tuned, d);
