@@ -162,5 +162,13 @@ def test_the_form_reads_the_defaults_and_where_each_comes_from_and_a_choice_what
     assert world.assignments.tuning("lead", Tuning(model="haiku")).model_from == "asked"
 
 
+def test_the_form_reads_what_a_harness_chosen_does_not_hold_of_the_agent_that_takes_the_card(world, lead):
+    lead.write_text(RICH)
+    vibe = world.cards.tuning("ms", "work", "vibe")
+    assert (vibe.harness, vibe.harness_from) == ("vibe", "asked")
+    assert [(u.kind, u.name) for u in vibe.unheld] == [("pattern", "Bash(rm *)"), ("connector", "github"), ("relief", "")]
+    assert world.cards.tuning("ms", "work", "claude").unheld == []
+
+
 def test_the_form_of_a_type_that_does_not_offer_the_tuning_is_refused(world, lead):
     assert code(lambda: world.cards.tuning("ms", "plain")) == ("INVALID", "NOT_TUNABLE")
