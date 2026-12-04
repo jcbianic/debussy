@@ -2,9 +2,9 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackAdded, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem } from "../utils/cardFeedback";
+import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem } from "../utils/cardFeedback";
 import { cardKept } from "../utils/cardDrafts";
-import type { CardComment, CardDetail } from "../utils/cards";
+import type { CardComment, CardDetail, CardRefusal } from "../utils/cards";
 
 const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
 
@@ -25,7 +25,7 @@ const toComment = ({ artifact, text, mark, line, end_line, box, zone, files }: C
 export function useCardFeedback(card: () => string) {
   const api = useCardsApi();
   const read = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
-  const detail = () => read.data.value as Pick<CardDetail, "groups" | "handler"> | null | undefined;
+  const detail = () => read.data.value as CardDetail | null | undefined;
   const refresh = () => read.refresh();
   const sending = useAct();
   const acquire = (c: string) => {
@@ -55,14 +55,28 @@ export function useCardFeedback(card: () => string) {
   const discard = (i: number) => commit(items.value.filter((_, j) => j !== i));
   const rows = computed(() => cardFeedbackGroups(items.value, detail()?.groups ?? []));
   const sendable = computed(() => rows.value.flatMap((g) => g.rows).filter((r) => r.sendable).sort((a, b) => a.index - b.index));
+  const decider = useCardDecide(card, detail, async () => { await refresh(); });
+  /** The way back the review proposes, worked out when the window opens (`open`) and kept until the next opening: `seen` is frozen at the same moment (`catchUp`), so that the decision is taken
+   *  on what the Director had in front of him. A refusal STALE reads the card again and works it out anew. */
+  const back = shallowRef<ReturnType<typeof cardFeedbackBack>>(null);
+  const opened = ref(false);
+  const work = () => { const d = detail(); if (!d) return false; decider.catchUp(); back.value = cardFeedbackBack(sendable.value.map((r) => r.item), d.awaited ?? []); return true; };
+  /** The window opens (or « Tout vu » is drawn): the card is read as it is now. Without the card yet, it is worked out when it comes. */
+  const open = () => { opened.value = !work(); };
+  watch(() => detail(), () => { if (opened.value) opened.value = !work(); });
+  watch(card, () => { back.value = null; opened.value = false; });
   /** The sendable items in one request, the review's summary first if one is written (a comment on the first item's artifact as a whole); sent,
-   *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. */
-  const send = async (summary = "") => {
+   *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. With `withBack` and a way back (`back`), it is one decision instead:
+   *  the way back is taken, the summary is its note and the items are its comments (all or none). */
+  const send = async (summary = "", withBack = false) => {
     if (!sendable.value.length) return false;
     const sent = new Set(sendable.value.map((r) => r.index));
-    const said = summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : [];
-    const done = await sending.run(async () => { await api.comment(at, [...said, ...sendable.value.map((r) => toComment(r.item))]); });
-    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); await refresh(); }
+    const way = withBack ? back.value : null;
+    const done = way
+      ? await decider.decide({ decision: way.decision, option: way.option.id, note: summary.trim(), comments: sendable.value.map((r) => toComment(r.item)) })
+      : await sending.run(async () => { await api.comment(at, [...(summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : []), ...sendable.value.map((r) => toComment(r.item))]); });
+    if (decider.stale.value) work();
+    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); back.value = null; await refresh(); }
     return done;
   };
   /** Whom the send names: the card's handler, else the session that made the artifact of the first item sent. */
@@ -71,5 +85,5 @@ export function useCardFeedback(card: () => string) {
     const deposit = detail()?.groups.flatMap((g) => g.types).flatMap((s) => s.versions).flatMap((v) => v.deposits).find((d) => d.id === first);
     return cardFeedbackTo(detail()?.handler, deposit?.actor_kind === "session" ? deposit.actor_name : "");
   });
-  return { items, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  return { items, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
 }

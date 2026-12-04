@@ -3,9 +3,10 @@
 // opens a popover, as a code review does: how many comments go and to whom (`to`), a summary to write if one wants (sent with them, as a
 // comment on the first artifact commented, as a whole), and « Envoyer la revue » (`send`). What the gateway refused is said in it, the
 // buffer kept; sent, it closes. `block` stretches the button to its column (the rail). Presenter.
+import type { CardRefusal } from "../../utils/cards";
 const { t } = useI18n();
-const props = defineProps<{ count: number; to: string; sending?: boolean; failure?: string; block?: boolean; back?: string; decision?: string }>();
-const emit = defineEmits<{ send: [summary: string, back: boolean]; open: [] }>();
+const props = defineProps<{ count: number; to: string; sending?: boolean; failure?: string; block?: boolean; back?: string; decision?: string; stale?: CardRefusal | null }>();
+const emit = defineEmits<{ send: [summary: string, back: boolean]; open: []; closeStale: [] }>();
 const open = ref(false);
 const summary = ref("");
 function send(back = !!props.back) { emit("send", summary.value.trim(), back); }
@@ -24,6 +25,7 @@ watch(() => props.sending, (now, was) => { if (was && !now && !props.failure) { 
         <p class="card-review-pop__lead">{{ to ? t("card.review.lead", { n: count, to }, count) : t("card.review.leadNobody", { n: count }, count) }}</p>
         <p v-if="back" class="card-review-pop__back" data-test="review-finish-back">{{ t("card.review.back", { decision: decision || "", option: back }) }}</p>
         <BaseComposer v-model="summary" surface="capture" mode="form" :aria-label="t('card.review.summary')" :placeholder="t('card.review.summaryPlaceholder')" @submit="send()" />
+        <CardStale v-if="stale" :stale="stale" @close="emit('closeStale')" />
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
         <div class="card-review-form__foot">
           <span class="card-review-form__acts">

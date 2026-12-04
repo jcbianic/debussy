@@ -91,3 +91,105 @@ test("`always` keeps the button where a bar has its place, off while nothing wai
   assert.ok((find("[data-test=review-finish]") as HTMLButtonElement).disabled);
   unmount();
 });
+
+// A card « À valider »: the decision « Validation » awaits the deposit 5, and it can go back (« Corriger »).
+const OPTIONS = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }];
+const AWAITING = { ...DETAIL, seen: 12, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options: OPTIONS, deposits: [{ id: 5 }] }] };
+const adjust = (text = "à ajuster") => ({ artifact: 5, type: "framing", version: 1, text, mark: "adjust" });
+const open = (find: (s: string) => Element | null) => find("[data-popover]")!.dispatchEvent(new Event("mouseenter"));
+
+test("349:C1 a review that comments the piece a decision awaits offers « Envoyer et corriger » and « Envoyer seulement » once the window is open", async () => {
+  keep("7", [adjust()]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
+  await settle();
+  open(find);
+  await settle();
+  assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
+  assert.equal(find("[data-test=card-buffer-send]")!.textContent!.trim(), "Envoyer seulement");
+  assert.match(find("[data-test=review-finish-back]")!.textContent!, /Validation : Corriger/);
+  unmount();
+});
+
+test("349:C2 the main send is one POST /decisions, `seen` frozen at the opening, the summary as the note, the batch (without the summary) as the comments; it empties the buffer", async () => {
+  keep("7", [adjust("Trop sombre"), { ...adjust("Titre"), line: 3, mark: undefined }]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  gateway.on("POST /api/cards/7/decisions", {});
+  gateway.on("POST /api/cards/7/comments", {});
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
+  await settle();
+  open(find);
+  await settle();
+  const summary = find(".card-review-pop textarea") as HTMLTextAreaElement;
+  summary.value = "Bilan"; summary.dispatchEvent(new Event("input"));
+  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  const posts = gateway.to("POST /api/cards/7/decisions");
+  assert.equal(posts.length, 1);
+  const body = posts[0]!.body as { decision: string; option: string; note: string; seen: number; comments: { text: string }[] };
+  assert.deepEqual({ decision: body.decision, option: body.option, note: body.note, seen: body.seen }, { decision: "validation", option: "fix", note: "Bilan", seen: 12 });
+  assert.deepEqual(body.comments.map((c) => c.text), ["Trop sombre", "Titre"]);
+  assert.equal(gateway.to("POST /api/cards/7/comments").length, 0);
+  assert.equal(store.get(cardFeedbackStore("7")), undefined);
+  unmount();
+});
+
+test("349:C4 « Envoyer seulement » is one POST /comments and no decision, as before", async () => {
+  keep("7", [adjust("Une question")]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  gateway.on("POST /api/cards/7/comments", {});
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
+  await settle();
+  open(find);
+  await settle();
+  (find("[data-test=card-buffer-send]") as HTMLButtonElement).click();
+  await settle();
+  assert.equal(gateway.to("POST /api/cards/7/comments").length, 1);
+  assert.equal(gateway.to("POST /api/cards/7/decisions").length, 0);
+  assert.equal(store.get(cardFeedbackStore("7")), undefined);
+  unmount();
+});
+
+test("349:C5 a review of bare « conform » marks offers the single « Envoyer la revue »", async () => {
+  keep("7", [{ ...adjust(""), mark: "conform" }]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
+  await settle();
+  open(find);
+  await settle();
+  assert.equal(find("[data-test=card-buffer-send-back]"), null);
+  assert.equal(find("[data-test=card-buffer-send]")!.textContent!.trim(), "Envoyer la revue");
+  unmount();
+});
+
+test("« Tout vu » offers the way back too, worked out when the form is drawn", async () => {
+  keep("7", [adjust()]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  gateway.on("POST /api/cards/7/decisions", {});
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7", shape: "seen" });
+  await settle();
+  assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
+  assert.equal(find("[data-test=card-seen-send]")!.textContent!.trim(), "Envoyer seulement");
+  find("[data-test=card-seen-form]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.equal(gateway.to("POST /api/cards/7/decisions").length, 1);
+  unmount();
+});
+
+test("349:risk1 a refusal STALE keeps the buffer, says the refusal, and « Envoyer seulement » stays", async () => {
+  keep("7", [adjust()]);
+  const line = { id: 9, actor_name: "Vivaldi", at: "2026-12-04T10:00:00Z", kind: "note", text: "x" };
+  let reads = 0;
+  gateway.on("GET /api/cards/7", () => (++reads > 1 ? { ...AWAITING, seen: 14, gate: 9, journal: [line] } : AWAITING));
+  gateway.on("POST /api/cards/7/decisions", () => { throw Object.assign(new Error("stale"), { data: { code: "STALE" } }); });
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
+  await settle();
+  open(find);
+  await settle();
+  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.ok(find("[data-test=card-stale]"), "the refusal is said");
+  assert.equal(find("[data-test=review-finish-count]")!.textContent, "1", "the buffer is kept");
+  assert.ok(find("[data-test=card-buffer-send]"), "« Envoyer seulement » stays");
+  unmount();
+});

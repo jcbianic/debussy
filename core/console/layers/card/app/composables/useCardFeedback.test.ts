@@ -195,3 +195,20 @@ test("a mark on a line is sent with its line, and two lines of a text keep both 
   assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "", mark: "adjust", line: 2 }, { artifact: 5, text: "ok", mark: "conform", line: 4 }]);
   await unmount();
 });
+
+test("349:C2 a decision sent with the review carries the files of each comment, in base64, as the comments route takes them", async () => {
+  fresh();
+  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }];
+  gateway.on("GET /api/cards/9", { card: { id: 9 }, groups, handler: null, seen: 3, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] });
+  gateway.on("POST /api/cards/9/decisions", {});
+  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "9"));
+  await settle();
+  result.add(item({ mark: "adjust", text: "voir joint", files: [new File(["abc"], "a.txt", { type: "text/plain" })] }));
+  result.open();
+  assert.equal(result.back.value?.option.id, "fix");
+  assert.equal(await result.send("Bilan", true), true);
+  const body = gateway.to("POST /api/cards/9/decisions")[0]!.body as { note: string; seen: number; comments: { files: { name: string; data: string }[] }[] };
+  assert.deepEqual({ note: body.note, seen: body.seen, name: body.comments[0]!.files[0]!.name, data: body.comments[0]!.files[0]!.data }, { note: "Bilan", seen: 3, name: "a.txt", data: "YWJj" });
+  assert.equal(result.count.value, 0);
+  await unmount();
+});

@@ -149,12 +149,12 @@ export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFee
 
 /** The way back a review proposes: the first decision the card awaits one of whose deposits (those of the current version) is commented by an item that says something (a bare `conform` says nothing),
  *  with the option that goes back (`cardMainOption` with a note, never the green one); null when there is none. */
-export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifact" | "mark" | "text" | "files" | "attached">[], awaited: readonly Pick<CardAwaited, "id" | "options" | "deposits">[]): { decision: string; option: CardOption } | null {
+export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifact" | "mark" | "text" | "files" | "attached">[], awaited: readonly Pick<CardAwaited, "id" | "label" | "options" | "deposits">[]): { decision: string; label: string; option: CardOption } | null {
   const said = items.filter((i) => i.mark !== "conform" || !cardFeedbackIsBare(i));
   for (const a of awaited) {
     if (!said.some((i) => a.deposits.some((d) => d.id === i.artifact))) continue;
     const option = cardMainOption(a.options, "-");
-    if (option && !option.green) return { decision: a.id, option };
+    if (option && !option.green) return { decision: a.id, label: a.label, option };
   }
   return null;
 }
