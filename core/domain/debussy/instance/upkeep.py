@@ -179,7 +179,7 @@ Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un b
 
 DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. {evolution} La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
 
-EVOLUTION = "Une évolution décidée avec le Directeur devient une carte du board « {name} » (`{board}`), demandée par `card request --from agent:{id}` et énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard, pas par toi."
+EVOLUTION = "Une évolution décidée avec le Directeur devient une carte du board « {name} » (`{board}`), demandée par `card request --from agent:{id}` et énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard."
 NO_OWN_BOARD = "L'instance n'a pas de board self (aucun `boards/<id>.toml` ne dit `self = true`) : une évolution décidée avec le Directeur ne peut pas encore devenir une carte ; énonce-la au Directeur avec le diff voulu de `agents/{id}.toml`."
 
 
