@@ -519,7 +519,12 @@ def test_the_discussion_names_the_instance_s_own_board(world, lead):
     lead.reload()
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
-    assert "devient une carte du board « Deux » (`deux`)" in first and "pas par toi" not in first and "exécutée plus tard" in first and "conservatorium" not in first
+    assert (
+        "devient une carte du board « Deux » (`deux`)" in first
+        and "pas par toi" not in first
+        and "exécutée plus tard" in first
+        and "conservatorium" not in first
+    )
 
 
 def test_the_discussion_says_to_ask_for_the_evolution_with_card_request_from_the_agent(world, lead):
