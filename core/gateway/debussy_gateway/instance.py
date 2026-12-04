@@ -16,6 +16,12 @@ GET  /instance/update?fresh=
                         {running, latest, behind: [versions above the running one], up_to_date, source, checked_at}: the last
                         check (the gateway checks at start and then every few hours, `app.create_app(update_every=)`), or, with
                         fresh, one now (the console's « Vérifier »); 404 when Debussy's repository does not answer
+GET  /instance/repository?fresh=
+                        {state: none | detached | untracked | gone | tracked, folder, commit, branch, upstream, behind, ahead, modified,
+                        incoming: [{commit, subject, when}], command: the module Git's pull command, gap: "" | behind | ahead | both,
+                        fetched_at, checked_at, failed, read_at}: where the instance's folder stands against the branch it follows, read
+                        now and locally (no fetch); with fresh, a fetch first, at most one a minute (the gateway also fetches at start
+                        and every 10 min, card 343); `none` when Debussy runs bare
 GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
                         says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
                         phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused,
@@ -73,7 +79,18 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Conversations, CurtainView, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
+from debussy.instance import (
+    About,
+    ConsoleCommand,
+    Conversations,
+    CurtainView,
+    InstanceRepository,
+    PaletteView,
+    Reloaded,
+    Shortcuts,
+    StyleView,
+    UpkeepState,
+)
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -136,6 +153,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/update", response_model=UpdateCheck)
     def check(fresh: bool = Query(False)) -> UpdateCheck:
         return bricks().runtime.updates(fresh)
+
+    @r.get("/repository", response_model=InstanceRepository)
+    def repository(fresh: bool = Query(False)) -> InstanceRepository:
+        return bricks().instance.repository(fresh)
 
     @r.get("/upkeep", response_model=UpkeepState)
     def upkeep() -> UpkeepState:

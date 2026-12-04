@@ -100,7 +100,7 @@ def gate(file_world, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "work_of", lambda settings: replace(Work.of(settings), debussy=stand_in))
     port = free_port()
     settings = Settings(home=None, runtime=tmp_path / "runtime", instance=None, env={"DEBUSSY_GATEWAY_PORT": str(port)})
-    app = create_app(file_world.debussy_for(settings), sweep_every=0, update_every=0, watch_every=0)
+    app = create_app(file_world.debussy_for(settings), sweep_every=0, update_every=0, repository_every=0, watch_every=0)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

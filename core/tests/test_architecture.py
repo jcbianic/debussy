@@ -110,7 +110,7 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
-    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "copied"},  # icon: by pathlib
+    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "copied", "repository"},  # icon: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -448,9 +448,7 @@ FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts aga
 FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to pass it on; the edges keep it unnamed
 FOR_TESTS["git"] = {
     "IssueProject",
-    "Position",
-    "position",
-}  # an issue's place on a project, which the World's GitHub plays; card 343: the instance's position, read by its keeper from T2
+}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS: dict[str, set[str]] = {
     "runners": set(),  # the orders (card 300): Session writes, reads and proves them (300-1.3, 300-1.4), and its performer pushes them (300-1.5)
 }  # `deposit` is the CLI's verb since it deposits a set
@@ -658,9 +656,9 @@ INTERFACE = {
         14,
     ),  # card 286 (T2): + SCHEMA_V5, the migration `schema.py` imports for quota_probe and quota_samples per harness (the verbs stay: `quota` and `probe` take a harness); - PERIODS: the periods of a history are the kernel's (`kernel.period`), written once for Host and Account; + Closed: the quota closed by a refused window (`Quota.closed`), which the instance's attention names as the type of its `closed` callback (card 129, T1, ADR 0094); + setup: `debussy account login --harness vibe` hands the terminal to Vibe's own `vibe --setup`, which only the CLI can do (the gateway has no terminal), so it is a verb of its own and the port Provider does not carry it (card 122, T1); + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
-        17,
-        27,
-    ),  # card 322 (T3): + Keeper.orphans: the references that lead nowhere (the boards', debussy.toml's, the cast's), read from Board and Agent; card 317 (T2): + CurtainView, curtain: the instance's scene, read at each ask, checked and rewritten (ADR 0114). card 249 (T2): - Keeper.rekey, the one migration of ADR 0076 removed: 26 -> 25 verbs. card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        18,
+        28,
+    ),  # card 343 (T2): + InstanceRepository, Keeper.repository: where the instance's folder stands against its followed branch, which the gateway serves on GET /instance/repository for the console's pill and rail, and the attention reads from memory (the module Git reads it); card 322 (T3): + Keeper.orphans: the references that lead nowhere (the boards', debussy.toml's, the cast's), read from Board and Agent; card 317 (T2): + CurtainView, curtain: the instance's scene, read at each ask, checked and rewritten (ADR 0114). card 249 (T2): - Keeper.rekey, the one migration of ADR 0076 removed: 26 -> 25 verbs. card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     # counted since the honest pins, a measurement corrected, not growth: + 7: the exported Cycle, the half `debussy start` runs (ask, take, advance, pin_failed, fail, settle, phase), a second class the count did not see
     # card 235 (T3): - Cycle.ask: private, the runtime alone asks (restart, update). 16 -> 15 verbs
     "runtime": (
@@ -1627,6 +1625,21 @@ def test_the_core_runs_git_only_in_its_module():
 def test_the_core_composes_no_argument_of_a_verb_the_module_git_has():
     leaks = runs_git(outside_the_git_module(), GIT_ARGS)
     assert not leaks, "a git argument composed outside the module Git, which has a verb for it (`head`, `tags`):\n" + "\n".join(leaks)
+
+
+@pytest.mark.proves("343:C8")
+def test_the_instance_s_repository_is_read_by_the_module_git_alone():
+    """The files of card 343 outside the module Git receive the position and the fetch as functions: they run no git and compose none."""
+    files = {
+        "instance/repository.py": DOMAIN / "instance" / "repository.py",
+        "instance/attention.py": DOMAIN / "instance" / "attention.py",
+        "gateway/instance.py": CORE / "gateway" / "debussy_gateway" / "instance.py",
+        "gateway/app.py": CORE / "gateway" / "debussy_gateway" / "app.py",
+        "cli/instance.py": CORE / "cli" / "debussy_cli" / "instance.py",
+    }
+    sources = {n: p.read_text(encoding="utf-8") for n, p in files.items()}
+    assert not runs_git(sources), "the instance's repository runs git outside the module Git"
+    assert not runs_git(sources, GIT_ARGS), "the instance's repository composes a git argument outside the module Git"
 
 
 def test_the_git_arguments_guard_bites():

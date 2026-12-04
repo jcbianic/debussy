@@ -26,7 +26,9 @@ def rows(world: Any) -> dict[str, Any]:
 
 
 def test_a_request_appears_under_its_route_with_where_its_code_is_without_any_command(world):
-    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0, timing_every=0.05)) as client:
+    with TestClient(
+        create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, timing_every=0.05)
+    ) as client:
         assert client.get("/cards/counts").status_code == 200
         deadline = time.monotonic() + 3
         while "GET /cards/counts" not in rows(world) and time.monotonic() < deadline:
@@ -37,21 +39,23 @@ def test_a_request_appears_under_its_route_with_where_its_code_is_without_any_co
 
 @pytest.mark.parametrize("path", ["/account", "/palettes"])
 def test_a_route_of_a_router_mounted_under_a_prefix_has_its_whole_path_and_its_where(world, path):
-    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)) as client:
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)) as client:
         client.get(path)
     prefixed = [r for r in report(world)["rows"] if r["name"].startswith(f"GET {path}")]
     assert prefixed and all(r["where"] and r["where"].startswith("debussy_gateway/") for r in prefixed)
 
 
 def test_the_minute_under_way_is_on_disk_when_the_gateway_stops(world):
-    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)) as client:  # no tick will come
+    with TestClient(
+        create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)
+    ) as client:  # no tick will come
         client.get("/cards/counts")
         assert not list(folder(world).glob("*.jsonl"))
     assert "GET /cards/counts" in rows(world)
 
 
 def test_a_request_without_a_route_is_recorded_under_none_and_a_stream_is_not_recorded(world):
-    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)) as client:
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)) as client:
         assert client.get("/nowhere/at/all?q=secret").status_code == 404
         client.get("/health")
     found = rows(world)
@@ -61,7 +65,7 @@ def test_a_request_without_a_route_is_recorded_under_none_and_a_stream_is_not_re
 
 
 def test_a_route_that_raises_counts_an_error_and_goes_on_raising(world):
-    app = create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)
+    app = create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)
 
     @app.get("/boom")
     def boom() -> None:
@@ -76,7 +80,9 @@ STEPS = ["quota", "runners", "sessions", "assignments", "boards", "plan", "cards
 
 
 def test_every_step_of_the_pass_is_recorded_with_its_three_parts_and_where_sweep_is(world):
-    with TestClient(create_app(world.debussy, sweep_every=0.05, update_every=0, watch_every=0, timing_every=0)) as client:
+    with TestClient(
+        create_app(world.debussy, sweep_every=0.05, update_every=0, repository_every=0, watch_every=0, timing_every=0)
+    ) as client:
         client.get("/health")
         time.sleep(0.5)
     now = datetime.datetime.now(datetime.UTC)

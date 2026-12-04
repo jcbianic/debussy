@@ -23,7 +23,8 @@ route but /health and /director answers 401 (`director.opens`). A refusal (`kern
 is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds) settles runs and delivers what waits,
 so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
 the console. Another checks Debussy's published versions at start and then every `update_every` seconds
-(6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
+(6 h), so the console knows at once when the instance lags (`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds (60) and then
+every `repository_every` seconds (10 min, `GET /instance/repository`)."""
 
 from __future__ import annotations
 
@@ -115,6 +116,8 @@ def create_app(
     directors: Directors | None = None,
     sweep_every: float = 2.0,
     update_every: float = 6 * 3600,
+    repository_every: float = 600.0,
+    repository_delay: float = 60.0,
     watch_every: float = 1.0,
     timing_every: float = 60.0,
     found: extension.Found = extension.discover,
@@ -146,10 +149,22 @@ def create_app(
                 logging.getLogger("debussy.gateway").warning("the update check failed", exc_info=True)
             await asyncio.sleep(update_every)
 
+    async def repository_loop() -> None:  # the instance's folder against its followed branch: a fetch after a delay, then every period
+        await asyncio.sleep(
+            repository_delay
+        )  # the pin's push, made by `debussy start`, may be running: the repository's lock does the rest
+        while True:
+            try:
+                await asyncio.to_thread(bricks().instance.repository, True)
+            except Exception:  # offline or unreadable: the last figures stay, the next try goes again
+                logging.getLogger("debussy.gateway").warning("the repository check failed", exc_info=True)
+            await asyncio.sleep(repository_every)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
+        tasks += [asyncio.create_task(repository_loop())] if repository_every > 0 else []
         tasks += [asyncio.create_task(watch.run(watch_every))] if watch_every > 0 else []
         served = [
             r for r in iter_route_contexts(app.routes) if r.endpoint

@@ -1,8 +1,10 @@
 import os
 import re
+import subprocess
 import time
 
 import pytest
+from fastapi.testclient import TestClient
 
 from debussy.board import BoardLimits
 from debussy.kernel.caller import DIRECTOR
@@ -11,6 +13,7 @@ from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS
 from debussy.session import Kit, LaunchTerms, SessionLimits, Start, Tell
+from debussy_gateway.app import create_app
 
 
 def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, world):
@@ -529,7 +532,7 @@ def test_every_get_but_changes_reads_apart(file_world, tmp_path, path):
     settings = Settings(home=None, runtime=tmp_path / "state", instance=read_instance(folder))
     debussy = file_world.debussy_for(settings)
     debussy.extensions.load(settings.instance, debussy, found=lambda: {"extra": lambda: lambda _: None})
-    app = create_app(debussy, sweep_every=0, update_every=0, watch_every=0, found=lambda: {"extra": extra_edge})
+    app = create_app(debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=lambda: {"extra": extra_edge})
     release, t = _held_ledger(file_world)
     try:
         with TestClient(app) as client:
@@ -554,3 +557,61 @@ def test_the_console_reads_the_scene_of_the_waiting_screen_and_the_reason_it_is_
     (demo_folder / "curtain.svg").write_text("<script>x</script>\n")
     bad = demo.get("/instance/curtain")
     assert bad.status_code == 422 and bad.json()["code"] == "BAD_CURTAIN" and "<script> n'est pas un calque" in bad.text
+
+
+def git(folder, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", str(folder), *args],
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def cloned(tmp_path):
+    """The instance's folder, cloned from a bare repository; `push` makes a commit from another clone and pushes it."""
+    bare, folder, other = tmp_path / "bare.git", tmp_path / "demo", tmp_path / "other"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    subprocess.run(["git", "clone", "-q", str(bare), str(other)], check=True, capture_output=True)
+    (other / "debussy.toml").write_text("x")
+    git(other, "add", ".")
+    git(other, "commit", "-qm", "first")
+    git(other, "push", "-q", "origin", "HEAD:main")
+    subprocess.run(["git", "clone", "-q", str(bare), str(folder)], check=True, capture_output=True)
+
+    def push(name):
+        git(other, "commit", "-q", "--allow-empty", "-m", name)
+        git(other, "push", "-q", "origin", "HEAD:main")
+
+    return push
+
+
+@pytest.mark.proves("343:C1")
+@pytest.mark.proves("343:C2")
+def test_a_merge_not_pulled_shows_behind_after_a_fresh_check_and_leaves_once_pulled(cloned, demo_folder, instance_of):
+    demo = instance_of()
+    cloned("Card 1: merged")
+    assert demo.get("/instance/repository").json()["gap"] == ""  # nothing fetched: nothing known
+    r = demo.get("/instance/repository", params={"fresh": True}).json()
+    assert (r["state"], r["gap"], r["behind"], r["incoming"][0]["subject"]) == ("tracked", "behind", 1, "Card 1: merged")
+    [a] = [a for a in demo.get("/instance/upkeep").json()["attention"] if a["kind"] == "repo_behind"]
+    assert (a["count"], a["source"], a["command"]) == (1, "origin/main", r["command"])
+    assert r["command"].endswith("pull --ff-only")
+    git(demo_folder, "pull", "-q", "--ff-only")
+    r = demo.get("/instance/repository").json()
+    assert (r["gap"], r["behind"], r["commit"] != "") == ("", 0, True)
+    assert demo.get("/instance/repository").json()["failed"] == ""
+    demo.get("/instance/repository")  # the attention follows the last reading
+    assert "repo_behind" not in [a["kind"] for a in demo.get("/instance/upkeep").json()["attention"]]
+
+
+def test_the_repository_loop_fetches_after_its_delay_then_on_its_period(world, tmp_path):
+    asked = []
+    s = Settings(home=None, runtime=tmp_path / "state", instance=Instance(folder=tmp_path, id="a", name="A", version="0.1.0"))
+    d = world.debussy_for(s)
+    d.instance.repository = lambda fresh=False: asked.append((fresh, time.monotonic()))  # the verb the loop asks, noted
+    t0 = time.monotonic()
+    with TestClient(create_app(d, sweep_every=0, update_every=0, repository_every=0.05, repository_delay=0.15, watch_every=0)):
+        time.sleep(0.5)
+    assert len(asked) >= 3 and all(fresh for fresh, _ in asked)
+    assert asked[0][1] - t0 >= 0.15  # not at the start: the pin's push may be running

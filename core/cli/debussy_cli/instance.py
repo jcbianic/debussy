@@ -1,7 +1,8 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick.
 
 debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
-                                 version, Product, folder, icon, language, the console's
+                                 version, Product, folder, where the folder stands against the branch it follows (`repository`, read locally, nothing
+                                 fetched), icon, language, the console's
                                  shortcuts it chooses, read now, or why they do not read), where its state is, and the Claude Code folder it runs
                                  its sessions under (its own account, ADR 0020)
 debussy instance curtain [--json]
@@ -49,7 +50,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.instance import Created, CurtainView, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import Created, CurtainView, InstanceRepository, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
@@ -66,7 +67,8 @@ app.add_typer(instance_personas.app, name="personas")
 def show(as_json: Json = False) -> None:
     """Which Debussy runs, for which instance, in which mode, and where its state is."""
     s = wiring.settings()
-    a = wiring.debussy(s).instance.about()
+    k = wiring.debussy(s).instance
+    a = k.about()
     i = a.instance
     lines = [f"debussy {a.debussy}" + (f" (commit {a.commit})" if a.commit else "")]
     if i is None:
@@ -76,6 +78,7 @@ def show(as_json: Json = False) -> None:
             f"instance {i.id} ({i.name}) {i.version}",
             f"product {i.product or '-'}",
             f"folder {i.folder}",
+            _repository(k.repository()),
             f"icon {i.icon or '-'}",
             f"language {i.language}",
             _shortcuts(chosen_shortcuts(i)),
@@ -86,6 +89,25 @@ def show(as_json: Json = False) -> None:
     lines.append(f"claude {a.claude_dir or '-'}")
     lines.append(f"vibe {a.vibe_dir or '-'}")
     output(a, as_json, lambda _: "\n".join(lines))
+
+
+def _repository(r: InstanceRepository) -> str:
+    """Where the folder stands against the branch it follows, as the console reads it (a local reading: nothing is fetched)."""
+    if r.state == "none":
+        return "repository - (not a git repository)"
+    if r.state == "detached":
+        return f"repository - (detached HEAD at {r.commit})"
+    if r.state == "untracked":
+        return f"repository {r.commit} ({r.branch}): no upstream"
+    where = f"repository {r.commit} ({r.branch} → {r.upstream})"
+    if r.state == "gone":
+        return f"{where}: upstream gone"
+    terms = [
+        f"{r.behind} to pull" if r.behind else "",
+        f"{r.ahead} not pushed" if r.ahead else "",
+        f"{r.modified} modified" if r.modified else "",
+    ]
+    return f"{where}: {', '.join(t for t in terms if t) or 'up to date'}"
 
 
 def _shortcuts(s: Shortcuts) -> str:

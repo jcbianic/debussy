@@ -54,17 +54,25 @@ def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
         directors: Directors | None = None,
         sweep_every: float = 0,
         update_every: float = 0,
+        repository_every: float = 0,
         watch_every: float = 0,
     ) -> TestClient:
         nonlocal held
-        if directors is not None or sweep_every or update_every or watch_every:
+        if directors is not None or sweep_every or update_every or repository_every or watch_every:
             served_now = debussy or world.debussy
             return TestClient(
-                create_app(served_now, directors=directors, sweep_every=sweep_every, update_every=update_every, watch_every=watch_every)
+                create_app(
+                    served_now,
+                    directors=directors,
+                    sweep_every=sweep_every,
+                    update_every=update_every,
+                    repository_every=repository_every,
+                    watch_every=watch_every,
+                )
             )
         if held == len(GATEWAYS):
             served = Served()
-            GATEWAYS.append((create_app(cast(Debussy, served), sweep_every=0, update_every=0, watch_every=0), served))
+            GATEWAYS.append((create_app(cast(Debussy, served), sweep_every=0, update_every=0, repository_every=0, watch_every=0), served))
         app, served = GATEWAYS[held]
         served.now, held = debussy or world.debussy, held + 1
         opened.callback(setattr, served, "now", None)  # the test's bricks let go with it

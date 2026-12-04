@@ -97,7 +97,7 @@ class Watch:
             p = self._look(self._folder)
             if fresh and p.upstream and (not self._tried or seconds(self._tried, at) >= FETCH_EVERY):
                 self._tried = at
-                self._failed = "" if self._fetch(self._folder) else "git fetch did not work"
+                self._failed = "" if self._fetch(self._folder) else "the remote did not answer"
                 p = self._look(self._folder)
             self._last = InstanceRepository(
                 state=_state(p),
