@@ -44,7 +44,7 @@ EXIT = {"done": 0, "pump": 1, "budget": 3, "platform": 4, "interrupted": 143}
 RETRIES = 6  # consecutive attempts to join the platform again, with nothing new, before the run is given up
 TOOL_KEYS = {"argv", "files", "stdin"}  # what the tool `debussy` takes: nothing else of the model's reaches the headquarters
 TOOL_OUTPUT = 100_000  # characters of a command's output given back to the model
-LOST = "résultat perdu à la reprise ; l'appel a peut-être abouti, relis la carte avant de le refaire"
+LOST = "résultat perdu à la reprise ; l'appel a peut-être abouti, relis l'état du travail avant de le refaire"
 INTERRUPT_WAIT = 60.0  # how long an interrupted session is waited for to be at rest
 
 

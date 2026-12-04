@@ -463,6 +463,9 @@ def door():
 
 
 def tooled(tmp_path, api: Anthropic, hq: Door) -> ManagedCloud:
+    home = tmp_path / "managed-home"
+    home.mkdir(exist_ok=True)
+    (home / ".env").write_text(f"ANTHROPIC_API_KEY={KEY}\n")
     work = dataclasses.replace(a_work(tmp_path), url=hq.url)
     return ManagedCloud(tmp_path / "logs", work=work, managed_dir=tmp_path / "managed-home", api=api.url, budget=5.0, watchdog=2.0)
 
