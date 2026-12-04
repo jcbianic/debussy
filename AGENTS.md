@@ -253,6 +253,11 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
 - On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
 - `pnpm e2e` needs `uv sync` and `pnpm install`, and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test.
+- `pnpm e2e` (`console/e2e/run.mjs`) runs `sessions.e2e.test.mjs` in shards at once, an instance each (`E2E_SHARDS`, by default the
+  cores, at most four), then, once the machine is calm, its chapters marked `{ alone: true }` and the other files, one at a time: those
+  turn on other layers of the one console a checkout serves. A shard takes whole chapters (`console/e2e/shard.mjs`): a test opened after
+  `chapter("…")` needs nothing an earlier chapter left, and makes what it reads. `E2E_SHARDS=1` runs the file whole; as many shards as
+  chapters runs each alone, which proves it.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.
 - A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.

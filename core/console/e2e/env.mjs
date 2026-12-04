@@ -1,6 +1,6 @@
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, closeSync, mkdirSync, openSync, unlinkSync } from "node:fs";
 import { createServer } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 // The environment the e2e hands to `debussy start`: the shell's, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`).
 export function cleanEnv(shell) {
@@ -44,6 +44,21 @@ export async function e2ePorts(prefix, shell = process.env) {
     if (!(await isFree(ports[which]))) throw new Error(`the ${which} port ${value} (${prefix}_${which.toUpperCase()}_PORT) is already in use: another run holds it`);
   }
   return ports;
+}
+
+/**
+ * `f()` run while this process alone holds the lock at `path` (a file made exclusively): the shards of an e2e start their instance one at a
+ * time, since every start of a checkout builds or swaps the one console it serves (`stack.reuse_console`). No `path`, no lock: a process run
+ * alone. The runner gives each run a path of its own (`E2E_START_LOCK`), so that a lock a killed run left never holds the next one.
+ */
+export async function exclusive(path, f, every = 200) {
+  if (!path) return f();
+  mkdirSync(dirname(path), { recursive: true });
+  for (;;) {
+    try { closeSync(openSync(path, "wx")); break; } catch (e) { if (e.code !== "EEXIST") throw e; }
+    await new Promise((r) => setTimeout(r, every));
+  }
+  try { return await f(); } finally { unlinkSync(path); }
 }
 
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };

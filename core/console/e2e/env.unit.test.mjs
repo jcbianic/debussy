@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, demoShot, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
+import { cleanEnv, demoShot, e2ePorts, exclusive, freePort, isFree, metaKey } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -168,4 +168,29 @@ test("a description with a quote and a backslash is escaped, and no entry carrie
     assert.match(manifest, /description = "say \\"hi\\" in C:\\\\dir"/);
     assert.doesNotMatch(manifest, /commit/);
   });
+});
+
+test("the holders of a lock never overlap, each waits its turn, and the lock is gone once the last lets it go", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "debussy-lock-"));
+  const lock = join(dir, "sub", "start.lock");
+  let inside = 0, most = 0;
+  const hold = (n) => exclusive(lock, async () => {
+    inside += 1; most = Math.max(most, inside);
+    await new Promise((r) => setTimeout(r, 30));
+    inside -= 1;
+    return n;
+  }, 5);
+  try {
+    assert.deepEqual(await Promise.all([1, 2, 3].map(hold)), [1, 2, 3]);
+    assert.equal(most, 1);
+    assert.equal(existsSync(lock), false);
+    await assert.rejects(exclusive(lock, async () => { throw new Error("boom"); }), /boom/);
+    assert.equal(existsSync(lock), false, "a holder that fails lets it go");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("with no path there is no lock: a process run alone holds nothing", async () => {
+  assert.equal(await exclusive(undefined, async () => "ran"), "ran");
 });
