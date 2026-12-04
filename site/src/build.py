@@ -1,4 +1,4 @@
-"""Build Debussy's site into a folder that GitHub Pages serves as is: index.html, 404.html, og.png.
+"""Build Debussy's site into a folder that GitHub Pages serves as is: index.html, 404.html, the doc pages, og.png and media/.
 
 Each page is one self-contained file (font, icons, logo, CSS, script inlined): it loads nothing from the network and opens from disk.
 index.html  = head.html, a <style> of base.css + hero.css + seq.css + sections.css, body-1.html, body-2.html, then its script: the French
@@ -7,6 +7,7 @@ A page is a Page (path, html, policy): POLICY says once what each page may and m
 check_site(pages, fr) reads the pages together (links, anchors, the dictionary). A new page is a new line of POLICY.
 404.html    = 404.html, with base.css and hero.css; GitHub Pages serves it for any missing address under the site.
 og.png      = the share image (1200 x 630), drawn from og.html and committed; copied as is (see site/README.md).
+media/      = the film of the console the home page plays, in MEDIA, made by site/tools/video/ and committed; copied as is (see check_film).
 Placeholders: {{FONT}} {{SCENE}} {{SCENE_DEFS}} {{SCENE_CSS}} {{BAND}} {{PALETTE}} {{GLYPHS}} {{ICONS}} {{FAVICON}} {{CSS}} {{BASE_URL}} {{BASE_PATH}}
 {{REPO}} {{PROMPT}} {{INSTALL}} {{DESCRIPTION}} {{OG_ALT}}, and <span class="pxt">: a text the build draws in the scene's pixel letters.
 The logo comes from site/brand/logo/, the only copy: its SVGs become the page's symbols and its favicon.
@@ -227,6 +228,7 @@ class Policy:
     agent_in_needs: bool = False  # may name the agent, inside <section id="needs"> only
     absolute_links: bool = False  # may link by absolute path (the 404's way back)
     translated: bool = False    # a doc page: every text and label is translated, and none says a word the glossary retires
+    media: bool = False         # plays the film: may name the files of MEDIA, in a src= or poster=, and swap their language (SWAP)
     max_words: int = 0          # at most this many English words in <main>, <pre> included (0: no cap)
 
 
@@ -239,7 +241,7 @@ class Page:
 
 # One line per page; the guards read it instead of guessing the page from its name.
 POLICY = {
-    "index.html": Policy(install=2, prompt=True, share=True, agent_in_needs=True),
+    "index.html": Policy(install=2, prompt=True, share=True, agent_in_needs=True, media=True),
     "404.html": Policy(absolute_links=True),
     "docs/concepts/index.html": Policy(translated=True, max_words=1000),
     "docs/get-started/index.html": Policy(install=1, translated=True),
@@ -345,6 +347,9 @@ def doc_html(slug: str, fr: dict) -> Page:
 #      home page only in its two places: its own block (#cmd-install) and the prompt (#cmd-prompt, built from PROMPT, which carries it).
 #   3. SHARE: on the home page, the canonical link and the og:url, og:image and twitter:image tags, on BASE_URL only. Read by the
 #      sites a link is shared on, never by the page.
+#   4. MEDIA: on a page whose policy says media (the home page), the film of the console, a closed list of files of this site that sit
+#      beside the page (media/): a src= or poster= naming exactly one of them, and the one line of script.js that swaps -en for -fr.
+#      They are not remote: the page still asks nothing of anyone else, and MAX_BYTES counts the page alone (MEDIA_MAX_BYTES, each file).
 #   (And the SVG namespace inside the favicon's data: URI, a name that is never fetched.)
 # Every other http(s) or protocol-relative URL fails the build, as do the loading constructs below, even with a relative address.
 # HTML comments are dropped before checking: they load nothing.
@@ -357,6 +362,8 @@ LOADS = [
     r"<script\b[^>]*\bsrc\s*=",                           # an external script
     r"<link\b(?![^>]*\bhref=[\"']data:)",                   # a <link> other than the inline data: favicon (canonical is cut first)
     r"\b(?:src|srcset|poster|action|formaction)\s*=\s*[\"']?(?!data:)",  # img, video, audio, form targets
+    r"\.setAttribute\(\s*[\"'](?:src|srcset|poster|action|formaction)[\"']",  # the same, set from a script
+    r"\.(?:src|srcset|poster)\s*=(?!=)",                   # the same, as a property
     r"url\(\s*(?![\"']?(?:data:|#))",                      # CSS url() other than data: and fragments, quoted or not
     r"@import\b", r"\bimport\s*\(",                         # CSS and JS imports
     r"\b(?:fetch|sendBeacon)\s*\(", r"\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Worker|SharedWorker)\b",  # JS requests
@@ -366,6 +373,10 @@ LOADS = [
 BANNED = [w[::-1] for w in ("edualc", "ebiv", "lues tuot", "uqitamotua", "citamotua",
                             "tsiltiaw", "etnetta'd etsil", "etnetta’d etsil", "ssecca daer", "pu ngis", "noitpircsni")]
 AGENT = "Claude Code"
+# The film's files (site/media/, made by site/tools/video/tourner.mjs), and the one line of script.js that gives the film the page's language.
+MEDIA = tuple(f"media/console-{lang}.{ext}" for lang in ("en", "fr") for ext in ("mp4", "jpg", "vtt"))
+MEDIA_MAX_BYTES = 10 * 1024 * 1024  # each: the film plays on a phone's connection, and the public repository keeps every version of it
+SWAP = "el.setAttribute(a, el.getAttribute(a).replace(/-(?:en|fr)\\./, `-${l}.`))"
 NEEDS = re.compile(r'<section class="section needs-s" id="needs".*?</section>', re.S)
 
 
@@ -455,6 +466,11 @@ def check(page: Page) -> None:
     for tag in SHARE:
         assert checked.count(tag) == int(policy.share), f"{name}: share tag {tag}: {int(policy.share)} time(s) on this page"
         checked = checked.replace(tag, "")
+    if policy.media:
+        named = set(re.findall(r"media/[\w./-]*", checked))
+        assert named <= set(MEDIA), f"{name}: media outside the closed list MEDIA: {sorted(named - set(MEDIA))}"
+        assert checked.count(SWAP) <= 1, f"{name}: the film's language swap may appear once, verbatim (SWAP)"
+        checked = re.sub(r'\b(?:src|poster)="(media/[\w.-]+)"', lambda m: "" if m.group(1) in MEDIA else m.group(0), checked.replace(SWAP, ""))
     loads = [m.group(0) for rx in LOADS for m in re.finditer(rx, checked, re.I)]
     assert not loads, (name, loads)
     stripped = LINK.sub(r"\1#\2", checked).replace(INSTALL, "").replace(SVG_NS, "")
@@ -510,6 +526,31 @@ def check_site(pages: list[Page], fr: dict) -> None:
     assert not orphans, f"orphan French texts in fr.json, used by no page: {orphans}"
 
 
+def cues(vtt: str) -> list[tuple[float, float, str]]:
+    """The cues of a WebVTT file: (start, end, text), in seconds."""
+    sec = lambda s: sum(float(x) * 60 ** i for i, x in enumerate(reversed(s.split(":"))))
+    return [(sec(a), sec(b), text.strip()) for a, b, text in re.findall(r"^([\d:.]+) --> ([\d:.]+)\n(.+)$", vtt, re.M)]
+
+
+def check_film(page: Page, fr: dict, script: str, media: Path) -> None:
+    """The film the page plays is whole and says what the page says: its files are there and light enough, each language's captions are
+    the page's (English in the page, French in fr.json), at the times its chapters start (START and TOTAL in script.js), one chapter a
+    cue. Raises AssertionError."""
+    for m in MEDIA:
+        f = media.parent / m
+        assert f.is_file(), f"the film's file {m} is missing"
+        assert f.stat().st_size <= MEDIA_MAX_BYTES, f"{m}: {f.stat().st_size} bytes, at most {MEDIA_MAX_BYTES}"
+    assert script.count(SWAP) == 1, "script.js must give the film the page's language once, verbatim (SWAP)"
+    start = [float(x) for x in re.search(r"const START = \[([^\]]*)\];", script).group(1).split(",")]
+    total = float(re.search(r"const TOTAL = ([\d.]+);", script).group(1))
+    assert len(re.findall(r'data-ch="\d+"', page.html)) == len(start), "one chapter button per shot"
+    english = dict(re.findall(r'<li data-t="(cap\d+)">(.*?)</li>', page.html))
+    for lang, said in (("en", english), ("fr", {k: v.replace("~", "\u202f") for k, v in fr.items()})):
+        c = cues((media / f"console-{lang}.vtt").read_text(encoding="utf-8"))
+        assert [round(a, 2) for a, _, _ in c] == start and round(c[-1][1], 2) == total, f"{lang}: the cues start at {[a for a, _, _ in c]}, the chapters at {start}"
+        assert [text for _, _, text in c] == [said.get(f"cap{i}") for i in range(1, len(c) + 1)], f"{lang}: the film's captions are not the page's"
+
+
 def check_og(png: bytes) -> None:
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR", "og.png is not a PNG"
     assert struct.unpack(">II", png[16:24]) == (1200, 630), "og.png must be 1200 x 630"
@@ -521,6 +562,7 @@ def build(out: Path) -> None:
     for page in pages:
         check(page)
     check_site(pages, fr)
+    check_film(pages[0], fr, read("script.js"), here.parent / "media")
     og = (here / "og.png").read_bytes()
     check_og(og)
     for page in pages:
@@ -530,6 +572,10 @@ def build(out: Path) -> None:
         print(dest, len(page.html.encode("utf-8")), "bytes")
     shutil.copyfile(here / "og.png", out / "og.png")
     print(out / "og.png", len(og), "bytes")
+    (out / "media").mkdir(exist_ok=True)
+    for m in MEDIA:
+        shutil.copyfile(here.parent / m, out / m)
+        print(out / m, (out / m).stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

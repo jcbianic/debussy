@@ -26,7 +26,7 @@
   --px: calc(var(--sw) / 480);
   --u: calc(2 * var(--px));   /* a title's pixel: twice the scene's */
   --sk-sw: var(--sw); --sk-px: var(--px); --sk-curtain-lag: 0s;
-  /* The console's preview reads these (seq.css). */
+  /* The console's mock-ups of the doc pages read these (docs/docs.css), and the sections. */
   --ground: var(--field); --surface: var(--night); --raised: var(--haze); --sunk: var(--black); --docked: var(--night);
   --ink: var(--moon); --ink2: var(--status); --ink3: var(--shine);
   --line: var(--haze); --line2: color-mix(in srgb, var(--shine) 55%, var(--haze));

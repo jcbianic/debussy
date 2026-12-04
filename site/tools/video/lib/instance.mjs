@@ -15,7 +15,7 @@ import { AGENTS, STEWARD } from "./donnees.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 /** Ports this shoot never takes: the real instances' on the shooting machine (their `debussy.toml` [ports]), 3150/3151 the defaults. */
 const TAKEN = new Set([3150, 3151, 3160, 3161, 3350, 3351, 3450, 3451]);
-export const DIRECTOR = { login: "jcbianic", name: "jcbianic", password: "demo-video" };
+export const DIRECTOR = { login: "jcbianic", name: "jcbianic", password: "demo-video-shoot" };
 
 /** The instance's id, from its name: lowercase ASCII letters and digits (« Élan 2 » -> « elan2 »). */
 export const idOf = (name) => name.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase() || "demo";
