@@ -175,6 +175,10 @@ test("every style is imported by the theme and declares the style tokens, in one
   }
 });
 
+test("no style of the console blurs what lies behind its panels: a blur is drawn again on every frame the window changes, and a pulled style opts in", () => {
+  for (const { id } of STYLES) assert.equal(styleTokens(id)["--sk-glass"], "none", `${id}: --sk-glass`);
+});
+
 test("a palette declares no token of shape and a style none of colour: the two sets do not meet", () => {
   const shape = STYLE_TOKENS, colours = PALETTE_TOKENS;
   assert.deepEqual(shape.filter((t) => colours.includes(t)), []);
