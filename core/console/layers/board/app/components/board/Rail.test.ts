@@ -87,7 +87,7 @@ test("a board that has a repository leads to its clone's page; one that has none
 
 test("on its definition's page the folds are the prototype's, in its order, folded: Définition, Postes, Dépôt (its repositories, and the way to its clone)", async () => {
   const full = detail();
-  full.board.repositories = [{ id: "app", repository: "jcbianic/debussy", role: "", default: true, product: false }];
+  full.board.repositories = [{ id: "app", repository: "jcbianic/debussy", role: "", default: true, outgoing: false, product: false }];
   full.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
   const recruits = [{ agent: "lead", agent_name: "Lead", posts: ["Board Steward"], cards: 0, reliefs: 0, working: false, has_face: false }];
   const { find, findAll } = await mount(Rail, { detail: full, here: true, recruits });

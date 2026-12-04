@@ -136,7 +136,7 @@ def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client
 def test_a_board_says_its_repositories(client, world):
     world.define("b", FLOW + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
     b = client.get("/boards/b").json()["board"]
-    assert b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}]
+    assert b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "outgoing": False, "product": False}]
 
 
 def test_a_boards_repositories_are_designated_each_through_the_same_route(client, world, tmp_path):
