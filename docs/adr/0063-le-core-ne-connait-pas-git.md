@@ -51,6 +51,11 @@ commande `gh` ou le `.git` d'un arbre. `test_the_core_runs_git_only_in_its_modul
 - **La racine de l'arbre de `debussy test`** (`root`) : un regard sur les dossiers, sans processus.
 - **La mesure de l'arbre de `debussy test`** (`tree`) : le commit, l'état non commité, le diff contre la base et les lignes de chaque
   fichier suivi, lus par Debussy ; un chiffre déposé par un agent ne serait qu'une affirmation de sa part (ajouté par l'ADR 0072).
+- **La position du dossier de l'instance** (`position`, et `refresh` sur le distant de la branche suivie) : le commit qui tourne, la
+  branche suivie, les commits à tirer et non poussés, les fichiers suivis modifiés, lus par Debussy (ajouté par la carte 343). Savoir ce
+  qui tourne revient à Debussy, comme sa propre version : aucun agent n'est là en continu, et un chiffre déposé par un agent ne serait
+  qu'une affirmation (ADR 0072). La lecture ne change ni HEAD, ni une branche locale, ni l'arbre ; le `fetch` ne déplace que des refs
+  distantes, sans élaguer, sous un verrou du dépôt qu'il partage avec le `push` de l'épingle.
 
 **D4. Un module, pas une extension, pour l'instant.** Une extension demanderait des prises que le core n'a pas (un panneau dans la page
 d'une carte, une remarque à adresse opaque). Le module rassemble ce qui reste ; s'il devait sortir du core, ce serait d'un bloc.
@@ -61,6 +66,10 @@ PR, lire son issue) est dit dans son fichier, tiré d'un gabarit (ADR 0017 A12),
 `board/prompts.py` dit « commite le fichier », sans commande ; `card/model.py` dit la branche `card-<n>` où Debussy lit le diff, sans
 `git worktree`, et l'adresse d'une issue, sans `gh issue view` ; `instance/upkeep.py` ne dit plus comment vérifier le Product. Le gabarit
 `card-orchestrator` dit, lui, que le code de la carte est à l'agent.
+
+*Amendé par la carte 343 :* une seule commande est dite au Directeur : celle qui tire le dossier de l'instance. Le module Git la compose
+(`Position.pull`) et la transmet comme une donnée ; la console la copie sans la composer, et aucune chaîne hors du module ne la nomme.
+Les deux gardes restent sans exception.
 
 - `test_the_core_runs_git_only_in_its_module` : hors du module Git, ni le domaine, ni la CLI, ni la passerelle ne nomment `"git"`,
   `"gh"`, `".git"`, une commande shell `"git …"` ou une bibliothèque git ; la console ne lance aucun processus et n'importe aucune

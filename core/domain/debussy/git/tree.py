@@ -21,12 +21,12 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from debussy.kernel.clock import instant, stamp
 from debussy.git._process import DEFAULT_BRANCHES, Done, git
 from debussy.git.branch import Ref, fetched, local
 from debussy.git.repository import root as root_of
 from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, status, worktrees
 from debussy.git.topology import branch as heading
+from debussy.kernel.clock import instant, stamp
 
 CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
@@ -257,10 +257,18 @@ def position(folder: Path) -> Position:
     incoming: tuple[Incoming, ...] = ()
     if h.behind:
         log = git(
-            "--no-optional-locks", "log", f"-n{INCOMING}", f"--format=%h{SEP}%s{SEP}%cI", "HEAD..@{upstream}", folder=folder, timeout=CLONE_TIMEOUT
+            "--no-optional-locks",
+            "log",
+            f"-n{INCOMING}",
+            f"--format=%h{SEP}%s{SEP}%cI",
+            "HEAD..@{upstream}",
+            folder=folder,
+            timeout=CLONE_TIMEOUT,
         )
         if log.ok:
-            incoming = tuple(Incoming(c, s, stamp(instant(w))) for line in log.out.splitlines() if len(f := line.split(SEP)) == 3 for c, s, w in [f])
+            incoming = tuple(
+                Incoming(c, s, stamp(instant(w))) for line in log.out.splitlines() if len(f := line.split(SEP)) == 3 for c, s, w in [f]
+            )
     pull = f"git -C {shlex.quote(str(folder))} pull {'--rebase' if h.ahead else '--ff-only'}" if h.behind else ""
     return Position(True, h.commit[:7], h.branch, h.upstream, h.gone, h.behind, h.ahead, modified, incoming, _fetched(at), pull)
 

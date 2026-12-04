@@ -171,7 +171,9 @@ class Heading:
 
 def branch(out: str) -> Heading:
     """The headers `# branch.oid`, `branch.head`, `branch.upstream` and `branch.ab` understood."""
-    h = {k: v for line in out.splitlines() if line.startswith("# branch.") and len(parts := line[2:].split(" ", 1)) == 2 for k, v in [parts]}
+    h = {
+        k: v for line in out.splitlines() if line.startswith("# branch.") and len(parts := line[2:].split(" ", 1)) == 2 for k, v in [parts]
+    }
     ab = h.get("branch.ab", "").split()
     upstream = h.get("branch.upstream", "")
     name = h.get("branch.head", "")
