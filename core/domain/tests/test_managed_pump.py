@@ -20,6 +20,8 @@ from debussy.session.places import PlaceKey
 from debussy.session.runner import Launch, LaunchError
 
 KEY = "sk-ant-the-instances-key-0123456789"
+PAT = "github_pat_the-read-only-token-0123456789"
+OUT = ("acme/site",)  # what a board lets leave: the kit of a launch carries it, or the launch is refused (T7)
 
 
 def event(kind: str, n: int, **fields: Any) -> dict[str, Any]:
@@ -196,7 +198,7 @@ def cloud(tmp_path, api: Anthropic | None = None, *, key=True, budget: float | N
     home = tmp_path / "managed-home"
     home.mkdir(exist_ok=True)
     if key:
-        (home / ".env").write_text(f"ANTHROPIC_API_KEY={KEY}\n")
+        (home / ".env").write_text(f"ANTHROPIC_API_KEY={KEY}\nGITHUB_TOKEN={PAT}\n")
     return ManagedCloud(
         tmp_path / "logs",
         work=a_work(tmp_path),
@@ -215,7 +217,7 @@ def launch(tmp_path, run="r-1", text="Relis la carte", kit=None, **kw) -> Launch
         cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")),
         model="sonnet",
         harness="managed",
-        kit=kit,
+        kit=kit or Kit(outgoing=OUT),
         token="run-token",
         **kw,
     )
@@ -257,7 +259,7 @@ def test_a_launch_is_read_back_as_a_run_with_its_native_id_its_say_and_its_cost(
 def test_the_agent_of_the_platform_is_made_once_for_a_content_and_not_at_each_run(tmp_path, anthropic):
     api = anthropic()
     c = cloud(tmp_path, api)
-    kit = Kit(agent="vivaldi", persona="Tu es Vivaldi.", instructions="Livre.", tools=("Bash", "Read"), model="opus")
+    kit = Kit(agent="vivaldi", persona="Tu es Vivaldi.", instructions="Livre.", tools=("Bash", "Read"), model="opus", outgoing=OUT)
     wait_ended(c, c.launch(launch(tmp_path, "r-1", kit=kit)))
     api.new_session()
     wait_ended(c, c.launch(launch(tmp_path, "r-2", kit=kit)))
@@ -273,9 +275,9 @@ def test_the_agent_of_the_platform_is_made_once_for_a_content_and_not_at_each_ru
 def test_a_kit_with_other_content_makes_another_agent(tmp_path, anthropic):
     api = anthropic()
     c = cloud(tmp_path, api)
-    wait_ended(c, c.launch(launch(tmp_path, "r-1", kit=Kit(agent="a", instructions="un"))))
+    wait_ended(c, c.launch(launch(tmp_path, "r-1", kit=Kit(agent="a", instructions="un", outgoing=OUT))))
     api.new_session()
-    wait_ended(c, c.launch(launch(tmp_path, "r-2", kit=Kit(agent="a", instructions="deux"))))
+    wait_ended(c, c.launch(launch(tmp_path, "r-2", kit=Kit(agent="a", instructions="deux", outgoing=OUT))))
     assert api.agents == 2
 
 
@@ -466,7 +468,7 @@ def door():
 def tooled(tmp_path, api: Anthropic, hq: Door) -> ManagedCloud:
     home = tmp_path / "managed-home"
     home.mkdir(exist_ok=True)
-    (home / ".env").write_text(f"ANTHROPIC_API_KEY={KEY}\n")
+    (home / ".env").write_text(f"ANTHROPIC_API_KEY={KEY}\nGITHUB_TOKEN={PAT}\n")
     work = dataclasses.replace(a_work(tmp_path), url=hq.url)
     return ManagedCloud(tmp_path / "logs", work=work, managed_dir=tmp_path / "managed-home", api=api.url, budget=5.0, watchdog=2.0)
 
@@ -591,3 +593,50 @@ def test_a_command_of_the_machine_refused_by_the_door_comes_back_as_exit_3_with_
     wait_ended(c, c.launch(launch(tmp_path)))
     [result] = api.sent("user.custom_tool_result")
     assert result["is_error"] is True and why in result["content"][0]["text"] and "exit 3" in result["content"][0]["text"]
+
+
+# ------------------------------------------------------------------ outgoing repositories (T7)
+
+
+def test_a_launch_whose_kit_carries_no_outgoing_repository_is_refused_and_nothing_is_sent(tmp_path, anthropic):
+    api = anthropic()
+    c = cloud(tmp_path, api)
+    for kit in (Kit(), Kit(agent="a", outgoing=())):
+        with pytest.raises(LaunchError, match="le board n'autorise aucun dépôt à partir"):
+            c.launch(launch(tmp_path, kit=kit))
+    with pytest.raises(LaunchError, match="le board n'autorise aucun dépôt à partir"):
+        c.send("sesn_1", launch(tmp_path, kit=Kit()))
+    assert api.received == []
+
+
+@pytest.mark.proves("334:C8")
+def test_each_outgoing_repository_is_mounted_with_the_token_which_is_in_no_file_of_the_run(tmp_path, anthropic):
+    api = anthropic()
+    c = cloud(tmp_path, api)
+    kit = Kit(agent="a", outgoing=("acme/site", "acme/docs"))
+    wait_ended(c, c.launch(launch(tmp_path, kit=kit)))
+    (created,) = api.posts("/v1/sessions")
+    assert created["resources"] == [
+        {"type": "github_repository", "url": f"https://github.com/{r}", "authorization_token": PAT} for r in ("acme/site", "acme/docs")
+    ]
+    for f in (tmp_path / "logs").iterdir():  # the stream, the pump's configuration, its stderr: the token is in none
+        assert PAT not in f.read_text(errors="replace"), f.name
+    assert not [s for s in api.sent("user.message") if PAT in json.dumps(s)]
+
+
+def test_the_outgoing_repositories_are_no_part_of_the_content_of_the_platforms_agent(tmp_path, anthropic):
+    api = anthropic()
+    c = cloud(tmp_path, api)
+    wait_ended(c, c.launch(launch(tmp_path, "r-1", kit=Kit(agent="a", instructions="x", outgoing=("acme/site",)))))
+    api.new_session()
+    wait_ended(c, c.launch(launch(tmp_path, "r-2", kit=Kit(agent="a", instructions="x", outgoing=("acme/other",)))))
+    assert api.agents == 1
+
+
+def test_a_first_launch_without_the_github_token_is_refused_with_its_reason(tmp_path, anthropic):
+    api = anthropic()
+    c = cloud(tmp_path, api)
+    (tmp_path / "managed-home" / ".env").write_text(f"ANTHROPIC_API_KEY={KEY}\n")
+    with pytest.raises(LaunchError, match="GITHUB_TOKEN"):
+        c.launch(launch(tmp_path))
+    assert api.received == []

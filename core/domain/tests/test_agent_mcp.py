@@ -124,13 +124,18 @@ def test_a_server_name_that_breaks_the_grammar_is_refused(world, bad):
 def test_a_launch_carries_the_outgoing_repositories_of_its_root_owner_and_a_kit_without_agent_none(world):
     """334: the kit is given the repositories the owner's board lets leave (ADR 0115, D9), asked of the root owner at each launch."""
     write(world, 'description = "Lead"\n')
-    asked = []
+    asked: list[str] = []
+
+    def outgoing(owner):
+        asked.append(owner)
+        return ("acme/site",)
+
     a = Assignments(
         world.ledger,
         world.sessions,
         ids=world.registry,
         agents=world.folder.parent / "agents",
-        outgoing=lambda owner: asked.append(owner) or ("acme/site",),
+        outgoing=outgoing,
     )
     world.terms_of = a.terms
     a.tell(AssignmentTell(name="n-1", text="Go.", birth=LEAD))

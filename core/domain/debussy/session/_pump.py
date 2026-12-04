@@ -40,6 +40,7 @@ from typing import Any
 VERSION = "2023-06-01"
 BETA = "managed-agents-2026-04-01"
 KEY = "ANTHROPIC_API_KEY"
+GITHUB_TOKEN = "GITHUB_TOKEN"  # in the same `.env`: it goes to the platform with the session's repositories, never in the stream
 EXIT = {"done": 0, "pump": 1, "budget": 3, "platform": 4, "interrupted": 143}
 RETRIES = 6  # consecutive attempts to join the platform again, with nothing new, before the run is given up
 TOOL_KEYS = {"argv", "files", "stdin"}  # what the tool `debussy` takes: nothing else of the model's reaches the headquarters
@@ -318,11 +319,14 @@ class Pump:
     def _create(self) -> str:
         """The platform's session of a launch, on the agent kept for this content (made once)."""
         agent, environment = self._agent()
-        body = {
+        body: dict[str, Any] = {
             "agent": agent,
             "environment_id": environment,
             "budget": {"type": "limit", "max_list_cost": {"amount": f"{self.cfg['budget']:g}", "currency": "USD"}},
         }
+        token = dotenv(Path(self.cfg["dir"]) / ".env", GITHUB_TOKEN)
+        if self.cfg.get("repositories"):
+            body["resources"] = [{"type": "github_repository", "url": u, "authorization_token": token} for u in self.cfg["repositories"]]
         return str(self._call("POST", "/v1/sessions", body)["id"])
 
     def _agent(self) -> tuple[str, str]:

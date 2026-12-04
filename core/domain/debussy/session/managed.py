@@ -33,7 +33,7 @@ from typing import Any
 from debussy.kernel import dotenv
 from debussy.kernel.errors import invalid
 from debussy.kernel.work import Work
-from debussy.session._pump import KEY
+from debussy.session._pump import GITHUB_TOKEN, KEY
 from debussy.session.local import Supervised, stamp
 from debussy.session.managed_stream import TOOLS as PLATFORM_TOOLS
 from debussy.session.managed_stream import ManagedRead, parse_managed
@@ -165,6 +165,15 @@ class ManagedCloud:
     def _run(self, launch: Launch, *, native: str) -> Ref:
         if why := self.ready(TRAITS.harness):
             raise LaunchError(why)
+        outgoing = (launch.kit or Kit()).outgoing
+        if not outgoing:
+            raise LaunchError(
+                "le board n'autorise aucun dépôt à partir chez Anthropic (outgoing = true sur un de ses [[repositories]]) : rien ne part"
+            )
+        if not native and not dotenv.read(self._home / ".env", GITHUB_TOKEN):
+            raise LaunchError(
+                f"le jeton GitHub manque ({GITHUB_TOKEN} dans {self._home / '.env'}) : les dépôts partants ne se montent pas sans lui"
+            )
         try:
             self._logs.mkdir(parents=True, exist_ok=True)
             cfg = {
@@ -174,6 +183,7 @@ class ManagedCloud:
                 "dir": str(self._home),
                 "budget": self._budget,
                 "native": native,
+                "repositories": [f"https://github.com/{r}" for r in outgoing],
                 "watchdog": self._watchdog,
             }
             path = self._runs.file(launch.run, "pump")
