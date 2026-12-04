@@ -271,3 +271,63 @@ test("it tells the owner whether the session read is archived, and that it is no
   unmount();
   assert.deepEqual(emitted.archived?.at(-1), [false]);
 });
+
+// Reading a step whole (card 341, T3): the region is the one that reads, on a click, and the presenters draw what it read.
+const CONTENT = Array.from({ length: 120 }, (_, i) => `line ${i} of the file written`).join("\n");
+const OUTPUT = "o".repeat(7412);
+const SAY = Array.from({ length: 40 }, (_, i) => `Sentence number ${i} of a long say.`).join("\n\n");
+const light = { say: "", say_size: 0, say_cut: false };
+const serveRun = () => {
+  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "talk-s1", status: "done", owner: "director" }, runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-01-01T00:00:00Z", ended_at: "2026-01-01T00:01:00Z", cost_usd: 0, turns: 1 }], messages: [] });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [{ n: 1, id: "r1", steps: [
+    { ...light, say: SAY.slice(0, 2000), say_size: SAY.length, say_cut: true, tool: null },
+    { ...light, tool: { name: "Write", arg: "/w/a.py", output: OUTPUT.slice(0, 2000), ok: true, input_size: CONTENT.length + 40, input_cut: true, output_size: OUTPUT.length, output_cut: true } },
+  ] }] });
+  gateway.on("GET /api/sessions/s1/verbatim", (call: { query?: Record<string, unknown> }) => {
+    const step = call.query?.step;
+    return { session: "s1", runs: [{ n: 1, id: "r1", read: true, told: [], result: "", steps: [step === 0
+      ? { i: 0, say: SAY, tool: null }
+      : { i: 1, say: "", tool: { name: "Write", input: { file_path: "/w/a.py", content: CONTENT }, output: OUTPUT, ok: true, at: "" } }] }] };
+  });
+};
+const unfoldWork = async (find: (s: string) => Element | null) => { (find(".work__line") as HTMLElement).click(); await settle(); };
+
+test("341:C1 a cut call, clicked, reads its step by run and place, and draws the input it was served, whole", async () => {
+  serveRun();
+  const { find, findAll } = await region({ session: "s1" });
+  await unfoldWork(find);
+  assert.equal(gateway.to("GET /api/sessions/s1/verbatim").length, 0, "nothing is read before a click");
+  (find(".call__line") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/sessions/s1/verbatim").map((c) => c.query), [{ run: 1, step: 1 }]);
+  assert.equal(find("[data-test=input-block] pre")?.textContent, CONTENT);
+  assert.equal(findAll("[data-test=copy]").length, 2);
+});
+
+test("341:C2 the output of 7 412 characters and the say of 3 100 are drawn whole, the marks gone", async () => {
+  serveRun();
+  const { find, findAll } = await region({ session: "s1" });
+  await unfoldWork(find);
+  (find(".call__line") as HTMLElement).click();
+  (find("[data-test=say-more]") as HTMLElement).click();
+  await settle();
+  assert.equal(find("[data-test=output-block] pre")?.textContent?.length, 7412);
+  assert.match(find(".say__text")?.textContent ?? "", /Sentence number 39 of a long say\./);
+  assert.equal(findAll(".work__steps .cut").length, 0);
+  assert.equal(gateway.to("GET /api/sessions/s1/verbatim").length, 2);
+});
+
+test("a Hub that does not answer says so, Réessayer reads the step again", async () => {
+  serveRun();
+  const { find } = await region({ session: "s1" });
+  await unfoldWork(find);
+  gateway.on("GET /api/sessions/s1/verbatim", () => { throw gateway.failure(503, "hub muet"); });
+  (find(".call__line") as HTMLElement).click();
+  await settle();
+  assert.ok(find("[data-test=read-down]"));
+  serveRun();
+  (find("[data-test=retry]") as HTMLElement).click();
+  await settle();
+  assert.equal(find("[data-test=read-down]"), null);
+  assert.equal(find("[data-test=input-block] pre")?.textContent, CONTENT);
+});

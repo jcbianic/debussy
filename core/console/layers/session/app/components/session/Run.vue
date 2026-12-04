@@ -3,14 +3,15 @@
 // or failed, the line takes the tint): what was asked of it (what its start put before the text, the brief, folded above the bubble, on its edge), each message by whoever sent it (BasePersona: the Director's to the right,
 // an agent's or the engine's to the left, in a bubble of its own), marked read by it; then the agent, what it did on the way
 // folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation.
+import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { ChatRun, Who } from "../../utils/chat";
 import type { Persona } from "~/utils/persona";
 const { shortTime } = useFormat();
 
 const { t } = useI18n();
 const { duration } = useFormat();
-defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; harness?: string; who?: Who }>();
-defineEmits<{ "in-force": [] }>();
+defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; harness?: string; who?: Who; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
+defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number, i: number] }>();
 </script>
 
 <template>
@@ -40,7 +41,7 @@ defineEmits<{ "in-force": [] }>();
     <BasePersona class="chat__agent" :voice="agentVoice(persona, harness)">
       <template #meta>
         <span v-if="run.end">{{ shortTime(run.end) }}</span>
-        <SessionWork :steps="run.steps" :live="run.live" />
+        <SessionWork :steps="run.steps" :live="run.live" :n="run.n" :reads="reads" @unfold="(n, i) => $emit('unfold', n, i)" @retry="(n, i) => $emit('retry', n, i)" />
       </template>
       <BaseBubble side="in" :typing="run.live && !run.result" :tone="run.failed ? 'bad' : undefined" :copy="run.result || undefined" data-test="bubble">
         <BaseMarkdown v-if="run.result" :text="run.result" />
