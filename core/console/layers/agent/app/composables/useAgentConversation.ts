@@ -8,29 +8,18 @@
 export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>, reload: () => Promise<unknown>, about: "agent" | "steward" = "agent") {
   const api = useAssignmentsApi();
   const open = ref(false);
-  const picked = ref("");   // a conversation's name; "": the agent's default
-  const fresh = ref(false);   // a new conversation being begun
-
   // The agent's page lists every conversation, with its place; the panel holds the Director's own (ADR 0050), the only ones a message by name reaches here.
   const conversations = computed(() => (about === "steward" ? detail.value?.discussions : detail.value?.conversations.filter((c) => c.owner === "director")) ?? []);
   const byDefault = computed(() => (about === "steward" ? detail.value?.discussion : detail.value?.conversation) ?? null);
-  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : byDefault.value?.current ?? null));
-  /** The name of the conversation shown ("": a new one, or none yet). */
-  const selected = computed(() => (fresh.value ? "" : picked.value || byDefault.value?.name || ""));
-  /** Who a message from the panel is for. */
-  const target = computed<AgentTalk>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : {}));
+  const { fresh, session, selected, target, pick, begin, born } = useSessionChoice(conversations, byDefault);
 
-  /** Show a conversation of the agent's. */
-  const pick = (name: string) => { picked.value = name; fresh.value = false; };
   /** Open the panel on one of the agent's threads, by name (the page's tables lead here). */
-  const show = (name: string) => { picked.value = name; fresh.value = false; open.value = true; };
-  /** Begin another one: its first message makes it born. */
-  const begin = () => { fresh.value = true; };
+  const show = (name: string) => { pick(name); open.value = true; };
   /** Say `text` and `files` to the conversation aimed at (`doc`: a document the agent keeps, which it is about, ADR 0068), then read the agent again: a conversation born by it is the one shown. A refusal is thrown to the sender (the region), which keeps the draft. */
   const tell = async (id: string, text: string, files: File[], doc = ""): Promise<void> => {
     await (about === "steward" ? api.discuss : api.talk)(id, text, doc ? { ...target.value, document: doc } : target.value, await Promise.all(files.map(toUpload)));
     await reload();
-    if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
+    born();
   };
   return { open, fresh, conversations, selected, session, target, pick, show, begin, tell, reload };
 }
