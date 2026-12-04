@@ -6,7 +6,9 @@ gesture on a branch of its own and has it published.
 
     draft.root                          the folder a verb writes the definition in (read the file there too, that is the Director's view)
     draft.record(paths, said, caller)   the gesture done: `paths` (relative to the root, a path that is gone included), `said` its words
-                                        (`board edit rr0xwy`), `caller` who did it; REFUSED `DRAFT_BUSY` while the draft is being resolved"""
+                                        (`board edit rr0xwy`), `caller` who did it; REFUSED `DRAFT_BUSY` while the draft is being resolved
+    draft.removed()                     the paths (relative to the root) the draft deletes from what it was made of, recorded or not: a deletion that
+                                        waits. A file the draft merely lacks, because the root received it since, is not one"""
 
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ class Draft(Protocol):
 
     def record(self, paths: Sequence[str], said: str, caller: Caller) -> None: ...
 
+    def removed(self) -> set[str]: ...
+
 
 @dataclass(frozen=True)
 class InPlace:
@@ -33,3 +37,6 @@ class InPlace:
 
     def record(self, paths: Sequence[str], said: str, caller: Caller) -> None:
         return None
+
+    def removed(self) -> set[str]:
+        return set()

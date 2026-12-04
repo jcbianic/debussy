@@ -45,7 +45,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
 
-    drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), publish(root, folder, branch, title, body, gh)
+    drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), dirty(folder), removed(folder), publish(root, folder, branch, title, body, gh)
                                               the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; what `publish` asks of GitHub is github.py's (`open_pull`, `merge_pull`)
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
@@ -58,7 +58,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
 
 from debussy.git.align import Standing, forward, standing
 from debussy.git.branch import BranchChanges, Ref, branch_changes
-from debussy.git.draft import Published, armed, busy, drafted, pending, publish, record
+from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, record, removed
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
@@ -93,6 +93,7 @@ __all__ = [
     "clone",
     "clone_tree",
     "committed",
+    "dirty",
     "drafted",
     "drift",
     "export",
@@ -108,6 +109,7 @@ __all__ = [
     "pulled",
     "record",
     "refresh",
+    "removed",
     "revision",
     "root",
     "standing",

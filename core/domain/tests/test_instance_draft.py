@@ -140,3 +140,43 @@ def test_a_post_board_the_pass_writes_waits_in_the_draft_and_is_not_written_agai
     r.world.boards.sync()
     assert r.drafted() == [f"board stub {stub.stem}"]
     assert not stub.exists() and git(r.root, "status", "--porcelain") == ""
+
+
+def test_a_publication_does_not_erase_a_write_whose_gesture_is_not_yet_recorded(drafted_repo):
+    """A verb that wrote its file and has not yet recorded it: the publisher refuses and the write stays (a `reset --hard` would erase it)."""
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    written = r.draft / "boards" / "x.toml"
+    written.write_text(BOARD.format(name="Trois"))
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "DRAFT_WRITING" and written.read_text() == BOARD.format(name="Trois")
+    assert r.drafted() == ["board edit x"]
+
+
+def test_a_verb_refuses_before_it_changes_anything_while_the_draft_is_being_resolved(drafted_repo):
+    """`board delete` retires agents, purges the work and removes rows: a busy draft refuses it at the start, not when it records."""
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    marker = git(r.draft, "rev-parse", "--absolute-git-dir").strip() + "/rebase-merge"
+    import os
+
+    os.makedirs(marker)
+    with pytest.raises(DomainError) as e:
+        r.world.boards.delete("x", DIRECTOR)
+    assert e.value.code == "DRAFT_BUSY"
+    assert [b.id for b in r.world.boards.list().boards if b.id == "x"] == ["x"]
+
+
+def test_a_board_that_reaches_the_root_while_the_draft_is_loaded_is_adopted_by_the_sweep(drafted_repo):
+    """The sweep reads the root: a board a merge brought is not taken for a deletion waiting in the draft because the draft lacks it."""
+    r = drafted_repo
+    edit(r, "Deux")  # the draft holds a commit: it is not put back on the remote
+    r.land({"boards/y.toml": BOARD.format(name="Neuf")}, "a board from a card's pull request")
+    git(r.root, "pull", "-q", "--ff-only")
+    r.world.boards.sync()
+    assert {"x", "y"} <= {b.id for b in r.world.boards.list().boards}

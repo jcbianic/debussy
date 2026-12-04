@@ -7,6 +7,8 @@ D3 amended, card 331). Debussy's own gesture, not an agent's; its callers are `d
     record(folder, paths, message)       one commit of `paths` alone (a path gone is a deletion); nothing when they did not change
     armed(root)                          whether `root` is a repository's root with a remote whose default branch is known
     pending(folder, branch)              the subjects of the commits that wait, oldest first
+    dirty(folder)                        the files written and not yet recorded: a gesture is under way, and a publication would erase them
+    removed(folder)                      the paths the worktree deletes from where it was made, committed or not
     busy(folder)                         whether a rebase or a merge is under way in the worktree (an agent resolves it there)
     publish(folder, branch, title, body, gh)
                                          the branch pushed (it is Debussy's alone: `--force-with-lease`), its pull request opened or the open
@@ -65,6 +67,21 @@ def busy(folder: Path) -> bool:
         if r.ok and (path if path.is_absolute() else folder / path).exists():
             return True
     return False
+
+
+def dirty(folder: Path) -> list[str]:
+    """The files written in the worktree and not yet recorded: a gesture is under way (a verb wrote its file and has not said so yet)."""
+    if not folder.is_dir():
+        return []
+    return [line[3:] for line in _must(folder, "status", "--porcelain").splitlines()]
+
+
+def removed(folder: Path) -> set[str]:
+    """The paths the worktree deletes from where it was made (the merge-base with `origin/<default>`), committed or not."""
+    if not folder.is_dir():
+        return set()
+    base = _must(folder, "merge-base", _default(folder), "HEAD").strip()
+    return set(_must(folder, "diff", "--name-only", "--diff-filter=D", base).splitlines())
 
 
 def drafted(root: Path, folder: Path, branch: str) -> None:

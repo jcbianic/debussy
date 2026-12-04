@@ -1173,8 +1173,10 @@ class Boards:
         declared = self._agents.declared()
         with self._lock:
             unknown = {id for id, _ in found if self._store.board(id) is None}
-        drafted = self._drafted() if unknown else self._files  # read with the lock released
-        gone = unknown - set(drafted.ids()) if drafted is not self._files else set()  # deleted: the deletion waits in the draft
+        removed = (
+            self._draft.removed() if unknown else set()
+        )  # the sweep reads the root: only a deletion that waits in the draft keeps a file out
+        gone = {id for id in unknown if f"{FOLDER}/{id}{SUFFIX}" in removed}
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)

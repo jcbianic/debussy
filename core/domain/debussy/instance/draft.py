@@ -3,13 +3,17 @@ definition waits, one commit a gesture, until it is published (ADR 0063 D3 amend
 `Draft` (the first, `InPlace`, writes where the definition is read).
 
     Worktree(root, runtime, gh)   the draft of the repository whose folder is `root`, kept in `runtime`
-    .root                         its folder, the worktree made or put back on `origin/<default>` when nothing waits in it
+    .root                         its folder, the worktree made or put back on `origin/<default>` when nothing waits in it; REFUSED `DRAFT_BUSY`
+                                  while an agent resolves the draft (the verb has written nothing yet)
     .record(paths, said, caller)  the gesture a commit; REFUSED `DRAFT_BUSY` while an agent resolves the draft
+    .removed()                    the paths the draft deletes (a board's file deleted and not yet published)
     .waiting()                    the subjects of what waits, oldest first
     .publish()                    what waits pushed, opened as a pull request and merged (a squash): `Published`; REFUSED `NOTHING_TO_PUBLISH`,
-                                  `CONFLICT` (the draft stays), `DRAFT_BUSY`, `GITHUB`. The root is aligned by the caller, which has the pin's `follow`
+                                  `CONFLICT` (the draft stays), `DRAFT_BUSY`, `DRAFT_WRITING` (a verb is writing), `GITHUB`. The root is aligned by the caller, which has the pin's `follow`
 
-One lock, a file of the runtime, holds a gesture and a publication: the CLI, the gateway and the `debussy start` write the same draft."""
+One lock, a file of the runtime, holds the draft's put-back, a record and a publication: the CLI, the gateway and the `debussy start` write the
+same draft. A verb writes between `.root` and `.record`, outside the lock: so `.root` refuses a draft being resolved before the verb changes
+anything, and a publication refuses (`DRAFT_WRITING`) while a file is written and not yet recorded, rather than erase it."""
 
 from __future__ import annotations
 
@@ -48,21 +52,31 @@ class Worktree:
     def root(self) -> Path:
         with self._one_at_a_time():
             git.drafted(self._repo, self._folder, BRANCH)
+            self._unless_busy("le geste attend qu'elle soit finie")
         return self._folder
+
+    def _unless_busy(self, then: str) -> None:
+        if git.busy(self._folder):
+            raise refused("DRAFT_BUSY", f"le brouillon est en cours de résolution : {then}")
 
     def record(self, paths: Sequence[str], said: str, caller: Caller) -> None:
         with self._one_at_a_time():
-            if git.busy(self._folder):
-                raise refused("DRAFT_BUSY", "le brouillon est en cours de résolution : le geste attend qu'elle soit finie")
+            self._unless_busy("le geste attend qu'elle soit finie")
             git.record(self._folder, list(paths), said)
+
+    def removed(self) -> set[str]:
+        return git.removed(self._folder)
 
     def waiting(self) -> list[str]:
         return git.pending(self._folder, BRANCH)
 
     def publish(self) -> git.Published:
         with self._one_at_a_time():
-            if git.busy(self._folder):
-                raise refused("DRAFT_BUSY", "le brouillon est en cours de résolution : il se publie quand elle est finie")
+            self._unless_busy("il se publie quand elle est finie")
+            if written := git.dirty(self._folder):
+                raise refused(
+                    "DRAFT_WRITING", "un geste écrit dans le brouillon : il se publie quand il l'a enregistré (" + ", ".join(written) + ")"
+                )
             subjects = self.waiting()
             if not subjects:
                 raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
