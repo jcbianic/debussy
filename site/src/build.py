@@ -47,7 +47,7 @@ PROMPT = f"""Install Debussy on this machine for me. Speak to me in the language
 DESCRIPTION = ("Control what matters. The rest runs itself: your code agents follow the paths you write and stop only where you decide. "
                "Open source, Apache-2.0.")
 OG_ALT = "Debussy: control what matters. The rest runs itself."
-# The scene alone weighs 137 KB: the page is one file that asks for nothing, and may weigh this much.
+# The scene alone weighs 99 KB: the page is one file that asks for nothing, and may weigh this much.
 MAX_BYTES = 350 * 1024
 
 here = Path(__file__).resolve().parent

@@ -31,7 +31,7 @@ push to `main` or by hand). English and French on one page.
   its path (`/`); everything else is a fragment or inlined, so the page holds under a sub-path.
 - **Guards**: the build refuses any request the page would make (script, style sheet, font, image, frame, `fetch`, import), any URL
   outside its list (links to `github.com/jcbianic/debussy`, the install command in its two places, the share tags on `BASE_URL`), the agent's name
-  outside the requirements, the retired words, and a page over 350 KB (the scene alone weighs 137 KB). The film is the one exception to "no request": on the home page only
+  outside the requirements, the retired words, and a page over 350 KB (the scene alone weighs 99 KB). The film is the one exception to "no request": on the home page only
   (`Policy.media`), the closed list `MEDIA` of its files beside the page, and the one line that swaps their language (`SWAP`); each file
   at most 10 MB, and its captions checked against the page's (`check_film`). `build.check_site` reads the pages together: each relative link leads to a built page and to an id of it, no
   `href="/…"` outside the 404, every `data-t`/`data-ta` key translated, no orphan translation. `core/tests/test_site.py` runs the
