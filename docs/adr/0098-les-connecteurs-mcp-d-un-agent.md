@@ -212,8 +212,9 @@ pas un jeton `mcpOAuth` (M2b : aucune entrée `gmail`). Nom sous lequel Gmail pa
   couvre), puis lancer `claude mcp login <nom> --no-browser` et relayer l'adresse ; l'invite attend l'**URL de redirection** collée, pas
   un code (le faux `claude` imite les lignes ci-dessus). Cela écrit dans une portée de Claude Code, que la règle « on n'écrit pas dans
   ces portées » interdit pour l'`add` du dossier de l'instance : l'ajout doit se faire en portée **locale d'un dossier précis** (celui d'où
-  T4 lance le login, hors de tout projet des agents), jamais en portée user, pour ne rien donner aux agents sans clé (un test de T4 le
-  prouve, à vérifier : le dossier de travail d'un agent ne voit pas ce serveur). Les connecteurs claude.ai gardent leur invite sans code. Un
+  T4 lance le login, hors de tout projet des agents), jamais en portée user, pour ne rien donner aux agents sans clé (que le dossier de
+  travail d'un agent ne voit pas ce serveur se mesure avec le vrai `claude` : section « Login d'un serveur distant (T4) »). M1 = non : aucun
+  connecteur claude.ai n'est connecté par Debussy. Un
   changement de nom, d'url ou d'en-têtes d'une table rend le jeton orphelin : l'attention doit dire « à reconnecter ». Décision
   d'architecture à confirmer par le Directeur avant T4.
 - **T3 (sorte `url`)** : se limite aux en-têtes lus dans `.env.local` (`url`, `headers` avec `${VAR}`). On n'écrit pas dans les portées de
