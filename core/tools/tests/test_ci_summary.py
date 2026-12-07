@@ -35,3 +35,13 @@ def test_a_missing_suite_is_said_and_the_report_figures_are_listed(tmp_path):
     out = cs.summary({"e2e": tmp_path / "none.xml"}, report)
     assert "| e2e | no report |" in out
     assert "`coverage.line`: 91.5" in out and "structure" not in out
+
+
+def test_a_truncated_junit_is_said_unreadable_and_the_other_suites_still_show(tmp_path):
+    cut = tmp_path / "cut.xml"
+    cut.write_text(JUNIT[:80])
+    good = tmp_path / "good.xml"
+    good.write_text(JUNIT)
+    out = cs.summary({"e2e": cut, "pytest": good}, None)
+    assert "| e2e | JUnit illisible |" in out
+    assert "| pytest | 1 | 2 | 1 | 3.5 s |" in out

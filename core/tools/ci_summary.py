@@ -43,7 +43,11 @@ def summary(suites: dict[str, Path], report: Path | None) -> str:
         if not path.is_file():
             rows.append(f"| {name} | no report |  |  |  |")
             continue
-        (p, f, s, t), fails = read(path)
+        try:
+            (p, f, s, t), fails = read(path)
+        except ET.ParseError:
+            rows.append(f"| {name} | JUnit illisible |  |  |  |")
+            continue
         rows.append(f"| {name} | {p} | {f} | {s} | {t:.1f} s |")
         failing += [f"- {name} {line}" for line in fails]
     out = rows + (["", "## Failing tests", "", *failing] if failing else [])
