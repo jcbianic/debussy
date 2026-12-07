@@ -100,6 +100,8 @@ def login(
     d = wiring.debussy()
     caller = caller_of(d)
     if mcp:
+        if key or harness:
+            raise invalid("MCP", "--mcp se connecte à un serveur MCP : il ne va pas avec --key ni --harness")
         started = d.account.connect(mcp, caller)
         typer.echo(f"Sign in at this address:\n\n  {started.url}\n")
         if started.wants == "redirect":

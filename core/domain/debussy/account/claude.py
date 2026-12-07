@@ -60,7 +60,9 @@ class Claude:
 
     def declare(self, name: str, server: McpServer, values: Mapping[str, str]) -> None:
         """The remote server written to Claude Code's local scope of the login folder, as the launch would give it (same name, url and
-        headers: the token is keyed by them, M2b), a former one of that name removed first. Never the user's scope, never an agent's folder."""
+        headers: the token is keyed by them, M2b), a former one of that name removed first. Never the user's scope, never an agent's folder.
+        A header's value is on the command line of `mcp add` for its duration and in Claude Code's own config: declared, not proved (ADR 0018),
+        the same value the launch's 0600 file holds."""
         entry = server.config(values)
         folder = self._login_folder()
         self._run("mcp", "remove", name, "--scope", "local", cwd=folder)  # absent is fine
