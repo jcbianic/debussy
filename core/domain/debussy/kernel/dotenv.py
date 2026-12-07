@@ -31,6 +31,11 @@ def read(path: Path, name: str) -> str:
     return value
 
 
+def values(path: Path, names: Iterable[str]) -> dict[str, str]:
+    """The names among `names` that `path` gives a value, with it."""
+    return {n: v for n in names if (v := read(path, n))}
+
+
 def present(path: Path, names: Iterable[str]) -> set[str]:
     return {n for n in names if read(path, n)}
 

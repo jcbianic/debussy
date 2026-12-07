@@ -203,7 +203,7 @@ class ClaudeLocal:
         does, already on disk."""
         found: dict[str, Any] = {}
         for name, server in servers.items():
-            values = {n: v for n in server.env if self._env_local is not None and (v := dotenv.read(self._env_local, n))}
+            values = dotenv.values(self._env_local, server.env) if self._env_local is not None else {}
             found[name] = server.config(values)
         text = json.dumps({"mcpServers": found}, ensure_ascii=False, sort_keys=True)
         target = self._mcp / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.json"
