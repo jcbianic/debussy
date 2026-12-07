@@ -145,7 +145,7 @@
   "d_lives": "Il n’est jamais réécrit~: un nouveau dépôt fait une nouvelle version, la précédente reste lisible. Une décision clôt la version qu’elle a jugée.",
   "d_do_h": "Ce que vous en faites",
   "d_do": "Vous le lisez et répondez à ses questionnaires. Vous marquez un passage <i>Conforme</i> ou <i>À ajuster</i>, ce qui ne déplace pas la carte. Vous prenez la décision qui le juge. Vous demandez des artefacts pour une étape à venir, chacun obligatoire ou facultatif.",
-  "d_ex_where": "extrait · le même fichier",
+  "d_ex_where": "extrait · le fichier de votre board",
   "d_ex_l1": "\"Le cadrage\"",
   "d_ex_l2": "\"La PR\"",
   "d_ex_read": "Sans <code>form</code>, c’est un fichier. Le <code>when</code> d’un board le nomme par son <code>id</code>.",

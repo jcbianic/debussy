@@ -348,6 +348,18 @@ def test_concepts_points_to_a_concept_by_its_anchor_never_above_or_below(tmp_pat
         assert not re.search(r"ci-dessus|ci-dessous", fr.get(key, "")), key
 
 
+@pytest.mark.proves("384:C5")
+def test_no_concepts_text_points_back_to_an_example_by_calling_it_the_same_file(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    main = re.search(r"<main.*?</main>", html, re.S)
+    assert main
+    assert not re.search(r"\bthe same (file|example)\b", re.sub(r"<[^>]+>", " ", main.group(0)), re.I)
+    for key in build.page_keys(html):
+        assert not re.search(r"\bl[ea] m[êe]me (fichier|exemple)\b", fr.get(key, ""), re.I), key
+
+
+@pytest.mark.proves("384:C6")
 def test_the_card_and_the_board_lead_to_the_artifact_in_both_languages(tmp_path):
     html = built(tmp_path)[CONCEPTS]
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
