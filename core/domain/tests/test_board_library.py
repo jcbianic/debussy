@@ -11,6 +11,7 @@ import pytest
 
 from conftest import write_agent
 from debussy import git
+from debussy.agent import FromTemplate
 from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -159,11 +160,11 @@ def lab(world, tmp_path, remote):
     world.registry.adopt(["ravel"], "agent")
     world.up = up
     world.assignments._upstream = up  # the fonds the faces are read from: this one, over the played sources
-    world.assignments.templates = Templates(
+    world.assignments._templates = Templates(
         instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up, skills=up.skills,
         faces=lambda: {a.name for a in up.avatars.list() if a.state == "offered"},
     )  # fmt: skip
-    world.assignments.templates.know({"card": [], "card show": ["--id"]})  # what `debussy start` writes: the commands the CLI has
+    world.assignments.cited({"card": [], "card show": ["--id"]})  # what `debussy start` writes: the commands the CLI has
     world.boards = Boards(
         world.ledger, world.assignments, BoardFiles(world.folder), cwd=str(instance), instance="Test", product="acme/produit",
         ids=world.registry, upstream=up,
@@ -301,7 +302,11 @@ def test_the_board_and_the_agent_screen_agree_on_a_skill_that_waits_for_a_source
     (remote / "agents" / "developer.toml").write_text(DEVELOPER + '\n[[requires]]\nsources = ["c/z"]\n')
     commit_all(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
-    [tdd_on_agent] = [n for n in lab.assignments.templates.preview("developer", "acme/boards").skills_needed if n.name == "tdd"]
+    [tdd_on_agent] = [
+        n
+        for n in lab.assignments.create(FromTemplate(word="developer", source="acme/boards"), DIRECTOR, apply=False).preview.skills_needed
+        if n.name == "tdd"
+    ]
     assert (tdd_on_agent.state, tdd_on_agent.sources) == ("to_plug", ["c/z"])
     (tdd,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "tdd"]
     assert tdd.answer == "inconnu" and "c/z" in tdd.problem
@@ -320,7 +325,7 @@ def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, 
 
 
 def test_an_agent_the_instance_has_is_not_developed(lab):
-    lab.assignments.templates.pull("developer", DIRECTOR, source="acme/boards")
+    lab.assignments.create(FromTemplate(word="developer", source="acme/boards"), DIRECTOR)
     p = lab.boards.preview("equipe", "acme/boards")
     assert [(n.kind, n.word, n.answer) for n in p.dependencies if n.word in ("developer", "manage-card", "tdd", "vivaldi.png")] == [
         ("agent", "developer", "instance")
@@ -375,8 +380,8 @@ def recorded(lab, monkeypatch) -> list[str]:
 
         return called
 
-    for name, owner in (("skills", lab.up.skills), ("avatars", lab.up.avatars), ("agent", lab.assignments.templates)):
-        monkeypatch.setattr(owner, "pull", spy(name, owner.pull))
+    for name, owner, verb in (("skills", lab.up.skills, "pull"), ("avatars", lab.up.avatars, "pull"), ("agent", lab.assignments, "create")):
+        monkeypatch.setattr(owner, verb, spy(name, getattr(owner, verb)))
     monkeypatch.setattr(BoardFiles, "write", spy("board", BoardFiles.write))
     return calls
 

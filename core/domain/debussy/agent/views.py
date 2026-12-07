@@ -1088,11 +1088,23 @@ class NewAgent(BaseModel):
     name: str
 
 
+class FromTemplate(BaseModel):
+    """What the Director asks to have an agent drawn from a template: its `word`, the library it is pulled from (`source`, empty: the package's),
+    the `version` its screen showed (a source that moved since refuses) and the `pins` of the skills that screen named (skill -> version)."""
+
+    word: str
+    source: str = ""
+    version: str = ""
+    pins: dict[str, str] = {}
+
+
 class AgentCreated(View):
-    """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
+    """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name` (a template's word, for an agent
+    drawn from one). Asked not to apply (`create(..., apply=False)`), nothing is born: `id` is empty and `preview` says what would be written."""
 
     id: str
     name: str
+    preview: AgentPreview | None = None
 
 
 class AgentMerge(View):

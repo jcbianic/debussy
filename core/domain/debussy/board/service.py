@@ -84,6 +84,7 @@ from debussy.agent import (
     AssignmentView,
     Attachment,
     Birth,
+    FromTemplate,
     Told,
 )
 from debussy.board import definition, grammar, poste, prompts
@@ -346,7 +347,7 @@ class Boards:
             assert self._upstream is not None
             self._upstream.avatars.pull(faces, caller)
         for n in agents:
-            self._agents.templates.pull(n.word, caller, source=n.source, version=versions.get(n.source, ""))
+            self._agents.create(FromTemplate(word=n.word, source=n.source, version=versions.get(n.source, "")), caller)
         files = self._drafted()
         id = self._ids.emit("board", avoid=set(files.ids()) | set(self._folder().ids()))
         with Gestures(self._draft).gesture(f"board pull {id}", caller) as touched:  # the file and the lockfile's line are one gesture

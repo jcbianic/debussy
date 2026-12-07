@@ -116,6 +116,7 @@ from debussy.agent import (
     ConnectorPage,
     DocumentList,
     DocumentRead,
+    FromTemplate,
     Instructions,
     Reworded,
     Rewording,
@@ -412,15 +413,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/templates", response_model=list[TemplateView])
     def list_templates() -> list[TemplateView]:
-        return bricks().assignments.templates.list()
+        return bricks().assignments.templates()
 
     @r.get("/templates/{word}/preview", response_model=AgentPreview)
-    def preview_template(word: str, source: str) -> AgentPreview:
-        return bricks().assignments.templates.preview(word, source)
+    def preview_template(word: str, source: str, who: Who) -> AgentPreview:
+        shown = bricks().assignments.create(FromTemplate(word=word, source=source), who, apply=False).preview
+        assert shown is not None
+        return shown
 
     @r.post("/templates/{word}/pull", response_model=TemplateView)
     def pull_template(word: str, body: TemplatePull, who: Who) -> TemplateView:
-        return bricks().assignments.templates.pull(word, who, source=body.source, version=body.version, pins=body.pins)
+        pulled = bricks().assignments.create(FromTemplate(word=word, source=body.source, version=body.version, pins=body.pins), who)
+        return TemplateView(id=word, state="pulled", agent=pulled.id, source=body.source)
 
     @r.get("/avatars", response_model=list[AvatarView])
     def list_avatars() -> list[AvatarView]:

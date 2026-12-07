@@ -8,7 +8,7 @@ import pytest
 
 from conftest import statted, touching, write_agent
 from debussy import git
-from debussy.agent import AgentEdit, NewAgent
+from debussy.agent import AgentEdit, FromTemplate, NewAgent
 from debussy.agent.templates import Templates
 from debussy.ids import Ids
 from debussy.kernel.caller import DIRECTOR
@@ -119,20 +119,20 @@ def instance(world, tmp_path, remote):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments.templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=set)
+    world.assignments._templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=set)
     world.library.skills.add("acme/templates", DIRECTOR)
-    world.assignments.templates.know({"agent": []})
+    world.assignments.cited({"agent": []})
     return world
 
 
 def test_an_agent_pulled_from_a_source_without_a_persona_is_named_by_its_file_there(instance):
-    id = instance.assignments.templates.pull("reviewer", DIRECTOR, source="acme/templates").agent
+    id = instance.assignments.create(FromTemplate(word="reviewer", source="acme/templates"), DIRECTOR).id
     assert instance.assignments.agent_names([id])[id] == "reviewer"
     assert {a.id: a.shown for a in instance.assignments.agents().agents}[id] == "reviewer"
 
 
 def test_a_line_agent_removed_from_the_library_falls_back_to_unnamed(instance):
-    id = instance.assignments.templates.pull("reviewer", DIRECTOR, source="acme/templates").agent
+    id = instance.assignments.create(FromTemplate(word="reviewer", source="acme/templates"), DIRECTOR).id
     assert instance.assignments.agent_names([id])[id] == "reviewer"
     lock = instance.folder.parent / "library.toml"
     data = tomllib.loads(lock.read_text())

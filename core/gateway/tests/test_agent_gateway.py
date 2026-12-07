@@ -487,7 +487,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments.templates = Templates(
+    world.assignments._templates = Templates(
         agents,
         Ids(world.ledger),
         runtime=tmp_path / "rt",
