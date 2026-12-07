@@ -91,10 +91,6 @@ def test_the_server_is_declared_in_a_folder_no_agent_works_in_and_never_in_the_u
         assert login != worksite and login not in worksite.parents and worksite not in login.parents
 
 
-def test_a_server_that_starts_a_command_has_no_login_is_below(world):
-    pass
-
-
 @pytest.mark.proves("352:C6")
 def test_a_server_that_starts_a_command_has_no_login(world):
     defined(world, f"[notes]\n{LOCAL}")

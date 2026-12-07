@@ -68,11 +68,8 @@ class Claude:
         self._run("mcp", "remove", name, "--scope", "local", cwd=folder)  # absent is fine
         headers = [x for k, v in entry.get("headers", {}).items() for x in ("--header", f"{k}: {v}")]
         said = self._run("mcp", "add", "--scope", "local", "--transport", server.transport, name, server.url, *headers, cwd=folder)
-        if said.code != 0:
-            last = said.last
-            for value in entry.get("headers", {}).values():  # a refusal may repeat the command line it was given
-                last = last.replace(value, "…")
-            raise not_found("CLAUDE", f"claude mcp add {name} : {last}")
+        if said.code != 0:  # what Claude Code said may repeat a value, reformatted: only the verb and the code are told
+            raise not_found("CLAUDE", f"claude mcp add {name} a refusé la déclaration (code {said.code})")
 
     def connect(self, name: str) -> Prompt:
         return self._start(("mcp", "login", name, "--no-browser"), self._login_folder(), "redirect")

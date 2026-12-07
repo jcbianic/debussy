@@ -75,7 +75,7 @@ elif args[:1] == ["mcp"]:
             del given[at : at + 2]
         _, _, flag, transport, name, url, *rest = given  # `add --transport T name url [--header "K: V"]…`
         if state.get("add_fails"):  # a refusal that repeats its command line
-            print(f"error: could not add {name}: {' '.join(args)}", file=sys.stderr)
+            print(f"error: could not add {name}: {' '.join(args)}; bad token {' '.join(rest).split('Bearer ')[-1]}", file=sys.stderr)
             sys.exit(1)
         if name in servers:
             print(f"MCP server {name} already exists in local config", file=sys.stderr)
