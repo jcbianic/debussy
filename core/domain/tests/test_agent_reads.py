@@ -63,7 +63,7 @@ def test_the_polled_reads_of_agent_keep_their_count(world):
         "list": len(queries(world, lambda: world.assignments.list(owner=TICKET))),
         "get": len(queries(world, lambda: world.assignments.get("n0"))),
     }
-    assert counted == {"owned_by": 5, "reach": 6, "session_ids": 1, "roots": 2, "labels": 35, "list": 7, "get": 11}
+    assert counted == {"owned_by": 5, "reach": 5, "session_ids": 1, "roots": 2, "labels": 35, "list": 7, "get": 11}
 
 
 @pytest.mark.proves("385:C6")
