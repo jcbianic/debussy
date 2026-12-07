@@ -31,14 +31,16 @@ from __future__ import annotations
 
 import builtins
 import re
-from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.views import View
-from debussy.library.model import Line
-from debussy.library.service import SHORT, Declared, Offer, Upstream
+from debussy.library.model import SHORT, Line
+
+if TYPE_CHECKING:
+    from debussy.library.service import Declared, Offer, Upstream
 
 FOLDER = "avatars"  # in a source, and in the instance
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
@@ -97,11 +99,14 @@ def declared(up: Upstream) -> Declared:
 
 
 class Avatars:
+    FOLDER = FOLDER  # where the instance keeps them, and a source
+    SUFFIXES = SUFFIXES  # the raster images an avatar may be
+
     def __init__(self, upstream: Upstream):
         instance = upstream.file.parent if upstream.file is not None else None
         self._folder = instance / FOLDER if instance is not None else None
         self._w = upstream.gestures  # where the verbs write (ADR 0063, D3): the upstream's, over the instance's repository
-        self._up = declared(upstream)
+        self._up = self.kind = declared(upstream)  # `kind`: the handle a persona pulled with its avatar writes the line by
 
     def list(self, collection: str | None = None) -> builtins.list[AvatarView]:
         found: dict[tuple[str, str], AvatarView] = {}

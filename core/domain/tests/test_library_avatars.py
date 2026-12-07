@@ -68,7 +68,10 @@ def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_
     line = lockfile(instance)["avatar"][0]
     assert (line["name"], line["source"], line["path"]) == ("bach.png", "acme/templates", "avatars/bach.png")
     assert len(line["version"]) == 40
-    assert [(v.name, v.state, len(v.version)) for v in instance.library.avatars.list()] == [("bach.png", "pulled", 7), ("liszt.jpg", "offered", 0)]
+    assert [(v.name, v.state, len(v.version)) for v in instance.library.avatars.list()] == [
+        ("bach.png", "pulled", 7),
+        ("liszt.jpg", "offered", 0),
+    ]
 
 
 def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lockfile(instance, remote):
