@@ -78,6 +78,11 @@ def output[V: BaseModel](out: V, as_json: bool, text: Callable[[V], str]) -> Non
     typer.echo(out.model_dump_json(indent=2) if as_json else text(out))
 
 
+def titled(name: str, title: str) -> str:
+    """An agent's name with its title after it (`Ravel — Product Owner`): the name alone when its file writes no title, nothing made up."""
+    return f"{name} — {title}" if title else name
+
+
 def named(id: str, name: str) -> str:
     """An id with its name beside it (`k7m2qx « Atelier »`): the id is what the next command takes, the name what a person reads. A name
     that is the id (or none) says nothing more."""

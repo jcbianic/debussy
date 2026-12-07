@@ -116,7 +116,7 @@ from debussy.card import RoutineRun, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text, titled
 
 app = typer.Typer(
     help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its steward, note its journal, its clone, its issue groups, its capacity, its routines.",
@@ -260,7 +260,7 @@ def recruit_text(r: Recruit) -> str:
     then its posts, or its department when it holds none (nothing if it says none)."""
     what = "; ".join(r.posts) or r.department
     progress = f", {r.cards} card{'s' if r.cards > 1 else ''} in progress" if r.cards else ""
-    return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
+    return f"  {titled(r.agent_name, r.title)} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
 
 
 @app.command()
@@ -395,7 +395,7 @@ def recruit(
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(r.agent for r in found)
+        text = "\n".join(f"{titled(r.agent_name, r.title)} ({r.agent})" for r in found)
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(

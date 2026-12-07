@@ -611,6 +611,8 @@ class Recruitable(View):
     agent: str
     agent_name: str
     has_face: bool  # its file gives it an image to fetch
+    title: str = ""  # its file's, "" when it writes none: nothing is made up
+    description: str = ""
 
 
 class NewRecruit(BaseModel):

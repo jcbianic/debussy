@@ -84,3 +84,14 @@ def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_pa
     assert seen() == {"on-card": ("card:1", "Première"), "on-board": ("board:b", "Deux")}
     world.cards.set("1", Change.titled("Seconde"))
     assert seen() == {"on-card": ("card:1", "Seconde"), "on-board": ("board:b", "Deux")}
+
+
+def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_description():  # 393:C10
+    from typing import get_args
+
+    from debussy.agent import AgentListing, AgentPersona
+    from debussy.board import Recruit, Recruitable
+
+    agent_view = get_args(AgentListing.model_fields["agents"].annotation)[0]  # `AgentView`, which the package does not export
+    views: list[type[BaseModel]] = [agent_view, AgentPersona, Recruit, Recruitable]  # each ticket of card 393 adds its views here
+    assert [m.__name__ for m in views if not {"title", "description"} <= set(m.model_fields)] == []

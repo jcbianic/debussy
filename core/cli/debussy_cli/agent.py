@@ -77,7 +77,7 @@ from debussy.agent import (
 from debussy.documents import DocumentList
 from debussy.kernel.errors import DomainError, invalid
 from debussy_cli import learning, skill, wiring
-from debussy_cli.common import Json, caller_of, guarded, named, output
+from debussy_cli.common import Json, caller_of, guarded, named, output, titled
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 agents.add_typer(skill.agent_skill, name="skill")
@@ -166,7 +166,7 @@ def list_agents(as_json: Json = False) -> None:
             lines.append(
                 f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
                 f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}"
-                + (f"  as {r.name}" if r.name else "")
+                + (f"  as {titled(r.name, r.title)}" if r.name else "")
                 + (f"  in {r.department}" if r.department else "")
                 + (f"  keeps {', '.join(o.path + ('' if o.mode == 'shared' else ' (strict)') for o in r.owns)}" if r.owns else "")
             )

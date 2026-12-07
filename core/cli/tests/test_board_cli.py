@@ -78,6 +78,16 @@ def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
     assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
 
 
+def test_show_says_the_title_of_a_recruit_beside_its_name(world, cli):  # 393:C9
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    write_agent(agents, "ravel", 'title = "Product Owner"\n', persona='name = "Ravel"\n')
+    write_agent(agents, "satie", "", persona='name = "Satie"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "ravel"\nrecruits = ["satie"]'))
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "recruits:\n  Ravel — Product Owner (ravel): Board Steward\n  Satie (satie)\n" in shown
+
+
 def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_department_of_the_others_and_check_names_the_unknown(
     world, tmp_path, cli
 ):
@@ -630,17 +640,29 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "the instance's own board (self)" in shown and "group" not in shown
 
 
-def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team(world, cli):
-    (world.folder.parent / "agents").mkdir(exist_ok=True)
-    for id in ("debussy", "chopin", "satie"):
-        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+def test_recruit_lists_what_a_board_could_recruit_by_name_and_title_then_adds_one_to_its_team(world, cli):  # 393:C9, 393:C10
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    write_agent(agents, "ravel", 'title = "Product Owner"\ndescription = "Tient le cap."\n', persona='name = "Ravel"\n')
+    write_agent(agents, "satie", "", persona='name = "Satie"\n')
+    write_agent(agents, "chopin", "", persona='name = "Chopin"\n')
     world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "debussy", "satie"]
-    r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
-    assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
-    assert 'recruits = ["debussy"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "satie"]
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # of the team already
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == [
+        "Chopin (chopin)",
+        "Ravel — Product Owner (ravel)",
+        "Satie (satie)",
+    ]
+    listed = json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)
+    assert [(r["agent"], r["title"], r["description"]) for r in listed] == [
+        ("chopin", "", ""),
+        ("ravel", "Product Owner", "Tient le cap."),
+        ("satie", "", ""),
+    ]
+    r = cli("board", "recruit", "--id", "livraison", "--agent", "ravel")
+    assert r.exit_code == 0 and r.output.strip() == "recruited ravel into livraison"
+    assert 'recruits = ["ravel"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["Chopin (chopin)", "Satie (satie)"]
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "ravel").exit_code == 3  # of the team already
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
     assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
 

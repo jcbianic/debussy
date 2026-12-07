@@ -91,12 +91,28 @@ def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_t
     assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
-    write_agent(world.folder.parent / "agents", "lead", 'model = "opus"\n', persona='name = "Ravel"\n')
+    write_agent(world.folder.parent / "agents", "lead", 'model = "opus"\ntitle = "Product Owner"\n', persona='name = "Ravel"\n')
     world.debussy = replace(world.debussy, assignments=assignments)
     lines = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
-    assert lines[0].split() == ["lead", "instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
+    assert lines[0].split() == [
+        "lead",
+        "instance",
+        "model",
+        "opus",
+        "effort",
+        "-",
+        "0",
+        "assignment(s)",
+        "$0.00",
+        "as",
+        "Ravel",
+        "—",
+        "Product",
+        "Owner",
+    ]  # 393:C9
     assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
-    assert json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]["id"] == "lead"
+    first = json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]
+    assert (first["id"], first["title"]) == ("lead", "Product Owner")  # 393:C10
 
 
 def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_its_versions(world, monkeypatch):
