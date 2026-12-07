@@ -9,6 +9,7 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     the items a source's folder holds of that kind (or `files`, a folder and the pattern of a word, for
                                     a kind of one `<folder>/<word>.toml` each), `looks_for` how a refusal names them and `limit` the
                                     most a file of it weighs; it has the verbs below
+    Upstream.avatars                the avatars (`avatars.py`): what the sources offer, what the instance pulls, its attention
     Upstream.offers(ref)            what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
 
 One pull from a source is written once, here; a kind keeps its decoding, where its file goes and what its refusals say:
@@ -44,7 +45,7 @@ What a kind composes besides:
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
 
-Each kind is declared by its owner: `Library` (`agent/library.py`), `Avatars`, `Personas` and `Templates` (Agent's), `Boards` (`board/files.py`)
+Each kind is declared by its owner: `Library` (`agent/library.py`), `Personas` and `Templates` (Agent's), `Avatars` (`library/avatars.py`: `Upstream.avatars`), `Boards` (`board/files.py`)
 and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent, Board and the instance module."""
 
 from __future__ import annotations
@@ -115,6 +116,9 @@ class Upstream:
         self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
+        from debussy.library.avatars import Avatars  # the module's own kind, declared on this upstream: it imports this file, so here
+
+        self.avatars = Avatars(self)  # the avatars the sources offer and the instance pulls (ADR 0088), asked of the fonds
 
     def _migrate(self) -> None:
         """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed

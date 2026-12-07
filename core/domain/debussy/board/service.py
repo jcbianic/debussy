@@ -235,6 +235,7 @@ class Boards:
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._groups, self._archive = groups, archive
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
+        self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
         self._lock = ledger.lock
         self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
@@ -341,7 +342,8 @@ class Boards:
         if skills := [n.word for n in tree if n.kind == "skill"]:
             self._agents.skills.pull(skills, caller)
         if faces := [n.word for n in tree if n.kind == "avatar"]:
-            self._agents.avatars.pull(faces, caller)
+            assert self._upstream is not None
+            self._upstream.avatars.pull(faces, caller)
         for n in agents:
             self._agents.templates.pull(n.word, caller, source=n.source, version=versions.get(n.source, ""))
         files = self._drafted()

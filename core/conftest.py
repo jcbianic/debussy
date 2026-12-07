@@ -39,6 +39,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.library import FILE, Upstream
 from debussy.plan import Plan
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
@@ -539,10 +540,14 @@ class World:
         self.registry = FixtureIds(
             ledger, self.folder.parent / "agents"
         )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
+        self.library = Upstream(
+            self.folder.parent / FILE, self.folder.parent / "runtime" / "skills", draft=self.draft
+        )  # the fonds, shared with Assignments (`world.library.avatars`)
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
+            upstream=self.library,
             ids=self.registry,
             labels=labels,
             posts=lambda: self.boards.posts(),
@@ -681,6 +686,7 @@ class World:
         self._played: account.Accounts | None = None  # `accounts`, once asked
         self._claude_state: Path | None = None
         self.debussy = Debussy(
+            library=self.library,
             sessions=self.sessions,
             assignments=self.assignments,
             boards=self.boards,
@@ -828,7 +834,7 @@ class World:
             ),  # as `build.py` hands it: the quota's, read from the ledger
             quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
-            upstream=upstream,
+            upstream=upstream or self.library,  # as `build.py` hands it: the one fonds
             draft=self.draft,
             clock=lambda: self.clock(),
         )
@@ -851,6 +857,7 @@ class World:
         d = Debussy(
             sessions=self.sessions,
             assignments=self.assignments,
+            library=self.library,
             boards=self.boards,
             cards=self.cards,
             plans=self.plans,

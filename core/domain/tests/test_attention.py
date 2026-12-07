@@ -7,7 +7,8 @@ import pytest
 
 from debussy import instance
 from debussy.account import Closed
-from debussy.agent import AgentLink, AvatarView, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
+from debussy.agent import AgentLink, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
+from debussy.library import AvatarView
 from debussy.instance.attention import Attention, Change, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError

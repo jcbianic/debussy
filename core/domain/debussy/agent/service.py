@@ -71,7 +71,6 @@ from typing import Any, Literal, cast
 from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
 from debussy.agent import skills as words
-from debussy.agent.avatars import Avatars
 from debussy.agent.connectors import Connectors
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
@@ -273,12 +272,7 @@ class Assignments:
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream, draft=draft
         )  # the libraries, the catalogue, what is installed
-        self.avatars = Avatars(
-            agents.parent if agents is not None else None,
-            home,
-            upstream=upstream,
-            draft=draft,
-        )  # the avatars pulled from the libraries (ADR 0088)
+        self._upstream = upstream  # the fonds: the avatars (`upstream.avatars`, ADR 0116)
         self.personas = Personas(
             agents.parent if agents is not None else None,
             home,
@@ -302,7 +296,7 @@ class Assignments:
             upstream=upstream,
             library=self.skills,
             draft=draft,
-            faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
+            faces=lambda: {a.name for a in upstream.avatars.list() if a.state == "offered"},
         )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
         self._lock = ledger.lock
 
@@ -851,7 +845,7 @@ class Assignments:
 
     def _face_answers(self, pulled: Sequence[AgentPreview]) -> list[FaceAnswer]:
         """The face each agent to pull wears, once each: held by the instance, offered by a source, or unknown."""
-        offered = {a.name: a.source for a in self.avatars.list() if a.state == "offered"}
+        offered = {a.name: a.source for a in self._upstream.avatars.list() if a.state == "offered"}
         faces: dict[str, FaceAnswer] = {}
         for g in (g for g in pulled if g.face):
             name = identity.flat(g.face).removeprefix("avatars/")

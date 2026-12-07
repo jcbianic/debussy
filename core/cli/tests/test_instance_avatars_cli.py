@@ -7,7 +7,7 @@ import subprocess
 import pytest
 
 from debussy import git
-from debussy.agent import Avatars, Library
+from debussy.agent import Library
 
 
 def commit(root):
@@ -29,7 +29,7 @@ def remote(world, tmp_path):
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
     return root
 
 

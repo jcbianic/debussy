@@ -36,6 +36,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger, LedgerTime
+from debussy.library import Upstream  # by name: on `Debussy`, `library` is the field
 from debussy.plan import Plan
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.runners import HUB
@@ -53,6 +54,7 @@ class Debussy:
 
     sessions: session.Sessions
     assignments: agent.Assignments
+    library: Upstream  # the instance's fonds, below the bricks: what it pulls from a library and keeps (the avatars: `library.avatars`, ADR 0116)
     boards: board.Boards
     cards: card.Cards
     plans: Plan  # what the Director means to do before a card is born (ADR 0110): the plan's intakes, above Board and Card
@@ -364,6 +366,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
     return Debussy(
         sessions=sessions,
         assignments=assignments,
+        library=upstream,
         boards=boards,
         cards=cards,
         plans=plans,

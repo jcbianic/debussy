@@ -59,7 +59,6 @@ from debussy.agent import (
     Assignments,
     AssignmentView,
     Attachment,
-    AvatarView,
     Birth,
     ConnectorTroubles,
     Miscast,
@@ -76,6 +75,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
+from debussy.library import AvatarView, Upstream
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
@@ -226,6 +226,7 @@ class Upkeep:
         folder: Path,
         *,
         boards: Boards | None = None,
+        upstream: Upstream | None = None,
         paused: Callable[[], bool] = lambda: False,
         queue_held: Callable[[], str] = lambda: "",
         closed: Callable[[], Closed | None] = lambda: None,
@@ -237,6 +238,7 @@ class Upkeep:
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._queue_held, self._boards = folder, queue_held, boards
         self._closed, self._quota_queued, self._clock = closed, quota_queued, clock
+        self._upstream = upstream  # the fonds: the avatars pulled whose image moved (`upstream.avatars`)
 
     def naming(self) -> AbstractContextManager[None]:
         """A read of the agents' names that `stat`s their files once (`Assignments.naming`): the attention's, which asks them often."""
@@ -265,7 +267,7 @@ class Upkeep:
 
     def avatars(self) -> list[AvatarView]:
         """The avatars pulled whose image changed in their library (what the attention says, one line each)."""
-        return self._agents.avatars.updates()
+        return self._upstream.avatars.updates() if self._upstream is not None else []
 
     def personas(self) -> list[PersonaView]:
         """The personas pulled whose file changed in their library (what the attention says with the avatars', one line each)."""

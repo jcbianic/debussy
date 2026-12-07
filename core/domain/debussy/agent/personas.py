@@ -39,13 +39,12 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from debussy.agent import avatars
 from debussy.agent.identity import Agent, Persona, persona_of
 from debussy.agent.views import Miscast, PersonaView
 from debussy.kernel.caller import DIRECTOR, KIND, Caller, is_director
 from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
+from debussy.library import AVATAR_FOLDER, AVATAR_SUFFIXES, FILE, SHORT, Declared, Line, Offer, Upstream, avatar_kind
 
 CAST = "cast.toml"  # at the root of the instance
 FOLDER = "personas"  # in the instance: one file each, `<word>.toml`
@@ -151,7 +150,7 @@ class Personas:
             instance / FILE if instance is not None else None, (runtime or Path("runtime")) / "library", fetch=fetch, refresh=refresh
         )
         self._up = declared(shared)
-        self._avatars = avatars.declared(shared)  # a persona pulled brings its avatar, at the same version
+        self._avatars = avatar_kind(shared)  # a persona pulled brings its avatar, at the same version
         self._root = instance
         self._w = Gestures(draft, instance)
         self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(
@@ -424,19 +423,19 @@ class Personas:
         if not p.face:
             return None
         found = None
-        if p.face.startswith(f"{avatars.FOLDER}/"):
+        if p.face.startswith(f"{AVATAR_FOLDER}/"):
             found = next((o for o in self._avatars.offered(source=ref) if o.path == p.face or o.path.endswith(f"/{p.face}")), None)
         if found is None:
-            raise bad(".face", f"une persona tirée cite un avatar de la même source ({avatars.FOLDER}/…), que {ref} n'offre pas")
-        if not found.name.lower().endswith(avatars.SUFFIXES):
+            raise bad(".face", f"une persona tirée cite un avatar de la même source ({AVATAR_FOLDER}/…), que {ref} n'offre pas")
+        if not found.name.lower().endswith(AVATAR_SUFFIXES):
             raise invalid(
-                "BAD_AVATAR", f"{found.name} : un avatar est une image {', '.join(avatars.SUFFIXES)} (un .svg peut porter du script)"
+                "BAD_AVATAR", f"{found.name} : un avatar est une image {', '.join(AVATAR_SUFFIXES)} (un .svg peut porter du script)"
             )
         return found
 
     def _image(self, face: Offer) -> bytes | None:
         """The image of the avatar `face` at the source's version, None when the instance has the file (it is kept as it is)."""
-        if (self._writable() / avatars.FOLDER / face.name).exists():
+        if (self._writable() / AVATAR_FOLDER / face.name).exists():
             return None
         return self._avatars.read(face)[1]
 
@@ -452,9 +451,9 @@ class Personas:
             written: set[str] = set()
             for name, (_, image) in faces.items():
                 if image is not None:
-                    (root / avatars.FOLDER).mkdir(exist_ok=True)
-                    (root / avatars.FOLDER / name).write_bytes(image)
-                    touched(f"{avatars.FOLDER}/{name}")
+                    (root / AVATAR_FOLDER).mkdir(exist_ok=True)
+                    (root / AVATAR_FOLDER / name).write_bytes(image)
+                    touched(f"{AVATAR_FOLDER}/{name}")
                     written.add(name)
         return written
 

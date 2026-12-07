@@ -332,8 +332,6 @@ def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with
 
 def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_replaced_or_kept_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars
-
     old, new = b"\x89PNG\r\n\x1a\nold", b"\x89PNG\r\n\x1a\nnew"
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
@@ -349,9 +347,9 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
     client.post("/skills/sources", json={"source": "acme/templates"})
-    world.assignments.avatars.pull(["bach.png"], DIRECTOR)
+    world.library.avatars.pull(["bach.png"], DIRECTOR)
     assert client.get("/avatars/bach.png").content == old and client.get("/avatars/bach.png").headers["content-type"] == "image/png"
     assert client.get("/avatars/ghost.png").status_code == 404 and client.get("/avatars/bach.png/replace").status_code == 405
     assert client.post("/avatars/bach.png/keep").status_code == 409  # nothing changed upstream
@@ -374,8 +372,6 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
 
 def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars
-
     png = b"\x89PNG\r\n\x1a\nbach"
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
@@ -387,7 +383,7 @@ def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world,
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
     assert client.get("/avatars").json() == []
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert [(a["name"], a["state"]) for a in client.get("/avatars").json()] == [("bach.png", "offered"), ("logo.svg", "offered")]
@@ -447,8 +443,6 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
 
 def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars
-
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     for path in ("musiciens/bach.png", "musiciens/liszt.png", "peintres/bach.png", "robots/r2.png", "logo.png"):
@@ -459,7 +453,7 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert {(a["name"], a["collection"]) for a in client.get("/avatars").json()} >= {("r2.png", "robots"), ("logo.png", "")}
     assert client.post("/avatars/pull", json={"collection": "nope"}).status_code == 404
@@ -470,7 +464,7 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
 
 def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_as_shown_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars, remember_commands
+    from debussy.agent import remember_commands
     from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
@@ -497,7 +491,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
     world.assignments.templates = Templates(
         agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
     )

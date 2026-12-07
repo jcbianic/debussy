@@ -11,7 +11,7 @@ import pytest
 
 from conftest import write_agent
 from debussy import git
-from debussy.agent import Avatars, Library
+from debussy.agent import Library
 from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -159,12 +159,12 @@ def lab(world, tmp_path, remote):
     world.registry.lenient = False  # a word nothing emitted is no agent
     world.registry.adopt(["ravel"], "agent")
     world.up = up
+    world.assignments._upstream = up  # the fonds the faces are read from: this one, over the played sources
     world.assignments.skills = Library(instance / "agents", tmp_path / "rt", upstream=up)
-    world.assignments.avatars = Avatars(instance, tmp_path / "rt", upstream=up)
     world.assignments.templates = Templates(
         instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up,
         library=world.assignments.skills,
-        faces=lambda: {a.name for a in world.assignments.avatars.list() if a.state == "offered"},
+        faces=lambda: {a.name for a in up.avatars.list() if a.state == "offered"},
     )  # fmt: skip
     world.assignments.templates.know({"card": [], "card show": ["--id"]})  # what `debussy start` writes: the commands the CLI has
     world.boards = Boards(
@@ -313,7 +313,7 @@ def test_the_board_and_the_agent_screen_agree_on_a_skill_that_waits_for_a_source
 def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, remote):
     [face] = lab.assignments.answers(["developer"]).faces
     assert (face.name, face.state, face.source) == ("vivaldi.png", "to_pull", "acme/boards")
-    lab.assignments.avatars.pull(["vivaldi.png"], DIRECTOR)
+    lab.up.avatars.pull(["vivaldi.png"], DIRECTOR)
     assert [f.state for f in lab.assignments.answers(["developer"]).faces] == ["here"]
     (remote / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/ghost.png"\n')
     commit_all(remote)
@@ -378,7 +378,7 @@ def recorded(lab, monkeypatch) -> list[str]:
 
         return called
 
-    for name, owner in (("skills", lab.assignments.skills), ("avatars", lab.assignments.avatars), ("agent", lab.assignments.templates)):
+    for name, owner in (("skills", lab.assignments.skills), ("avatars", lab.up.avatars), ("agent", lab.assignments.templates)):
         monkeypatch.setattr(owner, "pull", spy(name, owner.pull))
     monkeypatch.setattr(BoardFiles, "write", spy("board", BoardFiles.write))
     return calls

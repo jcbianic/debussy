@@ -1270,20 +1270,6 @@ class SkillSource(View):
     offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
 
 
-class AvatarView(View):
-    """An avatar of a source's `avatars/` (state `offered`) or pulled into the instance's (`pulled`): its file's name, the source, the version
-    it was pulled at (short; empty while offered), and `update`, the short id of the version its source holds when the image differs there
-    (empty: it does not, or the source cannot say). `collection` is the sub-folder of `avatars/` it sits in at its source, empty outside any
-    (ADR 0088 D1, amended)."""
-
-    name: str
-    source: str
-    state: str
-    version: str = ""
-    update: str = ""
-    collection: str = ""
-
-
 class LibrarySkill(View):
     """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
     where); `pulled`, pinned in `library.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
