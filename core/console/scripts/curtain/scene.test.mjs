@@ -68,13 +68,13 @@ test("the drawing stays within its weight", () => {
   assert.ok(zipped <= 38_000, `${zipped} bytes gzipped`);
 });
 
-// The drawing is pinned: renaming the vocabulary (card 317, T1) must not move a pixel. The paths (`d`, `class`, `style`) do not depend on
-// the names of the modifiers, so their hash, taken before the renaming, still holds after it.
-const PATHS_SHA256 = "f11f5afdb71982f393fd39bc041dc1105b21e4ca326ed6e6a047094a9c53b29f";
+// The drawing is pinned: these are the paths of the lake redrawn by card 383 (moon, reflection, foreground, clouds, sky). Card 317 renamed
+// the vocabulary without moving a pixel; card 383 moved them on purpose, so the hash is renewed with every deliberate touch-up.
+const PATHS_SHA256 = "c8a145184d59e43accd1ea3072944120738772b72e6b71ff582c4846391e3303";
 
-test("the drawing is pinned: the paths, in order, are those of the lake before the renaming", () => {
+test("the drawing is pinned: the paths, in order, are those of the lake of card 383", () => {
   const paths = scene.match(/<path [^>]*\/>/g);
-  assert.equal(paths.length, 113);
+  assert.equal(paths.length, 89);
   assert.equal(createHash("sha256").update(paths.join("\n")).digest("hex"), PATHS_SHA256);
 });
 
@@ -83,4 +83,69 @@ test("the layers of each motion are counted", () => {
     Object.fromEntries(["rise", "drift", "bob", "shoot", "twinkle", "frame", "rest", "fade"].map((m) => [m, count(m).length])),
     { rise: 1, drift: 1, bob: 1, shoot: 1, twinkle: 6, frame: 6, rest: 1, fade: 4 },
   );
+});
+
+// Card 383: the intent of the redrawing, kept from one touch-up to the next. One line of the scene is one layer.
+const sceneLines = scene.split("\n").filter(Boolean);
+const lineWith = (mod) => sceneLines.filter((l) => l.startsWith(`<svg class="curtain__layer`) && l.split(" viewBox")[0].includes(`curtain__layer--${mod}`));
+const levels = (line, role) => [...line.matchAll(new RegExp(`curtain-d${role}-(\\d+)\\)`, "g"))].map((m) => Number(m[1]));
+
+test("383:C1 the moon's crescent is one flat, with no dither of moon or sea", () => {
+  const [rise] = lineWith("rise");
+  assert.doesNotMatch(rise, /curtain-d(?:moon|sea)-/);
+});
+
+// The pixels a line lights, by row, as runs [from, to] (path `d` is `M x y`, `h w`, `m dx dy`; the roles are pooled).
+const runsByRow = (line) => {
+  const rows = new Map();
+  for (const [, d] of line.matchAll(/<path [^>]*d="([^"]*)"/g)) {
+    let x = 0, y = 0;
+    for (const [, cmd, a, b] of d.matchAll(/([Mmh])(-?[\d.]+)(?: (-?[\d.]+))?/g)) {
+      if (cmd === "M") { x = Number(a); y = Number(b); } else if (cmd === "m") { x += Number(a); y += Number(b); }
+      else { (rows.get(y) ?? rows.set(y, []).get(y)).push([x, x + Number(a) - 1]); x += Number(a); }
+    }
+  }
+  for (const [y, runs] of rows) {
+    runs.sort((p, q) => p[0] - q[0]);
+    const merged = [];
+    for (const r of runs) { const l = merged.at(-1); if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else merged.push([...r]); }
+    rows.set(y, merged);
+  }
+  return rows;
+};
+
+test("383:C2 the four images of the reflection light the same rows, and each streak moves by one pixel at most between two images", () => {
+  const images = lineWith("fade").map(runsByRow);
+  assert.equal(images.length, 4);
+  for (const img of images.slice(1)) assert.deepEqual([...img.keys()].sort((p, q) => p - q), [...images[0].keys()].sort((p, q) => p - q));
+  // between two images (the last back to the first), a pixel that changes lies within one pixel of an end of a run of either image: no end moves by more
+  for (let f = 0; f < 4; f++) {
+    const [from, to] = [images[f], images[(f + 1) % 4]];
+    for (const [y, runs] of from) {
+      const lit = (rs, x) => rs.some(([a, b]) => a <= x && x <= b);
+      const ends = [...runs, ...to.get(y)].flatMap(([a, b]) => [a, b]);
+      const [lo, hi] = [Math.min(...ends), Math.max(...ends)];
+      for (let x = lo; x <= hi; x++) {
+        if (lit(runs, x) === lit(to.get(y), x)) continue;
+        assert.ok(ends.some((e) => Math.abs(e - x) <= 1), `image ${f} to ${(f + 1) % 4}, row ${y}, pixel ${x}: a streak moves by more than one pixel`);
+      }
+    }
+  }
+});
+
+test("383:C4 the clouds are veils: never solid, dithered at 10/16 at most", () => {
+  const [drift] = lineWith("drift");
+  assert.doesNotMatch(drift, /<path class="curtain__haze"/);
+  assert.ok(levels(drift, "haze").every((n) => n <= 10), "a haze level above 10");
+});
+
+test("383:C5 the sky has no grain under level 3", () => {
+  const sky = sceneLines[0];
+  assert.doesNotMatch(sky, /curtain-dhaze-[12]\)/);
+});
+
+test("383:C3 the foreground is edged: the last line draws solid haze and solid shine, which the night does not hide", () => {
+  const front = sceneLines.at(-1);
+  assert.match(front, /<path class="curtain__haze" d=/);
+  assert.match(front, /<path class="curtain__shine" d=/);
 });
