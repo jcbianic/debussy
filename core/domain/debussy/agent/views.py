@@ -948,12 +948,12 @@ class ConnectorPage(View):
 
 class ConnectorTrouble(View):
     """A connector that is a problem for some agents, for the instance's attention (ADR 0098): its `server`, its `status` (what
-    `init` said: `failed`, `needs-auth`; `undefined`, `undeclared`), whether it is `remote` (a `url`: it is told apart by its login) and the
-    `agents` it is a problem for, each a link."""
+    `init` said: `failed`, `needs-auth`; `undefined`, `undeclared`), its `kind` (`local`, `remote`: a `url`, which has a login; "" when
+    `mcp.toml` does not define it) and the `agents` it is a problem for, each a link."""
 
     server: str
     status: str
-    remote: bool = False
+    kind: str = ""
     agents: list[AgentLink] = []
 
 

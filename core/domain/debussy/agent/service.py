@@ -1335,10 +1335,10 @@ class Assignments:
         def links(ids: Iterable[str]) -> list[AgentLink]:
             return [self._link(i, known.names, known.personas) for i in ids]
 
-        remote = {n for n, s in defined.items() if s.url}
+        kinds = {n: s.kind for n, s in defined.items()}
 
         def shown(ts: list[d.Trouble]) -> list[ConnectorTrouble]:
-            return [ConnectorTrouble(server=t.server, status=t.status, remote=t.server in remote, agents=links(t.agents)) for t in ts]
+            return [ConnectorTrouble(server=t.server, status=t.status, kind=kinds.get(t.server, ""), agents=links(t.agents)) for t in ts]
 
         return ConnectorTroubles(
             failed=shown(found.failed),
