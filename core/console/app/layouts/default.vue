@@ -99,7 +99,7 @@ const homeReads: HomeReads = {
 };
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
-const closePanel = async (outcome: "done" | "dropped") => { if (panelled.value && (await home.close(panelled.value, outcome))) thread.close(); };   // the panel hides only once the conversation is closed: a refusal leaves it open, with its toast
+const closePanel = async (outcome: "done" | "dropped") => { const th = panelled.value; if (th && (await closeThenReframe(th.key, () => home.close(th, outcome), browserThreadsEnv()))) thread.close(); };   // the panel hides only once the conversation is closed: a refusal leaves it open, with its toast
 const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
