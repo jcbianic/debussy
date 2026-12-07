@@ -146,8 +146,8 @@ Forme du connecteur (`claude mcp list`, `claude mcp get "claude.ai Gmail"`) : sc
 
 **Verdict M1 : non, au sens voulu.** Aucun candidat ne garde *le connecteur claude.ai* : (ii) l'écarte, (iii) ne change rien. (i) donne
 un serveur *déclaré* par nous, qui se connecte pour Gmail seulement : le même nom d'hôte en `docs`, `stripe` ou `inklyne` ne reprend pas
-le jeton du compte. Le succès de Gmail n'est donc pas une reprise générale du connecteur du compte ; sa cause (un jeton rangé pour cette
-url dans le dossier de l'instance ?) n'est pas un jeton `mcpOAuth` (M2b : aucune entrée `gmail`). Nom sous lequel Gmail paraît en (i) : `gmail`, jamais `claude_ai_Gmail`.
+le jeton du compte. Le succès de Gmail n'est donc pas une reprise générale du connecteur du compte ; sa cause reste inconnue : ce n'est
+pas un jeton `mcpOAuth` (M2b : aucune entrée `gmail`). Nom sous lequel Gmail paraît en (i) : `gmail`, jamais `claude_ai_Gmail`.
 
 ### M2 : le login d'un connecteur distant
 
