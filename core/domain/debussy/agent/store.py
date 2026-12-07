@@ -353,13 +353,16 @@ class AssignmentStore:
         *,
         owner: Owner | None = None,
         role: str = "",
+        thread: str = "",
         archived: bool | None = None,
         delegation: bool = False,
         given_by: str = "",
         born_of: Sequence[tuple[str, str]] = (),
     ) -> int:
         """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
-        sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of)
+        sql, args = self._where(
+            owner=owner, role=role, thread=thread, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of
+        )
         source = "assignments" if archived is None else f"({_LISTED})"
         return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
 

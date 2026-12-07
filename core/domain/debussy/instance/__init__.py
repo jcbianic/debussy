@@ -23,6 +23,10 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.styles(); keeper.preview_style(word, source); keeper.pull_style(word, source, version)
                                               # the kind `style` (ADR 0093, D12), the same way under `styles/<word>.toml`: a base and
                                               # typed, bounded values, no CSS
+    keeper.reword(Rewording(draft=, surface=, about=), caller); keeper.reworded(session); keeper.sweep()
+                                              # a draft the Director has an agent reword (ADR 0081; moved from Agent, card 385): an assignment of the
+                                              # agent `reword` names, owned by `reword:<surface>`, one session each; its proposal (the ledger alone);
+                                              # and the pass that archives the sessions whose run ended (`build.py`'s step `rewordings`)
     keeper.curtain()                          # the scene of the waiting screen the instance declares (`[instance] curtain`, read at each ask,
                                               # checked and rewritten by curtain.py: a file refused is refused whole), or none: the lake
     keeper.icon()                             # the file of the instance's icon
@@ -46,6 +50,7 @@ Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (t
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), align.py (the root brought up to its remote: the rule that stops it, the order), draft.py (the draft: a worktree where the definition's writes wait, and their publication), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), repository.py (where the folder stands against its followed branch, card 343), service.py (`Keeper`).
 
+`rewording.py`: the request and the proposal of a draft reworded by an agent, and what it is told (pure).
 `rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).
 """
 
@@ -64,6 +69,7 @@ from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch, followed
+from debussy.instance.rewording import Reworded, Rewording
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -120,6 +126,8 @@ def wire(
         settings.instance,
         runtime,
         upkeep,
+        sessions=sessions,
+        assignments=assignments,
         folder=settings.runtime,
         claude_dir=settings.claude_dir,
         vibe_dir=settings.vibe_dir,
@@ -170,6 +178,8 @@ __all__ = [
     "Keeper",
     "PaletteView",
     "Reloaded",
+    "Reworded",
+    "Rewording",
     "Shortcuts",
     "StyleView",
     "UpkeepState",

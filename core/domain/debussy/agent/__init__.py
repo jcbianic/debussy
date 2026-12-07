@@ -13,7 +13,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.delegate(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
                                   # declared (ADR 0071, D2): a delegation, owned by its assignment; refused when it is in the chain
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
-    assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
+    assignments.list(owner="ticket:7", role="lead", thread="reword")       # the assignments not archived, newest first, narrowed by owner, role, thread
     assignments.agents()                                   # every agent declared (the instance's) or played, each completed, with its assignments
     assignments.agent("lead")         # one agent: its identity, its posts, its assignments each with the version it was born of, its versions
     assignments.face("lead")          # the image its persona names, in the instance's repository
@@ -82,9 +82,6 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.learning_brief("lead", Learning(among="last", last=5))   # what a learning of an agent is told (ADR 0042, D8): its file now and the
                                   # assignments chosen, data only; what is opened of it is a brick above's
-    assignments.reword(Rewording(draft="…", surface="brief-form", about="ticket:7"))   # the Director asks an agent to reword a draft (ADR 0081):
-                                  # an assignment of the agent `reword` names, owned by `reword:brief-form`, archived by `report` once its run ended
-    assignments.reworded(session)   # its proposal: working, held, done with its text, failed with why (the ledger alone)
     assignments.converse("air", "Crée un agent", DIRECTOR, conversation="", new=False)   # the Director talks with any agent (ADR 0050): an
                                   # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
                                   # read in `agent("air").conversations`
@@ -114,7 +111,6 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 `fiche.py`: what the instance's steward is told about an agent when the Director opens a discussion about it (pure).
 `folder.py`: the instance's `agents/` folder, read once until it changes.
 `installed.py`: the skills an agent has, installed in its file, and the session that runs on them (ADR 0066, ADR 0116).
-`rewording.py`: an agent rewords a draft when the Director asks it, and only proposes (ADR 0081).
 `skills.py`: what an agent's skills were used for (pure; the catalogue is the library's).
 """
 
@@ -180,8 +176,6 @@ from debussy.agent.views import (
     OwnerWork,
     PostWork,
     Reach,
-    Reworded,
-    Rewording,
     SkillUsage,
     StrictPlan,
     TemplateView,
@@ -300,8 +294,6 @@ __all__ = [
     "OwnerWork",
     "PostWork",
     "Reach",
-    "Reworded",
-    "Rewording",
     "SessionView",
     "SkillUsage",
     "StrictPlan",

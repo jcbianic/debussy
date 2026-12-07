@@ -128,6 +128,7 @@ class Debussy:
             "runners": step("runners", self.runners.sweep),
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
             "assignments": step("assignments", self.assignments.report),
+            "rewordings": step("rewordings", self.instance.sweep),
             "boards": step("boards", self.boards.sync),
             "plan": step("plan", self.plans.sync),
             "cards": step("cards", self.cards.sweep),

@@ -118,13 +118,12 @@ from debussy.agent import (
     DocumentRead,
     FromTemplate,
     Instructions,
-    Reworded,
-    Rewording,
     SkillUsage,
     StrictPlan,
     TemplateView,
 )
 from debussy.build import Debussy
+from debussy.instance import Reworded, Rewording
 from debussy.library import AvatarView, LibrarySkill, NewPersona, PersonaView, SkillDetail, SkillSource
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
@@ -381,11 +380,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/agents/rewordings", response_model=Told, status_code=201)
     def reword(body: Rewording, who: Who) -> Told:
-        return bricks().assignments.reword(body, who)
+        return bricks().instance.reword(body, who)
 
     @r.get("/agents/rewordings/{session}", response_model=Reworded)
     def reworded(session: str) -> Reworded:
-        return bricks().assignments.reworded(session)
+        return bricks().instance.reworded(session)
 
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk, who: Who) -> Told:
