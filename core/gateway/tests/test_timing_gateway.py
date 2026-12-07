@@ -76,7 +76,7 @@ def test_a_route_that_raises_counts_an_error_and_goes_on_raising(world):
     assert rows(world)["GET /boom"]["errors"] == 1
 
 
-STEPS = ["quota", "runners", "sessions", "assignments", "boards", "plan", "cards", "routines", "host", "queue", "jobs"]
+STEPS = ["quota", "runners", "sessions", "assignments", "rewordings", "boards", "plan", "cards", "routines", "host", "queue", "jobs"]
 
 
 def test_every_step_of_the_pass_is_recorded_with_its_three_parts_and_where_sweep_is(world):
