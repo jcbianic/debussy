@@ -70,6 +70,7 @@ from debussy.agent import (
     AssignmentView,
     ConnectorCatalogue,
     ConnectorPage,
+    Conversation,
     Delegation,
     NewAgent,
 )
@@ -577,6 +578,10 @@ def talk(
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --id <id>")
     debussy = wiring.debussy()
-    say = debussy.instance.discuss if steward else debussy.assignments.converse
-    told = say(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    who, words = caller_of(debussy), " ".join(text or [])
+    told = (
+        debussy.instance.discuss(name.strip(), words, who, conversation=conversation, new=new)
+        if steward
+        else debussy.assignments.tell(Conversation(agent=name.strip(), text=words, conversation=conversation, new=new), who)
+    )
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
