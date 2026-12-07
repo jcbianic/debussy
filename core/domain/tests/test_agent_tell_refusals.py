@@ -1,6 +1,8 @@
 """The four ways to act on an agent (`tell`, `relieve`, `delegate`, `converse`) refuse in a fixed order, each with its code (385, T7).
 A table, written before the four are folded into `tell`: it holds on the base and after, so the fold moves no refusal."""
 
+from typing import Any
+
 import pytest
 
 from debussy.agent import AssignmentTell, Birth, Conversation, Delegation, Relief
@@ -31,7 +33,7 @@ def alone(w):
 
 
 # each case: the way, what it is asked, what is wrong with the world, then the refusal (kind, code) that comes first
-CASES = {
+CASES: dict[str, tuple[str, dict[str, Any], str, tuple[str, str | None]]] = {
     # converse: DIRECTOR, then the agent, then PAUSED, then the conversation
     "converse: not the Director, agent unknown, paused": (
         "converse",
