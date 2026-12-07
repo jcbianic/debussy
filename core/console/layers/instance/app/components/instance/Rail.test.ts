@@ -28,7 +28,7 @@ test("bare, installed, not checked: only what is known", async () => {
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const repo = (o: Partial<InstanceRepository> = {}): InstanceRepository => ({
   state: "tracked", folder: "/home/me/src/demo", commit: "7afe0e8", branch: "main", upstream: "origin/main", behind: 0, ahead: 0, modified: 0, incoming: [], command: "", gap: "",
-  fetched_at: "2026-11-09T11:56:00Z", checked_at: "2026-11-09T11:56:00Z", failed: "", read_at: "", ...o,
+  fetched_at: "2026-11-09T11:56:00Z", checked_at: "2026-11-09T11:56:00Z", failed: false, read_at: "", ...o,
 });
 const rail = (r: InstanceRepository | null) => mount(Rail, { about, upkeep: null, update: null, repository: r, now: NOW });
 const squash = (el: Element | null) => el!.textContent!.replace(/\s+/g, "");
