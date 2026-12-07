@@ -18,6 +18,9 @@ class Spy:
     def removed(self):
         return set()
 
+    def committed(self, path):
+        return None
+
 
 def test_a_gesture_is_one_record_of_what_was_touched_when_it_ends():
     spy = Spy()
