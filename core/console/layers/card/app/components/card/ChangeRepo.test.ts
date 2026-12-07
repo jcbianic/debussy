@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { nuxt } from "../../../../../test/nuxt.ts";
 import { SOURCE } from "../../../test/fixtures.ts";
 import ChangeRepo from "./ChangeRepo.vue";
 
@@ -131,4 +132,95 @@ test("a source says how long ago it was read, copy or clone, and a stale one say
   const stale = await mount(ChangeRepo, { source: { ...clone, stale: true } });
   assert.equal(stale.find("[data-test=card-repo-read]"), null);
   assert.ok(stale.find("[data-test=card-repo-stale]"));
+});
+
+const PULLS = [
+  { artifact: 7, number: 412, url: "https://github.com/acme/app/pull/412", state: "merged", title: "Le tri", read: false },
+  { artifact: 9, number: 418, url: "https://github.com/acme/app/pull/418", state: "closed", title: "Le tri, bis", read: false },
+  { artifact: 12, number: 421, url: "https://github.com/acme/app/pull/421", state: "open", title: "Le tri, ter", read: true },
+];
+const MANY = { ...SOURCE, source: "pull" as const, pull: 421, pull_url: PULLS[2]!.url, pull_state: "open", pulls: PULLS };
+
+test("a repository with one pull request has no selector, only its « PR #n » link", async () => {
+  const { find } = await mount(ChangeRepo, { source: { ...MANY, pulls: [] } });
+  assert.equal(find("[data-test=card-repo-pulls]"), null);
+  assert.match(find("[data-test=card-repo-pull]")!.textContent!, /PR #421/);
+});
+
+test("with several pull requests each is a link that keeps the address's query and names its artifact, the one read is current", async () => {
+  nuxt.route.query = { vue: "diff", pull: "12" };
+  const { find, findAll } = await mount(ChangeRepo, { source: MANY });
+  const links = findAll("[data-test=card-repo-pulls] a[data-pull]");
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), ["?vue=diff&pull=7", "?vue=diff&pull=9", "?vue=diff&pull=12"]);
+  assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), [null, null, "true"]);
+  assert.match(links[0]!.textContent!, /fusionnée.*#412/);
+  assert.equal(links[0]!.getAttribute("title"), "#412 · Le tri · fusionnée");
+  assert.deepEqual(links.map((a) => a.querySelector("[data-state]")!.getAttribute("data-state")), ["merged", "closed", "open"]);
+  assert.equal(find("[data-test=card-repo-pulls] [role=group]")!.getAttribute("aria-label"), "PR lue dans acme/app");
+  const out = find("[data-test=card-repo-pull]")!;   // the link to GitHub is the one of the pull read
+  assert.equal(out.getAttribute("href"), PULLS[2]!.url);
+  assert.equal(out.getAttribute("aria-label"), "Ouvrir la PR #421 sur GitHub");
+  nuxt.route.query = {};
+});
+
+test("while the diff is read the options cannot be taken", async () => {
+  const idle = await mount(ChangeRepo, { source: MANY });
+  assert.deepEqual(idle.findAll("a[data-pull]").map((a) => a.getAttribute("aria-disabled")), [null, null, null]);
+  const { findAll } = await mount(ChangeRepo, { source: MANY, busy: true });
+  assert.deepEqual(findAll("a[data-pull]").map((a) => a.getAttribute("aria-disabled")), ["true", "true", "true"]);
+});
+
+const FIVE = [
+  { artifact: 3, number: 405, url: "https://github.com/acme/app/pull/405", state: "closed", title: "Un", read: false },
+  { artifact: 5, number: 409, url: "https://github.com/acme/app/pull/409", state: "open", title: "Deux", read: false },
+  ...PULLS,
+];
+const BEYOND = { ...MANY, pulls: FIVE };
+
+test("beyond four pull requests the selector is a menu: its button says the one read, and no group of options is drawn", async () => {
+  const { find } = await mount(ChangeRepo, { source: BEYOND });
+  assert.equal(find("[data-test=card-repo-pulls] [role=group]"), null);
+  const button = find("[data-test=card-repo-menu]")!;
+  assert.match(button.textContent!, /#421/);
+  assert.match(button.textContent!, /Le tri, ter/);
+  assert.equal(button.querySelector("[data-state]")!.getAttribute("data-state"), "open");
+  assert.equal(button.getAttribute("aria-label"), "PR lue dans acme/app : #421, ouverte. Choisir une autre PR");
+  assert.equal(find("[data-test=card-repo-pull]")!.getAttribute("href"), FIVE[4]!.url);   // the link to GitHub stays
+});
+
+test("four pull requests stay a group of options, not a menu", async () => {
+  const { find, findAll } = await mount(ChangeRepo, { source: { ...MANY, pulls: FIVE.slice(1) } });
+  assert.equal(find("[data-test=card-repo-menu]"), null);
+  assert.equal(findAll("a[data-pull]").length, 4);
+});
+
+test("each item of the menu is a link that keeps the address's query and names its artifact, with its state, number, title and state in words, a tick on the one read", async () => {
+  nuxt.route.query = { vue: "diff" };
+  const { findAll } = await mount(ChangeRepo, { source: BEYOND });
+  const items = findAll("[data-menu-item]");
+  assert.deepEqual(items.map((a) => a.getAttribute("href")), ["?vue=diff&pull=3", "?vue=diff&pull=5", "?vue=diff&pull=7", "?vue=diff&pull=9", "?vue=diff&pull=12"]);
+  assert.deepEqual(items.map((a) => a.querySelector("[data-state]")!.getAttribute("data-state")), ["closed", "open", "merged", "closed", "open"]);
+  assert.match(items[2]!.textContent!, /#412/);
+  assert.match(items[2]!.textContent!, /Le tri/);
+  assert.match(items[2]!.textContent!, /fusionnée/);
+  assert.deepEqual(items.map((a) => !!a.querySelector("[data-test=card-pulls-tick]")), [false, false, false, false, true]);
+  nuxt.route.query = {};
+});
+
+test("after a choice in the menu the focus comes back to its button once the diff is read, not before", async () => {
+  const { find, findAll, set } = await mount(ChangeRepo, { source: BEYOND });
+  const button = find("[data-test=card-repo-menu]") as HTMLButtonElement;
+  assert.equal(button.disabled, false);   // a disabled button would drop the focus
+  (findAll("[data-menu-item]")[0] as HTMLElement).click();
+  await set({ busy: true });
+  assert.equal(button.getAttribute("aria-disabled"), "true");
+  assert.notEqual(document.activeElement, button);
+  await set({ busy: false });
+  assert.equal(document.activeElement, button);
+});
+
+test("a menu that was not used does not take the focus when a read ends", async () => {
+  const { find, set } = await mount(ChangeRepo, { source: BEYOND, busy: true });
+  await set({ busy: false });
+  assert.notEqual(document.activeElement, find("[data-test=card-repo-menu]"));
 });

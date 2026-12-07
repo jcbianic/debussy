@@ -4,7 +4,7 @@ import { cardDiffContents, CARD_DIFF_BY, type CardDiffView } from "./cardDiffCon
 import type { CardChange, CardDiffSource, CardReviewComment } from "./cards.ts";
 
 const file = (path: string, nature: CardChange["nature"], more: Partial<CardChange> = {}): CardChange => ({
-  path, nature, kind: "edit", added: 1, removed: 1, rows: [], truncated: false, comments: [], repository: "app", ...more,
+  path, nature, kind: "edit", added: 1, removed: 1, rows: [], truncated: false, comments: [], repository: "app", pull: 0, ...more,
 });
 const REFERENCE = [
   file("core/console/A.test.ts", "test"), file("core/console/A.vue", "source"), file("core/cli/b.py", "source"),
@@ -158,4 +158,10 @@ test("the seen state does not depend on the grouping", () => {
   const seen = (by: "module" | "nature" | "folder") => cardDiffContents(REFERENCE, [SOURCE], view({ by, seen: (f) => done.has(f.path) }));
   assert.deepEqual([seen("module").seen, seen("nature").seen, seen("folder").seen], [2, 2, 2]);
   for (const by of CARD_DIFF_BY) assert.equal(seen(by).sections[0]!.groups.reduce((n, x) => n + x.seen, 0), 2);
+});
+
+test("a comment queued on the pull 7 is not placed on the file of the default read, nor the other way round (card 319)", () => {
+  const queue: CardReviewComment[] = [{ path: "a.py", line: 1, side: "new", text: "sept", pull: 7 }, { path: "a.py", line: 1, side: "new", text: "défaut", pull: 0 }, { path: "a.py", line: 1, side: "new", text: "ancien" }];
+  assert.deepEqual(groups([file("a.py", "source")], { queue })[0]!.entries[0]!.queued.map((x) => x.text), ["défaut", "ancien"]);
+  assert.deepEqual(groups([file("a.py", "source", { pull: 7 })], { queue })[0]!.entries[0]!.queued.map((x) => x.text), ["sept"]);
 });

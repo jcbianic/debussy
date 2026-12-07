@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Branch, Change, NewCard, ReviewComment, Split, SubCard
-from debussy.git import Pull
-from debussy.kernel.caller import Caller
+from debussy.card import Branch, Change, NewCard, Review, ReviewComment, Split, SubCard
+from debussy.git import FilePatch, Pull
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
 ACT = """
@@ -622,3 +622,237 @@ def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_non
     [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
     [first, *_] = world.sessions.get(f"card-{a.id}").messages
     assert "Ta carte mère" in first.body and "Sa branche" not in first.body
+
+
+# Card 319, T2: every pull request of a repository can be read, the Director chooses which (ADR 0103, D1 and D3 amended).
+
+APP = "https://github.com/acme/app/pull/"
+
+
+def stacked_three(world, c, repo=None):
+    """`t1→main`, `t2→t1`, `t3→t2`, a file of its own each, a pull request deposited for each (the artifacts, oldest first, are returned)."""
+    if repo is None:
+        repo = world.folder.parent
+        based(repo)
+    commit(repo, "t1", {"one.py": "1\n"}, "main")
+    commit(repo, "t2", {"two.py": "2\n"}, "t1")
+    commit(repo, "t3", {"three.py": "3\n"}, "t2")
+    out = []
+    for n, (head, base) in enumerate((("t1", "main"), ("t2", "t1"), ("t3", "t2")), start=1):
+        [a] = world.cards.deposit(c, "pr", caller=HANDLER, url=f"{APP}{n}")
+        world.on_pulls[f"{APP}{n}"] = Pull("open" if n > 1 else "merged", f"Pull {n}", head, base)
+        out.append(a.id)
+    return out
+
+
+def test_every_pull_of_a_repository_is_listed_in_deposit_order_with_its_state(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    [s] = world.cards.diff(c).sources
+    assert [(p.artifact, p.number, p.state, p.title, p.read) for p in s.pulls] == [
+        (arts[0], 1, "merged", "Pull 1", False),
+        (arts[1], 2, "open", "Pull 2", False),
+        (arts[2], 3, "open", "Pull 3", True),
+    ]
+    assert s.pulls[0].url == f"{APP}1"
+
+
+def test_without_a_choice_the_last_pull_is_read_as_before(world):
+    c = card(world)
+    stacked_three(world, c)
+    d = world.cards.diff(c)
+    assert sorted(f.path for f in d.files) == ["three.py"]
+    assert (d.sources[0].chosen, d.sources[0].pull, {f.pull for f in d.files}) == (False, 3, {0})
+
+
+def test_a_chosen_pull_is_read_on_its_own_head_and_base(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    d = world.cards.diff(c, pull=arts[0])
+    [s] = d.sources
+    assert [f.path for f in d.files] == ["one.py"] and {f.pull for f in d.files} == {arts[0]}
+    assert (s.chosen, s.pull, s.head, s.base) == (True, 1, "t1", "origin/main")
+    assert [p.read for p in s.pulls] == [True, False, False]
+
+
+def test_a_chosen_pull_wins_over_the_declaration(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, Branch(head="t3", base="t2"))
+    d = world.cards.diff(c, pull=arts[1])
+    assert [f.path for f in d.files] == ["two.py"] and d.sources[0].source == "pull"
+
+
+def test_choosing_the_last_pull_is_choosing_nothing(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    assert world.cards.diff(c, pull=arts[2]) == world.cards.diff(c)
+
+
+def test_an_older_deposit_of_the_same_address_names_the_same_pull(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    [again] = world.cards.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")  # #1 deposited anew: it moves to the end of the list
+    assert world.cards.diff(c, pull=arts[0]) == world.cards.diff(c, pull=again.id)
+    assert [p.number for p in world.cards.diff(c).sources[0].pulls] == [2, 3, 1]
+
+
+def test_a_pull_that_is_not_one_of_the_card_s_is_refused_before_git_or_github(world):
+    c = card(world)
+    stacked_three(world, c)
+    other = card(world)
+    [foreign] = world.cards.deposit(other, "pr", caller=Caller("session", f"id-{int(other):04d}"), url=f"{APP}1")
+    world.pulls_read.clear()
+    for n in (foreign.id + 100, foreign.id, 0 - 1):
+        e = refusal(lambda n=n: world.cards.diff(c, pull=n))
+        assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
+    assert world.pulls_read == []
+
+
+def test_a_repository_with_one_pull_lists_no_option_and_asks_github_as_before(world):
+    c = card(world)
+    stacked(world.folder.parent)
+    deposit(world, c, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
+    [s] = world.cards.diff(c).sources
+    assert s.pulls == [] and s.chosen is False and world.pulls_read == [PR]
+
+
+def test_the_other_repositories_keep_their_default_read_when_a_pull_is_chosen(world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("act", BOARD + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n')
+    app, api = world.clone("act").path, world.clone("act", repository="api").path
+    c = str(world.cards.create(NewCard(title="T", board="act")).id)
+    for r in (app, api):
+        git(r, "branch", "-f", "main", "origin/HEAD")
+    arts = stacked_three(world, c, Path(app))
+    commit(Path(api), "x1", {"x.py": "x\n"}, "main"), commit(Path(api), "x2", {"y.py": "y\n"}, "x1")
+    for n, (head, base) in enumerate((("x1", "main"), ("x2", "x1")), start=7):
+        world.cards.deposit(c, "pr", caller=HANDLER, url=f"https://github.com/acme/api/pull/{n}")
+        world.on_pulls[f"https://github.com/acme/api/pull/{n}"] = Pull("open", "", head, base)
+    d = world.cards.diff(c, pull=arts[0])
+    assert sorted(f.path for f in d.files) == ["api/y.py", "one.py"]
+    assert [s.chosen for s in d.sources] == [True, False]
+
+
+# Card 319, T3: a review is read once on each pull request its comments were written on, and shown under that one only.
+
+
+def on_one(arts, **kw):
+    return ReviewComment(path="one.py", line=1, text="Pourquoi ?", pull=arts[0], **kw)
+
+
+def test_a_comment_on_a_line_only_a_chosen_pull_has_is_accepted_on_it_and_refused_on_the_default_read(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="Pourquoi ?"), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.INVALID, "DIFF_FILE")
+    assert world.cards.write(c, on_one(arts), DIRECTOR).count == 1
+
+
+def test_a_review_over_two_pulls_is_one_send_all_or_none(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    good = [on_one(arts), ReviewComment(path="three.py", line=1, text="Et là ?")]
+    bad = ReviewComment(path="three.py", line=9, text="Hors diff")
+    e = refusal(lambda: world.cards.write(c, Review(comments=[*good, bad]), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.INVALID, "DIFF_LINE") and "commentaire 3" in str(e)
+    assert [x for x in world.cards.get(c).journal if x.kind == "comment"] == []
+    assert world.cards.write(c, Review(comments=good), DIRECTOR).count == 2
+
+
+def test_a_comment_is_shown_under_the_pull_it_was_written_on_only(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, on_one(arts), DIRECTOR)
+    assert [x.text for f in world.cards.diff(c, pull=arts[0]).files for x in f.comments] == ["Pourquoi ?"]
+    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == []
+    assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
+
+
+def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, ReviewComment(path="three.py", line=1, text="Défaut"), DIRECTOR)
+    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Défaut"]
+    assert [x.text for f in world.cards.diff(c, pull=arts[2]).files for x in f.comments] == ["Défaut"]  # the last pull is the default
+    assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
+
+
+def test_a_comment_written_before_card_319_is_shown_as_before():
+    from types import SimpleNamespace as Is
+    from typing import cast
+
+    from debussy.card import journal as j
+
+    old = j.diff_commented(
+        1, "t", DIRECTOR, "Ancien", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing"
+    )  # no `on_pull`: a line of the ledger before 319
+    assert "on_pull" not in old.data
+    files = cast(
+        "list[FilePatch]",
+        [Is(path="a.py", rows=[Is(kind="hunk", old=None, new=None, text="@@ -0,0 +1 @@"), Is(kind="add", old=None, new=1, text="x")])],
+    )  # what `locate` reads of a file
+    for read in (0, 7):
+        assert [x.text for x in j.reviews([old], files, {}, {"a.py": read})["a.py"]] == ["Ancien"]
+    new = j.diff_commented(1, "t", DIRECTOR, "Neuf", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing", on_pull=7)
+    assert new.data["on_pull"] == "7"
+    assert [x.text for x in j.reviews([old, new], files, {}, {"a.py": 7})["a.py"]] == ["Ancien", "Neuf"]
+    assert [x.text for x in j.reviews([old, new], files, {}, {"a.py": 0})["a.py"]] == ["Ancien"]
+
+
+def test_choosing_the_last_pull_of_a_card_that_declares_its_branch_reads_that_pull(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, Branch(head="t1", base="main"))
+    assert world.cards.diff(c).sources[0].head == "t1"
+    [s] = world.cards.diff(c, pull=arts[2]).sources
+    assert (s.chosen, s.head, s.source) == (True, "t3", "pull")
+
+
+def test_a_chosen_pull_github_cannot_read_leaves_the_default_read_unnamed(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    del world.on_pulls[f"{APP}1"]
+    [s] = world.cards.diff(c, pull=arts[0]).sources
+    assert (s.chosen, s.pull) == (False, 3)
+
+
+def test_a_card_without_a_board_refuses_a_pull_too(world):
+    c = str(world.cards.create(NewCard(title="T")).id)
+    e = refusal(lambda: world.cards.diff(c, pull=999))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
+
+
+def test_a_comment_stays_shown_when_the_same_pull_is_deposited_again(world):
+    c = card(world)
+    stacked(world.folder.parent)
+    deposit(world, c, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
+    world.cards.write(c, ReviewComment(path="b.py", line=1, text="Pourquoi ?"), DIRECTOR)
+    deposit(world, c, PR)  # the same address again: a new artifact, the same pull request
+    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Pourquoi ?"]
+
+
+def test_a_review_naming_a_pull_that_is_not_the_card_s_is_refused_before_git(world):
+    c = card(world)
+    stacked_three(world, c)
+    world.pulls_read.clear()
+    e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="x", pull=9999), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL") and world.pulls_read == []
+
+
+def test_a_review_on_a_pull_github_cannot_read_is_refused_not_moved_to_the_default_read(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    del world.on_pulls[f"{APP}1"]
+    e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="x", pull=arts[0]), DIRECTOR))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
+    assert not [x for x in world.cards.diff(c, pull=arts[2]).files if x.comments]
+
+
+def test_a_review_on_the_last_pull_is_read_on_it(world):
+    c = card(world)
+    arts = stacked_three(world, c)
+    world.cards.write(c, ReviewComment(path="three.py", line=1, text="x", pull=arts[2]), DIRECTOR)

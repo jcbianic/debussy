@@ -4,7 +4,7 @@ import { cardDiffMove, cardDiffSaidText } from "./cardDiffMove.ts";
 import { cardDiffContents } from "./cardDiffContents.ts";
 import type { CardChange, CardDiffSource } from "./cards.ts";
 
-const file = (path: string, nature: CardChange["nature"] = "source"): CardChange => ({ path, nature, kind: "edit", added: 1, removed: 0, rows: [], truncated: false, comments: [], repository: "app" });
+const file = (path: string, nature: CardChange["nature"] = "source"): CardChange => ({ path, nature, kind: "edit", added: 1, removed: 0, rows: [], truncated: false, comments: [], repository: "app", pull: 0 });
 const FILES = [file("core/cli/a.py"), file("core/console/b.vue"), file("core/domain/c.py"), file("core/domain/d.lock", "generated")];
 const contents = (filter = "", done: readonly string[] = []) => cardDiffContents(FILES, [{ repository: "app" } as CardDiffSource], { by: "module", filter, toggled: new Set(), queue: [], seen: (f) => done.includes(f.path) });
 const at = (path: string | null) => ({ open: FILES.find((f) => f.path === path) ?? null });

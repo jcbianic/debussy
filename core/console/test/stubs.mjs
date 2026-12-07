@@ -38,10 +38,10 @@ export const UModal = defineComponent({
   name: "UModal", props: ["open", "title", "description"],
   setup: (p, { slots }) => () => h("div", { "data-modal": p.title }, [slots.default?.(), slots.body?.(), slots.content?.()]),
 });
-/** A menu: its trigger (default slot), then a link per item (a span when it has no address) in `data-menu`. */
+/** A menu: its trigger (default slot), then a link per item (a span when it has no address) in `data-menu`, drawn by the `item` slot when there is one; a click on one calls its `onSelect`. */
 export const UDropdownMenu = defineComponent({
   name: "UDropdownMenu", props: ["items", "content"],
-  setup: (p, { slots }) => () => h("span", [slots.default?.(), h("nav", { "data-menu": "" }, (p.items ?? []).flat().map((i) => h(i.to ? "a" : "span", { href: i.to, "data-menu-item": i.label }, i.label)))]),
+  setup: (p, { slots }) => () => h("span", [slots.default?.(), h("nav", { "data-menu": "" }, (p.items ?? []).flat().map((i) => h(i.to ? "a" : "span", { href: i.to === undefined ? undefined : address(i.to), "data-menu-item": i.label, onClick: () => i.onSelect?.() }, slots.item ? slots.item({ item: i }) : i.label)))]),
 });
 /** A command palette: a list per group (its label), a button per item (its label, its keys) that chooses it, and its close button. */
 export const UCommandPalette = defineComponent({

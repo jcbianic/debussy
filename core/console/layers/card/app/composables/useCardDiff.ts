@@ -12,9 +12,12 @@ import { useCardDiffReading } from "./useCardDiffReading";
 
 export function useCardDiff(card: () => string) {
   const tongue = useTongue();
+  const route = useRoute();
   const api = useCardsApi();
   const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
-  const read = useCardDiffRead(card);
+  /** The pull request chosen, in the address (`?pull=<artifact>`): an integer above 0, else 0, the default read. */
+  const pull = () => { const n = Number(route.query.pull); return Number.isInteger(n) && n > 0 ? n : 0; };
+  const read = useCardDiffRead(card, pull);
   const files = computed(() => read.diff.value?.files ?? null);   // null: not read yet
   const branch = computed(() => read.diff.value?.branch ?? null);   // the branch read, "" when the card has none; null: not read yet
   const sources = computed(() => read.diff.value?.sources ?? []);   // what each repository was read on, and what is missing there

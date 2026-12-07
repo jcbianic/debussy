@@ -59,7 +59,7 @@ test("sending posts the whole review and empties the queue", async () => {
   await settle();
   (find("[data-test=card-queue-send]") as HTMLButtonElement).click();
   await settle();
-  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ path: "core/tri.py", line: 5, side: "new", text: "un" }]]);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ path: "core/tri.py", line: 5, side: "new", text: "un", pull: 0 }]]);
   assert.equal(!!find("[data-test=card-queued]"), false);
   unmount();
 });

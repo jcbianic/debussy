@@ -26,12 +26,15 @@ export function cardDiffSeenRead(raw: string | null): CardDiffSeen {
   } catch { return {}; }
 }
 
-export const cardDiffIsSeen = (seen: CardDiffSeen, c: CardChange): boolean => seen[c.path] === fingerprint(c);
+/** What a file is kept under: its path on the default read (the marks kept before card 319 stay), `pull|path` on a pull request the Director chose. */
+const seenKey = (c: CardChange) => (c.pull ? `${c.pull}|${c.path}` : c.path);
+
+export const cardDiffIsSeen = (seen: CardDiffSeen, c: CardChange): boolean => seen[seenKey(c)] === fingerprint(c);
 
 /** The seen files with this one marked (`on`) or unmarked. */
 export function cardDiffSeenWith(seen: CardDiffSeen, c: CardChange, on: boolean): CardDiffSeen {
-  const { [c.path]: _, ...rest } = seen;
-  return on ? { ...rest, [c.path]: fingerprint(c) } : rest;
+  const { [seenKey(c)]: _, ...rest } = seen;
+  return on ? { ...rest, [seenKey(c)]: fingerprint(c) } : rest;
 }
 
 /** How many of the files are seen as they are now. */

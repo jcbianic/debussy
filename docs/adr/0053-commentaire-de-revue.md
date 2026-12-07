@@ -1,6 +1,6 @@
 # ADR 0053 — Le commentaire de revue : un commentaire porte aussi sur une ligne du diff, envoyé en lot
 
-**Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Amendé le 2026-11-19 (carte 68 : la plage de lignes, D2, D4, D5 et les surfaces). Amendé (carte 332) : D2 — `line` 0 est le fichier. Amendé (carte 126) : D2 — la plage vaut aussi pour le texte d'un fichier déposé (`Comment.end_line`). Vient de la carte 42 (« Evolution Affichage Diff ») : le
+**Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Amendé le 2026-11-19 (carte 68 : la plage de lignes, D2, D4, D5 et les surfaces). Amendé par l'ADR 0103 (carte 319) : D1, un commentaire est validé contre la lecture de la PR sur laquelle il a été écrit. Amendé (carte 332) : D2 — `line` 0 est le fichier. Amendé (carte 126) : D2 — la plage vaut aussi pour le texte d'un fichier déposé (`Comment.end_line`). Vient de la carte 42 (« Evolution Affichage Diff ») : le
 Directeur lit le diff de la branche d'une carte et veut le commenter, ligne par ligne, avant d'envoyer le tout d'un coup. Cette décision
 pose le verbe et la forme de sa trace ; la saisie et la file sont la console, tranche suivante de la carte.
 

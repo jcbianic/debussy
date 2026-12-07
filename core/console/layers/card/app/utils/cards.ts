@@ -383,6 +383,15 @@ export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-squar
 /** The repositories whose diff cannot be read for want of a base or of a clone: what the card's Diff tab warns of. A missing head is not one: the card has no branch yet. */
 export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone").length;
 
+/** A pull request's state in words; a state GitHub did not say has none. */
+export const cardPullWord = (state: string, t: Tongue["t"]) => (state === "open" ? t("card.changes.pullState.open") : state === "merged" ? t("card.changes.pullState.merged") : state === "closed" ? t("card.changes.pullState.closed") : "");
+
+/** Whether two lines of a diff are read on the same pull request (0: the default read): what ties a queued comment or a seen mark to its file. */
+export const cardSamePull = (a: { pull?: number }, b: { pull?: number }) => (a.pull ?? 0) === (b.pull ?? 0);
+
+/** The shape of a pull request's state (the colour repeats it, in the CSS); a state GitHub did not say has the plain pull request. */
+export const CARD_PULL_ICON: Record<string, string> = { open: "i-lucide-git-pull-request", merged: "i-lucide-git-merge", closed: "i-lucide-git-pull-request-closed" };
+
 /** The icon of where a source's refs came from, and whether it is muted: the default says the least. */
 export const CARD_SOURCE_ICON: Record<CardDiffSource["source"], { icon: string; muted: boolean }> = {
   pull: { icon: "i-lucide-git-pull-request", muted: false },

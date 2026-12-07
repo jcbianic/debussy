@@ -3,7 +3,7 @@
 // The rule of a file's nature is the brick's (`CardChange.nature`); the module of a file, the folder, the sorts, the filter and the folding of the
 // generated are this file's alone.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import type { CardChange, CardDiffSource, CardReviewComment } from "./cards.ts";
+import { cardSamePull, type CardChange, type CardDiffSource, type CardReviewComment } from "./cards.ts";
 
 /** How the summary groups the files. `module` is a part of the repository's tree, not the glossary's Module. */
 export type CardDiffBy = "module" | "nature" | "folder";
@@ -85,7 +85,7 @@ const touched = (s: CardDiffSource, own: readonly CardChange[]) =>
 
 export function cardDiffContents(files: readonly CardChange[], sources: readonly CardDiffSource[], view: CardDiffView): CardDiffContents {
   const q = view.filter.trim().toLowerCase();
-  const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path), seen: view.seen(c) });
+  const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path && cardSamePull(x, c)), seen: view.seen(c) });
   const shown = (c: CardChange) => !q || c.path.toLowerCase().includes(q);
   const sections = sources.map((source) => {
     const own = files.filter((c) => c.repository === source.repository);

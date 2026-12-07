@@ -111,6 +111,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-repo__refs { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; color: var(--sk-ink2); }
 .card-repo__refs [data-missing] { text-decoration: line-through; color: var(--sk-warn); }
 .card-repo__pull { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-accent); font-size: 11.5px; }
+.card-repo__pulls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .card-repo__pull[data-unread] { color: var(--sk-warn); }
 .card-repo__copy { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--sk-ink3); font-size: 11px; }
 .card-repo__stale { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--sk-warn); font-family: inherit; font-size: 11px; }
@@ -612,3 +613,20 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-tuning dd small { color: var(--sk-ink3); font-size: 12px; }
 .card-tuning dd small[data-chosen] { color: var(--sk-accent); }
 .card-tuning dd code { font: 11.5px var(--sk-font-mono); }
+
+/* Card 319: beyond four pull requests the selector is a menu (button, then a list of links), and a folded summary keeps the pull read of each repository in view. */
+.card-pulls__btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font-size: 13px; cursor: pointer; }
+.card-pulls__btn b { font-weight: 600; }
+.card-pulls__btn span { min-width: 0; overflow: hidden; color: var(--sk-ink2); text-overflow: ellipsis; white-space: nowrap; }
+.card-pulls__btn[aria-expanded="true"] { border-color: var(--sk-accent); }
+.card-pulls__btn[aria-disabled="true"] { cursor: progress; animation: segmented-beat 1s ease-in-out 6; }
+.card-pulls__list { width: 420px; max-width: calc(100vw - 24px); padding: 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: var(--sk-elevation), 0 8px 24px -8px var(--sk-cast); }
+.card-pulls__opt { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto 14px; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; color: var(--sk-ink2); font-size: 13px; }
+.card-pulls__opt b { color: var(--sk-ink); font-weight: 600; }
+.card-pulls__opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-pulls__opt small { color: var(--sk-ink3); font-size: 11px; white-space: nowrap; }
+.card-pulls__tick { grid-column: 5; color: var(--sk-accent); }
+.card-summary__pulls { display: none; flex-wrap: wrap; gap: 6px; margin: 0; }
+.card-summary__pull { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
+.card-summary__pull b { color: var(--sk-ink); font-weight: 600; }
+@media (max-width: 1100px) { .card-summary__head[data-shut] .card-summary__pulls { display: flex; } }

@@ -79,3 +79,9 @@ test("332:C1 a comment on a file is the one of line 0, and a queue read back kee
   const kept = cardReviewQueue(JSON.stringify([{ path: "a.py", line: 0, side: "new", text: "x" }, { path: "a.py", line: 3, side: "new", text: "y" }]));
   assert.deepEqual(kept.map((c) => c.line), [0, 3]);
 });
+
+test("a queue keeps the pull each comment was written on, and one with none (before card 319) or a wrong one is on the default read", () => {
+  const c = { path: "a.py", line: 3, side: "new", text: "x" };
+  const kept = cardReviewQueue(JSON.stringify([{ ...c, pull: 7 }, c, { ...c, pull: -1 }, { ...c, pull: "7" }, { ...c, pull: 1.5 }, { ...c, pull: null }]));
+  assert.deepEqual(kept.map((x) => x.pull), [7, 0, 0, 0, 0, 0]);
+});

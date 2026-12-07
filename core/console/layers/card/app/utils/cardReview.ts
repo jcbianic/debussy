@@ -53,12 +53,14 @@ export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c
 /** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
 export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
 
-/** The queue read back from what was kept: the comments that are whole (a queue from before ranges has no `end_line`; one that is not a whole number from `line` up is left out), none if it is not a list. */
+/** The queue read back from what was kept: the comments that are whole, each with the pull it was written on (0: the default read) (a queue from before ranges has no `end_line`; one that is not a whole number from `line` up is left out), none if it is not a list. */
 export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old") && (c.end_line == null || (Number.isInteger(c.end_line) && c.end_line >= c.line)));
+    return list
+      .filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old") && (c.end_line == null || (Number.isInteger(c.end_line) && c.end_line >= c.line)))
+      .map((c) => ({ ...c, pull: Number.isInteger(c.pull) && c.pull! > 0 ? c.pull : 0 }));  // a queue from before card 319 is on the default read
   } catch {
     return [];
   }

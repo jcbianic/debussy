@@ -6,7 +6,7 @@ import ChangeDiff from "./ChangeDiff.vue";
 
 const row = (kind: "hunk" | "add" | "del" | "ctx", old: number | null, nw: number | null, text = `l${old ?? ""}${nw ?? ""}`) => ({ kind, old, new: nw, text });
 // rows: 0 hunk, 1 ctx 4, 2 del 5, 3 add 5, 4 add 6, 5 add 7, 6 ctx 8/9, 7 add 11 (the line 10 is not in the diff)
-const FILE: CardChange = { path: "core/tri.py", nature: "source", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", rows: [
+const FILE: CardChange = { path: "core/tri.py", nature: "source", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", pull: 0, rows: [
   row("hunk", null, null, "@@ -4,5 +4,8 @@"), row("ctx", 4, 4), row("del", 5, null), row("add", null, 5), row("add", null, 6), row("add", null, 7), row("ctx", 8, 9), row("add", null, 11),
 ] };
 // row i is line i (1 to 20), so that a row's index says its line
@@ -477,4 +477,35 @@ test("332:C1 Esc closes the field of the file", async () => {
   await tick();
   assert.equal(find("[data-test=card-composer]"), null);
   unmount();
+});
+test("a file read on a pull request the Director chose has its margin: the comment it emits names that pull (card 319)", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: { ...FILE, pull: 7 } });
+  assert.ok(plus(findAll, 3), "the margin is open on a chosen pull");
+  await click(plus(findAll, 3));
+  await type(find, "Sur la sept");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, side: "new", text: "Sur la sept", pull: 7 }]]);
+  unmount();
+});
+
+test("a field left open on a file is closed when the same file is read on another pull request: a comment never leaves for a pull it was not written on (card 319)", async () => {
+  const { find, findAll, emitted, set, unmount } = await mount(ChangeDiff, { file: { ...FILE, pull: 7 } });
+  await click(plus(findAll, 3));
+  assert.ok(find("[data-test=card-composer]"), "the field is open on the pull 7");
+  await set({ file: { ...FILE, pull: 8 } });
+  assert.equal(find("[data-test=card-composer]"), null, "the field is closed on the pull 8");
+  assert.deepEqual(marked(findAll), []);
+  assert.equal(emitted.comment, undefined);
+  unmount();
+});
+
+test("the queued comments drawn under a file are those of its pull: a comment of the pull 7 is not drawn on the default read", async () => {
+  const queued = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "sept", pull: 7 }, { path: "core/tri.py", line: 5, side: "new" as const, text: "défaut", pull: 0 }];
+  const a = await mount(ChangeDiff, { file: FILE, queued });
+  assert.equal(a.findAll("[data-test=card-note-queued]").length, 1);
+  assert.match(a.findAll("[data-test=card-note-queued]")[0]!.textContent!, /défaut/);
+  a.unmount();
+  const b = await mount(ChangeDiff, { file: { ...FILE, pull: 7 }, queued });
+  assert.equal(b.findAll("[data-test=card-note-queued]").length, 1);
+  assert.match(b.findAll("[data-test=card-note-queued]")[0]!.textContent!, /sept/);
+  b.unmount();
 });

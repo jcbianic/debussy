@@ -144,11 +144,11 @@ test("a queue kept by a reload is read back, and another card starts with its ow
   const id = ref("42");
   const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value));
   await tick(0);
-  assert.deepEqual(result.queue.value, [C1]);
+  assert.deepEqual(result.queue.value, [{ ...C1, pull: 0 }], "a queue kept before card 319 is on the default read");
   id.value = "43";
   await tick(0);
   assert.deepEqual(result.queue.value, []);
-  assert.deepEqual(queued("42"), [C1]);
+  assert.deepEqual(queued("42"), [{ ...C1, pull: 0 }]);
   await unmount();
 });
 
@@ -226,9 +226,9 @@ test("a range in the queue is kept, reloaded and sent as it was, with its end_li
   await unmount();
   const again = await mountComposable(() => useCardDiff(() => "42"));
   await tick(0);
-  assert.deepEqual(again.result.queue.value, [R, C1]);
+  assert.deepEqual(again.result.queue.value, [{ ...R, pull: 0 }, { ...C1, pull: 0 }]);
   assert.equal(await again.result.send(), true);
-  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[R, C1]]);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ ...R, pull: 0 }, { ...C1, pull: 0 }]]);
   await again.unmount();
 });
 
@@ -258,5 +258,51 @@ test("a comment move comes back as a toast, « Commentaire k/n » or « Aucun co
   result.note(1);
   assert.equal(result.selected.value?.path, "notes.md");
   assert.match(nuxt.toasts.at(-1)?.title ?? "", /Commentaire 1\/1/);
+  await unmount();
+});
+
+test("the pull request in the address is the one read: ?pull=7 asks for 7, a change of address reads again, a bad value reads the default", async () => {
+  read(CHANGES);
+  nuxt.route.query = { pull: "7" };
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42"));
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").at(-1)!.query?.pull, 7);
+  nuxt.route.query = { pull: "9" };
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").at(-1)!.query?.pull, 9);
+  nuxt.route.query = { pull: "abc" };
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").at(-1)!.query?.pull, undefined);
+  assert.ok(result.files.value);
+  await unmount();
+  nuxt.route.query = {};
+});
+
+test("a read that came back late does not replace the one asked last", async () => {
+  const late = Promise.withResolvers<unknown>();
+  gateway.on("GET /api/cards/42/diff", async (call: { query?: Record<string, unknown> }) => (call.query?.pull === 7 ? late.promise : { card: 42, branch: "card-42", files: [CHANGES[1]!], sources: [] }));
+  nuxt.route.query = { pull: "7" };
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42"));
+  nuxt.route.query = {};
+  await tick(0);
+  late.resolve({ card: 42, branch: "card-42", files: [CHANGES[0]!], sources: [] });
+  await tick(0);
+  assert.deepEqual(result.files.value!.map((f) => f.path), ["notes.md"]);
+  await unmount();
+});
+
+test("a comment queued on a pull request is sent with it, as it was queued: back on the pull 7 after a reload (card 319)", async () => {
+  store.clear();
+  keep();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42"));
+  await tick(0);
+  result.enqueue({ ...C1, pull: 7 });
+  result.enqueue(C2);
+  await tick(0);
+  assert.deepEqual(queued().map((c: { pull?: number }) => c.pull), [7, undefined]);
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ ...C1, pull: 7 }, C2]]);
   await unmount();
 });

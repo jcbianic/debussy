@@ -444,6 +444,7 @@ class ReviewComment(BaseModel, Writes["Reviewed"]):
     text: str = Field(min_length=1)
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)
+    pull: int = 0  # the read it was written on, as `CardChange.pull` says it (card 319); 0: the default read
 
 
 class Review(BaseModel, Writes["Reviewed"]):
@@ -1190,6 +1191,18 @@ class CardChange(View):
     nature: Literal["source", "test", "config", "docs", "generated"] = (
         "source"  # what it is for a reader, by its path (`measure.nature_of`)
     )
+    pull: int = 0  # the artifact of the pull request chosen for its repository (card 319); 0 on the default read
+
+
+class DiffPull(View):
+    """A pull request deposited on the card for one repository (card 319): an option of the Diff tab's selector."""
+
+    artifact: int  # its deposit's place in the card's journal (the last deposit of its address): what `pull` names
+    number: int  # GitHub's, what a person reads
+    url: str
+    state: str  # open | merged | closed; empty: GitHub said nothing
+    title: str
+    read: bool  # the one its repository was read on: the one chosen, else the last
 
 
 class DiffSource(View):
@@ -1218,6 +1231,8 @@ class DiffSource(View):
     fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
     copied: bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name` (card 226): never `stale`, `fetched_at` says its age
     runner_name: str = ""  # the runner the card works at, as a person reads it (ADR 0106, D10); empty: the Hub's
+    pulls: list[DiffPull] = []  # every pull request of the repository, in deposit order, when it has two or more; else empty, as before
+    chosen: bool = False  # read on the pull request the Director chose, not on the default: the card's warning does not count it
 
 
 class CardDiff(View):

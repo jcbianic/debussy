@@ -2,7 +2,7 @@
 
 **Statut** : accepté (2026-11-26), le Directeur : Go du cadrage de la carte 189 ; livré en trois tranches (T1 repli lisible, T2
 déclaration, T3 PR). Cet ADR est écrit avant elles et dit déjà ce que les trois tiendront. Amende l'ADR 0053 (D1), l'ADR 0056 (D8),
-l'ADR 0063 (D3) et l'ADR 0083. Il a porté le numéro 0099 jusqu'au 2026-11-28 : « la recette » (carte 187) avait pris le même le lendemain, et deux ADR ne
+l'ADR 0063 (D3) et l'ADR 0083 ; amendé le 2026-12-03 (carte 319) : l'ADR 0053 (D1) encore. Il a porté le numéro 0099 jusqu'au 2026-11-28 : « la recette » (carte 187) avait pris le même le lendemain, et deux ADR ne
 portent pas un numéro ; celui-ci, le moins cité, a pris le premier libre, 0102. Le même jour, « les Directeurs nommés » (carte 222)
 prenait 0102 sur `next` : celui-ci a donc pris 0103, le premier libre alors. Les ADR 0053, 0056, 0063 et 0083 le citent sous ce numéro. Amendé par la carte 348 (ce que le glossaire ne dit plus).
 
@@ -102,12 +102,19 @@ branche à la tête que sa mère a déclarée, lue dans le journal de la mère ;
   les noms qu'elle porte, et la ref trouvée est celle que la vue nomme (`origin/main`), jamais `origin/HEAD` à sa place. `looked` dit
   les deux endroits. Une base déclarée ou lue dans une PR reste cherchée par son nom exact, sans repli. La mesure (`git/tree.py`) lit
   la même liste : ce point quitte « Ce qui reste ouvert ».
+- **D1, amendé le 2026-12-03 (carte 319, T1)** : la PR que le Directeur choisit pour un dépôt (`Cards.diff(pull=n)`, `?pull=n` dans la console) passe avant tout, déclaration comprise. L'ordre devient PR choisie > déclaration > PR déposée > mère > défaut, champ par champ, toujours dans `wanted` seule. Une seule PR est choisie par lecture ; les autres dépôts gardent l'ordre d'avant. Choisir la dernière PR déposée d'un dépôt, c'est ne rien choisir : la lecture est celle par défaut.
+- **D3, amendé le 2026-12-03 (carte 319, T1)** : la dernière PR déposée d'un dépôt est le défaut, et non plus la seule lisible. `pulls_of` rend toutes les PR de chaque dépôt, dans l'ordre de dépôt, une par adresse (à la place de son dernier dépôt). Une PR se désigne par le numéro de son artefact sur la carte, unique sur elle (deux dépôts peuvent avoir chacun leur #418) ; un dépôt plus ancien de la même adresse désigne la même PR. Un numéro qui ne désigne pas une PR d'un dépôt lu de la carte est refusé (`PULL`, introuvable) avant tout appel à `gh` ou à git. GitHub est lu pour chaque PR d'un dépôt qui en a deux ou plus (l'état de chaque option, dans le cache de 60 s des liens), que la déclaration soit complète ou non ; un dépôt qui n'a qu'une PR est lu comme avant.
+- **D7, amendé le 2026-12-03 (carte 319, T1)** : le contrat gagne des champs, pas de forme. `DiffSource.pulls` liste les PR du dépôt quand il en a deux ou plus (`DiffPull` : artefact, numéro, adresse, état, titre, `read`) ; `DiffSource.chosen` dit une lecture sur la PR choisie, que la pastille ne compte pas : elle reste celle de la lecture par défaut ; `CardChange.pull` est l'artefact de la PR choisie de son dépôt (0 en lecture par défaut) ; `pull`, `pull_url` et `pull_state` disent la PR lue (la choisie, sinon la dernière). `ReviewComment.pull` dit la lecture sur laquelle un commentaire a été écrit : il est validé contre elle, et sa ligne garde la PR lue de son dépôt (`on_pull`), qui l'y rattache à la relecture ; une ligne d'avant ne la porte pas et s'affiche comme avant. La console garde le choix dans l'adresse (`?pull=n`), qu'un retour arrière rend.
+- **ADR 0053, D1** : un commentaire de revue est validé contre la lecture de la PR sur laquelle il a été écrit, plus seulement contre la lecture par défaut.
 
 ## Ce qui reste ouvert
 
 - **La référence « avant » des captures** (`artifact/service.py`) suppose toujours `origin/HEAD` ; elle relèvera d'une carte à part.
 - **Une PR venue d'un fork** (une tête dans un autre dépôt) n'est pas traitée : sa tête est introuvable, en neutre.
 - **Une PR fusionnée ou fermée** compte comme une autre ; sa tête a pu disparaître, et l'avis neutre le dit.
+- **La vue cumulée et la vue pile de PR empilées** : il faut d'abord dire ce qu'est une pile (carte 319).
+- **Une carte qui déclare tête et base *et* dépose plusieurs PR** rattache ses commentaires à la dernière PR, même si la lecture vient de la déclaration (carte 319).
+- **Une PR fusionnée dont la tête a disparu** (`--prune` sur une copie) **ou dont `base...tête` est vide** après un commit de merge s'affiche avec l'avis existant (carte 319).
 
 ## Options écartées
 
@@ -135,3 +142,4 @@ Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
   dossier par `<owner>/<name>` sous `<runtime>/copies/`, en minuscules. Le glossaire n'en garde que le mot : il le dit des **sources** de la
   Bibliothèque (ADR 0093) comme de la copie de lecture des dépôts d'un board, qui sert le diff d'une carte (D6). Ce n'est ni un clone ni un
   worktree. (Le glossaire citait l'ADR 0105, « L'agent, une coquille », qui n'en dit rien : la citation est corrigée.)
+- Carte 319 (T1) : aucun test de code ; les tests de T2 à T4 portent D1, D3 et D7 amendés (choix de la PR, `PULL` refusé avant `gh`, pastille, commentaire validé sur sa lecture).
