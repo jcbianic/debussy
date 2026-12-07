@@ -37,7 +37,7 @@ Its interface is this package, and nothing else may be imported from outside the
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     Birth(role="lead", owner="ticket:7", tuning=Tuning(model="sonnet", effort="low"))   # what its owner asked at its birth (ADR 0115):
                                   # laid over the role's harness, model and effort where the assignment is born, kept with it for every launch
-    parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
+    parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent`
 
     assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
@@ -64,7 +64,9 @@ Its interface is this package, and nothing else may be imported from outside the
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`, `.uninstall`; a session of an agent runs on those alone
 
-    (the avatars left for `debussy.library`, ADR 0116: `Upstream.avatars`; Agent reads their names, for the faces a template and a page cite)
+    (the avatars and the personas left for `debussy.library`, ADR 0116: `Upstream.avatars`, `Upstream.personas`, with `cast.toml`; Agent reads their names,
+     for the faces a template and a page cite, and plays them: `edit(persona=)` writes the line that says who plays an agent)
+    assignments.installs()            each agent that has a file, with the skills it installs: what the fonds asks of the agents, by a port `build.py` gives it
 
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
