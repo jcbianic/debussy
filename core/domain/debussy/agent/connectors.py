@@ -33,6 +33,7 @@ from debussy.session import McpServer
 
 FILE = "mcp.toml"  # at the root of the instance
 VARIABLE = re.compile(r"[A-Z_][A-Z0-9_]*")
+HEADER_NAME = re.compile(r"[A-Za-z0-9-]+")
 VARIABLE_USE = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)\}")
 KEYS = {"local": ("command", "args", "env"), "remote": ("url", "transport", "env", "headers")}
 TRANSPORTS = ("http", "sse")
@@ -128,6 +129,8 @@ def _remote(value: dict[str, Any], env: tuple[str, ...]) -> McpServer:
     if not isinstance(headers, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in headers.items()):
         raise ValueError("headers : une table nom → gabarit de texte est attendue")
     for header, template in headers.items():
+        if not HEADER_NAME.fullmatch(header):
+            raise ValueError(f"headers.{header!r} : un nom d'en-tête est une suite de lettres, de chiffres et de tirets")
         used = set(VARIABLE_USE.findall(template))
         if not used:
             raise ValueError(
