@@ -6,15 +6,15 @@ the keeper is an opaque key, what it keeps and where the Product's clone is are 
     edits(runtime, id, at)            what the Director edited since a stamp, told to the keeper at its next session
     Kept(path, mode)                  a path kept: `repo:docs/architecture`, shared or strict
 
-`kept.py`: the path kept, pure. `service.py`: the adapter, which reads and writes the files and the trace."""
+`model.py`: the path kept and the views, pure. `service.py`: the adapter, which reads and writes the files and the trace."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from debussy.documents.kept import Kept
-from debussy.documents.service import DocumentEdit, DocumentEntry, DocumentList, DocumentRead, Documents, OwnedPath, edits
+from debussy.documents.model import DocumentList, DocumentRead, Kept
+from debussy.documents.service import Documents, edits
 from debussy.kernel.draft import Draft
 from debussy.kernel.settings import Settings
 
@@ -32,13 +32,10 @@ def wire(
 
 
 __all__ = [
-    "DocumentEdit",
-    "DocumentEntry",
     "DocumentList",
     "DocumentRead",
     "Documents",
     "Kept",
-    "OwnedPath",
     "edits",
     "wire",
 ]

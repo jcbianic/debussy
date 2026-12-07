@@ -339,6 +339,12 @@ What an agent leaves by working: its assignments, the delegations below them, th
 agent module (ADR 0116). French: *trace d'un agent*.
 _Avoid_: History, log, usage
 
+**Documents**:
+The Markdown files an agent keeps (`owns`, ADR 0068), read and edited from its page, in a module beside the agent's. The module knows the
+keeper as an opaque key and the agent as nothing else: the agent says what it keeps, the Product's clone is given by the composition root.
+French: *documents gardés*.
+_Avoid_: Files, pages, notes
+
 **Fund** (*Fonds*):
 What the instance keeps for its agents and offers from the **library**: the skills' catalogue, the personas with their cast, the avatars. It
 names no agent: it asks the agent through ports (ADR 0116). French: *fonds*.

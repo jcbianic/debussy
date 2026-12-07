@@ -26,6 +26,7 @@ ADRs and the design notes.
     core/domain/debussy/agent/          the Agent brick, above Library (ADR 0028): a role held for an owner, played by sessions of its own (ADR 0042)
     core/domain/debussy/cycle/          the module Cycle, beside Agent, below Board and Card (ADR 0065): a board's rules, pure, in its file's words
     core/domain/debussy/library/        the module Library, between Agent and Session, so it may use Git (ADR 0093): what an instance pulls from a repository, and what it keeps for its agents
+    core/domain/debussy/documents/      the module Documents, beside Artefact and Journal (card 385): the documents an agent keeps (ADR 0068), read and edited from its page
     core/domain/debussy/board/          the Board brick, above Card (ADR 0017, 0065): a board's file (`boards/<id>.toml`), its steward; names no Session, no Git
     core/domain/debussy/card/           the Card brick, above Agent, below Board (ADR 0014, 0065, 0101): a piece of work to deliver: its board, its state (a word), its journal
     core/domain/debussy/queue/          the Queue brick, beside Session and Host (ADR 0052): the line of the long commands sessions ask to run, a job each; names no brick
