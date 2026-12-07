@@ -29,7 +29,6 @@ from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
-from debussy.git import committed as git_committed
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
@@ -569,7 +568,6 @@ class World:
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
             clock=clock,
-            committed=lambda path: git_committed(self.draft.root if self.draft is not None else self.folder.parent, path),
             draft=self.draft,
         )
         self.documents = Documents(

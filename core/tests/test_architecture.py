@@ -2419,3 +2419,12 @@ def test_the_usual_range_guard_bites():
         "domain/debussy/agent/x.py"
     ]
     assert hampel_copies({"app/utils/y.ts": "const k = 2"}) == []
+
+
+@pytest.mark.proves("385:C2")
+def test_agent_s_wire_takes_fifteen_parameters():
+    import inspect
+
+    from debussy import agent
+
+    assert len(inspect.signature(agent.wire).parameters) == 15

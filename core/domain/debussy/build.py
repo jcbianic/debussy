@@ -315,7 +315,6 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         team=lambda owner: delegation_team(cards, boards)(owner),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
-        committed=lambda path: git.committed(draft.root, path) if draft is not None else None,
         draft=draft,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     docs = documents.wire(
