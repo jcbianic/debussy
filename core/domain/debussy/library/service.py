@@ -10,6 +10,8 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     a kind of one `<folder>/<word>.toml` each), `looks_for` how a refusal names them and `limit` the
                                     most a file of it weighs; it has the verbs below
     Upstream.avatars                the avatars (`avatars.py`): what the sources offer, what the instance pulls, its attention
+    Upstream.skills                 the catalogue of the skills (`skills.py`): the libraries plugged in, the skills pulled from them or the instance's own;
+                                    `holders` (what `build.py` gives of the agents) is asked when a verb runs
     Upstream.personas               the personas (`personas.py`): their files and `cast.toml`, which says who plays each agent, and what the sources
                                     offer of them; `names` and `files` (what `build.py` gives of the agents) are asked when a verb runs
     Upstream.offers(ref)            what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
@@ -47,7 +49,7 @@ What a kind composes besides:
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
 
-Each kind is declared by its owner: `Library` (`agent/library.py`), `Templates` (Agent's), `Avatars` and `Personas` (`library/avatars.py`, `library/personas.py`: `Upstream.avatars`, `Upstream.personas`), `Boards` (`board/files.py`)
+Each kind is declared by its owner: `Skills` (`library/skills.py`), `Templates` (Agent's), `Avatars` and `Personas` (`library/avatars.py`, `library/personas.py`: `Upstream.avatars`, `Upstream.personas`), `Boards` (`board/files.py`)
 and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent, Board and the instance module."""
 
 from __future__ import annotations
@@ -57,7 +59,7 @@ import fcntl
 import os
 import re
 import shutil
-from collections.abc import Callable, Container, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -70,6 +72,7 @@ from debussy.library import model as lockfile
 from debussy.library.avatars import Avatars
 from debussy.library.model import SHORT, Line, Source, is_folder, parse_source, slug
 from debussy.library.personas import Personas
+from debussy.library.skills import Skills
 
 Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
 LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file, and a kind's `limit` when it says none
@@ -105,6 +108,7 @@ class Upstream:
 
     avatars: Avatars
     personas: Personas
+    skills: Skills
 
     def __init__(
         self,
@@ -116,6 +120,7 @@ class Upstream:
         draft: Draft | None = None,
         names: Callable[[Iterable[str]], Mapping[str, str]] = lambda ids: {},
         files: Callable[[], Container[str]] | None = None,
+        holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {},
     ):
         self.file, self.home = file, home
         self.gestures = Gestures(
@@ -128,6 +133,9 @@ class Upstream:
         self.personas = Personas(
             self, names=names, files=files
         )  # who plays each agent, and the persona files (ADR 0096): `cast.toml`, `personas/`
+        self.skills = Skills(
+            self, holders=holders
+        )  # the catalogue of the skills (ADR 0077, ADR 0116); `holders`: the agents that install each
 
     def _migrate(self) -> None:
         """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed
@@ -184,9 +192,22 @@ class Declared:
 
     def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str, limit: int):
         self._up, self._file, self._kind, self._check, self._only, self._limit = up, up.file, kind, check, only, limit
-        self._fetch, self._refresh = up.fetch, up.refresh
-        self._home = up.home
-        self._pulled = up.home / "pulled"
+
+    @property
+    def _fetch(self) -> Callable[[str, Path], None]:
+        return self._up.fetch  # read when asked: the upstream's, whoever changed it since
+
+    @property
+    def _refresh(self) -> Callable[[Path], None]:
+        return self._up.refresh
+
+    @property
+    def _home(self) -> Path:
+        return self._up.home
+
+    @property
+    def _pulled(self) -> Path:
+        return self._up.home / "pulled"
 
     # ------------------------------------------------------------------------------------------------------------------ the lockfile
 

@@ -1,5 +1,5 @@
 """library: what the instance pulls from repositories, whatever the kind (ADR 0093, D9). Each verb parses its options, calls
-`Assignments.skills`, prints.
+`Upstream.skills`, prints.
 
     debussy library source add --source REF     plug a source in: `owner/repo` or the address of a Git repository, or one folder of it
                                                 (`owner/repo/<folder>`, or GitHub's `…/tree/<branch>/<folder>` on its default branch); a
@@ -14,7 +14,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import SkillSource
+from debussy.library import SkillSource
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -40,7 +40,7 @@ def source_add(source: Source, as_json: Json = False) -> None:
     """Plug a source in: its SKILL.md files and its avatars/ are indexed; a source with neither is refused."""
     d = wiring.debussy()
     output(
-        d.assignments.skills.add(source, caller_of(d)),
+        d.library.skills.add(source, caller_of(d)),
         as_json,
         lambda s: f"plugged {s.source}: {s.available} skill(s) offered{_avatars(s)}; pull the ones the instance wants",
     )
@@ -50,7 +50,7 @@ def source_add(source: Source, as_json: Json = False) -> None:
 @guarded
 def source_list(as_json: Json = False) -> None:
     """The sources plugged in: the skills each offers, those pulled from it, those installed on an agent."""
-    found = wiring.debussy().assignments.skills.sources()
+    found = wiring.debussy().library.skills.sources()
     if as_json:
         typer.echo("[" + ",".join(s.model_dump_json() for s in found) + "]")
     else:
@@ -69,7 +69,7 @@ def source_list(as_json: Json = False) -> None:
 def source_remove(source: Source) -> None:
     """Unplug a source: its pins and its copy go; refused while an agent installs one of its skills."""
     d = wiring.debussy()
-    d.assignments.skills.remove(source, caller_of(d))
+    d.library.skills.remove(source, caller_of(d))
     typer.echo(f"unplugged {source}")
 
 
@@ -80,7 +80,7 @@ def source_update(source: Annotated[str, typer.Option("--source", help="One sour
     d = wiring.debussy()
     typer.echo(
         "\n".join(
-            f"{s.source}: {'-' if s.available is None else s.available} skill(s)" for s in d.assignments.skills.update(source, caller_of(d))
+            f"{s.source}: {'-' if s.available is None else s.available} skill(s)" for s in d.library.skills.update(source, caller_of(d))
         )
         or "no library plugged in"
     )

@@ -340,7 +340,8 @@ class Boards:
             raise invalid("BAD_COMMAND", f"des commandes citées n'existent pas dans cette CLI, rien n'est tiré : {' ; '.join(bad)}")
         text = _filled(text, [s.id for s in shown.slots], repositories)
         if skills := [n.word for n in tree if n.kind == "skill"]:
-            self._agents.skills.pull(skills, caller)
+            assert self._upstream is not None
+            self._upstream.skills.pull(skills, caller)
         if faces := [n.word for n in tree if n.kind == "avatar"]:
             assert self._upstream is not None
             self._upstream.avatars.pull(faces, caller)

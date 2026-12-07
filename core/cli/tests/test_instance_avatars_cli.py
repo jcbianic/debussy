@@ -7,7 +7,6 @@ import subprocess
 import pytest
 
 from debussy import git
-from debussy.agent import Library
 
 
 def commit(root):
@@ -28,8 +27,7 @@ def remote(world, tmp_path):
         git.clone(f"file://{root}", here)
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
+    world.fonds(tmp_path / "rt", fetch)
     return root
 
 
@@ -86,7 +84,7 @@ def moved(remote, world, data=b"png2"):
 def cli_update(world):
     from debussy.kernel.caller import DIRECTOR
 
-    world.assignments.skills.update("", DIRECTOR)
+    world.library.skills.update("", DIRECTOR)
 
 
 def test_an_avatar_changed_upstream_is_shown_then_upgraded_or_kept(cli, world, remote):

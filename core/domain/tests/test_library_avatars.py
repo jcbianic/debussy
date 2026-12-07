@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from debussy import git
-from debussy.agent import Library
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -48,8 +47,7 @@ def instance(world, tmp_path, remote):
         git.clone(f"file://{remote}", here)
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
+    world.fonds(tmp_path / "rt", fetch)
     return world
 
 
@@ -58,9 +56,11 @@ def lockfile(world):
 
 
 def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_same_path(instance, remote):
-    a = instance.assignments
-    s = a.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
-    assert (s.available, s.offers) == (0, {"skill": 0, "avatar": 2, "agent": 0, "persona": 0})
+    s = instance.library.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
+    assert (s.available, {k: n for k, n in s.offers.items() if k in ("skill", "avatar", "agent", "persona")}) == (
+        0,
+        {"skill": 0, "avatar": 2, "agent": 0, "persona": 0},
+    )  # the world's fonds also counts the kinds of the instance module (palette, style)
     assert [(v.name, v.state) for v in instance.library.avatars.list()] == [("bach.png", "offered"), ("liszt.jpg", "offered")]
     assert instance.library.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
@@ -78,13 +78,15 @@ def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lock
     (remote / "tdd").mkdir()
     (remote / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
     commit(remote)
-    a = instance.assignments
-    assert (a.skills.add("acme/templates", DIRECTOR).available, a.skills.sources()[0].offers["avatar"]) == (1, 2)
+    assert (instance.library.skills.add("acme/templates", DIRECTOR).available, instance.library.skills.sources()[0].offers["avatar"]) == (
+        1,
+        2,
+    )
     instance.library.avatars.pull(["bach.png"], DIRECTOR)
-    a.skills.pull(["tdd"], DIRECTOR)  # the skills' table is written: the avatar's stays
+    instance.library.skills.pull(["tdd"], DIRECTOR)  # the skills' table is written: the avatar's stays
     table = lockfile(instance)
     assert [x["name"] for x in table["avatar"]] == ["bach.png"] and [x["name"] for x in table["skill"]] == ["tdd"]
-    a.skills.drop(["tdd"], DIRECTOR)
+    instance.library.skills.drop(["tdd"], DIRECTOR)
     assert [x["name"] for x in lockfile(instance)["avatar"]] == ["bach.png"]
 
 
@@ -92,8 +94,7 @@ def test_an_avatar_that_is_no_raster_image_or_too_big_or_already_there_is_refuse
     (remote / "avatars" / "logo.svg").write_text("<svg onload='alert(1)'/>")
     (remote / "avatars" / "huge.png").write_bytes(b"x" * (2 * 1024 * 1024 + 1))
     commit(remote)
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     here = instance.folder.parent / "avatars"
     assert refusal(lambda: instance.library.avatars.pull(["bach.png", "logo.svg"], DIRECTOR)) == (Kind.INVALID, "BAD_AVATAR")
     assert refusal(lambda: instance.library.avatars.pull(["bach.png", "huge.png"], DIRECTOR)) == (Kind.INVALID, "TOO_BIG")
@@ -106,7 +107,7 @@ def test_an_avatar_that_is_no_raster_image_or_too_big_or_already_there_is_refuse
 
 
 def test_only_the_director_pulls_an_avatar(instance):
-    instance.assignments.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     assert refusal(lambda: instance.library.avatars.pull(["bach.png"], SESSION)) == (Kind.REFUSED, "DIRECTOR")
     assert not (instance.folder.parent / "avatars").exists()
 
@@ -121,16 +122,16 @@ def moved_upstream(remote: Path, data: bytes = PNG2, name: str = "bach.png") -> 
 
 def pulled(instance, *names):
     a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     instance.library.avatars.pull(list(names), DIRECTOR)
     return a
 
 
 def test_an_avatar_changed_upstream_is_an_update_until_the_director_chooses_and_nothing_changes_before(instance, remote):
-    a = pulled(instance, "bach.png", "liszt.jpg")
+    pulled(instance, "bach.png", "liszt.jpg")
     assert instance.library.avatars.updates() == []
     moved_upstream(remote)
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert [(v.name, len(v.update)) for v in instance.library.avatars.updates()] == [("bach.png", 7)]  # liszt.jpg did not change
     assert [v.update != "" for v in instance.library.avatars.list() if v.state == "pulled"] == [True, False]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
@@ -138,23 +139,23 @@ def test_an_avatar_changed_upstream_is_an_update_until_the_director_chooses_and_
 
 
 def test_replace_writes_the_upstream_image_and_moves_the_version_and_the_signal_returns_at_the_next_change(instance, remote):
-    a = pulled(instance, "bach.png")
+    pulled(instance, "bach.png")
     moved_upstream(remote)
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert instance.library.avatars.replace("bach.png", DIRECTOR) == "bach.png"
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG2
     assert instance.library.avatars.updates() == []
     assert lockfile(instance)["avatar"][0]["version"] == git.revision(remote)
     moved_upstream(remote, b"\x89PNG\r\n\x1a\nthird")
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert [v.name for v in instance.library.avatars.updates()] == ["bach.png"]
 
 
 def test_keep_leaves_the_file_and_moves_the_version_so_the_signal_goes_out(instance, remote):
-    a = pulled(instance, "bach.png")
+    pulled(instance, "bach.png")
     before = lockfile(instance)["avatar"][0]["version"]
     moved_upstream(remote)
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert instance.library.avatars.keep("bach.png", DIRECTOR) == "bach.png"
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
     assert lockfile(instance)["avatar"][0]["version"] != before
@@ -162,11 +163,11 @@ def test_keep_leaves_the_file_and_moves_the_version_so_the_signal_goes_out(insta
 
 
 def test_replace_and_keep_refuse_a_session_a_name_not_pulled_and_an_avatar_with_no_update(instance, remote):
-    a = pulled(instance, "bach.png")
+    pulled(instance, "bach.png")
     assert refusal(lambda: instance.library.avatars.replace("bach.png", DIRECTOR)) == (Kind.REFUSED, "CURRENT")
     assert refusal(lambda: instance.library.avatars.keep("bach.png", DIRECTOR)) == (Kind.REFUSED, "CURRENT")
     moved_upstream(remote)
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert refusal(lambda: instance.library.avatars.replace("bach.png", SESSION)) == (Kind.REFUSED, "DIRECTOR")
     assert refusal(lambda: instance.library.avatars.keep("bach.png", SESSION)) == (Kind.REFUSED, "DIRECTOR")
     assert refusal(lambda: instance.library.avatars.keep("liszt.jpg", DIRECTOR)) == (Kind.NOT_FOUND, "NO_AVATAR")
@@ -174,18 +175,17 @@ def test_replace_and_keep_refuse_a_session_a_name_not_pulled_and_an_avatar_with_
 
 
 def test_replace_checks_the_size_again_and_a_source_unplugged_gives_neither_signal_nor_error(instance, remote):
-    a = pulled(instance, "bach.png")
+    pulled(instance, "bach.png")
     moved_upstream(remote, b"x" * (2 * 1024 * 1024 + 1))
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert refusal(lambda: instance.library.avatars.replace("bach.png", DIRECTOR)) == (Kind.INVALID, "TOO_BIG")
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
-    a.skills.remove("acme/templates", DIRECTOR)
+    instance.library.skills.remove("acme/templates", DIRECTOR)
     assert instance.library.avatars.updates() == []
 
 
 def test_the_upstream_image_of_an_offered_avatar_is_read_before_it_is_pulled(instance, remote):
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     assert instance.library.avatars.upstream("bach.png") == PNG and not (instance.folder.parent / "avatars").exists()
     assert refusal(lambda: instance.library.avatars.upstream("ghost.png")) == (Kind.NOT_FOUND, "NO_AVATAR")
 
@@ -205,8 +205,7 @@ def test_a_source_offers_its_avatars_grouped_by_collection_one_level_deep(instan
     (remote / "avatars" / "peintres" / "deep").mkdir()
     (remote / "avatars" / "peintres" / "deep" / "too-far.png").write_bytes(PNG)
     commit(remote)
-    a = instance.assignments
-    assert a.skills.add("acme/templates", DIRECTOR).offers["avatar"] == 4
+    assert instance.library.skills.add("acme/templates", DIRECTOR).offers["avatar"] == 4
     assert [(v.collection, v.name) for v in instance.library.avatars.list()] == [
         ("", "liszt.jpg"),
         ("musiciens", "bach.png"),
@@ -220,8 +219,7 @@ def test_a_source_offers_its_avatars_grouped_by_collection_one_level_deep(instan
 def test_pulling_a_collection_writes_what_the_instance_lacks_flat_and_skips_what_it_has(instance, remote):
     (remote / "avatars" / "bach.png").unlink()
     ranged(remote, musiciens={"bach.png": PNG, "chopin.png": PNG, "ravel.png": PNG})
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     here = instance.folder.parent / "avatars"
     here.mkdir()
     (here / "chopin.png").write_bytes(b"mine")
@@ -243,8 +241,7 @@ def test_pulling_a_collection_writes_what_the_instance_lacks_flat_and_skips_what
 def test_pulling_a_collection_already_there_writes_nothing_and_an_unknown_one_is_refused(instance, remote):
     (remote / "avatars" / "bach.png").unlink()
     ranged(remote, musiciens={"bach.png": PNG})
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     here = instance.folder.parent / "avatars"
     here.mkdir()
     (here / "bach.png").write_bytes(b"mine")
@@ -256,8 +253,7 @@ def test_pulling_a_collection_already_there_writes_nothing_and_an_unknown_one_is
 
 def test_a_word_offered_at_two_paths_is_ambiguous_and_nothing_is_written(instance, remote):
     ranged(remote, musiciens={"bach.png": PNG, "ravel.png": PNG}, peintres={"bach.png": PNG2})
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     with pytest.raises(DomainError) as e:
         instance.library.avatars.pull([], DIRECTOR, collection="musiciens")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "AMBIGUOUS")
@@ -270,25 +266,23 @@ def test_a_word_offered_at_two_paths_is_ambiguous_and_nothing_is_written(instanc
 def test_an_avatar_of_a_collection_is_pulled_by_its_name_and_updated_at_its_own_path(instance, remote):
     (remote / "avatars" / "bach.png").unlink()
     ranged(remote, musiciens={"bach.png": PNG})
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     assert instance.library.avatars.upstream("bach.png") == PNG  # read before it is pulled
     assert instance.library.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
     ranged(remote, musiciens={"bach.png": PNG2})
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert [v.update != "" for v in instance.library.avatars.list() if v.state == "pulled"] == [True]
     instance.library.avatars.replace("bach.png", DIRECTOR)
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG2
 
 
 def test_an_avatar_pulled_before_it_was_ranged_keeps_its_image_and_loses_its_signal(instance, remote):
-    a = instance.assignments
-    a.skills.add("acme/templates", DIRECTOR)
+    instance.library.skills.add("acme/templates", DIRECTOR)
     instance.library.avatars.pull(["bach.png"], DIRECTOR)  # the line cites avatars/bach.png
     (remote / "avatars" / "bach.png").rename(remote / "avatars" / "moved.png")
     ranged(remote, musiciens={"bach.png": PNG2})
-    a.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
     assert [(v.name, v.collection, v.update) for v in instance.library.avatars.list("")] == [
         ("bach.png", "", ""),

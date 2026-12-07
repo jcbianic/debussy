@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from conftest import write_agent
 from debussy import git
-from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation, Library
+from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.library import FILE, Upstream
 
@@ -180,9 +180,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "one"], check=True)
-    world.assignments.skills = Library(
-        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
-    )
+    world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "x"\n')
     assert client.post("/skills/sources", json={"source": str(tmp_path)}).status_code == 422  # a folder is no library
@@ -347,8 +345,7 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
     commit()
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
+    world.fonds(tmp_path / "rt", fetch)
     client.post("/skills/sources", json={"source": "acme/templates"})
     world.library.avatars.pull(["bach.png"], DIRECTOR)
     assert client.get("/avatars/bach.png").content == old and client.get("/avatars/bach.png").headers["content-type"] == "image/png"
@@ -383,8 +380,7 @@ def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world,
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
+    world.fonds(tmp_path / "rt", fetch)
     assert client.get("/avatars").json() == []
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert [(a["name"], a["state"]) for a in client.get("/avatars").json()] == [("bach.png", "offered"), ("logo.svg", "offered")]
@@ -416,7 +412,7 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
     commit()
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.fonds(tmp_path / "rt", fetch)
     world.library.personas = type(world.library.personas)(
         Upstream(world.folder.parent / FILE, tmp_path / "rt" / "library", fetch=fetch), names=world.assignments.agent_names
     )
@@ -453,8 +449,7 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
+    world.fonds(tmp_path / "rt", fetch)
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert {(a["name"], a["collection"]) for a in client.get("/avatars").json()} >= {("r2.png", "robots"), ("logo.png", "")}
     assert client.post("/avatars/pull", json={"collection": "nope"}).status_code == 404
@@ -491,10 +486,15 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
-    world.library.fetch, world.library.home = fetch, tmp_path / "rt" / "library"  # the fonds the assignments share
+    world.fonds(tmp_path / "rt", fetch)
     world.assignments.templates = Templates(
-        agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
+        agents,
+        Ids(world.ledger),
+        runtime=tmp_path / "rt",
+        fetch=fetch,
+        upstream=world.library,
+        skills=world.library.skills,
+        faces=lambda: {"ravel.png"},
     )
     remember_commands(tmp_path / "rt", {"agent": [], "agent show": ["--id"]})
     client.post("/skills/sources", json={"source": "acme/templates"})
@@ -726,9 +726,7 @@ def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, t
     ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "one"], check=True)
-    world.assignments.skills = Library(
-        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
-    )
+    world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     client.post("/skills/sources", json={"source": "acme/skills"})

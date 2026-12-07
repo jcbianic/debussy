@@ -51,7 +51,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # the gesture), the skills it `install`s and `uninstall`s, the `persona` that plays it (one line of `cast.toml`);
                                   # read back in `agent("lead")` (`AgentSettings`: each value and where it comes from)
     assignments.answers(["lead"], skills=["tdd"])   # what the instance has of these words, read only (`Answers`): each agent `here`, `generic`, `to_pull`, `two` or
-                                  # `unknown`, each skill by `Library.needs`, the face of each agent to pull: one rule for the screen of a brick above and an agent's
+                                  # `unknown`, each skill by `Skills.needs`, the face of each agent to pull: one rule for the screen of a brick above and an agent's
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
                                   where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
@@ -60,9 +60,8 @@ Its interface is this package, and nothing else may be imported from outside the
                                   .preview(word, source) (`AgentPreview`: what it grants, its face, the file whole; written nowhere) then
                                   .pull(word, caller, source=) (the file as shown, no `template` line, its `[[agent]]` line in library.toml; INVALID `BAD_COMMAND` before any write when it
                                   cites a command the CLI lacks)
-    assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
-                                  has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
-                                  `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`, `.uninstall`; a session of an agent runs on those alone
+    (the catalogue of the skills left for `debussy.library`, ADR 0116: `Upstream.skills`, the libraries plugged in, the skills pulled or the instance's own; Agent installs
+     them in an agent's file (`edit(install=, uninstall=)`) and a session of an agent runs on those alone)
 
     (the avatars and the personas left for `debussy.library`, ADR 0116: `Upstream.avatars`, `Upstream.personas`, with `cast.toml`; Agent reads their names,
      for the faces a template and a page cite, and plays them: `edit(persona=)` writes the line that says who plays an agent)
@@ -113,9 +112,9 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 `documents.py`: the documents an agent keeps (`owns`, ADR 0068), read and edited from its page.
 `fiche.py`: what the instance's steward is told about an agent when the Director opens a discussion about it (pure).
 `folder.py`: the instance's `agents/` folder, read once until it changes.
-`library.py`: the skills an agent can have (ADR 0066, ADR 0077).
+`installed.py`: the skills an agent has, installed in its file, and the session that runs on them (ADR 0066, ADR 0116).
 `rewording.py`: an agent rewords a draft when the Director asks it, and only proposes (ADR 0081).
-`skills.py`: the words and the rules of an agent's skills (pure; the library reads the files).
+`skills.py`: what an agent's skills were used for (pure; the catalogue is the library's).
 """
 
 from __future__ import annotations
@@ -127,7 +126,6 @@ from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.identity import parse as parse_agent
-from debussy.agent.library import Library
 from debussy.agent.service import Assignments
 from debussy.agent.store import (
     SCHEMA_V1,
@@ -176,15 +174,12 @@ from debussy.agent.views import (
     Delegation,
     Instructions,
     Learning,
-    LibrarySkill,
     NewAgent,
     OwnerWork,
     PostWork,
     Reach,
     Reworded,
     Rewording,
-    SkillDetail,
-    SkillSource,
     SkillUsage,
     StrictPlan,
     TemplateView,
@@ -225,7 +220,6 @@ def wire(
     them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `paused`: whether an owner (`<kind>:<ref>`) is put aside, asked of the root of an assignment's chain of owners, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5). `draft`: where its verbs write the instance's files, and say what they did (ADR 0063, D3), the instance's folder itself when none; `committed`: the short id of a file's last commit in the draft when it is recorded there, else None (`debussy.git.committed`): handed by `build.py`, Agent naming neither Git nor Instance."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime, upstream=upstream, draft=draft) if settings.instance else None
     return Assignments(
         ledger,
         sessions,
@@ -240,7 +234,7 @@ def wire(
         places=places,
         team=team,
         threads=threads,
-        skills=library,
+        isolated=settings.instance is not None,
         runtime=settings.runtime,
         repo=repo,
         paused=paused,
@@ -299,8 +293,6 @@ __all__ = [
     "DocumentRead",
     "Instructions",
     "Learning",
-    "Library",
-    "LibrarySkill",
     "NewAgent",
     "OwnerWork",
     "PostWork",
@@ -308,8 +300,6 @@ __all__ = [
     "Reworded",
     "Rewording",
     "SessionView",
-    "SkillDetail",
-    "SkillSource",
     "SkillUsage",
     "StrictPlan",
     "TemplateView",

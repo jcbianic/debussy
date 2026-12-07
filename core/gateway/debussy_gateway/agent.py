@@ -117,17 +117,14 @@ from debussy.agent import (
     DocumentList,
     DocumentRead,
     Instructions,
-    LibrarySkill,
     Reworded,
     Rewording,
-    SkillDetail,
-    SkillSource,
     SkillUsage,
     StrictPlan,
     TemplateView,
 )
 from debussy.build import Debussy
-from debussy.library import AvatarView, NewPersona, PersonaView
+from debussy.library import AvatarView, LibrarySkill, NewPersona, PersonaView, SkillDetail, SkillSource
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 from debussy_gateway.instance import SHOWN
@@ -258,7 +255,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:
-        return bricks().assignments.skills.sources()
+        return bricks().library.skills.sources()
 
     @r.get("/skills/sources/usage", response_model=list[SkillSource])
     def skill_sources_usage() -> list[SkillSource]:
@@ -266,57 +263,57 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/skills/sources", response_model=SkillSource, status_code=201)
     def plug_skill_source(body: SourceRef, who: Who) -> SkillSource:
-        return bricks().assignments.skills.add(body.source, who)
+        return bricks().library.skills.add(body.source, who)
 
     @r.post("/skills/sources/remove", status_code=204)
     def unplug_skill_source(body: SourceRef, who: Who) -> None:
-        bricks().assignments.skills.remove(body.source, who)
+        bricks().library.skills.remove(body.source, who)
 
     @r.post("/skills/sources/update", response_model=list[SkillSource])
     def update_skill_sources(body: SourceRef, who: Who) -> list[SkillSource]:
-        return bricks().assignments.skills.update(body.source, who)
+        return bricks().library.skills.update(body.source, who)
 
     @r.get("/skills", response_model=list[LibrarySkill])
     def skill_catalogue(agent: str = "") -> list[LibrarySkill]:
-        return bricks().assignments.skills.catalogue(agent)
+        return bricks().library.skills.catalogue(agent)
 
     @r.get("/skills/{name}", response_model=SkillDetail)
     def skill_detail(name: str) -> SkillDetail:
-        return bricks().assignments.skills.show(name)
+        return bricks().library.skills.show(name)
 
     @r.post("/skills/pull", response_model=list[str])
     def pull_skills(body: Names, who: Who) -> list[str]:
-        return bricks().assignments.skills.pull(body.skills, who)
+        return bricks().library.skills.pull(body.skills, who)
 
     @r.post("/skills/upgrade", response_model=list[str])
     def upgrade_skills(body: Names, who: Who) -> list[str]:
-        return bricks().assignments.skills.upgrade(body.skills, who)
+        return bricks().library.skills.upgrade(body.skills, who)
 
     @r.post("/skills/drop", response_model=list[str])
     def drop_skills(body: Names, who: Who) -> list[str]:
-        return bricks().assignments.skills.drop(body.skills, who)
+        return bricks().library.skills.drop(body.skills, who)
 
     @r.post("/skills/write", response_model=SkillDetail, status_code=201)
     def write_skill(body: NewSkill, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.write(body.name, body.description, who)
         return skills.show(body.name)
 
     @r.post("/skills/{name}/own", response_model=SkillDetail)
     def own_skill(name: str, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.own(name, who)
         return skills.show(name)
 
     @r.post("/skills/{name}/unlock", response_model=SkillDetail)
     def unlock_skill(name: str, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.unlock(name, who)
         return skills.show(name)
 
     @r.put("/skills/{name}", response_model=SkillDetail)
     def edit_skill(name: str, body: SkillText, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.edit(name, body.text, who)
         return skills.show(name)
 
