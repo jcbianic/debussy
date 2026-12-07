@@ -25,7 +25,7 @@ import typer
 from typer.core import TyperGroup
 from typer.main import get_command
 
-from debussy.agent import AgentPreview
+from debussy.agent import AgentPreview, FromTemplate, TemplateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -41,7 +41,7 @@ Yes = Annotated[bool, typer.Option("--yes", help="Confirm the screen without ask
 @guarded
 def list_(as_json: Json = False) -> None:
     """Each template, and whether the instance has pulled it."""
-    shown = wiring.debussy().assignments.templates.list()
+    shown = wiring.debussy().assignments.templates()
     if as_json:
         typer.echo("[" + ",".join(t.model_dump_json() for t in shown) + "]")
     else:
@@ -55,15 +55,17 @@ def list_(as_json: Json = False) -> None:
 def pull(template: Template, source: Source = "", yes: Yes = False, as_json: Json = False) -> None:
     """Copy a template into the instance's agents/. Refused when the file exists. From a source: the screen first, then the pull."""
     d = wiring.debussy()
-    d.assignments.templates.know(commands())
+    d.assignments.cited(commands())  # what the CLI has is written before the screen reads it
     shown, pins = "", {}
     if source:
-        preview = d.assignments.templates.preview(template, source)
+        preview = d.assignments.create(FromTemplate(word=template, source=source), caller_of(d), apply=False).preview
+        assert preview is not None
         _screen(preview, yes)
         shown = preview.version  # what is written is what was shown: a source that moved since refuses
         pins = {n.name: n.version for n in preview.skills_needed if n.state == "to_pin"}  # pinned at the version shown, plugging no source
+    made = d.assignments.create(FromTemplate(word=template, source=source, version=shown, pins=pins), caller_of(d))
     output(
-        d.assignments.templates.pull(template, caller_of(d), source=source, version=shown, pins=pins),
+        TemplateView(id=template, state="pulled", agent=made.id, source=source),
         as_json,
         lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)",
     )
@@ -73,7 +75,7 @@ def pull(template: Template, source: Source = "", yes: Yes = False, as_json: Jso
 @guarded
 def diff(template: Template) -> None:
     """The instance's file against the template, line by line."""
-    lines = wiring.debussy().assignments.templates.diff(template)
+    lines = wiring.debussy().assignments.template_diff(template)
     typer.echo("\n".join(lines) if lines else f"the agent from {template} is the template")
 
 
@@ -81,9 +83,7 @@ def diff(template: Template) -> None:
 @guarded
 def check() -> None:
     """Re-read the commands the instance's agent files cite against this CLI."""
-    templates = wiring.debussy().assignments.templates
-    templates.know(commands())
-    cited = templates.cited()
+    cited = wiring.debussy().assignments.cited(commands())
     wrong = [c for c in cited if c.wrong]
     for c in wrong:
         typer.echo(f"agents/{c.agent}.toml: {c.command}: {c.wrong}")

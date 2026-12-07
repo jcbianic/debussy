@@ -128,7 +128,7 @@ def remote(world, tmp_path):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments.templates = Templates(
+    world.assignments._templates = Templates(
         folder,
         Ids(world.ledger),
         runtime=tmp_path / "rt",

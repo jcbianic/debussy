@@ -52,14 +52,15 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # read back in `agent("lead")` (`AgentSettings`: each value and where it comes from)
     assignments.answers(["lead"], skills=["tdd"])   # what the instance has of these words, read only (`Answers`): each agent `here`, `generic`, `to_pull`, `two` or
                                   # `unknown`, each skill by `Skills.needs`, the face of each agent to pull: one rule for the screen of a brick above and an agent's
-    assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
-                                  .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
-                                  where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
-                                  from `<runtime>/cli-commands.json`, which `debussy start` writes with `remember_commands(runtime, known)` and
-                                  `.know(known)` too; absent, every command is unverified), and the templates of a library plugged in (ADR 0088):
-                                  .preview(word, source) (`AgentPreview`: what it grants, its face, the file whole; written nowhere) then
-                                  .pull(word, caller, source=) (the file as shown, no `template` line, its `[[agent]]` line in library.toml; INVALID `BAD_COMMAND` before any write when it
-                                  cites a command the CLI lacks)
+    assignments.create(FromTemplate(word, source="", version="", pins={}), caller, apply=True)   # an agent drawn from a template, in the same verb as one born by its name (ADR 0116):
+                                  the package's copied into `agents/<emitted id>.toml` under `template = "<word>"`, the Director's, refused where an agent already comes
+                                  from it; a library's as its screen showed it, no `template` line, its `[[agent]]` line in library.toml, INVALID `BAD_COMMAND` before any write
+                                  when it cites a command the CLI lacks, REFUSED `MOVED` when the source moved since the screen. `apply=False` writes nothing and answers
+                                  `AgentCreated.preview` (`AgentPreview`: what it grants, its face, the file whole)
+    assignments.templates(), .template_diff(word), .cited(known=None)   the templates the package carries and the libraries offer, each pulled or not (ADR 0032, D6 bis; ADR 0088);
+                                  the file of the agent from a template against it; the commands the instance's files cite, each `Citation` with `wrong` (why the CLI lacks it, read
+                                  from `<runtime>/cli-commands.json`, which `debussy start` writes with `remember_commands(runtime, known)`, and `cited(known)` too; absent,
+                                  every command is unverified). The `Templates` themselves are private to Assignments (ADR 0116)
     (the catalogue of the skills left for `debussy.library`, ADR 0116: `Upstream.skills`, the libraries plugged in, the skills pulled or the instance's own; Agent installs
      them in an agent's file (`edit(install=, uninstall=)`) and a session of an agent runs on those alone)
 
@@ -172,6 +173,7 @@ from debussy.agent.views import (
     ConnectorTrouble,
     ConnectorTroubles,
     Delegation,
+    FromTemplate,
     Instructions,
     Learning,
     NewAgent,
@@ -291,6 +293,7 @@ __all__ = [
     "Delegation",
     "DocumentList",
     "DocumentRead",
+    "FromTemplate",
     "Instructions",
     "Learning",
     "NewAgent",

@@ -161,7 +161,7 @@ def test_a_board_steward_s_session_may_not_restart_the_instance(world, kept):
 
 
 def test_the_catalogue_has_no_instance_template_and_a_file_pulled_from_it_still_reads(world):
-    t = world.assignments.templates
+    t = world.assignments._templates
     assert "instance" not in {x.id for x in t.list()} and "instance-steward" in {x.id for x in t.list()}
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)

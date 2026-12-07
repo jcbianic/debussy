@@ -112,6 +112,7 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Citation,
     Commit,
     ConnectorCatalogue,
     ConnectorDay,
@@ -132,6 +133,7 @@ from debussy.agent.views import (
     DelegationPartner,
     DepartmentView,
     FaceAnswer,
+    FromTemplate,
     Instructions,
     Learning,
     NewAgent,
@@ -146,6 +148,7 @@ from debussy.agent.views import (
     SessionCosts,
     SkillUsage,
     StrictPlan,
+    TemplateView,
     Tuned,
     TunedHarness,
     Tuning,
@@ -284,7 +287,7 @@ class Assignments:
         self._folder = Folder(agents, home, self._w.at)  # the instance's files, read again only when they change
         self._skills = Installed(agents, self._folder, self._w, upstream)  # the skills an agent has, and the session that runs on them
         self._harnesses = tuple(sessions.harnesses())  # what Session's harnesses are, read once, at the wiring (`_runs_on`)
-        self.templates = Templates(
+        self._templates = Templates(
             agents,
             self._ids,
             folder=self._folder,
@@ -300,7 +303,7 @@ class Assignments:
 
     def _referred(self, birth: Birth | None) -> Birth | None:
         """`birth` with its role, a reference, resolved to the agent it names."""
-        return birth.model_copy(update={"role": self.templates._resolve(birth.role)}) if birth is not None else None
+        return birth.model_copy(update={"role": self._templates._resolve(birth.role)}) if birth is not None else None
 
     def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
         """A message to the assignment `req.name`, born of `req.birth` when none is. A message to a closed conversation erases its
@@ -534,7 +537,7 @@ class Assignments:
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la reformulation attend sa reprise")
         birth = Birth(
-            role=self.templates._resolve(rewording.REWORD),
+            role=self._templates._resolve(rewording.REWORD),
             owner=rewording.owner(req.surface),
             title=clipped_title(f"Reformuler : {req.surface}"),
             cwd=str(self._agents.parent) if self._agents is not None else "",
@@ -788,7 +791,7 @@ class Assignments:
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts and have no file in the instance, each with the template to pull (a read of files and of the bricks
         above's posts: the instance's upkeep, never a page that polls)."""
-        return self.templates.unfilled(self._held())
+        return self._templates.unfilled(self._held())
 
     def installs(self) -> dict[str, list[str]]:
         """Each agent that has a file, with the skills that file installs (none for a file that does not read): what the fonds asks of the
@@ -815,9 +818,9 @@ class Assignments:
         ADR 0042, D1 bis)."""
         return sorted(
             {
-                *(f for f in self._files() if self.templates._adopted(f)),
-                *(t.id for t in self.templates.list() if not t.source),
-                *self.templates._words(),
+                *(f for f in self._files() if self._templates._adopted(f)),
+                *(t.id for t in self._templates.list() if not t.source),
+                *self._templates._words(),
             }
         )
 
@@ -835,7 +838,7 @@ class Assignments:
     def _agent_answer(self, word: str) -> AgentAnswer:
         """The answer for one word: the rule of `Templates` (what the word resolves to, whether two agents come from it, what a source
         offers), told in a state."""
-        templates = self.templates
+        templates = self._templates
         try:
             referred = templates._resolve(word)
         except DomainError as e:
@@ -887,23 +890,31 @@ class Assignments:
     def _referents(self, posts: Sequence[AgentPost]) -> dict[str, str]:
         """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
         refs = dict.fromkeys(p.agent for p in posts)
-        origins = self.templates._origins() if refs else {}  # the files read once, not once a reference
+        origins = self._templates._origins() if refs else {}  # the files read once, not once a reference
         return {ref: self._seen(ref, origins) for ref in refs}
 
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
         return self._folder.stems()
 
-    def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
-        """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written empty and a persona of its name
-        cast on it (`cast.toml`), in the draft; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
-        `NO_INSTANCE` where no instance holds files."""
+    def create(self, req: NewAgent | FromTemplate, caller: Caller = DIRECTOR, apply: bool = True) -> AgentCreated:
+        """An agent born (ADR 0076): by its name (`NewAgent`: its id is emitted now and its file, `agents/<id>.toml`, written empty and a
+        persona of its name cast on it (`cast.toml`), in the draft; two agents may bear the same name), or drawn from a template
+        (`FromTemplate`: the file copied under `template = "<word>"`, or, from a source, as its screen showed it, its `[[agent]]` line
+        written; the Director's act). With `apply=False` nothing is written: of a library's template, `AgentCreated.preview` says what
+        would be (what it grants, its face, the file whole). INVALID for a name that is empty, on several lines or too long, and for a
+        template that does not read; REFUSED `NO_INSTANCE` where no instance holds files; `DIRECTOR`, `EXISTS`, `MOVED`, `BAD_COMMAND` and
+        NOT_FOUND for a template."""
+        if isinstance(req, FromTemplate):
+            return self._from_template(req, caller, apply)
         name = req.name.strip()
         if not name or "\n" in name or len(name) > identity.NAME_MAX:
             raise invalid("NAME", f"un agent se crée par son nom : un texte d'une ligne, {identity.NAME_MAX} caractères au plus")
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
-        id = self.templates._issue()  # the id is the registry's, never the caller's
+        if not apply:
+            return AgentCreated(id="", name=name)
+        id = self._templates._issue()  # the id is the registry's, never the caller's
         with self._w.gesture(f"agent create {id}", caller) as touched:
             folder = self._w.at(self._agents)
             folder.mkdir(parents=True, exist_ok=True)
@@ -912,6 +923,28 @@ class Assignments:
             persona = self._upstream.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
             self._upstream.personas.cast(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
+
+    def _from_template(self, req: FromTemplate, caller: Caller, apply: bool) -> AgentCreated:
+        if not apply:
+            return AgentCreated(id="", name=req.word, preview=self._templates.preview(req.word, req.source))
+        pulled = self._templates.pull(req.word, caller, source=req.source, version=req.version, pins=req.pins)
+        return AgentCreated(id=pulled.agent, name=req.word)
+
+    def templates(self) -> list[TemplateView]:
+        """The templates the package carries and the libraries plugged in offer, each with whether the instance has pulled it."""
+        return self._templates.list()
+
+    def template_diff(self, word: str) -> list[str]:
+        """The file of the agent that comes from the template `word` against it, unified, line by line (empty: identical). NOT_FOUND
+        `NO_FILE` when no agent comes from it; INVALID when two do."""
+        return self._templates.diff(word)
+
+    def cited(self, known: Mapping[str, Sequence[str]] | None = None) -> list[Citation]:
+        """The commands the instance's agent files cite, each with `wrong`, why the CLI lacks it (read from `<runtime>/cli-commands.json`);
+        `known`, the commands the CLI has, is written there first (`debussy agent templates check`); absent, the list already written is read."""
+        if known is not None:
+            self._templates.know(known)
+        return self._templates.cited()
 
     def agents(self) -> AgentListing:
         """Every agent the instance declares, or an assignment plays, by id: the instance's declaration (a file that does not read says why), with how many assignments have it and what they cost.
@@ -1834,7 +1867,7 @@ class Assignments:
         """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it). `origins`: see
         `Templates._resolve`."""
         try:
-            return self.templates._resolve(ref, origins) if ref else ref
+            return self._templates._resolve(ref, origins) if ref else ref
         except DomainError:
             return ref
 
@@ -1885,7 +1918,7 @@ class Assignments:
             return
         token = self._one_read.set([])
         try:
-            with self.templates._reading():  # the agents' origins too, which a reference's resolution reads
+            with self._templates._reading():  # the agents' origins too, which a reference's resolution reads
                 yield
         finally:
             self._one_read.reset(token)
@@ -1901,7 +1934,7 @@ class Assignments:
 
     def _unfiled(self, id: str) -> str:
         """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
-        return identity.UNNAMED if is_issued(id) and self.templates._adopted(id) else id
+        return identity.UNNAMED if is_issued(id) and self._templates._adopted(id) else id
 
     def _personas(self) -> _Personas:
         """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
@@ -1928,7 +1961,7 @@ class Assignments:
             self._upstream.personas.stamp(),
         )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
-        origins = self.templates._origins()  # the `template` line, else the file a source pulled it from: read once
+        origins = self._templates._origins()  # the `template` line, else the file a source pulled it from: read once
         for id in files:
             try:
                 agents[id] = self._read(id) or Agent(id)
@@ -2024,7 +2057,7 @@ class Assignments:
         if self._agents is None:
             return None
         if (self._agents / f"{id}.toml").is_file() and (
-            why := self.templates._refusal(id)
+            why := self._templates._refusal(id)
         ):  # a file first: an id with none inscribes nothing
             raise invalid("NOT_EMITTED", why)
         d.checked_role(id)

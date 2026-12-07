@@ -5,7 +5,7 @@ interface, on the World's ledger (a FakeAgent runs nothing); the pointers are ma
 import pytest
 from pydantic import ValidationError
 
-from debussy.agent import Reworded, Rewording
+from debussy.agent import FromTemplate, Reworded, Rewording
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 from debussy.session import RateWindowView, SetCeilings, Start, Tell
@@ -59,11 +59,11 @@ def test_with_no_file_a_generic_agent_serves_it_and_a_pulled_template_speaks_for
     ask(world)
     kit = world.agent.launches[-1][0].kit
     assert kit.instructions == "" and kit.tools is None and kit.model == ""  # no file: generic (ADR 0042, D1 bis)
-    pulled = world.assignments.templates.pull("reword", DIRECTOR)
+    pulled = world.assignments.create(FromTemplate(word="reword"), DIRECTOR)
     told = ask(world)
     kit = world.agent.launches[-1][0].kit
     assert kit.model == "haiku" and kit.tools == ("Read",) and "Tu clarifies" in kit.instructions
-    assert world.assignments.get(told.name).assignment.role == pulled.agent
+    assert world.assignments.get(told.name).assignment.role == pulled.id
 
 
 def test_only_the_director_asks_and_never_while_debussy_is_paused(world):
