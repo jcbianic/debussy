@@ -88,7 +88,7 @@ export function curtainScene() {
       for (let dy = -Math.ceil(tk) - 1; dy <= Math.ceil(tk * 0.5) + 1; dy++) {
         const prof = dy < 0 ? -dy / (tk + 0.5) : dy / (tk * 0.5 + 0.5);
         const t = clamp(1 - prof) * (0.7 + 0.3 * cn(x0 + i, y0 + dy));
-        clouds.dsetW(x0 + i, y0 + dy, 2, t < 0.2 ? 0 : Math.min(0.62, t * 0.7));
+        clouds.dsetW(x0 + i, y0 + dy, 2, Math.round(t * 0.7 * 16) < 3 ? 0 : Math.min(0.62, t * 0.7));
       }
     }
   });
@@ -159,10 +159,11 @@ export function curtainScene() {
   const paths = [0, 1, 2, 3].map((f) => {
     const l = new Layer();
     for (const s of base) {
-      const k = (f + s.ph) % 4, grow = [0, 1, 0, -1][k], dx = [0, 0, 1, 1][k];
-      const len = Math.max(1, s.len + grow * Math.max(1, Math.round(s.len * 0.25)));
-      l.hline(s.cx + dx - len / 2, s.cx + dx + len / 2, s.y, s.c);
-      if (s.glint !== null && k < 2) l.set(s.glint, s.y, 4);
+      // one streak, one walk round a rectangle: the right end out, the left end in, the right end back, the left end out: one end, one pixel, per image
+      const k = (f + s.ph) % 4, L = Math.round(s.cx - s.len / 2), R = Math.max(L + 1, Math.round(s.cx + s.len / 2));
+      l.hline(L + [0, 0, 1, 1][k], R + [0, 1, 1, 0][k], s.y, s.c);
+      // a glint never touches its streak, so that the streak stays one run whichever image it is in
+      if (s.glint !== null && k < 2 && (s.glint < L - 2 || s.glint > R + 3)) l.set(s.glint, s.y, 4);
     }
     return l;
   });
