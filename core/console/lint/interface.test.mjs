@@ -25,7 +25,7 @@ async function crossUses() {
 
 /** The size of each layer's interface. A name leaves when its last outside user does, and the count drops here: it only ever shrinks.
  * Raise one only in a commit that says why the layer must offer more. */
-const PINNED = { account: 0, agent: 1, board: 2, card: 5, host: 0, instance: 0, plan: 0, queue: 0, session: 15 };
+const PINNED = { account: 1, agent: 1, board: 2, card: 5, host: 0, instance: 0, plan: 0, queue: 0, session: 15 };
 
 test("every layer declares its interface, and the pinned counts are the layers' own", () => {
   for (const layer of BRICKS) assert.ok(existsSync(resolve(ROOT, "layers", layer, "interface.json")), `layers/${layer}/interface.json is missing`);
