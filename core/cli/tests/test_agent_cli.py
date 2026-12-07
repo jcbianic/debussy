@@ -12,6 +12,7 @@ from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.instance import read
 from debussy.kernel.settings import Settings
+from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -632,6 +633,16 @@ def test_edit_strict_alone_prints_the_plan_then_writes_an_empty_key_and_on_a_key
     raw = path.read_bytes()
     r = agent(world, monkeypatch, "edit", "--id", "lead", "--strict", noun="agent")
     assert r.exit_code == 0 and path.read_bytes() == raw and "keeps" not in r.output
+
+
+@pytest.mark.proves("352:C9")
+def test_edit_strict_from_a_session_is_3_and_writes_nothing(world, monkeypatch):
+    path = attach_instance(world)
+    raw = path.read_bytes()
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    r = run.invoke(debussy.app, ["agent", "edit", "--id", "lead", "--strict"], env={"DEBUSSY_SESSION_ID": sid})
+    assert r.exit_code == 3 and path.read_bytes() == raw
 
 
 def test_edit_account_removes_the_key(world, monkeypatch):
