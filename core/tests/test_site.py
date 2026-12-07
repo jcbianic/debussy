@@ -330,7 +330,7 @@ def home_texts() -> dict[str, dict[str, str]]:
     body = (REPO_ROOT / "site/src/body-1.html").read_text(encoding="utf-8")
     body += (REPO_ROOT / "site/src/body-2.html").read_text(encoding="utf-8")
     fr = json.loads((REPO_ROOT / "site/src/fr.json").read_text(encoding="utf-8"))
-    en = {k: v for k, v in re.findall(r'data-t="(\w+)">(.*?)</', body, re.S)}
+    en = dict(re.findall(r'data-t="(\w+)">(.*?)</', body, re.S))
     return {"en": en, "fr": fr}
 
 
