@@ -31,7 +31,18 @@ def test_connect_declares_the_server_as_mcp_toml_defines_it_then_gives_the_addre
     assert login.url == "https://mcp.example/authorize?state=x" and login.wants == "redirect"
     (_, removed), (add_cwd, add), (login_cwd, login_argv) = calls(world)  # a former one of that name goes first
     assert removed == ["mcp", "remove", "notion", "--scope", "local"]
-    assert add == ["mcp", "add", "--scope", "local", "--transport", "http", "notion", "https://mcp.notion.com/mcp", "--header", "Authorization: Bearer tok-1"]
+    assert add == [
+        "mcp",
+        "add",
+        "--scope",
+        "local",
+        "--transport",
+        "http",
+        "notion",
+        "https://mcp.notion.com/mcp",
+        "--header",
+        "Authorization: Bearer tok-1",
+    ]
     assert login_argv == ["mcp", "login", "notion", "--no-browser"] and login_cwd == add_cwd
 
 

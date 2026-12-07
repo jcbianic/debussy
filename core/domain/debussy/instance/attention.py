@@ -253,7 +253,7 @@ def attention(
     if c.failed:
         out.append(Attention(kind="mcp_failed", tone="bad", act="connectors", connectors=[_to_fix(t) for t in c.failed]))
     if c.undeclared:
-        out.append(Attention(kind="mcp_undeclared", tone="bad", connectors=c.undeclared))
+        out.append(Attention(kind="mcp_undeclared", tone="bad", connectors=[_to_fix(t) for t in c.undeclared]))
     if paused:
         out.append(Attention(kind="paused", tone="warn"))
     if budget_held:
@@ -265,7 +265,7 @@ def attention(
     if queue_held:
         out.append(Attention(kind="queue_held", tone="warn", why=queue_held))
     if c.undefined:
-        out.append(Attention(kind="mcp_undefined", tone="warn", connectors=c.undefined, why=c.unreadable))
+        out.append(Attention(kind="mcp_undefined", tone="warn", connectors=[_to_fix(t) for t in c.undefined], why=c.unreadable))
     if instance.product is None:
         out.append(Attention(kind="no_product", tone="warn", act="start"))
     if update is not None and update.behind:
