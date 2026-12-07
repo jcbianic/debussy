@@ -3,6 +3,8 @@ become exit codes."""
 
 import json
 
+import pytest
+
 from debussy.session import RateWindowView, Start, Tell
 
 MARIE = {"loggedIn": True, "authMethod": "claude.ai", "email": "marie@example.org", "subscriptionType": "pro"}
@@ -169,16 +171,14 @@ def test_login_mcp_prints_the_address_then_takes_the_redirect_url(world, cli):
     assert world.accounts.show().login is None
 
 
-def test_login_mcp_of_a_connector_of_the_account_waits_for_enter(world, cli):
-    r = cli("account", "login", "--mcp", "claude.ai Gmail", input="\n", tty=True)
-    assert r.exit_code == 0, r.output
-    assert "https://claude.ai/api/organizations/" in r.output
-
-
+@pytest.mark.proves("352:C6")
 def test_login_mcp_of_a_command_server_is_2_and_of_an_unknown_one_1(world, cli):
     (world.folder.parent / "mcp.toml").write_text('[notes]\ncommand = "notes-server"\n')
     assert cli("account", "login", "--mcp", "notes", tty=True).exit_code == 2
     assert cli("account", "login", "--mcp", "nope", tty=True).exit_code == 1
+    assert (
+        cli("account", "login", "--mcp", "claude.ai Gmail", tty=True).exit_code == 1
+    )  # a connector of the account is no server of mcp.toml
 
 
 def test_login_mcp_without_a_terminal_is_2_and_from_a_session_is_3(world, cli):

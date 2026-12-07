@@ -103,6 +103,5 @@ def test_an_mcp_server_s_login_from_the_console_address_then_redirect_url(client
     assert c.post("/account/mcp/nope/login").status_code == 404
 
 
-def test_a_connector_of_the_account_is_named_with_its_space(client):
-    started = client.post("/account/mcp/claude.ai Gmail/login").json()
-    assert started["wants"] == "none" and client.post("/account/mcp/claude.ai Gmail/login/code", json={"code": ""}).status_code == 200
+def test_a_connector_of_the_account_is_no_server_of_mcp_toml(client):
+    assert client.post("/account/mcp/claude.ai Gmail/login").status_code == 404

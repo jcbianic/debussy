@@ -10,7 +10,7 @@ brick (the CLI, the gateway, `debussy.build`):
     accounts.expect("…", caller)            # the account the instance expects ("" none): a warning when Claude Code is logged in to another
     accounts.login(caller)                  # Login: the address where the person signs in; Claude Code then waits for the code
     accounts.code("…", caller)              # the code that page gave: the account, logged in
-    accounts.connect("notion", caller)      # Login: the address where a remote MCP server of `mcp.toml` (or a claude.ai connector) is signed in;
+    accounts.connect("notion", caller)      # Login: the address where a remote MCP server of `mcp.toml` is signed in;
                                             # `accounts.code(url, caller, mcp="notion")` ends it with the redirect URL the page led to
     accounts.logout(caller)                 # refused while a session runs
     accounts.quota(harness="")             # Quota (harness: the main one's by default): the newest reading of the quota, a run's or the probe's, and whether it is fresh

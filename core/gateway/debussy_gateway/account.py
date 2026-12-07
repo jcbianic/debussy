@@ -13,11 +13,10 @@ GET  /account              {logged_in, method, provider, email, organization, pl
 POST /account/login        {url, started_at}: `claude auth login` started here, in the gateway, which waits for its code; a login
                            under way is replaced
 POST /account/mcp/{name}/login
-                           {url, started_at, wants}: the login of an MCP server (`claude mcp login`), `wants` the `redirect` URL its page leads to,
-                           or `none` for a connector of the account (`claude.ai Gmail`): finished on its page; 404 for a name `mcp.toml` does not
+                           {url, started_at, wants}: the login of an MCP server (`claude mcp login`), `wants` the `redirect` URL its page leads to; 404 for a name `mcp.toml` does not
                            define, 422 for a server that starts a command; declared to Claude Code in a folder of the runtime no agent works in
 POST /account/mcp/{name}/login/code {code}
-                           the account; the redirect URL (or "" for a connector of the account); 404 with no login under way, 422 for a URL
+                           the account; the redirect URL; 404 with no login under way, 422 for a URL
                            refused or an empty one while one is awaited
 POST /account/login/code {code}
                            the account once Claude Code has taken the code (empty: the browser of this machine finished the sign-in);

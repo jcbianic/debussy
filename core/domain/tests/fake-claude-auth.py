@@ -9,8 +9,7 @@ counts itself in `probes`; `probe_fails` makes it fail.
 `mcp add|remove|login|list` play Claude Code's MCP commands (ADR 0098, M2), as measured by card 352's T1 (claude 2.1.337). The servers are
 kept by the folder the command runs in (`scopes[cwd]`, Claude Code's local scope: a project's): what is added from one folder is not seen
 from another. Every call is logged in `mcp_calls` as [cwd, argv]. `login` prints the lines the ADR copies: for a server added here, its
-address and « Or paste the redirect URL here: », then waits for the URL (one that starts with `http://localhost` is taken); for a
-`claude.ai …` connector, its address and no prompt, then waits for its input to close; for any other name, « No MCP server named »."""
+address and « Or paste the redirect URL here: », then waits for the URL (one that starts with `http://localhost` is taken); for any other name, « No MCP server named »."""
 
 import json
 import os
@@ -75,6 +74,9 @@ elif args[:1] == ["mcp"]:
             assert given[at + 1] == "local", given
             del given[at : at + 2]
         _, _, flag, transport, name, url, *rest = given  # `add --transport T name url [--header "K: V"]…`
+        if state.get("add_fails"):  # a refusal that repeats its command line
+            print(f"error: could not add {name}: {' '.join(args)}", file=sys.stderr)
+            sys.exit(1)
         if name in servers:
             print(f"MCP server {name} already exists in local config", file=sys.stderr)
             write(state)
@@ -104,10 +106,6 @@ elif args[:1] == ["mcp"]:
                 print("Error: that is not the redirect URL")
                 sys.exit(1)
             print(f'Authenticated with "{name}". Its tools are now available in Claude Code.')
-        elif name.startswith("claude.ai "):
-            print("Visit this URL to authorize:\n  https://claude.ai/api/organizations/o/mcp/start-auth/x\n", flush=True)
-            print("Once authorized on claude.ai, the connector will be available the next time you start Claude Code.", flush=True)
-            sys.stdin.read()
         else:
             print(f'No MCP server named "{name}". Configured servers: {", ".join(servers)}', file=sys.stderr)
             sys.exit(1)
