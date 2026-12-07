@@ -1,4 +1,4 @@
-"""The four ways to act on an agent (`tell`, `relieve`, `delegate`, `converse`) refuse in a fixed order, each with its code (card 385, T7).
+"""The four ways to act on an agent (`tell`, `relieve`, `delegate`, `converse`) refuse in a fixed order, each with its code (385, T7).
 A table, written before the four are folded into `tell`: it holds on the base and after, so the fold moves no refusal."""
 
 import pytest
@@ -62,7 +62,7 @@ CASES = {
 
 
 def ask(w, way, a):
-    """The way asked, as the base takes it."""
+    """The way asked, through the one door."""
     who = {"session": lambda: Caller("session", "s1"), "director": lambda: DIRECTOR, "alone": lambda: alone(w)}.get(a.get("caller"))
     who = who() if who else None
     if way == "converse":
