@@ -31,7 +31,7 @@ def skills(world, lead):
         (lead.parent.parent / "skills" / n).mkdir(parents=True)
         (lead.parent.parent / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: d\n---\n")
     installer = world.assignments._skills  # the skills of the world's agents, the instance's own
-    installer.names = names  # type: ignore[attr-defined]
+    installer.names = names
     return installer
 
 
