@@ -25,7 +25,7 @@ const connectable = computed(() => props.entry.kind === "remote" && status.value
     </div>
     <span class="skills-row__state">
       <span class="pill" :data-tone="state.tone" data-test="connector-state"><UIcon :name="state.icon" class="icon-s" aria-hidden="true" />{{ state.label }}</span>
-      <UButton v-if="connectable" size="xs" color="neutral" variant="outline" icon="i-lucide-log-in" :label="t('account.logIn')" :aria-expanded="!!connecting" data-test="connector-connect" @click="emit('connect')" />
+      <UButton v-if="connectable" size="xs" color="neutral" variant="outline" icon="i-lucide-log-in" :label="t('agent.connector.catalogue.connect')" :aria-expanded="!!connecting" data-test="connector-connect" @click="emit('connect')" />
       <span v-else-if="status" class="mcp-why agent-title" data-test="connector-status">{{ status }}</span>
       <span v-if="entry.state === 'failed' && entry.kind === 'local'" class="mcp-why agent-title" data-test="connector-why">{{ t("agent.connector.catalogue.localWhy") }}</span>
     </span>

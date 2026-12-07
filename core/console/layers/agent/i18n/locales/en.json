@@ -605,7 +605,8 @@
         "colLast": "Last",
         "noAgent": "none",
         "agentsOf": "{n} agent | {n} agents",
-        "localWhy": "set in .env.local"
+        "localWhy": "set in .env.local",
+        "connect": "Log in"
       },
       "account": "account",
       "next": "next mission",
