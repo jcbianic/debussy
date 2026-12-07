@@ -14,11 +14,12 @@ l'agent. Chaque carte qui touche un agent paie cette largeur, et le lecteur qui 
 
 **D1. L'agent est une configuration et une trace.** La *configuration* : le fichier (provider, skills, MCP, permissions, rôle,
 instructions), ses versions, ses modèles, ce qu'il cite. La *trace* : les affectations, les délégations, les sessions, les coûts. Son
-interface est rangée ainsi, sur 51 verbes en fin de carte (98 aujourd'hui) : configuration (19), acte (6 : `tell`, `birth`, `archive`,
+interface est rangée ainsi, sur 52 verbes en fin de carte (98 aujourd'hui) : configuration (19), acte (6 : `tell`, `birth`, `archive`,
 `retire`, `report`, `terms`), trace (12), noms pour les briques du dessus (5), ports vers ce qui est sorti (2 : `installs`, `kept`) et
-organigramme laissé à T9 (2 : `kinds`, `unfilled`). La cible vaut jusqu'à T9 (~49 ensuite) ; le `wire` passe de 17 à 15 paramètres
+organigramme laissé à T9 (2 : `kinds`, `unfilled`). La cible vaut jusqu'à T9 (~50 ensuite) ; le `wire` passe de 17 à 15 paramètres
 (11 après T9). Le cadrage disait « ~25 » : l'avis comptait le cœur seul, sans les verbes des valeurs rendues (`reach`), les templates
 (D3), les deux ports, `birth` (D5) ni le refus de `history` et `usage` (D6).
+Le 52e verbe est `thread_of`, ajouté au pin : une lecture à une requête de `reworded`.
 
 **D2. Le fonds vit dans `debussy.library`.** Skills, personas avec le cast, avatars. Le module ne nomme aucune brique (contrat
 `The library's module names no brick`) : il ne nomme donc aucun agent, et son cast est indexé par un id opaque. L'agent l'atteint par
