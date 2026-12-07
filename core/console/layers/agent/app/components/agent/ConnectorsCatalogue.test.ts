@@ -46,7 +46,7 @@ test("352:C7 a login is open for one server at a time, and the slot connect clos
   const needs = { ...entry("sentry", "failed"), kind: "remote", uses: [{ agent: "r", agent_name: "R", mode: "strict", state: "failed", status: "needs-auth", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" }] };
   const two = { ...whole, entries: [needs, { ...needs, server: "figma" }] };
   const slots = { connect: ({ entry: e, close }: { entry: { server: string }; close: () => void }) => h("button", { "data-test": "region", onClick: close }, e.server) };
-  const { find, findAll } = await mount(Catalogue, { ...props, catalogue: two, whole: two }, slots);
+  const { find, findAll } = await mount(Catalogue, { ...props, catalogue: two, whole: two }, slots as unknown as Record<string, () => unknown>);
   const press = async (server: string) => { (find(`[data-server=${server}] [data-test=connector-connect]`) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)); };
   await press("sentry");
   assert.deepEqual(findAll("[data-test=region]").map((r) => r.textContent), ["sentry"]);
