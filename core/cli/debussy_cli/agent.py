@@ -71,9 +71,9 @@ from debussy.agent import (
     ConnectorCatalogue,
     ConnectorPage,
     Delegation,
-    DocumentList,
     NewAgent,
 )
+from debussy.documents import DocumentList
 from debussy.kernel.errors import DomainError, invalid
 from debussy_cli import learning, skill, wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output
@@ -547,7 +547,7 @@ def agent_documents(
     and the Markdown files under it. With --path, one document's text. The Director edits a document from the agent's page, not from here."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
-    docs = wiring.debussy().assignments.documents
+    docs = wiring.debussy().documents
     if path.strip():
         output(docs.read(name.strip(), path.strip()), as_json, lambda r: r.text)
         return

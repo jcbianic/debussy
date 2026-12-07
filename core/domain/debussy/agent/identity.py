@@ -51,6 +51,7 @@ from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
 from debussy.agent.model import checked_role
+from debussy.documents import Kept
 from debussy.kernel.caller import KIND
 from debussy.kernel.errors import DomainError, invalid
 from debussy.library import Persona, parse_source
@@ -80,27 +81,6 @@ GONE = (
 SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
 MODES = ("shared", "strict")  # how the others stand to a kept path: read it (default), or neither read nor write it
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
-
-
-@dataclass(frozen=True)
-class Kept:
-    """A path an agent keeps (ADR 0068): its scope, a relative path of it without a trailing slash, and how the others stand to it."""
-
-    path: str  # `<scope>:<path>`, written whole: `repo:docs/architecture`
-    mode: str = "shared"
-
-    @property
-    def scope(self) -> str:
-        return self.path.split(":", 1)[0]
-
-    @property
-    def parts(self) -> tuple[str, ...]:
-        return tuple(self.path.split(":", 1)[1].split("/"))
-
-    def overlaps(self, other: Kept) -> bool:
-        """Whether the two paths are the same or one holds the other (same scope; folders by their names, not by their letters)."""
-        a, b = self.parts, other.parts
-        return self.scope == other.scope and a[: len(b)] == b[: len(a)]
 
 
 WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another

@@ -25,8 +25,9 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, ids, instance, library, plan, queue, runners, runtime, session
+from debussy import account, agent, board, card, documents, git, host, ids, instance, library, plan, queue, runners, runtime, session
 from debussy.account import QuotaSampled
+from debussy.documents import Documents  # by name: on `Debussy`, `documents` is the field
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine, is_director
@@ -54,6 +55,7 @@ class Debussy:
 
     sessions: session.Sessions
     assignments: agent.Assignments
+    documents: Documents  # the documents an agent keeps, read and edited from its page (ADR 0068), beside Agent
     library: Upstream  # the instance's fonds, below the bricks: what it pulls from a library and keeps (the avatars: `library.avatars`, ADR 0116)
     boards: board.Boards
     cards: card.Cards
@@ -311,12 +313,14 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         places=lambda owners: {**boards.named(owners), **plans.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
-        repo=lambda: product_clone(boards, s),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
         committed=lambda path: git.committed(draft.root, path) if draft is not None else None,
         draft=draft,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
+    docs = documents.wire(
+        s, draft, kept=lambda id: assignments.kept(id), repo=lambda: product_clone(boards, s)
+    )  # the documents an agent keeps: it gives what an agent keeps (`kept`), the boards where the Product's clone is
     boards = board.wire(
         ledger,
         s,
@@ -374,6 +378,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         sessions=sessions,
         assignments=assignments,
         library=upstream,
+        documents=docs,
         boards=boards,
         cards=cards,
         plans=plans,

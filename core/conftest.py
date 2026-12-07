@@ -27,6 +27,7 @@ from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
+from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
 from debussy.git import committed as git_committed
 from debussy.git import tree as git_tree
@@ -571,6 +572,13 @@ class World:
             committed=lambda path: git_committed(self.draft.root if self.draft is not None else self.folder.parent, path),
             draft=self.draft,
         )
+        self.documents = Documents(
+            self.folder.parent,
+            self.folder.parent / "runtime",
+            lambda id: self.assignments.kept(id),
+            clock=clock,
+            draft=self.draft,
+        )  # the documents an agent keeps, beside it: it gives what an agent keeps; the Product's clone, a test plugs (`world.documents._repo`)
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
@@ -692,6 +700,7 @@ class World:
         self._claude_state: Path | None = None
         self.debussy = Debussy(
             library=self.library,
+            documents=self.documents,
             sessions=self.sessions,
             assignments=self.assignments,
             boards=self.boards,
@@ -871,6 +880,7 @@ class World:
             sessions=self.sessions,
             assignments=self.assignments,
             library=self.library,
+            documents=self.documents,
             boards=self.boards,
             cards=self.cards,
             plans=self.plans,
