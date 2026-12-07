@@ -258,7 +258,7 @@ class Doc:
 # The doc pages, in reading order: the doc bar, the pager and the footer's navigation follow it. A new doc page is a new line here,
 # a fragment docs/<slug>.html, its French keys, and a line of POLICY.
 DOCS = [
-    Doc("concepts", "Concepts", "The three words that carry Debussy: the board, the card and the agent, and what you do with each."),
+    Doc("concepts", "Concepts", "The four words that carry Debussy: the agent, the card, the artifact and the board, and what you do with each."),
     Doc("get-started", "Get started", "From installing Debussy to the first question an agent asks you, in seven steps."),
 ]
 

@@ -193,11 +193,11 @@ def test_build_writes_the_concepts_page(tmp_path):
 
 
 @pytest.mark.proves("324:C4")
-def test_concepts_has_the_three_anchored_concepts_each_with_a_definition_a_rubric_and_an_example(tmp_path):
+def test_concepts_has_its_anchored_concepts_each_with_a_definition_a_rubric_and_an_example(tmp_path):
     html = built(tmp_path)[CONCEPTS]
     assert {"board", "card", "agent"} <= set(build.IDS.findall(html))
     sections = re.findall(r'<section class="concept" id="(\w+)".*?</section>', html, re.S)
-    assert sections == ["board", "card", "agent"]
+    assert {"board", "card", "agent"} <= set(sections)
     for m in re.finditer(r'<section class="concept" id="(\w+)".*?</section>', html, re.S):
         section = m.group(0)
         assert 'class="concept__def"' in section, m.group(1)
@@ -281,7 +281,11 @@ def excerpt_lines(html: str, section: str, fr: dict[str, str]) -> list[str]:
 
 @pytest.mark.parametrize(
     ("section", "source"),
-    [("board", "docs/examples/self.toml"), ("agent", "core/domain/debussy/agent/templates/card-handler.toml")],
+    [
+        ("board", "docs/examples/self.toml"),
+        ("artifact", "docs/examples/self.toml"),
+        ("agent", "core/domain/debussy/agent/templates/card-handler.toml"),
+    ],
 )
 @pytest.mark.proves("324:C4")
 def test_each_excerpt_is_the_real_file_line_for_line_in_order(tmp_path, section, source):
@@ -305,6 +309,81 @@ def test_every_key_of_the_concepts_page_is_cited_in_its_section_of_the_traceabil
     assert section, "traceabilite.md has no section « Docs · Concepts »"
     missing = sorted(k for k in keys if f"`{k}`" not in section.group(1))
     assert not missing, f"keys not cited in traceabilite.md: {missing}"
+
+
+def concepts_section(html: str, name: str) -> str:
+    m = re.search(rf'<section class="concept" id="{name}".*?</section>', html, re.S)
+    assert m, name
+    return m.group(0)
+
+
+@pytest.mark.proves("384:C3")
+def test_concepts_reads_agent_card_artifact_board_in_its_toc_and_its_body(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    order = ["agent", "card", "artifact", "board"]
+    assert re.findall(r'<section class="concept" id="(\w+)"', html) == order
+    toc = re.search(r'<nav class="toc".*?</nav>', html, re.S)
+    assert toc
+    assert re.findall(r'href="(#\w+)"', toc.group(0)) == [f"#{n}" for n in order]
+
+
+@pytest.mark.proves("384:C1")
+def test_the_artifact_section_is_whole_and_the_page_keeps_under_1000_words(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    section = concepts_section(html, "artifact")
+    assert 'class="concept__def"' in section
+    assert "concept__do" in section
+    assert 'class="file"' in section
+    assert build.Reader(html).words <= 1000
+
+
+@pytest.mark.proves("384:C5")
+def test_concepts_points_to_a_concept_by_its_anchor_never_above_or_below(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    main = re.search(r"<main.*?</main>", html, re.S)
+    assert main
+    assert not re.search(r"\b(above|below)\b", re.sub(r"<[^>]+>", " ", main.group(0)))
+    for key in build.page_keys(html):
+        assert not re.search(r"ci-dessus|ci-dessous", fr.get(key, "")), key
+
+
+@pytest.mark.proves("384:C5")
+def test_no_concepts_text_points_back_to_an_example_by_calling_it_the_same_file(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    main = re.search(r"<main.*?</main>", html, re.S)
+    assert main
+    assert not re.search(r"\bthe same (file|example)\b", re.sub(r"<[^>]+>", " ", main.group(0)), re.I)
+    for key in build.page_keys(html):
+        assert not re.search(r"\bl[ea] m[êe]me (fichier|exemple)\b", fr.get(key, ""), re.I), key
+
+
+@pytest.mark.proves("384:C6")
+def test_the_card_and_the_board_lead_to_the_artifact_in_both_languages(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    for key in ("k_has2", "b_do2"):
+        span = re.search(rf'<span data-t="{key}">(.*?)</span>', html, re.S)
+        assert span and 'href="#artifact"' in span.group(1), key
+        assert 'href="#artifact"' in fr[key], key
+
+
+@pytest.mark.proves("384:C7")
+def test_each_key_card_384_wrote_on_concepts_is_traced_held_with_its_source(tmp_path):
+    html = built(tmp_path)[CONCEPTS]
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(r"^## Docs · Concepts\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section
+    d_keys = [k for k in build.page_keys(html) if k.startswith("d_")]
+    assert len(d_keys) >= 10
+    keys = [*d_keys, "c_artifact", "anchor_artifact", "c_lede", "doc_concepts_meta", "k_has2", "b_do2", "a_ex_read"]
+    for key in keys:
+        row = next((r for r in section.group(1).splitlines() if r.startswith(f"| `{key}` ")), None)
+        assert row, key
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        assert "Gloss." in cells[2] or "ADR" in cells[2] or "self.toml" in cells[2], key
+        assert cells[3] == "tenue", key
 
 
 # ============ T3: Get started, and the home page's way to it ============
