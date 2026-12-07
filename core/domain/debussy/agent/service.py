@@ -76,10 +76,9 @@ from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
 from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, FORMER, Agent, Persona
+from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed
-from debussy.agent.personas import Personas
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
 from debussy.agent.views import (
@@ -135,7 +134,6 @@ from debussy.agent.views import (
     FaceAnswer,
     Instructions,
     Learning,
-    Miscast,
     NewAgent,
     Owned,
     Place,
@@ -165,7 +163,7 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
-from debussy.library import FILE, Upstream
+from debussy.library import FILE, Miscast, Persona, Upstream
 from debussy.session import (
     Attachment,
     Effort,
@@ -267,20 +265,16 @@ class Assignments:
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
         home = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         upstream = upstream or Upstream(
-            agents.parent / FILE if agents is not None else None, home / "skills", draft=draft
-        )  # one for every kind
+            agents.parent / FILE if agents is not None else None,
+            home / "skills",
+            draft=draft,
+            names=lambda ids: self.agent_names(ids),
+            files=lambda: self.installs(),
+        )  # one for every kind; the ports the fonds asks of the agents (`names`, `files`), `build.py` gives them to the instance's
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream, draft=draft
         )  # the libraries, the catalogue, what is installed
-        self._upstream = upstream  # the fonds: the avatars (`upstream.avatars`, ADR 0116)
-        self.personas = Personas(
-            agents.parent if agents is not None else None,
-            home,
-            names=lambda ids: self.agent_names(ids),
-            has_file=lambda id: agents is not None and ((agents / f"{id}.toml").is_file() or (self._w.at(agents) / f"{id}.toml").is_file()),
-            upstream=upstream,
-            draft=draft,
-        )  # who plays each agent: `cast.toml` and `personas/` (ADR 0096)
+        self._upstream = upstream  # the fonds: the avatars, the personas and the cast (`upstream.avatars`, `upstream.personas`, ADR 0116)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock, draft
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
@@ -794,6 +788,25 @@ class Assignments:
         above's posts: the instance's upkeep, never a page that polls)."""
         return self.templates.unfilled(self._held())
 
+    def installs(self) -> dict[str, list[str]]:
+        """Each agent that has a file, with the skills that file installs (none for a file that does not read): what the fonds asks of the
+        agents, a port `build.py` gives it (a persona is played by an agent with a file, a skill is dropped when none installs it). A file the
+        draft holds and the instance does not yet counts: it is the file the Director is writing. Read by `Folder`, a `stat` each."""
+        if self._agents is None:
+            return {}
+        drafted = self._w.at(self._agents)
+        stems = (
+            {*self._files(), *(f.stem for f in drafted.glob("*.toml"))} if drafted != self._agents and drafted.is_dir() else self._files()
+        )
+        found: dict[str, list[str]] = {}
+        for id in sorted(stems):
+            try:
+                agent = self._folder.read(id, _declared_by)
+            except DomainError:
+                agent = None
+            found[id] = list(agent.skills or ()) if agent is not None else []
+        return found
+
     def declared(self) -> list[str]:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
@@ -894,8 +907,8 @@ class Assignments:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"{id}.toml").write_text("")
             touched(f"{AGENTS}/{id}.toml")
-            persona = self.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
-            self.personas._put(id, persona.word, DIRECTOR)
+            persona = self._upstream.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
+            self._upstream.personas.cast(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
 
     def agents(self) -> AgentListing:
@@ -953,7 +966,7 @@ class Assignments:
         each refused before it writes (a refusal stops the parts after it): its instructions (`_write_instructions`), its harness, model,
         effort, title and description (`Folder.write`, one key each, the rest of the file as it was: INVALID `BAD_AGENT` when it cannot be
         done so), its MCP servers (`_mcp_key`: `connect`, `disconnect`, `strict`, `account`; the key `mcp` alone, in the same write), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
-        persona that plays it (`Personas.cast`: one line of `cast.toml`, HELD, NO_PERSONA). No version is made but by the instructions:
+        persona that plays it (`Upstream.personas.cast`: one line of `cast.toml`, HELD, NO_PERSONA). No version is made but by the instructions:
         the next assignment is born of the new one, one under way keeps its own. Files are written with the lock released."""
         if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur modifie un agent")
@@ -979,7 +992,7 @@ class Assignments:
             if req.uninstall:
                 skills = self.skills._uninstall(id, req.uninstall, caller)
             if req.persona is not None:
-                self.personas._put(id, req.persona, caller)
+                self._upstream.personas.cast(id, req.persona, caller)
         if instructions is not None and (keys or skills is not None):
             instructions = self.instructions(id)  # the file moved after them: its fingerprint now
         return AgentEdited(
@@ -1905,12 +1918,12 @@ class Assignments:
         """`_personas`, its files `stat`ed now: the cached one while none changed."""
         assert self._agents is not None
         stamp, cast_stamp, worked = self._worked
-        if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp and self.personas.stamp() == cast_stamp:
+        if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp and self._upstream.personas.stamp() == cast_stamp:
             return worked
         files = self._files()
         stamp, cast_stamp = (
             self._stamp(files),
-            self.personas.stamp(),
+            self._upstream.personas.stamp(),
         )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
         origins = self.templates._origins()  # the `template` line, else the file a source pulled it from: read once
@@ -1919,7 +1932,7 @@ class Assignments:
                 agents[id] = self._read(id) or Agent(id)
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
-        day = self.personas.of(agents)  # the persona of the day of each agent: the only rule
+        day = self._upstream.personas.of(agents)  # the persona of the day of each agent: the only rule
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, day, origins).items()}
         worked = _Personas(
             shown,
@@ -1929,7 +1942,7 @@ class Assignments:
             {id: p for id, p in day.items() if p is not None},
             {id: p.name for id, p in day.items() if p is not None and p.name},
             {id: p.word for id, p in day.items() if p is not None and p.word},
-            self.personas.miscast(agents),
+            self._upstream.personas.miscast(agents),
         )
         self._worked = (stamp, cast_stamp, worked)
         return worked

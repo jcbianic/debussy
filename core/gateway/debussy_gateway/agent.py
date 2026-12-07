@@ -118,8 +118,6 @@ from debussy.agent import (
     DocumentRead,
     Instructions,
     LibrarySkill,
-    NewPersona,
-    PersonaView,
     Reworded,
     Rewording,
     SkillDetail,
@@ -129,7 +127,7 @@ from debussy.agent import (
     TemplateView,
 )
 from debussy.build import Debussy
-from debussy.library import AvatarView
+from debussy.library import AvatarView, NewPersona, PersonaView
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 from debussy_gateway.instance import SHOWN
@@ -344,43 +342,43 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/personas", response_model=list[PersonaView])
     def list_personas() -> list[PersonaView]:
-        return bricks().assignments.personas.list()
+        return bricks().library.personas.list()
 
     @r.get("/personas/offered", response_model=list[PersonaView])
     def offered_personas() -> list[PersonaView]:
-        return bricks().assignments.personas.offered()
+        return bricks().library.personas.offered()
 
     @r.post("/personas/pull", response_model=list[str])
     def pull_personas(body: PersonaPull, who: Who) -> list[str]:
-        return bricks().assignments.personas.pull(body.words, who, body.version)
+        return bricks().library.personas.pull(body.words, who, body.version)
 
     @r.get("/personas/{word}/upstream", response_class=Response, responses={200: {"content": {"text/plain": {}}}})
     def persona_upstream(word: str) -> Response:
-        return Response(bricks().assignments.personas.upstream(word), media_type="text/plain; charset=utf-8")
+        return Response(bricks().library.personas.upstream(word), media_type="text/plain; charset=utf-8")
 
     @r.post("/personas/{word}/replace", status_code=204, response_class=Response)
     def replace_persona(word: str, who: Who) -> None:
-        bricks().assignments.personas.replace(word, who)
+        bricks().library.personas.replace(word, who)
 
     @r.post("/personas/{word}/keep", status_code=204, response_class=Response)
     def keep_persona(word: str, who: Who) -> None:
-        bricks().assignments.personas.keep(word, who)
+        bricks().library.personas.keep(word, who)
 
     @r.post("/personas", response_model=PersonaView, status_code=201)
     def create_persona(body: NewPersona, who: Who) -> PersonaView:
-        return bricks().assignments.personas.write("", body.name, body.face, body.personality, who)
+        return bricks().library.personas.write("", body.name, body.face, body.personality, who)
 
     @r.put("/personas/{word}", response_model=PersonaView)
     def write_persona(word: str, body: NewPersona, who: Who) -> PersonaView:
-        return bricks().assignments.personas.write(word, body.name, body.face, body.personality, who)
+        return bricks().library.personas.write(word, body.name, body.face, body.personality, who)
 
     @r.post("/personas/{word}/rename", response_model=PersonaView)
     def rename_persona(word: str, body: Renaming, who: Who) -> PersonaView:
-        return bricks().assignments.personas.rename(word, body.to, who)
+        return bricks().library.personas.rename(word, body.to, who)
 
     @r.delete("/personas/{word}", status_code=204, response_class=Response)
     def drop_persona(word: str, who: Who) -> Response:
-        bricks().assignments.personas.drop(word, who)
+        bricks().library.personas.drop(word, who)
         return Response(status_code=204)
 
     @r.post("/agents/rewordings", response_model=Told, status_code=201)

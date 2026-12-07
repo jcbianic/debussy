@@ -1,14 +1,16 @@
-"""personas: who plays each agent of the instance, read (ADR 0096). A persona is a file of the instance, `personas/<word>.toml`, whose
+"""personas: who plays each agent of the instance, read and written, and the persona files the instance pulls (ADR 0096, ADR 0116). A persona is a file of the instance, `personas/<word>.toml`, whose
 identity is its word (never an emitted id, ADR 0076); `cast.toml`, at the root of the instance beside `library.toml`, says which agent each
-plays, a line `<agent id> = "<word>"` and nothing else. This is the only writer of both: the Director's verbs below, one
-key of `cast.toml` at a time, and never an agent's file; of the lockfile it writes the lines `[[persona]]` of what the Director pulls.
+plays, a line `<agent id> = "<word>"` and nothing else; the id is opaque here, the fonds names no agent. This is the only writer of both:
+the Director's verbs below, one key of `cast.toml` at a time, and never an agent's file; of the lockfile it writes the lines `[[persona]]`
+of what the Director pulls. What it asks of the agents comes by two ports `build.py` gives: `names` (what a person reads of agents) and
+`files` (the agents that have a file, asked once by a verb).
 
     name = "Farrenc"                  # required: one line, 60 characters at most
     face = "avatars/farrenc.png"      # an image of the instance's repository, by a relative path
     personality = \"\"\"…\"\"\"            # a text
 
-    Personas(instance)                over the instance's folder (None: no instance, nobody cast)
-    .of(agents)                       the persona of the day of each agent: its line of `cast.toml` and the file that word names; with no
+    Personas(upstream, names=, files=)    over the instance's folder (None: no instance, nobody cast); `Upstream.personas`
+    .of(ids)                          the persona of the day of each agent id: its line of `cast.toml` and the file that word names; with no
                                       line, or a line the file does not give, none: the line is a choice, nothing replaces it. The only
                                       rule of resolution
     .miscast(agents)                  what is wrong in the cast, in words: lines of agents that are gone, words with no file, a persona
@@ -16,7 +18,7 @@ key of `cast.toml` at a time, and never an agent's file; of the lockfile it writ
     .list(); .write(word, name, face, personality, caller); .rename(word, to, caller); .drop(word, caller)
                                       the personas of the instance, each with who holds it; one written (an empty word: created, its word
                                       drawn from the name by `word_of`); renamed in one act, file and line; dropped unless an agent holds it
-    ._put(agent, word, caller)      the one line of an agent set, or removed with an empty word; HELD when another agent plays the persona
+    .cast(agent, word, caller)      the one line of an agent set, or removed with an empty word; HELD when another agent plays the persona
     .offered(); .pull(words, caller, version=); .updates(); .replace(word, caller); .keep(word, caller)
                                       the kind `persona` of the library (ADR 0093): what the sources offer, with the name and the personality read
                                       before the pull; a persona pulled with its avatar, at the same version, its lines `[[persona]]` and
@@ -34,17 +36,19 @@ import os
 import re
 import tomllib
 import unicodedata
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Container, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from debussy.agent.identity import Agent, Persona, persona_of
-from debussy.agent.views import Miscast, PersonaView
 from debussy.kernel.caller import DIRECTOR, KIND, Caller, is_director
-from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
+from debussy.library.model import SHORT, Line
+from debussy.library.persona import Miscast, Persona, PersonaView, persona_of
+
+if TYPE_CHECKING:
+    from debussy.library.service import Declared, Offer, Upstream
 
 CAST = "cast.toml"  # at the root of the instance
 FOLDER = "personas"  # in the instance: one file each, `<word>.toml`
@@ -52,10 +56,20 @@ FOLDER = "personas"  # in the instance: one file each, `<word>.toml`
 
 LIMIT = 64 * 1024  # a persona's file in a source: a name, a face, a text
 WORD_MAX = 32
+
+
+class _Every:
+    """The agents of a fonds that is asked of none: every agent has a file."""
+
+    def __contains__(self, id: object) -> bool:
+        return True
+
+
+_EVERY = _Every()
 _Views = list[PersonaView]  # `list` is a verb of `Personas`: the types are named here
 _Lines = list[Line]
 _Words = list[str]
-_Faces = dict[
+type _Faces = dict[
     str, tuple[Offer, bytes | None]
 ]  # the avatars to write: name -> (what the source offers, image; None: the instance has the file)
 
@@ -133,39 +147,31 @@ def _director(caller: Caller) -> None:
 class Personas:
     def __init__(
         self,
-        instance: Path | None,
-        runtime: Path | None = None,
+        upstream: Upstream,
         *,
         names: Callable[[Iterable[str]], Mapping[str, str]] = lambda ids: {},
-        has_file: Callable[[str], bool] = lambda id: True,
-        fetch: Callable[[str, Path], None] | None = None,
-        refresh: Callable[[Path], None] | None = None,
-        upstream: Upstream | None = None,
-        draft: Draft | None = None,
+        files: Callable[[], Container[str]] | None = None,
     ):
-        """`draft`: where the verbs write (ADR 0063, D3), the instance's folder itself when none; `runtime`: where the lock of the writes is; `names`: what a person reads of agents (`Assignments.agent_names`); `has_file`:
-        whether an agent has a file, both given by the service; `upstream`: the instance's, shared by every kind (on its own, one over the
-        lockfile of `instance`)."""
-        shared = upstream or Upstream(
-            instance / FILE if instance is not None else None, (runtime or Path("runtime")) / "library", fetch=fetch, refresh=refresh
-        )
-        self._up = declared(shared)
-        self._images = shared.avatars  # the fonds' avatars: a persona pulled brings its avatar, at the same version
-        self._avatars = shared.avatars.kind
-        self._root = instance
-        self._w = Gestures(draft, instance)
+        """`upstream`: the instance's, shared by every kind (its lockfile, its draft, its runtime: where the lock of the writes is); `names`: what a
+        person reads of agents (`Assignments.agent_names`); `files`: the agents that have a file, from `Assignments.installs`; both given by
+        `build.py` and asked when a verb runs, never when this is built."""
+        self._up = declared(upstream)
+        self._images = upstream.avatars  # the fonds' avatars: a persona pulled brings its avatar, at the same version
+        self._avatars = upstream.avatars.kind
+        self._root = upstream.file.parent if upstream.file is not None else None
+        self._w = upstream.gestures  # where the verbs write (ADR 0063, D3): the draft, over the instance's repository
         self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(
             f"drafting-{id(self)}", default=False
         )  # inside a write: read what the draft holds
-        self._home = runtime
+        self._home = upstream.home.parent
         self._names = names
-        self._has_file = has_file
+        self._files = files or (lambda: _EVERY)
         self._listed: tuple[tuple[int, int] | None, list[Path]] | None = None  # the files of `personas/`, listed again when it moved
 
-    def of(self, agents: Mapping[str, Agent]) -> dict[str, Persona | None]:
+    def of(self, ids: Iterable[str]) -> dict[str, Persona | None]:
         cast, _ = self._cast()
         found: dict[str, Persona | None] = {}
-        for id in agents:
+        for id in ids:
             if id not in cast:
                 found[id] = None
                 continue
@@ -198,7 +204,8 @@ class Personas:
     def list(self) -> _Views:
         """Every persona of the instance by its word, each with the agent that plays it (an agent with no file is not one)."""
         cast, _ = self._cast()
-        holder = {w: id for id, w in cast.items() if self._has_file(id)}
+        with_file = self._files()  # asked once: a verb reads the agents' files once
+        holder = {w: id for id, w in cast.items() if id in with_file}
         shown = self._names(set(holder.values())) if holder else {}
         found: _Views = []
         folder = self._base() / FOLDER if self._root is not None else None
@@ -462,12 +469,12 @@ class Personas:
         """Each word a plugged source offers and what offers it, the first plugged winning."""
         return {o.file.stem: o for o in self._up.offered(first=True)}
 
-    def _put(self, agent: str, word: str | None, caller: Caller) -> None:
+    def cast(self, agent: str, word: str | None, caller: Caller) -> None:
         """The line of `agent` in `cast.toml` set to `word`, or removed when it is empty. REFUSED `HELD` when another agent plays the persona
         (named), NOT_FOUND `NO_PERSONA` for a word with no file and `NO_FILE` for an agent with no file; only that key moves."""
         _director(caller)
         root = self._writable()
-        if not self._has_file(agent):
+        if agent not in self._files():
             raise not_found("NO_FILE", f"agents/{agent}.toml n'existe pas : une persona ne se donne qu'à un agent qui a un fichier")
         with self._w.gesture(f"persona cast {agent}", caller) as touched, self._locked():
             if word:
@@ -503,7 +510,8 @@ class Personas:
     def _holder(self, word: str) -> str:
         """The agent with a file that plays `word`, or ''."""
         cast, _ = self._cast()
-        return next((id for id, w in cast.items() if w == word and self._has_file(id)), "")
+        with_file = self._files()
+        return next((id for id, w in cast.items() if w == word and id in with_file), "")
 
     def _view(self, word: str) -> PersonaView:
         with self._in_draft():  # what a verb just wrote is in the draft until it is published

@@ -11,13 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 from debussy.agent import identity, rewording
 from debussy.agent import model as d
-from debussy.agent.identity import Agent, Persona
+from debussy.agent.identity import Agent
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 from debussy.kernel.usual import UsualRange
 from debussy.kernel.views import UsualRangeView, View
+from debussy.library import Persona
 from debussy.session import Attachment, SessionState, SessionView
 
 
@@ -1087,31 +1088,6 @@ class NewAgent(BaseModel):
     name: str
 
 
-class PersonaView(View):
-    """A persona of the instance (`personas/<word>.toml`, ADR 0096): its `word` (its identity), name, face and personality, and the agent
-    that plays it (`agent`, its id, and `agent_name`, what a person reads; both empty for a free persona). `state` says where it comes from:
-    `own`, `pulled` (with its `source`, `version` and `update`, as an avatar's) or, offered by a library, `offered` (T5)."""
-
-    word: str
-    name: str
-    face: str = ""
-    personality: str = ""
-    agent: str = ""
-    agent_name: str = ""
-    state: str = "own"  # `own`, `pulled` from a library (its line `[[persona]]`) or `offered` by one, not pulled yet
-    source: str = ""
-    version: str = ""  # the short id of the version a pulled persona is at
-    update: str = ""  # the short id of the version its source holds when the file differs there
-
-
-class NewPersona(BaseModel):
-    """What the Director writes of a persona: a name, a face (a relative path of the instance's repository) and a personality."""
-
-    name: str
-    face: str = ""
-    personality: str = ""
-
-
 class AgentCreated(View):
     """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
 
@@ -1235,21 +1211,6 @@ class Unfilled(View):
 
     agent: str
     posts: list[str]
-
-
-class Miscast(View):
-    """What is wrong in the instance's cast (`cast.toml`, ADR 0096), in the words of the personas, never an id: `orphans`, the personas whose
-    line names an agent that is gone; `unknown`, the words of a line that have no file; `doubles`, the personas two agents hold; `unreadable`,
-    why a file does not read (`cast.toml` or a persona's), empty when all read."""
-
-    orphans: list[str] = []
-    unknown: list[str] = []
-    doubles: list[str] = []
-    unreadable: str = ""
-
-    @property
-    def empty(self) -> bool:
-        return not (self.orphans or self.unknown or self.doubles or self.unreadable)
 
 
 class SkillSource(View):

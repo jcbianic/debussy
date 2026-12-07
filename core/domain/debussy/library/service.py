@@ -10,6 +10,8 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     a kind of one `<folder>/<word>.toml` each), `looks_for` how a refusal names them and `limit` the
                                     most a file of it weighs; it has the verbs below
     Upstream.avatars                the avatars (`avatars.py`): what the sources offer, what the instance pulls, its attention
+    Upstream.personas               the personas (`personas.py`): their files and `cast.toml`, which says who plays each agent, and what the sources
+                                    offer of them; `names` and `files` (what `build.py` gives of the agents) are asked when a verb runs
     Upstream.offers(ref)            what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
 
 One pull from a source is written once, here; a kind keeps its decoding, where its file goes and what its refusals say:
@@ -45,7 +47,7 @@ What a kind composes besides:
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
 
-Each kind is declared by its owner: `Library` (`agent/library.py`), `Personas` and `Templates` (Agent's), `Avatars` (`library/avatars.py`: `Upstream.avatars`), `Boards` (`board/files.py`)
+Each kind is declared by its owner: `Library` (`agent/library.py`), `Templates` (Agent's), `Avatars` and `Personas` (`library/avatars.py`, `library/personas.py`: `Upstream.avatars`, `Upstream.personas`), `Boards` (`board/files.py`)
 and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent, Board and the instance module."""
 
 from __future__ import annotations
@@ -55,7 +57,7 @@ import fcntl
 import os
 import re
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -67,6 +69,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import model as lockfile
 from debussy.library.avatars import Avatars
 from debussy.library.model import SHORT, Line, Source, is_folder, parse_source, slug
+from debussy.library.personas import Personas
 
 Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
 LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file, and a kind's `limit` when it says none
@@ -101,6 +104,7 @@ class Upstream:
     """The lockfile, the copies and the downloads of the instance, shared by every kind."""
 
     avatars: Avatars
+    personas: Personas
 
     def __init__(
         self,
@@ -110,6 +114,8 @@ class Upstream:
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
         draft: Draft | None = None,
+        names: Callable[[Iterable[str]], Mapping[str, str]] = lambda ids: {},
+        files: Callable[[], Container[str]] | None = None,
     ):
         self.file, self.home = file, home
         self.gestures = Gestures(
@@ -119,6 +125,9 @@ class Upstream:
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
         self.avatars = Avatars(self)  # the avatars the sources offer and the instance pulls (ADR 0088), asked of the fonds
+        self.personas = Personas(
+            self, names=names, files=files
+        )  # who plays each agent, and the persona files (ADR 0096): `cast.toml`, `personas/`
 
     def _migrate(self) -> None:
         """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed

@@ -32,7 +32,7 @@ Words = Annotated[list[str], typer.Option("--persona", help="A persona's word (f
 @guarded
 def list_(as_json: Json = False) -> None:
     """Each persona the libraries offer and the instance has: offered, pulled or own."""
-    personas = wiring.debussy().assignments.personas
+    personas = wiring.debussy().library.personas
     shown = {p.word: p for p in personas.offered()}
     shown.update({p.word: p for p in personas.list()})  # what the instance has, as it has it
     found = [shown[w] for w in sorted(shown)]
@@ -55,7 +55,7 @@ def list_(as_json: Json = False) -> None:
 def pull(persona: Words) -> None:
     """Pull personas, each with its avatar, from the libraries that offer them. Refused when a file exists; the cast is not touched."""
     d = wiring.debussy()
-    typer.echo("pulled: " + ", ".join(d.assignments.personas.pull(persona, caller_of(d))))
+    typer.echo("pulled: " + ", ".join(d.library.personas.pull(persona, caller_of(d))))
 
 
 @app.command()
@@ -63,7 +63,7 @@ def pull(persona: Words) -> None:
 def upgrade(persona: Words) -> None:
     """Write the library's file over the instance's, and move the version. Refused when the library holds no other file."""
     d = wiring.debussy()
-    typer.echo("upgraded: " + ", ".join(d.assignments.personas.replace(w, caller_of(d)) for w in dict.fromkeys(persona)))
+    typer.echo("upgraded: " + ", ".join(d.library.personas.replace(w, caller_of(d)) for w in dict.fromkeys(persona)))
 
 
 @app.command()
@@ -71,4 +71,4 @@ def upgrade(persona: Words) -> None:
 def keep(persona: Words) -> None:
     """Keep the instance's file: move the version to the library's and write nothing else. The signal returns at its next change."""
     d = wiring.debussy()
-    typer.echo("kept: " + ", ".join(d.assignments.personas.keep(w, caller_of(d)) for w in dict.fromkeys(persona)))
+    typer.echo("kept: " + ", ".join(d.library.personas.keep(w, caller_of(d)) for w in dict.fromkeys(persona)))

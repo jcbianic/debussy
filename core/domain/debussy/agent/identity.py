@@ -53,7 +53,7 @@ from typing import Any
 from debussy.agent.model import checked_role
 from debussy.kernel.caller import KIND
 from debussy.kernel.errors import DomainError, invalid
-from debussy.library import parse_source
+from debussy.library import Persona, parse_source
 from debussy.session import Kit
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
@@ -101,16 +101,6 @@ class Kept:
         """Whether the two paths are the same or one holds the other (same scope; folders by their names, not by their letters)."""
         a, b = self.parts, other.parts
         return self.scope == other.scope and a[: len(b)] == b[: len(a)]
-
-
-@dataclass(frozen=True)
-class Persona:
-    """Who plays an agent (ADR 0096): a name, a face, a personality. `word` is its identity, the name of its file `personas/<word>.toml`."""
-
-    word: str = ""
-    name: str = ""
-    face: str | None = None  # a relative path in the instance's repository
-    personality: str | None = None
 
 
 WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another
@@ -681,22 +671,6 @@ def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
 
 def _array(names: Sequence[str]) -> str:
     return "[" + ", ".join(json.dumps(n, ensure_ascii=False) for n in names) + "]"
-
-
-def persona_of(word: str, table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
-    """The persona a file `personas/<word>.toml` declares (ADR 0096): a name, required, a face and a personality; any other key is refused."""
-    if not isinstance(table, dict) or "name" not in table:
-        raise bad("", 'une persona a un nom (name = "Ravel") : une table avec au moins cette clé est attendue')
-    if unknown := sorted(set(table) - {"name", "face", "personality"}):
-        raise bad(f".{unknown[0]}", "clé inconnue ; un persona connaît face, name, personality")
-    name, face, personality = table["name"], table.get("face"), table.get("personality")
-    if not isinstance(name, str) or not name.strip() or "\n" in name or len(name.strip()) > NAME_MAX:
-        raise bad(".name", f"un nom d'une ligne est attendu ({NAME_MAX} caractères au plus)")
-    if face is not None and (not isinstance(face, str) or not face.strip() or face.startswith("/") or ".." in face.split("/")):
-        raise bad(".face", "le chemin relatif d'une image, dans le dépôt de l'instance")
-    if personality is not None and (not isinstance(personality, str) or not personality.strip()):
-        raise bad(".personality", "un texte non vide est attendu")
-    return Persona(word, name.strip(), face, personality)
 
 
 def mcp_of(text: str) -> list[str] | None:

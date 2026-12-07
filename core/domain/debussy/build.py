@@ -290,7 +290,12 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         ),  # a runner's quota is unknown until its account is read there (ADR 0085)
     )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
     draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own (card 331); else None: written in place
-    upstream = library.wire(s, draft)  # the one upstream of the instance: Agent's kinds and Board's declare theirs on it
+    upstream = library.wire(
+        s,
+        draft,
+        names=lambda ids: assignments.agent_names(ids),
+        files=lambda: assignments.installs(),
+    )  # the one upstream of the instance, the fonds: Agent's kinds and Board's declare theirs on it; it asks the agents for their names and their files by these two ports
     assignments = agent.wire(
         ledger,
         s,
