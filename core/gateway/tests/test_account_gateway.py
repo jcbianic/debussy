@@ -103,5 +103,12 @@ def test_an_mcp_server_s_login_from_the_console_address_then_redirect_url(client
     assert c.post("/account/mcp/nope/login").status_code == 404
 
 
+def test_an_mcp_login_cancelled_is_forgotten(client, world):
+    (world.folder.parent / "mcp.toml").write_text('[notion]\nurl = "https://mcp.notion.com/mcp"\n')
+    client.post("/account/mcp/notion/login")
+    assert client.delete("/account/mcp/notion/login").status_code == 204
+    assert client.post("/account/mcp/notion/login/code", json={"code": "x"}).status_code == 404
+
+
 def test_a_connector_of_the_account_is_no_server_of_mcp_toml(client):
     assert client.post("/account/mcp/claude.ai Gmail/login").status_code == 404

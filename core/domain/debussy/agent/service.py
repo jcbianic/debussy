@@ -1299,7 +1299,8 @@ class Assignments:
                         "variables": [ConnectorVariable.model_validate(v) for v in variables],
                         "session_name": session_names.get(e.session, e.session),
                         "fix": d.needs_fix(e.state, absent[e.server]),
-                        "kind": defined[e.server].kind if e.server in defined else "",
+                        "kind": (kind := defined[e.server].kind if e.server in defined else ""),
+                        "connectable": any(d.can_connect(kind, u.status) for u in uses),
                     }
                 )
             )
@@ -1338,7 +1339,16 @@ class Assignments:
         kinds = {n: s.kind for n, s in defined.items()}
 
         def shown(ts: list[d.Trouble]) -> list[ConnectorTrouble]:
-            return [ConnectorTrouble(server=t.server, status=t.status, kind=kinds.get(t.server, ""), agents=links(t.agents)) for t in ts]
+            return [
+                ConnectorTrouble(
+                    server=t.server,
+                    status=t.status,
+                    kind=kinds.get(t.server, ""),
+                    connectable=d.can_connect(kinds.get(t.server, ""), t.status),
+                    agents=links(t.agents),
+                )
+                for t in ts
+            ]
 
         return ConnectorTroubles(
             failed=shown(found.failed),

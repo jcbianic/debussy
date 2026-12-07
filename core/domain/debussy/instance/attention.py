@@ -88,8 +88,7 @@ class ConnectorToFix(ConnectorTrouble):
 
 
 def _to_fix(t: ConnectorTrouble) -> ConnectorToFix:
-    login = t.kind == "remote" and t.status == "needs-auth"
-    return ConnectorToFix(**t.model_dump(), command=f"debussy account login --mcp {t.server}" if login else "")
+    return ConnectorToFix(**t.model_dump(), command=f"debussy account login --mcp {t.server}" if t.connectable else "")
 
 
 class Attention(View):

@@ -10,5 +10,7 @@ export function useAccountConnect(server: () => string) {
   const sending = useAct();
   const start = () => starting.run(async () => { sending.failure.value = ""; done.value = false; login.value = await api.connect(server()); });
   const send = (code: string) => sending.run(async () => { await api.connectCode(server(), code); login.value = null; done.value = true; });
-  return { login, done, start, starting: starting.busy, send, sending: sending.busy, failure: computed(() => starting.failure.value || sending.failure.value) };
+  /** The login under way is stopped in the gateway (a failure there changes nothing for the person who leaves). */
+  const cancel = async () => { if (login.value) { login.value = null; await api.connectCancel(server()).catch(() => undefined); } };
+  return { login, done, start, cancel, starting: starting.busy, send, sending: sending.busy, failure: computed(() => starting.failure.value || sending.failure.value) };
 }

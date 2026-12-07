@@ -175,7 +175,6 @@
       "cancel": "Cancel",
       "redirect": "Address the page led to",
       "pasteRedirect": "Once signed in, paste here the address the page led to (it starts with http://localhost).",
-      "finish": "Finish the connection on that page, then confirm.",
       "waiting": "Claude Code is waiting for the answer",
       "done": "connected · next mission"
     }

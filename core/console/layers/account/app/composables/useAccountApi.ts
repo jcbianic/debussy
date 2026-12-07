@@ -19,7 +19,9 @@ export const useAccountApi = (gateway = useGateway()) => ({   // with the Direct
   code: (code: string) => gateway<Account>("/api/account/login/code", { method: "POST", body: { code } }),
   /** The login of an MCP server (`claude mcp login`) started in the gateway: the address of its page, and what it waits for (`wants`). */
   connect: (server: string) => gateway<AccountLogin>(`/api/account/mcp/${encodeURIComponent(server)}/login`, { method: "POST" }),
-  /** What the server's page led to (a connector of the account: nothing): ends the login of that server. */
+  /** The login of that server stopped, if one is under way (« Annuler »). */
+  connectCancel: (server: string) => gateway<unknown>(`/api/account/mcp/${encodeURIComponent(server)}/login`, { method: "DELETE" }),
+  /** What the server's page led to: ends the login of that server. */
   connectCode: (server: string, code: string) => gateway<Account>(`/api/account/mcp/${encodeURIComponent(server)}/login/code`, { method: "POST", body: { code } }),
   logout: () => gateway<Account>("/api/account/logout", { method: "POST" }),
   /** The account this instance expects, by its email ("" none): the account, with it. */

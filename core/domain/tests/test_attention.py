@@ -634,7 +634,7 @@ def test_a_remote_server_to_reconnect_carries_the_command_that_logs_in_and_only_
     lead = AgentLink(id="lead", name="Lead")
     t = ConnectorTroubles(
         failed=[
-            ConnectorTrouble(server="notion", status="needs-auth", kind="remote", agents=[lead]),
+            ConnectorTrouble(server="notion", status="needs-auth", kind="remote", connectable=True, agents=[lead]),
             ConnectorTrouble(server="linear", status="failed", kind="remote", agents=[lead]),
             ConnectorTrouble(server="notes", status="needs-auth", kind="local", agents=[lead]),
         ],

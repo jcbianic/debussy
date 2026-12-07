@@ -867,6 +867,7 @@ class ConnectorEntry(View):
     at: str = ""
     fix: bool = False  # failed, undefined or lacking a variable (`model.needs_fix`)
     kind: str = ""  # `local` or `remote`, from its definition in `mcp.toml`; empty when it is not defined
+    connectable: bool = False  # a login to make: remote, and a run said `needs-auth` (`model.can_connect`)
 
 
 class ConnectorSeen(View):
@@ -954,6 +955,7 @@ class ConnectorTrouble(View):
     server: str
     status: str
     kind: str = ""
+    connectable: bool = False  # a login to make: remote, and `needs-auth` (`model.can_connect`)
     agents: list[AgentLink] = []
 
 

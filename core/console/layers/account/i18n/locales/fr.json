@@ -175,7 +175,6 @@
       "cancel": "Annuler",
       "redirect": "Adresse où la page vous a menés",
       "pasteRedirect": "Une fois connecté, collez ici l'adresse où la page vous a menés (elle commence par http://localhost).",
-      "finish": "Terminez la connexion sur cette page, puis validez.",
       "waiting": "Claude Code attend la réponse",
       "done": "connexion faite · prochaine mission"
     }

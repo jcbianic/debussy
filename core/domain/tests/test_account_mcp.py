@@ -67,6 +67,19 @@ def test_a_redirect_the_cli_refuses_is_invalid_and_ends_the_login(world):
     assert e.value.code == "NO_LOGIN"
 
 
+def test_a_login_cancelled_is_stopped_and_forgotten(world):
+    defined(world, f"[notion]\n{NOTION}")
+    world.accounts.connect("notion")
+    world.accounts.cancel("notion")
+    with pytest.raises(DomainError) as e:
+        world.accounts.code(REDIRECT, mcp="notion")
+    assert e.value.code == "NO_LOGIN"
+    world.accounts.cancel("notion")  # none under way: nothing to do
+    with pytest.raises(DomainError) as e:
+        world.accounts.cancel("notion", Caller("session", "s1"))
+    assert e.value.kind is Kind.REFUSED
+
+
 def test_connecting_again_replaces_the_declaration(world):
     defined(world, f"[notion]\n{NOTION}")
     world.accounts.connect("notion")

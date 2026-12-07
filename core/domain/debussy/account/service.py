@@ -7,7 +7,7 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
                             a login already under way for the harness is replaced
     setup(caller, harness)  the CLI's own sign-in in the caller's terminal (Mistral Vibe's `--setup`), waited for: the account once the key is there;
                             INVALID NO_KEY when it is not. The gateway has no terminal: only the CLI calls it
-    connect(name, caller)   the login of an MCP server: its address (`Login`, `wants` the `redirect` URL); `code(…, mcp=name)` ends it
+    connect(name, caller)   the login of an MCP server: its address (`Login`, `wants` the `redirect` URL); `code(…, mcp=name)` ends it, `cancel(name)` stops it
     code(code, caller, harness)   what that login waited for (the code the page gave, or the key), handed to it: the account once taken
     logout(caller, harness) log the harness's CLI out; refused while a session of that harness runs, since its next turn would fail
     expect(email, caller)   the account the instance expects Claude Code to be logged in to ("" none): a warning when it differs
@@ -157,6 +157,12 @@ class Accounts:
             login = Login(url=prompt.url, started_at=self._clock(), wants=prompt.wants)
             self._pending[key] = (prompt, login)
             return login
+
+    def cancel(self, name: str, caller: Caller = DIRECTOR) -> None:
+        """The login of the MCP server `name` under way, stopped and forgotten (none: nothing)."""
+        self._director_only(caller, "interrompt la connexion d'un serveur MCP de", self._main)
+        with self._logins:
+            self._drop(f"mcp:{name}")
 
     def setup(self, caller: Caller = DIRECTOR, harness: str = "") -> Account:
         harness, provider = self._provider(harness)

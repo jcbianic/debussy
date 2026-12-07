@@ -15,6 +15,8 @@ POST /account/login        {url, started_at}: `claude auth login` started here, 
 POST /account/mcp/{name}/login
                            {url, started_at, wants}: the login of an MCP server (`claude mcp login`), `wants` the `redirect` URL its page leads to; 404 for a name `mcp.toml` does not
                            define, 422 for a server that starts a command; declared to Claude Code in a folder of the runtime no agent works in
+DELETE /account/mcp/{name}/login
+                           204: the login of that server stopped (none under way: nothing); 403 from a session
 POST /account/mcp/{name}/login/code {code}
                            the account; the redirect URL; 404 with no login under way, 422 for a URL
                            refused or an empty one while one is awaited
@@ -46,7 +48,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
 from debussy.account import Account, AccountCheck, KeyAccount, Login, Quota, QuotaHistory
@@ -89,6 +91,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/mcp/{name}/login", response_model=Login)
     def mcp_login(name: str, who: Who) -> Login:
         return bricks().account.connect(name, who)
+
+    @r.delete("/mcp/{name}/login", status_code=204, response_class=Response)
+    def mcp_cancel(name: str, who: Who) -> None:
+        bricks().account.cancel(name, who)
 
     @r.post("/mcp/{name}/login/code", response_model=Account | KeyAccount)
     def mcp_code(name: str, body: Code, who: Who) -> Account:

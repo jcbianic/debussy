@@ -287,18 +287,19 @@ def test_a_mixed_instance_is_told_whole(world):
                 "server": "github",
                 "status": "needs-auth",
                 "kind": "local",
+                "connectable": False,
                 "agents": [
                     {"id": "lead", "name": "lead", **NONE},
                     {"id": "open", "name": "open", **NONE},
                     {"id": "scout", "name": "scout", **NONE},
                 ],
             },
-            {"server": "linear", "status": "failed", "kind": "local", "agents": [{"id": "scout", "name": "scout", **NONE}]},
+            {"server": "linear", "status": "failed", "kind": "local", "connectable": False, "agents": [{"id": "scout", "name": "scout", **NONE}]},
         ],
         "undeclared": [
-            {"server": "claude_ai_Gmail", "status": "undeclared", "kind": "", "agents": [{"id": "lead", "name": "lead", **NONE}]}
+            {"server": "claude_ai_Gmail", "status": "undeclared", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}
         ],
-        "undefined": [{"server": "ghost", "status": "undefined", "kind": "", "agents": [{"id": "lead", "name": "lead", **NONE}]}],
+        "undefined": [{"server": "ghost", "status": "undefined", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}],
         "unrestricted": [{"id": "open", "name": "open", **NONE}],
         "unreadable": "",
     }
@@ -310,7 +311,7 @@ def test_an_unreadable_file_is_told_whole(world):
     assert a.connector_troubles().model_dump() == {
         "failed": [],
         "undeclared": [],
-        "undefined": [{"server": "github", "status": "undefined", "kind": "", "agents": [{"id": "lead", "name": "lead", **NONE}]}],
+        "undefined": [{"server": "github", "status": "undefined", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}],
         "unrestricted": [{"id": "open", "name": "open", **NONE}],
         "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
     }
@@ -392,4 +393,5 @@ def test_a_url_table_changed_since_its_login_fails_as_a_remote_one_the_next_run(
     (root / "mcp.toml").write_text('[notion]\nurl = "https://mcp.notion.com/other"\n')  # the token is keyed by the url (ADR 0098, M2b)
     run_of(world, a, "lead", (("notion", "needs-auth"),), "Encore.")
     (t,) = a.connector_troubles().failed
-    assert (t.server, t.status, t.kind) == ("notion", "needs-auth", "remote")
+    assert (t.server, t.status, t.kind, t.connectable) == ("notion", "needs-auth", "remote", True)
+    assert [e.connectable for e in a.connectors().entries if e.server == "notion"] == [True]  # the console draws « Se connecter » from it

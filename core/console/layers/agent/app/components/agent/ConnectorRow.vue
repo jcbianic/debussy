@@ -12,7 +12,7 @@ const tongue = useTongue();
 const state = computed(() => connectorState(props.entry.state, tongue.value));
 const calls = computed(() => connectorCalls({ state: props.entry.state, ok: props.entry.ok, ko: props.entry.ko }, tongue.value));
 const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => s && s !== "failed" && s !== "connected") ?? "");   // what init said (needs-auth), once
-const connectable = computed(() => props.entry.kind === "remote" && status.value === "needs-auth");   // only a server with an address has a login (Account.connect)
+const connectable = computed(() => props.entry.connectable);   // the domain says it: a remote server (an address) that asked for its login
 </script>
 
 <template>

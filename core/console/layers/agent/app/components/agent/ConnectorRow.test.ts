@@ -6,7 +6,7 @@ import type { ConnectorEntry } from "../../utils/agentConnectors.ts";
 import ConnectorRow from "./ConnectorRow.vue";
 
 const entry = (more: Partial<ConnectorEntry>) =>
-  ({ server: "figma", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorEntry;
+  ({ server: "figma", state: "connected", defined: true, uses: [], variables: [], ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", connectable: false, ...more }) as ConnectorEntry;
 const now = Date.parse("2026-11-26T10:14:00Z");
 
 test("the state is an icon and a word, and a missing variable says absente", async () => {
@@ -47,13 +47,13 @@ test("352:C5 a local server that fails says its fix lives in .env.local", async 
 const use = (status: string) => ({ agent: "r", agent_name: "Ravel", mode: "strict", state: "failed", status, ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" });
 
 test("352:C7 « Se connecter » appears for a remote server that needs auth, and says so when pressed", async () => {
-  const { find, emitted } = await mount(ConnectorRow, { entry: entry({ state: "failed", kind: "remote", uses: [use("needs-auth")] }), now });
+  const { find, emitted } = await mount(ConnectorRow, { entry: entry({ state: "failed", kind: "remote", connectable: true, uses: [use("needs-auth")] }), now });
   assert.match(find("[data-test=connector-connect]")!.textContent!, /Se connecter/);
   (find("[data-test=connector-connect]") as HTMLElement).click();
   assert.equal(emitted.connect?.length, 1);
 });
 
-test("352:C7 no « Se connecter » for a local server, for another status, or for a server that is connected", async () => {
+test("352:C7 no « Se connecter » for a server the domain does not say connectable (local, another status, connected)", async () => {
   for (const e of [entry({ kind: "local", state: "failed", uses: [use("needs-auth")] }), entry({ kind: "remote", state: "failed", uses: [use("")] }), entry({ kind: "remote", state: "connected", uses: [] })]) {
     const { find, unmount } = await mount(ConnectorRow, { entry: e, now });
     assert.equal(find("[data-test=connector-connect]"), null);
