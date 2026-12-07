@@ -105,7 +105,7 @@ def test_346_c1_the_team_is_read_with_names_and_faces(client, world):
     assert client.get("/plan/recruits").json() == []
     team(world, "satie")
     assert client.get("/plan/recruits").json() == [
-        {"agent": "satie", "agent_name": "Satie", "has_face": False, "working": False, "awaits": False}
+        {"agent": "satie", "agent_name": "Satie", "has_face": False, "title": "", "description": "", "working": False, "awaits": False}
     ]
 
 
