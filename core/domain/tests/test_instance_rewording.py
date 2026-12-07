@@ -187,3 +187,20 @@ def test_a_rewording_ended_leaves_the_living_sessions_within_one_sweep(world):
 
 def test_the_engine_s_pass_runs_the_rewordings_step_after_the_assignments_one(world):
     assert list(world.debussy.sweep())[list(world.debussy.sweep()).index("assignments") + 1] == "rewordings"
+
+
+def test_reading_a_proposal_costs_one_read_more_than_its_session(world):
+    """The console reads a proposal in a loop: the assignment is read for its thread alone, not as a whole view (one read of the ledger)."""
+    told = ask(world)
+
+    def reads(act):
+        sent: list[str] = []
+        world.ledger.db.set_trace_callback(sent.append)
+        try:
+            act()
+        finally:
+            world.ledger.db.set_trace_callback(None)
+        return [s for s in sent if s.lstrip().upper().startswith(("SELECT", "WITH"))]
+
+    session = reads(lambda: world.sessions.get(told.session))
+    assert len(reads(lambda: world.instance.reworded(told.session))) <= len(session) + 2  # +1 the assignment, +1 the capacity read

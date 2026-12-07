@@ -163,7 +163,7 @@ from debussy.kernel.instance import Relief as ReliefRules
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
-from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, inverted
+from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, inverted, skills_of
 from debussy.session import (
     Attachment,
     Effort,
@@ -744,10 +744,9 @@ class Assignments:
         found: dict[str, list[str]] = {}
         for id in sorted(stems):
             try:
-                agent = self._folder.read(id, _declared_by)
+                found[id] = self._folder.read(id, _skills_written) or []
             except DomainError:
-                agent = None
-            found[id] = list(agent.skills or ()) if agent is not None else []
+                found[id] = []
         return found
 
     def declared(self) -> list[str]:
@@ -1600,6 +1599,13 @@ class Assignments:
             view, sessions = self._view(a), self._sessions.find(owner=_own(a), archived=None)
         return AssignmentDetail(assignment=self._named([view])[0] if named else view, sessions=sessions)
 
+    def thread_of(self, key: str) -> str | None:
+        """The thread the assignment `key` was born with, None when there is none such: one read of the ledger, for what a page that
+        polls asks of an assignment's kind alone."""
+        with self._lock:
+            a = self._store.assignment(key.strip())
+        return a.entry.thread if a is not None else None
+
     def list(
         self,
         *,
@@ -2274,6 +2280,15 @@ def _stat(path: Path) -> tuple[int, int] | None:
     except OSError:
         return None
     return st.st_mtime_ns, st.st_size
+
+
+def _skills_written(path: Path, text: str) -> list[str]:
+    """The skills the file `path` installs, its key `skills` alone: the rest of the file may not read (that is its own matter), and
+    the guard that refuses to drop an installed skill must still see it."""
+    try:
+        return skills_of(text)
+    except tomllib.TOMLDecodeError as e:
+        raise invalid("BAD_AGENT", f"{path} : {e}") from None
 
 
 def _declared_by(path: Path, text: str) -> Agent:

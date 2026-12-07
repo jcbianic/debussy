@@ -207,7 +207,7 @@ class Keeper:
         if (
             kind != "assignment"
             or not ref.isdigit()
-            or assignments.get(detail.session.owner, named=False).assignment.thread != rewording.THREAD
+            or assignments.thread_of(detail.session.owner) != rewording.THREAD
         ):
             raise not_found("REWORD", f"la session {session!r} ne reformule aucun brouillon")
         last = detail.runs[-1] if detail.runs else None

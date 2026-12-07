@@ -264,6 +264,10 @@ def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_ab
     assert (repository / "notes" / "a.md").read_text() == "Revu\n"
     r = client.post("/agents/architect/conversations", json={"text": "Pourquoi ?", "document": "instance:notes/a.md"})
     assert r.status_code == 201
+    body = world.sessions.get(r.json()["name"]).messages[0].body
+    assert "Question sur le document `instance:notes/a.md`" in body and "Revu" in body and "Pourquoi ?" in body
+    general = client.post("/agents/architect/conversations", json={"text": "Où en est-on ?", "new": True})
+    assert "Question sur le document" not in world.sessions.get(general.json()["name"]).messages[0].body
     assert client.get("/agents/architect/documents/read", params={"path": "repo:docs/x.md"}).status_code == 404
     assert client.get("/agents/architect/documents/read", params={"path": "instance:notes/a.txt"}).status_code == 422
     assert client.post("/agents/architect/conversations", json={"text": "?", "document": "instance:other/x.md"}).status_code == 404
