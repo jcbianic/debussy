@@ -297,7 +297,7 @@ def strict_text(id: str, plan: Any) -> str:
 @guarded
 def personas_agent(as_json: Json = False) -> None:
     """The personas of the instance, each with the word `agent edit --persona` takes and the agent that plays it, if any."""
-    found = wiring.debussy().assignments.personas.list()
+    found = wiring.debussy().library.personas.list()
     if as_json:
         typer.echo(json.dumps([p.model_dump() for p in found], indent=2, ensure_ascii=False))
         return

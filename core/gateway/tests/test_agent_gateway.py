@@ -8,6 +8,7 @@ from conftest import write_agent
 from debussy import git
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation, Library
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.library import FILE, Upstream
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -416,8 +417,8 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.personas = type(world.assignments.personas)(
-        world.folder.parent, tmp_path / "rt", names=world.assignments.agent_names, fetch=fetch
+    world.library.personas = type(world.library.personas)(
+        Upstream(world.folder.parent / FILE, tmp_path / "rt" / "library", fetch=fetch), names=world.assignments.agent_names
     )
     client.post("/skills/sources", json={"source": "acme/templates"})
     [one] = client.get("/personas/offered").json()

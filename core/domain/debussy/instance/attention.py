@@ -50,10 +50,10 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from debussy.account import Closed
-from debussy.agent import AgentLink, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
+from debussy.agent import AgentLink, ConnectorTrouble, ConnectorTroubles, Unfilled
 from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
-from debussy.library import AvatarView
+from debussy.library import AvatarView, Miscast, PersonaView
 
 if TYPE_CHECKING:
     from debussy.instance.repository import InstanceRepository

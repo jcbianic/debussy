@@ -9,6 +9,7 @@ import pytest
 from debussy import git
 from debussy.agent import Library
 from debussy.kernel.caller import DIRECTOR
+from debussy.library import FILE, Upstream
 
 
 def test_migrate_is_no_longer_a_command(cli):
@@ -41,7 +42,7 @@ def remote(world, tmp_path):
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.personas = type(world.assignments.personas)(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.library.personas = type(world.library.personas)(Upstream(world.folder.parent / FILE, tmp_path / "rt" / "library", fetch=fetch))
     return root
 
 

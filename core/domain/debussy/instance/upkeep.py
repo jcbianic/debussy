@@ -61,8 +61,6 @@ from debussy.agent import (
     Attachment,
     Birth,
     ConnectorTroubles,
-    Miscast,
-    PersonaView,
     Unfilled,
     agent_fiche,
 )
@@ -75,7 +73,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
-from debussy.library import AvatarView, Upstream
+from debussy.library import AvatarView, Miscast, PersonaView, Upstream
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
@@ -271,7 +269,7 @@ class Upkeep:
 
     def personas(self) -> list[PersonaView]:
         """The personas pulled whose file changed in their library (what the attention says with the avatars', one line each)."""
-        return self._agents.personas.updates()
+        return self._upstream.personas.updates() if self._upstream is not None else []
 
     def miscast(self) -> Miscast:
         """What is wrong in the instance's cast (what the attention says, one line)."""

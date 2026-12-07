@@ -541,8 +541,12 @@ class World:
             ledger, self.folder.parent / "agents"
         )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.library = Upstream(
-            self.folder.parent / FILE, self.folder.parent / "runtime" / "skills", draft=self.draft
-        )  # the fonds, shared with Assignments (`world.library.avatars`)
+            self.folder.parent / FILE,
+            self.folder.parent / "runtime" / "skills",
+            draft=self.draft,
+            names=lambda ids: self.assignments.agent_names(ids),
+            files=lambda: self.assignments.installs(),
+        )  # the fonds, shared with Assignments (`world.library.avatars`, `world.library.personas`); the ports are those `build.py` gives
         self.assignments = Assignments(
             ledger,
             self.sessions,

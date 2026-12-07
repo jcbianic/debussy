@@ -26,7 +26,7 @@ def bare(world, name):
     """An agent with an empty file and no persona (create gives one: it is taken off)."""
     id = agent(world, "", name)
     world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
-    world.assignments.personas.drop(name.lower(), DIRECTOR)
+    world.library.personas.drop(name.lower(), DIRECTOR)
     return id
 
 
@@ -42,7 +42,7 @@ def prints(world):
 
 
 def write(world, name, face="", personality=""):
-    return world.assignments.personas.write("", name, face, personality, DIRECTOR)
+    return world.library.personas.write("", name, face, personality, DIRECTOR)
 
 
 def code(fn):
@@ -111,13 +111,13 @@ def test_renaming_is_one_act(world):
     write(world, "Farrenc")
     write(world, "Clara")
     world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
-    view = world.assignments.personas.rename("farrenc", "ravel", DIRECTOR)
+    view = world.library.personas.rename("farrenc", "ravel", DIRECTOR)
     assert (view.word, view.agent) == ("ravel", a)
     assert (root(world) / "personas" / "ravel.toml").is_file() and not (root(world) / "personas" / "farrenc.toml").exists()
     assert "farrenc" not in (root(world) / "cast.toml").read_text()
     assert world.assignments.agent_names([a]) == {a: "Farrenc"}
     before = prints(world)
-    assert code(lambda: world.assignments.personas.rename("ravel", "clara", DIRECTOR))[:2] == ("REFUSED", "EXISTS")
+    assert code(lambda: world.library.personas.rename("ravel", "clara", DIRECTOR))[:2] == ("REFUSED", "EXISTS")
     assert prints(world) == before
     del b
 
@@ -127,37 +127,37 @@ def test_dropping_a_held_persona_is_refused_with_the_agent_s_name(world):
     write(world, "Farrenc")
     write(world, "Libre")
     world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
-    kind, c, why = code(lambda: world.assignments.personas.drop("farrenc", DIRECTOR))
+    kind, c, why = code(lambda: world.library.personas.drop("farrenc", DIRECTOR))
     assert (kind, c) == ("REFUSED", "HELD") and "Farrenc" in why and (root(world) / "personas" / "farrenc.toml").is_file()
-    world.assignments.personas.drop("libre", DIRECTOR)
+    world.library.personas.drop("libre", DIRECTOR)
     assert not (root(world) / "personas" / "libre.toml").exists()
 
 
 def test_write_derives_the_word_from_the_name_with_a_suffix_on_a_double(world):
     assert write(world, "Élise Dupont").word == "elise-dupont"
     assert write(world, "Élise Dupont").word == "elise-dupont-2"
-    listed = {p.word: p for p in world.assignments.personas.list()}
+    listed = {p.word: p for p in world.library.personas.list()}
     assert listed["elise-dupont-2"].name == "Élise Dupont"
 
 
 def test_write_rewrites_a_persona_and_refuses_what_is_wrong(world):
     write(world, "Farrenc", personality="Un.")
-    view = world.assignments.personas.write("farrenc", "Farrenc II", "", "Deux.", DIRECTOR)
+    view = world.library.personas.write("farrenc", "Farrenc II", "", "Deux.", DIRECTOR)
     assert (view.name, view.personality) == ("Farrenc II", "Deux.")
-    assert code(lambda: world.assignments.personas.write("nope", "X", "", "", DIRECTOR))[:2] == ("NOT_FOUND", "NO_PERSONA")
-    assert code(lambda: world.assignments.personas.write("farrenc", "", "", "", DIRECTOR))[:2] == ("INVALID", "BAD_PERSONA")
+    assert code(lambda: world.library.personas.write("nope", "X", "", "", DIRECTOR))[:2] == ("NOT_FOUND", "NO_PERSONA")
+    assert code(lambda: world.library.personas.write("farrenc", "", "", "", DIRECTOR))[:2] == ("INVALID", "BAD_PERSONA")
 
 
 @pytest.mark.parametrize("face", ["/etc/passwd.png", "../x.png"])
 def test_write_refuses_a_face_outside_the_repository(world, face):
     assert code(lambda: write(world, "Farrenc", face=face))[:2] == ("INVALID", "BAD_PERSONA")
-    assert world.assignments.personas.list() == []
+    assert world.library.personas.list() == []
 
 
 def test_a_session_cannot_cast_nor_write(world):
     a = bare(world, "A")
     write(world, "Farrenc")
-    p = world.assignments.personas
+    p = world.library.personas
     assert code(lambda: world.assignments.edit(a, AgentEdit(persona="farrenc"), SESSION).agent)[1] == "DIRECTOR"
     assert code(lambda: p.write("", "X", "", "", SESSION))[1] == "DIRECTOR"
     assert code(lambda: p.rename("farrenc", "x", SESSION))[1] == "DIRECTOR"
@@ -179,5 +179,5 @@ def test_the_list_says_who_holds_each_persona(world):
     write(world, "Farrenc")
     write(world, "Libre")
     world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
-    held = {p.word: (p.agent, p.agent_name) for p in world.assignments.personas.list()}
+    held = {p.word: (p.agent, p.agent_name) for p in world.library.personas.list()}
     assert held == {"farrenc": (a, "Farrenc"), "libre": ("", "")}

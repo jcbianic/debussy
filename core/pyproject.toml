@@ -82,6 +82,7 @@ ignore = ["E501", "PT018", "PT012"]
 [tool.ruff.lint.per-file-ignores]
 # A brick's views derive from `kernel.views.View`, a pydantic model ruff cannot see through: their list and dict defaults are copied.
 "**/views.py" = ["RUF012"]
+"**/library/persona.py" = ["RUF012"]  # the views of a persona and of the cast, as a brick's views.py are
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI and typer read their defaults.
@@ -188,7 +189,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.plan.store", "debussy.plan.service", "debussy.plan.files",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.provider", "debussy.account.vibe", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.library.avatars", "debussy.agent.personas", "debussy.agent.context", "debussy.agent.documents", "debussy.agent.connectors",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.library.avatars", "debussy.library.personas", "debussy.agent.context", "debussy.agent.documents", "debussy.agent.connectors",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
     "debussy.runners.store", "debussy.runners.service", "debussy.runners.hub", "debussy.runners.serve",
 ]
@@ -213,7 +214,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.plan.store", "debussy.plan.service", "debussy.plan.files",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.provider", "debussy.account.vibe", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.library.avatars", "debussy.agent.personas", "debussy.agent.context", "debussy.agent.documents", "debussy.agent.connectors",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.library.avatars", "debussy.library.personas", "debussy.agent.context", "debussy.agent.documents", "debussy.agent.connectors",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 

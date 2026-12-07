@@ -112,7 +112,6 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 `fiche.py`: what the instance's steward is told about an agent when the Director opens a discussion about it (pure).
 `folder.py`: the instance's `agents/` folder, read once until it changes.
 `library.py`: the skills an agent can have (ADR 0066, ADR 0077).
-`personas.py`: who plays each agent of the instance, read (ADR 0096).
 `rewording.py`: an agent rewords a draft when the Director asks it, and only proposes (ADR 0081).
 `skills.py`: the words and the rules of an agent's skills (pure; the library reads the files).
 """
@@ -124,7 +123,7 @@ from pathlib import Path
 
 from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.fiche import brief as agent_fiche
-from debussy.agent.identity import AGENTS, Agent, Persona
+from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
 from debussy.agent.service import Assignments
@@ -176,11 +175,8 @@ from debussy.agent.views import (
     Instructions,
     Learning,
     LibrarySkill,
-    Miscast,
     NewAgent,
-    NewPersona,
     OwnerWork,
-    PersonaView,
     PostWork,
     Reach,
     Reworded,
@@ -303,12 +299,8 @@ __all__ = [
     "Learning",
     "Library",
     "LibrarySkill",
-    "Miscast",
     "NewAgent",
-    "NewPersona",
     "OwnerWork",
-    "Persona",
-    "PersonaView",
     "PostWork",
     "Reach",
     "Reworded",

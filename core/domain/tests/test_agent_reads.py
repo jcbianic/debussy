@@ -114,3 +114,21 @@ def test_a_launch_reads_the_same_files(world):
         "/personas/lead.toml",
     }
     assert len(seen) == 15
+
+
+@pytest.mark.proves("385:C6")
+def test_listing_the_personas_names_their_holders_without_reading_back_the_cast(world):
+    ids = [world.assignments.create(NewAgent(name=who), DIRECTOR).id for who in ("Verdi", "Satie", "Fauré")]
+    root = world.folder.parent
+    world.library.personas.list()  # the names worked out and kept
+    with statted(root) as seen:
+        views = world.library.personas.list()  # personas.list -> names -> agent_names -> of: ends, on the names kept
+    assert sorted((v.word, v.agent, v.agent_name) for v in views) == sorted(
+        (w, id, name) for w, id, name in zip(("verdi", "satie", "faure"), ids, ("Verdi", "Satie", "Fauré"), strict=True)
+    )
+    assert [p for p in seen if p.endswith("cast.toml")] == [
+        str(root / "cast.toml")
+    ] * 2  # the list's own read, then the stamp that keeps the names
+    assert (
+        len(seen) == 21
+    )  # the base's 20, and the listing of `agents/` the port `files` makes once (it was a `stat` of each agent's file, for each line of the cast)
