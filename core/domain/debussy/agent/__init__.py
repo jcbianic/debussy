@@ -35,10 +35,15 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
+    Birth(role="lead", owner="ticket:7", tuning=Tuning(model="sonnet", effort="low"))   # what its owner asked at its birth (ADR 0115):
+                                  # laid over the role's harness, model and effort where the assignment is born, kept with it for every launch
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
     assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
+    assignments.tuning("lead", Tuning(harness="vibe", model="sonnet"))   # the tuning an owner of this agent would give (`Tuned`): what is retained and where each
+                                  # value comes from, the harnesses offered, what is cleared and what the harness does not hold of its file; INVALID for a harness
+                                  # the instance does not run, REFUSED `HARNESS` for one that cannot launch. Without a request: the defaults, what a form shows
     assignments.edit("lead", AgentEdit(model="opus", effort=""), DIRECTOR)   # the one write verb of an agent, the Director's: a field left out
                                   # is not touched, "" is the default and removes the key. Its harness, model and effort (`harness` switches it, the
                                   # model and the effort going in the same write, `AgentEdited.dropped`), its title and description, its
@@ -190,6 +195,8 @@ from debussy.agent.views import (
     SkillUsage,
     StrictPlan,
     TemplateView,
+    Tuned,
+    Tuning,
     Unfilled,
 )
 from debussy.kernel.draft import Draft
@@ -320,6 +327,8 @@ __all__ = [
     "StrictPlan",
     "TemplateView",
     "Told",
+    "Tuned",
+    "Tuning",
     "Unfilled",
     "agent_fiche",
     "parse_agent",

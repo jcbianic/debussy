@@ -75,6 +75,19 @@
         "link": "Lien"
       }
     },
+    "tuning": {
+      "title": "Réglage",
+      "locked": "fixé à la création",
+      "harness": "Harnais",
+      "model": "Modèle",
+      "effort": "Effort",
+      "chosen": "choisi pour cette carte",
+      "fromAgent": "défaut de l'agent",
+      "fromInstance": "défaut de l'instance",
+      "fromHarness": "défaut du harnais",
+      "harnessDefaults": "défauts de {harness}",
+      "effortAuto": "le harnais choisit"
+    },
     "rail": {
       "learns": "Fait apprendre {name}",
       "asked": "Demandée depuis {name}",

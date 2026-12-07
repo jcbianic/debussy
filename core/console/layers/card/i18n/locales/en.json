@@ -75,6 +75,19 @@
         "link": "Link"
       }
     },
+    "tuning": {
+      "title": "Tuning",
+      "locked": "set at creation",
+      "harness": "Harness",
+      "model": "Model",
+      "effort": "Effort",
+      "chosen": "chosen for this card",
+      "fromAgent": "agent's default",
+      "fromInstance": "instance's default",
+      "fromHarness": "harness's default",
+      "harnessDefaults": "{harness}'s defaults",
+      "effortAuto": "the harness decides"
+    },
     "rail": {
       "learns": "Makes {name} learn",
       "asked": "Asked from {name}",

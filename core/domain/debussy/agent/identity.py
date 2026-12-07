@@ -47,7 +47,7 @@ import re
 import tomllib
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
 from debussy.agent.model import checked_role
@@ -360,8 +360,8 @@ def parse(id: str, table: Any, where: str) -> Agent:
 
     owns = _owns(table["owns"], bad) if "owns" in table else None
     effort = table.get("effort")
-    if effort is not None and effort not in EFFORTS:
-        raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
+    if effort is not None and (why := effort_refusal(effort)):
+        raise bad(".effort", why)
     harness = table.get("harness")
     if harness is not None and not (isinstance(harness, str) and harness.strip()):
         raise bad(".harness", f"le nom d'un harnais est attendu, pas {harness!r}")  # which ones exist is Session's to say (`Assignments`)
@@ -587,6 +587,30 @@ def _comment(block: list[str]) -> str:
         if _alone([*block[:-1], block[-1][:k].rstrip()]) == want:
             return block[-1][len(block[-1][:k].rstrip()) :]
     return ""
+
+
+def effort_refusal(effort: str) -> str:
+    """Why `effort` is no effort an agent may have (the list `EFFORTS`: the file's rule, and a tuning's); empty when it is one."""
+    return "" if effort in EFFORTS else f"parmi {', '.join(EFFORTS)}, pas {effort!r}"
+
+
+def untaken(models: bool, model: str | None, effort: str | None) -> bool:
+    """Whether a model or an effort is given to a harness that has no list of models (`HarnessView.models` false): its sessions keep the
+    harness's own. The one rule: an edit of the agent's file refuses it, a tuning clears it. Pure."""
+    return not models and bool(model or effort)
+
+
+def tuned(agent: Agent, harness: str | None, model: str, effort: str, models: bool) -> Agent:
+    """`agent` with what is asked laid over what its file says (ADR 0115, D4: asked, then the file, then the instance's): the harness
+    (`None`: the agent's own, `""` the default's), the model, the effort (empty: the agent's own). A harness that has no models takes none
+    of the two, the file's neither (`untaken`). Pure: no version is made of a harness, a model or an effort (`model.fingerprint`)."""
+    laid = replace(
+        agent,
+        harness=(harness or None) if harness is not None else agent.harness,
+        model=model or agent.model,
+        effort=effort or agent.effort,
+    )
+    return replace(laid, model=None, effort=None) if untaken(models, laid.model, laid.effort) else laid
 
 
 @dataclass(frozen=True)

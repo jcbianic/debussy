@@ -151,6 +151,9 @@ from debussy.agent.views import (
     SkillSource,
     SkillUsage,
     StrictPlan,
+    Tuned,
+    TunedHarness,
+    Tuning,
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
@@ -1079,7 +1082,7 @@ class Assignments:
                         keys[k] = None
                         if mine is not None and getattr(mine, k):
                             dropped.append(AgentKey(key=k, value=getattr(mine, k)))
-        if not next(h.models for h in held if h.harness == target) and any(keys.get(k) for k in ("model", "effort")):
+        if identity.untaken(next(h.models for h in held if h.harness == target), keys.get("model"), keys.get("effort")):
             raise refused("HARNESS", f"{id} tourne sur {target} : son modèle et son effort restent ceux du harnais")
         return keys, dropped
 
@@ -1958,7 +1961,53 @@ class Assignments:
             and (clash := identity.conflict({**self._keepers(), birth.role: instance}, of=birth.role))
         ):
             raise invalid("BAD_AGENT", f"{self._agents}/{birth.role}.toml owns : {clash}")
-        return instance or Agent(birth.role)
+        return self._tuned(instance or Agent(birth.role), birth.tuning)
+
+    def tuning(self, role: str, asked: Tuning | None = None, *, check: bool = True) -> Tuned:
+        """The tuning an owner of `role` would give (ADR 0115): the defaults and where each comes from, as the form shows them, or, given
+        `asked`, what is retained of it: unknown harness INVALID (`BAD_AGENT`), one that cannot launch REFUSED (`HARNESS`, Session's words),
+        and what the harness clears (`cleared`) or does not hold of the agent's file (`unheld`, its relief counted: an owner's assignment has a
+        threshold). Reads the agent's file, the lock released. `check=False`: a harness that cannot launch is not refused (a page that shows what an owner was given
+        says it, whatever the account is now)."""
+        d.checked_role(role)
+        file = self._read(role)
+        agent = file or Agent(role)
+        laid = self._tuned(agent, asked)  # INVALID for a harness the instance does not run
+        views = self._sessions.harnesses()
+        on = next(h for h in views if h.harness == self._on(laid).harness)
+        if check and asked and asked.harness and on.why:
+            raise refused("HARNESS", on.why)
+        merged = replace(agent, model=(asked.model if asked else "") or agent.model, effort=(asked.effort if asked else "") or agent.effort)
+        asked = asked or Tuning()
+
+        def origin(value: str | None, chosen: str, kept: str | None, fallback: str) -> str:
+            return "asked" if value and chosen else "agent" if value and kept else fallback
+
+        return Tuned(
+            harness=on.harness,
+            harness_from="asked" if asked.harness else "agent" if agent.harness else "instance",
+            model=laid.model or on.model,
+            model_from=origin(laid.model, asked.model, agent.model, "instance" if on.model else "harness"),
+            effort=laid.effort or "",
+            effort_from=origin(laid.effort, asked.effort, agent.effort, "harness"),
+            harnesses=[TunedHarness(harness=h.harness, name=h.name, default=h.default, models=h.models, why=h.why) for h in views],
+            unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True)],
+            cleared=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(merged, k)) and not getattr(laid, k)],
+            agent_file=file is not None,
+        )
+
+    def _tuned(self, agent: Agent, tuning: Tuning | None) -> Agent:
+        """`agent` with the tuning its owner asked laid over it (ADR 0115, D4), before the assignment keeps it: its kept agent, its model, its
+        effort, its harness and every launch's kit then carry it, never a `Start` (a kit is worked out again from the agent kept)."""
+        if not tuning:
+            return agent
+        held = self._runs_on()
+        if tuning.harness and tuning.harness not in [h.harness for h in held]:
+            raise invalid("BAD_TUNING", f"harnais parmi {', '.join(h.harness for h in held)}, pas {tuning.harness!r}")
+        asked = None if not tuning.harness else "" if tuning.harness == held[0].harness else tuning.harness
+        on = tuning.harness or self._on(agent).harness
+        models = next(h.models for h in held if h.harness == on)
+        return identity.tuned(agent, asked, tuning.model, tuning.effort, models)
 
     def _read(self, id: str) -> Agent | None:
         """The agent `agents/<id>.toml` declares (None: no instance, or no such file); INVALID when it does not read, or when its id has the

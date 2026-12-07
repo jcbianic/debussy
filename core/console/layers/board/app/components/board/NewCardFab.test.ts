@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { gateway, reset } from "../../../../../test/nuxt.ts";
 import NewCardFab from "./NewCardFab.vue";
 
 const type = (id: string, label: string) => ({ id, label, artifacts: [], decisions: [], journal: [], handler: null });
@@ -48,4 +49,24 @@ test("a tab chosen is told to the page, and the form sent is emitted", async () 
   assert.deepEqual(chosen, ["flux"]);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.submit, [[]]);
+});
+
+const TUNED = {
+  harness: "claude", harness_from: "agent", model: "opus", model_from: "agent", effort: "high", effort_from: "agent", cleared: [], unheld: [],
+  harnesses: [{ harness: "claude", name: "Claude Code", default: true, models: true, why: "" }],
+};
+const tunable = { ...type("card", "Carte"), handler: { agent: "e3vfdd", agent_name: "Ravel", function: "", tunable: true } as never };
+
+test("353:C2 the tuning is offered on a board whose type offers it, and not on another; changing board empties what was chosen", async () => {
+  reset();
+  gateway.on("GET /api/cards/tuning", TUNED);
+  const boards = [board("self", "Self", "Cadrage", [tunable]), board("flux", "Flux", "À faire")];
+  const { find, set, emitted } = await mount(NewCardFab, props({ boards, open: true, form: { title: "", brief: "", type: "", tuning: { model: "sonnet" } } }));
+  for (let i = 0; i < 40 && !find("[data-test=board-new-card-tuning]"); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(find("[data-test=board-new-card-tuning]"));
+  assert.equal(gateway.to("GET /api/cards/tuning")[0]!.query!.board, "self");
+  await set({ board: "flux" });
+  assert.equal(find("[data-test=board-new-card-tuning]"), null);
+  const forms = emitted["update:form"]!.map((a) => a[0] as Record<string, unknown>);
+  assert.equal("tuning" in forms.at(-1)!, false);
 });

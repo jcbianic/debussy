@@ -170,3 +170,16 @@ test("what is asked takes files: chips under the field, each removable, written 
   await nextTick();
   assert.deepEqual(forms.at(-1)!.files, []);
 });
+
+test("353:C1 what the page puts in the slot `last` comes after what is asked; 353:C2 another type empties the tuning, which is another agent's", async () => {
+  const forms: Record<string, unknown>[] = [];
+  const types = [{ id: "work", label: "Travail", artifacts: [], decisions: [], journal: [], handler: null }, { id: "quick", label: "Rapide", artifacts: [], decisions: [], journal: [], handler: null }];
+  const { find, findAll } = await mount(NewCard, {
+    busy: false, error: "", open: true, types, form: { title: "", brief: "", type: "", files: [], ask: ASK, tuning: { model: "sonnet" } }, "onUpdate:form": (f: Record<string, unknown>) => forms.push(f),
+  }, { last: () => "LAST" });
+  const body = find("form")!.textContent!; assert.ok(body.includes("LAST") && body.indexOf("LAST") > body.indexOf("À demander"), body);
+  (findAll("[data-test=board-new-card-type] button")[1] as HTMLElement).click();
+  const changed = forms.find((f) => f.type)!;
+  assert.equal(changed.type, "quick");
+  assert.equal("tuning" in changed, false);
+});

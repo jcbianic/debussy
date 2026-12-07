@@ -318,6 +318,7 @@ class Posting(View):
 
     role: str
     brief: str
+    tunable: bool = False  # a handler's: its cards are created with a tuning, a harness, a model, an effort (ADR 0115)
     after: int = 0  # a stage steward's: the minutes a card must have stayed in its state before it is told (0: on entry)
     pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
     archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage steward of a final state no state of the board names

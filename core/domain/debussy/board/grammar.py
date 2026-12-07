@@ -23,6 +23,7 @@ whose grammar is this module's:
                                         # the threshold in percent of its sessions' context window, over its model's and the instance's
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
+                                        # (the long form of a type's handler says `tunable` too, below: nowhere else)
                                         # `steward = false` says it has none: `board tell` is refused, nobody is woken for it
     recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0079), each declared by the
                                         # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
@@ -72,7 +73,8 @@ whose grammar is this module's:
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
     handler = "card-handler"            # optional: the Handler's post of this type, the agent each card is given, born with the
-                                        # card (default: none)
+                                        # card (default: none); its long form, { agents = "…", tunable = true }, offers the harness, the
+                                        # model and the effort at the creation of a card (default: false; this key is the handler's alone)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -709,7 +711,7 @@ KEYS: dict[
     "types.decisions": frozenset({"id", "label", "on", "options"}),
     "types.decisions.options": frozenset({"id", "label", "green", "note"}),  # written in a line, in a list
     "types.journal": frozenset({"id", "label", "by", "answers"}),
-    "post": frozenset({"agents", "threshold", "brief"}),  # the long form of a post, written in a line
+    "post": frozenset({"agents", "threshold", "brief", "tunable"}),  # the long form of a post, written in a line
     "activity": frozenset({"first", "late"}),
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
     "split": frozenset({"parent"}),
@@ -1231,7 +1233,15 @@ class _Reader:
                 raise self.bad(
                     f"{at}.threshold", f"une part de la fenêtre de contexte, en pour cent, un entier de 1 à 100, pas {threshold!r}"
                 )
-            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold, brief=brief.strip())
+            tunable = value.get("tunable", False)
+            if "tunable" in value and function != HANDLER:
+                raise self.bad(
+                    f"{at}.tunable",
+                    "se déclare dans la forme longue du handler d'un type : types[].handler = { agents = …, tunable = true }",
+                )
+            if not isinstance(tunable, bool):
+                raise self.bad(f"{at}.tunable", f"true ou false, pas {tunable!r}")
+            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold, brief=brief.strip(), tunable=tunable)
         if isinstance(value, str):
             return Post(function, self.agent_named(value, at))
         if isinstance(value, (list, dict)):

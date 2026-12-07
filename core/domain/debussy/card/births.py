@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from debussy.agent import Learning
+from debussy.agent import Learning, Tuned
 from debussy.card import model as d
 from debussy.card.board import Routine, checked_id, checked_state
 from debussy.card.board import Source as IssueSource
@@ -59,6 +59,7 @@ class Newborn:
     ask: Ask | None = None
     provisional: bool = False
     files: Sequence[Attachment] = ()
+    warning: str = ""  # a line the core writes in its journal right after its birth (what its tuning's harness does not hold), empty: none
 
 
 def permitted(birth: Born[object], caller: Caller) -> None:
@@ -67,9 +68,10 @@ def permitted(birth: Born[object], caller: Caller) -> None:
         raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
 
 
-def plain(req: NewCard, caller: Caller) -> Newborn:
+def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
     """A card created by hand: a title, or one derived from its brief (provisional); a well-formed board and state; a type only on a
-    board; files within Session's bounds, refused before anything is written."""
+    board; files within Session's bounds, refused before anything is written. `tuned`: what Agent retained of its tuning (the form's
+    values), of which only what holds is kept on the card; what its harness does not hold is a line of its journal."""
     title = checked_title(req.title)
     derived = not title
     if derived and not (title := opening_title(req.brief, at=d.PROVISIONAL_MAX)):
@@ -79,8 +81,25 @@ def plain(req: NewCard, caller: Caller) -> Newborn:
     if req.type.strip() and not board:
         raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
     check_files([len(f.data) for f in req.files])
-    entry = CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller)
-    return Newborn(entry, req.type, req.ask, derived, req.files)
+    kept = req.tuning.model_copy(update={k.key: "" for k in tuned.cleared}) if req.tuning and tuned else req.tuning
+    entry = CardEntry(
+        title,
+        "",
+        brief=req.brief.strip(),
+        board=board,
+        state=state,
+        requester=caller,
+        tuning=kept.model_dump_json(exclude_defaults=True) if kept else "",
+    )
+    return Newborn(entry, req.type, req.ask, derived, req.files, warning=unheld(tuned) if tuned else "")
+
+
+def unheld(tuned: Tuned) -> str:
+    """The line of a card's journal that says what the harness of its tuning does not hold of its agent's file (card 353); empty when it holds it all."""
+    words = {"pattern": "motif refusé {}", "connector": "connecteur {}", "relief": "relève au seuil de contexte"}
+    said = [words[u.kind].format(u.name) for u in tuned.unheld]
+    name = next((h.name or h.harness for h in tuned.harnesses if h.harness == tuned.harness), tuned.harness)
+    return f"⚠ non tenu par {name} : {', '.join(said)}" if said else ""
 
 
 def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], caller: Caller) -> Newborn:

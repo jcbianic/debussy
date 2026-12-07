@@ -95,6 +95,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The board's cards in its columns, each with the states it may go to; with `query`, those whose title, brief or number match it. */
   cards: (id: string, query = "", agent = "") =>
     gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`, { query: { ...(query.trim() ? { query: query.trim() } : {}), ...(agent ? { agent } : {}) } }),
+  /** What a card of this board and type would be tuned to by default, and the harnesses it may choose (ADR 0115): read when the form opens, and for the `harness` chosen, to say what it does not hold. */
+  tuning: (board: string, type = "", harness = "") => gateway<Schemas["Tuned"]>("/api/cards/tuning", { query: { board, ...(type ? { type } : {}), ...(harness ? { harness } : {}) } }),
   /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */
