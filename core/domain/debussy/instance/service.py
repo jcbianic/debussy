@@ -204,11 +204,7 @@ class Keeper:
         sessions, assignments = self._need_bricks()
         detail = sessions.get(session)
         kind, _, ref = detail.session.owner.partition(":")
-        if (
-            kind != "assignment"
-            or not ref.isdigit()
-            or assignments.thread_of(detail.session.owner) != rewording.THREAD
-        ):
+        if kind != "assignment" or not ref.isdigit() or assignments.thread_of(detail.session.owner) != rewording.THREAD:
             raise not_found("REWORD", f"la session {session!r} ne reformule aucun brouillon")
         last = detail.runs[-1] if detail.runs else None
         state, text, why = rewording.settle(
