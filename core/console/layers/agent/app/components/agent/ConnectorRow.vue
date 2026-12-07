@@ -5,12 +5,14 @@ import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorPath, connectorSession, connectorState, type ConnectorEntry } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
 
-const props = defineProps<{ entry: ConnectorEntry; listing?: AgentListing | null; now: number }>();
+const props = defineProps<{ entry: ConnectorEntry; listing?: AgentListing | null; now: number; connecting?: boolean }>();
+const emit = defineEmits<{ connect: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const state = computed(() => connectorState(props.entry.state, tongue.value));
 const calls = computed(() => connectorCalls({ state: props.entry.state, ok: props.entry.ok, ko: props.entry.ko }, tongue.value));
 const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => s && s !== "failed" && s !== "connected") ?? "");   // what init said (needs-auth), once
+const connectable = computed(() => props.entry.kind === "remote" && status.value === "needs-auth");   // only a server with an address has a login (Account.connect)
 </script>
 
 <template>
@@ -23,7 +25,8 @@ const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => 
     </div>
     <span class="skills-row__state">
       <span class="pill" :data-tone="state.tone" data-test="connector-state"><UIcon :name="state.icon" class="icon-s" aria-hidden="true" />{{ state.label }}</span>
-      <span v-if="status" class="mcp-why agent-title" data-test="connector-status">{{ status }}</span>
+      <UButton v-if="connectable" size="xs" color="neutral" variant="outline" icon="i-lucide-log-in" :label="t('account.logIn')" :aria-expanded="!!connecting" data-test="connector-connect" @click="emit('connect')" />
+      <span v-else-if="status" class="mcp-why agent-title" data-test="connector-status">{{ status }}</span>
       <span v-if="entry.state === 'failed' && entry.kind === 'local'" class="mcp-why agent-title" data-test="connector-why">{{ t("agent.connector.catalogue.localWhy") }}</span>
     </span>
     <span class="skills-row__agents"><AgentSkillHolders tab="connectors" :ids="[...new Set(entry.uses.map((u) => u.agent))]" :listing="listing" /></span>
@@ -33,5 +36,6 @@ const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => 
       <template v-else>—</template>
     </span>
     <span class="mcp-add"><slot name="act" :entry="entry" /></span>
+    <div v-if="connecting" class="connector-row__connect"><slot name="connect" :entry="entry" /></div>
   </li>
 </template>

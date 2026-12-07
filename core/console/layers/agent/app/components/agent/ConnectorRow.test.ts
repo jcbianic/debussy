@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { ConnectorEntry } from "../../utils/agentConnectors.ts";
 import ConnectorRow from "./ConnectorRow.vue";
@@ -41,4 +42,29 @@ test("352:C5 a local server that fails says its fix lives in .env.local", async 
   assert.match(find("[data-test=connector-why]")!.textContent!, /\.env\.local/);
   const ok = await mount(ConnectorRow, { entry: entry({ state: "failed", kind: "remote" }), now });
   assert.equal(ok.find("[data-test=connector-why]"), null);
+});
+
+const use = (status: string) => ({ agent: "r", agent_name: "Ravel", mode: "strict", state: "failed", status, ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "" });
+
+test("352:C7 « Se connecter » appears for a remote server that needs auth, and says so when pressed", async () => {
+  const { find, emitted } = await mount(ConnectorRow, { entry: entry({ state: "failed", kind: "remote", uses: [use("needs-auth")] }), now });
+  assert.match(find("[data-test=connector-connect]")!.textContent!, /Se connecter/);
+  (find("[data-test=connector-connect]") as HTMLElement).click();
+  assert.equal(emitted.connect?.length, 1);
+});
+
+test("352:C7 no « Se connecter » for a local server, for another status, or for a server that is connected", async () => {
+  for (const e of [entry({ kind: "local", state: "failed", uses: [use("needs-auth")] }), entry({ kind: "remote", state: "failed", uses: [use("")] }), entry({ kind: "remote", state: "connected", uses: [] })]) {
+    const { find, unmount } = await mount(ConnectorRow, { entry: e, now });
+    assert.equal(find("[data-test=connector-connect]"), null);
+    unmount();
+  }
+});
+
+test("352:C7 the slot connect is drawn under the row only while it is open", async () => {
+  const slots = { connect: () => h("i", { "data-test": "region" }) };
+  const closed = await mount(ConnectorRow, { entry: entry({}), now, connecting: false }, slots);
+  assert.equal(closed.find("[data-test=region]"), null);
+  const open = await mount(ConnectorRow, { entry: entry({}), now, connecting: true }, slots);
+  assert.ok(open.find("[data-test=region]"));
 });

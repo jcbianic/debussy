@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The instance's connectors (ADR 0098): a summary in pills (the states, the variables absent), the servers of mcp.toml and those the agents name, one row
 // each (with the slot `act` of its row), then « Vus dans les runs » apart, without an act: a connector of the account is not attached. The rule is Agent's (`model.catalogue`): the rows come
-// sorted and judged, nothing is decided here. Presenter.
+// sorted and judged, nothing is decided here. It keeps which server's login is unfolded (the slot `connect`, under its row), one at a time. Presenter.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorSource, connectorSummary, type ConnectorCatalogue } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
@@ -9,6 +9,7 @@ import type { AgentListing } from "../../utils/assignments";
 const props = defineProps<{ catalogue: ConnectorCatalogue; whole: ConnectorCatalogue; listing?: AgentListing | null; now: number }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const connecting = ref("");   // the server whose login is open: one at a time (card 352, T5)
 const summary = computed(() => connectorSummary(props.whole, tongue.value));
 const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("agent.connector.catalogue.colState"), t("agent.connector.catalogue.colAgents"), t("agent.connector.catalogue.colCalls"), t("agent.connector.catalogue.colLast")]);
 </script>
@@ -27,7 +28,11 @@ const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("age
         <li class="skills-row skills-row--cols mcp-head" aria-hidden="true">
           <span v-for="c in COLUMNS" :key="c">{{ c }}</span><span />
         </li>
-        <AgentConnectorRow v-for="e in catalogue.entries" :key="e.server" :entry="e" :listing="listing" :now="now"><template #act="{ entry }"><slot name="act" :entry="entry" /></template></AgentConnectorRow>
+        <AgentConnectorRow v-for="e in catalogue.entries" :key="e.server" :entry="e" :listing="listing" :now="now" :connecting="connecting === e.server"
+                           @connect="connecting = connecting === e.server ? '' : e.server">
+          <template #act="{ entry }"><slot name="act" :entry="entry" /></template>
+          <template #connect="{ entry }"><slot name="connect" :entry="entry" :close="() => { connecting = ''; }" /></template>
+        </AgentConnectorRow>
       </ul>
     </BaseFold>
     <BaseEmpty v-else-if="!whole.entries.length && !whole.seen.length && !whole.unreadable" data-test="connectors-none">{{ t("agent.connector.catalogue.none") }}</BaseEmpty>
