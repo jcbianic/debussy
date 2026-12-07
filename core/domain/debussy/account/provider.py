@@ -85,7 +85,9 @@ class Probe:
 @runtime_checkable
 class Prompt(Protocol):
     url: str
-    wants: Literal["code", "key", "redirect", "none"]
+
+    @property
+    def wants(self) -> Literal["code", "key", "redirect", "none"]: ...  # read-only: an adapter may say fewer (Vibe's is always a key)
 
     def answer(self, secret: str) -> Answer: ...
     def ended(self) -> Answer | None: ...
