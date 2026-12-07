@@ -6,7 +6,7 @@ import DelegationSummary from "./DelegationSummary.vue";
 
 const summary = (partners: AgentDelegations["partners"], given = 0, received = 0) => ({ given, received, partners }) as AgentDelegations;
 const some = summary(
-  [{ agent: "f1", agent_name: "Farrenc", given: 14, received: 3 }, { agent: "c2", agent_name: "Chopin", given: 11, received: 0 }, { agent: "s3", agent_name: "Satie", given: 0, received: 2 }],
+  [{ agent: "f1", agent_name: "Farrenc", title: "Compositrice", description: "", given: 14, received: 3 }, { agent: "c2", agent_name: "Chopin", given: 11, received: 0 }, { agent: "s3", agent_name: "Satie", given: 0, received: 2 }],
   25, 5,
 );
 const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, given: 12 - i, received: 1 })), 78, 12);
@@ -14,6 +14,13 @@ const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, age
 test("the head says the delegations given, received and the number of agents", async () => {
   const { find } = await mount(DelegationSummary, { summary: some });
   assert.match(find("[data-test=summary-tally]")!.textContent!.replace(/\s+/g, " "), /↗ 25.↙ 5.3 agents/);
+});
+
+test("393:C6 a partner shows its title beside its name, and none when it has none (393:C8)", async () => {
+  const { findAll } = await mount(DelegationSummary, { summary: some });
+  const lines = findAll("[data-test=delegation-partner]");
+  assert.equal(lines[0]!.querySelector("[data-test=role]")!.textContent, "Compositrice");
+  assert.equal(lines[1]!.querySelector("[data-test=role]"), null);
 });
 
 test("a partner is one line with its two bars; a way with none cannot be picked", async () => {

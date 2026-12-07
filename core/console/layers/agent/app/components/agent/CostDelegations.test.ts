@@ -8,7 +8,7 @@ const costs = (delegations: object[]) => ({
   own_usd: 2, delegated_usd: 12, delegations,
 }) as unknown as AgentCosts;
 const given = [
-  { agent: "writer", agent_name: "Rédactrice", count: 1, cost_usd: 5, mean_usd: 5, share: 0.3571 },
+  { agent: "writer", agent_name: "Rédactrice", title: "Plume", description: "Écrit.", count: 1, cost_usd: 5, mean_usd: 5, share: 0.3571 },
   { agent: "reviewer", agent_name: "reviewer", count: 2, cost_usd: 4, mean_usd: 2, share: 0.2857 },
   { agent: "tester", agent_name: "tester", count: 1, cost_usd: 3, mean_usd: 3, share: 0.2143 },
 ];
@@ -19,6 +19,13 @@ test("an agent a row, with how many, the cost, the mean and the share, each open
   assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/agents/writer", "/agents/reviewer", "/agents/tester"]);
   assert.match(rows[0]!.textContent!, /Rédactrice.*1.*\$5\.00.*\$5\.00.*36 %/);
   assert.match(rows[1]!.textContent!, /reviewer.*2.*\$4\.00.*\$2\.00.*29 %/);
+});
+
+test("393:C6 a delegated agent shows its title, and none when it has none (393:C8)", async () => {
+  const { findAll } = await mount(CostDelegations, { costs: costs(given) });
+  const rows = findAll("[data-test=agent-delegated]");
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.textContent, "Plume");
+  assert.equal(rows[1]!.querySelector("[data-test=role]"), null);
 });
 
 test("the own cost is told apart from the delegated one, and no delegation says so", async () => {

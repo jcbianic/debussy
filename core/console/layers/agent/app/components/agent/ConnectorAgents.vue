@@ -21,6 +21,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
     <template #cell-agent="{ row }">
       <BasePersonaFace v-if="known(row.agent)" :persona="skillHolders([row.agent], listing)[0]!.persona" small />
       <NuxtLink v-if="known(row.agent)" :to="{ path: agentPath(row.agent), query: agentTabQuery('connectors') }" class="mcp-name" data-test="connector-agent-link">{{ known(row.agent)!.name }}</NuxtLink>
+      <BaseRole v-if="known(row.agent)" :title="known(row.agent)!.title" :description="known(row.agent)!.description" />
       <span v-else class="mcp-name">{{ row.agent_name || row.agent }}</span>
     </template>
     <template #cell-mode="{ row }"><span class="pill" data-outline :data-mode="row.mode"><UIcon :name="connectorMode(row.mode, tongue).icon" class="icon-s" aria-hidden="true" />{{ connectorMode(row.mode, tongue).label }}</span></template>

@@ -93,8 +93,9 @@
 .agent-dbar:not(:disabled):hover .agent-dnum { text-decoration: underline; text-underline-offset: 3px; }
 .agent-dface { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--sk-line); border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-ui); }
 .agent-drow > .agent-dname { grid-area: n; justify-content: center; gap: 6px; border-inline: 1px solid var(--sk-line2); border-radius: 0; color: var(--sk-ink); font-size: 13px; font-weight: 500; }
-.agent-dname span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-dname:hover span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+.agent-dname > span:not(.agent-dface) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-dname:hover > span:not(.agent-dface, .role) { text-decoration: underline; text-underline-offset: 3px; }
+.agent-dname .role { flex: 0 1 auto; max-width: 16ch; font-weight: 400; }
 /* the choice: the picked line stands out, the others fade, and a picked way fades the other */
 .agent-dsum[data-picked] .agent-drow:not([data-selected]) { opacity: 0.38; }
 .agent-drow[data-selected] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sk-accent) 35%, transparent); }

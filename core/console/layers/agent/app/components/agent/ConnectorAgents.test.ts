@@ -5,12 +5,19 @@ import type { AgentListing } from "../../utils/assignments.ts";
 import Agents from "./ConnectorAgents.vue";
 
 const use = (agent: string, mode: string) => ({ agent, agent_name: agent.toUpperCase(), mode, state: "connected", status: "", ok: 3, ko: 1, session: "", session_name: "", n: 0, at: "" });
-const listing = { agents: [{ id: "r", name: "Ravel", department: "", face: "" }] } as unknown as AgentListing;
+const listing = { agents: [{ id: "r", name: "Ravel", shown: "Ravel", title: "Product Owner", description: "", department: "", face: "" }, { id: "s", name: "Satie", shown: "Satie", title: "", description: "", department: "", face: "" }] } as unknown as AgentListing;
 const now = Date.parse("2026-11-26T10:14:00Z");
 
 test("an agent with no key that got the server from the account says compte", async () => {
   const { find } = await mount(Agents, { uses: [use("r", "account")], listing, now });
   assert.match(find("[data-test=connector-agent]")!.textContent!, /compte/);
+});
+
+test("393:C6 an agent shows its title after its name, and none when its file writes none (393:C8)", async () => {
+  const { findAll } = await mount(Agents, { uses: [use("r", "strict"), use("s", "strict")], listing, now });
+  const rows = findAll("[data-test=connector-agent]");
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.textContent, "Product Owner");
+  assert.equal(rows[1]!.querySelector("[data-test=role]"), null);
 });
 
 test("an agent's name leads to its Connectors tab", async () => {

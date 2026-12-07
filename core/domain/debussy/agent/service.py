@@ -1347,7 +1347,10 @@ class Assignments:
         return AgentDelegations(
             given=sum(given.values()),
             received=sum(received.values()),
-            partners=[DelegationPartner(agent=a, agent_name=n, given=g, received=r) for a, n, g, r in rows],
+            partners=[
+                DelegationPartner(agent=a, agent_name=n, given=g, received=r, title=known.title(a), description=known.description(a))
+                for a, n, g, r in rows
+            ],
         )
 
     def agent_assignments(
@@ -1463,7 +1466,7 @@ class Assignments:
             series=[CostDay.of(x) for x in d.series(chosen, first, last)],
             own_usd=own,
             delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),
-            delegations=[DelegatedCosts.of(x, known.names) for x in given_trees],
+            delegations=[DelegatedCosts.of(x, known.names, known.title(x.agent), known.description(x.agent)) for x in given_trees],
             runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
 
@@ -2229,6 +2232,13 @@ class _Organisation:
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
         self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
+
+    def title(self, id: str) -> str:
+        """What the file of the agent `id` writes of its role: empty when it writes none, or the agent is no file."""
+        return self.personas.titles.get(id, "")
+
+    def description(self, id: str) -> str:
+        return self.personas.descriptions.get(id, "")
 
     def view(self, id: str, assignments: int, cost_usd: float, missing: Sequence[str] = ()) -> AgentView:
         """The agent `id` as declared, with how many assignments play it and what they cost."""
