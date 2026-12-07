@@ -4,9 +4,9 @@ under a first line `template = "<word>"` (ADR 0076): the Director's act, refused
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version).
 
-    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, library=, faces=)   over the instance's `agents/` folder (None: no
+    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, skills=, faces=)   over the instance's `agents/` folder (None: no
                                   instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, shared with the
-                                  brick's service), the runtime that keeps the sources' copies, the skills' catalogue (`library`: `needs` and `pin`, the port `Skills`) and the avatars
+                                  brick's service), the runtime that keeps the sources' copies, the skills' catalogue (`skills`: `needs` and `pin`, the port `Catalogue`) and the avatars
                                   a library offers (`faces`)
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
                                   package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
@@ -41,12 +41,12 @@ from debussy.agent import learning
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, flat, parse, template_of, wrong
 from debussy.agent.model import checked_role
-from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
+from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids
 from debussy.kernel.caller import KIND, Caller, is_director
 from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Offer, SkillNeed, Upstream
 
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"  # in a source: `agents/<word>.toml`
@@ -55,13 +55,13 @@ COMMANDS = "cli-commands.json"  # in the runtime: the commands the CLI has, writ
 UNKNOWN = "non vérifiée : la liste des commandes de la CLI manque, relancez debussy start"
 
 
-class Skills(Protocol):
-    """What a pull asks of the catalogue of skills (`Library` is it): how each skill an agent installs stands, and the pinning of those a
+class Catalogue(Protocol):
+    """What a pull asks of the catalogue of skills (`Upstream.skills` is it): how each skill an agent installs stands, and the pinning of those a
     plugged source offers."""
 
-    def _needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]: ...
+    def needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]: ...
 
-    def _pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]: ...
+    def pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]: ...
 
 
 def remember(runtime: Path, known: Mapping[str, Sequence[str]]) -> None:
@@ -94,7 +94,7 @@ class Templates:
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
         upstream: Upstream | None = None,
-        library: Skills | None = None,
+        skills: Catalogue | None = None,
         faces: Callable[[], set[str]] = set,
         draft: Draft | None = None,
     ):
@@ -102,7 +102,7 @@ class Templates:
         self._w = Gestures(draft, agents.parent if agents is not None else None)  # where a pulled agent is written (ADR 0063, D3)
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
-        self._library, self._faces = library, faces
+        self._skills, self._faces = skills, faces
         shared = upstream or Upstream(
             agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
@@ -164,8 +164,8 @@ class Templates:
             model=agent.model or "",
             effort=agent.effort or "",
             skills=list(agent.skills or ()),
-            skills_needed=self._library._needs(agent.skills or (), agent.requires or ())
-            if self._library
+            skills_needed=self._skills.needs(agent.skills or (), agent.requires or ())
+            if self._skills
             else [SkillNeed(name=n, state="unknown") for n in agent.skills or ()],
             commands=self._marked([(word, w, o) for w, o in cited(text)]),
             face=face,
@@ -256,8 +256,8 @@ class Templates:
         assert self._agents is not None
         agent = self._issue()
         with self._w.gesture(f"template pull {agent}", caller) as touched:
-            if pins and self._library is not None:
-                self._library._pin(pins, caller)  # its own checks come before its one write; this agent's are done above
+            if pins and self._skills is not None:
+                self._skills.pin(pins, caller)  # its own checks come before its one write; this agent's are done above
             folder = self._w.at(self._agents)
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"{agent}.toml").write_text(text)

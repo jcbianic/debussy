@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from debussy import git
-from debussy.agent import AssignmentTell, Birth, Library
+from debussy.agent import AssignmentTell, Birth
 
 
 def commit(root):
@@ -26,9 +26,7 @@ def remote(world, tmp_path):
         (root / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: The {name} skill\n---\nBody of {name}\n")
     (root / "tdd" / "extra.md").write_text("x")
     commit(root)
-    world.assignments.skills = Library(
-        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
-    )
+    world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     return root
 
 

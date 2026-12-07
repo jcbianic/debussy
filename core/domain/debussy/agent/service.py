@@ -77,7 +77,7 @@ from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, FORMER, Agent
-from debussy.agent.library import Library
+from debussy.agent.installed import Installed
 from debussy.agent.model import AssignmentEntry, Listed
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
@@ -144,8 +144,6 @@ from debussy.agent.views import (
     Rewording,
     RunsToSolve,
     SessionCosts,
-    SkillNeed,
-    SkillSource,
     SkillUsage,
     StrictPlan,
     Tuned,
@@ -163,7 +161,7 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
-from debussy.library import FILE, Miscast, Persona, Upstream
+from debussy.library import FILE, Miscast, Persona, SkillNeed, SkillSource, Upstream, inverted
 from debussy.session import (
     Attachment,
     Effort,
@@ -218,7 +216,7 @@ class Assignments:
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
         team: Callable[[str], Sequence[str] | None] = lambda owner: None,
         threads: Mapping[str, str] | None = None,
-        skills: Library | None = None,
+        isolated: bool = False,
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
         paused: Callable[[str], bool] = lambda owner: False,
@@ -261,26 +259,30 @@ class Assignments:
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
         self._isolated = (
-            skills is not None
-        )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
+            isolated  # a session of an agent runs on its own skills alone (ADR 0066), the instance's; without one, as Claude Code does
+        )
         home = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
-        upstream = upstream or Upstream(
-            agents.parent / FILE if agents is not None else None,
-            home / "skills",
-            draft=draft,
-            names=lambda ids: self.agent_names(ids),
-            files=lambda: self.installs(),
-        )  # one for every kind; the ports the fonds asks of the agents (`names`, `files`), `build.py` gives them to the instance's
-        self.skills = skills or Library(
-            agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream, draft=draft
-        )  # the libraries, the catalogue, what is installed
-        self._upstream = upstream  # the fonds: the avatars, the personas and the cast (`upstream.avatars`, `upstream.personas`, ADR 0116)
+        upstream = (
+            upstream
+            or Upstream(
+                agents.parent / FILE if agents is not None else None,
+                home / "skills",
+                draft=draft,
+                names=lambda ids: self.agent_names(ids),
+                files=lambda: self.installs(),
+                holders=lambda: inverted(self.installs()),
+            )
+        )  # one for every kind; the ports the fonds asks of the agents (`names`, `files`, `holders`), `build.py` gives them to the instance's
+        self._upstream = (
+            upstream  # the fonds: the avatars, the personas and the cast, the catalogue of skills (`upstream.skills`, ADR 0116)
+        )
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock, draft
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
         self._journal = journal or Journal(ledger)  # where a merge is written
         self._folder = Folder(agents, home, self._w.at)  # the instance's files, read again only when they change
+        self._skills = Installed(agents, self._folder, self._w, upstream)  # the skills an agent has, and the session that runs on them
         self._harnesses = tuple(sessions.harnesses())  # what Session's harnesses are, read once, at the wiring (`_runs_on`)
         self.templates = Templates(
             agents,
@@ -288,7 +290,7 @@ class Assignments:
             folder=self._folder,
             runtime=runtime,
             upstream=upstream,
-            library=self.skills,
+            skills=upstream.skills,
             draft=draft,
             faces=lambda: {a.name for a in upstream.avatars.list() if a.state == "offered"},
         )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
@@ -821,12 +823,12 @@ class Assignments:
 
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
         """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
-        its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Library.needs` (those asked, and those an agent to pull
+        its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Skills.needs` (those asked, and those an agent to pull
         brings, with the sources it says to plug), and the face of each agent to pull. One rule for the screen of a brick above and an agent's."""
         found = [self._agent_answer(w) for w in dict.fromkeys(agents)]
         pulled = [a.grants for a in found if a.grants is not None]
         need: dict[str, SkillNeed] = {}
-        for n in [*self.skills._needs(list(skills)), *(n for g in pulled for n in g.skills_needed)]:
+        for n in [*self._upstream.skills.needs(list(skills)), *(n for g in pulled for n in g.skills_needed)]:
             need[n.name] = _kept(need.get(n.name), n)
         return Answers(agents=found, skills=list(need.values()), faces=self._face_answers(pulled))
 
@@ -965,7 +967,7 @@ class Assignments:
         `fingerprint` no longer names the file, and the refusals of the harness (`_settings`). Then each part is written in this order,
         each refused before it writes (a refusal stops the parts after it): its instructions (`_write_instructions`), its harness, model,
         effort, title and description (`Folder.write`, one key each, the rest of the file as it was: INVALID `BAD_AGENT` when it cannot be
-        done so), its MCP servers (`_mcp_key`: `connect`, `disconnect`, `strict`, `account`; the key `mcp` alone, in the same write), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
+        done so), its MCP servers (`_mcp_key`: `connect`, `disconnect`, `strict`, `account`; the key `mcp` alone, in the same write), the skills it installs and uninstalls (`Installed.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
         persona that plays it (`Upstream.personas.cast`: one line of `cast.toml`, HELD, NO_PERSONA). No version is made but by the instructions:
         the next assignment is born of the new one, one under way keeps its own. Files are written with the lock released."""
         if not is_director(caller):
@@ -986,11 +988,11 @@ class Assignments:
                 self._folder.write(id, keys)
                 touched(f"{AGENTS}/{id}.toml")
             if req.install:
-                skills = self.skills._install(id, req.install, caller, self._denied)
+                skills = self._skills.install(id, req.install, caller, self._denied)
                 why = self._uncallable(id)
                 uncallable = {n: why[n] for n in dict.fromkeys(req.install) if n in why}
             if req.uninstall:
-                skills = self.skills._uninstall(id, req.uninstall, caller)
+                skills = self._skills.uninstall(id, req.uninstall, caller)
             if req.persona is not None:
                 self._upstream.personas.cast(id, req.persona, caller)
         if instructions is not None and (keys or skills is not None):
@@ -1094,9 +1096,9 @@ class Assignments:
         return keys, dropped
 
     def _missing(self, agent: Agent | None) -> list[str]:
-        """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,
+        """The skills `agent` installs that the instance does not hold (`Skills.needs`: not `here`). Read for an agent's page alone,
         with the lock released: a listing, which the console polls, touches no file."""
-        return [n.name for n in self.skills._needs(agent.skills or ()) if n.state != "here"] if agent is not None else []
+        return [n.name for n in self._upstream.skills.needs(agent.skills or ()) if n.state != "here"] if agent is not None else []
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with the posts it holds (as the bricks above say them), its versions (`model.numbered`), newest
@@ -1501,8 +1503,8 @@ class Assignments:
         by Session (`skill_calls`); those of its live runs at each read, with the lock released."""
         d.checked_agent(id)
         calls = [(k.name, k.calls, k.last) for k in self._sessions.skill_calls(role=id)]
-        installed = self.skills._installed(id) if self._file(id) else []
-        known = self.skills._installable()
+        installed = self._skills.read(id) if self._file(id) else []
+        known = self._upstream.skills.installable()
         why = self._uncallable(id)
         return [
             SkillUsage(
@@ -1530,13 +1532,13 @@ class Assignments:
             return {}
         if not agent.has_tool("Skill", self._denied):
             return dict.fromkeys(agent.skills, "no_tool")
-        return dict.fromkeys(self.skills._locked(agent.skills), "human_only")
+        return dict.fromkeys(self._upstream.skills.locked(agent.skills), "human_only")
 
     def library_usage(self) -> list[SkillSource]:
         """The libraries, each with how many of its adopted skills a session called (`used`). The first time it reads the streams of the
         whole instance's runs (Session keeps what they called, `skill_calls`): it is asked once a page, never polled."""
         called = {words.bare(c.name) for c in self._sessions.skill_calls()}
-        return self.skills.sources(called=called)
+        return self._upstream.skills.sources(called=called)
 
     def terms(self, owner: str, role: str) -> LaunchTerms | None:
         """What the sessions `owner` holds in `role` are told at each launch: an assignment's (`assignment:<id>`, in its own role), its
@@ -2094,7 +2096,7 @@ class Assignments:
         if not self._isolated:
             return role.kit(self._denied, reads, persona).model_copy(update={"mcp": servers})
         where = cwd or (str(self._agents.parent) if self._agents is not None else "")
-        isolation = self.skills._isolation(role, where)
+        isolation = self._skills.isolation(role, where)
         return (
             replace(role, skills=None)
             .kit(self._denied, reads, persona)

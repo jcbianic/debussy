@@ -18,7 +18,7 @@ from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 from debussy.kernel.usual import UsualRange
 from debussy.kernel.views import UsualRangeView, View
-from debussy.library import Persona
+from debussy.library import Persona, SkillNeed
 from debussy.session import Attachment, SessionState, SessionView
 
 
@@ -1137,18 +1137,6 @@ class Citation(View):
     wrong: str = ""  # why this CLI lacks it (a word that is no command, an option it does not take); empty when it has it
 
 
-class SkillNeed(View):
-    """A skill an agent installs, as the catalogue stands to it (ADR 0088): `here` (the instance's, or pinned already), `to_pin` (a plugged
-    source offers it: `source` and `version`, the short id of its copy's commit, say what a pull would pin), `to_plug` (none offers it, and the agent
-    names `sources` to plug, one of which the Director may) or `unknown` (none offers it, nothing to plug)."""
-
-    name: str
-    state: str  # here | to_pin | to_plug | unknown
-    source: str = ""
-    version: str = ""
-    sources: list[str] = []  # for `to_plug`: the sources the agent says to look in, one button each
-
-
 class AgentPreview(View):
     """What the Director reads before a template of a source is pulled (ADR 0088): the file whole (`text`, which a pull writes as it is),
     then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`skills_needed`:
@@ -1211,55 +1199,6 @@ class Unfilled(View):
 
     agent: str
     posts: list[str]
-
-
-class SkillSource(View):
-    """A library of skills the instance plugs in (`library.toml`): where it is read from, the version it is at (the short id of its
-    commit; empty when it is not copied on this machine) and its funnel: `available`, the skills its copy holds (None when `problem`
-    says why it gives nothing: a folder, no longer a library, ADR 0077, or a copy not made yet); `pulled`, the skills pinned from it,
-    those made the instance's own included; `adopted`, those of them installed on at least one agent; `used`, those a session called at least once (None when this answer did not read
-    the sessions: `Assignments.library_usage` does)."""
-
-    source: str
-    available: int | None
-    pulled: int
-    adopted: int
-    commit: str
-    path: str
-    problem: str = ""
-    used: int | None = None
-    offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
-
-
-class LibrarySkill(View):
-    """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
-    where); `pulled`, pinned in `library.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
-    (`skills/` for one of the instance's own), `path` its folder there; `update`, the short id of a newer version of that folder in the
-    library's copy (for one made its own: the library moved since); `folder`, the folder that holds it, relative to the root of its library
-    (`skills/` for an own one; a library limited to a folder, ADR 0077 D6, from that folder), in posix, `""` at the root; `agents`, those
-    that install it."""
-
-    name: str
-    description: str
-    source: str
-    path: str = ""
-    folder: str = ""
-    state: Literal["own", "pulled", "library"] = "library"
-    version: str = ""
-    update: str = ""
-    origin: str = ""
-    agents: list[str] = []
-    installed: bool = False  # on the agent the catalogue was read for
-
-
-class SkillDetail(View):
-    """A skill to read: its line of the catalogue, its `SKILL.md`, the other files of its folder (relative paths), and `diff`, the lines
-    of what its update changes (for one made its own: what its library changed since), empty when there is none."""
-
-    skill: LibrarySkill
-    text: str
-    files: list[str]
-    diff: list[str] = []
 
 
 class SkillUsage(View):

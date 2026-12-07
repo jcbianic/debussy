@@ -11,7 +11,6 @@ import pytest
 
 from conftest import write_agent
 from debussy import git
-from debussy.agent import Library
 from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -160,10 +159,8 @@ def lab(world, tmp_path, remote):
     world.registry.adopt(["ravel"], "agent")
     world.up = up
     world.assignments._upstream = up  # the fonds the faces are read from: this one, over the played sources
-    world.assignments.skills = Library(instance / "agents", tmp_path / "rt", upstream=up)
     world.assignments.templates = Templates(
-        instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up,
-        library=world.assignments.skills,
+        instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up, skills=up.skills,
         faces=lambda: {a.name for a in up.avatars.list() if a.state == "offered"},
     )  # fmt: skip
     world.assignments.templates.know({"card": [], "card show": ["--id"]})  # what `debussy start` writes: the commands the CLI has
@@ -378,7 +375,7 @@ def recorded(lab, monkeypatch) -> list[str]:
 
         return called
 
-    for name, owner in (("skills", lab.assignments.skills), ("avatars", lab.up.avatars), ("agent", lab.assignments.templates)):
+    for name, owner in (("skills", lab.up.skills), ("avatars", lab.up.avatars), ("agent", lab.assignments.templates)):
         monkeypatch.setattr(owner, "pull", spy(name, owner.pull))
     monkeypatch.setattr(BoardFiles, "write", spy("board", BoardFiles.write))
     return calls

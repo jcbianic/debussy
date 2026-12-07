@@ -194,7 +194,6 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
 import subprocess  # noqa: E402
 
 from debussy import git  # noqa: E402
-from debussy.agent import Library  # noqa: E402
 from debussy.agent.templates import Templates  # noqa: E402
 from debussy.ids import Ids  # noqa: E402
 from debussy.library import Line  # noqa: E402
@@ -242,16 +241,17 @@ def instance(world, tmp_path, remote):
         git.clone(f"file://{remote}", here)
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.fonds(tmp_path / "rt", fetch)
     world.assignments.templates = Templates(
         world.folder.parent / "agents",
         Ids(world.ledger),
         runtime=tmp_path / "rt",
         fetch=fetch,
-        library=world.assignments.skills,
+        upstream=world.library,
+        skills=world.library.skills,
         faces=lambda: {"ravel.png"},
     )
-    world.assignments.skills.add("acme/templates", DIRECTOR)
+    world.library.skills.add("acme/templates", DIRECTOR)
     world.assignments.templates.know(KNOWN)  # what `debussy start` writes: the commands the CLI has
     return world
 
@@ -291,7 +291,7 @@ def test_pull_pins_the_skills_shown_and_plugs_no_source(instance):
     assert after["source"] == sources  # no source plugged, none added
     [line] = after["skill"]
     assert (line["name"], line["source"], line["version"][: len(shown.version)]) == ("tdd", "acme/templates", shown.version)
-    assert [(n.name, n.state) for n in instance.assignments.skills._needs(["tdd", "pr"])] == [("tdd", "here"), ("pr", "unknown")]
+    assert [(n.name, n.state) for n in instance.library.skills.needs(["tdd", "pr"])] == [("tdd", "here"), ("pr", "unknown")]
 
 
 def test_pull_is_refused_when_a_skill_source_moved_since_the_screen(instance, remote):
@@ -300,7 +300,7 @@ def test_pull_is_refused_when_a_skill_source_moved_since_the_screen(instance, re
     before = (instance.folder.parent / "library.toml").read_text()
     (remote / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: changed\n---\nBody\n")
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates", pins={"tdd": shown.skills_needed[0].version})) == (
         Kind.REFUSED,
         "MOVED",
@@ -319,7 +319,7 @@ def test_a_skill_nobody_offers_is_unknown_and_does_not_block_the_pull(instance):
 
 def test_a_skill_already_pulled_is_here_and_not_pinned_again(instance):
     t = instance.assignments.templates
-    instance.assignments.skills.pull(["tdd"], DIRECTOR)
+    instance.library.skills.pull(["tdd"], DIRECTOR)
     shown = t.preview("ravel", "acme/templates")
     assert [(n.name, n.state) for n in shown.skills_needed] == [("tdd", "here"), ("pr", "unknown")]
     t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version, pins={"tdd": shown.version})
@@ -348,7 +348,7 @@ def test_a_file_that_is_no_agent_is_refused_before_anything_is_written(instance,
     for word, text in bad.items():
         (remote / "agents" / f"{word}.toml").write_text(text)
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     for word in bad:
         assert refusal(lambda w=word: t.preview(w, "acme/templates")) == (Kind.INVALID, "BAD_AGENT")
         assert refusal(lambda w=word: t.pull(w, DIRECTOR, source="acme/templates")) == (Kind.INVALID, "BAD_AGENT")
@@ -372,7 +372,7 @@ def test_a_face_the_instance_holds_is_not_missing_and_a_face_no_library_offers_n
     (remote / "personas" / "nobody.toml").write_text('name = "Nobody"\nface = "avatars/nobody.png"\n')
     (remote / "cast.toml").write_text('ravel = "chopin"\nfaceless = "nobody"\n')
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     q = instance.assignments.templates.preview("faceless", "acme/templates")
     assert (q.face_missing, q.face_offer) == (True, "")
 
@@ -383,7 +383,7 @@ def test_a_face_the_source_keeps_in_a_subfolder_is_offered_by_its_flat_name_and_
     (remote / "avatars" / "ravel.png").unlink()
     (remote / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/musiciens/ravel.png"\n')
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     p = instance.assignments.templates.preview("ravel", "acme/templates")
     assert (p.face, p.face_missing, p.face_offer) == ("avatars/musiciens/ravel.png", True, "ravel.png")
     (instance.folder.parent / "avatars").mkdir()
@@ -396,7 +396,7 @@ def test_a_face_the_source_keeps_in_a_subfolder_is_offered_by_its_flat_name_and_
 def test_a_source_that_gives_no_readable_link_to_a_persona_gives_the_template_no_face(instance, remote, cast):
     (remote / "cast.toml").write_text(cast)
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     p = instance.assignments.templates.preview("ravel", "acme/templates")
     assert (p.face, p.face_missing, p.face_offer) == ("", False, "")
 
@@ -408,7 +408,7 @@ def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):
     (root / "agents" / "ravel.toml").write_text(RAVEL)
     commit_all(root)
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    lib = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
+    lib = world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     assert lib.add("acme/only", DIRECTOR).offers["agent"] == 1
 
 
@@ -417,7 +417,7 @@ def test_a_pull_at_the_version_shown_is_refused_when_the_source_moved_since(inst
     shown = t.preview("ravel", "acme/templates")
     (remote / "agents" / "ravel.toml").write_text(RAVEL + "# changed\n")
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version)) == (Kind.REFUSED, "MOVED")
     assert not list(agents_of(instance).glob("*.toml"))  # nothing written: what was shown is not what the source holds
     again = t.preview("ravel", "acme/templates")
@@ -429,7 +429,7 @@ def test_a_command_the_cli_lacks_is_marked_wrong_in_the_preview_and_the_files_ci
     t = instance.assignments.templates
     (remote / "agents" / "ravel.toml").write_text(RAVEL + "# `debussy agent shw` and `debussy agent show --idd 3`\n")
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     marks = [(c.command, c.wrong) for c in t.preview("ravel", "acme/templates").commands]
     assert marks == [
         ("debussy agent show", ""),
@@ -450,7 +450,7 @@ def test_a_pull_from_a_source_that_cites_a_command_the_cli_lacks_is_refused_befo
     t = instance.assignments.templates
     (remote / "agents" / "ravel.toml").write_text(RAVEL.replace("agent show", "agent shw"))
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates")) == (Kind.INVALID, "BAD_COMMAND")
     assert not list(agents_of(instance).glob("*.toml")) and "[[agent]]" not in (instance.folder.parent / "library.toml").read_text()
 
@@ -469,11 +469,11 @@ def test_an_agent_pulled_from_a_source_says_when_its_file_moved_there_and_is_not
     id = t.pull("ravel", DIRECTOR, source="acme/templates").agent
     (remote / "avatars" / "ravel.png").write_bytes(b"other")  # another file moved: not this one
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     assert [v.update for v in t.list() if v.source] == [""]
     (remote / "agents" / "ravel.toml").write_text(RAVEL + "# changed\n")
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     [view] = [v for v in t.list() if v.source]
     assert view.update  # the short id of the version the source holds
     assert (agents_of(instance) / f"{id}.toml").read_text() == RAVEL  # information only: nothing is written
@@ -524,7 +524,7 @@ def test_a_skill_two_agents_bring_is_answered_once_with_the_sources_each_says_to
     (remote / "agents" / "ravel.toml").write_text(RAVEL + '\n[[requires]]\nsources = ["c/z"]\n')
     (remote / "agents" / "chopin.toml").write_text(RAVEL.replace("Ravel", "Chopin") + '\n[[requires]]\nsources = ["d/y"]\n')
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     told = instance.assignments.answers(["ravel", "chopin"], skills=["tdd", "planning"])
     assert [(n.name, n.state, n.sources) for n in told.skills] == [
         ("tdd", "to_pin", []),
@@ -553,12 +553,12 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     ],
 )
 def test_a_missing_skill_is_to_plug_where_a_block_is_unsatisfied(instance, requires, state, sources):
-    [pr] = instance.assignments.skills._needs(["pr"], requires)
+    [pr] = instance.library.skills.needs(["pr"], requires)
     assert (pr.state, pr.sources) == (state, sources)
 
 
 def test_a_skill_a_plugged_source_offers_is_to_pin_whatever_requires_says(instance):
-    tdd, pr = instance.assignments.skills._needs(["tdd", "pr"], (("c/z",),))
+    tdd, pr = instance.library.skills.needs(["tdd", "pr"], (("c/z",),))
     assert (tdd.state, tdd.sources) == ("to_pin", [])
     assert (pr.state, pr.sources) == ("to_plug", ["c/z"])
 
@@ -567,7 +567,7 @@ def test_pull_with_skills_to_plug_succeeds_and_plugs_nothing(instance, remote):
     text = (remote / "agents" / "ravel.toml").read_text() + '\n[[requires]]\nsources = ["c/z"]\n'
     (remote / "agents" / "ravel.toml").write_text(text)
     commit_all(remote)
-    instance.assignments.skills.update("", DIRECTOR)
+    instance.library.skills.update("", DIRECTOR)
     t = instance.assignments.templates
     shown = t.preview("ravel", "acme/templates")
     assert [(n.name, n.state, n.sources) for n in shown.skills_needed] == [("tdd", "to_pin", []), ("pr", "to_plug", ["c/z"])]

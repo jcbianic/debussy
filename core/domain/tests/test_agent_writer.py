@@ -1,6 +1,6 @@
 """The one door that writes the keys of an agent's file (`Folder.write`, `identity.with_keys`): several keys in one write, under the
 agents' lock, by a temporary file and a `replace`, and a file the grammar refuses never reaches the disk. Reached through the package:
-the title (`Assignments.edit`) and the skills (`Library.install`) are its two callers."""
+the title (`Assignments.edit`) and the skills (`Installed.install`) are its two callers."""
 
 import fcntl
 import os
@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from debussy.agent import AgentEdit, Library
+from debussy.agent import AgentEdit
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
@@ -30,9 +30,9 @@ def skills(world, lead):
     for n in names:
         (lead.parent.parent / "skills" / n).mkdir(parents=True)
         (lead.parent.parent / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: d\n---\n")
-    library = Library(lead.parent, world.folder.parent / "runtime")
-    library.names = names  # type: ignore[attr-defined]
-    return library
+    installer = world.assignments._skills  # the skills of the world's agents, the instance's own
+    installer.names = names  # type: ignore[attr-defined]
+    return installer
 
 
 def test_the_title_and_the_description_are_written_in_one_replace(world, lead, monkeypatch):
@@ -71,7 +71,7 @@ def test_concurrent_writers_lose_no_key(skills, lead):
 
     def install(name):
         try:
-            skills._install("lead", [name], DIRECTOR)
+            skills.install("lead", [name], DIRECTOR)
         except Exception as e:  # pragma: no cover - the failure is the assertion below
             errors.append(e)
 
@@ -80,7 +80,7 @@ def test_concurrent_writers_lose_no_key(skills, lead):
         t.start()
     for t in threads:
         t.join()
-    assert not errors and sorted(skills._installed("lead")) == sorted(skills.names)
+    assert not errors and sorted(skills.read("lead")) == sorted(skills.names)
 
 
 def test_a_write_that_fails_before_its_replace_leaves_the_file_byte_for_byte_and_no_temporary_file(world, lead, monkeypatch):
@@ -97,7 +97,7 @@ def test_a_file_the_grammar_refuses_is_never_written(skills, lead):
     text = FILE.replace('model = "opus"', 'effort = "ultra"')
     lead.write_text(text)
     with pytest.raises(DomainError) as e:
-        skills._install("lead", ["s1"], DIRECTOR)
+        skills.install("lead", ["s1"], DIRECTOR)
     assert e.value.code == "BAD_AGENT" and lead.read_text() == text and sorted(p.name for p in lead.parent.iterdir()) == ["lead.toml"]
 
 
@@ -109,12 +109,12 @@ def test_a_write_is_read_back_at_once(world, lead):
 
 def test_a_new_key_goes_after_the_last_line_before_the_first_table_and_a_line_is_replaced_whole(skills, lead):
     lead.write_text('instructions = "x"\nskills = ["s0"]  # mine\n\n[[requires]]\nsources = ["a/b"]\n')
-    skills._install("lead", ["s1"], DIRECTOR)
+    skills.install("lead", ["s1"], DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\nskills = ["s0", "s1"]\n\n[[requires]]\nsources = ["a/b"]\n'
-    skills._uninstall("lead", ["s0", "s1"], DIRECTOR)
+    skills.uninstall("lead", ["s0", "s1"], DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\nskills = []\n\n[[requires]]\nsources = ["a/b"]\n'
     lead.write_text('instructions = "x"\n\n[[requires]]\nsources = ["a/b"]\n')
-    skills._install("lead", ["s2"], DIRECTOR)
+    skills.install("lead", ["s2"], DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\nskills = ["s2"]\n\n[[requires]]\nsources = ["a/b"]\n'
 
 

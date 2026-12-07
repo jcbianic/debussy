@@ -39,7 +39,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
-from debussy.library import FILE, Upstream
+from debussy.library import FILE, Upstream, inverted
 from debussy.plan import Plan
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
@@ -546,6 +546,7 @@ class World:
             draft=self.draft,
             names=lambda ids: self.assignments.agent_names(ids),
             files=lambda: self.assignments.installs(),
+            holders=lambda: inverted(self.assignments.installs()),
         )  # the fonds, shared with Assignments (`world.library.avatars`, `world.library.personas`); the ports are those `build.py` gives
         self.assignments = Assignments(
             ledger,
@@ -842,6 +843,14 @@ class World:
             draft=self.draft,
             clock=lambda: self.clock(),
         )
+
+    def fonds(self, runtime, fetch=None):
+        """The world's fonds kept in `runtime` (its copies and downloads under `library/`), every source it plugs played by `fetch(url, here)`:
+        what a test says of the libraries it plugs. Returns the catalogue of the skills."""
+        self.library.home = runtime / "library"
+        if fetch is not None:
+            self.library.fetch = fetch
+        return self.library.skills
 
     def runtime_for(self, settings):
         """The runtime on the world's ledger, for `settings`, Debussy's repository the fake upstream (`published`)."""
