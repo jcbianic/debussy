@@ -1024,6 +1024,27 @@ def file_world(tmp_path):
     w.close()
 
 
+class LocalLibrary:
+    """A Git repository that plays a library of skills: skills written in it and committed (a source a test plugs, `world.fonds`)."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+
+    def skill(self, name: str, description: str = "", folder: str | None = None, body: str = "") -> None:
+        where = self.root / (folder or name)
+        where.mkdir(parents=True, exist_ok=True)
+        (where / "SKILL.md").write_text(
+            f"---\nname: {name}\ndescription: {description or name + ' skill'}\n---\n{body or 'Body of ' + name}\n"
+        )
+
+    def commit(self, message: str = "skills") -> str:
+        ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(self.root), *ident, "commit", "-q", "-m", message], check=True)
+        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
 def write_agent(folder: Path, id: str, text: str = "", persona: str | None = None) -> None:
     """The agent's file `folder/<id>.toml`; with `persona` (the lines of its file), `personas/<id>.toml` beside `folder`, and the agent's
     line of `cast.toml` that says the persona plays it (ADR 0096). Without `persona`, who plays it is left as it was."""
