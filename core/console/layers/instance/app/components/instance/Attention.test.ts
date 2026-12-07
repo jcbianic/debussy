@@ -79,20 +79,23 @@ test("avatars changed in their source are one line, which leads to the library's
 });
 
 const agent = (id: string) => ({ id, name: id.toUpperCase() });
-const trouble = (server: string, status: string, ids: string[]) => ({ server, status, kind: "local", command: "", agents: ids.map(agent) });
-const failed = item({ kind: "mcp_failed", tone: "bad", connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("slack", "needs-auth", ["lead"])] });
+const trouble = (server: string, status: string, ids: string[], kind = "local", command = "") => ({ server, status, kind, command, agents: ids.map(agent) });
+const failed = item({
+  kind: "mcp_failed", tone: "bad",
+  connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("notes", "needs-auth", ["lead"]), trouble("slack", "needs-auth", ["lead"], "remote", "debussy account login --mcp slack")],
+});
 const unrestricted = item({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 2, agents: [agent("lead"), agent("scout")] });
 
 test("a connector line names its agents, each a link to its page, once", async () => {
   const { find, findAll } = await mount(Attention, { items: [failed], busy: "" });
   const links = findAll("[data-test=attention-mcp_failed] a[data-test=attention-agent]");
   assert.deepEqual(links.map((l) => [l.getAttribute("href"), l.textContent]), [["/agents/lead", "LEAD"], ["/agents/scout", "SCOUT"]]);
-  assert.match(find("[data-test=attention-mcp_failed]")!.textContent!, /github, slack/);
+  assert.match(find("[data-test=attention-mcp_failed]")!.textContent!, /github, notes, slack/);
 });
 
-test("a server that needs a login shows the command to run, and its Copy button emits it", async () => {
+test("352:C3 a server that needs a login shows the gateway's command, a server that only failed or starts a command none, and Copy emits it", async () => {
   const { find, findAll, emitted } = await mount(Attention, { items: [failed], busy: "" });
-  assert.deepEqual(findAll("[data-test=attention-command]").map((c) => c.textContent), ["debussy account login --mcp slack"]);   // github only failed: no command
+  assert.deepEqual(findAll("[data-test=attention-command]").map((c) => c.textContent), ["debussy account login --mcp slack"]);   // github only failed, notes starts a command: none
   (find("[data-test=attention-copy]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.copy, [["debussy account login --mcp slack"]]);
   assert.match(find("[data-test=attention-copy]")!.getAttribute("aria-label") ?? "", /slack/);

@@ -215,11 +215,10 @@ export const attentionAgents = (a: Attention): readonly { id: string; name: stri
   return [...seen.values()];
 };
 
-/** What an attention offers to copy: the command that logs in to a server that asked for it (`needs-auth`: none for a server that only
- * failed), and the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came; `server` is then empty). */
+/** What an attention offers to copy: the command the gateway gave for a connector (`command`: only a remote server that needs its login has one), and the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came; `server` is then empty). */
 export const attentionCommands = (a: Attention): readonly { id: string; server: string; command: string }[] =>
   a.kind === "repo_behind" ? (a.command ? [{ id: "repository", server: "", command: a.command }] : [])
-    : a.connectors.filter((c) => c.status === "needs-auth").map((c) => ({ id: c.server, server: c.server, command: `debussy account login --mcp ${c.server}` }));
+    : a.connectors.filter((c) => c.command).map((c) => ({ id: c.server, server: c.server, command: c.command }));
 
 /** A restart or an update seen from the page: asked, going (taken: the gateway still answers), down (it no longer does: only the console
  * sees that), back (the phase is done or failed). */
