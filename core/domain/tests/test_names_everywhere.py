@@ -1,6 +1,7 @@
 """A party is shown by its id and its name, whatever the view (ADR 0076): an id is what a command takes, the name is what a person reads,
 and renaming changes the name alone. The board and the agent are named by the views of Board, Card and Agent."""
 
+import pytest
 from pydantic import BaseModel
 
 from conftest import write_agent
@@ -86,7 +87,8 @@ def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_pa
     assert seen() == {"on-card": ("card:1", "Seconde"), "on-board": ("board:b", "Deux")}
 
 
-def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_description():  # 393:C10
+@pytest.mark.proves("393:C10")
+def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_description():
     from typing import get_args
 
     from debussy.agent import AgentListing, AgentPersona

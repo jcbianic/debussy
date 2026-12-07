@@ -2,6 +2,8 @@
 Steward, its watch's, each state's Stage Steward, each type's handler), the recruits each state names, the ones the team lists that
 hold nothing and are on no state, and one table of the names and faces of every agent it cites."""
 
+import pytest
+
 from conftest import write_agent
 
 TEXT = (
@@ -51,7 +53,8 @@ def test_a_board_without_steward_key_has_the_core_steward_and_no_watch(world):
     assert [a.agent for a in w.agents] == ["board-steward"]
 
 
-def test_the_workflow_agents_carry_their_title_and_description_and_none_when_the_file_writes_none(world):  # 393:C3
+@pytest.mark.proves("393:C3")
+def test_the_workflow_agents_carry_their_title_and_description_and_none_when_the_file_writes_none(world):
     agents(world, ravel=('title = "Product Owner"\ndescription = "Tient le cap."\n', 'name = "Ravel"\n'), satie=("", 'name = "Satie"\n'))
     w = world.boards.check('[board]\nname = "T"\nsteward = "ravel"\nrecruits = ["satie"]\n[[states]]\nid = "todo"\n').workflow
     by = {a.agent: a for a in w.agents}

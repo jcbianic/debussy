@@ -3,6 +3,8 @@
 import json
 import re
 
+import pytest
+
 from conftest import write_agent
 from debussy.board import CloneView
 from debussy.card import NewCard
@@ -78,7 +80,8 @@ def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
     assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
 
 
-def test_show_says_the_title_of_a_recruit_beside_its_name(world, cli):  # 393:C9
+@pytest.mark.proves("393:C9")
+def test_show_says_the_title_of_a_recruit_beside_its_name(world, cli):
     agents = world.folder.parent / "agents"
     agents.mkdir()
     write_agent(agents, "ravel", 'title = "Product Owner"\n', persona='name = "Ravel"\n')
@@ -640,7 +643,8 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "the instance's own board (self)" in shown and "group" not in shown
 
 
-def test_recruit_lists_what_a_board_could_recruit_by_name_and_title_then_adds_one_to_its_team(world, cli):  # 393:C9, 393:C10
+@pytest.mark.proves("393:C9", "393:C10")
+def test_recruit_lists_what_a_board_could_recruit_by_name_and_title_then_adds_one_to_its_team(world, cli):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     write_agent(agents, "ravel", 'title = "Product Owner"\ndescription = "Tient le cap."\n', persona='name = "Ravel"\n')
@@ -658,6 +662,9 @@ def test_recruit_lists_what_a_board_could_recruit_by_name_and_title_then_adds_on
         ("ravel", "Product Owner", "Tient le cap."),
         ("satie", "", ""),
     ]
+    write_agent(agents, "bach")
+    assert "bach" in cli("board", "recruit", "--id", "livraison").output.splitlines()  # no name: its id, said once
+    (agents / "bach.toml").unlink()
     r = cli("board", "recruit", "--id", "livraison", "--agent", "ravel")
     assert r.exit_code == 0 and r.output.strip() == "recruited ravel into livraison"
     assert 'recruits = ["ravel"]' in (world.folder / "livraison.toml").read_text()

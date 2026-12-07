@@ -20,7 +20,7 @@ test("the team lists every agent with its posts and its state, the Steward first
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
 });
 
-test("a recruitable option shows the candidate's title under its name, and nothing when its file writes none", async () => {   // 393:C2
+test("393:C2 a recruitable option shows the candidate's title under its name, and nothing when its file writes none", async () => {
   const options = [option("ravel", { title: "Product Owner", description: "Tient le cap." }), option("satie")];
   const { findAll } = await mount(Team, { recruits: [recruit("faure")], head: "faure", atWork: [], adding: true, options });
   const rows = findAll("[data-test=board-recruit-option]");

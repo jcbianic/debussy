@@ -74,7 +74,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Protocol, TypedDict
 
 from debussy.agent import (
     AgentPost,
@@ -1800,6 +1800,15 @@ def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[As
 STAGE_TALK = "stage-talk:"  # the thread of the conversation a stage steward holds with the board's steward, apart from the post's own
 
 
+class _Persona(Protocol):
+    """What an `AgentView` gives of an agent (Board does not import the brick's views)."""
+
+    name: str
+    face: str
+    title: str
+    description: str
+
+
 class _Read(TypedDict):
     agent_name: str
     has_face: bool
@@ -1807,7 +1816,7 @@ class _Read(TypedDict):
     description: str
 
 
-def _read_of(id: str, a: Any) -> _Read:
+def _read_of(id: str, a: _Persona | None) -> _Read:
     """What a person reads of an agent (its name, else its id; its face; its title and description, empty when its file writes none): said once,
     for the recruits and the recruitable."""
     return {

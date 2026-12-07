@@ -395,7 +395,9 @@ def recruit(
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(f"{titled(r.agent_name, r.title)} ({r.agent})" for r in found)
+        text = "\n".join(
+            titled(r.agent_name, r.title) if r.agent_name == r.agent else f"{titled(r.agent_name, r.title)} ({r.agent})" for r in found
+        )
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(

@@ -166,7 +166,7 @@ def list_agents(as_json: Json = False) -> None:
             lines.append(
                 f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
                 f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}"
-                + (f"  as {titled(r.name, r.title)}" if r.name else "")
+                + (f"  as {titled(r.name, r.title)}" if r.name else f"  as {r.title}" if r.title else "")
                 + (f"  in {r.department}" if r.department else "")
                 + (f"  keeps {', '.join(o.path + ('' if o.mode == 'shared' else ' (strict)') for o in r.owns)}" if r.owns else "")
             )
