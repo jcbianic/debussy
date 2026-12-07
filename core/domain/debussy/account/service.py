@@ -7,7 +7,7 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
                             a login already under way for the harness is replaced
     setup(caller, harness)  the CLI's own sign-in in the caller's terminal (Mistral Vibe's `--setup`), waited for: the account once the key is there;
                             INVALID NO_KEY when it is not. The gateway has no terminal: only the CLI calls it
-    connect(name, caller)   the login of an MCP server: its address (`Login`, `wants` the `redirect` URL, or `none`); `code(…, mcp=name)` ends it
+    connect(name, caller)   the login of an MCP server: its address (`Login`, `wants` the `redirect` URL); `code(…, mcp=name)` ends it
     code(code, caller, harness)   what that login waited for (the code the page gave, or the key), handed to it: the account once taken
     logout(caller, harness) log the harness's CLI out; refused while a session of that harness runs, since its next turn would fail
     expect(email, caller)   the account the instance expects Claude Code to be logged in to ("" none): a warning when it differs
@@ -62,7 +62,6 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.session import McpServer, Sessions
 
-ACCOUNT_CONNECTOR = "claude.ai "  # how Claude Code names a connector of the account: `claude.ai Gmail`
 WAITS = {
     "key": "collez la clé de la console",
     "redirect": "collez l'adresse où la page de connexion a mené",
@@ -133,24 +132,28 @@ class Accounts:
             return login
 
     def connect(self, name: str, caller: Caller = DIRECTOR) -> Login:
-        """The login of an MCP server, by its name: the remote server `mcp.toml` defines (declared to Claude Code first, with exactly its name,
-        url and headers, for the token is keyed by them: ADR 0098, M2b) or a connector of the account (`claude.ai …`, whose prompt asks for
-        nothing: the person finishes on its page). A server that starts a command has no login: INVALID `LOCAL_SERVER`. One login per server."""
+        """The login of an MCP server, by its name: the remote server `mcp.toml` defines, declared to Claude Code first with exactly its name,
+        url and headers, for the token is keyed by them (ADR 0098, M2b). A name `mcp.toml` does not define: NOT_FOUND `NO_SERVER`; a server
+        that starts a command has no login: INVALID `LOCAL_SERVER`; a harness that logs in to no MCP server: INVALID `NO_CONNECT`. One login per
+        server."""
         harness, provider = self._provider("")
         self._director_only(caller, "connecte un serveur MCP à", harness)
-        assert isinstance(provider, Connect)
+        if not isinstance(provider, Connect):
+            raise invalid("NO_CONNECT", f"{self._name(harness)} ne connecte aucun serveur MCP")
         server = self._server(name)
-        if server is None and not name.startswith(ACCOUNT_CONNECTOR):
-            raise not_found("NO_SERVER", f"{name} n'est défini dans aucun mcp.toml, et n'est pas un connecteur du compte claude.ai")
-        if server is not None and not server.url:
+        if server is None:
+            raise not_found("NO_SERVER", f"{name} n'est défini dans aucun mcp.toml")
+        if not server.url:
             raise invalid("LOCAL_SERVER", f"{name} lance une commande : il n'y a rien où se connecter")
         key = f"mcp:{name}"
         with self._logins:
             self._drop(key)
-            if server is not None:
-                values = dotenv.values(self._env_local, server.env) if self._env_local is not None else {}
-                provider.declare(name, server, values)
-            prompt = provider.connect(name, server is not None)
+        # the declaration (`mcp remove`, `mcp add`: up to 30 s each) holds no lock: `show`, which the console reads again, takes it
+        values = dotenv.values(self._env_local, server.env) if self._env_local is not None else {}
+        provider.declare(name, server, values)
+        with self._logins:
+            self._drop(key)  # one that began meanwhile is replaced, as a second `connect` replaces the first
+            prompt = provider.connect(name)
             login = Login(url=prompt.url, started_at=self._clock(), wants=prompt.wants)
             self._pending[key] = (prompt, login)
             return login
@@ -185,7 +188,7 @@ class Accounts:
             prompt = self._pending[key][0]
             said = prompt.ended()
             if said is None:
-                if not code.strip() and prompt.wants != "none":
+                if not code.strip():
                     raise invalid("EMPTY", WAITS[prompt.wants])
                 try:
                     said = prompt.answer(code.strip())

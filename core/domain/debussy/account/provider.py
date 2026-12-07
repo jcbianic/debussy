@@ -87,7 +87,7 @@ class Prompt(Protocol):
     url: str
 
     @property
-    def wants(self) -> Literal["code", "key", "redirect", "none"]: ...  # read-only: an adapter may say fewer (Vibe's is always a key)
+    def wants(self) -> Literal["code", "key", "redirect"]: ...  # read-only: an adapter may say fewer (Vibe's is always a key)
 
     def answer(self, secret: str) -> Answer: ...
     def ended(self) -> Answer | None: ...
@@ -126,10 +126,10 @@ class Meter(Protocol):
 class Connect(Protocol):
     """A CLI that logs in to the MCP servers it declares (Claude Code's `mcp login`), apart from `Provider` as `Setup` is: `declare` adds
     the remote server to its own scope (replacing one of that name), `login` starts the login of a server it knows by name, whose
-    prompt `wants` the `redirect` URL pasted back, or `none` (a connector of the account: the person finishes on its page)."""
+    prompt `wants` the `redirect` URL pasted back."""
 
     def declare(self, name: str, server: McpServer, values: Mapping[str, str]) -> None: ...
-    def connect(self, name: str, declared: bool) -> Prompt: ...
+    def connect(self, name: str) -> Prompt: ...
 
 
 @runtime_checkable

@@ -69,10 +69,13 @@ class Claude:
         headers = [x for k, v in entry.get("headers", {}).items() for x in ("--header", f"{k}: {v}")]
         said = self._run("mcp", "add", "--scope", "local", "--transport", server.transport, name, server.url, *headers, cwd=folder)
         if said.code != 0:
-            raise not_found("CLAUDE", f"claude mcp add {name} : {said.last}")
+            last = said.last
+            for value in entry.get("headers", {}).values():  # a refusal may repeat the command line it was given
+                last = last.replace(value, "…")
+            raise not_found("CLAUDE", f"claude mcp add {name} : {last}")
 
-    def connect(self, name: str, declared: bool) -> Prompt:
-        return self._start(("mcp", "login", name, "--no-browser"), self._login_folder(), "redirect" if declared else "none")
+    def connect(self, name: str) -> Prompt:
+        return self._start(("mcp", "login", name, "--no-browser"), self._login_folder(), "redirect")
 
     def _login_folder(self) -> Path:
         """The folder `mcp` commands run in: Claude Code keeps a local server by folder, so one declared here is seen by no agent."""
@@ -80,7 +83,7 @@ class Claude:
         self._login_dir.mkdir(parents=True, exist_ok=True)
         return self._login_dir
 
-    def _start(self, args: tuple[str, ...], cwd: Path | None, wants: Literal["code", "redirect", "none"]) -> Prompt:
+    def _start(self, args: tuple[str, ...], cwd: Path | None, wants: Literal["code", "redirect"]) -> Prompt:
         try:
             proc = subprocess.Popen(
                 [self._claude, *args],
@@ -110,7 +113,8 @@ class Claude:
                 env=self._env(),
             )
         except (OSError, subprocess.TimeoutExpired) as e:
-            raise not_found("CLAUDE", f"{self._claude} {' '.join(args)} : {e}") from None
+            # the verb alone: `mcp add` carries a header's value, which `TimeoutExpired` repeats in its text
+            raise not_found("CLAUDE", f"{self._claude} {' '.join(args[:2])} : {type(e).__name__}") from None
         return Answer(r.returncode, r.stdout, r.stderr)
 
 
@@ -137,8 +141,8 @@ class ClaudeAccount:
     def declare(self, name: str, server: McpServer, values: Mapping[str, str]) -> None:
         self.claude.declare(name, server, values)
 
-    def connect(self, name: str, declared: bool) -> Prompt:
-        return self.claude.connect(name, declared)
+    def connect(self, name: str) -> Prompt:
+        return self.claude.connect(name)
 
     def probe(self, folder: Path) -> Probe:
         said = self.claude.probe(folder)
@@ -160,7 +164,7 @@ class ClaudeAccount:
 class Prompt:
     """`claude auth login`, started: what it prints is read by a thread of its own, so that it never blocks on its output."""
 
-    def __init__(self, proc: subprocess.Popen[str], timeout: float, wants: Literal["code", "key", "redirect", "none"] = "code"):
+    def __init__(self, proc: subprocess.Popen[str], timeout: float, wants: Literal["code", "key", "redirect"] = "code"):
         self._proc, self._timeout, self.wants = proc, timeout, wants
         self._printed: list[str] = []
         self._ready = threading.Event()  # its address is read, or it has ended without one

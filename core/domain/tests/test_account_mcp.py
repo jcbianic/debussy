@@ -3,12 +3,14 @@ to Claude Code (`claude mcp add`, in a folder of its own), then starts `claude m
 Claude Code is played by fake-claude-auth.py, which imitates the lines the ADR copied (`world.claude`)."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.settings import Settings
 
 NOTION = 'url = "https://mcp.notion.com/mcp"\nenv = ["NOTION_TOKEN"]\nheaders = { Authorization = "Bearer ${NOTION_TOKEN}" }\n'
 LOCAL = 'command = "notes-server"\n'
@@ -75,25 +77,22 @@ def test_connecting_again_replaces_the_declaration(world):
 
 @pytest.mark.proves("352:C6")
 def test_the_server_is_declared_in_a_folder_no_agent_works_in_and_never_in_the_user_scope(world):
+    """What the fake proves is what is asked of Claude Code: the local scope, from `<runtime>/mcp-login`. That Claude Code then shows the
+    server to no other folder is measured with the real one (ADR 0098, M2c), not played here."""
     defined(world, f"[notion]\n{NOTION}")
     world.accounts.connect("notion")
     _, (here, add), _ = calls(world)
     assert add[add.index("--scope") + 1] == "local"
-    assert Path(here).name == "mcp-login" and not Path(here).is_relative_to(world.folder.parent / "agents")
-    # Claude Code keeps a local server by folder: an agent without a key, working elsewhere, does not see it
-    claude = world.accounts._providers["claude"].claude
-    elsewhere = world.folder.parent / "work"
-    elsewhere.mkdir()
-    assert claude._run("mcp", "list", cwd=elsewhere).out.strip() == ""
-    assert claude._run("mcp", "list", cwd=Path(here)).out.strip() == "notion"
+    login = Path(here)
+    runtime = login.parent
+    assert login.name == "mcp-login" and not login.is_relative_to(world.folder.parent / "agents")
+    # where an agent works: a card's bench, a clone, a copy; none is the login folder nor under it, and the login folder is under none
+    for worksite in (Settings(home=None, runtime=runtime).benches, runtime / "clones", runtime / "copies"):
+        assert login != worksite and login not in worksite.parents and worksite not in login.parents
 
 
-@pytest.mark.proves("352:C6")
-def test_a_claude_ai_connector_gives_an_address_and_no_prompt(world):
-    login = world.accounts.connect("claude.ai Gmail")
-    assert login.url.startswith("https://claude.ai/api/organizations/") and login.wants == "none"
-    assert [a[1][1] for a in calls(world)] == ["login"]  # nothing declared: the account already has it
-    assert world.accounts.code("", mcp="claude.ai Gmail")
+def test_a_server_that_starts_a_command_has_no_login_is_below(world):
+    pass
 
 
 @pytest.mark.proves("352:C6")
@@ -104,10 +103,11 @@ def test_a_server_that_starts_a_command_has_no_login(world):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "LOCAL_SERVER") and calls(world) == []
 
 
-def test_an_unknown_server_is_not_found(world):
+@pytest.mark.parametrize("name", ["nope", "claude.ai Gmail"])  # a connector of the account is no server of mcp.toml: no login
+def test_a_name_mcp_toml_does_not_define_is_not_found(world, name):
     with pytest.raises(DomainError) as e:
-        world.accounts.connect("nope")
-    assert e.value.kind is Kind.NOT_FOUND
+        world.accounts.connect(name)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_SERVER") and calls(world) == []
 
 
 def test_a_session_may_not_connect(world):
@@ -121,3 +121,27 @@ def test_no_header_value_is_in_what_the_login_says(world):
     defined(world, f"[notion]\n{NOTION}")
     assert "tok-1" not in world.accounts.connect("notion").model_dump_json()
     assert json.dumps(world.accounts.show().model_dump()).count("tok-1") == 0
+
+
+def test_a_claude_that_refuses_the_declaration_leaks_no_header_value(world):
+    defined(world, f"[notion]\n{NOTION}")
+    world.claude(add_fails=True)
+    with pytest.raises(DomainError) as e:
+        world.accounts.connect("notion")
+    assert e.value.code == "CLAUDE" and "tok-1" not in e.value.why
+
+
+def test_a_claude_that_times_out_declaring_the_server_leaks_no_header_value(world, monkeypatch):
+    """The value is on the command line of `mcp add`, which a `TimeoutExpired` repeats in its text."""
+    defined(world, f"[notion]\n{NOTION}")
+    run = subprocess.run
+
+    def hang(cmd, *args, **kwargs):
+        if "add" in cmd:
+            raise subprocess.TimeoutExpired(cmd, 30)
+        return run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", hang)
+    with pytest.raises(DomainError) as e:
+        world.accounts.connect("notion")
+    assert e.value.code == "CLAUDE" and "tok-1" not in e.value.why and "Bearer" not in e.value.why
