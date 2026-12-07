@@ -549,6 +549,7 @@ def test_each_kind_of_connector_problem_is_one_line_with_its_tone_and_its_agents
     ]
     failed, undeclared, undefined, _, unrestricted = got
     assert [(c.server, c.status, [x.id for x in c.agents]) for c in failed.connectors] == [("github", "needs-auth", ["lead", "scout"])]
+    assert [c.command for c in failed.connectors] == [""]  # a server that starts a command has no login
     assert undeclared.connectors[0].server == "claude_ai_Gmail"
     assert (undefined.why, undefined.connectors[0].server) == ("mcp.toml : cassé", "ghost")
     assert (unrestricted.act, unrestricted.count, [x.id for x in unrestricted.agents]) == ("agents", 2, ["lead", "scout"])
@@ -624,3 +625,21 @@ def test_no_repository_line_without_a_followed_branch(state):
         repository=repo_view(state=state, behind=2, ahead=2),
     )
     assert [a.kind for a in got] == ["no_session"]
+
+
+@pytest.mark.proves("352:C3")
+def test_a_remote_server_to_reconnect_carries_the_command_that_logs_in_and_only_it():
+    lead = AgentLink(id="lead", name="Lead")
+    t = ConnectorTroubles(
+        failed=[
+            ConnectorTrouble(server="notion", status="needs-auth", kind="remote", agents=[lead]),
+            ConnectorTrouble(server="linear", status="failed", kind="remote", agents=[lead]),
+            ConnectorTrouble(server="notes", status="needs-auth", kind="local", agents=[lead]),
+        ],
+    )
+    failed = waits_with(t)[0]
+    assert [(c.server, c.command) for c in failed.connectors] == [
+        ("notion", "debussy account login --mcp notion"),
+        ("linear", ""),  # failed is not a login to make
+        ("notes", ""),
+    ]

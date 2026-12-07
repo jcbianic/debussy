@@ -79,7 +79,7 @@ test("avatars changed in their source are one line, which leads to the library's
 });
 
 const agent = (id: string) => ({ id, name: id.toUpperCase() });
-const trouble = (server: string, status: string, ids: string[]) => ({ server, status, remote: false, agents: ids.map(agent) });
+const trouble = (server: string, status: string, ids: string[]) => ({ server, status, kind: "local", command: "", agents: ids.map(agent) });
 const failed = item({ kind: "mcp_failed", tone: "bad", connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("slack", "needs-auth", ["lead"])] });
 const unrestricted = item({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 2, agents: [agent("lead"), agent("scout")] });
 

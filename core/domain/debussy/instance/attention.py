@@ -12,7 +12,8 @@
                                has not started again (`window`, `until`: "" no end known, `count`: the cards
                                waiting in line for it); replaces `pace`
         mcp_failed      bad    a connector failed in the last run that judged it (`connectors`, with the agents it   —
-                               failed for; `status` `needs-auth`: the Director's login to make)
+                               failed for; `status` `needs-auth`: the Director's login to make, and for a remote
+                               server `command` says it: a table renamed or whose url or headers changed fails so)
         mcp_undeclared  bad    a connector seen in the last strict run of an agent that did not name it: a leak     —
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
@@ -79,6 +80,18 @@ class Change(View):
     reconfigured: bool = False  # `extensions`: the same names, but a configuration moved (never shown: it may hold a secret)
 
 
+class ConnectorToFix(ConnectorTrouble):
+    """A connector of the attention: what Agent says of it, and `command`, the one that logs in to it ("" none: only a remote server
+    that needs its login has one; Agent cannot say it, Account being above it)."""
+
+    command: str = ""
+
+
+def _to_fix(t: ConnectorTrouble) -> ConnectorToFix:
+    login = t.kind == "remote" and t.status == "needs-auth"
+    return ConnectorToFix(**t.model_dump(), command=f"debussy account login --mcp {t.server}" if login else "")
+
+
 class Attention(View):
     kind: Literal[
         "ledger_mismatch",
@@ -127,7 +140,7 @@ class Attention(View):
     )  # template_changed: the avatars' file names and the personas' words; miscast: the personas in cause (words, never an id); miscast: the personas in cause
     window: str = ""  # quota: the window that reopens last (five_hour, seven_day…)
     until: str = ""  # quota: when it does; "" no end is known
-    connectors: list[ConnectorTrouble] = Field(
+    connectors: list[ConnectorToFix] = Field(
         default_factory=list
     )  # mcp_failed, mcp_undeclared, mcp_undefined: the servers, each with its agents
     agents: list[AgentLink] = Field(default_factory=list)  # mcp_unrestricted: the agents that name no connector (`count` of them)
@@ -238,7 +251,7 @@ def attention(
         out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until, count=queued))
     c = connectors or ConnectorTroubles()
     if c.failed:
-        out.append(Attention(kind="mcp_failed", tone="bad", connectors=c.failed))
+        out.append(Attention(kind="mcp_failed", tone="bad", connectors=[_to_fix(t) for t in c.failed]))
     if c.undeclared:
         out.append(Attention(kind="mcp_undeclared", tone="bad", connectors=c.undeclared))
     if paused:

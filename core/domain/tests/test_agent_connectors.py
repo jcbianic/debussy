@@ -1,6 +1,8 @@
 """The state of an agent's MCP connectors, one rule (ADR 0098, D10): worked out of what Session kept of its runs
 (`ServerSeen`), the servers it names and those `mcp.toml` defines. The pure rule on its own, then through `Assignments.agent`."""
 
+import pytest
+
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.agent import model as d
 from debussy.session import ServerSeen
@@ -181,7 +183,7 @@ def test_a_failed_server_names_its_agents_and_goes_with_a_connected_run(world):
     assert a.connector_troubles().failed == []
     run_of(world, a, "lead", (("github", "needs-auth"),))
     (t,) = a.connector_troubles().failed
-    assert (t.server, t.status, t.remote, ids(t.agents)) == ("github", "needs-auth", False, ["lead"])
+    assert (t.server, t.status, t.kind, ids(t.agents)) == ("github", "needs-auth", "local", ["lead"])
     run_of(world, a, "scout", (("github", "failed"),))
     (t,) = a.connector_troubles().failed
     assert ids(t.agents) == ["lead", "scout"]
@@ -249,13 +251,13 @@ def test_a_mixed_instance_is_told_whole(world):
             {
                 "server": "github",
                 "status": "needs-auth",
-                "remote": False,
+                "kind": "local",
                 "agents": [{"id": "lead", "name": "lead"}, {"id": "open", "name": "open"}, {"id": "scout", "name": "scout"}],
             },
-            {"server": "linear", "status": "failed", "remote": False, "agents": [{"id": "scout", "name": "scout"}]},
+            {"server": "linear", "status": "failed", "kind": "local", "agents": [{"id": "scout", "name": "scout"}]},
         ],
-        "undeclared": [{"server": "claude_ai_Gmail", "status": "undeclared", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
-        "undefined": [{"server": "ghost", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "undeclared": [{"server": "claude_ai_Gmail", "status": "undeclared", "kind": "", "agents": [{"id": "lead", "name": "lead"}]}],
+        "undefined": [{"server": "ghost", "status": "undefined", "kind": "", "agents": [{"id": "lead", "name": "lead"}]}],
         "unrestricted": [{"id": "open", "name": "open"}],
         "unreadable": "",
     }
@@ -267,7 +269,7 @@ def test_an_unreadable_file_is_told_whole(world):
     assert a.connector_troubles().model_dump() == {
         "failed": [],
         "undeclared": [],
-        "undefined": [{"server": "github", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
+        "undefined": [{"server": "github", "status": "undefined", "kind": "", "agents": [{"id": "lead", "name": "lead"}]}],
         "unrestricted": [{"id": "open", "name": "open"}],
         "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
     }
@@ -339,3 +341,14 @@ def test_the_mode_of_a_key_is_the_brick_s_word_in_every_view(world):
     assert a.agent("locked").connectors.mode == "none" and a.agent("free").connectors.mode == "account"
     assert a.agent("named").connectors.attachable == [] and a.agent("free").connectors.attachable == ["github"]
     assert d.mode(None, False) == "account" and d.mode([], False) == "none" and d.mode(["a"], True) == "unread"
+
+
+@pytest.mark.proves("352:C3")
+def test_a_url_table_changed_since_its_login_fails_as_a_remote_one_the_next_run(world):
+    root, a = team(world, {"lead": 'mcp = ["notion"]\n'}, '[notion]\nurl = "https://mcp.notion.com/mcp"\n')
+    run_of(world, a, "lead", (("notion", "connected"),))
+    assert a.connector_troubles().failed == []
+    (root / "mcp.toml").write_text('[notion]\nurl = "https://mcp.notion.com/other"\n')  # the token is keyed by the url (ADR 0098, M2b)
+    run_of(world, a, "lead", (("notion", "needs-auth"),), "Encore.")
+    (t,) = a.connector_troubles().failed
+    assert (t.server, t.status, t.kind) == ("notion", "needs-auth", "remote")
