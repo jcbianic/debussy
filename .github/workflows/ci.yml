@@ -6,8 +6,9 @@ name: ci
 # `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
 # `full` runs `debussy test` (e2e included) on every push to `next` and by hand, never on a pull request, where it shows as skipped.
-# It is not required: `fast` keeps the gate. When it fails it publishes the JUnit reports written so far (`full-reports`); a red run
-# never writes debussy-report.json, since `debussy test` stops at the first failing step.
+# It is not required: `fast` keeps the gate. Its run summary (tab Summary) reads the JUnit files there are, red or green, and the figures of
+# debussy-report.json; it publishes the JUnit reports (`full-reports`) every time. A red run never writes debussy-report.json,
+# since `debussy test` stops at the first failing step.
 # The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix,
 # or the required check never shows up and every pull request is blocked.
 
@@ -81,8 +82,14 @@ jobs:
       - name: Full suite
         working-directory: core
         run: uv run debussy test
+      - name: Summary
+        if: always()
+        run: >
+          python3 core/tools/ci_summary.py --report core/.venv/debussy-report.json
+          pytest=core/.venv/junit-pytest.xml console=core/console/node_modules/.junit-test.xml
+          e2e=core/console/node_modules/.junit-e2e.xml >> "$GITHUB_STEP_SUMMARY"
       - name: Reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: full-reports
