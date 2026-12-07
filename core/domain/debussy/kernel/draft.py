@@ -8,7 +8,9 @@ gesture on a branch of its own and has it published.
     draft.record(paths, said, caller)   the gesture done: `paths` (relative to the root, a path that is gone included), `said` its words
                                         (`board edit rr0xwy`), `caller` who did it; REFUSED `DRAFT_BUSY` while the draft is being resolved
     draft.removed()                     the paths (relative to the root) the draft deletes from what it was made of, recorded or not: a deletion that
-                                        waits. A file the draft merely lacks, because the root received it since, is not one"""
+                                        waits. A file the draft merely lacks, because the root received it since, is not one
+    draft.committed(path)               the short id of the last commit of `path` (relative to the root) when the file holds nothing that is not
+                                        recorded; None when it is modified, not recorded or never committed, and always for `InPlace` (card 385, T6b)"""
 
 from __future__ import annotations
 
@@ -30,6 +32,8 @@ class Draft(Protocol):
 
     def removed(self) -> set[str]: ...
 
+    def committed(self, path: str) -> str | None: ...
+
 
 @dataclass(frozen=True)
 class InPlace:
@@ -42,6 +46,9 @@ class InPlace:
 
     def removed(self) -> set[str]:
         return set()
+
+    def committed(self, path: str) -> str | None:
+        return None
 
 
 type Touched = Callable[[str], None]  # says a path (relative to the draft's root) a verb wrote or removed

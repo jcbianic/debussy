@@ -224,7 +224,6 @@ class Assignments:
         ids: Ids | None = None,
         upstream: Upstream | None = None,
         journal: Journal | None = None,
-        committed: Callable[[str], str | None] = lambda path: None,
         draft: Draft | None = None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
@@ -249,9 +248,6 @@ class Assignments:
             (),
             _Personas(),
         )  # the personas worked out, and the stamps of the files they come from
-        self._committed = (
-            committed  # the short id of a file's last commit in the draft when it is recorded there: the brick above's, the module Git's
-        )
         self._w = Gestures(
             draft, agents.parent if agents is not None else None
         )  # where the verbs write, and the gesture each is (ADR 0063, D3)
@@ -927,7 +923,7 @@ class Assignments:
     def _commit_of(self, id: str) -> Commit:
         """Where the file of `id` stands in the draft: `committed` (with its short id) when it is recorded there, `written` when it is not (the
         draft keeps no account: a folder that is no repository of its own)."""
-        clean = self._committed(f"{AGENTS}/{id}.toml")
+        clean = self._w.draft.committed(f"{AGENTS}/{id}.toml")
         return Commit(state="committed", hash=clean) if clean else Commit(state="written")
 
     def instructions(self, id: str) -> Instructions:
