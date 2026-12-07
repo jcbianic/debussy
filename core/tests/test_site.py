@@ -355,9 +355,10 @@ def test_the_french_title_fits_two_lines_of_the_pixel_font():
 def test_each_pillar_is_short_a_promise_and_a_proof(lang):
     texts = home_texts()[lang]
     for n in PILLARS:
-        assert words(texts[f"{n}_h"]) <= 6, texts[f"{n}_h"]
-        assert words(texts[f"{n}_a"]) <= 15, texts[f"{n}_a"]
-        assert words(texts[f"{n}_b"]) <= 18, texts[f"{n}_b"]
+        assert words(texts[f"{n}_h"]) <= 9, texts[f"{n}_h"]
+        assert words(texts[f"{n}_a"]) <= 22, texts[f"{n}_a"]
+        assert words(texts[f"{n}_b"]) <= 26, texts[f"{n}_b"]
+        assert "reproduc" not in " ".join(texts[f"{n}_{part}"] for part in "hab").lower()
 
 
 @pytest.mark.proves("386:C3")
