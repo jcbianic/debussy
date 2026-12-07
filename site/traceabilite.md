@@ -38,16 +38,16 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
 
 | # | Texte EN / FR | Source | Statut |
 |---|---|---|---|
-| 1 | Focus your attention on what matters. / Concentrez votre attention sur ce qui compte. (h1, image de partage) | README : « answer only the questions that need you » | tenue (slogan, aucun fait) |
-| 2 | Direct a team of code agents. Answer only the questions that need you. / Dirigez une équipe d'agents de code. Ne répondez qu'aux questions qui ont besoin de vous. (sous-titre, image de partage) | README, première phrase | tenue |
+| 1 | **386** Control what matters. The rest runs itself. / La main sur ce qui compte. Le reste avance seul. (h1, image de partage) | Cadrage de la carte 386 ; les piliers qui le portent sont les n° 71 à 76 | tenue (slogan, aucun fait) |
+| 2 | **386** Your code agents move the work along paths you write. They stop for you only where you decided to decide, and everything they do stays in view. / Vos agents de code font avancer le travail sur des chemins que vous écrivez. Ils ne s’arrêtent pour vous que là où vous avez choisi de décider, et tout ce qu’ils font reste sous vos yeux. (sous-titre, image de partage) | Gloss. Definition, Gate, Journal ; détail aux n° 71 à 76 | tenue |
 | 3 | Debussy is open source (Apache-2.0). Agents work in small steps you can review one by one. It runs on your machine. / Debussy est open source (Apache-2.0). Les agents avancent par petites étapes que vous relisez une à une. Il tourne sur votre machine. | README (« small steps you can review one by one », « runs on your machine ») ; `LICENSE` | tenue après P1 |
 | 4 | Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents. / Fait par Jean-Christophe Bianic. C'est l'outil avec lequel je dirige mes propres agents. | Déclaration du Directeur | tenue |
 | 5 | For developers who already run code agents every day. macOS and Linux. / Pour les développeurs qui font déjà tourner des agents de code tous les jours. macOS et Linux. | Public visé (cadrage) ; `install.sh` (`uname` : Darwin, Linux) | tenue |
 | 6 | **288** Install / Installer (bouton principal du héros, de l'en-tête, du dock) ; View on GitHub / Voir sur GitHub ; GitHub (en-tête) | Navigation : ancre `#install`, lien du dépôt | sans objet ; liens GitHub après P2 |
 | 6 bis | **324** Docs / Docs (lien de l’en-tête, vers la page Concepts) | Navigation : `docs/concepts/index.html` | sans objet |
 | 7 | Apache-2.0 · Debussy is the name of this project; the license doesn't grant it. / Apache-2.0 · Debussy est le nom de ce projet ; la licence ne le concède pas. (pied) | `LICENSE` §6 (Trademarks) ; README, « License » | tenue après P1 |
-| 8 | **288** Debussy lets one person direct a team of code agents and answer only the questions that need them. Open source, Apache-2.0. (meta description, `og:description`, `twitter:description` ; FR : description traduite par le script) | README ; `LICENSE` | tenue après P1 |
-| 9 | **288** Image de partage (`og.png`) : n° 1, n° 2, « debussy.sh », « Open source · Apache-2.0 » ; texte alternatif « Debussy: direct a team of code agents. Answer only the questions that need you. » | n° 1, 2, 3 ; `BASE_URL` | tenue après P1 |
+| 8 | **386** Control what matters. The rest runs itself: your code agents move the work along paths you write. Open source, Apache-2.0. (meta description, `og:description`, `twitter:description` ; FR : description traduite par le script) | n° 1, n° 2 ; `LICENSE` | tenue après P1 |
+| 9 | **386** Image de partage (`og.png`) : n° 1, n° 2, « debussy.sh », « Open source · Apache-2.0 » ; texte alternatif « Debussy: control what matters. The rest runs itself. » | n° 1, 2, 3 ; `BASE_URL` | tenue après P1 |
 
 ## La vidéo de la console (carte 327)
 

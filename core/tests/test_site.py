@@ -300,6 +300,14 @@ def test_each_excerpt_is_the_real_file_line_for_line_in_order(tmp_path, section,
         at = real.index(line.rstrip(), at) + 1
 
 
+def test_the_share_image_says_the_home_pages_title_and_promise():
+    body = (REPO_ROOT / "site/src/body-1.html").read_text(encoding="utf-8")
+    og = (REPO_ROOT / "site/src/og.html").read_text(encoding="utf-8")
+    for key in ("h1a", "h1b", "promise"):
+        text = re.search(rf'data-t="{key}">(.*?)</', body, re.S).group(1)
+        assert text in og, f"og.html does not say the home page's {key}: {text!r}"
+
+
 @pytest.mark.proves("324:C8")
 def test_every_key_of_the_concepts_page_is_cited_in_its_section_of_the_traceability(tmp_path):
     html = built(tmp_path)[CONCEPTS]
