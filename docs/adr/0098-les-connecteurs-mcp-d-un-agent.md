@@ -3,7 +3,7 @@
 **Statut** : accepté (2026-11-26), cadrage de la carte 185 validé par le Directeur. **Amende** l'ADR 0090 (le Kit gagne `mcp`) et
 l'ADR 0066 (ce que l'isolation d'une session écarte : les connecteurs du compte, en plus des skills du dépôt). Le numéro est le premier
 libre de `next` à la rédaction : à revérifier à la fusion. Les sections « Connexion distante » (T1c) et « État » (T2) viendront avec
-leurs tickets. La section « Mesures (carte 352, T1) » consigne M1 et M2a ; M2b et M2c restent à faire avec le Directeur.
+leurs tickets. La section « Mesures (carte 352, T1) » consigne M1 et M2 (a, b, c).
 
 ## Le contexte
 
@@ -147,7 +147,7 @@ Forme du connecteur (`claude mcp list`, `claude mcp get "claude.ai Gmail"`) : sc
 **Verdict M1 : non, au sens voulu.** Aucun candidat ne garde *le connecteur claude.ai* : (ii) l'écarte, (iii) ne change rien. (i) donne
 un serveur *déclaré* par nous, qui se connecte pour Gmail seulement : le même nom d'hôte en `docs`, `stripe` ou `inklyne` ne reprend pas
 le jeton du compte. Le succès de Gmail n'est donc pas une reprise générale du connecteur du compte ; sa cause (un jeton rangé pour cette
-url dans le dossier de l'instance ?) ne s'établit qu'avec M2b. Nom sous lequel Gmail paraît en (i) : `gmail`, jamais `claude_ai_Gmail`.
+url dans le dossier de l'instance ?) n'est pas un jeton `mcpOAuth` (M2b : aucune entrée `gmail`). Nom sous lequel Gmail paraît en (i) : `gmail`, jamais `claude_ai_Gmail`.
 
 ### M2 : le login d'un connecteur distant
 
@@ -167,24 +167,55 @@ url dans le dossier de l'instance ?) ne s'établit qu'avec M2b. Nom sous lequel 
   ```
 
   Pas de code à recoller pour un connecteur claude.ai : l'autorisation se finit sur claude.ai. L'invite « paste the redirect URL » d'un
-  serveur propre n'a pas pu être relevée (aucun serveur défini dans les portées) : à faire avec M2b.
-- **M2b : à faire, avec le Directeur** (navigateur). Il faut un serveur OAuth réel défini dans une portée de Claude Code, p. ex.
-  `CLAUDE_CONFIG_DIR=<dossier instance> claude mcp add --transport http notion https://mcp.notion.com/mcp`, puis
-  `claude mcp login notion --no-browser` (relever l'invite, finir dans le navigateur), puis, pour les clés seules :
-  macOS `security dump-keychain | grep -i "claude code"` (nom de l'élément), puis un filtre qui n'imprime que les clés de `mcpOAuth` ;
-  Linux, les clés de `$CLAUDE_CONFIG_DIR/.credentials.json`. Contre-essais : même url sous un autre nom, même nom avec une autre url.
-  Le même relevé de clés dit aussi pourquoi Gmail se connecte en M1 (i). Puis `claude mcp remove notion`.
-- **M2c : à faire, après M2b.** `claude -p ok --model haiku --output-format stream-json --verbose --max-turns 1 --no-session-persistence
-  --setting-sources "" --mcp-config m2.json --strict-mcp-config` (dans `/tmp/card-352/mesures/`) : attendu `notion: connected` à l'`init`.
-  Le risque consigné si M2b le confirme : un jeton rangé par nom (renommer une table redemande un login) ou par empreinte (changer l'url).
+  serveur propre n'a pas pu être relevée (aucun serveur défini dans les portées) : relevée ensuite (voir ci-dessous).
+- **Invite d'un serveur propre** (relevée par le Directeur, `notion`, `https://mcp.notion.com/mcp`) :
+  `claude mcp add --transport http notion https://mcp.notion.com/mcp` écrit « Added HTTP MCP server notion … to local config » (portée
+  **locale d'un projet**, dans le `.claude.json` du dossier Claude, `[project: …]`) ; puis `Starting authentication for "notion"…`,
+  `Visit this URL to authorize: <url>`, `Waiting for authorization… (^C to cancel)`, `Or paste the redirect URL here: `, et, une fois
+  fini, `Authenticated with "notion". Its tools are now available in Claude Code.` L'invite demande **l'URL de redirection**, pas un code.
+- **M2b : la clé du jeton est le nom plus une empreinte de la configuration.** Où : sur macOS, l'élément du trousseau
+  `Claude Code-credentials-<8 hex>`, avec `<8 hex>` = les 8 premiers hex du sha-256 du chemin de `CLAUDE_CONFIG_DIR` (ici `1fc95154` ;
+  sur Linux, `$CLAUDE_CONFIG_DIR/.credentials.json`). Sa valeur est un JSON à deux clés, `claudeAiOauth` et `mcpOAuth`. Les clés de
+  `mcpOAuth` ont la forme `<nom>|<16 hex>` (`notion|eac663…`, `inklyne|…`, `stripe|…`, `plugin:hostinger:hostinger|…`) ; les champs
+  (noms seuls) d'une entrée complète : `accessToken`, `refreshToken`, `expiresAt`, `clientId`, `issuer`, `redirectUri`, `scope`,
+  `serverName`, `serverUrl`, `discoveryState` ; une entrée sans login n'a que `accessToken`, `discoveryState`, `serverName`, `serverUrl`.
+  Les connecteurs claude.ai (`claude.ai Gmail`…) n'y figurent pas sous ce nom. Contre-essais, sans nouveau login (sessions `-p` strictes
+  avec `--mcp-config`, `notion` connecté au départ) :
+
+  | Configuration | `init` | Clé lue |
+  |---|---|---|
+  | `notion`, même url | `notion: connected` | `notion\|eac663…` |
+  | `notion2`, **même url**, autre nom | `needs-auth` | `notion2\|eac663…` : même empreinte, autre nom, jeton absent |
+  | `notion`, **autre url** (`…/mcp/other`) | `needs-auth` | `notion\|1400bf…` : autre empreinte |
+  | `notion`, même url, **un en-tête en plus** | `needs-auth` | l'empreinte couvre aussi les en-têtes |
+
+  Le jeton de `notion\|eac663…` reste intact après chaque contre-essai : un contre-essai ne le perd pas, il crée seulement une entrée
+  vide à côté. **Conclusion** : renommer une table `mcp.toml`, changer son url ou ses en-têtes demande un nouveau login, et l'ancien jeton
+  reste orphelin dans le trousseau. À noter : `Gmail` de M1 (i) se connecte sans entrée `mcpOAuth` ; la cause reste inconnue.
+  Piège de mesure : Claude Code garde un cache `mcp-needs-auth-cache.json` dans le dossier Claude, **par nom** de serveur : un seul
+  échec `needs-auth` sous un nom masque ensuite le bon jeton pour ce nom (`notion: needs-auth` à tort), jusqu'à l'expiration du cache. Les
+  mesures retirent à la main l'entrée qu'elles ont écrites. Le faux `claude` de T4 n'a pas à l'imiter, mais Debussy peut y rencontrer
+  ce faux `needs-auth` après un essai raté.
+- **M2c : oui.** Depuis `/tmp/card-352/mesures/`, la ligne commune avec `--mcp-config m2.json --strict-mcp-config` (`notion` seul,
+  `type http`, la même url) donne `notion: connected`, deux fois de suite ; sans strict, `notion` plus les quatre connecteurs du compte
+  (dont `claude.ai Stripe: needs-auth`). Le login fait par `claude mcp add` + `claude mcp login` dans **une portée de projet local** vaut
+  donc pour une session stricte qui redéfinit le même serveur, à même nom, url et en-têtes (dossier Claude identique).
+  Mesure faite sans retirer `notion` des portées (à retirer par le Directeur : `claude mcp remove notion`, dans le projet `libon-tempo`).
 
 ### Ce que les mesures décident pour T3 à T6
 
 - **T6 (sorte `account`) : retirée**, puisque M1 = non. Les agents sans clé qui appellent un connecteur du compte restent sans clé ; T2
   les rend silencieux. T6 garde le lien « Ouvrir claude.ai ↗ » du designer.
-- **T4 et T5 (login depuis Debussy)** : M2a = non, donc le login ne couvre pas un serveur défini dans `mcp.toml`. Ils ne restent que
-  pour les connecteurs claude.ai, dont l'invite est connue (une adresse, pas de code) ; sinon ils sont retirés et l'attention ne propose
-  aucune commande. Décision au Directeur, avec M2b/M2c.
+- **T4 et T5 (login depuis Debussy)** : M2a = non (`mcp login` ne trouve pas un serveur défini dans `--mcp-config`), mais M2b et M2c = oui :
+  un jeton obtenu une fois sert aux sessions strictes. T4 doit donc **déclarer le serveur dans une portée de Claude Code avant le login**
+  (`claude mcp add --transport http <nom> <url>`, **avec exactement** le nom, l'url et les en-têtes de `mcp.toml`, puisque l'empreinte les
+  couvre), puis lancer `claude mcp login <nom> --no-browser` et relayer l'adresse ; l'invite attend l'**URL de redirection** collée, pas
+  un code (le faux `claude` imite les lignes ci-dessus). Cela écrit dans une portée de Claude Code, que la règle « on n'écrit pas dans
+  ces portées » interdit pour l'`add` du dossier de l'instance : l'ajout doit se faire en portée **locale d'un dossier précis** (celui d'où
+  T4 lance le login, hors de tout projet des agents), jamais en portée user, pour ne rien donner aux agents sans clé (un test de T4 le
+  prouve, à vérifier : le dossier de travail d'un agent ne voit pas ce serveur). Les connecteurs claude.ai gardent leur invite sans code. Un
+  changement de nom, d'url ou d'en-têtes d'une table rend le jeton orphelin : l'attention doit dire « à reconnecter ». Décision
+  d'architecture à confirmer par le Directeur avant T4.
 - **T3 (sorte `url`)** : se limite aux en-têtes lus dans `.env.local` (`url`, `headers` avec `${VAR}`). On n'écrit pas dans les portées de
   Claude Code (`claude mcp add` élargirait aux agents sans clé). Version minimale de `claude` pour `mcp login` : 2.1.336 ; 2.1.337 l'a.
 
