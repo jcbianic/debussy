@@ -216,10 +216,10 @@ export const attentionAgents = (a: Attention): readonly { id: string; name: stri
   return [...seen.values()];
 };
 
-/** What an attention offers to copy: the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came;
- * `server` is then empty). A connector line offers none: the login command arrives with the domain's `command` (card 352, T4). */
+/** What an attention offers to copy: the command the gateway gave for a connector (`command`: only a remote server that needs its login has one), and the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came; `server` is then empty). */
 export const attentionCommands = (a: Attention): readonly { id: string; server: string; command: string }[] =>
-  a.kind === "repo_behind" && a.command ? [{ id: "repository", server: "", command: a.command }] : [];
+  a.kind === "repo_behind" ? (a.command ? [{ id: "repository", server: "", command: a.command }] : [])
+    : a.connectors.filter((c) => c.command).map((c) => ({ id: c.server, server: c.server, command: c.command }));
 
 /** Where the act `connectors` leads: the page of the connectors, on the row of the first server the line names. */
 export const connectorsPath = (a: Attention | undefined): string =>
