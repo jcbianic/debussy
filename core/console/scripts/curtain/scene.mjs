@@ -29,7 +29,7 @@ export function curtainScene() {
     const d = hyp(x - MX, y - MY);
     const vh = Math.max(clamp(1 - (d - MR) / 46) ** 1.8 * 0.85, clamp(1 - (d - MR - 1) / 7) * 0.95);
     const vm = 0.34 * Math.exp(-((mwDist(x, y) / 30) ** 2)) * (0.45 + 0.75 * mw(x, y) * mw2(x + 50, y)) * (1 - sstep(170, 260, y));
-    sky.dset(x, y, 2, Math.max(vs, vh, vm));
+    const v = Math.max(vs, vh, vm); sky.dset(x, y, 2, Math.round(v * 16) < 3 ? 0 : v);
   });
 
   const stars = new Layer(), pts = [];
@@ -40,7 +40,7 @@ export function curtainScene() {
     if (hyp(x - MX, y - MY) < MR + 26 || pts.some(([a, b]) => Math.abs(a - x) < 2 && Math.abs(b - y) < 2)) continue;
     pts.push([x, y]);
     const r = R(), deep = y < 210;
-    stars.set(x, y, deep && r < 0.55 ? 2 : r < 0.93 ? 4 : 7);
+    if (deep && r < 0.55) { if (!sky.get(x, y)) stars.set(x, y, 2); } else stars.set(x, y, r < 0.93 ? 4 : 7);
   }
   // a few large stars, four-pointed
   [[58, 44], [150, 22], [356, 58], [430, 120], [98, 150], [196, 92], [318, 22]].forEach(([x, y], i) => {
@@ -58,29 +58,37 @@ export function curtainScene() {
   put("", [sky, stars]);
   flashes.forEach(([a, p]) => put("twinkle", a, `;--sk-period:${sec(p)}`));
 
-  /* ── the moon: the ashen disc, the crescent, a soft terminator, seas and craters ── */
-  const mA = new Layer(), mB = new Layer(), seas = noise2(31, 7);
+  /* ── the moon: the ashen disc, the crescent, a one-pixel terminator ── */
+  const mA = new Layer(), mB = new Layer();
   const SX = MX - MR * 0.46, SY = MY - MR * 0.24, SR = MR * 0.98;
   for (let y = MY - MR - 1; y <= MY + MR + 1; y++) for (let x = MX - MR - 1; x <= MX + MR + 1; x++) {
     const d = hyp(x - MX, y - MY); if (d > MR) continue;
     const ds = hyp(x - SX, y - SY);
-    if (ds < SR) { mA.set(x, y, 1); mB.dset(x, y, 2, 0.32 + 0.12 * (1 - d / MR)); continue; }
+    if (ds < SR) { mA.set(x, y, 1); mB.dset(x, y, 2, 0.5); continue; }
     mA.set(x, y, 5);
-    const term = clamp(1 - (ds - SR) / 4.5), limb = clamp((d - (MR - 2.2)) / 2.2) * 0.25;
-    const sea = seas(x, y) > 0.6 ? (seas(x, y) - 0.6) * 1.6 : 0;
-    mB.dset(x, y, 8, Math.max(term * 0.7, sea * 0.8, limb));
   }
+  // horns: a moon pixel with fewer than two lit neighbours is a jaggy; it goes back to the ashen disc
+  for (let pass = 0; pass < 2; pass++) mA.each((x, y, c) => { if (c !== 5) return; const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => mA.get(x + dx, y + dy) === 5).length; if (n < 2) { if (hyp(x - SX, y - SY) < SR + 1.5) { mB.dset(x, y, 2, 0.5); return 1; } return 0; } });
+  // terminator: the lit pixels touching the ashen disc take the sea, one pixel thick
+  mA.each((x, y, c) => {
+    if (c !== 5) return;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => mA.get(x + dx, y + dy) === 1);
+    if (edge) mB.set(x, y, 8);
+  });
   put("rise", [mA, mB]);
 
   /* ── thin clouds, drifting a pixel every 1.5 s, veiling the moon in passing ── */
-  const clouds = new Layer(W * 2, H), cn = noise2(77, 5);
-  [[20, 122, 150, 5], [210, 176, 190, 7], [330, 206, 120, 4], [80, 232, 200, 5], [400, 150, 90, 3], [150, 258, 140, 3]].forEach(([x0, y0, len, th]) => {
+  const clouds = new Layer(W * 2, H), cn = noise2(77, 5), cf = fbm1(78, 22, 3);
+  // stratus: tapered lenses, a few broken into pieces, never solid: the core at 9/16, the rims thinner, the sky shows through
+  [[20, 122, 150, 4], [210, 176, 190, 5], [330, 206, 120, 3], [80, 232, 200, 4], [400, 150, 90, 3], [150, 258, 140, 2]].forEach(([x0, y0, len, th]) => {
     for (let i = 0; i <= len; i++) {
-      const s = Math.sin((Math.PI * i) / len) ** 0.7;
-      for (let dy = -th - 2; dy <= th + 2; dy++) {
-        const prof = dy < 0 ? Math.abs(dy) / (th * s * 0.8 + 0.5) : dy / (th * s * 0.5 + 0.5);
-        const t = clamp(1 - prof) ** 0.8 * (0.55 + 0.6 * cn(x0 + i, y0 + dy));
-        clouds.dsetW(x0 + i, y0 + dy, 2, t * 0.95);
+      const u = i / len, s = Math.sin(Math.PI * u) ** 0.6, gap = cf(x0 * 3 + i);
+      if (gap < 0.36) continue;
+      const tk = th * s * clamp((gap - 0.36) / 0.12);
+      for (let dy = -Math.ceil(tk) - 1; dy <= Math.ceil(tk * 0.5) + 1; dy++) {
+        const prof = dy < 0 ? -dy / (tk + 0.5) : dy / (tk * 0.5 + 0.5);
+        const t = clamp(1 - prof) * (0.7 + 0.3 * cn(x0 + i, y0 + dy));
+        clouds.dsetW(x0 + i, y0 + dy, 2, t < 0.2 ? 0 : Math.min(0.62, t * 0.7));
       }
     }
   });
@@ -141,14 +149,20 @@ export function curtainScene() {
   put("", [mtn, mist, land, lake]);
 
   /* ── the moon's path on the water, four frames, with glitter ── */
+  const base = [], pr = rng(400);
+  for (let y = HY + 2; y < H; y++) {
+    const d = y - HY, hw = 3 + d * 0.27;
+    if (pr() < 0.33) continue;
+    const n = 1 + (pr() < 0.55 ? 1 : 0) + (d > 60 && pr() < 0.4 ? 1 : 0);
+    for (let k = 0; k < n; k++) base.push({ y, len: Math.max(1, Math.round(1 + pr() * hw * 0.85)), cx: MX + (pr() - 0.5) * hw * 1.7, c: d < 26 || pr() < 0.4 ? 5 : 4, ph: (pr() * 4) | 0, glint: pr() < 0.25 ? MX + (pr() - 0.5) * hw * 3.2 : null });
+  }
   const paths = [0, 1, 2, 3].map((f) => {
-    const l = new Layer(), r = rng(400 + f);
-    for (let y = HY + 2; y < H; y++) {
-      const d = y - HY, hw = 3 + d * 0.27;
-      if (r() < 0.33) continue;
-      const n = 1 + (r() < 0.55 ? 1 : 0) + (d > 60 && r() < 0.4 ? 1 : 0);
-      for (let k = 0; k < n; k++) { const len = Math.max(1, Math.round(1 + r() * hw * 0.85)), cx = MX + (r() - 0.5) * hw * 1.7; l.hline(cx - len / 2, cx + len / 2, y, d < 26 || r() < 0.4 ? 5 : 4); }
-      if (r() < 0.25) l.set(MX + (r() - 0.5) * hw * 3.2, y, r() < 0.5 ? 4 : 2);
+    const l = new Layer();
+    for (const s of base) {
+      const k = (f + s.ph) % 4, grow = [0, 1, 0, -1][k], dx = [0, 0, 1, 1][k];
+      const len = Math.max(1, s.len + grow * Math.max(1, Math.round(s.len * 0.25)));
+      l.hline(s.cx + dx - len / 2, s.cx + dx + len / 2, s.y, s.c);
+      if (s.glint !== null && k < 2) l.set(s.glint, s.y, 4);
     }
     return l;
   });
@@ -189,9 +203,11 @@ export function curtainScene() {
   heron.line(hx - 6, hy - 2, hx - 12, hy + 2, 3);
   [[10, -7], [11, -8], [11, -9], [10, -10], [9, -11], [9, -12], [10, -13], [11, -14], [12, -15], [13, -15], [14, -15]].forEach(([dx, dy]) => heron.set(hx + dx, hy + dy, 3));
   heron.rect(hx + 12, hy - 16, 3, 2, 3); heron.line(hx + 15, hy - 15, hx + 22, hy - 13, 3);
-  rim(heron, 3, 2, MX, MY);
+  rim(heron, 3, 4, MX, MY);
   for (let x = 96; x < 116; x += 2) front.set(x, hy + 19, 2);
   for (let i = 0; i < 14; i++) { const x0 = 446 + R() * 34, h = 10 + R() * 24, lean = -(0.4 + R()); let px = x0, py = H - 1; for (let k = 0; k < h; k++) { const nx = x0 + lean * (k / h) ** 2 * h * 0.4, ny = H - 1 - k; front.line(px, py, nx, ny, 3); px = nx; py = ny; } }
-  put("", [front, heron]);
+  const edge = new Layer();
+  front.each((x, y, c) => { if (c !== 3 || y > H - 8) return; const sx = x < MX ? 1 : -1; if (!front.get(x + sx, y) && !heron.get(x + sx, y)) edge.set(x + sx, y, front.get(x, y - 1) && front.get(x - sx, y) ? 4 : 2); });
+  put("", [front, edge, heron]);
   return `${layers.join("\n")}\n`;
 }

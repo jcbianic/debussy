@@ -68,13 +68,13 @@ test("the drawing stays within its weight", () => {
   assert.ok(zipped <= 38_000, `${zipped} bytes gzipped`);
 });
 
-// The drawing is pinned: renaming the vocabulary (card 317, T1) must not move a pixel. The paths (`d`, `class`, `style`) do not depend on
-// the names of the modifiers, so their hash, taken before the renaming, still holds after it.
-const PATHS_SHA256 = "f11f5afdb71982f393fd39bc041dc1105b21e4ca326ed6e6a047094a9c53b29f";
+// The drawing is pinned: these are the paths of the lake redrawn by card 383 (moon, reflection, foreground, clouds, sky). Card 317 renamed
+// the vocabulary without moving a pixel; card 383 moved them on purpose, so the hash is renewed with every deliberate touch-up.
+const PATHS_SHA256 = "cab434fceeb8a829b93bd786489822236b45aa0f11770770a37364e00b7a85b3";
 
-test("the drawing is pinned: the paths, in order, are those of the lake before the renaming", () => {
+test("the drawing is pinned: the paths, in order, are those of the lake of card 383", () => {
   const paths = scene.match(/<path [^>]*\/>/g);
-  assert.equal(paths.length, 113);
+  assert.equal(paths.length, 90);
   assert.equal(createHash("sha256").update(paths.join("\n")).digest("hex"), PATHS_SHA256);
 });
 
@@ -83,4 +83,42 @@ test("the layers of each motion are counted", () => {
     Object.fromEntries(["rise", "drift", "bob", "shoot", "twinkle", "frame", "rest", "fade"].map((m) => [m, count(m).length])),
     { rise: 1, drift: 1, bob: 1, shoot: 1, twinkle: 6, frame: 6, rest: 1, fade: 4 },
   );
+});
+
+// Card 383: the intent of the redrawing, kept from one touch-up to the next. One line of the scene is one layer.
+const sceneLines = scene.split("\n").filter(Boolean);
+const lineWith = (mod) => sceneLines.filter((l) => l.startsWith(`<svg class="curtain__layer`) && l.split(" viewBox")[0].includes(`curtain__layer--${mod}`));
+const levels = (line, role) => [...line.matchAll(new RegExp(`curtain-d${role}-(\\d+)\\)`, "g"))].map((m) => Number(m[1]));
+
+test("383:C1 the moon's crescent is one flat, with no dither of moon or sea", () => {
+  const [rise] = lineWith("rise");
+  assert.doesNotMatch(rise, /curtain-d(?:moon|sea)-/);
+});
+
+test("383:C2 the four images of the reflection light the same rows", () => {
+  const rowsOf = (line) => {
+    const rows = new Set();
+    for (const [, d] of line.matchAll(/<path class="[^"]*" d="([^"]*)"/g)) {
+      let y = 0;
+      for (const [, cmd, a, b] of d.matchAll(/([Mmhv])(-?\d+)(?: (-?\d+))?/g)) {
+        if (cmd === "M") { y = Number(b); rows.add(y); }
+        else if (cmd === "m") { y += Number(b); rows.add(y); }
+      }
+    }
+    return [...rows].sort((p, q) => p - q);
+  };
+  const images = lineWith("fade").map(rowsOf);
+  assert.equal(images.length, 4);
+  for (const img of images.slice(1)) assert.deepEqual(img, images[0]);
+});
+
+test("383:C4 the clouds are veils: never solid, dithered at 10/16 at most", () => {
+  const [drift] = lineWith("drift");
+  assert.doesNotMatch(drift, /<path class="curtain__haze"/);
+  assert.ok(levels(drift, "haze").every((n) => n <= 10), "a haze level above 10");
+});
+
+test("383:C5 the sky has no grain under level 3", () => {
+  const sky = sceneLines[0];
+  assert.doesNotMatch(sky, /curtain-dhaze-[12]\)/);
 });
