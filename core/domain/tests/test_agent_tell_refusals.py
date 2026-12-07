@@ -35,29 +35,34 @@ CASES = {
     # converse: DIRECTOR, then the agent, then PAUSED, then the conversation
     "converse: not the Director, agent unknown, paused": (
         "converse",
-        dict(id="nobody", caller="session"),
+        {"id": "nobody", "caller": "session"},
         "paused",
         ("refused", "DIRECTOR"),
     ),
-    "converse: agent unknown, paused": ("converse", dict(id="nobody"), "paused", ("not_found", "UNKNOWN")),
-    "converse: paused": ("converse", dict(id="air"), "paused", ("refused", "PAUSED")),
-    "converse: conversation unknown": ("converse", dict(id="air", conversation="talk-air.9"), "", ("not_found", "CONVERSATION")),
-    "converse: bad id": ("converse", dict(id="Not An Id"), "paused", ("invalid", None)),
-    "converse: empty text": ("converse", dict(id="air", text=" "), "paused", ("invalid", None)),
+    "converse: agent unknown, paused": ("converse", {"id": "nobody"}, "paused", ("not_found", "UNKNOWN")),
+    "converse: paused": ("converse", {"id": "air"}, "paused", ("refused", "PAUSED")),
+    "converse: conversation unknown": ("converse", {"id": "air", "conversation": "talk-air.9"}, "", ("not_found", "CONVERSATION")),
+    "converse: bad id": ("converse", {"id": "Not An Id"}, "paused", ("invalid", None)),
+    "converse: empty text": ("converse", {"id": "air", "text": " "}, "paused", ("invalid", None)),
     # relieve: BIRTH, then PAUSED, then the assignment
-    "relieve: no birth, paused": ("relieve", dict(birth=False), "paused", ("invalid", "BIRTH")),
-    "relieve: paused, assignment unknown": ("relieve", dict(key="nobody"), "paused", ("refused", "PAUSED")),
-    "relieve: assignment unknown": ("relieve", dict(key="nobody"), "", ("not_found", None)),
+    "relieve: no birth, paused": ("relieve", {"birth": False}, "paused", ("invalid", "BIRTH")),
+    "relieve: paused, assignment unknown": ("relieve", {"key": "nobody"}, "paused", ("refused", "PAUSED")),
+    "relieve: assignment unknown": ("relieve", {"key": "nobody"}, "", ("not_found", None)),
     # delegate: NOT_A_SESSION, NO_ASSIGNMENT, UNKNOWN_AGENT, IN_CHAIN, CWD, OUT_OF_TEAM
-    "delegate: the Director": ("delegate", dict(to="nobody", caller="director"), "", ("refused", "NOT_A_SESSION")),
-    "delegate: a session with no assignment": ("delegate", dict(to="nobody", caller="alone"), "", ("refused", "NO_ASSIGNMENT")),
-    "delegate: agent unknown, in no chain, cwd relative": ("delegate", dict(to="nobody", cwd="rel"), "team", ("refused", "UNKNOWN_AGENT")),
-    "delegate: in the chain, cwd relative, out of team": ("delegate", dict(to="ravel", cwd="rel"), "team", ("refused", "IN_CHAIN")),
-    "delegate: cwd relative, out of team": ("delegate", dict(to="faure", cwd="rel"), "team", ("invalid", "CWD")),
-    "delegate: out of team": ("delegate", dict(to="faure"), "team", ("refused", "OUT_OF_TEAM")),
+    "delegate: the Director": ("delegate", {"to": "nobody", "caller": "director"}, "", ("refused", "NOT_A_SESSION")),
+    "delegate: a session with no assignment": ("delegate", {"to": "nobody", "caller": "alone"}, "", ("refused", "NO_ASSIGNMENT")),
+    "delegate: agent unknown, in no chain, cwd relative": (
+        "delegate",
+        {"to": "nobody", "cwd": "rel"},
+        "team",
+        ("refused", "UNKNOWN_AGENT"),
+    ),
+    "delegate: in the chain, cwd relative, out of team": ("delegate", {"to": "ravel", "cwd": "rel"}, "team", ("refused", "IN_CHAIN")),
+    "delegate: cwd relative, out of team": ("delegate", {"to": "faure", "cwd": "rel"}, "team", ("invalid", "CWD")),
+    "delegate: out of team": ("delegate", {"to": "faure"}, "team", ("refused", "OUT_OF_TEAM")),
     # tell
-    "tell: no such assignment, no birth": ("tell", dict(name="nobody"), "", ("not_found", None)),
-    "tell: paused": ("tell", dict(name="ravel-7"), "paused", ("refused", "PAUSE")),
+    "tell: no such assignment, no birth": ("tell", {"name": "nobody"}, "", ("not_found", None)),
+    "tell: paused": ("tell", {"name": "ravel-7"}, "paused", ("refused", "PAUSE")),
 }
 
 
