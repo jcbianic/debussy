@@ -344,6 +344,12 @@ def test_the_top_of_the_page_is_short_a_two_line_title_and_a_one_sentence_sub_ti
     assert re.search(r"[.!?]", promise.rstrip(".!?")) is None, f"more than one sentence: {promise!r}"
 
 
+@pytest.mark.proves("386:C1")
+def test_the_french_title_fits_two_lines_of_the_pixel_font():
+    fr = home_texts()["fr"]
+    assert len(fr["h1a"]) <= 16 and len(fr["h1b"]) <= 16, (fr["h1a"], fr["h1b"])
+
+
 @pytest.mark.proves("386:C3")
 @pytest.mark.parametrize("lang", ["en", "fr"])
 def test_each_pillar_is_short_a_promise_and_a_proof(lang):
