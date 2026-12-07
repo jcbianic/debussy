@@ -12,6 +12,13 @@ GET  /account              {logged_in, method, provider, email, organization, pl
                            and after an act, never on a tick
 POST /account/login        {url, started_at}: `claude auth login` started here, in the gateway, which waits for its code; a login
                            under way is replaced
+POST /account/mcp/{name}/login
+                           {url, started_at, wants}: the login of an MCP server (`claude mcp login`), `wants` the `redirect` URL its page leads to,
+                           or `none` for a connector of the account (`claude.ai Gmail`): finished on its page; 404 for a name `mcp.toml` does not
+                           define, 422 for a server that starts a command; declared to Claude Code in a folder of the runtime no agent works in
+POST /account/mcp/{name}/login/code {code}
+                           the account; the redirect URL (or "" for a connector of the account); 404 with no login under way, 422 for a URL
+                           refused or an empty one while one is awaited
 POST /account/login/code {code}
                            the account once Claude Code has taken the code (empty: the browser of this machine finished the sign-in);
                            404 with no login under way, 422 for an empty code while one is awaited or a code refused
@@ -79,6 +86,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/login", response_model=Login)
     def login(who: Who, harness: str = "") -> Login:
         return bricks().account.login(harness=harness, caller=who)
+
+    @r.post("/mcp/{name}/login", response_model=Login)
+    def mcp_login(name: str, who: Who) -> Login:
+        return bricks().account.connect(name, who)
+
+    @r.post("/mcp/{name}/login/code", response_model=Account | KeyAccount)
+    def mcp_code(name: str, body: Code, who: Who) -> Account:
+        return bricks().account.code(body.code, who, mcp=name)
 
     @r.post("/login/code", response_model=Account | KeyAccount)
     def code(body: Code, who: Who, harness: str = "") -> Account:

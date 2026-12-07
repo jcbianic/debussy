@@ -155,3 +155,34 @@ def test_pace_from_a_session_is_3(world, cli):
     sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
     r = cli("account", "pace", "--mode", "target", env={"DEBUSSY_SESSION_ID": sid})
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+
+
+NOTION = 'url = "https://mcp.notion.com/mcp"\n'
+REDIRECT = "http://localhost:3118/callback?code=abc"
+
+
+def test_login_mcp_prints_the_address_then_takes_the_redirect_url(world, cli):
+    (world.folder.parent / "mcp.toml").write_text(f"[notion]\n{NOTION}")
+    r = cli("account", "login", "--mcp", "notion", input=f"{REDIRECT}\n", tty=True)
+    assert r.exit_code == 0, r.output
+    assert "https://mcp.example/authorize?state=x" in r.output and "notion: logged in" in r.output
+    assert world.accounts.show().login is None
+
+
+def test_login_mcp_of_a_connector_of_the_account_waits_for_enter(world, cli):
+    r = cli("account", "login", "--mcp", "claude.ai Gmail", input="\n", tty=True)
+    assert r.exit_code == 0, r.output
+    assert "https://claude.ai/api/organizations/" in r.output
+
+
+def test_login_mcp_of_a_command_server_is_2_and_of_an_unknown_one_1(world, cli):
+    (world.folder.parent / "mcp.toml").write_text('[notes]\ncommand = "notes-server"\n')
+    assert cli("account", "login", "--mcp", "notes", tty=True).exit_code == 2
+    assert cli("account", "login", "--mcp", "nope", tty=True).exit_code == 1
+
+
+def test_login_mcp_without_a_terminal_is_2_and_from_a_session_is_3(world, cli):
+    (world.folder.parent / "mcp.toml").write_text(f"[notion]\n{NOTION}")
+    assert cli("account", "login", "--mcp", "notion", tty=False).exit_code == 2
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    assert cli("account", "login", "--mcp", "notion", env={"DEBUSSY_SESSION_ID": sid}, tty=True).exit_code == 3
