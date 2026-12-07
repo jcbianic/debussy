@@ -1,7 +1,7 @@
-"""What the reads of Agent that the pages ask in a loop cost, pinned (card 385, criterion C6): the SQL statements of `owned_by`, `reach`,
+"""What the reads of Agent that the pages ask in a loop cost, pinned (ADR 0116, criterion C6): the SQL statements of `owned_by`, `reach`,
 `session_ids`, `roots`, `labels`, `list(owner=)` and `get`, the `stat`s of `naming`, and the files a launch reads for its kit.
 
-The numbers are those measured on the base of card 385 (`origin/next` at 88d3e361d). They are lowered only by a change that reads less,
+The numbers are those measured on the base of ADR 0116 (`origin/next` at 88d3e361d). They are lowered only by a change that reads less,
 never raised: a ticket that moves a source of these reads (the fund, the persona, the cast) keeps them equal."""
 
 import pytest

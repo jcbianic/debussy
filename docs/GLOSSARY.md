@@ -329,6 +329,21 @@ harness, model and effort, and its department. The core declares none; a **post*
 to another (ADR 0042, 0067). French: *agent*.
 _Avoid_: Role (the former word), worker, bot, subagent (Claude Code's)
 
+**Agent configuration**:
+What an agent is as a file and its versions: instructions, permissions (skills, tools), harness, model and effort, department, and the
+persona that plays it. It is half of what the agent module holds (ADR 0116). French: *configuration d'un agent*.
+_Avoid_: Settings, profile, config (alone)
+
+**Agent trace**:
+What an agent leaves by working: its assignments, the delegations below them, their sessions and their costs. The other half of the
+agent module (ADR 0116). French: *trace d'un agent*.
+_Avoid_: History, log, usage
+
+**Fund** (*Fonds*):
+What the instance keeps for its agents and offers from the **library**: the skills' catalogue, the personas with their cast, the avatars. It
+names no agent: it asks the agent through ports (ADR 0116). French: *fonds*.
+_Avoid_: Stock, catalogue (the skills' alone), store
+
 **Persona**:
 Who plays an agent: a name, a face (an **avatar**) and a personality, one file of the instance. Which persona plays which agent is the
 instance's **distribution** (ADR 0096). French: *persona*, *distribution*.
