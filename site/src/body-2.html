@@ -1,19 +1,38 @@
-  <section class="section ideas" aria-label="Debussy">
+  <section class="section pillars" id="pillars" aria-labelledby="pillars-title">
     <div class="wrap">
-      <ul class="ideas__list">
-        <li><h3 data-t="p1h">Questions that arrive ready to answer</h3>
-          <p data-t="p1a">When an agent needs you, it asks. The question comes with its options and the one it recommends.</p>
-          <p data-t="p1b">Answer several at once: the answers go back as a batch.</p></li>
-        <li><h3 data-t="p2h">You choose where you decide</h3>
-          <p data-t="p2a">Decision points are written in the board’s file, in your instance’s repository.</p>
-          <p data-t="p2b">An agent can ask for a decision. It never takes it.</p></li>
-        <li><h3 data-t="p3h">Agents learn only when you ask</h3>
-          <p data-t="p3a">An agent learns only on your request. It rereads its past missions and proposes a change to its own file.</p>
-          <p data-t="p3b">The change comes as a pull request. You merge it, or you don’t.</p></li>
-        <li><h3 data-t="p4h">You set the pace of your quota</h3>
-          <p data-t="p4a">Choose to follow a target or to burn through: Debussy holds back what would start when the window you track is over its target.</p>
-          <p data-t="p4b">Track the 5-hour window or the 7-day one.</p></li>
-      </ul>
+      <h2 class="section__h" id="pillars-title"><span class="pxt" data-t="pillars_h">How you stay in control.</span></h2>
+      <ol class="pillars__list">
+      <li class="pillar"><span class="pillar__n" aria-hidden="true">1</span>
+        <h3 data-t="file_h">Your process is a file</h3>
+        <div class="pillar__body">
+          <p class="pillar__promise" data-t="file_a">The states, what it takes to enter each one, the card types and the agents are written in TOML, in your instance’s repository: versioned, reviewed, replayed from one board to the next by board templates.</p>
+          <p class="pillar__proof" data-t="file_b">An agent changes its instructions only through a pull request you merge.</p>
+        </div></li>
+      <li class="pillar"><span class="pillar__n" aria-hidden="true">2</span>
+        <h3 data-t="drive_h">No buttons to push</h3>
+        <div class="pillar__body">
+          <p class="pillar__promise" data-t="drive_a">Every card has its handler: it delegates, files, asks and moves the card from state to state.</p>
+          <p class="pillar__proof" data-t="drive_b">Routines open cards on their own. Quota pacing holds back what would start above your target.</p>
+        </div></li>
+      <li class="pillar pillar--gate"><span class="pillar__n" aria-hidden="true">3</span>
+        <h3 data-t="gate_h">Gates where you decide</h3>
+        <div class="pillar__body">
+          <p class="pillar__promise" data-t="gate_a">You write in the board where a card waits for you.</p>
+          <p class="pillar__proof" data-t="gate_b">The agent asks, with its options and the one it recommends; it never decides. You answer several questions at once.</p>
+        </div></li>
+      <li class="pillar"><span class="pillar__n" aria-hidden="true">4</span>
+        <h3 data-t="view_h">Nothing runs in the dark</h3>
+        <div class="pillar__body">
+          <p class="pillar__promise" data-t="view_a">Every card says what it is doing (running, asking, waiting, stopped) and keeps a journal of who did what, in order.</p>
+          <p class="pillar__proof" data-t="view_b">Every session has its trace: tools called, files changed. Every finished card keeps its recap and its figures.</p>
+        </div></li>
+      <li class="pillar"><span class="pillar__n" aria-hidden="true">5</span>
+        <h3 data-t="kept_h">Everything built stays on the card</h3>
+        <div class="pillar__body">
+          <p class="pillar__promise" data-t="kept_a">Framing, questionnaire, screenshots, prototype, pull request: each piece is filed on the card, added and never rewritten.</p>
+          <p class="pillar__proof" data-t="kept_b">Your decision freezes its version.</p>
+        </div></li>
+      </ol>
     </div>
   </section>
 

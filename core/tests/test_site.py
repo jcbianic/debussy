@@ -308,6 +308,37 @@ def test_the_share_image_says_the_home_pages_title_and_promise():
         assert text in og, f"og.html does not say the home page's {key}: {text!r}"
 
 
+PILLARS = ["file", "drive", "gate", "view", "kept"]
+
+
+def pillars_section(tmp_path: Path) -> str:
+    html = built(tmp_path)["index.html"]
+    found = re.search(r'<section class="section pillars" id="pillars".*?</section>', html, re.S)
+    assert found, "the home page has no section #pillars"
+    return found.group(0)
+
+
+@pytest.mark.proves("386:C3")
+def test_the_home_page_says_its_five_pillars_in_order(tmp_path):
+    section = pillars_section(tmp_path)
+    assert re.findall(r'<h2[^>]*>.*?data-t="(\w+)"', section, re.S) == ["pillars_h"]
+    items = re.findall(r"<li class=\"pillar[^\"]*\">(.*?)</li>", section, re.S)
+    assert [re.findall(r'data-t="(\w+)"', item) for item in items] == [[f"{n}_h", f"{n}_a", f"{n}_b"] for n in PILLARS]
+    fr = json.loads((REPO_ROOT / "site/src/fr.json").read_text(encoding="utf-8"))
+    texts = [re.sub(r"<[^>]+>", " ", section)] + [re.sub(r"<[^>]+>", " ", fr[k]) for k in build.page_keys(section)]
+    assert not build.AVOID.findall(" ".join(texts))
+
+
+@pytest.mark.proves("386:C6")
+def test_every_key_of_the_pillars_is_cited_in_its_section_of_the_traceability(tmp_path):
+    keys = build.page_keys(pillars_section(tmp_path))
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(r"^## Cinq piliers\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section, "traceabilite.md has no section « Cinq piliers »"
+    missing = sorted(k for k in keys if f"`{k}`" not in section.group(1))
+    assert not missing, f"keys not cited in traceabilite.md: {missing}"
+
+
 @pytest.mark.proves("324:C8")
 def test_every_key_of_the_concepts_page_is_cited_in_its_section_of_the_traceability(tmp_path):
     html = built(tmp_path)[CONCEPTS]

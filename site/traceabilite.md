@@ -3,7 +3,7 @@
 Chaque phrase de la page (`site/src/`, EN dans le HTML, FR dans `site/src/fr.json`) et sa source dans le produit. Le texte FR
 traduit le texte EN : le statut vaut pour les deux langues, sauf mention.
 
-**État** : carte 327 pour la vidéo du héros (section « La vidéo de la console ») ; sinon carte 324, branche `card-324` (depuis `next`, `4b112b7b9`). Page reprise de `debussy-site` (carte 252) et des cartes 288, 324 et 337 ; les phrases
+**État** : carte 386 pour le héros et les cinq piliers (n° 1, 2, 8, 9, 71 à 76) ; carte 327 pour la vidéo du héros (section « La vidéo de la console ») ; sinon carte 324, branche `card-324` (depuis `next`, `4b112b7b9`). Page reprise de `debussy-site` (carte 252) et des cartes 288, 324 et 337 ; les phrases
 inchangées gardent la vérification faite alors, les phrases nouvelles ou modifiées sont vérifiées sur cette branche. Les phrases du prompt
 d'installation et de son bloc (n° 45 à 61, 43 mis à jour, carte 337) sont lues dans `install.sh`, `core/cli/debussy_cli/instance.py` et `preflight.py` ; rien n'en est vu dans
 un agent lancé (essai réel : ticket T2). Hors de la section Prise en main (qui dit ce que l'essai de la carte 324 a vu), rien n'est vu dans une console lancée : tout est lu dans le code, le README,
@@ -21,7 +21,7 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
   la branche fusionnée**.
 - **P2. Dépôt public.** Les liens vers `github.com/jcbianic/debussy` et la commande d'installation sans jeton ne mènent quelque part
   qu'une fois le dépôt public.
-- **P3. Version stable.** `install.sh` installe le plus haut tag `vX.Y.Z` publié, aujourd'hui `v0.1.0`. Le rythme du quota (n° 29, 33)
+- **P3. Version stable.** `install.sh` installe le plus haut tag `vX.Y.Z` publié, aujourd'hui `v0.1.0`. Le rythme du quota (n° 73, 33)
   et la console bilingue (n° 41) n'y sont pas : **à vérifier** tant qu'une version stable qui les contient n'est pas publiée. Le
   workflow publie la page sur `main`, c'est-à-dire avec la version publiée.
 - **P4. Essai à froid.** La commande d'installation n'a jamais été rejouée sur une machine propre, sans connexion GitHub.
@@ -40,7 +40,7 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
 |---|---|---|---|
 | 1 | **386** Control what matters. The rest runs itself. / La main sur ce qui compte. Le reste avance seul. (h1, image de partage) | Cadrage de la carte 386 ; les piliers qui le portent sont les n° 71 à 76 | tenue (slogan, aucun fait) |
 | 2 | **386** Your code agents move the work along paths you write. They stop for you only where you decided to decide, and everything they do stays in view. / Vos agents de code font avancer le travail sur des chemins que vous écrivez. Ils ne s’arrêtent pour vous que là où vous avez choisi de décider, et tout ce qu’ils font reste sous vos yeux. (sous-titre, image de partage) | Gloss. Definition, Gate, Journal ; détail aux n° 71 à 76 | tenue |
-| 3 | Debussy is open source (Apache-2.0). Agents work in small steps you can review one by one. It runs on your machine. / Debussy est open source (Apache-2.0). Les agents avancent par petites étapes que vous relisez une à une. Il tourne sur votre machine. | README (« small steps you can review one by one », « runs on your machine ») ; `LICENSE` | tenue après P1 |
+| 3 | **386** Debussy is open source (Apache-2.0). It runs on your machine. / Debussy est open source (Apache-2.0). Il tourne sur votre machine. | README (« runs on your machine ») ; `LICENSE` | tenue après P1 |
 | 4 | Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents. / Fait par Jean-Christophe Bianic. C'est l'outil avec lequel je dirige mes propres agents. | Déclaration du Directeur | tenue |
 | 5 | For developers who already run code agents every day. macOS and Linux. / Pour les développeurs qui font déjà tourner des agents de code tous les jours. macOS et Linux. | Public visé (cadrage) ; `install.sh` (`uname` : Darwin, Linux) | tenue |
 | 6 | **288** Install / Installer (bouton principal du héros, de l'en-tête, du dock) ; View on GitHub / Voir sur GitHub ; GitHub (en-tête) | Navigation : ancre `#install`, lien du dépôt | sans objet ; liens GitHub après P2 |
@@ -111,14 +111,18 @@ board au plan 7 de la vidéo EN. Les cartes rejouées s'y disent « À l'arrêt 
 ni les zones, ni la console en français. La note dit « version nightly ». La nightly suivante change le plan 5 (carte 329 : les puces
 s'annotent d'emblée, ✓ ✗ 💬) : à refilmer avant la mise en ligne, une commande par langue.
 
-## Quatre preuves
+## Cinq piliers
+
+La section `#pillars` de l'accueil (carte 386), dans l'ordre fichier, pilote, portes, observabilité, artefacts. Elle remplace « Quatre preuves » (ex-n° 26 à 29, retirés) ; l'ex-n° 28 (l'agent qui apprend sur demande) tient dans `file_b`.
 
 | # | Texte EN / FR | Source | Statut |
 |---|---|---|---|
-| 26 | Questions that arrive ready to answer : When an agent needs you, it asks. The question comes with its options and the one it recommends. Answer several at once: the answers go back as a batch. | Gloss. *Questionnaire* ; ADR 0025 D3, D3 bis ; README « What it does » | tenue |
-| 27 | You choose where you decide : Decision points are written in the board's file, in your instance's repository. An agent can ask for a decision. It never takes it. | Gloss. *Condition*, *Decision* ; ADR 0017 D1 ; README | tenue |
-| 28 | Agents learn only when you ask : An agent learns only on your request. It rereads its past missions and proposes a change to its own file. The change comes as a pull request. You merge it, or you don't. | ADR 0042 D8, 0101 D5 ; README | tenue (réserve : le board de l'instance doit le permettre) |
-| 29 | You set the pace of your quota : Choose to follow a target or to burn through: Debussy holds back what would start when the window you track is over its target. Track the 5-hour window or the 7-day one. | ADR 0085 D1, D6 ; Gloss. *Pacing* ; README | à vérifier : P3 |
+| 71 | **386** How you stay in control. / Comment vous gardez la main. (`pillars_h`) | — | sans objet |
+| 72 | **386** Your process is a file (`file_h`) : The states, what it takes to enter each one, the card types and the agents are written in TOML, in your instance’s repository: versioned, reviewed, replayed from one board to the next by board templates (`file_a`). An agent changes its instructions only through a pull request you merge (`file_b`). / Votre méthode tient dans un fichier … | Gloss. *Definition*, *Board template* ; ADR 0093 ; ADR 0042 D8 ; ADR 0101 D5 | à vérifier : P3 (templates de board) |
+| 73 | **386** No buttons to push (`drive_h`) : Every card has its handler: it delegates, files, asks and moves the card from state to state (`drive_a`). Routines open cards on their own. Quota pacing holds back what would start above your target (`drive_b`). / Aucun bouton à pousser … | Gloss. *Handler*, *Routine*, *Pacing* ; ADR 0041 (« un board ouvre de lui-même ») ; ADR 0085 D1, D6. FR « toutes seules » : fidèle à l'ADR 0041, validé tel quel | à vérifier : P3 (routines, rythme du quota) |
+| 74 | **386** Gates where you decide (`gate_h`) : You write in the board where a card waits for you (`gate_a`). The agent asks, with its options and the one it recommends; it never decides. You answer several questions at once (`gate_b`). / Des portes là où vous décidez … | Gloss. *Gate*, *Decision*, *Questionnaire* ; ADR 0017 D1 ; ADR 0025 D3, D3 bis ; README « What it does » (reprend les n° 26 et 27 retirés) | tenue |
+| 75 | **386** Nothing runs in the dark (`view_h`) : Every card says what it is doing (running, asking, waiting, stopped) and keeps a journal of who did what, in order (`view_a`). Every session has its trace: tools called, files changed. Every finished card keeps its recap and its figures (`view_b`). / Rien ne tourne dans l’ombre … | Gloss. *Activity*, *Journal*, *Trace*, *Recap* | à vérifier : P3 (trace, récap) |
+| 76 | **386** Everything built stays on the card (`kept_h`) : Framing, questionnaire, screenshots, prototype, pull request: each piece is filed on the card, added and never rewritten (`kept_a`). Your decision freezes its version (`kept_b`). / Tout ce qui se construit reste sur la carte … | Gloss. *Artifact* (« appended and never rewritten ; a decision closes its version ») | tenue |
 
 ## What you need / Avant d'installer
 
@@ -353,6 +357,11 @@ Debussy (l'agent demande, avec ses options et sa recommandation ; la décision r
 - « Simulated preview: the real video will be recorded on the console » : promesse sans source (n° 10).
 - « Answer with the recommendation », « Choose another option » (n° 17) ; « card 38 · 4 runs », « card 41 · 3 runs », « card 44 · 5 runs » (n° 24).
 - « A command-line code agent from Anthropic … The README names it. » (n° 33).
+
+## Retiré de la page par la carte 386
+
+- Les quatre blocs sans titre (ex-n° 26 à 29 : questions prêtes à répondre, où vous décidez, l'agent qui apprend, le rythme du quota), remplacés par les cinq piliers (n° 71 à 76).
+- « Agents work in small steps you can review one by one » (lede, n° 3) : porté par le pilier `view`.
 
 ## Retiré de la page par la carte 327
 
