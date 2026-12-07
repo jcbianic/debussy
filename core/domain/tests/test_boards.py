@@ -437,7 +437,7 @@ def test_a_message_to_a_closed_conversation_of_the_steward_erases_its_outcome_an
     told = world.boards.tell("b", "Où en est-on ?")
     world.agent.finish(told.run, result="Là.")
     world.sessions.sweep()
-    world.assignments.close("steward-b", "done")
+    world.assignments.archive("steward-b", outcome="done")
     assert world.assignments.get("assignment:1").assignment.outcome == "done"
     world.boards.tell("b", "Reviens.", conversation="steward-b")
     shown = world.assignments.get("assignment:1").assignment

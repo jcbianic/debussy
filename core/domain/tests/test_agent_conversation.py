@@ -4,7 +4,7 @@ ledger (a FakeAgent runs nothing)."""
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError
 
@@ -23,7 +23,7 @@ def declare(world, id="air", extra=""):
 
 def test_a_first_message_opens_a_conversation_owned_by_the_director_in_the_instances_repository(world):
     declare(world)
-    told = world.assignments.converse("air", "Crée un agent", DIRECTOR)
+    told = world.assignments.tell(Conversation(agent="air", text="Crée un agent"), DIRECTOR)
     assert told.outcome == "started"
     [talk] = world.assignments.agent("air").conversations
     assert (talk.name, talk.role, talk.owner, talk.cwd) == ("talk-air", "air", "director", str(world.folder.parent))
@@ -33,8 +33,8 @@ def test_a_first_message_opens_a_conversation_owned_by_the_director_in_the_insta
 
 def test_the_next_message_goes_to_the_newest_conversation_not_archived(world):
     declare(world)
-    world.assignments.converse("air", "un", DIRECTOR)
-    world.assignments.converse("air", "deux", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="un"), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="deux"), DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
     assert talk.current is not None
     assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]
@@ -43,30 +43,33 @@ def test_the_next_message_goes_to_the_newest_conversation_not_archived(world):
 
 def test_new_opens_another_conversation_and_names_follow(world):
     declare(world)
-    world.assignments.converse("air", "un", DIRECTOR)
-    world.assignments.converse("air", "deux", DIRECTOR, new=True)
-    world.assignments.converse("air", "trois", DIRECTOR, new=True)
+    world.assignments.tell(Conversation(agent="air", text="un"), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="deux", new=True), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="trois", new=True), DIRECTOR)
     assert [c.name for c in world.assignments.agent("air").conversations] == ["talk-air.3", "talk-air.2", "talk-air"]
 
 
 def test_a_conversation_is_named_to_speak_to_it_and_an_unknown_one_is_not_found(world):
     declare(world)
-    world.assignments.converse("air", "un", DIRECTOR)
-    world.assignments.converse("air", "deux", DIRECTOR, new=True)
-    world.assignments.converse("air", "trois", DIRECTOR, conversation="talk-air")
+    world.assignments.tell(Conversation(agent="air", text="un"), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="deux", new=True), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="trois", conversation="talk-air"), DIRECTOR)
     first = next(c for c in world.assignments.agent("air").conversations if c.name == "talk-air")
     assert first.current is not None
     assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(first.current.id).messages] == ["un", "trois"]
-    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR, conversation="talk-air.9")) == ("not_found", "CONVERSATION")
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="air", text="x", conversation="talk-air.9"), DIRECTOR)) == (
+        "not_found",
+        "CONVERSATION",
+    )
 
 
 def test_an_archived_conversation_frees_the_default_and_its_name(world):
     declare(world)
-    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="un"), DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
     assert talk.current is not None
     world.sessions.archive(talk.current.id)
-    world.assignments.converse("air", "deux", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="deux"), DIRECTOR)
     newest, former = world.assignments.agent("air").conversations
     assert (newest.name, newest.archived, former.name) == ("talk-air", False, "talk-air")
 
@@ -74,38 +77,38 @@ def test_an_archived_conversation_frees_the_default_and_its_name(world):
 def test_the_conversations_of_an_agent_are_not_those_of_another(world):
     declare(world)
     declare(world, "air-2")
-    world.assignments.converse("air", "un", DIRECTOR)
-    world.assignments.converse("air-2", "deux", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="un"), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air-2", text="deux"), DIRECTOR)
     assert [c.name for c in world.assignments.agent("air").conversations] == ["talk-air"]
     assert [c.name for c in world.assignments.agent("air-2").conversations] == ["talk-air-2"]
 
 
 def test_only_the_director_converses_a_session_is_refused(world):
     declare(world)
-    assert refusal(lambda: world.assignments.converse("air", "x", Caller("session", "s1"))) == ("refused", "DIRECTOR")
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="air", text="x"), Caller("session", "s1"))) == ("refused", "DIRECTOR")
 
 
 def test_an_agent_nobody_declares_is_not_found(world):
-    assert refusal(lambda: world.assignments.converse("nobody", "x", DIRECTOR)) == ("not_found", "UNKNOWN")
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="nobody", text="x"), DIRECTOR)) == ("not_found", "UNKNOWN")
 
 
 def test_an_empty_message_is_invalid(world):
     declare(world)
-    assert refusal(lambda: world.assignments.converse("air", "  ", DIRECTOR))[0] == "invalid"
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="air", text="  "), DIRECTOR))[0] == "invalid"
 
 
 def test_while_debussy_is_paused_nothing_is_born(world):
     declare(world)
     world.paused = True
-    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "PAUSED")
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="air", text="x"), DIRECTOR)) == ("refused", "PAUSED")
     assert world.assignments.agent("air").conversations == []
 
 
 def test_every_agent_converses_whatever_its_file_writes_or_not(world):
     declare(world)
-    assert world.assignments.converse("air", "x", DIRECTOR).outcome == "started"
+    assert world.assignments.tell(Conversation(agent="air", text="x"), DIRECTOR).outcome == "started"
     declare(world, "lead", "")
-    assert world.assignments.converse("lead", "y", DIRECTOR).outcome == "started"
+    assert world.assignments.tell(Conversation(agent="lead", text="y"), DIRECTOR).outcome == "started"
     assert not hasattr(world.assignments.agent("lead").agent, "conversation")  # no flag to read
 
 
@@ -122,18 +125,18 @@ def test_a_conversation_takes_files_and_a_message_may_be_only_files(world):
     from debussy.session import Attachment
 
     declare(world)
-    told = world.assignments.converse("air", "", DIRECTOR, files=[Attachment(name="n.txt", data=b"notes")])
+    told = world.assignments.tell(Conversation(agent="air", text="", files=[Attachment(name="n.txt", data=b"notes")]), DIRECTOR)
     [view] = world.sessions.get(told.session).messages[-1].files
     assert world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"
-    again = world.assignments.converse("air", "et ceci", DIRECTOR, files=[Attachment(name="m.txt", data=b"autre")])
+    again = world.assignments.tell(Conversation(agent="air", text="et ceci", files=[Attachment(name="m.txt", data=b"autre")]), DIRECTOR)
     assert again.session == told.session
     assert [f.name.endswith("m.txt") for f in world.sessions.get(told.session).messages[-1].files] == [True]
-    assert refusal(lambda: world.assignments.converse("air", " ", DIRECTOR))[0].value == "invalid"
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="air", text=" "), DIRECTOR))[0].value == "invalid"
 
 
 def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(world):
     declare(world)
-    world.assignments.converse("air", "Crée un agent", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="Crée un agent"), DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
     assert talk.title == "Crée un agent"
     assert talk.current is not None
@@ -145,7 +148,7 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
 
 def test_a_conversation_about_a_document_is_titled_by_the_directors_line_not_by_the_preface(world):
     declare(world)
-    world.assignments.converse("air", "Relis-le\navec soin", DIRECTOR, preface="Contexte : un pointeur")
+    world.assignments.tell(Conversation(agent="air", text="Relis-le\navec soin", preface="Contexte : un pointeur"), DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
     assert talk.title == "Relis-le"
     first = world.sessions.get(talk.current.id).messages[0].body
@@ -156,19 +159,19 @@ def test_a_conversation_of_only_files_keeps_the_fallback_title(world):
     from debussy.session import Attachment
 
     declare(world)
-    world.assignments.converse("air", "", DIRECTOR, files=[Attachment(name="n.txt", data=b"notes")])
+    world.assignments.tell(Conversation(agent="air", text="", files=[Attachment(name="n.txt", data=b"notes")]), DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
     assert talk.title == "Conversation avec air"
 
 
 def test_a_conversation_is_found_by_its_thread_and_a_directors_assignment_named_like_one_is_not(world):
     declare(world)
-    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="un"), DIRECTOR)
     world.assignments.tell(AssignmentTell(name="talk-air.7", text="x", birth=Birth(role="air")), DIRECTOR)  # the Director's, no thread
     assert [(c.name, c.thread) for c in world.assignments.agent("air").conversations] == [("talk-air", "talk")]
     world.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE name = 'talk-air'")
     assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]
-    world.assignments.converse("air", "deux", DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="deux"), DIRECTOR)
     assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]  # the same one, still the live one
 
 
@@ -183,7 +186,7 @@ def at_place(place="b", **extra):
 
 def test_a_conversation_at_a_place_takes_its_owner_folder_brief_and_mark_from_it_and_is_named_by_its_ref(world):
     declare(world)
-    told = world.assignments.converse("air", "Où en est-on ?", DIRECTOR, at=at_place())
+    told = world.assignments.tell(Conversation(agent="air", text="Où en est-on ?", at=at_place()), DIRECTOR)
     assert told.outcome == "started"
     [talk] = world.assignments.owned("ticket:b").assignments
     assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == ("talk-b-air", "air", "ticket:b", "/work/b", "Air · b")
@@ -196,15 +199,17 @@ def test_a_conversation_at_a_place_takes_its_owner_folder_brief_and_mark_from_it
 
 def test_the_conversations_at_a_place_are_found_by_owner_and_follow_the_same_rules_as_the_directors(world):
     declare(world)
-    world.assignments.converse("air", "un", DIRECTOR, at=at_place())
-    world.assignments.converse("air", "deux", DIRECTOR, at=at_place())  # the newest, not archived
-    world.assignments.converse("air", "trois", DIRECTOR, at=at_place(), new=True)
-    world.assignments.converse("air", "ailleurs", DIRECTOR, at=at_place("c"))
+    world.assignments.tell(Conversation(agent="air", text="un", at=at_place()), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="deux", at=at_place()), DIRECTOR)  # the newest, not archived
+    world.assignments.tell(Conversation(agent="air", text="trois", at=at_place(), new=True), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="ailleurs", at=at_place("c")), DIRECTOR)
     assert [c.name for c in world.assignments.owned("ticket:b").assignments] == ["talk-b-air.2", "talk-b-air"]
     first = world.assignments.owned("ticket:b").assignment(name="talk-b-air")
     assert first is not None and first.current is not None
     assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(first.current.id).messages] == ["un", "deux"]
-    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR, at=at_place(), conversation="talk-b-air.9")) == (
+    assert refusal(
+        lambda: world.assignments.tell(Conversation(agent="air", text="x", at=at_place(), conversation="talk-b-air.9"), DIRECTOR)
+    ) == (
         "not_found",
         "CONVERSATION",
     )
@@ -212,8 +217,8 @@ def test_the_conversations_at_a_place_are_found_by_owner_and_follow_the_same_rul
 
 def test_a_conversation_at_a_place_leaves_the_directors_untouched(world):
     declare(world)
-    world.assignments.converse("air", "ici", DIRECTOR)
-    world.assignments.converse("air", "là", DIRECTOR, at=at_place())
+    world.assignments.tell(Conversation(agent="air", text="ici"), DIRECTOR)
+    world.assignments.tell(Conversation(agent="air", text="là", at=at_place()), DIRECTOR)
     detail = world.assignments.agent("air")
     assert sorted(c.name for c in detail.conversations) == ["talk-air", "talk-b-air"]  # the page lists both, each at its owner
     assert detail.conversation is not None and detail.conversation.name == "talk-air"  # the one to converse in is the instance's
@@ -224,10 +229,13 @@ def test_a_conversation_at_a_place_leaves_the_directors_untouched(world):
 def test_a_conversation_of_a_post_is_open_to_a_session_and_the_engine(world):
     declare(world)
     post = Birth(role="air", owner="post:b", title="Steward", cwd="/w", thread="steward")
-    told = world.assignments.converse("", "un", Caller("session", "s1"), at=post, director_only=False)
-    world.assignments.converse("", "deux", engine("sweep"), at=post, director_only=False)
+    told = world.assignments.tell(Conversation(agent="", text="un", at=post, director_only=False), Caller("session", "s1"))
+    world.assignments.tell(Conversation(agent="", text="deux", at=post, director_only=False), engine("sweep"))
     [talk] = world.assignments.owned("post:b").assignments
     assert (told.outcome, talk.name, talk.role, talk.thread) == ("started", "steward-b", "air", "steward")  # the agent is `at.role`
     assert talk.current is not None
     assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]  # found by owner and thread
-    assert refusal(lambda: world.assignments.converse("", "x", Caller("session", "s1"), at=post)) == ("refused", "DIRECTOR")
+    assert refusal(lambda: world.assignments.tell(Conversation(agent="", text="x", at=post), Caller("session", "s1"))) == (
+        "refused",
+        "DIRECTOR",
+    )

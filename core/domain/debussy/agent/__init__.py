@@ -6,11 +6,13 @@ its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does 
 
 Its interface is this package, and nothing else may be imported from outside the brick:
 
-    from debussy.agent import Assignments, AssignmentTell, Birth
+    from debussy.agent import Assignments, AssignmentTell, Birth, Conversation, Delegation, Relief
     assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
+                              # `tell` is the one door to act: an `AssignmentTell`, a `Delegation`, a `Relief` or a `Conversation`, each with its own refusals
+    assignments.archive("lead-7", caller, reason="…")   # its sessions and its delegations' archived; with `outcome="done"|"dropped"`, the conversation closed (ADR 0092)
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
-    assignments.delegate(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
+    assignments.tell(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
                                   # declared (ADR 0071, D2): a delegation, owned by its assignment; refused when it is in the chain
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead", thread="reword")       # the assignments not archived, newest first, narrowed by owner, role, thread
@@ -31,7 +33,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                       above that names no Session
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their kit (`Kit`, worked out again each time)
-    assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
+    assignments.tell(Relief("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why), caller)
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
@@ -81,7 +83,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.learning_brief("lead", Learning(among="last", last=5))   # what a learning of an agent is told (ADR 0042, D8): its file now and the
                                   # assignments chosen, data only; what is opened of it is a brick above's
-    assignments.converse("air", "Crée un agent", DIRECTOR, conversation="", new=False)   # the Director talks with any agent (ADR 0050): an
+    assignments.tell(Conversation(agent="air", text="Crée un agent", conversation="", new=False), DIRECTOR)   # the Director talks with any agent (ADR 0050): an
                                   # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
                                   # read in `agent("air").conversations`
     assignments.merge("jb8egn", "e3vfdd", DIRECTOR, apply=True)   # the Director merges an agent into another: its assignments, their sessions,
@@ -164,6 +166,7 @@ from debussy.agent.views import (
     ConnectorPage,
     ConnectorTrouble,
     ConnectorTroubles,
+    Conversation,
     Delegation,
     FromTemplate,
     Instructions,
@@ -172,6 +175,7 @@ from debussy.agent.views import (
     OwnerWork,
     PostWork,
     Reach,
+    Relief,
     SkillUsage,
     StrictPlan,
     TemplateView,
@@ -180,7 +184,7 @@ from debussy.agent.views import (
     Unfilled,
 )
 from debussy.kernel.draft import Draft
-from debussy.kernel.instance import Relief
+from debussy.kernel.instance import Relief as ReliefRules
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.library import Upstream
@@ -209,7 +213,7 @@ def wire(
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
     them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `paused`: whether an owner (`<kind>:<ref>`) is put aside, asked of the root of an assignment's chain of owners, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5). `draft`: where its verbs write the instance's files, and say what they did (ADR 0063, D3), the instance's folder itself when none; the draft also says whether a file is committed there (`Draft.committed`)."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
-    relief = settings.instance.relief if settings.instance else Relief()
+    relief = settings.instance.relief if settings.instance else ReliefRules()
     return Assignments(
         ledger,
         sessions,
@@ -276,6 +280,7 @@ __all__ = [
     "ConnectorPage",
     "ConnectorTrouble",
     "ConnectorTroubles",
+    "Conversation",
     "Delegation",
     "FromTemplate",
     "Instructions",
@@ -284,6 +289,7 @@ __all__ = [
     "OwnerWork",
     "PostWork",
     "Reach",
+    "Relief",
     "SessionView",
     "SkillUsage",
     "StrictPlan",

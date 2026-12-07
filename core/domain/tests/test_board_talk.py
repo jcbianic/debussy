@@ -5,7 +5,7 @@ is, never the data of a card nor the brief of its post. A relief is not a conver
 import pytest
 
 from conftest import write_agent
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -98,7 +98,7 @@ def test_a_conversation_is_no_relief_it_changes_neither_the_counts_nor_the_pass(
 
 
 def test_a_conversation_does_not_collide_with_the_directors_own_with_the_agent(board):
-    board.assignments.converse("dev", "ici", DIRECTOR)
+    board.assignments.tell(Conversation(agent="dev", text="ici"), DIRECTOR)
     board.boards.talk("b", "dev", "là", DIRECTOR)
     assert [c.name for c in board.assignments.agent("dev").conversations if c.owner == "director"] == ["talk-dev"]
     assert [c.name for c in board.assignments.owned("board:b").assignments] == ["talk-b-dev"]
@@ -119,17 +119,17 @@ def test_a_recruit_awaits_the_director_while_a_conversation_of_the_board_has_the
 
 
 def test_the_directors_other_conversation_with_the_agent_makes_no_recruit_await(board):
-    said = board.assignments.converse("dev", "ici", DIRECTOR)
+    said = board.assignments.tell(Conversation(agent="dev", text="ici"), DIRECTOR)
     board.agent.finish(said.run, result="Dites.")
     board.sessions.sweep()
     assert {r.awaits for r in board.boards.recruits("b")} == {False}
 
 
 def test_the_agents_page_lists_all_its_conversations_each_with_its_place_and_converses_at_the_instance(board):
-    board.assignments.converse("dev", "ici", DIRECTOR)
+    board.assignments.tell(Conversation(agent="dev", text="ici"), DIRECTOR)
     board.boards.talk("b", "dev", "là", DIRECTOR)
     board.boards.talk("b", "lead", "pas lui", DIRECTOR)
-    board.assignments.converse("lead", "à part", DIRECTOR)
+    board.assignments.tell(Conversation(agent="lead", text="à part"), DIRECTOR)
     detail = board.assignments.agent("dev")
     assert sorted((c.name, c.owner) for c in detail.conversations) == [("talk-b-dev", "board:b"), ("talk-dev", "director")]
     assert detail.conversation is not None and detail.conversation.name == "talk-dev"  # « Converser » stays the ADR 0050's

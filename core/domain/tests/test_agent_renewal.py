@@ -4,9 +4,10 @@ a FakeAgent; the owners are made up (`ticket:7`): Agent names no brick above it.
 
 import pytest
 
-from debussy.agent import Assignments, AssignmentTell, Birth
+from debussy.agent import Assignments, AssignmentTell, Birth, Relief
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import Relief
+from debussy.kernel.instance import Relief as ReliefRules
 from debussy.session import Kit, LaunchTerms
 
 OPUS = Kit(agent="lead", model="opus")  # the agent's file, as a kit
@@ -72,7 +73,7 @@ def test_a_model_s_threshold_comes_over_the_instance_s_and_a_post_s_over_both(wo
         world.sessions,
         ids=world.registry,
         agents=world.folder.parent / "agents",
-        relief=Relief(threshold=90, models={"opus": 60}),
+        relief=ReliefRules(threshold=90, models={"opus": 60}),
     )
     world.terms_of = strict.terms  # the owner Session reads is this one
     first = tell(strict, "Commence.")
@@ -149,7 +150,9 @@ def test_a_relief_is_relieved_by_a_new_assignment_of_its_name_told_its_handover_
     first = kept(world, "Commence.")
     ends(world, first, 150_000)
     kept(world, "Et ensuite ?")
-    told = world.assignments.relieve("keeper-9", AssignmentTell(name="keeper-9", text="La passation.", birth=KEEPER), "relevée")
+    told = world.assignments.tell(
+        Relief(key="keeper-9", tell=AssignmentTell(name="keeper-9", text="La passation.", birth=KEEPER), why="relevée"), DIRECTOR
+    )
     old, new = world.assignments.get("assignment:1"), world.assignments.get("keeper-9")
     assert old.assignment.archived and old.sessions[0].archived_reason == "relevée"
     assert (new.assignment.key, new.assignment.current.id, told.outcome) == ("assignment:2", told.session, "started")
@@ -160,7 +163,9 @@ def test_a_relief_while_paused_is_refused_and_no_assignment_is_born(world):
     kept(world, "Commence.")
     world.paused = True
     with pytest.raises(DomainError) as e:
-        world.assignments.relieve("keeper-9", AssignmentTell(name="keeper-9", text="x", birth=KEEPER), "relevée")
+        world.assignments.tell(
+            Relief(key="keeper-9", tell=AssignmentTell(name="keeper-9", text="x", birth=KEEPER), why="relevée"), DIRECTOR
+        )
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PAUSED")
     assert world.assignments.list(owner="ticket:9").total == 1
 

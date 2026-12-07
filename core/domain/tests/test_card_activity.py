@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import card_branch, seen_of, statted, touching
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AssignmentTell, Birth, NewAgent, Relief
 from debussy.board import SetPause
 from debussy.card import Change, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
@@ -341,7 +341,9 @@ def test_a_relieved_handler_s_sub_sessions_still_at_work_keep_the_card_running(a
     end_run(act)
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     key = act.assignments.owned(f"card:{c}").assignments[0].key
-    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), "seuil")
+    act.assignments.tell(
+        Relief(key=key, tell=AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), why="seuil"), DIRECTOR
+    )
     end_run(act, name=act.cards.get(c).handler.name)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)

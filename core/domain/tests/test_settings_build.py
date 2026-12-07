@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 
 from debussy import account, board, build, git, host, ids, instance, queue, session
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.card import Change, NewCard
 from debussy.kernel import settings
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -115,8 +115,8 @@ def test_the_names_of_the_boards_reach_the_agent_brick_to_say_where_a_conversati
     (tmp_path / "agents" / "dev.toml").write_text('instructions = "Tu codes."\n')
     d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: the test's registry adopts it
     at = Birth(role="dev", owner="board:a", title="Dev · a")
-    d.assignments.converse("dev", "bonjour", DIRECTOR, at=at)
-    d.assignments.converse("dev", "ailleurs", DIRECTOR, at=at.model_copy(update={"owner": "board:gone"}))
+    d.assignments.tell(Conversation(agent="dev", text="bonjour", at=at), DIRECTOR)
+    d.assignments.tell(Conversation(agent="dev", text="ailleurs", at=at.model_copy(update={"owner": "board:gone"})), DIRECTOR)
     assert d.assignments.agent("dev").places == {"board:a": "a"}  # a board that is no more is left out: the page keeps the owner's key
 
 

@@ -562,7 +562,7 @@ def test_an_agents_delegations_are_counted_by_its_page_and_paged_by_its_route_ne
         (folder / f"{id}.toml").write_text("")
     boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     for n in range(5):
-        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+        world.assignments.tell(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
     page = client.get("/agents/ravel").json()
     assert "given" not in page and "received" not in page and page["counts"]["given"] == 5
     first = client.get("/agents/ravel/assignments", params={"among": "given", "limit": 2}).json()
@@ -586,7 +586,7 @@ def test_what_a_page_of_an_agent_sends_does_not_grow_with_its_delegations(world,
         (folder / f"{id}.toml").write_text("")
     boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     for n in range(60):
-        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+        world.assignments.tell(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
     assert len(client.get("/agents/ravel/assignments", params={"among": "given"}).json()["assignments"]) == 50
     assert client.get("/agents/ravel/assignments", params={"among": "given"}).json()["total"] == 60
     assert "assignments" not in client.get("/agents/ravel").json()
@@ -674,7 +674,7 @@ def _delegating(world):
         (folder / f"{id}.toml").write_text("")
     told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7", cwd="/w")))
     for n in (1, 2):
-        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="Fais."), Caller("session", told.session))
+        world.assignments.tell(Delegation(to="satie", name=f"d-{n}", text="Fais."), Caller("session", told.session))
 
 
 def test_an_agents_delegations_by_partner_are_read_in_one_call_and_an_unknown_agent_is_404(world, client):

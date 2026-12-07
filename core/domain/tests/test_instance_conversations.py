@@ -5,7 +5,7 @@ those closed for less than 7 days."""
 import pytest
 
 from conftest import write_agent
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
@@ -47,7 +47,7 @@ def closed_at(world, told, at):
 
 def test_the_director_s_conversations_the_boards_and_the_steward_s_own_come_in_one_read(world, keeper):
     world.define("b", TEAM)
-    world.assignments.converse("lead", "Bonjour", DIRECTOR)
+    world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
     world.assignments.tell(AssignmentTell(name="steward-b", text="x", birth=Birth(role="lead", owner="board:b", thread="steward")))
     world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     subject = keeper.start("Un sujet.")
@@ -72,8 +72,8 @@ def test_each_conversation_says_where_it_is_held_and_what_it_is_about(world, kee
 
 
 def test_a_conversation_closed_for_less_than_seven_days_stays_and_an_older_one_goes(world, keeper):
-    recent = world.assignments.converse("lead", "Récent", DIRECTOR)
-    old = world.assignments.converse("lead", "Ancien", DIRECTOR, new=True)
+    recent = world.assignments.tell(Conversation(agent="lead", text="Récent"), DIRECTOR)
+    old = world.assignments.tell(Conversation(agent="lead", text="Ancien", new=True), DIRECTOR)
     closed_at(world, recent, "2026-11-21T12:00:00Z")  # 6 days
     closed_at(world, old, "2026-11-19T11:00:00Z")  # 8 days
     assert kinds(keeper) == [("talk", "talk-lead")]
@@ -81,6 +81,6 @@ def test_a_conversation_closed_for_less_than_seven_days_stays_and_an_older_one_g
 
 def test_bare_there_are_the_boards_and_the_director_s_conversations_alone(world):
     world.define("b", TEAM)
-    world.assignments.converse("lead", "Bonjour", DIRECTOR)
+    world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
     world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     assert sorted(c.kind for c in world.instance.conversations().conversations) == ["recruit", "talk"]

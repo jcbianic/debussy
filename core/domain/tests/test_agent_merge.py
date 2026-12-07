@@ -287,7 +287,7 @@ def test_the_delegations_of_src_are_counted_under_dst_by_partner(world):
 
     files(world, SRC, DST, "ravel")
     giver = world.assignments.tell(AssignmentTell(name="r-1", text="go", birth=Birth(role="ravel", owner="ticket:1", cwd="/w")))
-    told = world.assignments.delegate(Delegation(to=SRC, name="d-1", text="Fais."), Caller("session", giver.session))
+    told = world.assignments.tell(Delegation(to=SRC, name="d-1", text="Fais."), Caller("session", giver.session))
     rest(world, giver)
     rest(world, told)
     assert world.assignments.delegations(SRC).received == 1

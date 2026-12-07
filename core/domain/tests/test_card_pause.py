@@ -352,12 +352,12 @@ def lead_of(w, c):
 def test_a_delegation_of_a_card_put_aside_does_not_run_again_even_told_by_its_owner(aside):
     c = new(aside)
     ravel = lead_of(aside, c)
-    told = aside.assignments.delegate(Delegation(to="satie", name="relecture", text="Relis."), ravel)
+    told = aside.assignments.tell(Delegation(to="satie", name="relecture", text="Relis."), ravel)
     aside.agent.finish(aside.sessions.get(told.session).runs[-1].id)
     aside.sessions.sweep()
     runs = len(aside.sessions.get(told.session).runs)
     aside.cards.set(str(c), Change.aside())
-    again = aside.assignments.delegate(Delegation(to="satie", name="relecture", text="Et la suite ?"), ravel)
+    again = aside.assignments.tell(Delegation(to="satie", name="relecture", text="Et la suite ?"), ravel)
     assert again.outcome == "held"
     aside.sessions.sweep()
     assert len(aside.sessions.get(told.session).runs) == runs
@@ -367,6 +367,6 @@ def test_a_delegation_born_while_its_card_is_put_aside_starts_no_run(aside):
     c = new(aside)
     ravel = lead_of(aside, c)
     aside.cards.set(str(c), Change.aside())
-    told = aside.assignments.delegate(Delegation(to="satie", text="Relis."), ravel)
+    told = aside.assignments.tell(Delegation(to="satie", text="Relis."), ravel)
     assert told.outcome == "held"
     assert aside.sessions.get(told.session).runs == []

@@ -15,7 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import overload
 
-from debussy.agent import Assignments, Birth
+from debussy.agent import Assignments, Birth, Conversation
 from debussy.board import Boards, Talks
 from debussy.card import Arm, Cards, CardView, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
@@ -262,7 +262,9 @@ class Plan:
             brief=prompts.talk(str(workdir)),
             read_only=True,
         )
-        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+        return self._agents.tell(
+            Conversation(agent=agent, text=text, at=birth, conversation=conversation, new=new, files=list(files)), caller
+        )
 
     def talks(self, agent: str) -> Talks:
         """The conversations `agent` holds with the Director about the plan, newest first, archived ones too, and how it is held to read

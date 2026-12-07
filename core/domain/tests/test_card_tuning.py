@@ -109,7 +109,7 @@ def test_a_tuning_makes_no_version_of_the_agent(world, lead):
 def test_a_delegation_of_the_handler_and_the_sub_cards_of_a_split_take_their_own_agent_s_setting(world, lead):
     (world.folder.parent / "agents" / "satie.toml").write_text('model = "haiku"\n')
     card = make(world, Tuning(model="sonnet", effort="low"))
-    world.assignments.delegate(Delegation(to="satie", text="Relis."), Caller("session", handler(world, card).current.id))
+    world.assignments.tell(Delegation(to="satie", text="Relis."), Caller("session", handler(world, card).current.id))
     [delegated] = world.assignments.owned(handler(world, card).key).assignments
     assert (delegated.model, delegated.effort) == ("haiku", "")
     made = world.cards.split(str(card), Split(cards=[SubCard(title="A", type="work"), SubCard(title="B", type="work")]))

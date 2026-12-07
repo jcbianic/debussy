@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.agent import AgentEdit, AssignmentTell, Birth, Tuning
+from debussy.agent import AgentEdit, AssignmentTell, Birth, Relief, Tuning
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -210,7 +210,9 @@ def test_a_mission_in_progress_keeps_its_harness_and_its_relief_is_born_on_vibe(
     first = world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=birth))
     world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
     assert world.sessions.get(first.session).session.harness == "claude"
-    told = world.assignments.relieve("lead-1", AssignmentTell(name="lead-1", text="La passation.", birth=birth), "relevée")
+    told = world.assignments.tell(
+        Relief(key="lead-1", tell=AssignmentTell(name="lead-1", text="La passation.", birth=birth), why="relevée"), DIRECTOR
+    )
     assert world.sessions.get(first.session).session.harness == "claude"
     assert world.sessions.get(told.session).session.harness == "vibe"
 

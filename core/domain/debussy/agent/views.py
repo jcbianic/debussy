@@ -116,6 +116,29 @@ class Delegation(BaseModel):
         return checked_title(v)
 
 
+class Relief(BaseModel):
+    """The assignment `key` relieved (ADR 0042, D5): `tell` is what its relief is born and told (its birth, its text), `why` what the former
+    one's session is archived for."""
+
+    key: str
+    tell: AssignmentTell
+    why: str
+
+
+class Conversation(BaseModel):
+    """A message in one of an agent's conversations (ADR 0050): to `agent`, the Director's by default, or a brick above's (`at`, ADR 0079;
+    `director_only` False for a post's); `conversation` names one, `new` opens one; `preface` opens the message before the words."""
+
+    agent: str = ""
+    text: str = ""
+    at: Birth | None = None
+    director_only: bool = True
+    conversation: str = ""
+    new: bool = False
+    files: list[Attachment] = []
+    preface: str = ""
+
+
 class Learning(BaseModel):
     """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
 
