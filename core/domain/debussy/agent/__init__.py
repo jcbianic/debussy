@@ -64,7 +64,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`, `.uninstall`; a session of an agent runs on those alone
 
-    (the avatars left for `debussy.library`, card 385 T1: `Upstream.avatars`, ADR 0116; Agent reads their names, the faces a template and a page cite)
+    (the avatars left for `debussy.library`, ADR 0116: `Upstream.avatars`; Agent reads their names, for the faces a template and a page cite)
 
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)

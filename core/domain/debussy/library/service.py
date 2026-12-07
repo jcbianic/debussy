@@ -65,9 +65,9 @@ from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import model as lockfile
-from debussy.library.model import Line, Source, is_folder, parse_source, slug
+from debussy.library.avatars import Avatars
+from debussy.library.model import SHORT, Line, Source, is_folder, parse_source, slug
 
-SHORT = 7  # a version as shown
 Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
 LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file, and a kind's `limit` when it says none
 
@@ -100,6 +100,8 @@ class Offer:
 class Upstream:
     """The lockfile, the copies and the downloads of the instance, shared by every kind."""
 
+    avatars: Avatars
+
     def __init__(
         self,
         file: Path | None,
@@ -116,8 +118,6 @@ class Upstream:
         self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
-        from debussy.library.avatars import Avatars  # the module's own kind, declared on this upstream: it imports this file, so here
-
         self.avatars = Avatars(self)  # the avatars the sources offer and the instance pulls (ADR 0088), asked of the fonds
 
     def _migrate(self) -> None:

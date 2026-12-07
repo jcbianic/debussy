@@ -8,12 +8,12 @@ import pytest
 from debussy import instance
 from debussy.account import Closed
 from debussy.agent import AgentLink, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
-from debussy.library import AvatarView
 from debussy.instance.attention import Attention, Change, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
+from debussy.library import AvatarView
 from debussy.queue import Pressure
 from debussy.runtime import Cycle, Phase, UpdateCheck
 from debussy.session import RateWindowView, SetCeilings, Start, Tell
