@@ -24,8 +24,8 @@ from __future__ import annotations
 from debussy.kernel.draft import Draft
 from debussy.kernel.settings import Settings
 from debussy.library.avatars import AvatarView
-from debussy.library.model import FILE, Line, is_folder, parse_source, walkable
-from debussy.library.service import SHORT, Declared, Offer, Upstream
+from debussy.library.model import FILE, SHORT, Line, is_folder, parse_source, walkable
+from debussy.library.service import Declared, Offer, Upstream
 
 __all__ = ["FILE", "SHORT", "AvatarView", "Declared", "Line", "Offer", "Upstream", "is_folder", "parse_source", "walkable", "wire"]
 
