@@ -314,6 +314,8 @@ class AgentLink(View):
 
     id: str
     name: str
+    title: str = ""  # what its file writes of its role and of it: empty when it writes none
+    description: str = ""
 
 
 class AgentPersona(AgentLink):
@@ -322,8 +324,6 @@ class AgentPersona(AgentLink):
     writes none)."""
 
     has_face: bool
-    title: str = ""
-    description: str = ""
 
 
 class AgentOwn(View):

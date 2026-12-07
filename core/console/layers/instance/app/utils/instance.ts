@@ -209,8 +209,8 @@ export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: st
 }
 
 /** The agents a connector line cites, each once, in the order the domain gave them (a line has a few servers, each with its agents). */
-export const attentionAgents = (a: Attention): readonly { id: string; name: string }[] => {
-  const seen = new Map<string, { id: string; name: string }>();
+export const attentionAgents = (a: Attention): readonly { id: string; name: string; title: string; description: string }[] => {
+  const seen = new Map<string, { id: string; name: string; title: string; description: string }>();
   for (const x of [...a.connectors.flatMap((c) => c.agents), ...a.agents]) if (!seen.has(x.id)) seen.set(x.id, x);
   return [...seen.values()];
 };

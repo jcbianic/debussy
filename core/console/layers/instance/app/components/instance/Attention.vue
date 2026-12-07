@@ -28,7 +28,7 @@ function press(a: Attention) {
       <li v-for="a in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
         <div class="instance-attention__text"><b>{{ attentionWords(a, tongue, zone, now).title }}</b><span v-if="attentionWords(a, tongue, zone, now).detail">{{ attentionWords(a, tongue, zone, now).detail }}</span></div>
         <ul v-if="attentionAgents(a).length" class="instance-attention__agents">
-          <li v-for="x in attentionAgents(a)" :key="x.id"><NuxtLink :to="`/agents/${encodeURIComponent(x.id)}`" data-test="attention-agent">{{ x.name }}</NuxtLink></li>
+          <li v-for="x in attentionAgents(a)" :key="x.id"><NuxtLink :to="`/agents/${encodeURIComponent(x.id)}`" data-test="attention-agent">{{ x.name }}</NuxtLink><BaseRole :title="x.title" :description="x.description" /></li>
         </ul>
         <div v-for="l in attentionCommands(a)" :key="l.id" class="instance-attention__login">
           <code class="mono" data-test="attention-command">{{ l.command }}</code>

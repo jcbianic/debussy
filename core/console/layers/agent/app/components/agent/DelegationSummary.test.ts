@@ -6,10 +6,10 @@ import DelegationSummary from "./DelegationSummary.vue";
 
 const summary = (partners: AgentDelegations["partners"], given = 0, received = 0) => ({ given, received, partners }) as AgentDelegations;
 const some = summary(
-  [{ agent: "f1", agent_name: "Farrenc", title: "Compositrice", description: "", given: 14, received: 3 }, { agent: "c2", agent_name: "Chopin", given: 11, received: 0 }, { agent: "s3", agent_name: "Satie", given: 0, received: 2 }],
+  [{ agent: "f1", agent_name: "Farrenc", title: "Compositrice", description: "", given: 14, received: 3 }, { agent: "c2", agent_name: "Chopin", title: "", description: "", given: 11, received: 0 }, { agent: "s3", agent_name: "Satie", title: "", description: "", given: 0, received: 2 }],
   25, 5,
 );
-const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, given: 12 - i, received: 1 })), 78, 12);
+const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, title: "", description: "", given: 12 - i, received: 1 })), 78, 12);
 
 test("the head says the delegations given, received and the number of agents", async () => {
   const { find } = await mount(DelegationSummary, { summary: some });
