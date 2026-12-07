@@ -68,7 +68,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from debussy.agent import identity, learning, rewording
+from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.connectors import Connectors
@@ -142,8 +142,6 @@ from debussy.agent.views import (
     PostWork,
     Reach,
     Reached,
-    Reworded,
-    Rewording,
     RunsToSolve,
     SessionCosts,
     SkillUsage,
@@ -156,7 +154,7 @@ from debussy.agent.views import (
 )
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, Owner, engine, is_director, key
+from debussy.kernel.caller import DIRECTOR, Caller, Owner, is_director, key
 from debussy.kernel.clock import now
 from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -398,7 +396,6 @@ class Assignments:
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
         the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
-        self._archive_rewordings()
         if self._sessions.capacity().paused:
             return 0
         with self._lock, self._store.transaction():
@@ -525,53 +522,6 @@ class Assignments:
                 + (" n'est née de sa version d'aujourd'hui : relisez les dernières, ou toutes" if held else ""),
             )
         return learning.brief(id, self._persona_name(id), self._file(id), chosen, req.among, req.last)
-
-    def reword(self, req: Rewording, caller: Caller = DIRECTOR) -> Told:
-        """A draft the Director asks an agent to reword (ADR 0081): an assignment of the agent the word `reword` names (its file, else the
-        generic agent served under it), owned by `reword:<surface>`, one session each, told the draft, the surface and what it points at.
-        It proposes and sends nothing; `reworded` reads the proposal. The Director's act alone, refused while Debussy is paused; the
-        ceilings of the runs hold it like any run (outcome `held`). INVALID for a blank draft."""
-        if not is_director(caller):
-            raise refused("DIRECTOR", "seul le Directeur fait reformuler un brouillon (ADR 0081)")
-        checked_text(req.draft)
-        if self._sessions.capacity().paused:
-            raise refused("PAUSED", "Debussy est en pause : la reformulation attend sa reprise")
-        birth = Birth(
-            role=self._templates._resolve(rewording.REWORD),
-            owner=rewording.owner(req.surface),
-            title=clipped_title(f"Reformuler : {req.surface}"),
-            cwd=str(self._agents.parent) if self._agents is not None else "",
-            brief=rewording.brief(req.draft, req.surface, req.about),
-            thread=rewording.THREAD,
-        )
-        return self.tell(AssignmentTell(birth=birth), caller)
-
-    def reworded(self, session: str) -> Reworded:
-        """The proposal of a rewording's session: its state, the text its last run gave and why it failed or waits. The ledger alone, cheap
-        to read in a loop; an archived session still answers. NOT_FOUND `REWORD` for a session that is no rewording's."""
-        detail = self._sessions.get(session)
-        kind, _, ref = detail.session.owner.partition(":")
-        with self._lock:
-            found = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
-        if not found or found[0].entry.thread != rewording.THREAD:
-            raise not_found("REWORD", f"la session {session!r} ne reformule aucun brouillon")
-        last = detail.runs[-1] if detail.runs else None
-        state, text, why = rewording.settle(
-            detail.session.status, last.result if last else "", detail.session.failure, last is not None and last.status == "stopped"
-        )
-        if state == "held":
-            cap = self._sessions.capacity(detail.session.runner)
-            why = rewording.held_why(cap.budget_held, bool(cap.pace_held), cap.running, cap.cap)
-        return Reworded(state=state, text=text, why=why)
-
-    def _archive_rewordings(self) -> None:
-        """A rewording's session leaves the living ones once its run ended, done, failed or stopped: it stays read in Observabilité with its cost."""
-        with self._lock:
-            held = self._store.listed(thread=rewording.THREAD, archived=False)
-            sessions = self._sessions.find(owners=[_own(a) for a in held], archived=False) if held else []
-        for s in sessions:
-            if not s.live and s.status != "held":
-                self._sessions.archive(s.id, engine("agent"), "reformulation finie")
 
     def converse(
         self,
@@ -1669,17 +1619,25 @@ class Assignments:
         return AssignmentDetail(assignment=self._named([view])[0] if named else view, sessions=sessions)
 
     def list(
-        self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0, named: bool = True
+        self,
+        *,
+        owner: str = "",
+        role: str = "",
+        thread: str = "",
+        archived: bool | None = False,
+        limit: int = 0,
+        offset: int = 0,
+        named: bool = True,
     ) -> AssignmentListing:
-        """The assignments, newest first, narrowed by what is given (`archived`: by default the assignments not archived, True the archived ones,
+        """The assignments, newest first, narrowed by what is given (`thread`: those born with that thread; `archived`: by default the assignments not archived, True the archived ones,
         None all; `named`: see `get`). A page: `limit` assignments (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des assignments, pas {limit}, {offset}")
         o = self._owner(owner) if owner else None
         role = self._seen(role)
         with self._lock:
-            found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
-            total = self._store.counted(owner=o, role=role, archived=archived)
+            found = self._store.listed(owner=o, role=role, thread=thread, archived=archived, limit=limit, offset=offset)
+            total = self._store.counted(owner=o, role=role, thread=thread, archived=archived)
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
             asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}

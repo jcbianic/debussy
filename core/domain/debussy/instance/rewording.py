@@ -1,7 +1,9 @@
 """rewording: an agent rewords a draft when the Director asks it, and only proposes (ADR 0081). The agent is the one the word `reword`
 names (a template the instance pulls; with no file, a generic agent); a rewording is one of its assignments, owned by the surface the
-draft is written on (`reword:<surface>`, a kind Agent gives itself) and held for one session. Pure: the service reads the ledger.
+draft is written on (`reword:<surface>`, a kind the instance gives itself) and held for one session. It is the instance's (card 385):
+the Keeper asks it of Agent, as any client does. Pure: the Keeper reads the ledger.
 
+    Rewording, Reworded            the Director's request and the proposal its session makes
     REWORD                         the word that names its agent: a template's, which the instance pulls
     owner(surface)                 the owner of a rewording asked on `surface`
     brief(draft, surface, about)   what it is told first: the draft, the word of the surface and a pointer, never a command
@@ -12,11 +14,35 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, Field
+
+from debussy.kernel.views import View
+
 REWORD = "reword"
 THREAD = "reword"  # what an assignment of a rewording is born with (`Birth.thread`): the pass reads it, never a name
 KIND = "reword"  # the kind of a rewording's owner: the surface, by its word
 SURFACE = r"[a-z][a-z0-9-]{0,39}"
 type State = Literal["working", "held", "done", "failed"]
+
+
+class Rewording(BaseModel):
+    """A draft the Director asks an agent to reword (ADR 0081): its text, the word of the surface it is written on (`brief-form`) and what
+    that surface points at (`ticket:7`; empty: nothing), an opaque pointer."""
+
+    draft: str = Field(max_length=50_000)
+    surface: str = Field(pattern=f"^{SURFACE}$")
+    about: str = Field(default="", max_length=120, pattern=r"^\S*$")
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Reworded(View):
+    """The proposal of a rewording's session: `working` while its run goes, `held` while a barrier holds it (`why` says which), `done` with
+    the proposed `text`, `failed` with `why`."""
+
+    state: State
+    text: str = ""
+    why: str = ""
 
 
 def owner(surface: str) -> str:
