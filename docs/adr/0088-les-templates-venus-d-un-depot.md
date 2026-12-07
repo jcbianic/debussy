@@ -1,5 +1,7 @@
 # ADR 0088 — Les templates venus d'un dépôt : la bibliothèque de l'instance, l'amont, l'avatar et l'agent tirés
 
+**Amendé par l'ADR 0116 (D2, D3)** : le fonds est dans `debussy.library` ; les templates restent à Agent, repliés dans `create`.
+
 **Statut** : proposé (2026-11-21), amendé par l'ADR 0093 et, pour D1, le 2026-11-24 (carte 165), carte 102 de l'instance medicis, cadrage validé par le Directeur, en attente de sa confirmation pour les
 onze décisions ci-dessous (D9 à D11 et le remplacement de D6 viennent de la correction du Directeur après validation, le 2026-11-22). **Étend** l'ADR 0077 (tirer, épingler, faire sien : aux avatars et aux agents d'un dépôt, plus seulement aux
 skills). **Amende** l'ADR 0067, D4 (un agent tiré d'un dépôt ne porte pas de ligne `template`, sa provenance est sa ligne du lockfile) et

@@ -1,5 +1,7 @@
 # ADR 0093 — La bibliothèque généralisée : un module, des sortes déclarées par leur propriétaire, le board et la palette tirés
 
+**Amendé par l'ADR 0116 (D2)** : la bibliothèque porte aussi skills, personas avec le cast, et avatars ; elle ne nomme aucun agent.
+
 **Statut** : proposé (2026-11-23), amendé le 2026-11-24 (carte 166), puis le 2026-12-02 (carte 313 : D6, D12 et D13). Carte 127 de l'instance medicis, cadrage validé par le Directeur
 (Go), en attente de sa confirmation pour les dix décisions ci-dessous. La carte 166 (cadrage validé) réécrit D5, ajoute D10 et retouche D3,
 « Reporté » et « Les mots ». **Amende** l'ADR 0077 (l'amont n'est plus dans la brique Agent, et le lockfile n'a qu'un verrou) et

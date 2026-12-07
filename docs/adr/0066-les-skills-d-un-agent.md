@@ -1,5 +1,7 @@
 # ADR 0066 — Les skills d'un agent : les siens, installés depuis les bibliothèques de l'instance
 
+**Amendé par l'ADR 0116 (D2)** : le catalogue des skills vit dans `debussy.library` ; Agent garde l'installation et l'isolation, et le fonds le refuse par un port.
+
 **Statut** : accepté (2026-11-17), carte 2 « Agent : ajout des Skills ». Le Directeur : « je ne veux pas que les agents aient accès
 aux skills du repo. Je veux qu'ils aient leurs propres skills. On "installe" depuis des listes de skills chargées dans l'instance. »
 Option A retenue après l'essai réel de Claude Code (`docs/research/skills-isolation.md`).

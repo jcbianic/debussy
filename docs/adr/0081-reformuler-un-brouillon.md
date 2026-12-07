@@ -1,5 +1,7 @@
 # ADR 0081 — Reformuler un brouillon : un agent propose, le Directeur décide
 
+**Amendé par l'ADR 0116 (D4)** : la reformulation passe d'Agent à Instance (`Keeper.reword`, `reworded`, `sweep`).
+
 **Statut** : proposé (2026-11-21), en attente de la confirmation du Directeur. Vient de la carte 94 (« Surface d'écriture ») : que le
 Directeur fasse clarifier par un agent le texte qu'il s'apprête à envoyer, sur n'importe quelle surface d'écriture, et décide avant tout
 envoi. S'appuie sur l'ADR 0042 (D8, l'apprentissage, dont la reformulation suit le modèle), l'ADR 0032 (le core ne déclare aucun agent)

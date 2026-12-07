@@ -1,5 +1,7 @@
 # ADR 0068 — Le gardien d'un document : `owns`, un agent seul à écrire ses chemins
 
+**Amendé par l'ADR 0116 (D4)** : les documents gardés vont à un module à côté, propriétaire opaque ; `converse` perd `about`.
+
 **Statut** : accepté (2026-11-17), carte 28 (volet B de la carte 24), avec le Directeur. Le cadrage (artefact 586) proposait deux modes de
 lecture après le doute du Directeur sur la lecture des documents gardés ; l'emplacement par défaut est `repo:`.
 
