@@ -42,7 +42,7 @@ def test_past_the_instance_s_threshold_the_same_assignment_starts_a_new_session_
     assert [s.archived for s in a.sessions] == [False, True]  # the former one archived, the assignment not
     prompt = world.agent.launches[-1][0].prompt
     assert prompt.startswith("Tu mènes le ticket 7.") and "Étape 1 faite." in prompt and prompt.endswith("Continue.")
-    assert world.assignments.owned("ticket:7").assignments[0].sessions == 2  # still one assignment for its owner
+    assert world.assignments.owned_by(["ticket:7"])["ticket:7"].assignments[0].sessions == 2  # still one assignment for its owner
 
 
 def test_a_relief_s_first_message_has_the_brief_as_its_preamble_and_the_succession_note_as_its_text(world):
@@ -123,7 +123,7 @@ def test_a_relief_past_its_threshold_starts_no_session_it_is_due_and_what_it_is_
     assert world.assignments.terms("assignment:1", "keeper") == LaunchTerms(
         at=0.7, instructions="Tu veilles le ticket 9.", hold=True, kit=Kit(agent="keeper")
     )
-    assert world.assignments.owned("ticket:9").assignments[0].due
+    assert world.assignments.owned_by(["ticket:9"])["ticket:9"].assignments[0].due
 
 
 def test_a_run_lost_on_a_one_million_window_model_is_not_due_at_143k(world):

@@ -713,7 +713,7 @@ def test_a_cards_cost_is_read_apart_and_splits_three_ways(client, world):
 def test_a_cards_tree_is_its_handlers_family_with_its_delegations(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="Lis.", birth=Birth(role="reviewer", owner=key)))
     t = client.get("/cards/1/tree").json()
     assert [(s["name"], s["depth"]) for s in t["sessions"]] == [("card-1", 0), ("relecture", 1)]
@@ -726,7 +726,7 @@ def test_a_cards_tree_is_its_handlers_family_with_its_delegations(client, world)
 def test_a_card_says_its_agents_at_work_on_its_page_and_on_its_board(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="Lis.", birth=Birth(role="reviewer", owner=key)))
     mine = world.sessions.get("relecture").session.id
     expected = [{"agent": "reviewer", "agent_name": "reviewer", "session": mine}]
@@ -929,7 +929,7 @@ def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, worl
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "Le tableau", "board": "auto"})
     me = world.sessions.get("card-1").session.id
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     for name in ("dev-1", "dev-2"):
         world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
     newer = world.assignments.get("dev-2").assignment.key

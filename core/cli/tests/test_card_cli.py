@@ -1037,7 +1037,7 @@ def test_a_card_shows_the_sessions_at_work_below_its_handler_s_assignments(world
     cli("card", "create", "--title", "T", "--board", "auto")
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     shown = cli("card", "show", "--id", "1").output
     assert "waiting for delegation : rapport de reviewer (session relecture)   since " in shown and "1 session(s) at work" in shown
@@ -1067,7 +1067,7 @@ def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     me = world.sessions.get("card-1").session.id
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     for name, role in (("archi-1", "architect"), ("dev-1", "developer")):
         told = world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role=role, owner=key)), Caller("session", me))
         world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
@@ -1089,7 +1089,7 @@ def test_instruments_tell_a_partys_tools_with_bash_by_command_its_skills_and_tha
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     me = world.sessions.get("card-1").session.id
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     told = world.assignments.tell(
         AssignmentTell(name="dev-1", text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
     )
@@ -1110,7 +1110,7 @@ def test_instruments_tell_the_servers_then_their_tools_indented_and_no_mcp_line_
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     me = world.sessions.get("card-1").session.id
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     told = world.assignments.tell(
         AssignmentTell(name="dev-1", text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
     )
@@ -1504,7 +1504,7 @@ def test_relations_counts_the_missions_of_a_party_and_instruments_accepts_the_ke
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     me = world.sessions.get("card-1").session.id
-    key = world.assignments.owned("card:1").assignments[0].key
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     for name in ("dev-1", "dev-2"):
         world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
     out = cli("card", "relations", "--id", "1").output.splitlines()

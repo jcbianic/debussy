@@ -26,7 +26,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.delegations("lead")   # the agents it gave to and received from, counted each way over the whole history, one read, no session:
                                   # `AgentDelegations {given, received, partners}`; `agent_assignments(..., partner=)` pages one partner's
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, its usual range (kernel.usual), the days' series (a session alone, whole, on the day it started)
-    assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
+    assignments.owned_by(["ticket:7"])["ticket:7"].current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.labels(["assignment:3"])    what a person reads of the sessions of these owners, « Verdi · steward d'étape landing · Debussy »
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick

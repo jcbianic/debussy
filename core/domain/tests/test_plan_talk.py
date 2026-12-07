@@ -46,7 +46,7 @@ def test_346_c4_without_the_key_nobody_is_a_recruit(w):
 
 def test_a_conversation_belongs_to_the_plan_works_in_the_instance_folder_and_is_titled_by_both(w):
     w.plans.talk("satie", "Où en est le plan ?", DIRECTOR)
-    [talk] = w.assignments.owned("plan:plan").assignments
+    [talk] = w.assignments.owned_by(["plan:plan"])["plan:plan"].assignments
     assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == (
         "talk-plan-satie",
         "satie",
@@ -76,7 +76,7 @@ def test_346_c3_the_conversations_listed_are_this_agents_at_the_plan_and_the_rea
 
 def test_the_brief_says_whom_it_speaks_to_and_where_the_plan_is_and_names_no_command_that_acts(w):
     w.plans.talk("satie", "Où en est-on ?", DIRECTOR)
-    [talk] = w.assignments.owned("plan:plan").assignments
+    [talk] = w.assignments.owned_by(["plan:plan"])["plan:plan"].assignments
     assert talk.current is not None
     first = w.sessions.get(talk.current.id).messages[0].body
     for said in ("Directeur", "debussy plan show", "DIRECTOR", str(w.folder.parent)):
@@ -88,7 +88,7 @@ def test_a_conversation_does_not_collide_with_the_directors_own_nor_a_boards(w):
     w.assignments.tell(Conversation(agent="satie", text="ici"), DIRECTOR)
     w.plans.talk("satie", "là", DIRECTOR)
     assert [c.name for c in w.assignments.agent("satie").conversations if c.owner == "director"] == ["talk-satie"]
-    assert [c.name for c in w.assignments.owned("plan:plan").assignments] == ["talk-plan-satie"]
+    assert [c.name for c in w.assignments.owned_by(["plan:plan"])["plan:plan"].assignments] == ["talk-plan-satie"]
 
 
 def test_346_c6_the_agents_page_and_the_owner_name_attribute_the_conversation_to_the_plan(w):

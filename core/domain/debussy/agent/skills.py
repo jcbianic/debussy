@@ -1,13 +1,10 @@
 """skills: what an agent's skills were used for (pure). The catalogue's words are the library's (`debussy.library.skill`).
 
-bare(name); tally(installed, calls)         a skill's name as the catalogue says it; what an agent's skills were used for"""
+tally(installed, calls)         what an agent's skills were used for"""
 
 from __future__ import annotations
 
-
-def bare(name: str) -> str:
-    """A skill's name as the catalogue says it: Claude Code calls an installed one `debussy:<name>`, after the plugin that holds it."""
-    return name.removeprefix("debussy:")
+from debussy.library import bare
 
 
 def tally(installed: list[str], calls: list[tuple[str, int, str]]) -> list[tuple[str, int, str]]:

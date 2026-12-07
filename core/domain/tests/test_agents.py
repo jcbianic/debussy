@@ -282,7 +282,9 @@ def test_an_owner_a_brick_above_names_is_shown_by_that_name_asked_once_for_the_p
     assert len(asked) == 1 and sorted(asked[0]) == ["ticket:7", "ticket:9"]
     assert assignments.get("a").assignment.owner_name == "Le ticket sept"
     assert assignments.agent_assignments("lead").assignments[0].owner_name in {"Le ticket sept", "ticket:9"}
-    assert assignments.owned("ticket:7").assignments[0].owner_name == "ticket:7"  # `owned` is for the bricks above: it asks nothing
+    assert (
+        assignments.owned_by(["ticket:7"])["ticket:7"].assignments[0].owner_name == "ticket:7"
+    )  # `owned` is for the bricks above: it asks nothing
 
 
 # ---- archived when its sessions are, woken by a message
@@ -336,7 +338,7 @@ def test_its_current_session_is_one_pick_read_alone_or_with_its_owners_whatever_
     assignments = Assignments(ledger, sessions, clock=second)
     sessions.archive(assignments.tell(AssignmentTell(name="lead-7", text="x", birth=LEAD), DIRECTOR).session)
     sessions.archive(sessions.tell(Tell(name="lead-7b", text="y", start=Start(owner="assignment:1", role="lead"))).session)
-    alone, owned = assignments.get("lead-7").assignment.current, assignments.owned("ticket:7").current("lead")
+    alone, owned = assignments.get("lead-7").assignment.current, assignments.owned_by(["ticket:7"])["ticket:7"].current("lead")
     assert alone is not None and owned is not None and (alone.name, owned.name) == ("lead-7b", "lead-7b")
 
 
@@ -364,11 +366,11 @@ def test_what_an_owner_has_through_its_agents_and_the_current_session_of_the_one
     lead = tell(world, "lead-7", "x", LEAD)
     tell(world, "scout-7", "y", Birth(role="scout", owner="ticket:7"))
     tell(world, "lead-8", "z", Birth(role="lead", owner="ticket:8"))
-    owned = world.assignments.owned("ticket:7")
+    owned = world.assignments.owned_by(["ticket:7"])["ticket:7"]
     assert [a.name for a in owned.assignments] == ["scout-7", "lead-7"] and [s.name for s in owned.sessions] == ["scout-7", "lead-7"]
     assert owned.current("lead") is not None and owned.current("lead").id == lead.session
     assert owned.assignment("nobody") is None and owned.current("nobody") is None
-    assert world.assignments.owned("ticket:9").assignments == []
+    assert world.assignments.owned_by(["ticket:9"])["ticket:9"].assignments == []
 
 
 def test_more_owners_than_a_query_may_chain_are_read_at_once(world):

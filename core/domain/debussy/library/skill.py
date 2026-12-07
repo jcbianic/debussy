@@ -9,6 +9,7 @@ instance lives in its `skills/` folder: written there, or made its own from a pu
     new_skill(name, description)    the `SKILL.md` of a skill written from nothing
     skills_of(text)             the skills an agent's file installs
     locked(head); unlocked(text)    whether a head reserves the skill to the human; a `SKILL.md` without that line
+    bare(name)                  a skill's name as the catalogue says it, from the one a session called
     funnel(ref, lines, held, called)   what a library gave: the skills pulled, adopted (installed on an agent) and used (called by a session)
     SkillNeed; SkillSource; LibrarySkill; SkillDetail    the views of the catalogue: what an agent's skill stands at, a library, a skill, a skill to read
     inverted(installs)          the agents that install each skill, from the skills each agent installs (what `build.py` hands the fonds)"""
@@ -84,6 +85,11 @@ def skills_of(text: str) -> list[str]:
     """The skills an agent's file installs (empty when it writes none)."""
     value = tomllib.loads(text).get("skills", [])
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def bare(name: str) -> str:
+    """A skill's name as the catalogue says it: Claude Code calls an installed one `debussy:<name>`, after the plugin that holds it."""
+    return name.removeprefix("debussy:")
 
 
 def funnel(ref: str, lines: list[Line], held: Collection[str], called: Collection[str] | None = None) -> tuple[int, int, int | None]:

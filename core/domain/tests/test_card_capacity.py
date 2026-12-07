@@ -257,7 +257,7 @@ def test_a_card_whose_delegation_is_at_work_holds_a_place(cap):
     capacity(cap, 1)
     first, second = new(cap), new(cap)
     rest(cap, first)
-    key = cap.assignments.owned(f"card:{first}").assignments[0].key
+    key = cap.assignments.owned_by([f"card:{first}"])[f"card:{first}"].assignments[0].key
     cap.assignments.tell(
         AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key))
     )  # owned by an assignment, in no session's tree

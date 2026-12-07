@@ -176,7 +176,8 @@ def test_a_skill_its_library_removed_still_counts_as_pulled(world, library, remo
 
 
 def used(library, *called):
-    return {s.source: (s.available, s.pulled, s.adopted, s.used) for s in library.sources(called=set(called))}
+    library._called = lambda: set(called)  # the port `build.py` gives from the sessions: what they called
+    return {s.source: (s.available, s.pulled, s.adopted, s.used) for s in library.sources(used=True)}
 
 
 def test_used_counts_the_adopted_skills_a_session_called_once_whatever_the_agents(world, library):

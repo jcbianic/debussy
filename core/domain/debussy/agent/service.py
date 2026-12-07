@@ -15,8 +15,7 @@
   birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
   get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
-  owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
-  owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
+  owned_by(owners)           what each owner has through its assignments (archived ones too) and all their sessions, in two reads whatever their number
   roots(sessions)            whom each session works for in the end, climbing its owners, a level of every climb per read
   naming()                   a scope: one read of a brick above that names agents many times (once for each of its owners) `stat`s
                              their files once, at its first name, and every name it asks after is read on that (`agent_names`)
@@ -1682,14 +1681,10 @@ class Assignments:
         runs = self._sessions.get(a.current.id).runs
         return runs[-1].result if runs else ""
 
-    def owned(self, owner: str) -> Owned:
-        """What `owner` has through its assignments (archived ones too, newest first) and all their sessions, newest first: what a brick
-        above shows of the assignments it owns, and through `Owned.current`, the session of the one in a role."""
-        return self.owned_by([owner])[owner]
-
     def owned_by(self, owners: Sequence[str]) -> dict[str, Owned]:
-        """`owned` for each of `owners`, in two reads of the ledger whatever their number: what a page that polls many owners at once
-        reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
+        """What each of `owners` has through its assignments (archived ones too, newest first) and all their sessions, newest first: what a
+        brick above shows of the assignments it owns, and through `Owned.current`, the session of the one in a role. Two
+        reads of the ledger whatever the number of owners: what a page that polls many owners at once reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
         parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
             found = self._store.listed(owners=list(parsed.values())) if parsed else []

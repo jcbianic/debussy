@@ -170,8 +170,8 @@ def test_a_reword_is_charged_to_no_owner_but_its_surface(world):
     told = ask(world, surface="note-form", about="ticket:7")
     world.agent.finish(told.run, result="x", cost=0.5)
     world.sessions.sweep()
-    assert world.assignments.owned("ticket:7").assignments == []
-    assert [a.name for a in world.assignments.owned("reword:note-form").assignments] == [told.name]
+    assert world.assignments.owned_by(["ticket:7"])["ticket:7"].assignments == []
+    assert [a.name for a in world.assignments.owned_by(["reword:note-form"])["reword:note-form"].assignments] == [told.name]
 
 
 def test_a_rewording_ended_leaves_the_living_sessions_within_one_sweep(world):

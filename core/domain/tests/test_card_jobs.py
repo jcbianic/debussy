@@ -76,7 +76,7 @@ def test_a_job_of_the_card_waits_in_line_then_runs_then_ends_and_the_card_follow
 
 def test_the_job_of_a_delegation_is_its_card_s_wait(jobs):
     c = card(jobs)
-    key = jobs.assignments.owned(f"card:{c}").assignments[0].key
+    key = jobs.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     jobs.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     jobs.agent.finish(jobs.sessions.get("relecture").runs[-1].id)
     jobs.sessions.sweep()
@@ -165,7 +165,7 @@ def test_the_job_leaves_the_activity_when_it_ends(jobs):
 
 def test_a_delegation_s_job_is_on_its_card_and_another_card_s_is_not(jobs):
     c = card(jobs)
-    key = jobs.assignments.owned(f"card:{c}").assignments[0].key
+    key = jobs.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     jobs.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     jobs.agent.finish(jobs.sessions.get("relecture").runs[-1].id)
     jobs.sessions.sweep()
@@ -206,7 +206,7 @@ def test_a_job_row_says_whether_it_was_asked_detached(jobs):
 
 def test_a_delegation_s_jobs_are_on_its_card_s_timeline_and_another_card_s_are_not(jobs):
     c = card(jobs)
-    key = jobs.assignments.owned(f"card:{c}").assignments[0].key
+    key = jobs.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     jobs.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     jobs.agent.finish(jobs.sessions.get("relecture").runs[-1].id)
     jobs.sessions.sweep()

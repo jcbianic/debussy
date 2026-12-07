@@ -103,7 +103,7 @@ def test_converse_at_the_steward_thread_erases_the_outcome_too(world):
     at = Birth(role="keeper", owner="ticket:b", thread="steward", cwd="/w", brief="Tu veilles.")
     first = world.assignments.tell(Conversation(agent="", text="Bonjour", at=at, director_only=False), DIRECTOR)
     rests(world, first)
-    name = world.assignments.owned("ticket:b").assignments[0].name
+    name = world.assignments.owned_by(["ticket:b"])["ticket:b"].assignments[0].name
     world.assignments.archive(name, outcome="dropped")
     world.assignments.tell(Conversation(agent="", text="Reviens.", at=at, director_only=False, conversation=name), DIRECTOR)
     [shown] = world.assignments.list(owner="ticket:b", archived=True).assignments

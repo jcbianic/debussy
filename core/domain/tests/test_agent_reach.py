@@ -70,12 +70,12 @@ def test_the_current_session_of_an_assignment_is_the_live_one_before_an_archived
     world.sessions.archive(first, DIRECTOR)
     ids = [first, "second"]
     seen = world.assignments.reach(["ticket:7"], 8)["ticket:7"]
-    oracle = world.assignments.owned("ticket:7")
+    oracle = world.assignments.owned_by(["ticket:7"])["ticket:7"]
     assert [s.name for s in seen.assignments[0].sessions] == [s.name for s in oracle.sessions]
     assert seen.current().name == oracle.current().name
     world.sessions.archive(ids[1], DIRECTOR)
     seen = world.assignments.reach(["ticket:7"], 8)["ticket:7"]
-    oracle = world.assignments.owned("ticket:7")
+    oracle = world.assignments.owned_by(["ticket:7"])["ticket:7"]
     assert (
         len(ids) == len({s.id for s in seen.assignments[0].sessions}) == 2 and seen.current().id == oracle.current().id
     )  # all archived, same second: the last saved
@@ -85,7 +85,7 @@ def test_the_current_session_of_an_assignment_is_the_live_one_before_an_archived
 def test_the_label_of_the_handler_is_the_one_find_gives(world):
     born(world, "lead-1", "ticket:7")
     handler = world.assignments.reach(["ticket:7"], 8)["ticket:7"].current()
-    assert handler.label == world.assignments.owned("ticket:7").current().label
+    assert handler.label == world.assignments.owned_by(["ticket:7"])["ticket:7"].current().label
 
 
 def test_the_queries_of_reach_do_not_depend_on_the_number_of_delegations(world):

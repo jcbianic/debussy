@@ -39,7 +39,7 @@ from debussy.library.avatars import AvatarView
 from debussy.library.model import FILE, SHORT, Line, parse_source
 from debussy.library.persona import Miscast, NewPersona, Persona, PersonaView
 from debussy.library.service import Declared, Offer, Upstream
-from debussy.library.skill import LibrarySkill, SkillDetail, SkillNeed, SkillSource, inverted, skills_of
+from debussy.library.skill import LibrarySkill, SkillDetail, SkillNeed, SkillSource, bare, inverted, skills_of
 
 __all__ = [
     "FILE",
@@ -57,6 +57,7 @@ __all__ = [
     "SkillNeed",
     "SkillSource",
     "Upstream",
+    "bare",
     "inverted",
     "parse_source",
     "skills_of",

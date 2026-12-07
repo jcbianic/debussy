@@ -68,10 +68,10 @@ def test_the_director_relieves_the_handler_by_the_agent_s_file_as_it_is_now(reli
     c = new(relief)
     rest(relief)
     before = relief.cards.get(c).handler
-    old = relief.assignments.owned("card:1").assignments[0]
+    old = relief.assignments.owned_by(["card:1"])["card:1"].assignments[0]
     declare(relief, V2)
     told = relief.cards.relieve(c, "  une version plus claire ")
-    new_ = relief.assignments.owned("card:1").assignments
+    new_ = relief.assignments.owned_by(["card:1"])["card:1"].assignments
     current = next(a for a in new_ if not a.archived)
     versions = {a.key: a.version for a in relief.assignments.agent_assignments("card-handler").assignments}
     assert (current.name, current.key != old.key, versions[current.key], versions[old.key], told.outcome) == (
@@ -132,7 +132,7 @@ def test_a_relief_is_refused_while_the_handler_works_and_nothing_is_born(relief)
 def test_a_relief_is_refused_while_a_delegation_under_the_handler_works(relief):
     c = new(relief)
     rest(relief)
-    key = relief.assignments.owned("card:1").assignments[0].key
+    key = relief.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     relief.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "WORKING")
     assert born(relief) == 1
@@ -179,7 +179,7 @@ def test_a_card_with_no_handler_cannot_be_relieved(relief):
 def test_a_relief_is_refused_while_a_delegation_seven_levels_below_the_handler_works(relief):
     c = new(relief)
     rest(relief)
-    owner = relief.assignments.owned("card:1").assignments[0].key
+    owner = relief.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     for level in range(7):
         relief.assignments.tell(AssignmentTell(name=f"niveau-{level}", text="x", birth=Birth(role="reviewer", owner=owner)))
         if level < 6:

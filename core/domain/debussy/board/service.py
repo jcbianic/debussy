@@ -551,7 +551,7 @@ class Boards:
         Director, the engine and any other session."""
         if caller.kind != "session":
             return ""
-        owned = self._agents.owned(f"board:{board}")
+        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"]
         mine = {s.owner for s in owned.sessions if s.id == caller.ref}
         return next((a.thread.removeprefix("stage:") for a in owned.assignments if a.key in mine and a.thread.startswith("stage:")), "")
 
@@ -610,7 +610,7 @@ class Boards:
         read them (`READ_ONLY`): the brick says it, the console only shows it."""
         with self._lock:
             b = self._need(key)
-        mine = [a for a in self._agents.owned(f"board:{b.id}").assignments if a.thread == "talk" and a.role == agent]
+        mine = [a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if a.thread == "talk" and a.role == agent]
         return Talks(conversations=mine)
 
     def _steward_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
@@ -661,7 +661,9 @@ class Boards:
             raise refused("DIRECTOR_ONLY", "seul le Directeur relève un steward")
         with self._lock:
             b = self._need(key)
-        a = next((x for x in self._agents.owned(f"board:{b.id}").assignments if x.name == name and not x.archived), None)
+        a = next(
+            (x for x in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if x.name == name and not x.archived), None
+        )
         birth = self._birth_of(b, a) if a is not None and a.current is not None else None
         if a is None or birth is None:
             raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
@@ -680,7 +682,7 @@ class Boards:
         """The posts of the board `b` whose session reached its threshold, at rest with a message waiting, relieved, each with its relief;
         a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next pass."""
         done = []
-        for a in (a for a in self._agents.owned(f"board:{b.id}").assignments if a.current and self._worn(b, a)):
+        for a in (a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if a.current and self._worn(b, a)):
             birth = self._birth_of(b, a)
             if birth is None:
                 continue
@@ -1021,7 +1023,7 @@ class Boards:
             x = _read(b)
         except DomainError:
             return []
-        owned = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
+        owned = [a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if not a.archived]
         live = [a for a in owned if not _talk(b.id, a)]
         asking = {a.role for a in owned if _talk(b.id, a) and a.current is not None and a.current.awaits}
         known = {a.id: a for a in self._agents.agents().agents}
@@ -1261,7 +1263,7 @@ class Boards:
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._state_capacity(b)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
-        owned = self._agents.owned(f"board:{b.id}")
+        owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),

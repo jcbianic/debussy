@@ -423,7 +423,7 @@ class Upkeep:
             return []
         i = self._instance
         requests = self._requests() if self._boards is not None else ""
-        steward = self._agents.owned(f"instance:{i.id}").assignment(name=STEWARD)
+        steward = self._agents.owned_by([f"instance:{i.id}"])[f"instance:{i.id}"].assignment(name=STEWARD)
         duty = steward.role if steward is not None and not steward.archived else ""
         return [
             AgentPost(
@@ -517,7 +517,7 @@ class Upkeep:
         """The keys of the assignments the instance's steward owns, archived ones too: its conversations and its former subjects."""
         if self._instance is None:
             return []
-        steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
+        steward = self._agents.owned_by([f"instance:{self._instance.id}"])[f"instance:{self._instance.id}"].assignment(name=STEWARD)
         return [a.key for a in self._agents.list(owner=steward.key, archived=None, named=False).assignments] if steward is not None else []
 
     def _own_conversations(self) -> list[Conversation]:
@@ -525,7 +525,7 @@ class Upkeep:
         threads too)."""
         if self._instance is None:
             return []
-        steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
+        steward = self._agents.owned_by([f"instance:{self._instance.id}"])[f"instance:{self._instance.id}"].assignment(name=STEWARD)
         if steward is None:
             return []
         owned = self._agents.list(owner=steward.key, archived=None, named=False).assignments

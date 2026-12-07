@@ -109,7 +109,7 @@ def test_a_delegation_at_work_makes_its_card_running_and_so_silent(silent):
     c = new(silent)
     silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)  # the handler rests
     silent.sessions.sweep()
-    key = silent.assignments.owned(f"card:{c}").assignments[0].key
+    key = silent.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     silent.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     tick(silent, 11)
     assert silent.cards.get(c).activity.word == "running"

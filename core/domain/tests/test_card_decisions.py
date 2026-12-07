@@ -254,7 +254,7 @@ def test_two_messages_in_a_row_start_one_handler(auto):
     auto.paused = False
     first, second = auto.cards.tell(c, "un"), auto.cards.tell(c, "deux")
     assert (first.outcome, second.outcome, second.name) == ("started", "queued", "card-1")
-    assert len(auto.assignments.owned("card:1").sessions) == 1 and auto.assignments.list(owner="card:1").total == 1
+    assert len(auto.assignments.owned_by(["card:1"])["card:1"].sessions) == 1 and auto.assignments.list(owner="card:1").total == 1
 
 
 def test_a_blank_message_to_the_handler_is_refused(auto):

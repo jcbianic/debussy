@@ -46,7 +46,7 @@ def test_only_the_director_talks_and_only_to_a_recruit(board):
 
 def test_a_conversation_belongs_to_the_board_works_where_its_cards_do_and_is_titled_by_both(board):
     board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
-    [talk] = board.assignments.owned("board:b").assignments
+    [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
     assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == (
         "talk-b-dev",
         "dev",
@@ -79,7 +79,7 @@ def test_the_conversations_listed_are_this_agents_at_this_board_and_the_read_onl
 
 def test_the_brief_says_whom_it_speaks_to_the_board_and_where_it_is_and_copies_no_card_nor_post_brief(board):
     board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
-    [talk] = board.assignments.owned("board:b").assignments
+    [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
     assert talk.current is not None
     first = board.sessions.get(talk.current.id).messages[0].body
     for said in ("Directeur", "« Deux » (`b`)", "Le board des tests.", "debussy board show --id b", board.boards.workdir("b")):
@@ -101,7 +101,7 @@ def test_a_conversation_does_not_collide_with_the_directors_own_with_the_agent(b
     board.assignments.tell(Conversation(agent="dev", text="ici"), DIRECTOR)
     board.boards.talk("b", "dev", "là", DIRECTOR)
     assert [c.name for c in board.assignments.agent("dev").conversations if c.owner == "director"] == ["talk-dev"]
-    assert [c.name for c in board.assignments.owned("board:b").assignments] == ["talk-b-dev"]
+    assert [c.name for c in board.assignments.owned_by(["board:b"])["board:b"].assignments] == ["talk-b-dev"]
 
 
 def test_a_recruit_awaits_the_director_while_a_conversation_of_the_board_has_the_last_word(board):
@@ -141,7 +141,7 @@ def test_the_agents_page_lists_all_its_conversations_each_with_its_place_and_con
 
 def test_a_conversation_is_found_by_its_thread_not_by_its_name(board):
     board.boards.talk("b", "dev", "un", DIRECTOR)
-    [talk] = board.assignments.owned("board:b").assignments
+    [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
     assert talk.thread == "talk"
     board.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE name = 'talk-b-dev'")  # the name is an address, read by no one
     assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]
@@ -159,5 +159,5 @@ def test_a_stage_steward_tells_the_board_in_a_conversation_of_its_own_post_born_
     assert first.name == "stage-b-landing" and first.session != lander.session
     assert board.boards.tell("b", "Encore.", me).name == "stage-b-landing"  # reused, not born again
     assert board.boards.tell("b", "Et le reste ?", DIRECTOR).name == "steward-b"  # the Director's stays where it was
-    threads = {a.name: a.thread for a in board.assignments.owned("board:b").assignments}
+    threads = {a.name: a.thread for a in board.assignments.owned_by(["board:b"])["board:b"].assignments}
     assert threads["stage-b-landing"] == "stage-talk:landing" and threads["steward-b"] == "steward"

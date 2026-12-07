@@ -188,7 +188,7 @@ def test_a_conversation_at_a_place_takes_its_owner_folder_brief_and_mark_from_it
     declare(world)
     told = world.assignments.tell(Conversation(agent="air", text="Où en est-on ?", at=at_place()), DIRECTOR)
     assert told.outcome == "started"
-    [talk] = world.assignments.owned("ticket:b").assignments
+    [talk] = world.assignments.owned_by(["ticket:b"])["ticket:b"].assignments
     assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == ("talk-b-air", "air", "ticket:b", "/work/b", "Air · b")
     assert talk.current is not None
     first = world.sessions.get(talk.current.id).messages[0]
@@ -203,8 +203,8 @@ def test_the_conversations_at_a_place_are_found_by_owner_and_follow_the_same_rul
     world.assignments.tell(Conversation(agent="air", text="deux", at=at_place()), DIRECTOR)  # the newest, not archived
     world.assignments.tell(Conversation(agent="air", text="trois", at=at_place(), new=True), DIRECTOR)
     world.assignments.tell(Conversation(agent="air", text="ailleurs", at=at_place("c")), DIRECTOR)
-    assert [c.name for c in world.assignments.owned("ticket:b").assignments] == ["talk-b-air.2", "talk-b-air"]
-    first = world.assignments.owned("ticket:b").assignment(name="talk-b-air")
+    assert [c.name for c in world.assignments.owned_by(["ticket:b"])["ticket:b"].assignments] == ["talk-b-air.2", "talk-b-air"]
+    first = world.assignments.owned_by(["ticket:b"])["ticket:b"].assignment(name="talk-b-air")
     assert first is not None and first.current is not None
     assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(first.current.id).messages] == ["un", "deux"]
     assert refusal(
@@ -222,7 +222,7 @@ def test_a_conversation_at_a_place_leaves_the_directors_untouched(world):
     detail = world.assignments.agent("air")
     assert sorted(c.name for c in detail.conversations) == ["talk-air", "talk-b-air"]  # the page lists both, each at its owner
     assert detail.conversation is not None and detail.conversation.name == "talk-air"  # the one to converse in is the instance's
-    [talk] = world.assignments.owned("director").assignments
+    [talk] = world.assignments.owned_by(["director"])["director"].assignments
     assert (talk.name, talk.cwd) == ("talk-air", str(world.folder.parent))
 
 
@@ -231,7 +231,7 @@ def test_a_conversation_of_a_post_is_open_to_a_session_and_the_engine(world):
     post = Birth(role="air", owner="post:b", title="Steward", cwd="/w", thread="steward")
     told = world.assignments.tell(Conversation(agent="", text="un", at=post, director_only=False), Caller("session", "s1"))
     world.assignments.tell(Conversation(agent="", text="deux", at=post, director_only=False), engine("sweep"))
-    [talk] = world.assignments.owned("post:b").assignments
+    [talk] = world.assignments.owned_by(["post:b"])["post:b"].assignments
     assert (told.outcome, talk.name, talk.role, talk.thread) == ("started", "steward-b", "air", "steward")  # the agent is `at.role`
     assert talk.current is not None
     assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]  # found by owner and thread
