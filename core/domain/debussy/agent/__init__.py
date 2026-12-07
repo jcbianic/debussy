@@ -68,8 +68,7 @@ Its interface is this package, and nothing else may be imported from outside the
      for the faces a template and a page cite, and plays them: `edit(persona=)` writes the line that says who plays an agent)
     assignments.installs()            each agent that has a file, with the skills it installs: what the fonds asks of the agents, by a port `build.py` gives it
 
-    assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
-                                  `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
+    assignments.kept("architect")     what an agent keeps (`owns`, ADR 0068): the paths of its documents, which `debussy.documents` reads and edits; the module asks it by a port `build.py` gives it
 
     assignments.skill_usage("lead")   what it did with its skills over all its sessions: calls, last use, never used (`SkillUsage`; reads their streams)
 
@@ -107,7 +106,6 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 `connectors.py`: the MCP servers the instance defines, `mcp.toml` at its root (ADR 0097; an adapter: it reads a file).
 `context.py`: the instructions a folder's `CLAUDE.md` files give, read by Debussy (an adapter: it reads files).
 `conversation.py`: how a message finds its conversation (pure).
-`documents.py`: the documents an agent keeps (`owns`, ADR 0068), read and edited from its page.
 `fiche.py`: what the instance's steward is told about an agent when the Director opens a discussion about it (pure).
 `folder.py`: the instance's `agents/` folder, read once until it changes.
 `installed.py`: the skills an agent has, installed in its file, and the session that runs on them (ADR 0066, ADR 0116).
@@ -117,9 +115,7 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
 
-from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.identity import parse as parse_agent
@@ -204,7 +200,6 @@ def wire(
     places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
     team: Callable[[str], Sequence[str] | None] = lambda owner: None,
     threads: Mapping[str, str] | None = None,
-    repo: Callable[[], Path | None] = lambda: None,
     paused: Callable[[str], bool] = lambda owner: False,
     upstream: Upstream | None = None,
     committed: Callable[[str], str | None] = lambda path: None,
@@ -232,7 +227,6 @@ def wire(
         threads=threads,
         isolated=settings.instance is not None,
         runtime=settings.runtime,
-        repo=repo,
         paused=paused,
         upstream=upstream,
         committed=committed,
@@ -285,8 +279,6 @@ __all__ = [
     "ConnectorTrouble",
     "ConnectorTroubles",
     "Delegation",
-    "DocumentList",
-    "DocumentRead",
     "FromTemplate",
     "Instructions",
     "Learning",

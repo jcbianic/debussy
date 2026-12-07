@@ -114,8 +114,6 @@ from debussy.agent import (
     AssignmentView,
     ConnectorCatalogue,
     ConnectorPage,
-    DocumentList,
-    DocumentRead,
     FromTemplate,
     Instructions,
     SkillUsage,
@@ -123,6 +121,7 @@ from debussy.agent import (
     TemplateView,
 )
 from debussy.build import Debussy
+from debussy.documents import DocumentList, DocumentRead
 from debussy.instance import Reworded, Rewording
 from debussy.library import AvatarView, LibrarySkill, NewPersona, PersonaView, SkillDetail, SkillSource
 from debussy.session import Attachment, Told
@@ -319,15 +318,15 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/agents/{id}/documents", response_model=DocumentList)
     def agent_documents(id: str) -> DocumentList:
-        return bricks().assignments.documents.listing(id)
+        return bricks().documents.listing(id)
 
     @r.get("/agents/{id}/documents/read", response_model=DocumentRead)
     def agent_document(id: str, path: str) -> DocumentRead:
-        return bricks().assignments.documents.read(id, path)
+        return bricks().documents.read(id, path)
 
     @r.put("/agents/{id}/documents", response_model=DocumentRead)
     def edit_agent_document(id: str, body: Edit, who: Who) -> DocumentRead:
-        return bricks().assignments.documents.write(id, body.path, body.text, who)
+        return bricks().documents.write(id, body.path, body.text, who)
 
     @r.get("/agents/{id}/instructions", response_model=Instructions)
     def agent_instructions(id: str) -> Instructions:
@@ -395,7 +394,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             conversation=body.conversation,
             new=body.new,
             files=body.files,
-            about=body.document,
+            preface=bricks().documents.question(id, body.document) if body.document else "",
         )
 
     @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)

@@ -74,7 +74,6 @@ from debussy.agent import skills as words
 from debussy.agent.connectors import Connectors
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
-from debussy.agent.documents import Documents
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.installed import Installed
@@ -152,6 +151,7 @@ from debussy.agent.views import (
     Tuning,
     Unfilled,
 )
+from debussy.documents import Kept, edits
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, Owner, is_director, key
@@ -219,7 +219,6 @@ class Assignments:
         threads: Mapping[str, str] | None = None,
         isolated: bool = False,
         runtime: Path | None = None,
-        repo: Callable[[], Path | None] = lambda: None,
         paused: Callable[[str], bool] = lambda owner: False,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
@@ -277,9 +276,7 @@ class Assignments:
         self._upstream = (
             upstream  # the fonds: the avatars, the personas and the cast, the catalogue of skills (`upstream.skills`, ADR 0116)
         )
-        self.documents = Documents(
-            agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock, draft
-        )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
+        self._home = home  # the runtime: where the Director's edits of the documents kept are traced (`documents.edits`)
         self._ids = ids or Ids(ledger)
         self._journal = journal or Journal(ledger)  # where a merge is written
         self._folder = Folder(agents, home, self._w.at)  # the instance's files, read again only when they change
@@ -534,15 +531,13 @@ class Assignments:
         conversation: str = "",
         new: bool = False,
         files: Sequence[Attachment] = (),
-        about: str = "",
         preface: str = "",
     ) -> Told:
         """The one door of a conversation (ADR 0050, as the steward's: ADR 0039), whoever opens it: a message to the agent `id`, in one
         of their conversations. By default the Director's, with the agent: an assignment of its role owned by the Director, named
         `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that it acts there with its own tools. The conversation named
         (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new one if `new`; by default the newest not archived, else a new
-        one. A message to a closed conversation erases its outcome (through `tell`, ADR 0092, D4). Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the
-        question is about: its text, as it is now, goes with the question (ADR 0068). `preface`: a datum that opens the message before the
+        one. A message to a closed conversation erases its outcome (through `tell`, ADR 0092, D4). Files may go with the message, and then the text may be empty. `preface`: a datum that opens the message before the
         Director's words, and that the title is never born of.
 
         `at`: where the conversation is held when it is not the Director's in the instance (a brick above's, ADR 0079). Its owner, its
@@ -562,9 +557,6 @@ class Assignments:
         if director_only and not files:
             checked_text(text)  # a post's first message may be empty: its brief says it all
         said = text  # the Director's words alone: the title is born of them
-        if about:
-            pointer = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````"
-            preface = f"{preface}\n\n{pointer}" if preface else pointer
         if preface:
             text = f"{preface}\n\n{text}"
         mine, error = self._declarations(id)
@@ -702,7 +694,7 @@ class Assignments:
         found: dict[str, str] = {}
         if posted := [f"{p.post} ({p.scope_name})" for p in self._held() if p.agent == source]:
             found["POSTED"] = f"il tient des postes : {', '.join(posted)} ; confiez-les à un autre agent"
-        if kept := [k.path for k in self._owned(source)]:
+        if kept := [k.path for k in self.kept(source)]:
             found["OWNS"] = f"il garde des documents : {', '.join(kept)} ; confiez-les à un autre agent"
         return found
 
@@ -2039,7 +2031,7 @@ class Assignments:
                 found[id] = agent
         return found
 
-    def _owned(self, id: str) -> tuple[identity.Kept, ...]:
+    def kept(self, id: str) -> tuple[Kept, ...]:
         """What the agent `id` keeps, as its file declares it (none for a file that does not read or that keeps nothing)."""
         mine, _ = self._declarations(id)
         return mine.owns or () if mine is not None else ()
@@ -2048,11 +2040,11 @@ class Assignments:
         """What the Director edited of the documents `id` keeps since its latest assignment was born, told to a new one; empty when none."""
         with self._lock:
             born = max((a.entry.born_at for a in self._store.listed(role=id, archived=None)), default="")
-        edits = self.documents.since(id, born)
-        if not edits:
+        told = edits(self._home, id, born)
+        if not told:
             return ""
         return "Le Directeur a modifié depuis ta dernière affectation, dans les documents que tu gardes (relis-les) :\n" + "\n".join(
-            f"- {path} ({at})" for path, at in edits
+            f"- {path} ({at})" for path, at in told
         )
 
     def _keeping(self, role: Agent | None) -> str:
