@@ -99,7 +99,7 @@ test("393:C7 an agent a line cites says its title after its link", async () => {
   assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Cheffe.");
 });
 
-test("352:C3 a server that needs a login offers no command (the domain gives none yet), and the act leads to the connectors", async () => {
+test("a server that needs a login offers no command (the domain gives none yet), and the act leads to the connectors", async () => {
   const needs = item({ kind: "mcp_failed", tone: "bad", act: "connectors", connectors: [trouble("slack", "needs-auth", ["lead"])] });
   const { find, findAll, emitted } = await mount(Attention, { items: [needs], busy: "" });
   assert.deepEqual(findAll("[data-test=attention-command]"), []);
