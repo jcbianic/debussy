@@ -224,6 +224,8 @@ class Plan:
                 agent=id,
                 agent_name=(a.name if (a := known.get(id)) else "") or id,
                 has_face=bool(a and a.face),
+                title=a.title if a else "",
+                description=a.description if a else "",
                 working=any(t.current is not None and t.current.busy for t in mine if t.role == id),
                 awaits=any(t.current is not None and t.current.awaits for t in mine if t.role == id),
             )

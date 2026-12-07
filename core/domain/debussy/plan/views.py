@@ -11,12 +11,14 @@ from debussy.plan.model import Feature, Intake, PlanChange, Release, feature_key
 
 class PlanRecruit(View):
     """An agent of the plan's team (`recruits` of `plans/plan.toml`, card 346): the agent, its name, whether its file gives it an image to
-    fetch, whether one of the Director's conversations with it about the plan runs (`working`) or has its last word (`awaits`: it waits for
+    fetch, its title and description (empty when its file writes none), whether one of the Director's conversations with it about the plan runs (`working`) or has its last word (`awaits`: it waits for
     the answer)."""
 
     agent: str
     agent_name: str
     has_face: bool
+    title: str = ""
+    description: str = ""
     working: bool = False
     awaits: bool = False
 

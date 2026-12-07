@@ -7,7 +7,7 @@ import TeamRegion from "./TeamRegion.vue";
 
 startEach(import.meta.url);
 
-const recruit = (agent: string, name: string, extra: object = {}) => ({ agent, agent_name: name, has_face: false, working: false, awaits: false, ...extra });
+const recruit = (agent: string, name: string, extra: object = {}) => ({ agent, agent_name: name, has_face: false, title: "", description: "", working: false, awaits: false, ...extra });
 const region = async (props: { recruit?: string } = {}) => { const m = await mount(TeamRegion, { recruit: "", ...props }); await settle(); return m; };
 
 test("346:C1 the recruits the plan declares are listed by name, from the plan's route", async () => {
@@ -49,4 +49,20 @@ test("346:C1 a plan with no team names the file that declares it, and the line t
   const { find } = await region();
   assert.match(find("[data-test=plan-team-empty]")!.textContent ?? "", /plans\/plan\.toml/);
   assert.match(find("[data-test=plan-team-empty] pre")!.textContent ?? "", /recruits = \[/);
+});
+
+test("393:C1 a recruit with a title shows it after its name, one without shows none", async () => {
+  gateway.on("GET /api/plan/recruits", [recruit("ravel", "Ravel", { title: "Product Owner" }), recruit("satie", "Satie")]);
+  const { findAll } = await region();
+  const [ravel, satie] = findAll("[data-test=plan-recruit]");
+  assert.equal(ravel!.querySelector("[data-test=role]")?.textContent?.trim(), "Product Owner");
+  assert.equal(satie!.querySelector("[data-test=role]"), null);
+});
+
+test("393:C1 with a conversation open, the face says « Parler à Ravel, Product Owner » in its tooltip and its accessible name", async () => {
+  gateway.on("GET /api/plan/recruits", [recruit("ravel", "Ravel", { title: "Product Owner" })]);
+  const { find } = await region({ recruit: "ravel" });
+  const face = find("[data-test=plan-recruit-face]")!;
+  assert.equal(face.getAttribute("title"), "Parler à Ravel, Product Owner");
+  assert.equal(face.getAttribute("aria-label"), "Parler à Ravel, Product Owner");
 });

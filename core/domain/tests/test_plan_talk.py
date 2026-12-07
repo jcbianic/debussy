@@ -28,6 +28,15 @@ def w(world):
     return world
 
 
+def test_a_recruit_carries_the_title_and_description_its_file_writes_and_none_otherwise(w):  # 393:C1
+    folder = w.folder.parent / "agents"
+    write_agent(folder, "satie", 'title = "Product Owner"\ndescription = "Tient le cap."\n', persona='name = "Satie"\n')
+    (w.folder.parent / "plans" / "plan.toml").write_text('recruits = ["satie", "ghost"]\n')
+    w.plans.sync()
+    got = {r.agent: (r.title, r.description) for r in w.plans.recruits()}
+    assert got == {"satie": ("Product Owner", "Tient le cap."), "ghost": ("", "")}
+
+
 def launched(world):
     return world.agent.launches[-1][0].kit
 

@@ -807,6 +807,10 @@
       "atMost": "≤ {n}",
       "range": "plage habituelle {range} (n {n})",
       "insufficient": "histoire insuffisante ({n}/{need})"
+    },
+    "persona": {
+      "tip": "{name}, {title}",
+      "option": "{name} — {title}"
     }
   }
 }

@@ -1,6 +1,7 @@
 // Who speaks in a conversation: the persona of the agent that owns the session, as the gateway reads it from the agent's file
 // (GET /assignments/<owner>/persona). Where there is none (the Director's session, a sub-session), the agent is drawn generic.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Tongue } from "./format.ts";
 import { providerOf } from "./provider.ts";
 
 /** Who an agent is, as the gateway reads it; its role and the description of it are optional here: a face is drawn from an id and a name alone. */
@@ -36,3 +37,8 @@ export const directorVoice = (d: DirectorSpeaker | null | undefined): Voice => (
 
 /** The engine (Debussy itself, an extension) has no persona: a generic one. */
 export const ENGINE_VOICE: Voice = { name: "Moteur", face: null };
+
+/** What an agent is called where a person reads it: its name, then its title (`tip`: « Clara Schumann, Product Owner », for a tooltip or an accessible name; `option`:
+ * « Clara Schumann — Product Owner », for a list's option). Without a title, the name alone: no comma, no dash. */
+export const nameAndTitle = (a: { name: string; title?: string }, form: "tip" | "option", { t }: Tongue): string =>
+  !a.title ? a.name : form === "tip" ? t("shell.persona.tip", { name: a.name, title: a.title }) : t("shell.persona.option", { name: a.name, title: a.title });
