@@ -19,58 +19,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from debussy.documents.kept import Kept
+from debussy.documents.model import DocumentEdit, DocumentEntry, DocumentList, DocumentRead, Kept, OwnedPath
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.clock import now, stamp
 from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.views import View
 
 KIND = ".md"  # what a document is, for now: others (a diagram, a page) will come by the suffix of their file
 LIMIT = 512 * 1024  # bytes: the most a document read or written may hold
 FOLDER = "documents"  # in the runtime
 MAX_FILES = 500  # the most documents listed under one path
-
-
-class OwnedPath(View):
-    """A path the agent keeps, as its file says it, and whether it is there."""
-
-    path: str  # `repo:docs/architecture`
-    mode: str  # shared | strict
-    present: bool
-    where: str = ""  # why it is not readable now (no clone of the Product, no such folder); empty when it is
-
-
-class DocumentEntry(View):
-    """A Markdown file under a path the agent keeps."""
-
-    path: str  # `repo:docs/architecture/overview.md`
-    name: str  # its file's name
-    mode: str
-    size: int
-    modified: str  # a UTC stamp
-
-
-class DocumentEdit(View):
-    at: str
-    by: str
-    size: int
-
-
-class DocumentList(View):
-    agent: str
-    owns: list[OwnedPath]
-    documents: list[DocumentEntry]
-
-
-class DocumentRead(View):
-    agent: str
-    path: str
-    name: str
-    mode: str
-    text: str
-    modified: str
-    edits: list[DocumentEdit]  # the Director's last edits, newest first
 
 
 @dataclass(frozen=True)
@@ -148,8 +106,8 @@ class Documents:
         with self._w.gesture(f"document edit {id}", caller) as touched:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text)
-            if file != found.file:
-                touched(str(found.file.relative_to(self._instance)))  # type: ignore[union-attr]
+            if self._instance is not None and file != found.file:
+                touched(str(found.file.relative_to(self._instance)))
         folder = self._runtime / FOLDER
         folder.mkdir(parents=True, exist_ok=True)
         entry = {"at": self._clock(), "path": path, "by": "director", "size": len(text.encode())}
