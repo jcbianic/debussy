@@ -59,11 +59,35 @@ sorte se déduit de cette clé. Un serveur distant admet `url`, `transport` (`ht
 - **Lancement.** `<runtime>/mcp/*.json` porte `type`, `url` et `headers`, ces derniers remplis depuis `.env.local` (D3 et D4 valent
   tels quels : 0600 dans un dossier 0700). Un en-tête dont une variable manque est omis, comme une variable `env` d'un serveur local. Une
   seule méthode, `McpServer.config`, traduit un serveur en entrée `mcpServers`.
-- **Ce que ça n'est pas.** Aucun serveur n'est écrit dans les réglages propres de Claude Code et il n'y a pas de login OAuth : un
-  serveur distant ne s'ouvre que par un en-tête que `.env.local` fournit (mesures de la carte 352, M1 = non et M2a = non).
+- **Le lancement n'écrit rien chez Claude Code, et n'a pas de login OAuth.** Un agent reçoit un serveur distant par un en-tête que
+  `.env.local` fournit, dans le `<runtime>/mcp/*.json` de son run (M2a = non : `claude mcp login` ne lit pas ce fichier). **Le login (T4,
+  ci-dessous) amende cela** : `debussy account login --mcp` écrit bien le serveur dans les réglages de Claude Code, en portée locale d'un
+  dossier à lui, et lance son login OAuth. M1 = non : aucun connecteur `claude.ai …` n'est connecté par Debussy.
 - **Une version antérieure de Debussy** lit `url` comme une clé qu'elle ne connaît pas : le fichier est illisible, donc elle ferme.
 - **Console.** Une pastille de sorte (`local`, `distant`) paraît sur le catalogue et dans « Attacher » ; la page d'un serveur distant
   montre son url et les gabarits de ses en-têtes, jamais une valeur.
+
+## Login d'un serveur distant (T4, carte 352)
+
+**Amende la section précédente.** `debussy account login --mcp <serveur>` (et la région de la console) déclare le serveur que `mcp.toml`
+définit à Claude Code, **avec exactement** son nom, son url et ses en-têtes (le jeton est rangé sous cette empreinte : M2b), puis lance
+`claude mcp login <nom> --no-browser`, relaie l'adresse et attend l'URL de redirection collée. Un serveur `command` n'a pas de login
+(INVALID `LOCAL_SERVER`), un nom que `mcp.toml` ne définit pas non plus (NOT_FOUND `NO_SERVER`, un connecteur `claude.ai …` compris).
+
+- **Où.** `claude mcp add --scope local`, lancé depuis `<runtime>/mcp-login/`, avec le `CLAUDE_CONFIG_DIR` de l'instance : jamais la portée
+  user. Claude Code range un serveur local par dossier de travail (`projects[<dossier>]` du `.claude.json`).
+- **Isolation, mesurée avec le vrai `claude` 2.1.337** (dossier Claude jetable, hors de l'instance ; `<runtime>/mcp-login/` avec `notion`
+  ajouté ; un banc `<runtime>/benches/12`, un clone `<runtime>/clones/trunk` et son worktree `<runtime>/clones/wt`, un parent
+  `<runtime>`) : `claude mcp list` depuis `mcp-login` montre `notion` ; depuis le banc, le worktree, le clone et le parent, il répond « No MCP
+  servers configured ». Une session `claude -p … --output-format stream-json` sans `--mcp-config`, lancée depuis le banc et depuis le
+  worktree, a `mcp_servers: []` dans son `init` ; depuis `mcp-login`, `[{notion, source: local}]`. **Un agent sans clé ne reçoit donc pas
+  le serveur du login**, tant que son dossier de travail n'est ni `mcp-login` ni dessous. Le test de T4 ne prouve que ce qu'il peut
+  prouver avec le faux : la portée `local`, un dossier `<runtime>/mcp-login`, et qu'il n'est l'ancêtre d'aucun banc ni clone ni copie.
+  Cette mesure est faite à la main : elle est à refaire si Claude Code change sa règle de portée.
+- **Ce que la valeur d'un en-tête laisse.** `mcp add` reçoit la valeur de l'en-tête sur sa ligne de commande, le temps de l'appel, et
+  Claude Code la garde dans le `.claude.json` du dossier Claude de l'instance (`projects[<runtime>/mcp-login]`, sa sortie l'affiche
+  `[REDACTED]`). **Elle n'est jamais retirée** quand une table est renommée, change d'url ou disparaît de `mcp.toml` : seul le prochain
+  login du même nom la remplace (`mcp remove` d'abord). Debussy ne la cite dans aucune erreur ni aucune vue.
 
 ## État (T2)
 
