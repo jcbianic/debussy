@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { demandBoards, demandChoices, demandKind, demandReady, emptyDemand } from "./demand.ts";
+import { demandAgents, demandBoards, demandChoices, demandKind, demandReady, emptyDemand } from "./demand.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const work = { id: "site", name: "Site", steward: { id: "steward" } };
@@ -37,4 +37,17 @@ test("each choice is valid with what it needs: a board and a text, a text, an ag
   assert.equal(demandReady({ ...f, kind: "learn", agent: "ab12cd", among: "version" }), true, "a learning needs no text");
   assert.equal(demandReady({ ...f, kind: "learn", agent: "ab12cd", among: "last", last: 0 }), false);
   assert.equal(demandReady({ ...f, kind: "", text: "x" }), false);
+});
+
+test("393:C5 the agents a learning may be asked of read « name — title » and are ordered by name, an error out, the shown name where the persona has none", () => {
+  const listing = [
+    { id: "c", name: "Clara Schumann", shown: "Clara Schumann", title: "Product Owner" },
+    { id: "s", name: "Schubert", shown: "Schubert", title: "" },
+    { id: "b", name: "Bach", shown: "Bach", title: "Developer" },
+    { id: "x", name: "", shown: "Abel", title: "", error: "illisible" },
+    { id: "n", name: "", shown: "Ariane", title: "" },
+  ];
+  assert.deepEqual(demandAgents(listing, FR_TONGUE).map((a) => [a.id, a.label]), [
+    ["n", "Ariane"], ["b", "Bach — Developer"], ["c", "Clara Schumann — Product Owner"], ["s", "Schubert"],
+  ]);
 });

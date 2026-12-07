@@ -8,6 +8,7 @@
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 import type { HomeReads, HomeThread } from "~/utils/home";
 import { libraryFilterOf } from "~/utils/libraryFilter";
+import { demandAgents, type DemandAgent } from "~/utils/demand";
 
 const { t } = useI18n();
 const { director: who } = useDirectorSpeaker();   // the badge's Director: their name and image in the header (ADR 0107)
@@ -83,10 +84,10 @@ const panelText = ref("");
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
 const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
 const { agents: agentApi } = useAssignmentsApi();
-const demandAgents = shallowRef<{ id: string; name: string }[]>([]);   // the agents a learning may be asked of: read once, when the dialog is first opened (the gateway reads their files)
-const demand = useHomeDemand({ boards, instance: computed(() => !!about.value?.instance), agents: demandAgents, refresh: refreshThreads });
+const demandOptions = shallowRef<DemandAgent[]>([]);   // the agents a learning may be asked of: read once, when the dialog is first opened (the gateway reads their files)
+const demand = useHomeDemand({ boards, instance: computed(() => !!about.value?.instance), agents: demandOptions, refresh: refreshThreads });
 const openDemand = async () => {
-  if (!demandAgents.value.length) demandAgents.value = await agentApi().then((l) => l.agents.filter((a) => !a.error).map((a) => ({ id: a.id, name: a.name }))).catch(() => []);
+  if (!demandOptions.value.length) demandOptions.value = await agentApi().then((l) => demandAgents(l.agents, tongue.value)).catch(() => []);
   demand.show();
 };
 // `steward.ready` is awaited below: no upkeep after it is a read that failed

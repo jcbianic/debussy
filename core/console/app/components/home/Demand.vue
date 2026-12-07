@@ -2,9 +2,9 @@
 // « + Demande »: the dialog the layout holds (as it holds the cards' button) and the Home's button opens. Three choices (a board's steward, the instance's, an agent's learning),
 // each with the field it needs; a choice that cannot be made stays shown and says why. The text goes through `BaseComposer`. Presenter: the layout gives the choices, the boards and
 // the agents it may name and sends the form by the door of its choice (`useHomeDemand`); the brick says why it refuses and the dialog shows it.
-import type { DemandChoice, DemandForm } from "~/utils/demand";
+import type { DemandAgent, DemandChoice, DemandForm } from "~/utils/demand";
 
-const props = defineProps<{ choices: readonly DemandChoice[]; boards: readonly { id: string; name: string }[]; agents: readonly { id: string; name: string }[]; busy: boolean; error: string }>();
+const props = defineProps<{ choices: readonly DemandChoice[]; boards: readonly { id: string; name: string }[]; agents: readonly DemandAgent[]; busy: boolean; error: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<DemandForm>("form", { required: true });
 const set = (patch: Partial<DemandForm>) => { form.value = { ...form.value, ...patch }; };
@@ -31,7 +31,7 @@ defineEmits<{ submit: [] }>();
       <UFormField :label="t('shell.home.demand.agentField')">
         <select :value="form.agent" class="select" data-test="home-demand-agent" @change="(e) => set({ agent: (e.target as HTMLSelectElement).value })">
           <option value="">{{ t('shell.home.demand.agentPlaceholder') }}</option>
-          <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.name }}</option>
+          <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.label }}</option>
         </select>
       </UFormField>
       <UFormField :label="t('shell.home.demand.among')" :help="t('shell.home.demand.learnHelp')">

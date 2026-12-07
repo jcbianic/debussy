@@ -7,9 +7,9 @@ import { useHomeDemand } from "./useHomeDemand.ts";
 startEach(import.meta.url);
 
 const site = { id: "site", name: "Site", steward: { id: "steward" } };
-const open = async (o: { boards?: unknown[]; instance?: boolean; agents?: { id: string; name: string }[] } = {}) => {
+const open = async (o: { boards?: unknown[]; instance?: boolean; agents?: { id: string; label: string }[] } = {}) => {
   const refreshed: number[] = [];
-  const m = await mountComposable(() => useHomeDemand({ boards: ref((o.boards ?? [site]) as never), instance: ref(o.instance ?? true), agents: ref(o.agents ?? [{ id: "ab12cd", name: "Ravel" }]), refresh: async () => { refreshed.push(1); } }));
+  const m = await mountComposable(() => useHomeDemand({ boards: ref((o.boards ?? [site]) as never), instance: ref(o.instance ?? true), agents: ref(o.agents ?? [{ id: "ab12cd", label: "Ravel" }]), refresh: async () => { refreshed.push(1); } }));
   await settle();
   return { ...m, refreshed };
 };
