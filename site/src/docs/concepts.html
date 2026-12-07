@@ -1,6 +1,6 @@
   <div class="dochead">
     <h1 data-t="doc_concepts">Concepts</h1>
-    <p class="dochead__lede" data-t="c_lede">Three words carry Debussy: the board, the card and the agent. Read them before you open the console.</p>
+    <p class="dochead__lede" data-t="c_lede">Four words carry Debussy: the agent, the card, the artifact and the board. Read them before you open the console.</p>
   </div>
 
   <div class="doc">
@@ -8,9 +8,10 @@
       <div class="toc__in">
         <p class="label" data-t="toc_h">On this page</p>
         <ol>
-          <li><a href="#board"><span>1</span><span data-t="c_board">Board</span></a></li>
+          <li><a href="#agent"><span>1</span><span data-t="c_agent">Agent</span></a></li>
           <li><a href="#card"><span>2</span><span data-t="c_card">Card</span></a></li>
-          <li><a href="#agent"><span>3</span><span data-t="c_agent">Agent</span></a></li>
+          <li><a href="#artifact"><span>3</span><span data-t="c_artifact">Artifact</span></a></li>
+          <li><a href="#board"><span>4</span><span data-t="c_board">Board</span></a></li>
         </ol>
       </div>
     </nav>
@@ -21,55 +22,32 @@
         <p data-t="c_intro2">The instance moves one <b>Product</b> forward: the repository your agents work on and deliver to.</p>
       </div>
 
-      <section class="concept" id="board" aria-labelledby="board-h">
-        <h2 id="board-h"><span data-t="c_board">Board</span><a class="anchor" href="#board" data-ta="aria-label:anchor_board" aria-label="Link to Board">#</a></h2>
-        <p class="concept__def" data-t="b_def">A board gives a card’s states their meaning. It is a file of your instance, and you edit it.</p>
+      <section class="concept" id="agent" aria-labelledby="agent-h">
+        <h2 id="agent-h"><span data-t="c_agent">Agent</span><a class="anchor" href="#agent" data-ta="aria-label:anchor_agent" aria-label="Link to Agent">#</a></h2>
+        <p class="concept__def" data-t="a_def">An agent is an identity your instance declares, in a file of its own. The file gives its instructions, its permissions, its model and its effort.</p>
 
-        <h3 class="concept__do" data-t="b_do_h">What you write in it</h3>
+        <h3 data-t="a_posts_h">The posts it holds</h3>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do1">The <b>states</b> a card goes through, and the <b>columns</b> that group them.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do2">What it takes to enter each state: an artifact deposited, or a decision of yours. These are your <b>decision points</b>.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do3">The <b>card types</b> it takes, and the agent that moves each type forward.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do4">Its <b>steward</b>: the agent that watches over the board and keeps its file.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post1">The <b>handler</b> of a card type: it moves each card of that type forward.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post2">The <b>steward</b> of a board: it watches over the board and writes its file.</span></li>
         </ul>
-        <p class="note" data-t="b_keep">Edit the file and the board changes. A file edited into a mistake leaves the board as it was.</p>
+
+        <h3 data-t="a_mem_h">What it remembers</h3>
+        <p class="body" data-t="a_mem1">Nothing, from one assignment to the next.</p>
+        <p class="body" data-t="a_mem2">It learns only when you ask: it rereads its past missions and proposes a change to its own file. The change comes as a pull request, which you merge or not.</p>
+
+        <h3 class="concept__do" data-t="a_do_h">What you do with it</h3>
+        <p class="body" data-t="a_do">You write its file. You give it posts in your boards’ files. You ask it to learn.</p>
 
         <h3 data-t="ex_h">Example</h3>
         <div class="file">
-          <div class="file__bar"><b translate="no">boards/self.toml</b><span data-t="b_ex_where">extract · in your instance’s repository</span></div>
-<pre tabindex="0" translate="no"><span class="k">[board]</span>
-name = <span class="s" data-t="b_ex_name">"Self-improvement"</span>
-steward = { agents = <span class="s">"board-steward"</span>, brief = <span class="s">"""…"""</span> }
-
-<span class="k">[[states]]</span>
-id = <span class="s">"framing"</span>
-label = <span class="s" data-t="b_ex_l1">"Framing"</span>
-
-<span class="k">[[states]]</span>
-id = <span class="s">"build"</span>
-label = <span class="s" data-t="b_ex_l2">"Building"</span>
-from = [<span class="s">"framing"</span>, <span class="s">"validation"</span>]
-when = [<span class="h">{ decision = "framing" }</span>, { demanded = true }]
-
-<span class="k">[[states]]</span>
-id = <span class="s">"validation"</span>
-label = <span class="s" data-t="b_ex_l3">"To validate"</span>
-from = [<span class="s">"build"</span>]
-when = [{ artifact = <span class="s">"demo"</span> }, { demanded = true }]
-
-<span class="k">[[states]]</span>
-id = <span class="s">"landing"</span>
-label = <span class="s" data-t="b_ex_l4">"Landing"</span>
-from = [<span class="s">"validation"</span>]
-when = [<span class="h">{ decision = "validation" }</span>, { artifact = <span class="s">"pr"</span> }, { demanded = true }]
-
-<span class="c" data-t="b_ex_c">#  … the delivered and closed states, the columns</span>
-
-<span class="k">[[types]]</span>
-id = <span class="s">"work"</span>
-handler = { agents = <span class="s">"card-handler"</span>, brief = <span class="s">"""…"""</span> }</pre>
+          <div class="file__bar"><b translate="no">card-handler.toml</b><span data-t="a_ex_where">extract · the opening of the agent template</span></div>
+<pre tabindex="0" translate="no"><span class="k">instructions</span> = <span class="s">'''</span>
+<span class="s" data-t="a_ex_i">You are this card’s handler: you take it in charge from end to end, you do the work it asks for, delegating to sessions where needed, you deposit its artifacts, you ask for the decisions it needs and you move it from state to state.</span>
+<span class="c">…</span>
+<span class="s">'''</span></pre>
         </div>
-        <p class="note" data-t="b_ex_read"><code>when</code> lists what a card needs to enter a state. A <code>decision</code> is a decision point: there, the card waits for you. <code>demanded</code> holds what you asked to see first.</p>
+        <p class="note" data-t="a_ex_read">Its post comes from the <a href="#board">board</a>: <code>handler = { agents = "card-handler", … }</code>. The instructions are written in French; the English is a translation.</p>
       </section>
 
       <section class="concept" id="card" aria-labelledby="card-h">
@@ -79,7 +57,7 @@ handler = { agents = <span class="s">"card-handler"</span>, brief = <span class=
         <h3 data-t="k_has_h">What it carries</h3>
         <ul class="facts">
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="k_has1">A <b>state</b>: the one word it is at. Its board says what that word means.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="k_has2"><b>Artifacts</b>: the files and links deposited on it, such as a framing, a demo or a pull request.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="k_has2"><a href="#artifact"><b>Artifacts</b></a>: the files and links deposited on it, such as a framing, a demo or a pull request.</span></li>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="k_has3">A <b>journal</b>: each thing that happened to it, in order, with who did it.</span></li>
         </ul>
 
@@ -124,32 +102,94 @@ handler = { agents = <span class="s">"card-handler"</span>, brief = <span class=
         <p class="ex" data-t="ex_illus">Illustrative example, drawn for this page.</p>
       </section>
 
-      <section class="concept" id="agent" aria-labelledby="agent-h">
-        <h2 id="agent-h"><span data-t="c_agent">Agent</span><a class="anchor" href="#agent" data-ta="aria-label:anchor_agent" aria-label="Link to Agent">#</a></h2>
-        <p class="concept__def" data-t="a_def">An agent is an identity your instance declares, in a file of its own. The file gives its instructions, its permissions, its model and its effort.</p>
+      <section class="concept" id="artifact" aria-labelledby="artifact-h">
+        <h2 id="artifact-h"><span data-t="c_artifact">Artifact</span><a class="anchor" href="#artifact" data-ta="aria-label:anchor_artifact" aria-label="Link to Artifact">#</a></h2>
+        <p class="concept__def" data-t="d_def">An artifact is a file or a link deposited on a card, of a type its card type declares. It is what you read and judge.</p>
 
-        <h3 data-t="a_posts_h">The posts it holds</h3>
+        <h3 data-t="d_forms_h">Its forms</h3>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post1">The <b>handler</b> of a card type: it moves each card of that type forward.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post2">The <b>steward</b> of a board: it watches over the board and writes its file.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="d_form1">A <b>file</b> or a <b>link</b>: a framing, a plan, a pull request.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="d_form2">A <b>questionnaire</b>: questions with options, one recommended.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="d_form3"><b>Captures</b> before and after, or a <b>prototype</b> to try.</span></li>
         </ul>
 
-        <h3 data-t="a_mem_h">What it remembers</h3>
-        <p class="body" data-t="a_mem1">Nothing, from one assignment to the next.</p>
-        <p class="body" data-t="a_mem2">It learns only when you ask: it rereads its past missions and proposes a change to its own file. The change comes as a pull request, which you merge or not.</p>
+        <h3 data-t="d_lives_h">How it lives</h3>
+        <p class="body" data-t="d_lives">It is never rewritten: a new deposit is a new version, the previous one stays readable. A decision closes the version it judged.</p>
 
-        <h3 class="concept__do" data-t="a_do_h">What you do with it</h3>
-        <p class="body" data-t="a_do">You write its file. You give it posts in your boards’ files. You ask it to learn.</p>
+        <h3 class="concept__do" data-t="d_do_h">What you do with it</h3>
+        <p class="body" data-t="d_do">You read it and answer its questionnaires. You mark a passage <i>Looks right</i> or <i>Needs adjusting</i>, which moves no card. You take the decision that judges it. You demand artifacts for a step ahead, each required or optional.</p>
 
         <h3 data-t="ex_h">Example</h3>
         <div class="file">
-          <div class="file__bar"><b translate="no">card-handler.toml</b><span data-t="a_ex_where">extract · the opening of the agent template</span></div>
-<pre tabindex="0" translate="no"><span class="k">instructions</span> = <span class="s">'''</span>
-<span class="s" data-t="a_ex_i">You are this card’s handler: you take it in charge from end to end, you do the work it asks for, delegating to sessions where needed, you deposit its artifacts, you ask for the decisions it needs and you move it from state to state.</span>
-<span class="c">…</span>
-<span class="s">'''</span></pre>
+          <div class="file__bar"><b translate="no">boards/self.toml</b><span data-t="d_ex_where">extract · the same file</span></div>
+<pre tabindex="0" translate="no"><span class="k">[[types.artifacts]]</span>
+id = <span class="s">"framing"</span>
+label = <span class="s" data-t="d_ex_l1">"The framing"</span>
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"questions"</span>
+label = <span class="s">"Questions"</span>
+<span class="h">form = "questionnaire"</span>
+
+<span class="c">#  … demo, screens, postmortem</span>
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"pr"</span>
+label = <span class="s" data-t="d_ex_l2">"The PR"</span>
+<span class="h">form = "link"</span></pre>
         </div>
-        <p class="note" data-t="a_ex_read">The board above gives it its post: <code>handler = { agents = "card-handler", … }</code>. The instructions are written in French; the English is a translation.</p>
+        <p class="note" data-t="d_ex_read">Without <code>form</code>, it is a file. A board’s <code>when</code> names it by its <code>id</code>.</p>
+      </section>
+
+      <section class="concept" id="board" aria-labelledby="board-h">
+        <h2 id="board-h"><span data-t="c_board">Board</span><a class="anchor" href="#board" data-ta="aria-label:anchor_board" aria-label="Link to Board">#</a></h2>
+        <p class="concept__def" data-t="b_def">A board gives a card’s states their meaning. It is a file of your instance, and you edit it.</p>
+
+        <h3 class="concept__do" data-t="b_do_h">What you write in it</h3>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do1">The <b>states</b> a card goes through, and the <b>columns</b> that group them.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do2">What it takes to enter each state: an <a href="#artifact">artifact</a> deposited, or a decision of yours. These are your <b>decision points</b>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do3">The <b>card types</b> it takes, and the agent that moves each type forward.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do4">Its <b>steward</b>: the agent that watches over the board and keeps its file.</span></li>
+        </ul>
+        <p class="note" data-t="b_keep">Edit the file and the board changes. A file edited into a mistake leaves the board as it was.</p>
+
+        <h3 data-t="ex_h">Example</h3>
+        <div class="file">
+          <div class="file__bar"><b translate="no">boards/self.toml</b><span data-t="b_ex_where">extract · in your instance’s repository</span></div>
+<pre tabindex="0" translate="no"><span class="k">[board]</span>
+name = <span class="s" data-t="b_ex_name">"Self-improvement"</span>
+steward = { agents = <span class="s">"board-steward"</span>, brief = <span class="s">"""…"""</span> }
+
+<span class="k">[[states]]</span>
+id = <span class="s">"framing"</span>
+label = <span class="s" data-t="b_ex_l1">"Framing"</span>
+
+<span class="k">[[states]]</span>
+id = <span class="s">"build"</span>
+label = <span class="s" data-t="b_ex_l2">"Building"</span>
+from = [<span class="s">"framing"</span>, <span class="s">"validation"</span>]
+when = [<span class="h">{ decision = "framing" }</span>, { demanded = true }]
+
+<span class="k">[[states]]</span>
+id = <span class="s">"validation"</span>
+label = <span class="s" data-t="b_ex_l3">"To validate"</span>
+from = [<span class="s">"build"</span>]
+when = [{ artifact = <span class="s">"demo"</span> }, { demanded = true }]
+
+<span class="k">[[states]]</span>
+id = <span class="s">"landing"</span>
+label = <span class="s" data-t="b_ex_l4">"Landing"</span>
+from = [<span class="s">"validation"</span>]
+when = [<span class="h">{ decision = "validation" }</span>, { artifact = <span class="s">"pr"</span> }, { demanded = true }]
+
+<span class="c" data-t="b_ex_c">#  … the delivered and closed states, the columns</span>
+
+<span class="k">[[types]]</span>
+id = <span class="s">"work"</span>
+handler = { agents = <span class="s">"card-handler"</span>, brief = <span class="s">"""…"""</span> }</pre>
+        </div>
+        <p class="note" data-t="b_ex_read"><code>when</code> lists what a card needs to enter a state. A <code>decision</code> is a decision point: there, the card waits for you. <code>demanded</code> holds what you asked to see first.</p>
       </section>
 
       {{PAGER}}

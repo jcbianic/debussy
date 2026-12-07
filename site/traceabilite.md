@@ -172,13 +172,13 @@ s'annotent d'emblée, ✓ ✗ 💬) : à refilmer avant la mise en ligne, une co
 
 Page `docs/concepts/index.html` (`site/src/docs/concepts.html`, cadre `docs/frame.html`). La colonne # porte la clé de `fr.json` ; un test
 (`test_site.py`) vérifie que chaque clé de la page est citée ici. Sont recopiés du dépôt, ligne pour ligne, les extraits de
-`docs/examples/self.toml` et du template d’agent `card-handler.toml` (test des extraits). Les mots que le glossaire retire (ticket,
+`docs/examples/self.toml` (dont celui de l’artefact) et du template d’agent `card-handler.toml` (test des extraits). Les mots que le glossaire retire (ticket,
 task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR) sont refusés par le build, EN comme FR.
 
 | # | Texte EN / FR | Source | Statut |
 |---|---|---|---|
 | `doc_concepts` | Concepts / Concepts | Navigation, titre ou libellé d’interface | sans objet |
-| `c_lede` | Three words carry Debussy: the board, the card and the agent. Read them before you open the console. / Trois mots portent Debussy : le board, la carte et l’agent. Lisez-les avant d’ouvrir la console. | Navigation, titre ou libellé d’interface | sans objet |
+| `c_lede` | Four words carry Debussy: the agent, the card, the artifact and the board. Read them before you open the console. / Quatre mots portent Debussy : l’agent, la carte, l’artefact et le board. Lisez-les avant d’ouvrir la console. | Gloss. Agent, Card, Artifact, Board | tenue |
 | `toc_h` | On this page / Sur cette page | Navigation, titre ou libellé d’interface | sans objet |
 | `c_board` | Board / Board | Navigation, titre ou libellé d’interface | sans objet |
 | `c_card` | Card / Carte | Navigation, titre ou libellé d’interface | sans objet |
@@ -188,7 +188,7 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `b_def` | A board gives a card’s states their meaning. It is a file of your instance, and you edit it. / Un board donne un sens aux états d’une carte. C’est un fichier de votre instance, et vous l’éditez. | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` | tenue |
 | `b_do_h` | What you write in it / Ce que vous y écrivez | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` | tenue |
 | `b_do1` | The states / Les états par lesquels passe une carte, et les colonnes qui les regroupent. | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` | tenue |
-| `b_do2` | What it takes to enter each state: an artifact deposited, or a decision of yours. These are your decision points / Ce qu’il faut pour entrer dans chaque état : un artefact déposé, ou une décision de votre part. Ce sont vos points de décision. | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` | tenue |
+| `b_do2` | What it takes to enter each state: an artifact deposited, or a decision of yours. These are your decision points / Ce qu’il faut pour entrer dans chaque état : un artefact déposé, ou une décision de votre part. Ce sont vos points de décision. | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` ; lien vers #artifact | tenue |
 | `b_do3` | The card types / Les types de carte qu’il accepte, et l’agent qui fait avancer chaque type. | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` | tenue |
 | `b_do4` | Its steward / Son steward : l’agent qui veille sur le board et tient son fichier. | Gloss. Board, Card type, Steward ; `docs/examples/self.toml` | tenue |
 | `b_keep` | Edit the file and the board changes. A file edited into a mistake leaves the board as it was. / Éditez le fichier, et le board change. Un fichier mal édité laisse le board tel qu’il était. | Gloss. Definition (« le registre garde la dernière valide ») | tenue |
@@ -204,7 +204,7 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `k_def` | A card is a piece of work that will be delivered. It has a title and a brief, which you write. It sits on one board, fixed when it is created. / Une carte est un travail qui sera livré. Elle a un titre et un brief, que vous écrivez. Elle est posée sur un seul board, fixé à sa création. | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
 | `k_has_h` | What it carries / Ce qu’elle porte | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
 | `k_has1` | A state / Un état : le mot où elle en est. Son board dit ce que ce mot veut dire. | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
-| `k_has2` | Artifacts / Des artefacts : les fichiers et les liens déposés sur elle, comme un cadrage, une démo ou une pull request. | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
+| `k_has2` | Artifacts: the files and links deposited on it, such as a framing, a demo or a pull request. / Des artefacts : les fichiers et les liens déposés sur elle, comme un cadrage, une démo ou une pull request. | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait ; lien vers #artifact | tenue |
 | `k_has3` | A journal / Un journal : tout ce qui lui est arrivé, dans l’ordre, avec qui l’a fait. | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
 | `k_moves_h` | How it moves / Comment elle avance | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
 | `k_moves1` | A card moves in small steps. Its agent takes it from one state to the next and deposits what each step needs, so you can reread every step. / Une carte avance par petites étapes. Son agent la fait passer d’un état au suivant et dépose ce que chaque étape demande : vous pouvez relire chaque étape. | Gloss. Card (« jamais détruite, seulement archivée »), Director’s wait | tenue |
@@ -230,6 +230,21 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `q_o2` | Offset / Offset | Exemple dessiné pour la page, sans source ; carte et question sur le modèle de la console | sans objet (illustratif) |
 | `q_o3` | Both / Les deux | Exemple dessiné pour la page, sans source ; carte et question sur le modèle de la console | sans objet (illustratif) |
 | `ex_illus` | Illustrative example, drawn for this page. / Exemple illustratif, dessiné pour cette page. | Exemple dessiné pour la page, sans source ; carte et question sur le modèle de la console | sans objet (illustratif) |
+| `c_artifact` | Artifact / Artefact | Gloss. Artifact | tenue |
+| `anchor_artifact` | Link to Artifact / Lien vers Artefact | Gloss. Artifact | tenue |
+| `d_def` | An artifact is a file or a link deposited on a card, of a type its card type declares. It is what you read and judge. / Un artefact est un fichier ou un lien déposé sur une carte, d’un type que déclare son type de carte. C’est ce que vous lisez et jugez. | Gloss. Artifact ; ADR 0021, 0022 | tenue |
+| `d_forms_h` | Its forms / Ses formes | Gloss. Artifact (form), Questionnaire, Captures | tenue |
+| `d_form1` | A file or a link: a framing, a plan, a pull request. / Un fichier ou un lien : un cadrage, un plan, une pull request. | Gloss. Artifact (form), Questionnaire, Captures | tenue |
+| `d_form2` | A questionnaire: questions with options, one recommended. / Un questionnaire : des questions à options, dont une recommandée. | Gloss. Artifact (form), Questionnaire, Captures | tenue |
+| `d_form3` | Captures before and after, or a prototype to try. / Des captures avant et après, ou un prototype à essayer. | Gloss. Artifact (form), Questionnaire, Captures | tenue |
+| `d_lives_h` | How it lives / Comment il vit | Gloss. Artifact (« appended and never rewritten ; a decision closes its version ») ; ADR 0021 | tenue |
+| `d_lives` | It is never rewritten: a new deposit is a new version, the previous one stays readable. A decision closes the version it judged. / Il n’est jamais réécrit : un nouveau dépôt fait une nouvelle version, la précédente reste lisible. Une décision clôt la version qu’elle a jugée. | Gloss. Artifact (« appended and never rewritten ; a decision closes its version ») ; ADR 0021 | tenue |
+| `d_do_h` | What you do with it / Ce que vous en faites | Gloss. Mark, Demand, Decision ; ADR 0044, 0113 ; libellés des marques tirés de la console | tenue |
+| `d_do` | You read it and answer its questionnaires. You mark a passage Looks right or Needs adjusting, which moves no card. You take the decision that judges it. You demand artifacts for a step ahead, each required or optional. / Vous le lisez et répondez à ses questionnaires. Vous marquez un passage Conforme ou À ajuster, ce qui ne déplace pas la carte. Vous prenez la décision qui le juge. Vous demandez des artefacts pour une étape à venir, chacun obligatoire ou facultatif. | Gloss. Mark, Demand, Decision ; ADR 0044, 0113 ; libellés des marques tirés de la console | tenue |
+| `d_ex_where` | extract · the same file / extrait · le même fichier | `docs/examples/self.toml` ; Gloss. Artifact | tenue |
+| `d_ex_l1` | "The framing" / "Le cadrage" | `docs/examples/self.toml` (étiquettes d’origine en FR ; l’EN les traduit) | tenue |
+| `d_ex_l2` | "The PR" / "La PR" | `docs/examples/self.toml` (étiquettes d’origine en FR ; l’EN les traduit) | tenue |
+| `d_ex_read` | Without form, it is a file. A board’s when names it by its id. / Sans form, c’est un fichier. Le when d’un board le nomme par son id. | `docs/examples/self.toml` ; Gloss. Artifact ; `board/grammar.py` (forme par défaut `file`) | tenue |
 | `a_def` | An agent is an identity your instance declares, in a file of its own. The file gives its instructions, its permissions, its model and its effort. / Un agent est une identité que votre instance déclare, dans un fichier à lui. Ce fichier donne ses consignes, ses permissions, son modèle et son effort. | Gloss. Agent, Handler, Steward (ADR 0042, 0067, 0073, 0074) | tenue |
 | `a_posts_h` | The posts it holds / Les postes qu’il tient | Gloss. Agent, Handler, Steward (ADR 0042, 0067, 0073, 0074) | tenue |
 | `a_post1` | The handler / Le handler d’un type de carte : il fait avancer chaque carte de ce type. | Gloss. Agent, Handler, Steward (ADR 0042, 0067, 0073, 0074) | tenue |
@@ -241,7 +256,7 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `a_do` | You write its file. You give it posts in your boards’ files. You ask it to learn. / Vous écrivez son fichier. Vous lui donnez des postes dans les fichiers de vos boards. Vous lui demandez d’apprendre. | Gloss. Agent, Handler, Steward (ADR 0042, 0067, 0073, 0074) | tenue |
 | `a_ex_where` | extract · the opening of the agent template / extrait · l’ouverture du template d’agent | Gloss. Agent template ; `docs/examples/self.toml` (`handler = { agents = "card-handler", … }`) | tenue |
 | `a_ex_i` | You are this card’s handler: you take it in charge from end to end, you do the work it asks for, delegating to sessions where needed, you deposit its artifacts, you ask for the decisions it needs and you move it from state to state. / Tu es le handler de cette carte : tu la prends en charge de bout en bout, tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état. | `core/domain/debussy/agent/templates/card-handler.toml`, ouverture des consignes (d’origine en FR ; l’EN la traduit) | tenue |
-| `a_ex_read` | The board above gives it its post: handler = { agents = "card-handler", … }. The instructions are written in French; the English is a translation. / Le board ci-dessus lui donne son poste : handler = { agents = "card-handler", … }. Ses consignes sont écrites en français ; l’anglais en est une traduction. | Gloss. Agent template ; `docs/examples/self.toml` (`handler = { agents = "card-handler", … }`) | tenue |
+| `a_ex_read` | Its post comes from the board: handler = { agents = "card-handler", … }. The instructions are written in French; the English is a translation. / Son poste lui vient du board : handler = { agents = "card-handler", … }. Ses consignes sont écrites en français ; l’anglais en est une traduction. | Gloss. Agent template ; `docs/examples/self.toml` (`handler = { agents = "card-handler", … }`) ; lien vers #board | tenue |
 | `skip` | Skip to content / Aller au contenu | Navigation, titre ou libellé d’interface | sans objet |
 | `f_home` | Home / Accueil | Navigation, titre ou libellé d’interface | sans objet |
 | `foot` | Apache-2.0 · Debussy is the name of this project; the license doesn’t grant it. / Apache-2.0 · Debussy est le nom de ce projet ; la licence ne le concède pas. | Navigation, titre ou libellé d’interface | sans objet |
@@ -254,7 +269,7 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `nav_docs` | Docs / Docs | Navigation, titre ou libellé d’interface | sans objet |
 | `foot_nav` | Site / Site | Navigation, titre ou libellé d’interface | sans objet |
 | `doc_concepts_tab` | Concepts · Debussy / Concepts · Debussy | Navigation, titre ou libellé d’interface | sans objet |
-| `doc_concepts_meta` | The three words that carry Debussy: the board, the card and the agent, and what you do with each. / Les trois mots qui portent Debussy : le board, la carte et l’agent, et ce que vous faites de chacun. | Navigation, titre ou libellé d’interface | sans objet |
+| `doc_concepts_meta` | The four words that carry Debussy: the agent, the card, the artifact and the board, and what you do with each. / Les quatre mots qui portent Debussy : l’agent, la carte, l’artefact et le board, et ce que vous faites de chacun. | Gloss. Agent, Card, Artifact, Board | tenue |
 | `pager_label` | Next page / Page suivante | Navigation, titre ou libellé d’interface | sans objet |
 | `doc_get_started` | Get started / Prise en main (barre de doc, pager, pied) | Navigation, titre ou libellé d’interface | sans objet |
 | `pg_next` | Next / Page suivante | Navigation, titre ou libellé d’interface | sans objet |
