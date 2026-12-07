@@ -109,6 +109,7 @@ def wire(
         runtime,
         settings.runtime,
         boards=boards,
+        upstream=upstream,
         paused=settings.paused,
         queue_held=queue_held,
         closed=closed,

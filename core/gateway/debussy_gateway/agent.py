@@ -112,7 +112,6 @@ from debussy.agent import (
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
-    AvatarView,
     ConnectorCatalogue,
     ConnectorPage,
     DocumentList,
@@ -130,6 +129,7 @@ from debussy.agent import (
     TemplateView,
 )
 from debussy.build import Debussy
+from debussy.library import AvatarView
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 from debussy_gateway.instance import SHOWN
@@ -429,26 +429,26 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/avatars", response_model=list[AvatarView])
     def list_avatars() -> list[AvatarView]:
-        return bricks().assignments.avatars.list()
+        return bricks().library.avatars.list()
 
     @r.post("/avatars/pull", response_model=list[str])
     def pull_avatars(body: AvatarNames, who: Who) -> list[str]:
-        return bricks().assignments.avatars.pull(body.avatars, who, collection=body.collection)
+        return bricks().library.avatars.pull(body.avatars, who, collection=body.collection)
 
     @r.get("/avatars/{w}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar(w: str) -> Response:
-        return shown(bricks().assignments.avatars.image(w), w)
+        return shown(bricks().library.avatars.image(w), w)
 
     @r.get("/avatars/{w}/upstream", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar_upstream(w: str) -> Response:
-        return shown(bricks().assignments.avatars.upstream(w), w)
+        return shown(bricks().library.avatars.upstream(w), w)
 
     @r.post("/avatars/{w}/replace", status_code=204, response_class=Response)
     def replace_avatar(w: str, who: Who) -> None:
-        bricks().assignments.avatars.replace(w, who)
+        bricks().library.avatars.replace(w, who)
 
     @r.post("/avatars/{w}/keep", status_code=204, response_class=Response)
     def keep_avatar(w: str, who: Who) -> None:
-        bricks().assignments.avatars.keep(w, who)
+        bricks().library.avatars.keep(w, who)
 
     return r

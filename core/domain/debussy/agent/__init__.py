@@ -64,9 +64,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`, `.uninstall`; a session of an agent runs on those alone
 
-    assignments.avatars               the avatars the libraries offer in `avatars/` and the instance pulls (ADR 0088): `.list()` (`AvatarView`),
-                                  `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over),
-                                  `.updates()` (those changed in their library: the instance's attention), `.replace(name, caller)`, `.keep(name, caller)` (ADR 0088)
+    (the avatars left for `debussy.library`, card 385 T1: `Upstream.avatars`, ADR 0116; Agent reads their names, the faces a template and a page cite)
 
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
@@ -107,7 +105,6 @@ Behind it, the brick's own files: model.py (the words and the rules, pure), stor
 learning.py (what a learning is told: the assignments chosen, the agent's file now), templates.py (the templates of `templates/`: the files
 the package carries, what the instance pulls of them). Refusals are `kernel.errors.DomainError`s.
 
-`avatars.py`: the images an instance pulls from a library (ADR 0088).
 `connectors.py`: the MCP servers the instance defines, `mcp.toml` at its root (ADR 0097; an adapter: it reads a file).
 `context.py`: the instructions a folder's `CLAUDE.md` files give, read by Debussy (an adapter: it reads files).
 `conversation.py`: how a message finds its conversation (pure).
@@ -125,7 +122,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from debussy.agent.avatars import Avatars
 from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent, Persona
@@ -171,7 +167,6 @@ from debussy.agent.views import (
     AssignmentListing,
     AssignmentTell,
     AssignmentView,
-    AvatarView,
     Birth,
     ConnectorCatalogue,
     ConnectorPage,
@@ -296,8 +291,6 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Attachment",
-    "AvatarView",
-    "Avatars",
     "Birth",
     "ConnectorCatalogue",
     "ConnectorPage",

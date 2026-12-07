@@ -32,7 +32,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from debussy.agent import avatars, context, personas, templates
+from debussy.agent import context, personas, templates
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.identity import parse as parse_agent
@@ -124,7 +124,6 @@ class Library:
             shared = Upstream(
                 agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh, draft=draft
             )
-            avatars.declared(shared)
             templates.declared(shared)
             personas.declared(shared)
         self._shared = shared  # what a source offers, by kind: `offers`
