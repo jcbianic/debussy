@@ -14,7 +14,6 @@ export function useCardDiff(card: () => string) {
   const tongue = useTongue();
   const route = useRoute();
   const api = useCardsApi();
-  const mark = ref<{ count: number; warn: number } | null>(null);   // what the Diff tab says (its count, its warnings): kept from the last default read
   const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
   /** The pull request chosen, in the address (`?pull=<artifact>`): an integer above 0, else 0, the default read. */
   const pull = () => { const n = Number(route.query.pull); return Number.isInteger(n) && n > 0 ? n : 0; };
