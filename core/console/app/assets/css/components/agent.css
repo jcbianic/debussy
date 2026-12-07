@@ -503,5 +503,5 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-tools__share i { display: block; width: calc(var(--sk-share) * 100%); height: 100%; border-radius: 2px; background: var(--sk-bad); }
 .agent-tools__before { margin: 0; padding: 8px 10px; color: var(--sk-ink3); font-size: 12.5px; opacity: .8; }
 
-/* The login of a server that asks for one, unfolded under its row on the whole width (card 352, T5). */
+/* The login of a server that asks for one, unfolded under its row on the whole width. */
 .connector-row__connect { grid-column: 1 / -1; }

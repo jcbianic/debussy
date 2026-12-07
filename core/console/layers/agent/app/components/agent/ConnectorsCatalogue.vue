@@ -9,7 +9,7 @@ import type { AgentListing } from "../../utils/assignments";
 const props = defineProps<{ catalogue: ConnectorCatalogue; whole: ConnectorCatalogue; listing?: AgentListing | null; now: number }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const connecting = ref("");   // the server whose login is open: one at a time (card 352, T5)
+const connecting = ref("");   // the server whose login is open: one at a time
 const summary = computed(() => connectorSummary(props.whole, tongue.value));
 const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("agent.connector.catalogue.colState"), t("agent.connector.catalogue.colAgents"), t("agent.connector.catalogue.colCalls"), t("agent.connector.catalogue.colLast")]);
 </script>
