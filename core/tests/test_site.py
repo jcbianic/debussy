@@ -304,7 +304,9 @@ def test_the_share_image_says_the_home_pages_title_and_promise():
     body = (REPO_ROOT / "site/src/body-1.html").read_text(encoding="utf-8")
     og = (REPO_ROOT / "site/src/og.html").read_text(encoding="utf-8")
     for key in ("h1a", "h1b", "promise"):
-        text = re.search(rf'data-t="{key}">(.*?)</', body, re.S).group(1)
+        found = re.search(rf'data-t="{key}">(.*?)</', body, re.S)
+        assert found, f"body-1.html has no {key}"
+        text = found.group(1)
         assert text in og, f"og.html does not say the home page's {key}: {text!r}"
 
 
