@@ -10,6 +10,8 @@ brick (the CLI, the gateway, `debussy.build`):
     accounts.expect("…", caller)            # the account the instance expects ("" none): a warning when Claude Code is logged in to another
     accounts.login(caller)                  # Login: the address where the person signs in; Claude Code then waits for the code
     accounts.code("…", caller)              # the code that page gave: the account, logged in
+    accounts.connect("notion", caller)      # Login: the address where a remote MCP server of `mcp.toml` (or a claude.ai connector) is signed in;
+                                            # `accounts.code(url, caller, mcp="notion")` ends it with the redirect URL the page led to
     accounts.logout(caller)                 # refused while a session runs
     accounts.quota(harness="")             # Quota (harness: the main one's by default): the newest reading of the quota, a run's or the probe's, and whether it is fresh
     accounts.probe(force=False, harness="")  # a stale quota read again by the probe (a tiny run of Claude Code), at most every 30 min
@@ -35,6 +37,7 @@ quota is read). A verb that names no harness is the main one's.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from debussy.account.claude import Claude, ClaudeAccount
 from debussy.account.model import (
@@ -57,14 +60,26 @@ from debussy.account.vibe import API, Vibe
 from debussy.kernel.clock import now
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Sessions
+from debussy.session import McpServer, Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Callable[[], str] = now) -> Accounts:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    sessions: Sessions,
+    *,
+    clock: Callable[[], str] = now,
+    server: Callable[[str], McpServer | None] = lambda name: None,
+    env_local: Path | None = None,
+) -> Accounts:
     """The account of the `claude` the environment names, the one the sessions run; `sessions` says whether one runs (no logout then)
     and what their runs saw of the quota; the probe keeps its reading, and the pass the quota's history, in the ledger; the probe runs
-    in the runtime's `probe/` folder."""
-    claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir), settings.runtime)
+    in the runtime's `probe/` folder. `server`: the remote server `mcp.toml` defines under a name, whose login `connect` makes (Agent's); the values
+    of its headers' variables are read in `env_local` (default: the instance's `.env.local`)."""
+    claude = ClaudeAccount(
+        Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir, login_dir=settings.runtime / "mcp-login"),
+        settings.runtime,
+    )
     vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir, api=settings.env.get("DEBUSSY_MISTRAL_API", API))
     providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
     # a quota for each provider that is a `Meter`; what the runs saw of it is Claude's alone
@@ -75,7 +90,9 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
         for p in providers
         if isinstance(p, Meter)
     }
-    return Accounts(ledger, providers, sessions, quotas, clock=clock)
+    if env_local is None and settings.instance is not None:
+        env_local = settings.instance.folder / ".env.local"
+    return Accounts(ledger, providers, sessions, quotas, clock=clock, server=server, env_local=env_local)
 
 
 __all__ = [

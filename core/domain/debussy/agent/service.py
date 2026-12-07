@@ -1235,6 +1235,10 @@ class Assignments:
         found = d.catalogue(states, set(defined), unreadable)
         return self._catalogue_view(found, defined)
 
+    def server(self, name: str) -> McpServer | None:
+        """The server `mcp.toml` defines under `name` (None: none, or the file does not read): what the account's login declares."""
+        return self._connectors.read()[0].get(name)
+
     def connector(self, name: str) -> ConnectorPage:
         """One server of `connectors()` with its definition: NOT_FOUND `NO_SERVER` for a name neither defined, nor named, nor seen; INVALID
         `SERVER` for a name that cannot be one."""
