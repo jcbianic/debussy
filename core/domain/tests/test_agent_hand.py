@@ -147,7 +147,7 @@ def test_a_closed_conversation_is_closed_since_its_closing(world):
     told = kept(world)
     world.agent.finish(told.run, result="Fini.")
     world.sessions.sweep()
-    world.assignments.close("keeper-9", "done")
+    world.assignments.archive("keeper-9", outcome="done")
     got = world.assignments.get("keeper-9").assignment
     assert got.hand.who == "closed" and got.hand.since == got.current.archived_at
 
@@ -156,7 +156,7 @@ def test_a_delegation_at_work_has_the_hand_with_its_agent(world):
     first = kept(world)
     world.agent.finish(first.run, result="Je délègue ?")
     world.sessions.sweep()
-    sub = world.assignments.delegate(Delegation(to="satie", brief="Relis.", text="Dis-moi."), Caller("session", first.session))
+    sub = world.assignments.tell(Delegation(to="satie", brief="Relis.", text="Dis-moi."), Caller("session", first.session))
     assert world.assignments.get(sub.name).assignment.hand.who == "agent"
     assert next(a for a in world.assignments.list(owner="assignment:1").assignments if a.name == sub.name).hand.who == "agent"
 

@@ -3,7 +3,7 @@ A table, written before the four are folded into `tell`: it holds on the base an
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth, Delegation
+from debussy.agent import AssignmentTell, Birth, Conversation, Delegation, Relief
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 from debussy.session import Start, Tell
@@ -33,7 +33,12 @@ def alone(w):
 # each case: the way, what it is asked, what is wrong with the world, then the refusal (kind, code) that comes first
 CASES = {
     # converse: DIRECTOR, then the agent, then PAUSED, then the conversation
-    "converse: not the Director, agent unknown, paused": ("converse", dict(id="nobody", caller="session"), "paused", ("refused", "DIRECTOR")),
+    "converse: not the Director, agent unknown, paused": (
+        "converse",
+        dict(id="nobody", caller="session"),
+        "paused",
+        ("refused", "DIRECTOR"),
+    ),
     "converse: agent unknown, paused": ("converse", dict(id="nobody"), "paused", ("not_found", "UNKNOWN")),
     "converse: paused": ("converse", dict(id="air"), "paused", ("refused", "PAUSED")),
     "converse: conversation unknown": ("converse", dict(id="air", conversation="talk-air.9"), "", ("not_found", "CONVERSATION")),
@@ -61,12 +66,14 @@ def ask(w, way, a):
     who = {"session": lambda: Caller("session", "s1"), "director": lambda: DIRECTOR, "alone": lambda: alone(w)}.get(a.get("caller"))
     who = who() if who else None
     if way == "converse":
-        return w.assignments.converse(a["id"], a.get("text", "go"), who or DIRECTOR, conversation=a.get("conversation", ""))
+        return w.assignments.tell(
+            Conversation(agent=a["id"], text=a.get("text", "go"), conversation=a.get("conversation", "")), who or DIRECTOR
+        )
     if way == "relieve":
         birth = LEAD if a.get("birth", True) else None
-        return w.assignments.relieve(a.get("key", "ravel-7"), AssignmentTell(text="go", birth=birth), "why", DIRECTOR)
+        return w.assignments.tell(Relief(key=a.get("key", "ravel-7"), tell=AssignmentTell(text="go", birth=birth), why="why"), DIRECTOR)
     if way == "delegate":
-        return w.assignments.delegate(Delegation(to=a["to"], text="x", cwd=a.get("cwd", "")), who or session_of(w))
+        return w.assignments.tell(Delegation(to=a["to"], text="x", cwd=a.get("cwd", "")), who or session_of(w))
     return w.assignments.tell(AssignmentTell(name=a["name"], text="go"), DIRECTOR)
 
 

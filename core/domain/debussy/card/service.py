@@ -101,7 +101,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork, Tuned, Tuning
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Conversation, OwnerWork, PostWork, Tuned, Tuning
+from debussy.agent import Relief as AgentRelief
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
@@ -993,7 +994,7 @@ class Cards:
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
         cwd, repositories, runner = self._pass.workplace(c)
         tell = self._pass.address(c, o, cwd, d.relieving(c), repositories, runner=runner)
-        told = self._agents.relieve(old.key, tell, reason, caller)
+        told = self._agents.tell(AgentRelief(key=old.key, tell=tell, why=reason), caller)
         new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
             data = {"former": old.key, "new": new.key if new else ""}
@@ -3475,7 +3476,9 @@ class Cards:
         with self._lock:
             c = self._need(key)
         about = f"À propos de la carte {c.id} « {c.title} » : debussy card show --id {c.id}"
-        return self._agents.converse(agent, text, caller, conversation=conversation, new=new, files=files, preface=about)
+        return self._agents.tell(
+            Conversation(agent=agent, text=text, conversation=conversation, new=new, files=list(files), preface=about), caller
+        )
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),

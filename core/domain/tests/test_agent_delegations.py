@@ -32,7 +32,7 @@ def playing(w, agent, name, owner="ticket:7"):
 
 def give(w, giver, to, n):
     for i in range(n):
-        w.assignments.delegate(Delegation(to=to, name=f"{giver.ref}-{to}-{i}", text="Fais."), giver)
+        w.assignments.tell(Delegation(to=to, name=f"{giver.ref}-{to}-{i}", text="Fais."), giver)
 
 
 @pytest.fixture

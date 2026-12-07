@@ -7,7 +7,7 @@ import pytest
 
 from conftest import seen_of
 from debussy import git as debussy_git
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.board import SetCapacity
 from debussy.card import (
     Answer,
@@ -379,7 +379,7 @@ def test_a_conversation_of_the_board_named_like_a_talk_but_not_marked_may_write(
 
 
 TALKS = {
-    "agent": lambda w, c: w.assignments.converse("card-handler", "x", c),
+    "agent": lambda w, c: w.assignments.tell(Conversation(agent="card-handler", text="x"), c),
     "board": lambda w, c: w.boards.talk("auto", "card-handler", "x", c),
     "card": lambda w, c: w.cards.converse("1", "card-handler", "x", c),
 }

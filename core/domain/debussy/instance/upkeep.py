@@ -64,6 +64,7 @@ from debussy.agent import (
     Unfilled,
     agent_fiche,
 )
+from debussy.agent import Conversation as AgentConversation
 from debussy.board import BoardConversation, Boards, Orphan, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
@@ -349,7 +350,7 @@ class Upkeep:
         steward = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder, self._own()), subject) if part)
         born = Birth(role=steward.role, owner=steward.key, title=title(i, text, topic), cwd=str(i.folder), brief=told, thread="steward")
-        return self._agents.converse("", text, caller, at=born, new=True, director_only=False, files=files)
+        return self._agents.tell(AgentConversation(text=text, at=born, new=True, director_only=False, files=list(files)), caller)
 
     def discuss(
         self,
@@ -386,7 +387,7 @@ class Upkeep:
             brief=told,
             thread=f"about:{agent}",
         )
-        return self._agents.converse("", text, caller, at=born, conversation=conversation, new=new, files=files)
+        return self._agents.tell(AgentConversation(text=text, at=born, conversation=conversation, new=new, files=list(files)), caller)
 
     def verify(self) -> Told:
         """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""

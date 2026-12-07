@@ -25,7 +25,7 @@ def delegated(w, text="Relis."):
     ravel = w.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     w.agent.finish(ravel.run, result="J'attends satie.")
     w.sessions.sweep()
-    told = w.assignments.delegate(Delegation(to="satie", name="relecture", text=text), Caller("session", ravel.session))
+    told = w.assignments.tell(Delegation(to="satie", name="relecture", text=text), Caller("session", ravel.session))
     return ravel, told
 
 
@@ -85,7 +85,7 @@ def test_while_debussy_is_paused_nothing_is_read_and_what_ended_is_told_at_its_r
 
 def test_a_word_refused_on_its_way_leaves_the_others_told(line, monkeypatch):
     ravel, told = delegated(line)
-    other = line.assignments.delegate(Delegation(to="satie", name="autre", text="Et ça."), Caller("session", ravel.session))
+    other = line.assignments.tell(Delegation(to="satie", name="autre", text="Et ça."), Caller("session", ravel.session))
     line.agent.finish(told.run)
     line.agent.finish(other.run)
     line.sessions.sweep()
@@ -103,7 +103,7 @@ def test_a_word_refused_on_its_way_leaves_the_others_told(line, monkeypatch):
 
 def test_a_delegation_that_waits_on_its_own_does_not_wake_its_owner(line):
     ravel, satie = delegated(line)
-    faure = line.assignments.delegate(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
+    faure = line.assignments.tell(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
     line.agent.finish(satie.run, result="J'attends fauré.")
     line.sessions.sweep()
     assert line.assignments.report() == 0  # satie ended its run, but its own delegation still works
@@ -132,7 +132,7 @@ def test_a_delegation_with_a_message_waiting_does_not_wake_its_owner(line):
 def test_a_delegation_held_by_a_gate_still_has_the_end_of_its_run_told(line):
     ravel, satie = delegated(line)
     line.sessions.set_ceilings(SetCeilings(cap=1))  # satie's run fills the machine
-    held = line.assignments.delegate(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
+    held = line.assignments.tell(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
     assert line.sessions.get(held.session).session.status == "held"  # the capacity is full: faure waits for a place
     line.agent.finish(satie.run, result="Fini sans fauré.")
     line.paused = True  # the sweep settles satie's run but starts nothing: faure is still held when the pass reads

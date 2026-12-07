@@ -488,7 +488,7 @@ def delegate(
     included), and outside the session of an assignment."""
     debussy = wiring.debussy()
     req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title, cwd=cwd)
-    told = debussy.assignments.delegate(req, caller_of(debussy))
+    told = debussy.assignments.tell(req, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

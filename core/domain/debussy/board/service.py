@@ -84,7 +84,9 @@ from debussy.agent import (
     AssignmentView,
     Attachment,
     Birth,
+    Conversation,
     FromTemplate,
+    Relief,
     Told,
 )
 from debussy.board import definition, grammar, poste, prompts
@@ -255,7 +257,7 @@ class Boards:
         id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._steward_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Steward du board {name}"))
-        told = self._agents.converse("", "", caller, at=birth, director_only=False, new=True, files=req.files)
+        told = self._agents.tell(Conversation(at=birth, director_only=False, new=True, files=list(req.files)), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return BoardCreated(**told.model_dump(), board=id)
@@ -536,8 +538,11 @@ class Boards:
         if (stage := self._stage_of(b.id, caller)) and not conversation and not new:
             # a stage steward (the lander) speaks in a conversation of its own post, born at its first message, then reused
             birth = birth.model_copy(update={"thread": f"{STAGE_TALK}{stage}", "relief": False})
-        told = self._agents.converse(
-            "", text, caller, at=birth, director_only=False, conversation=conversation, new=new, files=files or [], preface=why
+        told = self._agents.tell(
+            Conversation(
+                text=text, at=birth, director_only=False, conversation=conversation, new=new, files=list(files or []), preface=why
+            ),
+            caller,
         )  # the conversation's own role, whatever the board names now; a conversation at its threshold holds the message
         return self._relieved_now(b, told, caller) if told.outcome == "held" else told
 
@@ -596,7 +601,9 @@ class Boards:
             brief=prompts.talk(b.id, x, self.workdir(b.id)),
             read_only=True,
         )
-        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+        return self._agents.tell(
+            Conversation(agent=agent, text=text, at=birth, conversation=conversation, new=new, files=list(files)), caller
+        )
 
     def talks(self, key: str, agent: str) -> Talks:
         """The conversations `agent` holds with the Director about the board, newest first, archived ones too, and how it is held to
@@ -640,7 +647,9 @@ class Boards:
             self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
         told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
         tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
-        return self._agents.relieve(a.key, tell, why or f"relevée à son seuil : {a.name} passe la main à sa relève", caller)
+        return self._agents.tell(
+            Relief(key=a.key, tell=tell, why=why or f"relevée à son seuil : {a.name} passe la main à sa relève"), caller
+        )
 
     def relieve(self, key: str, name: str, why: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """The board's post `name` (a steward's assignment: a stage steward, a task steward or a conversation of the Board Steward)

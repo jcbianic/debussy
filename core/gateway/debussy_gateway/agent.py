@@ -114,6 +114,7 @@ from debussy.agent import (
     AssignmentView,
     ConnectorCatalogue,
     ConnectorPage,
+    Conversation,
     FromTemplate,
     Instructions,
     SkillUsage,
@@ -203,7 +204,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/assignments/{key}/close", response_model=AssignmentView)
     def close_assignment(key: str, body: Closing, who: Who) -> AssignmentView:
-        return bricks().assignments.close(key, body.outcome, caller=who)
+        return bricks().assignments.archive(key, who, outcome=body.outcome)
 
     @r.get("/assignments/{key}/persona", response_model=AgentPersona | None)
     def assignment_persona(key: str) -> AgentPersona | None:
@@ -387,14 +388,16 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk, who: Who) -> Told:
-        return bricks().assignments.converse(
-            id,
-            body.text,
+        return bricks().assignments.tell(
+            Conversation(
+                agent=id,
+                text=body.text,
+                conversation=body.conversation,
+                new=body.new,
+                files=body.files,
+                preface=bricks().documents.question(id, body.document) if body.document else "",
+            ),
             who,
-            conversation=body.conversation,
-            new=body.new,
-            files=body.files,
-            preface=bricks().documents.question(id, body.document) if body.document else "",
         )
 
     @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)

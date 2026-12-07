@@ -125,6 +125,7 @@ from debussy.agent.views import (
     ConnectorUsage,
     ConnectorUse,
     ConnectorVariable,
+    Conversation,
     CostDay,
     CostPoint,
     DelegatedCosts,
@@ -141,6 +142,7 @@ from debussy.agent.views import (
     PostWork,
     Reach,
     Reached,
+    Relief,
     RunsToSolve,
     SessionCosts,
     SkillUsage,
@@ -158,7 +160,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, Owner, is_director, key
 from debussy.kernel.clock import now
 from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.kernel.instance import Relief
+from debussy.kernel.instance import Relief as ReliefRules
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
@@ -211,7 +213,7 @@ class Assignments:
         posts: Callable[[], Sequence[AgentPost]] = lambda: (),
         recruits: Callable[[], Sequence[AgentRecruit]] = lambda: (),
         works: Callable[..., Sequence[PostWork]] = lambda id: (),
-        relief: Relief | None = None,
+        relief: ReliefRules | None = None,
         denied: Sequence[str] = (),
         reads: Sequence[str] = (),
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
@@ -234,7 +236,7 @@ class Assignments:
         `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
         A file of `agents/` at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
-        self._posts, self._recruits, self._relief = posts, recruits, relief or Relief()
+        self._posts, self._recruits, self._relief = posts, recruits, relief or ReliefRules()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
@@ -296,9 +298,22 @@ class Assignments:
         """`birth` with its role, a reference, resolved to the agent it names."""
         return birth.model_copy(update={"role": self._templates._resolve(birth.role)}) if birth is not None else None
 
-    def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
-        """A message to the assignment `req.name`, born of `req.birth` when none is. A message to a closed conversation erases its
-        outcome once it is told (ADR 0092, D4): it stays archived, and a message refused before `Told` leaves the outcome as it was."""
+    def tell(self, req: AssignmentTell | Delegation | Relief | Conversation, caller: Caller = DIRECTOR) -> Told:
+        """The one door to act on an agent, whoever asks: what `req` is says how. An `AssignmentTell`: a message to the assignment
+        `req.name`, born of `req.birth` when none is. A `Relief`: the assignment relieved (`_relieve`). A `Delegation`: a session asks an
+        agent for a piece of work (`_delegate`). A `Conversation`: a message in one of an agent's conversations (`_converse`). Each
+        keeps its own refusals, in its own order. A message to a closed conversation erases its outcome once it is told (ADR 0092, D4):
+        it stays archived, and a message refused before `Told` leaves the outcome as it was."""
+        if isinstance(req, Relief):
+            return self._relieve(req, caller)
+        if isinstance(req, Delegation):
+            return self._delegate(req, caller)
+        if isinstance(req, Conversation):
+            return self._converse(req, caller)
+        return self._tell(req, caller)
+
+    def _tell(self, req: AssignmentTell, caller: Caller) -> Told:
+        """A message to the assignment `req.name`, born of `req.birth` when none is (see `tell`)."""
         req = req.model_copy(update={"birth": self._referred(req.birth)})
         role, launch = self._born_of(req.name.strip(), req.birth)
         kept = self._keeping(role)
@@ -311,10 +326,11 @@ class Assignments:
                 self._store.set_outcome(a.entry.id, "")
         return told
 
-    def relieve(self, key: str, req: AssignmentTell, why: str, caller: Caller = DIRECTOR) -> Told:
-        """The assignment `key` relieved (ADR 0042, D5): a new one born of `req.birth` (by `req.name`, its own by default: the name
+    def _relieve(self, relief: Relief, caller: Caller) -> Told:
+        """The assignment `relief.key` relieved (ADR 0042, D5): a new one born of `req.birth` (by `req.name`, its own by default: the name
         passes to it), told `req.text` then what waited for the former one, whose current session is archived with `why` (so is it,
         then). Refused while Debussy is paused (PAUSED), before anything is born. The brick above that gives the post says when."""
+        key, req, why = relief.key, relief.tell, relief.why
         if req.birth is None:
             raise invalid("BIRTH", "une relève naît : donnez sa naissance")
         birth = self._referred(req.birth)
@@ -333,7 +349,7 @@ class Assignments:
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
 
-    def delegate(self, req: Delegation, caller: Caller) -> Told:
+    def _delegate(self, req: Delegation, caller: Caller) -> Told:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
         the text), working in `req.cwd`, else in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
         an agent already in the chain of owners of the caller's assignment, the caller's own included, is refused, so that a chain
@@ -379,7 +395,7 @@ class Assignments:
             brief=req.brief,
             runner=session.runner,
         )
-        return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
+        return self._tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
 
     def report(self) -> int:
         """The brick's pass (ADR 0028, « Ce qui suit », 2; ADR 0016, D2): each run of a delegation that ended since the last pass
@@ -412,10 +428,15 @@ class Assignments:
         archived with their sessions; nothing is destroyed."""
         return self._sessions.retire(self._below(owners), caller, reason)
 
-    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> int:
-        """The sessions of the assignment `key` and of its delegations, down the chain, archived and no run stopped: how many. Refused
-        while one of them runs or has a message waiting (WORKING), before any is archived; nothing to archive is nothing done (0), so
-        a second ask is harmless. The agents stay, readable by `get`, out of `list`."""
+    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "", outcome: str | None = None) -> AssignmentView:
+        """The sessions of the assignment `key` and of its delegations, down the chain, archived and no run stopped. Refused while one of
+        them runs or has a message waiting (WORKING), before any is archived; nothing to archive is nothing done, so a second ask is
+        harmless. The agents stay, readable by `get`, out of `list`. With an `outcome` (None: none; an empty one is INVALID), `done` or `dropped`, it is the closing of a
+        conversation (ADR 0092): the sessions archived as above, then the outcome kept on the assignment (INVALID before anything for
+        another word; the reason is then the outcome's). The two steps share no transaction (Session opens its own): the view gives an
+        outcome only to an archived assignment, so a stop between them shows only « archived », and a second ask ends the job. The last
+        word stands: `done` may become `dropped`."""
+        word = d.checked_outcome(outcome) if outcome is not None else ""
         with self._lock:
             a = self._need(key)
         keys = self._below([_own(a)])
@@ -424,23 +445,13 @@ class Assignments:
                 at = self._need(k)
             if not self._at_rest(_own(at), at.entry.role):
                 raise refused("WORKING", f"{a.entry.name} travaille, ou une de ses délégations : arrête d'abord son run")
-        held = self._sessions.find(owners=keys, archived=False)
-        for s in held:
-            self._sessions.archive(s.id, caller, reason)
-        return len(held)
-
-    def close(self, key: str, outcome: str, caller: Caller = DIRECTOR) -> AssignmentView:
-        """The conversation `key` closed by its outcome, `done` or `dropped` (ADR 0092): its sessions and its delegations' archived as
-        `archive` does (WORKING while anything works, nothing archived or written then), then the outcome kept on the assignment. The two
-        steps share no transaction (Session opens its own): the view gives an outcome only to an archived assignment, so a stop between
-        them shows only « archived », and a second `close` ends the job. The last word stands: `done` may become `dropped`."""
-        word = d.checked_outcome(outcome)
-        with self._lock:
-            a = self._need(key)
-        self.archive(key, caller, "conversation faite" if word == "done" else "conversation abandonnée")
-        with self._lock:
-            assert a.entry.id is not None
-            self._store.set_outcome(a.entry.id, word)
+        why = ("conversation faite" if word == "done" else "conversation abandonnée") if word else reason
+        for s in self._sessions.find(owners=keys, archived=False):
+            self._sessions.archive(s.id, caller, why)
+        if word:
+            with self._lock:
+                assert a.entry.id is not None
+                self._store.set_outcome(a.entry.id, word)
         return self.get(key, named=False).assignment
 
     def _below(self, owners: Sequence[str]) -> list[str]:
@@ -516,20 +527,8 @@ class Assignments:
             )
         return learning.brief(id, self._persona_name(id), self._file(id), chosen, req.among, req.last)
 
-    def converse(
-        self,
-        id: str,
-        text: str,
-        caller: Caller = DIRECTOR,
-        *,
-        at: Birth | None = None,
-        director_only: bool = True,
-        conversation: str = "",
-        new: bool = False,
-        files: Sequence[Attachment] = (),
-        preface: str = "",
-    ) -> Told:
-        """The one door of a conversation (ADR 0050, as the steward's: ADR 0039), whoever opens it: a message to the agent `id`, in one
+    def _converse(self, req: Conversation, caller: Caller) -> Told:
+        """The one door of a conversation (ADR 0050, as the steward's: ADR 0039), whoever opens it: a message to the agent `req.agent`, in one
         of their conversations. By default the Director's, with the agent: an assignment of its role owned by the Director, named
         `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that it acts there with its own tools. The conversation named
         (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new one if `new`; by default the newest not archived, else a new
@@ -538,13 +537,15 @@ class Assignments:
 
         `at`: where the conversation is held when it is not the Director's in the instance (a brick above's, ADR 0079). Its owner, its
         folder, its title, its brief, its mark (`Birth.read_only`) and its thread are `at`'s, and its post's (role, threshold, relief) when
-        it is one. An `id` left empty is `at.role`, and the conversation is then found by its owner and its thread alone, whoever plays
-        it (a steward's: `steward-<ref>`, `steward-<ref>.2`…); with an `id`, by its owner, its thread and that agent
+        it is one. An `agent` left empty is `at.role`, and the conversation is then found by its owner and its thread alone, whoever plays
+        it (a steward's: `steward-<ref>`, `steward-<ref>.2`…); with an `agent`, by its owner, its thread and that agent
         (`talk-<ref>-<id>`, `talk-<ref>-<id>.2`…). Brick above or not, the names are made here, never read.
 
         `director_only`: the Director's act alone, refused to anyone else (`DIRECTOR`), while Debussy is paused (`PAUSED`), and for an
         agent nobody declares (`UNKNOWN`). False for a conversation of a post, which the engine and the sessions hold as well: the
         pause is then the session's, a message held."""
+        id, text, at, director_only, files = req.agent, req.text, req.at, req.director_only, req.files
+        conversation, new, preface = req.conversation, req.new, req.preface
         playing = not id  # no agent named: the one `at` says, found by its owner and its thread alone, whoever plays it
         id = id or (at.role if at is not None else "")
         if director_only and not is_director(caller):
@@ -586,7 +587,7 @@ class Assignments:
                 f"le steward de {owner}" if thread == "steward" else f"l'agent {subject!r}" if subject else f"l'agent {id!r}",
             )
         if held is not None:
-            return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
+            return self._tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         name = free(prefix, place, talks)
         born = opening_title(said) or clipped_title(f"Conversation avec {self._persona_name(id)}")
         birth = (
@@ -601,7 +602,7 @@ class Assignments:
                 thread="talk",
             )
         )
-        return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
+        return self._tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
     def merge(self, source: str, into: str, caller: Caller = DIRECTOR, apply: bool = False) -> AgentMerge:
         """The agent `source` merged into `into`: the open assignments of `source` that hold a thread, and the discussions
