@@ -92,6 +92,7 @@ class Accounts:
         self._quotas = quotas[self._main]  # the main one's: what the expected account, the pace and the barriers are about
         self._names = {h.harness: h.name for h in sessions.harnesses()}  # what a person calls each harness's CLI: Session's word
         self._logins = threading.Lock()  # one login under way per harness, handed its secret once
+        self._cancelled: dict[str, int] = {}  # by `mcp:<server>`: the cancels so far, which a `connect` declaring meanwhile compares
         self._pending: dict[str, tuple[Prompt, Login]] = {}  # by harness, or `mcp:<server>`
 
     def show(self, harness: str = "") -> Account:
@@ -148,10 +149,13 @@ class Accounts:
         key = f"mcp:{name}"
         with self._logins:
             self._drop(key)
+            cancelled = self._cancelled.get(key, 0)
         # the declaration (`mcp remove`, `mcp add`: up to 30 s each) holds no lock: `show`, which the console reads again, takes it
         values = dotenv.values(self._env_local, server.env) if self._env_local is not None else {}
         provider.declare(name, server, values)
         with self._logins:
+            if self._cancelled.get(key, 0) != cancelled:
+                raise invalid("CANCELLED", f"la connexion de {name} a été interrompue avant son adresse")
             self._drop(key)  # one that began meanwhile is replaced, as a second `connect` replaces the first
             prompt = provider.connect(name)
             login = Login(url=prompt.url, started_at=self._clock(), wants=prompt.wants)
@@ -162,6 +166,7 @@ class Accounts:
         """The login of the MCP server `name` under way, stopped and forgotten (none: nothing)."""
         self._director_only(caller, "interrompt la connexion d'un serveur MCP de", self._main)
         with self._logins:
+            self._cancelled[f"mcp:{name}"] = self._cancelled.get(f"mcp:{name}", 0) + 1  # a declaration under way starts no login
             self._drop(f"mcp:{name}")
 
     def setup(self, caller: Caller = DIRECTOR, harness: str = "") -> Account:

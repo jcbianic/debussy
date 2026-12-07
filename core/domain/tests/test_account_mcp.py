@@ -154,3 +154,19 @@ def test_a_claude_that_times_out_declaring_the_server_leaks_no_header_value(worl
     with pytest.raises(DomainError) as e:
         world.accounts.connect("notion")
     assert e.value.code == "CLAUDE" and "tok-1" not in e.value.why and "Bearer" not in e.value.why
+
+
+def test_a_cancel_while_the_server_is_declared_starts_no_login(world, monkeypatch):
+    defined(world, f"[notion]\n{NOTION}")
+    run = subprocess.run
+
+    def cancel_on_add(cmd, *args, **kwargs):
+        if "add" in cmd:
+            world.accounts.cancel("notion")
+        return run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", cancel_on_add)
+    with pytest.raises(DomainError) as e:
+        world.accounts.connect("notion")
+    assert e.value.code == "CANCELLED" and world.accounts.show().login is None
+    assert not any("login" in argv for _, argv in calls(world))

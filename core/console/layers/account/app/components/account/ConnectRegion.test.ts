@@ -65,3 +65,13 @@ test("352:C7 « Annuler » before any address asks nothing of the gateway and cl
   assert.equal(gateway.to("DELETE /api/account/mcp/figma/login").length, 0);
   assert.equal(emitted.close?.length, 1);
 });
+
+test("352:C7 « Annuler » while the server is still declared stops the login in the gateway", async () => {
+  gateway.on("POST /api/account/mcp/figma/login", () => new Promise(() => undefined));
+  gateway.on("DELETE /api/account/mcp/figma/login", () => undefined);
+  const { find, emitted } = await mount(Region, { server: "figma" });
+  await settle();
+  await click(find("[data-test=account-connect-cancel]"));
+  assert.equal(gateway.to("DELETE /api/account/mcp/figma/login").length, 1);
+  assert.equal(emitted.close?.length, 1);
+});
