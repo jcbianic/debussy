@@ -4,7 +4,7 @@
 import type { BoardView } from "../../utils/boards";
 import type { BoardRecruit } from "../../utils/boardTeam";
 
-const props = defineProps<{ board: BoardView; recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "posts">[] }>();
+const props = defineProps<{ board: BoardView; recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "posts" | "title" | "description">[] }>();
 const { t } = useI18n();
 const posts = computed(() => [
   ...(props.board.steward ? [{ key: "board", kind: t("board.settings.posts.board"), post: props.board.steward }] : []),
@@ -28,6 +28,7 @@ const holders = computed(() => props.recruits.filter((r) => r.posts.length));
     <ul class="board-agents" data-test="board-team">
       <li v-for="r in holders" :key="r.agent">
         <NuxtLink :to="agentPath(r.agent)" class="board-link">{{ r.agent_name }}</NuxtLink>
+        <BaseRole :title="r.title" :description="r.description" />
         <small>{{ r.posts.join(", ") }}</small>
       </li>
     </ul>

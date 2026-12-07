@@ -142,6 +142,7 @@ from debussy.board.views import (
     TestStepView,
     Unloaded,
     Workflow,
+    WorkflowAgent,
     WorkflowText,
     WorkingBoard,
     issue_group_view,
@@ -267,7 +268,7 @@ class Boards:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
         found = grammar.places(text)
-        known = {a.id: (a.name or a.id, bool(a.face)) for a in self._agents.agents().agents}
+        known = {a.id: WorkflowAgent(agent=a.id, **_read_of(a.id, a)) for a in self._agents.agents().agents}
         return Checked(
             name=x.name,
             start=x.cards.start,

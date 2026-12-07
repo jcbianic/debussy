@@ -2,7 +2,7 @@
 // verdict on a gate, the pieces of a gate, who stands on a state, the band above the drawing and what lighting an agent lights. The Director
 // is `DIRECTOR` here, where an agent has its id. Without Vue or Nuxt: tested by `pnpm test`.
 import type { Tongue } from "../../../../app/utils/format.ts";
-import { agentFaceUrl, type Voice } from "../../../../app/utils/persona.ts";
+import { agentFaceUrl, nameAndTitle, type Voice } from "../../../../app/utils/persona.ts";
 import type { BoardFlow, WorkflowState } from "./boards";
 
 /** The Director, in the place of an agent's id. */
@@ -77,6 +77,12 @@ export function flowVoice(flow: BoardFlow, agent: string, director: Voice): Voic
   return { name: a?.agent_name ?? agent, face: a?.has_face ? agentFaceUrl(agent) : null };
 }
 
+/** What an agent is called on the drawing where a person reads it, in a bubble or an accessible name: « name, title »; the name alone when its file writes no title; the Director's name. */
+export function flowNamed(flow: BoardFlow, agent: string, director: Voice, tongue: Pick<Tongue, "t">): string {
+  const name = flowVoice(flow, agent, director).name;
+  return agent === DIRECTOR ? name : nameAndTitle({ name, title: flow.agents.find((x) => x.agent === agent)?.title }, "tip", tongue);
+}
+
 const need = (p: FlowPiece, { t }: Pick<Tongue, "t">) =>
   p.kind === "demand" ? t("board.flow.piece.demand", { label: p.label }) : p.kind === "children" ? t("board.flow.piece.children") : p.kind === "tested" ? t("board.flow.piece.tested") : p.label;
 
@@ -84,7 +90,7 @@ const need = (p: FlowPiece, { t }: Pick<Tongue, "t">) =>
 export function flowAria(flow: BoardFlow, s: WorkflowState, type: string, director: Voice, { t }: Pick<Tongue, "t">): string {
   const pieces = flowPieces(s).map((p) => need(p, { t }));
   const verdicts = flowVerdicts(flow, s.id, type).map((v) => (v.same ? t("board.flow.who.same", { state: v.same }) : t("board.flow.who.verdict", { verdict: v.label })));
-  const who = [...verdicts, ...flowWho(s).map((p) => (p.kind === "post" ? t("board.flow.who.post", { name: flowVoice(flow, p.agent, director).name }) : t("board.flow.who.recruit", { name: flowVoice(flow, p.agent, director).name })))];
+  const who = [...verdicts, ...flowWho(s).map((p) => (p.kind === "post" ? t("board.flow.who.post", { name: flowNamed(flow, p.agent, director, { t }) }) : t("board.flow.who.recruit", { name: flowNamed(flow, p.agent, director, { t }) })))];
   return [s.label, ...(pieces.length || verdicts.length ? [t("board.flow.entryAria", { needs: [...verdicts.map((v) => v), ...pieces].join(", ") })] : []), ...(who.length ? [t("board.flow.whoAria", { who: who.join(", ") })] : [])].join(". ");
 }
 

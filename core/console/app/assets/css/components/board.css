@@ -84,6 +84,7 @@
 .board-watch__cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .board-watch__cards li { display: flex; flex-direction: column; gap: 1px; }
 .board-agents li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.board-agents li .role { flex: 1; }   /* the title between the name and the posts: it takes the room and gives way first */
 /* « Par type » of a board's stats (ADR 0078): a block per type, a cost cell and a lead cell stacked (it fits the rail at 320 px). A cell: the median, the range in words,
    then a track: the band (`--sk-band`), the median's tick and a point per card; a point the brick marks is a diamond in `--sk-warn` (never colour alone: its shape, and
    its words to a screen reader), the latest card is ringed; a value past the scale is held at its edge. */

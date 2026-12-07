@@ -40,5 +40,5 @@ export const ENGINE_VOICE: Voice = { name: "Moteur", face: null };
 
 /** What an agent is called where a person reads it: its name, then its title (`tip`: « Clara Schumann, Product Owner », for a tooltip or an accessible name; `option`:
  * « Clara Schumann — Product Owner », for a list's option). Without a title, the name alone: no comma, no dash. */
-export const nameAndTitle = (a: { name: string; title?: string }, form: "tip" | "option", { t }: Tongue): string =>
+export const nameAndTitle = (a: { name: string; title?: string }, form: "tip" | "option", { t }: Pick<Tongue, "t">): string =>
   !a.title ? a.name : form === "tip" ? t("shell.persona.tip", { name: a.name, title: a.title }) : t("shell.persona.option", { name: a.name, title: a.title });

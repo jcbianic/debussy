@@ -71,6 +71,14 @@ test("the Postes fold is folded by default and counts the agents that hold a pos
   assert.equal(there.find("[data-test=board-rail-posts]"), null);
 });
 
+test("393:C4 the Postes fold says an agent's title after its name, and nothing for one without", async () => {
+  const titled = [{ ...recruits[0], title: "Product Owner", description: "" }, recruits[2]!];
+  const { findAll } = await mount(Rail, { detail: detail(), here: true, recruits: titled });
+  const lis = findAll("[data-test=board-agents] li");
+  assert.equal(lis[0]!.querySelector(".role")!.textContent!.trim(), "Product Owner");
+  assert.equal(lis[1]!.querySelector(".role"), null);
+});
+
 test("a board whose posts nobody holds has no Postes fold", async () => {
   const { find } = await mount(Rail, { detail: detail(), here: true, recruits: [recruits[1]] });
   assert.equal(find("[data-test=board-rail-posts]"), null);

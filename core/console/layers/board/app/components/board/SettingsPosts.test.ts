@@ -32,6 +32,13 @@ test("the team: each recruit that holds a post, with the posts it holds as the b
   assert.deepEqual(team.map((r) => r.querySelector("a")!.getAttribute("href")), ["/agents/lead", "/agents/builder"]);
 });
 
+test("393:C4 the team says each recruit's title after its name, and nothing for one without", async () => {
+  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [{ ...holder("lead", ["Board Steward"]), title: "Board Steward lead" }, holder("builder", ["Stage Steward build"])] });
+  const team = findAll("[data-test=board-team] li");
+  assert.equal(team[0]!.querySelector(".role")!.textContent!.trim(), "Board Steward lead");
+  assert.equal(team[1]!.querySelector(".role"), null);
+});
+
 test("a board with no post at all says so, and without a steward the list does not name one", async () => {
   const { find, findAll } = await mount(SettingsPosts, { board: board({ steward: null, watch: null, states: [], types: [] }), recruits: [] });
   assert.equal(findAll("[data-test=board-post]").length, 0);

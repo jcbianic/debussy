@@ -4,6 +4,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { TileWatch } from "../../../../app/utils/tile.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { nameAndTitle } from "../../../../app/utils/persona.ts";
 import type { BoardView } from "./boards.ts";
 
 /** A board's steward: its current session (`BoardDetail.steward`; none until a first message makes it born). */
@@ -125,9 +126,10 @@ export const boardRecruitTip = (r: Pick<BoardRecruit, "cards" | "reliefs">, { t 
   [t("board.recruit.cards", { n: r.cards }), r.reliefs ? t("board.recruit.reliefs", { n: r.reliefs }) : ""].filter(Boolean).join(", ");
 
 /** What a recruit's face says: who it is, its state if the board says one, that a click opens the conversation, and « vous attend » when its agent has the last word of a conversation of the board. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits">, presence: BoardPresence | undefined, tongue: Tongue): string => {
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits" | "title">, presence: BoardPresence | undefined, tongue: Tongue): string => {
   const { t } = tongue;
-  return (presence ? t("board.recruit.talkPresence", { name: r.agent_name, presence: boardPresenceText(presence, tongue) }) : t("board.recruit.talk", { name: r.agent_name })) + (r.awaits ? t("board.recruit.awaitsSuffix") : "");
+  const name = nameAndTitle({ name: r.agent_name, title: r.title }, "tip", tongue);
+  return (presence ? t("board.recruit.talkPresence", { name, presence: boardPresenceText(presence, tongue) }) : t("board.recruit.talk", { name })) + (r.awaits ? t("board.recruit.awaitsSuffix") : "");
 };
 
 /** The panel of a recruit's conversation: who, and where. */

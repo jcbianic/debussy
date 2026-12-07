@@ -90,7 +90,7 @@ def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_descr
     from typing import get_args
 
     from debussy.agent import AgentListing, AgentPersona
-    from debussy.board import Recruit, Recruitable
+    from debussy.board import Checked, Recruit, Recruitable
     from debussy.plan import PlanRecruit
 
     agent_view = get_args(AgentListing.model_fields["agents"].annotation)[0]  # `AgentView`, which the package does not export
@@ -100,5 +100,6 @@ def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_descr
         Recruit,
         Recruitable,
         PlanRecruit,
+        get_args(Checked.model_fields["workflow"].annotation.model_fields["agents"].annotation)[0],  # `WorkflowAgent`
     ]  # each ticket of card 393 adds its views here
     assert [m.__name__ for m in views if not {"title", "description"} <= set(m.model_fields)] == []
