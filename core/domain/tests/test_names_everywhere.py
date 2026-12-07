@@ -93,13 +93,17 @@ def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_descr
     from debussy.board import Checked, Recruit, Recruitable
     from debussy.plan import PlanRecruit
 
-    agent_view = get_args(AgentListing.model_fields["agents"].annotation)[0]  # `AgentView`, which the package does not export
+    def item(model: object, field: str) -> type[BaseModel]:  # the view a list field holds, when the package does not export it
+        assert isinstance(model, type) and issubclass(model, BaseModel)
+        held: type[BaseModel] = get_args(model.model_fields[field].annotation)[0]
+        return held
+
     views: list[type[BaseModel]] = [
-        agent_view,
+        item(AgentListing, "agents"),  # `AgentView`
         AgentPersona,
         Recruit,
         Recruitable,
         PlanRecruit,
-        get_args(Checked.model_fields["workflow"].annotation.model_fields["agents"].annotation)[0],  # `WorkflowAgent`
+        item(Checked.model_fields["workflow"].annotation, "agents"),  # `WorkflowAgent`
     ]  # each ticket of card 393 adds its views here
     assert [m.__name__ for m in views if not {"title", "description"} <= set(m.model_fields)] == []
