@@ -186,3 +186,8 @@ def test_login_mcp_without_a_terminal_is_2_and_from_a_session_is_3(world, cli):
     assert cli("account", "login", "--mcp", "notion", tty=False).exit_code == 2
     sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
     assert cli("account", "login", "--mcp", "notion", env={"DEBUSSY_SESSION_ID": sid}, tty=True).exit_code == 3
+
+
+def test_login_mcp_does_not_go_with_key_or_harness(world, cli):
+    r = cli("account", "login", "--mcp", "notion", "--key", tty=True)
+    assert r.exit_code == 2 and "MCP" in r.output and world.claude_said().get("mcp_calls") is None
