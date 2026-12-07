@@ -6535,6 +6535,14 @@ test("a split is read on its board: its band above the columns, a halo with « k
     const x = await b.boundingBox();
     assert.ok(x.x + x.width <= edge.x + edge.width - 10, `the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
   }
+  // wider fonts than the machine's (the runner's fallback) must not push it out either: the band's label yields, the button stays
+  const wide = await page.addStyleTag({ content: ".cardtile__band b, .cardtile__since { letter-spacing: .3em }" });
+  for (const b of await halo("build").locator("[data-test=board-card] .cardtile__fold").all()) {
+    const x = await b.boundingBox();
+    assert.ok(x.x + x.width <= edge.x + edge.width - 10, `with wider fonts, the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
+  }
+  for (const l of await halo("build").locator("[data-test=board-card] .cardtile__band b").all()) assert.ok((await l.boundingBox()).width > 0, "the band's label is still there");
+  await wide.evaluate((e) => e.remove());
   await shot("decoupe-1-bureau");
   assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/cards\/\d+$/);   // linked to her page
   move(render, "done");   // a sub-card that ended is a card like any other, with no halo
