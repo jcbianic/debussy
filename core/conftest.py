@@ -547,6 +547,7 @@ class World:
             names=lambda ids: self.assignments.agent_names(ids),
             files=lambda: self.assignments.installs(),
             holders=lambda: inverted(self.assignments.installs()),
+            called=lambda: {c.name.removeprefix("debussy:") for c in self.sessions.skill_calls()},
         )  # the fonds, shared with Assignments (`world.library.avatars`, `world.library.personas`); the ports are those `build.py` gives
         self.assignments = Assignments(
             ledger,

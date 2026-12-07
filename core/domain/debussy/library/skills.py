@@ -110,11 +110,18 @@ class _Found:
 
 
 class Skills:
-    def __init__(self, upstream: Upstream, *, holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {}):
+    def __init__(
+        self,
+        upstream: Upstream,
+        *,
+        holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {},
+        called: Callable[[], Collection[str]] = lambda: (),
+    ):
         self._shared = upstream  # what a source offers, by kind: `offers`
         self._w = upstream.gestures  # where the verbs write (ADR 0063, D3), and the gesture each is
         self._own = upstream.file.parent / OWN if upstream.file is not None else None
         self._held = holders  # the agents that install each skill: what `build.py` gives of the agents
+        self._called = called  # the skills' names that sessions called, as the catalogue says them: what `build.py` gives of the sessions
         self._up = upstream.declare(
             "skill",
             check=checked_skill,
@@ -125,11 +132,12 @@ class Skills:
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
-    def sources(self, called: Collection[str] | None = None) -> builtins.list[SkillSource]:
-        """`called`: the skills' names that sessions called, as the catalogue says them; given, each library also says how many of its
-        adopted skills were (`used`)."""
+    def sources(self, used: bool = False) -> builtins.list[SkillSource]:
+        """`used`: each library also says how many of its adopted skills a session called (`used`), read from the port `called`, which reads
+        the streams of the whole instance's runs the first time: asked once a page, never polled."""
         lines = self._up.lines()
         held = self._holders()
+        called = self._called() if used else None
         return [self._shown(r, lines, held, called) for r in self._up.refs()]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:

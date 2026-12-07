@@ -59,7 +59,7 @@ import fcntl
 import os
 import re
 import shutil
-from collections.abc import Callable, Container, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -121,6 +121,7 @@ class Upstream:
         names: Callable[[Iterable[str]], Mapping[str, str]] = lambda ids: {},
         files: Callable[[], Container[str]] | None = None,
         holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {},
+        called: Callable[[], Collection[str]] = lambda: (),
     ):
         self.file, self.home = file, home
         self.gestures = Gestures(
@@ -134,8 +135,8 @@ class Upstream:
             self, names=names, files=files
         )  # who plays each agent, and the persona files (ADR 0096): `cast.toml`, `personas/`
         self.skills = Skills(
-            self, holders=holders
-        )  # the catalogue of the skills (ADR 0077, ADR 0116); `holders`: the agents that install each
+            self, holders=holders, called=called
+        )  # the catalogue of the skills (ADR 0077, ADR 0116); `holders`: the agents that install each; `called`: the skills sessions called
 
     def _migrate(self) -> None:
         """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed

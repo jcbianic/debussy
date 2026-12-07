@@ -164,7 +164,7 @@ from debussy.kernel.instance import Relief as ReliefRules
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
-from debussy.library import FILE, Miscast, Persona, SkillNeed, SkillSource, Upstream, inverted
+from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, inverted
 from debussy.session import (
     Attachment,
     Effort,
@@ -1505,12 +1505,6 @@ class Assignments:
         if not agent.has_tool("Skill", self._denied):
             return dict.fromkeys(agent.skills, "no_tool")
         return dict.fromkeys(self._upstream.skills.locked(agent.skills), "human_only")
-
-    def library_usage(self) -> list[SkillSource]:
-        """The libraries, each with how many of its adopted skills a session called (`used`). The first time it reads the streams of the
-        whole instance's runs (Session keeps what they called, `skill_calls`): it is asked once a page, never polled."""
-        called = {words.bare(c.name) for c in self._sessions.skill_calls()}
-        return self._upstream.skills.sources(called=called)
 
     def terms(self, owner: str, role: str) -> LaunchTerms | None:
         """What the sessions `owner` holds in `role` are told at each launch: an assignment's (`assignment:<id>`, in its own role), its

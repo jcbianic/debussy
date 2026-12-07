@@ -31,7 +31,7 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
 
 from __future__ import annotations
 
-from collections.abc import Callable, Container, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 
 from debussy.kernel.draft import Draft
 from debussy.kernel.settings import Settings
@@ -71,7 +71,8 @@ def wire(
     names: Callable[[Iterable[str]], Mapping[str, str]] = lambda ids: {},
     files: Callable[[], Container[str]] | None = None,
     holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {},
+    called: Callable[[], Collection[str]] = lambda: (),
 ) -> Upstream:
     """The instance's upstream: its `library.toml`, and the copies in the runtime (None for the lockfile without an instance)."""
     file = settings.instance.folder / FILE if settings.instance else None
-    return Upstream(file, settings.runtime / "library", draft=draft, names=names, files=files, holders=holders)
+    return Upstream(file, settings.runtime / "library", draft=draft, names=names, files=files, holders=holders, called=called)

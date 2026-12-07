@@ -427,7 +427,7 @@ def test_the_libraries_usage_reads_the_names_the_sessions_called(world, library)
     one = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
     world.agent.call(one.run, "Skill", "debussy:tdd", skill="debussy:tdd")
     world.agent.call(one.run, "Skill", "verify", skill="verify")
-    (shown,) = world.assignments.library_usage()
+    (shown,) = library.sources(used=True)
     assert (shown.available, shown.pulled, shown.adopted, shown.used) == (2, 2, 1, 1)
 
 

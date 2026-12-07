@@ -259,7 +259,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/skills/sources/usage", response_model=list[SkillSource])
     def skill_sources_usage() -> list[SkillSource]:
-        return bricks().assignments.library_usage()
+        return bricks().library.skills.sources(used=True)
 
     @r.post("/skills/sources", response_model=SkillSource, status_code=201)
     def plug_skill_source(body: SourceRef, who: Who) -> SkillSource:

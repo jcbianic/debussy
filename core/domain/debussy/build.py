@@ -299,6 +299,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         names=lambda ids: assignments.agent_names(ids),
         files=lambda: assignments.installs(),
         holders=lambda: library.inverted(assignments.installs()),
+        called=lambda: {c.name.removeprefix("debussy:") for c in sessions.skill_calls()},
     )  # the one upstream of the instance, the fonds: Agent's kinds and Board's declare theirs on it; it asks the agents for their names, their files and the skills each installs by these ports
     assignments = agent.wire(
         ledger,
