@@ -3,7 +3,7 @@
 Chaque phrase de la page (`site/src/`, EN dans le HTML, FR dans `site/src/fr.json`) et sa source dans le produit. Le texte FR
 traduit le texte EN : le statut vaut pour les deux langues, sauf mention.
 
-**État** : carte 386 pour le héros et les cinq piliers (n° 1, 2, 8, 9, 71 à 76) ; carte 327 pour la vidéo du héros (section « La vidéo de la console ») ; sinon carte 324, branche `card-324` (depuis `next`, `4b112b7b9`). Page reprise de `debussy-site` (carte 252) et des cartes 288, 324 et 337 ; les phrases
+**État** : carte 386 pour le héros et les cinq piliers (n° 1, 2, 3, 8, 9, 71 à 76) ; carte 327 pour la vidéo du héros (section « La vidéo de la console ») ; sinon carte 324, branche `card-324` (depuis `next`, `4b112b7b9`). Page reprise de `debussy-site` (carte 252) et des cartes 288, 324 et 337 ; les phrases
 inchangées gardent la vérification faite alors, les phrases nouvelles ou modifiées sont vérifiées sur cette branche. Les phrases du prompt
 d'installation et de son bloc (n° 45 à 61, 43 mis à jour, carte 337) sont lues dans `install.sh`, `core/cli/debussy_cli/instance.py` et `preflight.py` ; rien n'en est vu dans
 un agent lancé (essai réel : ticket T2). Hors de la section Prise en main (qui dit ce que l'essai de la carte 324 a vu), rien n'est vu dans une console lancée : tout est lu dans le code, le README,
@@ -38,16 +38,16 @@ core/console/layers/<couche>/i18n/locales/{en,fr}.json.
 
 | # | Texte EN / FR | Source | Statut |
 |---|---|---|---|
-| 1 | **386** Control what matters. The rest runs itself. / La main sur ce qui compte. Le reste avance seul. (h1, image de partage) | Cadrage de la carte 386 ; les piliers qui le portent sont les n° 71 à 76 | tenue (slogan, aucun fait) |
-| 2 | **386** Your code agents move the work along paths you write. They stop for you only where you decided to decide, and everything they do stays in view. / Vos agents de code font avancer le travail sur des chemins que vous écrivez. Ils ne s’arrêtent pour vous que là où vous avez choisi de décider, et tout ce qu’ils font reste sous vos yeux. (sous-titre, image de partage) | Gloss. Definition, Gate, Journal ; détail aux n° 71 à 76 | tenue |
+| 1 | **386** Control what matters. The rest runs itself. / La main sur l’essentiel. Le reste avance seul. (h1, image de partage) | Cadrage de la carte 386 ; les piliers qui le portent sont les n° 71 à 76 | tenue (slogan, aucun fait) |
+| 2 | **386** Your code agents follow the paths you write and stop only where you decide. / Vos agents de code suivent vos chemins et ne s’arrêtent que là où vous décidez. (sous-titre, image de partage) | Gloss. Definition, Gate, Journal ; détail aux n° 71 à 76 | tenue |
 | 3 | **386** Debussy is open source (Apache-2.0). It runs on your machine. / Debussy est open source (Apache-2.0). Il tourne sur votre machine. | README (« runs on your machine ») ; `LICENSE` | tenue après P1 |
 | 4 | Built by Jean-Christophe Bianic. This is the tool I use to direct my own agents. / Fait par Jean-Christophe Bianic. C'est l'outil avec lequel je dirige mes propres agents. | Déclaration du Directeur | tenue |
 | 5 | For developers who already run code agents every day. macOS and Linux. / Pour les développeurs qui font déjà tourner des agents de code tous les jours. macOS et Linux. | Public visé (cadrage) ; `install.sh` (`uname` : Darwin, Linux) | tenue |
 | 6 | **288** Install / Installer (bouton principal du héros, de l'en-tête, du dock) ; View on GitHub / Voir sur GitHub ; GitHub (en-tête) | Navigation : ancre `#install`, lien du dépôt | sans objet ; liens GitHub après P2 |
 | 6 bis | **324** Docs / Docs (lien de l’en-tête, vers la page Concepts) | Navigation : `docs/concepts/index.html` | sans objet |
 | 7 | Apache-2.0 · Debussy is the name of this project; the license doesn't grant it. / Apache-2.0 · Debussy est le nom de ce projet ; la licence ne le concède pas. (pied) | `LICENSE` §6 (Trademarks) ; README, « License » | tenue après P1 |
-| 8 | **386** Control what matters. The rest runs itself: your code agents move the work along paths you write. Open source, Apache-2.0. (meta description, `og:description`, `twitter:description` ; FR : description traduite par le script) | n° 1, n° 2 ; `LICENSE` | tenue après P1 |
-| 9 | **386** Image de partage (`og.png`) : n° 1, n° 2, « debussy.sh », « Open source · Apache-2.0 » ; texte alternatif « Debussy: control what matters. The rest runs itself. » | n° 1, 2, 3 ; `BASE_URL` | tenue après P1 |
+| 8 | **386** Control what matters. The rest runs itself: your code agents follow the paths you write and stop only where you decide. Open source, Apache-2.0. (meta description, `og:description`, `twitter:description` ; FR : description traduite par le script) | n° 1, n° 2 ; `LICENSE` | tenue après P1 |
+| 9 | **386** Image de partage (`og.png`) : la marque, n° 1 et n° 2 en anglais, rien d’autre (ni « debussy.sh », ni la licence) ; texte alternatif « Debussy: control what matters. The rest runs itself. » | n° 1, 2 ; `OG_ALT` | tenue (slogan, aucun fait) |
 
 ## La vidéo de la console (carte 327)
 
@@ -118,11 +118,11 @@ La section `#pillars` de l'accueil (carte 386), dans l'ordre fichier, pilote, po
 | # | Texte EN / FR | Source | Statut |
 |---|---|---|---|
 | 71 | **386** How you stay in control. / Comment vous gardez la main. (`pillars_h`) | — | sans objet |
-| 72 | **386** Your process is a file (`file_h`) : The states, what it takes to enter each one, the card types and the agents are written in TOML, in your instance’s repository: versioned, reviewed, replayed from one board to the next by board templates (`file_a`). An agent changes its instructions only through a pull request you merge (`file_b`). / Votre méthode tient dans un fichier … | Gloss. *Definition*, *Board template* ; ADR 0093 ; ADR 0042 D8 ; ADR 0101 D5 | à vérifier : P3 (templates de board) |
-| 73 | **386** No buttons to push (`drive_h`) : Every card has its handler: it delegates, files, asks and moves the card from state to state (`drive_a`). Routines open cards on their own. Quota pacing holds back what would start above your target (`drive_b`). / Aucun bouton à pousser … | Gloss. *Handler*, *Routine*, *Pacing* ; ADR 0041 (« un board ouvre de lui-même ») ; ADR 0085 D1, D6. FR « toutes seules » : fidèle à l'ADR 0041, validé tel quel | à vérifier : P3 (routines, rythme du quota) |
-| 74 | **386** Gates where you decide (`gate_h`) : You write in the board where a card waits for you (`gate_a`). The agent asks, with its options and the one it recommends; it never decides. You answer several questions at once (`gate_b`). / Des portes là où vous décidez … | Gloss. *Gate*, *Decision*, *Questionnaire* ; ADR 0017 D1 ; ADR 0025 D3, D3 bis ; README « What it does » (reprend les n° 26 et 27 retirés) | tenue |
-| 75 | **386** Nothing runs in the dark (`view_h`) : Every card says what it is doing (running, asking, waiting, stopped) and keeps a journal of who did what, in order (`view_a`). Every session has its trace: tools called, files changed. Every finished card keeps its recap and its figures (`view_b`). / Rien ne tourne dans l’ombre … | Gloss. *Activity*, *Journal*, *Trace*, *Recap* | à vérifier : P3 (trace, récap) |
-| 76 | **386** Everything built stays on the card (`kept_h`) : Framing, questionnaire, screenshots, prototype, pull request: each piece is filed on the card, added and never rewritten (`kept_a`). Your decision freezes its version (`kept_b`). / Tout ce qui se construit reste sur la carte … | Gloss. *Artifact* (« appended and never rewritten ; a decision closes its version ») | tenue |
+| 72 | **386** Your process is a file (`file_h`) : States, card types and agents are plain files in your repository (`file_a`). An agent changes its instructions only through a pull request you merge (`file_b`). / Votre méthode, écrite une fois : Les états, les types de carte et les agents sont des fichiers de votre dépôt. Un agent ne change de consignes que par une pull request que vous fusionnez. | Gloss. *Definition* ; ADR 0093 ; ADR 0042 D8 ; ADR 0101 D5. Le TOML et les templates de board ne sont plus nommés | tenue |
+| 73 | **386** Cards move on their own (`drive_h`) : Each card has an agent that moves it from state to state (`drive_a`). Routines open cards by themselves, paced to your quota (`drive_b`). / Les cartes avancent seules : Chaque carte a un agent qui la fait passer d’un état à l’autre. Des routines ouvrent des cartes seules, au rythme de votre quota. | Gloss. *Handler*, *Routine*, *Pacing* ; ADR 0041 (« un board ouvre de lui-même ») ; ADR 0085 D1, D6 | à vérifier : P3 (routines, rythme du quota) |
+| 74 | **386** You decide at the gates (`gate_h`) : The agent stops and asks where you chose to decide (`gate_a`). It lays out options and recommends one, but never decides. You can answer several questions at once (`gate_b`). / Vous décidez aux portes : L’agent s’arrête et demande là où vous l’avez choisi. Il propose des options et en recommande une, sans jamais décider. Vous répondez à plusieurs questions d’un coup. | Gloss. *Gate*, *Decision*, *Questionnaire* ; ADR 0017 D1 ; ADR 0025 D3, D3 bis ; README « What it does » (reprend les n° 26 et 27 retirés) | tenue |
+| 75 | **386** Nothing runs in the dark (`view_h`) : Every card shows what it is doing and keeps a journal of who did what (`view_a`). Every session keeps its trace: tools called, files changed (`view_b`). / Rien ne tourne dans l’ombre : Chaque carte dit ce qu’elle fait et garde un journal de qui a fait quoi. Chaque session garde sa trace : outils appelés, fichiers changés. | Gloss. *Activity*, *Journal*, *Trace* | à vérifier : P3 (trace) |
+| 76 | **386** Everything built stays on the card (`kept_h`) : Framing, screenshots, prototype, pull request: each piece is added to the card, never rewritten (`kept_a`). Your decision freezes its version (`kept_b`). / Tout reste sur la carte : Cadrage, captures, prototype, pull request : chaque pièce s’ajoute, rien n’est réécrit. Votre décision fige sa version. | Gloss. *Artifact* (« appended and never rewritten ; a decision closes its version ») | tenue |
 
 ## What you need / Avant d'installer
 
@@ -361,7 +361,7 @@ Debussy (l'agent demande, avec ses options et sa recommandation ; la décision r
 ## Retiré de la page par la carte 386
 
 - Les quatre blocs sans titre (ex-n° 26 à 29 : questions prêtes à répondre, où vous décidez, l'agent qui apprend, le rythme du quota), remplacés par les cinq piliers (n° 71 à 76).
-- « Agents work in small steps you can review one by one » (lede, n° 3) : porté par le pilier `view`.
+- « Agents work in small steps you can review one by one » (lede, n° 3) : retiré pour la brièveté, aucun pilier ne le porte.
 
 ## Retiré de la page par la carte 327
 

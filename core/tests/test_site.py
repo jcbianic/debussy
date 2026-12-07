@@ -300,6 +300,7 @@ def test_each_excerpt_is_the_real_file_line_for_line_in_order(tmp_path, section,
         at = real.index(line.rstrip(), at) + 1
 
 
+@pytest.mark.proves("386:C1")
 def test_the_share_image_says_the_home_pages_title_and_promise():
     body = (REPO_ROOT / "site/src/body-1.html").read_text(encoding="utf-8")
     og = (REPO_ROOT / "site/src/og.html").read_text(encoding="utf-8")
@@ -308,6 +309,56 @@ def test_the_share_image_says_the_home_pages_title_and_promise():
         assert found, f"body-1.html has no {key}"
         text = found.group(1)
         assert text in og, f"og.html does not say the home page's {key}: {text!r}"
+
+
+@pytest.mark.proves("386:C1")
+def test_the_share_image_is_english_and_no_longer_says_the_old_slogan():
+    og = (REPO_ROOT / "site/src/og.html").read_text(encoding="utf-8")
+    fr = json.loads((REPO_ROOT / "site/src/fr.json").read_text(encoding="utf-8"))
+    for key in ("h1a", "h1b", "promise"):
+        assert fr[key] not in og, f"og.html carries the French {key}: the image is English"
+    for old in ("Focus your attention", "on what matters.", "Direct a team of code agents"):
+        assert old not in og, f"og.html still says the old slogan: {old!r}"
+    assert "Concentrez" not in fr["h1a"]
+
+
+def words(text: str) -> int:
+    return len(re.sub(r"<[^>]+>", " ", text).replace("~", " ").split())
+
+
+def home_texts() -> dict[str, dict[str, str]]:
+    body = (REPO_ROOT / "site/src/body-1.html").read_text(encoding="utf-8")
+    body += (REPO_ROOT / "site/src/body-2.html").read_text(encoding="utf-8")
+    fr = json.loads((REPO_ROOT / "site/src/fr.json").read_text(encoding="utf-8"))
+    en = {k: v for k, v in re.findall(r'data-t="(\w+)">(.*?)</', body, re.S)}
+    return {"en": en, "fr": fr}
+
+
+@pytest.mark.proves("386:C1")
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_top_of_the_page_is_short_a_two_line_title_and_a_one_sentence_sub_title(lang):
+    texts = home_texts()[lang]
+    assert words(texts["h1a"]) <= 5 and words(texts["h1b"]) <= 5
+    promise = re.sub(r"<[^>]+>", "", texts["promise"]).strip()
+    assert words(promise) <= 16, promise
+    assert re.search(r"[.!?]", promise.rstrip(".!?")) is None, f"more than one sentence: {promise!r}"
+
+
+@pytest.mark.proves("386:C3")
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_each_pillar_is_short_a_promise_and_a_proof(lang):
+    texts = home_texts()[lang]
+    for n in PILLARS:
+        assert words(texts[f"{n}_h"]) <= 6, texts[f"{n}_h"]
+        assert words(texts[f"{n}_a"]) <= 15, texts[f"{n}_a"]
+        assert words(texts[f"{n}_b"]) <= 18, texts[f"{n}_b"]
+
+
+@pytest.mark.proves("386:C3")
+def test_the_french_pillars_use_no_jargon():
+    fr = home_texts()["fr"]
+    said = " ".join(fr[f"{n}_{part}"] for n in PILLARS for part in "hab")
+    assert not re.search(r"handler|toml|template|quota pacing", said, re.I)
 
 
 PILLARS = ["file", "drive", "gate", "view", "kept"]
