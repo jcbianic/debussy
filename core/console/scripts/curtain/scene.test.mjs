@@ -100,7 +100,7 @@ test("383:C2 the four images of the reflection light the same rows", () => {
     const rows = new Set();
     for (const [, d] of line.matchAll(/<path class="[^"]*" d="([^"]*)"/g)) {
       let y = 0;
-      for (const [, cmd, a, b] of d.matchAll(/([Mmhv])(-?\d+)(?: (-?\d+))?/g)) {
+      for (const [, cmd, , b] of d.matchAll(/([Mmhv])(-?\d+)(?: (-?\d+))?/g)) {
         if (cmd === "M") { y = Number(b); rows.add(y); }
         else if (cmd === "m") { y += Number(b); rows.add(y); }
       }
