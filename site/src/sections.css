@@ -1,19 +1,30 @@
-/* Four panes, as the lit window on the shore: what holds, then the fact that holds it. The cross is two lines of the haze. */
-.ideas { padding-top: clamp(56px, 7vw, 96px); }
-.ideas__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
-.ideas__list li { display: flex; flex-direction: column; gap: 14px; padding: clamp(28px, 4vw, 56px); }
-.ideas__list li:nth-child(odd) { padding-left: 0; border-right: var(--px) solid var(--haze); }
-.ideas__list li:nth-child(even) { padding-right: 0; }
-.ideas__list li:nth-child(-n+2) { padding-top: 0; border-bottom: var(--px) solid var(--haze); }
-.ideas__list li:nth-child(n+3) { padding-bottom: 0; }
-.ideas__list h3 { max-width: 22ch; margin-bottom: 6px; font-size: clamp(1.25rem, 1rem + .9vw, 1.625rem); line-height: 1.25; }
-.ideas__list p { max-width: 52ch; }
-.ideas__list p:nth-of-type(1) { color: var(--moon); }
-@media (width <= 760px) {
-  .ideas__list { grid-template-columns: 1fr; }
-  .ideas__list li, .ideas__list li:nth-child(n) { padding: 32px 0; border: 0; border-bottom: var(--px) solid var(--haze); }
-  .ideas__list li:first-child { padding-top: 0; }
-  .ideas__list li:last-child { padding-bottom: 0; border-bottom: 0; }
+/* The five pillars, in the order the Director lives them (write, let run, decide, see, keep): one row each, its step, its title,
+   then the promise and the proof that holds it. The steps are joined by a dotted line of the haze: one path, as the work goes.
+   The gate, where a card waits for the Director, is the one step in the human's colour. */
+.pillars { padding-top: clamp(72px, 8vw, 120px); }
+.pillars__list { margin: 0; padding: 0; list-style: none; border-top: var(--px) solid var(--haze); }
+.pillar {
+  position: relative; display: grid; grid-template-columns: calc(14 * var(--px)) minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(20px, 3vw, 48px);
+  padding-block: clamp(28px, 3.5vw, 44px); border-bottom: var(--px) solid var(--haze);
+}
+.pillar__n {
+  display: grid; place-items: center; width: calc(10 * var(--px)); height: calc(10 * var(--px)); margin-top: 2px;
+  background: var(--ink); color: var(--night); font: 700 15px/1 var(--font); font-variant-numeric: tabular-nums;
+}
+.pillar--gate .pillar__n { background: var(--human); color: var(--human-on); }
+.pillar:not(:last-child)::before {
+  content: ""; position: absolute; left: calc(5 * var(--px) - var(--px) / 2); width: var(--px);
+  top: calc(clamp(28px, 3.5vw, 44px) + 2px + 10 * var(--px) + var(--px)); bottom: calc(-1 * clamp(28px, 3.5vw, 44px) - 2px + var(--px));
+  background: repeating-linear-gradient(to bottom, var(--shine) 0 var(--px), transparent var(--px) calc(3 * var(--px)));
+}
+.pillar h3 { max-width: 24ch; font-size: clamp(1.25rem, 1rem + .9vw, 1.625rem); line-height: 1.25; }
+.pillar__body { display: grid; gap: 12px; max-width: 58ch; }
+.pillar__promise { color: var(--moon); }
+.pillar__proof { color: var(--status); font-size: 15px; }
+@media (width <= 820px) {
+  .pillar { grid-template-columns: calc(10 * var(--px)) minmax(0, 1fr); column-gap: 16px; row-gap: 14px; }
+  .pillar h3 { align-self: center; }
+  .pillar__body { grid-column: 2; }
 }
 
 /* What you need: every line in plain view, nothing folded. Each opens on a star of the scene's sky. */

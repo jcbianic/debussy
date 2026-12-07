@@ -44,9 +44,9 @@ PROMPT = f"""Install Debussy on this machine for me. Speak to me in the language
    It prints "created in <absolute path>", then exits with code 1: that is expected, the instance is created.
    Its message is either "no Director has a login", or that the code agent is not found by this shell: then tell me, I have to install it before I start.
 5. Do not run `debussy start`. Tell me to run `cd <absolute path> && debussy start` in my own terminal (a new one if debussy was not found afterwards): it asks for my login and password, which only I should type, then prints the console's address."""
-DESCRIPTION = ("Debussy lets one person direct a team of code agents and answer only the questions that need them. "
+DESCRIPTION = ("Control what matters. The rest runs itself: your code agents follow the paths you write and stop only where you decide. "
                "Open source, Apache-2.0.")
-OG_ALT = "Debussy: direct a team of code agents. Answer only the questions that need you."
+OG_ALT = "Debussy: control what matters. The rest runs itself."
 # The scene alone weighs 137 KB: the page is one file that asks for nothing, and may weigh this much.
 MAX_BYTES = 350 * 1024
 
