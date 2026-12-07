@@ -21,7 +21,7 @@ test("choosing replaces the sign and its query with the id, and moves the caret 
 
 const tongue = { t: (k: string, p?: Record<string, unknown>) => (k === "shell.persona.option" ? `${p!.name} — ${p!.title}` : k) };
 
-test("agents match by id, name or title and read « name — title » (the name alone without a title), and give « agent Name (id: id) »; cards read « Title · carte n » and give « carte Title (id: n) »", () => {
+test("393:C11 agents match by id, name or title and read « name — title » (the name alone without a title), and give « agent Name (id: id) »; cards read « Title · carte n » and give « carte Title (id: n) »", () => {
   const agents = [{ id: "card-5", name: "Recrues", title: "Product Owner" }, { id: "hr", name: "" }, { id: "sch", name: "Schubert", title: "" }];
   assert.deepEqual(agentMentions(agents, "recr", tongue), [{ id: "card-5", label: "Recrues — Product Owner", insert: "agent Recrues (id: card-5)" }]);
   assert.deepEqual(agentMentions(agents, "owner", tongue).map((m) => m.id), ["card-5"]);

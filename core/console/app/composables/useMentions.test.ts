@@ -21,7 +21,7 @@ test("a search that fails proposes nothing and throws nothing", async () => {
   await unmount();
 });
 
-test("`@` reads the agents once, and shows each as « name — title », the message still giving its name and id", async () => {
+test("393:C11 `@` reads the agents once, and shows each as « name — title », the message still giving its name and id", async () => {
   gateway.on("GET /api/agents", { agents: [{ id: "clara", name: "Clara Schumann", title: "Product Owner" }, { id: "fr", name: "Franz", title: "" }] });
   const { result, unmount } = await mountComposable(() => useMentions());
   assert.deepEqual(await result("@", "cla"), [{ id: "clara", label: "Clara Schumann — Product Owner", insert: "agent Clara Schumann (id: clara)" }]);
