@@ -47,3 +47,19 @@ test("415:C10 hovering a card says so, and a click on it asks to go to its passa
   (find("[data-test=note-go]") as HTMLElement).click();
   assert.deepEqual(emitted.go, [[]]);
 });
+
+test("415:C11 a strike is a « Suppression » card: struck quote, an optional reason, and Annuler takes it out", async () => {
+  const { find, emitted } = await mount(FeedbackNote, { ...base, strike: true, text: "" });
+  assert.equal(find("[data-test=card-buffered]")!.getAttribute("data-kind"), "strike");
+  assert.equal(find("[data-test=note-kind]")!.textContent, "Suppression");
+  assert.equal(find("[data-test=note-quote]")!.textContent, "Le plan tient");
+  assert.equal(find("[data-test=note-text]"), null, "no reason yet");
+  (find("[data-test=note-reason]") as HTMLElement).click();
+  await tick();
+  assert.ok(find("[data-test=note-editing] textarea"), "« Ajouter une raison » opens the field");
+  (find("[data-test=note-save]") as HTMLElement).click();
+  await tick();
+  assert.deepEqual(emitted.amend, [["", undefined]], "a strike may stay without a reason");
+  (find("[data-test=note-strike-cancel]") as HTMLElement).click();
+  assert.deepEqual(emitted.discard, [[]]);
+});

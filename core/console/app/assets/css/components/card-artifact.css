@@ -298,7 +298,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 ::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); }
 ::highlight(card-strike) { background-color: color-mix(in oklab, var(--sk-strike) 24%, transparent); text-decoration: line-through; text-decoration-color: var(--sk-strike); }
 
-/* A deletion proposed (ADR 0031: no key of its own here; the strike is a flag of the buffer, sent as a comment): the passage is struck through, magenta; the button of a line shows on hover like the « + ». */
+/* A deletion proposed (a flag of the buffer, sent as a comment): the passage is struck through, magenta; the button of a line shows on hover like the « + ». */
 .source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
 .source__row[data-strike]:not([data-words]) .source__cell > :is(code, .md) { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
 .source__strike { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 8px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); vertical-align: middle; cursor: pointer; opacity: 0; user-select: none; }

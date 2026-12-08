@@ -98,3 +98,12 @@ test("415:T7 a card quotes the words selected, else the first line of the passag
   assert.deepEqual(findAll("[data-test=note-quote]").map((q) => q.textContent), ["plan de trois semaines", "Le reste"]);
   await unmount();
 });
+
+test("415:C11 a strike waiting is drawn as a Suppression card, and its Annuler discards its place in the buffer", async () => {
+  const groups = [{ type: "framing", label: "Cadrage", version: 1, latest: 1, rows: [row(4, { line: 9, quote: "Le plan", excerpt: "plan", strike: true, text: "" })] }] as unknown as CardFeedbackGroup[];
+  const { find, emitted } = await mount(Feedback, { groups });
+  assert.equal(find("[data-test=note-kind]")!.textContent, "Suppression");
+  assert.equal(find("[data-test=note-quote]")!.textContent, "plan");
+  await click(find("[data-test=note-strike-cancel]")!);
+  assert.deepEqual(emitted.discard, [[4]]);
+});

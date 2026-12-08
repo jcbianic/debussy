@@ -25,7 +25,7 @@ const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, i
     <section v-for="g in ordered" :key="`${g.type}:${g.version}:${g.rows[0]?.flags.includes('gone')}`" class="card-buffer__group" data-test="card-buffer-group">
       <header class="card-buffer__head"><UIcon name="i-lucide-file-text" class="icon-s" /><h4>{{ t("card.feedback.group", { label: g.label, n: g.version }) }}</h4><b class="num">{{ g.rows.length }}</b></header>
       <CardFeedbackNote
-        v-for="r in g.rows" :id="`note-${r.index}`" :key="r.index" :n="numberOf(r.index)" :anchor="where(r.item)" :quote="r.item.line ? (r.item.excerpt ?? r.item.quote) : undefined" :text="r.item.text" :mark="r.item.mark" :files="r.item.attached" :sendable="r.sendable" :focused="focus === r.index"
+        v-for="r in g.rows" :id="`note-${r.index}`" :key="r.index" :n="numberOf(r.index)" :anchor="where(r.item)" :quote="r.item.line ? (r.item.excerpt ?? r.item.quote) : undefined" :text="r.item.text" :mark="r.item.mark" :strike="r.item.strike" :files="r.item.attached" :sendable="r.sendable" :focused="focus === r.index"
         @amend="(text, files) => emit('amend', r.index, text, files)" @discard="emit('discard', r.index)" @go="emit('open', g, r.item, r.index)" @hover="(on) => emit('focus', on ? r.index : null)"
       >
         <template v-if="r.flags.length" #flags>

@@ -1080,9 +1080,11 @@
       "kind": {
         "comment": "Commentaire",
         "conform": "Validée",
-        "adjust": "Invalidée"
+        "adjust": "Invalidée",
+        "strike": "Suppression"
       },
       "atLine": "L{line}",
+      "reason": "Ajouter une raison",
       "strikeSays": "Supprimer “{what}”.",
       "goTo": "Revoir là où ce retour a été fait"
     },

@@ -1080,9 +1080,11 @@
       "kind": {
         "comment": "Comment",
         "conform": "Validated",
-        "adjust": "Invalidated"
+        "adjust": "Invalidated",
+        "strike": "Deletion"
       },
       "atLine": "L{line}",
+      "reason": "Add a reason",
       "strikeSays": "Delete “{what}”.",
       "goTo": "See where this feedback was made"
     },
