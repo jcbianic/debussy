@@ -21,6 +21,7 @@ import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
 type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark" | "excerpt">;
 type Range = { line: number; end_line: number };
+type Words = ReturnType<Document["createRange"]>;   // a DOM range (`Range` is a span of lines here)
 const { t } = useI18n();
 
 const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
@@ -73,7 +74,49 @@ const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 const tagsAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ index: c.index, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.mark ?? "comment" })).sort((a, b) => a.n - b.n)])));
 const pendingOn = (u: CardUnit) => queuedHere.value.filter((c) => u.from <= endOf(c) && u.to >= c.line);
 const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c) => c.index === props.review!.focus);
-const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, tags: tagsAt.value.get(u.from) ?? [] } : undefined);
+const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
+/** The pending items whose words are highlighted in the text (`paint`): their unit is no longer tinted as a whole. Without the highlight API, or when the words are not found, none: the unit is tinted, as it was. */
+const cited = ref<ReadonlySet<number>>(new Set());
+const KINDS = ["comment", "conform", "adjust"] as const;
+/** The range of an item's words in the text drawn: its units' own text (a line apart), where the words are found again (`cardExcerptSpan`), cut at the text nodes that hold them. */
+function locate(c: { line: number; end_line?: number | null; excerpt?: string }): Words | null {
+  const cells = [...(root.value?.querySelectorAll("[data-from]") ?? [])].filter((u) => Number(u.getAttribute("data-from")) <= endOf(c) && Number(u.getAttribute("data-to")) >= c.line).map((u) => u.querySelector(".source__cell") ?? u);
+  const chunks: { node: Text; from: number }[] = [];
+  let text = "";
+  for (const cell of cells) {
+    if (text) text += "\n";
+    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { chunks.push({ node: n as Text, from: text.length }); text += n.textContent; }
+  }
+  const span = c.excerpt ? cardExcerptSpan(text, c.excerpt) : null;
+  if (!span) return null;
+  const at = (offset: number, end: boolean) => chunks.findLast((k) => (end ? k.from < offset : k.from <= offset));
+  const [first, last] = [at(span.start, false), at(span.end, true)];
+  if (!first || !last) return null;
+  const range = document.createRange();
+  range.setStart(first.node, span.start - first.from);
+  range.setEnd(last.node, span.end - last.from);
+  return range;
+}
+/** The words of the pending items, highlighted by the CSS Custom Highlight API (`CSS.highlights`, one highlight per kind): it adds nothing to the DOM that BaseMarkdown draws. */
+function paint() {
+  const registry = globalThis.CSS?.highlights;
+  if (!registry || typeof Highlight === "undefined") return;
+  const ranges: Record<string, Words[]> = {};
+  const found = new Set<number>();
+  for (const c of queuedHere.value) {
+    const range = c.excerpt ? locate(c) : null;
+    if (!range) continue;
+    (ranges[c.mark ?? "comment"] ??= []).push(range);
+    found.add(c.index);
+  }
+  for (const k of KINDS) { if (ranges[k]) registry.set(`card-excerpt-${k}`, new Highlight(...ranges[k]!)); else registry.delete(`card-excerpt-${k}`); }
+  cited.value = found;
+}
+const unpaint = () => { for (const k of KINDS) globalThis.CSS?.highlights?.delete(`card-excerpt-${k}`); };
+onMounted(paint);
+watch([queuedHere, () => props.lines, () => props.formatted, () => props.revision], paint, { flush: "post" });
+onBeforeUnmount(unpaint);
 /** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
 let hovered: number | null = null;
 function hover(e: Event) {

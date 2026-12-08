@@ -758,3 +758,50 @@ test("415:C2 the passage in focus unfolds the band that holds it, and the band f
   await set({ review: r.give(null) });
   assert.ok(find("#L15") === null, "and it folds back");
 });
+
+// The CSS Custom Highlight API, reduced to what the text asks of it: happy-dom has none, so a test brings its own.
+class FakeHighlight { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } }
+const withHighlights = async (run: (registry: Map<string, FakeHighlight>) => Promise<void>) => {
+  const g = globalThis as Record<string, unknown>;
+  const registry = new Map<string, FakeHighlight>();
+  g.CSS = { highlights: registry };
+  g.Highlight = FakeHighlight;
+  try { await run(registry); } finally { delete g.CSS; delete g.Highlight; }
+};
+const waiting = (extra = {}) => ({ artifact: 5, line: 3, quote: "- un", text: "Pourquoi ?", type: "framing", version: 2, ...extra });
+const settled = () => new Promise((r) => setTimeout(r, 0));
+
+test("415:T7 the words cited are highlighted in the text, and the unit is no longer tinted as a whole", async () => {
+  await withHighlights(async (registry) => {
+    const { find, findAll } = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
+    await settled();
+    assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()), ["un"]);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), true);
+    assert.equal(find("[data-test=source-row][data-pending]") !== null, true, "its number stays");
+  });
+});
+
+test("415:T7 a mark is highlighted in its own colour; an excerpt that cannot be found tints the whole unit, as before", async () => {
+  await withHighlights(async (registry) => {
+    const queued = [waiting({ excerpt: "deux", line: 4, quote: "- deux", mark: "adjust" }), waiting({ excerpt: "introuvable" })];
+    const { findAll } = await mount(ArtifactSource, of({ queued }));
+    await settled();
+    assert.deepEqual(registry.get("card-excerpt-adjust")!.ranges.map((r) => r.toString()), ["deux"]);
+    assert.equal(registry.has("card-excerpt-comment"), false);
+    assert.equal(rows(findAll)[3]!.hasAttribute("data-words"), true);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), false);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-pending"), true);
+  });
+});
+
+test("415:T7 without the highlight API, or without an excerpt, the whole unit is tinted", async () => {
+  const none = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
+  await settled();
+  assert.equal(rows(none.findAll)[2]!.hasAttribute("data-words"), false);
+  await withHighlights(async (registry) => {
+    const { findAll } = await mount(ArtifactSource, of({ queued: [waiting()] }));
+    await settled();
+    assert.equal(registry.size, 0);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), false);
+  });
+});
