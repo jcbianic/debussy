@@ -806,3 +806,49 @@ test("415:T7 without the highlight API, or without an excerpt, the whole unit is
     assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), false);
   });
 });
+
+// 415:C11, proposing a deletion.
+const strikeBtn = (find: (s: string) => Element | null) => find("[data-test=source-strike-sel]") as HTMLButtonElement | null;
+
+test("415:C11 Supprimer on a selection buffers a strike on the selected words, with no field opened", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  assert.equal(strikeBtn(find), null);
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  assert.match(strikeBtn(find)!.textContent!, /Supprimer/);
+  await click(strikeBtn(find));
+  assert.equal(find("[data-test=source-composer]"), null, "the reason is asked at the rail, not here");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", excerpt: "paragraphe.\nun\nde", strike: true }]]);
+  assert.equal(strikeBtn(find), null, "the bar goes once used");
+});
+
+test("415:C11 a line of the Source view has a Supprimer button that strikes the whole line, and a second click takes the strike out", async () => {
+  const queued = [{ artifact: 5, line: 3, text: "", quote: "- un", excerpt: "- un", strike: true, type: "framing", version: 1 }];
+  const fresh = await mount(ArtifactSource, of());
+  await click(rows(fresh.findAll)[2]!.querySelector("[data-test=source-strike]"));
+  assert.deepEqual(fresh.emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "", excerpt: "- un", strike: true }]]);
+  const struck = await mount(ArtifactSource, of({ queued }));
+  assert.equal(rows(struck.findAll)[2]!.querySelector("[data-test=source-strike]")!.getAttribute("aria-pressed"), "true");
+  assert.equal(rows(struck.findAll)[2]!.getAttribute("data-strike"), "true", "the passage is struck");
+  await click(rows(struck.findAll)[2]!.querySelector("[data-test=source-strike]"));
+  assert.deepEqual(struck.emitted.discard, [[0]]);
+});
+
+test("415:C11 a removed row offers no Supprimer, an added or kept row does, on its v2 line", async () => {
+  const { findAll, emitted } = await mount(ArtifactSource, changed());
+  assert.equal(findAll("[data-kind=del]")[0]!.querySelector("[data-test=source-strike]"), null);
+  await click(findAll("[data-kind=add]")[0]!.querySelector("[data-test=source-strike]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- DEUX", text: "", excerpt: "- DEUX", strike: true }]]);
+});
+
+test("415:C11 a bullet of the Formatted view gains ⌫ with its ✓ ✗ 💬, and a file with no margin offers none", async () => {
+  const bullets = await mount(ArtifactSource, bulleted(BULLETS));
+  assert.ok(group(bullets.findAll, 1).querySelector("[data-test=source-strike]"));
+  const plain = await mount(ArtifactSource, of({ form: "capture" }));
+  assert.equal(plain.find("[data-test=source-strike]"), null);
+});
+
+test("415:C11 a strike's number is magenta at the end of its unit", async () => {
+  const queued = [{ artifact: 5, line: 3, text: "", strike: true, type: "framing", version: 1 }];
+  const { find } = await mount(ArtifactSource, of({ queued, review: reviewing(queued, [1]).review }));
+  assert.equal(find("[data-test=source-tag]")!.getAttribute("data-kind"), "strike");
+});

@@ -40,6 +40,10 @@
 .card-note { --sk-note: var(--sk-warn); display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-note); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: 13px/1.5 var(--sk-font-ui); }
 .card-note[data-kind="conform"] { --sk-note: var(--sk-ok); }
 .card-note[data-kind="adjust"] { --sk-note: var(--sk-bad); }
+.card-note[data-kind="strike"] { --sk-note: var(--sk-strike); }
+.card-note[data-kind="strike"] .card-note__quote { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
+.card-note__reason { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--sk-ink3); font: 12px/1.4 var(--sk-font-ui); cursor: pointer; }
+.card-note__reason:hover { color: var(--sk-ink); text-decoration: underline; }
 .card-note[data-focus] { background: color-mix(in oklab, var(--sk-note) 10%, var(--sk-raised)); border-color: var(--sk-note); }
 .card-note:not([data-sendable]) { opacity: .75; }
 .card-note__head { display: flex; align-items: center; gap: 6px; }
