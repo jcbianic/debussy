@@ -15,7 +15,7 @@ export type BoardStewards = Schemas["Stewards"];
 
 export type BoardKeeper = Schemas["Keeper"];
 export type BoardHandled = Schemas["Handled"];
-export type BoardReliefOf = Schemas["debussy__card__views__Relief"];
+export type BoardReliefOf = Schemas["debussy__board__views__Relief"];
 
 /** The two views of a steward's panel: what it does, or the conversation with it. */
 export type BoardStewardsView = "activity" | "talk";
