@@ -3,6 +3,7 @@ cast's line. The Director's act, idempotent, and never an exception when the sou
 
 import subprocess
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -61,6 +62,7 @@ def keeper(world, tmp_path, remote):
     k.offline = lambda: state.__setitem__("up", False)
     k.online = lambda: state.__setitem__("up", True)
     k.here = here
+    k.copy = lambda: Path(next(s for s in world.library.skills.sources() if s.commit).path)  # the library's copy
     assert made.files
     return k
 
@@ -101,3 +103,21 @@ def test_only_the_director_equips(keeper):
     with pytest.raises(DomainError) as e:
         keeper.equip(engine("handler"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+
+
+def _cast_of(keeper, text):
+    (keeper.copy() / "cast.toml").write_text(text)
+
+
+def test_a_malformed_cast_stops_at_the_persona_and_says_so_without_raising(keeper):
+    keeper.equip(DIRECTOR)  # the copy is made
+    _cast_of(keeper, "instance-steward = = nope")
+    got = keeper.equip(DIRECTOR)
+    assert (got.done, got.left) == (["source", "agent"], "persona") and "cast.toml" in got.why
+
+
+def test_a_source_that_gives_no_persona_leaves_the_persona_and_the_cast_undone(keeper):
+    keeper.equip(DIRECTOR)
+    _cast_of(keeper, 'other = "satie"\n')
+    got = keeper.equip(DIRECTOR)
+    assert (got.done, got.left) == (["source", "agent"], "persona") and "persona" in got.why

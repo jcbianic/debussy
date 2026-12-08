@@ -404,11 +404,11 @@ class Keeper:
 
     def equip(self, caller: Caller) -> Equipped:
         """What the default library gives the instance (equip.py): its copy, the steward's agent, its persona and the cast's line, each step
-        skipped when done. A source that does not answer stops it there and says why, raising nothing. REFUSED `DIRECTOR` to a session;
-        NOT_FOUND `NO_INSTANCE` when Debussy runs bare."""
+        skipped when done. A source that does not answer stops it there and says why, raising nothing. REFUSED `DIRECTOR` to a session
+        and NOT_FOUND `NO_INSTANCE` when Debussy runs bare."""
         self._need()
         if self._lib is None or self._assignments is None:
-            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque à brancher")
+            raise not_found("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque à brancher")
         return equip.equip(self._lib, self._assignments, caller, DEFAULT_LIBRARY, STEWARD)
 
     def start(self, text: str = "", caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:

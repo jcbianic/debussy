@@ -1470,6 +1470,23 @@ def test_setup_equip_asks_the_library_again_then_says_where_the_setup_stands(wor
     assert r.exit_code == 0 and asked == [tmp_path / "demo"] and "equipped" in r.output and "[x] product" in r.output
 
 
+def test_equipping_opens_the_registry_and_never_migrates_it_nor_inscribes_an_engine(world, monkeypatch, tmp_path):
+    """Only `debussy start` migrates and says which Debussy is the ledger's engine (AGENTS.md, One ledger): `init_ledger` is never asked."""
+
+    def boom(*_a, **_k):
+        raise AssertionError("init_ledger: only `debussy start` migrates the ledger")
+
+    monkeypatch.setattr("debussy.build.init_ledger", boom)
+    monkeypatch.setattr(instance, "init_ledger", boom, raising=False)
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n')
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")})
+    d = world.debussy_for(s)
+    monkeypatch.setattr(d.instance, "equip", lambda caller: Equipped(done=["source"], left="agent", why="hors ligne"))
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: d)
+    assert instance.equipped(s).left == "agent"
+
+
 @pytest.mark.proves("421:C3")
 def test_instance_setup_says_each_step_the_next_one_and_the_console_and_its_json_is_the_keeper_s(
     world, monkeypatch, tmp_path, verb, FakeStack
