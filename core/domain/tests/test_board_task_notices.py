@@ -4,6 +4,7 @@ with a place. The producer is pure and decides on what it is given: no ledger, n
 from dataclasses import dataclass
 
 from debussy.board.notices import watched
+from debussy.board.reliefs import relief_text
 from debussy.card import model as d
 
 
@@ -30,7 +31,7 @@ def test_what_a_task_steward_reads_of_its_board_is_the_name_never_the_id():
     o = Posting(role="watcher", brief="", pool=2)
     (task,) = watched("ebkzx9", [(a, "2026-11-10T09:01:00Z", False, "", "")], {}, {}, o, "2026-11-10T10:00:00Z", {}, "Debussy")
     assert task.steward is not None and task.steward.title == "Task Steward 1 du board Debussy"
-    assert "ebkzx9" not in d.relief_text("ebkzx9", "task-1", [(1, "T", "staging", "", 0, 0)], "Debussy")
+    assert "ebkzx9" not in relief_text("ebkzx9", "task-1", [(1, "T", "staging", "", 0, 0)], "Debussy")
 
 
 def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_place_else_a_new_one():
