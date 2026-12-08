@@ -161,3 +161,12 @@ export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifac
 
 /** The label of an option as it goes in « Envoyer et <option> »: its first letter in lower case, unless the label opens with an acronym (two capitals). */
 export const cardFeedbackBackLabel = (label: string): string => (/^\p{Lu}{2}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
+
+/** The number of each item of the buffer, by its place in it: the same at the rail and in the text, which is the order of the text: the latest version first, then by line (the whole artifact before any line),
+ *  then in the order the items were made. */
+export function cardFeedbackNumbers(items: readonly Pick<CardFeedbackItem, "version" | "line">[]): number[] {
+  const order = items.map((_, i) => i).sort((a, b) => items[b]!.version - items[a]!.version || (items[a]!.line ?? 0) - (items[b]!.line ?? 0) || a - b);
+  const numbers: number[] = [];
+  order.forEach((index, n) => { numbers[index] = n + 1; });
+  return numbers;
+}

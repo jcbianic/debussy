@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -212,4 +212,11 @@ test("349:C1 the label of the way back goes lower case, except an acronym", () =
   assert.equal(cardFeedbackBackLabel("Réviser le cadrage"), "réviser le cadrage");
   assert.equal(cardFeedbackBackLabel("PR à revoir"), "PR à revoir");
   assert.equal(cardFeedbackBackLabel(""), "");
+});
+
+test("415:C10 numbers follow the text: newest version, then line, then order made", () => {
+  const made = [fbItem(5, { version: 1, line: 9 }), fbItem(5, { version: 2, line: 7 }), fbItem(5, { version: 2, line: 3 }), fbItem(5, { version: 2, line: 3, text: "later" }), fbItem(5, { version: 2 })];
+  // the numbers are by place in the buffer: v2 whole, v2 L3, v2 L3 (made later), v2 L7, then v1 L9
+  assert.deepEqual(cardFeedbackNumbers(made), [5, 4, 2, 3, 1]);
+  assert.deepEqual(cardFeedbackNumbers([]), []);
 });
