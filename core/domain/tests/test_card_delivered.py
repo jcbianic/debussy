@@ -23,6 +23,7 @@ label = "En cours"
 id = "done"
 label = "Livrée"
 end = "success"
+when = { children = "ended" }
 
 [[states]]
 id = "shipped"

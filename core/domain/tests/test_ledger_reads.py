@@ -25,6 +25,7 @@ id = "framing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 GROWING = {"runs", "messages", "jobs", "cards"}

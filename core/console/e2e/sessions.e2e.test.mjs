@@ -6502,7 +6502,7 @@ test("a video deposited on a card is played in the console, in its versions and 
 
 test("a split is read on its board: its band above the columns, a halo with « k sur M ici » in each column that holds its sub-cards, the parent card as a meta tile at home and as a ghost elsewhere, none once a sub-card ended", EACH, async () => {
   writeFileSync(join(instance, "boards", "decoupe.toml"),
-    '[board]\nname = "Découpe"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\n');
+    '[board]\nname = "Découpe"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\nwhen = { children = "ended" }\n');
   for (let i = 0; i < 100 && (await gateway("/boards/decoupe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "decoupe", type: "work" }) }).then((r) => r.json());
   const mother = await put("Le graphe de cartes");
@@ -6558,7 +6558,7 @@ test("a split is read on its board: its band above the columns, a halo with « k
 
 test("a mother card's band folds its sub-cards on one line from the keyboard, one can be opened alone, and the order survives a reload, already in the server's HTML", EACH, async () => {
   writeFileSync(join(instance, "boards", "repli.toml"),
-    '[board]\nname = "Repli"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "review"\nlabel = "Revue"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\n');
+    '[board]\nname = "Repli"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "review"\nlabel = "Revue"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\nwhen = { children = "ended" }\n');
   for (let i = 0; i < 100 && (await gateway("/boards/repli")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "repli", type: "work" }) }).then((r) => r.json());
   const mother = await put("Le plan de refonte");

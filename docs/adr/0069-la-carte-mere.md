@@ -91,6 +91,17 @@ qui lit ses sous-cartes** (`ended` ou `decision`) se présente devant elle ; il 
   nouvelle ne lui ressemble pas). Un Go de la mère peut être annoncé deux fois (par `decision_told`, qui nomme les gates qu'il ouvre, puis par le
   passage) : un message en trop, jamais un manquant.
 
+## Amendement du 2026-12-08 (carte 418) : une mère a devant elle, dès son découpage, une porte qui lit ses sous-cartes
+
+**Le constat.** `split` ne découpe qu'à l'état de naissance, et la réunion (D7 bis b) ne réveille une mère que pour les portes **devant elle**.
+La 387 (board mojenn) arrivait de Cadrage avec `delivered ← go` : Livrée n'était pas devant elle, personne ne la réveillait, et elle restait bloquée.
+
+**La règle.** Au découpage, la mère (au type `[split] parent`, sinon le sien) doit avoir devant elle, depuis l'état où elle est, un état qui lit ses
+sous-cartes (`{ children = "ended" }` ou `{ children = { decision = … } }`). « Devant elle » est celui de `gates` : un état du chemin de son type, autre que le sien,
+que son `from` lui laisse atteindre **en un pas**. Une accessibilité dans le graphe ne suffit pas (c'est le cas de la 387).
+- **Un seul endroit** : `Cycle.reunites(type, état)`, la lecture structurelle de `reunion`, sans carte et sans tenir compte de l'ouverture de la porte.
+- **`card split`** refuse sinon (`NO_REUNION`, REFUSED), avant toute écriture : aucune sous-carte, aucune ligne `type`.
+
 ## Les décisions
 
 1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 20 **sous-cartes**. Une sous-carte ne se découpe pas.

@@ -27,6 +27,7 @@ id = "build"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 FILE = 'instructions = "Tu mènes."\nmodel = "opus"\neffort = "high"\n'
 

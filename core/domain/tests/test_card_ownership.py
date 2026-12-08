@@ -67,7 +67,7 @@ id = "framing"
 [[states]]
 id = "build"
 from = ["framing", "review"]
-when = { decision = "framing" }
+when = [{ decision = "framing" }, { children = "ended" }]
 
 [[states]]
 id = "review"
@@ -111,6 +111,7 @@ id = "landing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 

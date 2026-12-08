@@ -28,6 +28,7 @@ id = "framing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 APP_API = (
     ACT + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n'

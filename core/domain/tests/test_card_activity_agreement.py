@@ -30,6 +30,7 @@ id = "landing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 
@@ -116,6 +117,7 @@ id = "landing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 
@@ -167,6 +169,7 @@ id = "framing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 
