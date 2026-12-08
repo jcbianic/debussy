@@ -90,6 +90,11 @@ def test_a_name_hooks_toml_does_not_define_is_shown_without_an_event(world):
     assert [(h.name, h.event) for h in a.agent("lead").agent.hooks] == [("ghost", "")]
 
 
+def test_a_hook_named_twice_is_shown_once(world):
+    a = born(world, 'hooks = ["ghost", "ghost"]\n')
+    assert [h.name for h in a.agent("lead").agent.hooks] == ["ghost"]
+
+
 @pytest.mark.proves("428:C4")
 def test_the_view_of_an_agent_shows_each_hook_with_its_event_its_matcher_and_its_command(world):
     a = born(world, NAMES)
