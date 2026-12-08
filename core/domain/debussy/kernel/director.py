@@ -1,6 +1,6 @@
 """director: the Directors' logins, in the instance's runtime, readable by their user alone (ADR 0027, replaced in part by ADR 0107).
-The **key** signs the **badges** the console's door hands out, and opens it only while no login exists (the link `debussy start`
-prints). A **login** is a Director's immutable identifier (the `<login>` of `director:<login>`), with a display name, a password kept
+The **key** signs the **badges** the console's door hands out, and founds the first login while none exists (the link `debussy start`
+prints); founding renews it, and it opens no session (ADR 0107, amended by card 413). A **login** is a Director's immutable identifier (the `<login>` of `director:<login>`), with a display name, a password kept
 hashed (12 characters at least) and a **generation** that rises when the password is set again and when the login is revoked: a badge
 carries the generation it was given at, so a reset or a revocation closes it at once. A login is never given again once revoked.
 The accounts are `<runtime>/directors.json`, apart from the ledger, read again when its `stat` changes (the CLI and the gateway both
@@ -9,8 +9,9 @@ a session of the hub: it runs as the same user and reads the key (ADR 0018, ADR 
 
     d = Directors(runtime, clock, exposed)  (`Settings.directors`; `exposed`: the hub listens off 127.0.0.1, ADR 0107)
     d.key()                             the key, made at first need: it signs
-    d.asks()                            "key" while no login exists, revoked ones included; else "login"; an exposed hub: always "login"
-    d.found(login, name, password)      the first login, with its password (the terminal's, at the first start); REFUSED once any exists
+    d.asks()                            "found" while no login exists, revoked ones included; else "login"; an exposed hub: always "login"
+    d.found(login, name, password)      the first login, with its password (the terminal's, or the console's with the key): its badge, the key
+                                        renewed; REFUSED once any exists, and the key then stays
     d.invite(login, name="")            a secret for a link good once and for a day; on an existing login it resets it (password gone,
                                         generation + 1, badges closed); a revoked login: REFUSED
     d.welcome(secret, password)         the password set from the invitation, which is spent: the badge
@@ -80,12 +81,14 @@ class Directors:
         self._write(path, key + "\n")
         return key
 
-    def asks(self) -> Literal["key", "login"]:
-        return "login" if self.exposed or self._read()["logins"] else "key"
+    def asks(self) -> Literal["found", "login"]:
+        return "login" if self.exposed or self._read()["logins"] else "found"
 
     # -- the logins
 
-    def found(self, login: str, name: str, password: str) -> None:
+    def found(self, login: str, name: str, password: str) -> str:
+        """The first login, which renews the key (the one that was printed signs nothing any more): its badge, signed by the new key.
+        The key is written before the login, so a death between the two leaves a new key and no login, never a login the old key signs."""
         _check(login, name)
         _long(password)
         with self._edit() as kept:
@@ -93,7 +96,9 @@ class Directors:
                 raise refused("REVOKED", f"le login {login} est révoqué, et un login révoqué ne se réattribue jamais")
             if kept["logins"]:
                 raise refused("EXISTS", "un login existe déjà : `debussy director invite <login>` en invite un autre")
+            self._write(self.runtime / "director.key", secrets.token_urlsafe(32) + "\n")
             kept["logins"][login] = {"name": name.strip() or login, "password": hashed(password), "generation": 1, "state": "active"}
+        return self._badge(login, 1)
 
     def invite(self, login: str, name: str = "") -> str:
         _check(login, name)
@@ -286,7 +291,7 @@ def _check(login: str, name: str) -> None:
         raise invalid("LOGIN", "login invalide : une lettre, puis des lettres minuscules, chiffres et tirets, 32 caractères au plus")
     name = name.strip()
     if len(name) > NAME_MAX or "\n" in name or "\r" in name:
-        raise invalid("LOGIN", f"nom invalide : une ligne, {NAME_MAX} caractères au plus")
+        raise invalid("NAME", f"nom invalide : une ligne, {NAME_MAX} caractères au plus")
 
 
 def _long(password: str) -> None:

@@ -2,6 +2,8 @@
 
 import json
 import re
+import stat
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -180,8 +182,8 @@ def test_a_login_is_a_letter_then_letters_digits_and_dashes(d, login):
 
 
 def test_a_name_is_one_line_of_sixty_characters(d):
-    refusal(Kind.INVALID, "LOGIN", d.invite, "bob", "a\nb")
-    refusal(Kind.INVALID, "LOGIN", d.invite, "bob", "x" * 61)
+    refusal(Kind.INVALID, "NAME", d.invite, "bob", "a\nb")
+    refusal(Kind.INVALID, "NAME", d.invite, "bob", "x" * 61)
     d.invite("bob", "  Bob  ")
     assert d.logins()[0].name == "Bob"
     d.invite("alice")
@@ -213,6 +215,51 @@ def test_found_makes_the_first_login_and_no_other(d):
     refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)  # revoked ones count
 
 
+def test_found_gives_the_badge_of_the_first_login(d):
+    assert d.reads(d.found("jc", "Jean-Claude", PASSWORD)) == "jc"
+
+
+@pytest.mark.proves("413:C4")
+def test_founding_renews_the_key_and_the_former_signs_nothing(d):
+    before = d.key()
+    badge = d.found("jc", "JC", PASSWORD)
+    after = d.key()
+    assert after != before and d.reads(badge) == "jc"
+    login, generation, end, _ = badge.split(".")
+    old = module._signed(before, login, generation, end)
+    assert d.reads(f"{login}.{generation}.{end}.{old}") is None
+    assert stat.S_IMODE((d.runtime / "director.key").stat().st_mode) == 0o600
+
+
+def test_a_refused_found_leaves_the_key_as_it_was(d):
+    d.found("jc", "JC", PASSWORD)
+    key = d.key()
+    refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)
+    assert d.key() == key
+    other = Directors(d.runtime / "other")
+    key = other.key()
+    refusal(Kind.INVALID, "LOGIN", other.found, "Bad Login", "x", PASSWORD)
+    refusal(Kind.INVALID, "NAME", other.found, "bob", "x" * 61, PASSWORD)
+    refusal(Kind.INVALID, "PASSWORD", other.found, "bob", "x", "court")
+    assert other.key() == key and other.logins() == []
+
+
+@pytest.mark.proves("413:C8")
+def test_two_founds_at_once_make_one_login(d):
+    seats = [Directors(d.runtime), Directors(d.runtime)]
+
+    def found(i):
+        try:
+            return seats[i].found(f"jc{i}", "JC", PASSWORD)
+        except DomainError as e:
+            return e.code
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(found, [0, 1]))
+    assert sorted(r == "EXISTS" for r in results) == [False, True]
+    assert len(d.logins()) == 1
+
+
 def test_directors_json_is_readable_by_its_user_alone(d):
     d.found("jc", "JC", PASSWORD)
     path = d.runtime / "directors.json"
@@ -220,8 +267,8 @@ def test_directors_json_is_readable_by_its_user_alone(d):
     assert PASSWORD not in path.read_text()
 
 
-def test_the_key_opens_while_no_login_exists_and_never_after(d):
-    assert d.asks() == "key"
+def test_the_key_founds_while_no_login_exists_and_never_after(d):
+    assert d.asks() == "found"
     d.invite("bob")
     assert d.asks() == "login"  # an invited login counts
     d2 = Directors(d.runtime / "elsewhere")
@@ -230,9 +277,9 @@ def test_the_key_opens_while_no_login_exists_and_never_after(d):
     assert d2.asks() == "login"  # revoked ones too
 
 
-def test_an_exposed_seat_never_asks_for_the_key(tmp_path):
+def test_an_exposed_seat_never_asks_to_found(tmp_path):
     exposed = Directors(tmp_path, exposed=True)
-    assert Directors(tmp_path).asks() == "key"
+    assert Directors(tmp_path).asks() == "found"
     assert exposed.asks() == "login"  # no login yet, and still not the key
     exposed.found("jc", "JC", PASSWORD)
     assert exposed.asks() == "login"
@@ -302,4 +349,4 @@ def test_an_image_that_will_not_do_is_refused_and_the_former_kept(d, data, conte
 def test_a_file_that_does_not_read_holds_no_login(tmp_path):
     (tmp_path / "directors.json").write_text("pas du json")
     d = Directors(tmp_path)
-    assert d.logins() == [] and d.asks() == "key" and d.reads("a.1.9999999999.b") is None
+    assert d.logins() == [] and d.asks() == "found" and d.reads("a.1.9999999999.b") is None
