@@ -10,7 +10,7 @@ const open = defineModel<boolean>("open", { required: true });
 <template>
   <USlideover v-model:open="open" :title="title" :ui="{ content: 'talk' }">
     <template #content="{ close }">
-      <SessionThreadPane :title="title" :session="session" :chat="chat" :error="error" :now="now" :persona="persona" @hide="close"><template v-if="$slots.actions" #actions><slot name="actions" /></template><template v-if="$slots.footer" #footer><slot name="footer" /></template></SessionThreadPane>
+      <SessionThreadPane :title="title" :session="session" :chat="chat" :error="error" :now="now" :persona="persona" @hide="close"><template v-if="$slots.nav" #nav><slot name="nav" /></template><template v-if="$slots.actions" #actions><slot name="actions" /></template><template v-if="$slots.footer" #footer><slot name="footer" /></template></SessionThreadPane>
     </template>
   </USlideover>
 </template>
