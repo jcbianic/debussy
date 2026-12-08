@@ -206,9 +206,9 @@ test("the door is served on the curtain's scene: the first bytes carry both, and
   assert.doesNotMatch(html, /id="rail"/);
 });
 
-test("the door asks the Director's login, and the key no more", EACH, async () => {
-  const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
-  assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
+test("413:C7 the door asks the Director's login, and the key founds nothing once one exists", EACH, async () => {
+  const keyRefused = await fetch(`${BASE}/api/director/found`, { method: "POST", headers: json, body: JSON.stringify({ key, login: "bob", password: "un mot de passe" }) });
+  assert.deepEqual([keyRefused.status, (await keyRefused.json()).code], [409, "EXISTS"]);   // the right key: a login exists, so it is not even compared
   const before = errors.length;
   await forgetTheSession();
   await page.goto(`${BASE}/observability/sessions`);
