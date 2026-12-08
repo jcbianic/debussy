@@ -100,8 +100,8 @@ const homeReads: HomeReads = {
 };
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
-const closePanel = async (outcome: "done" | "dropped") => { const th = panelled.value; if (th && (await closeThenReframe(th.key, () => home.close(th, outcome), browserThreadsEnv()))) pile.open.value = false; };   // the panel hides only once the conversation is closed: a refusal leaves it open, with its toast
-const tellPanel = async () => { if (panelled.value && pile.draft.value.trim() && (await home.reply(panelled.value, pile.draft.value.trim()))) pile.draft.value = ""; };
+const closePanel = async (outcome: "done" | "dropped") => { const th = panelled.value; if (th && (await closeThenReframe(th.key, () => home.close(th, outcome), browserThreadsEnv()))) pile.closed(th.key, outcome); };   // the next thread is shown once the conversation is closed (the end of the pile after the last): a refusal keeps the thread, with its toast
+const tellPanel = async () => { const th = panelled.value; if (th && pile.draft.value.trim() && (await home.reply(th, pile.draft.value.trim()))) { pile.draft.value = ""; pile.replied(th.key); } };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
@@ -186,9 +186,12 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
-    <SessionThread v-model:open="pile.open.value" :title="panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? t('shell.home.threads.pile.end.rest') : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
       <template v-if="pile.place.value" #nav>
         <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" @step="pile.step" />
+      </template>
+      <template v-if="pile.end.value" #default>
+        <HomeThreadPileEnd :left="pile.left.value" :tally="pile.tally.value" @back="pile.step(-1)" @home="pile.open.value = false" />
       </template>
       <template v-if="panelled && home.canClose(panelled)" #actions>
         <HomeThreadClose :busy="home.answering.value" @close="closePanel" />
