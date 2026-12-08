@@ -146,6 +146,7 @@ const { bound, run } = useKeymap({
 const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
 const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
+const pileKeys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.prev")?.keys ?? [], next: bound.value.find((c) => c.id === "thread.next")?.keys ?? [] }));   // the arrows' tooltips: the keys bound now
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
 // The curtain draws the scene the browser kept: fed here on each load (the instance's scene, read in the browser; its name and Debussy), read by the door too.
 const { scene: curtainScene } = useInstanceCurtain();
@@ -193,7 +194,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
     <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? t('shell.home.threads.pile.end.rest') : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
       <template v-if="pile.place.value" #nav>
-        <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" @step="pile.step" />
+        <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" :keys="pileKeys" @step="pile.step" />
       </template>
       <template v-if="pile.end.value" #default>
         <HomeThreadPileEnd :left="pile.left.value" :tally="pile.tally.value" @back="pile.step(-1)" @home="pile.open.value = false" />

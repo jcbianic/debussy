@@ -3,7 +3,7 @@
 // the thread shown, for a screen reader; a button that has the focus and is disabled by the step it made hands the focus to the other. Presenter: the layout holds the pile (`useThreadPile`).
 import type { PilePlace } from "~/utils/threadPile";
 
-const props = defineProps<{ place: PilePlace; title: string }>();
+const props = defineProps<{ place: PilePlace; title: string; keys?: { prev: readonly string[]; next: readonly string[] } }>();
 defineEmits<{ step: [by: 1 | -1] }>();
 const { t } = useI18n();
 const root = ref<HTMLElement | null>(null);
@@ -18,11 +18,15 @@ watch(() => [props.place.prev, props.place.next], () => {
 
 <template>
   <div ref="root" class="pile" role="group" :aria-label="t('shell.home.threads.pile.label')" @focusout="leaving">
-    <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-up" :disabled="!place.prev" :aria-label="t('shell.home.threads.pile.prev')" :title="t('shell.home.threads.pile.prev')"
-             data-act="pile-prev" @focus="held = 'prev'" @click="$emit('step', -1)" />
+    <UTooltip :text="t('shell.home.threads.pile.prev')" :kbds="kbds(keys?.prev[0])" :disabled="!keys?.prev.length">
+      <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-up" :disabled="!place.prev" :aria-label="t('shell.home.threads.pile.prev')"
+               data-act="pile-prev" @focus="held = 'prev'" @click="$emit('step', -1)" />
+    </UTooltip>
     <span class="pile__at num" data-test="pile-at">{{ t('shell.home.threads.pile.at', { at: place.at, of: place.of }) }}</span>
-    <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-down" :disabled="!place.next" :aria-label="t('shell.home.threads.pile.next')" :title="t('shell.home.threads.pile.next')"
-             data-act="pile-next" @focus="held = 'next'" @click="$emit('step', 1)" />
+    <UTooltip :text="t('shell.home.threads.pile.next')" :kbds="kbds(keys?.next[0])" :disabled="!keys?.next.length">
+      <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-down" :disabled="!place.next" :aria-label="t('shell.home.threads.pile.next')"
+               data-act="pile-next" @focus="held = 'next'" @click="$emit('step', 1)" />
+    </UTooltip>
     <span class="sr-only" aria-live="polite">{{ t('shell.home.threads.pile.said', { at: place.at, of: place.of, title }) }}</span>
   </div>
 </template>

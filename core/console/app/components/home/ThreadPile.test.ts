@@ -39,3 +39,13 @@ test("when the button that has the focus is disabled by a step, the focus goes t
   await m.set({ place: place(4, 4) });
   assert.equal(document.activeElement, m.find("[data-act=pile-prev]"));
 });
+
+test("the arrows' tooltips show the keys that are bound, not letters written in; without a key, no tooltip", async () => {
+  const m = await mount(ThreadPile, { place: place(2, 4), title: "T", keys: { prev: ["n"], next: ["j"] } });
+  const tips = m.findAll("[data-kbds]");
+  assert.deepEqual(tips.map((t) => [t.getAttribute("data-kbds"), t.getAttribute("data-disabled")]), [["N", null], ["J", null]]);
+  const none = await mount(ThreadPile, { place: place(2, 4), title: "T", keys: { prev: [], next: [] } });
+  assert.deepEqual(none.findAll("[data-kbds]").map((t) => t.getAttribute("data-disabled")), ["", ""]);
+  const unset = await mount(ThreadPile, { place: place(2, 4), title: "T" });
+  assert.deepEqual(unset.findAll("[data-kbds]").map((t) => t.getAttribute("data-disabled")), ["", ""]);
+});
