@@ -96,6 +96,9 @@ class Agent:
     mcp: tuple[str, ...] | None = (
         None  # the MCP servers its sessions have, by name, `mcp.toml` defining them (ADR 0097): none written, the account's; `[]`, none. A version
     )
+    hooks: tuple[str, ...] | None = (
+        None  # the hooks its sessions have, by name, `hooks.toml` defining them (ADR 0118): never defined here. A version
+    )
     allowed_tools: tuple[str, ...] | None = None
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
@@ -307,6 +310,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         "description",
         "requires",
         "mcp",
+        "hooks",
         *LISTS,
         *LINE,
     }
@@ -328,6 +332,11 @@ def parse(id: str, table: Any, where: str) -> Agent:
             raise bad(".mcp", "une liste de noms de serveurs est attendue : en minuscules, chiffres et -, 40 caractères au plus")
         return tuple(value)
 
+    def hooks(value: Any) -> tuple[str, ...]:
+        if not isinstance(value, list) or not all(isinstance(x, str) and SERVER.fullmatch(x) for x in value):
+            raise bad(".hooks", "une liste de noms de hooks est attendue : en minuscules, chiffres et -, 40 caractères au plus")
+        return tuple(value)
+
     owns = _owns(table["owns"], bad) if "owns" in table else None
     effort = table.get("effort")
     if effort is not None and (why := effort_refusal(effort)):
@@ -346,6 +355,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         brief=text("brief", table["brief"], line=False) if "brief" in table else None,
         skills=strings("skills", table["skills"]) if "skills" in table else None,
         mcp=servers(table["mcp"]) if "mcp" in table else None,
+        hooks=hooks(table["hooks"]) if "hooks" in table else None,
         allowed_tools=strings("allowed_tools", table["allowed_tools"]) if "allowed_tools" in table else None,
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,
@@ -582,7 +592,7 @@ def tuned(agent: Agent, harness: str | None, model: str, effort: str, models: bo
 @dataclass(frozen=True)
 class Unheld:
     """What an agent's file declares and a harness does not hold: a `pattern` of `disallowed_tools` (`Bash(rm *)`), a `connector` of `mcp`
-    (by name), or the `relief` at the context threshold (`name` empty)."""
+    (by name), a `hook` (by name), or the `relief` at the context threshold (`name` empty)."""
 
     kind: str
     name: str = ""
@@ -595,6 +605,7 @@ def unheld(agent: Agent, kinds: Collection[str], relief: bool = False) -> list[U
     return [
         *(Unheld("pattern", t) for t in agent.disallowed_tools or () if "pattern" in kinds and "(" in t),
         *(Unheld("connector", n) for n in agent.mcp or () if "connector" in kinds),
+        *(Unheld("hook", n) for n in agent.hooks or () if "hook" in kinds),
         *([Unheld("relief")] if relief and "relief" in kinds else []),
     ]
 
@@ -653,3 +664,9 @@ def mcp_of(text: str) -> list[str] | None:
     """The MCP servers an agent's file names (None when it writes no key `mcp`: its sessions get the account's connectors)."""
     value = tomllib.loads(text).get("mcp")
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else None
+
+
+def hooks_of(text: str) -> list[str]:
+    """The hooks an agent's file names, in its order (none when it writes no key `hooks`)."""
+    value = tomllib.loads(text).get("hooks")
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []

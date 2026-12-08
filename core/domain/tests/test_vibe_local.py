@@ -16,7 +16,7 @@ import pytest
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
-from debussy.session import Kit
+from debussy.session import Hook, Kit
 from debussy.session.places import PlaceKey
 from debussy.session.runner import Launch, LaunchError, Ref
 from debussy.session.vibe import VibeLocal
@@ -125,6 +125,14 @@ def test_a_denial_by_pattern_is_not_held_and_denies_nothing(tmp_path):
     turning Bash off would deny more than was asked. Declared, not proved (ADR 0090)."""
     args = words(tmp_path, Kit(agent="a", denied=("Bash(rm *)", "WebFetch")))
     assert values(args, "--disabled-tools") == ["web_fetch"]
+
+
+@pytest.mark.proves("428:C8")
+def test_the_hooks_of_a_kit_are_not_held_and_translate_to_nothing(tmp_path):
+    """Vibe has no twin of a hook: declared as `hook` in `unheld`, passed nowhere (ADR 0090, ADR 0118)."""
+    hook = Hook(event="PreToolUse", matcher="Bash", command="instance:hooks/guard.py")
+    assert words(tmp_path, Kit(agent="a", hooks=(hook,))) == words(tmp_path, Kit(agent="a"))
+    assert "hook" in runner(tmp_path).traits()[0].unheld
 
 
 def test_a_read_only_agent_has_only_the_tools_that_do_not_write(tmp_path):

@@ -163,3 +163,7 @@ consignes, `debussy test` et l'e2e par la file.
 - Étendre Session : elle ne porte que les runs de Claude (ADR 0013).
 - Un outil restreint (`--disallowedTools`) : le hook suffit.
 - Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines ; l'arrêt sur le CPU ; un plafond global sur la somme des jobs ; les cgroups sous Linux ; la mesure par `phys_footprint`.
+
+## Amendé (2026-12-08, carte 428, ADR 0118) : D7, le hook de l'agent
+
+Le hook `PreToolUse` mis de côté devient possible, agent par agent (`hooks` dans son fichier, définitions dans `hooks.toml`) ; la consigne et `debussy test` restent la voie de l'instance.

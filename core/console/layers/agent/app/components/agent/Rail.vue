@@ -33,10 +33,17 @@ const connectors = computed(() => {
   const names = mcp.join(", ") || t("agent.rail.none");
   return problem ? t("agent.rail.mcpProblem", { names, why: problem }) : names;
 });
+const hooks = computed(() => {
+  const { hooks: named = [], hooks_problem: problem, hooks_unheld: unheld } = props.agent;
+  if (!named.length) return [];
+  const names = named.map((h) => h.name).join(", ");
+  return [{ label: t("agent.rail.hooks"), value: problem ? t("agent.rail.hooksProblem", { names, why: problem }) : unheld ? t("agent.rail.hooksUnheld", { names }) : names, mono: true }];
+});
 const facts = computed(() => [
   { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
   { label: t("agent.rail.skills"), value: props.agent.skills.map((n) => (props.agent.skills_missing?.includes(n) ? t("agent.rail.skillMissing", { name: n }) : n)).join(", ") },
   { label: t("agent.rail.connectors"), value: connectors.value, mono: true },
+  ...hooks.value,
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
   { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);

@@ -242,23 +242,36 @@ def edit_agent(
     account: Annotated[
         bool, typer.Option("--account", help="Remove its key mcp: its sessions get the account's connectors again.")
     ] = False,
+    add_hook: Annotated[list[str], typer.Option("--add-hook", help="A hook to name on it (`hooks.toml`); repeat it for several.")] = [],  # noqa: B006
+    remove_hook: Annotated[list[str], typer.Option("--remove-hook", help="A hook to remove from it.")] = [],  # noqa: B006
     as_json: Json = False,
 ) -> None:
     """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
     `skills`), its MCP servers (`mcp`: attach, detach, `--account` for the account's again). An agent with no key goes strict on its first
     `--connect`, which is refused (3) with what it keeps and loses until `--strict` confirms; `--strict` alone prints the same plan and writes
-    `mcp = []` (no connector), and writes nothing on an agent that has a key. A server `mcp.toml` does not define, or one
+    `mcp = []` (no connector), and writes nothing on an agent that has a key. Its hooks (`hooks`: `--add-hook`, `--remove-hook`, one `hooks.toml` defines) go the same way. A server `mcp.toml` does not define, a hook `hooks.toml` does not define, or one
     the key does not hold, is 1; a combination that makes no sense is 2. The next mission takes it, one under way keeps its own.
     Refused (3) when another agent plays that persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
     debussy = wiring.debussy()
     if persona and no_persona:
         raise invalid("PERSONA", "une persona (--persona <mot>) ou aucune (--no-persona), pas les deux")
-    if not id.strip() or not (persona or no_persona or add or remove or connect or disconnect or strict or account):
+    if not id.strip() or not (
+        persona or no_persona or add or remove or connect or disconnect or strict or account or add_hook or remove_hook
+    ):
         raise invalid(
             "EDIT",
-            "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill, --connect, --disconnect, --strict, --account",
+            "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill, --connect, --disconnect, --strict, --account, --add-hook, --remove-hook",
         )
-    req = AgentEdit(install=add, uninstall=remove, connect=connect, disconnect=disconnect, strict=strict, account=account)
+    req = AgentEdit(
+        install=add,
+        uninstall=remove,
+        connect=connect,
+        disconnect=disconnect,
+        strict=strict,
+        account=account,
+        hook=add_hook,
+        unhook=remove_hook,
+    )
     if persona or no_persona:
         req.persona = persona
     if strict and not (connect or disconnect or account) and (plan := debussy.assignments.strict_plan(id, [])):
@@ -269,13 +282,21 @@ def edit_agent(
         if e.code == "STRICT":
             typer.echo(strict_text(id, debussy.assignments.strict_plan(id, connect)), err=True)
         raise
-    output(done, as_json, lambda e: edit_text(e, req.persona is not None, bool(req.connect or req.disconnect or req.strict or req.account)))
+    output(
+        done,
+        as_json,
+        lambda e: edit_text(
+            e, req.persona is not None, bool(req.connect or req.disconnect or req.strict or req.account), bool(req.hook or req.unhook)
+        ),
+    )
+    if (req.hook or req.unhook) and done.agent.hooks_unheld:
+        typer.echo(f"{id}: hooks not held by {done.agent.harness}", err=True)
     for name, why in done.uncallable.items():
         typer.echo(f"{id}: {name} not callable: {skill.REASONS[why].format(name=name)}", err=True)
 
 
-def edit_text(e: AgentEdited, cast: bool, servers: bool = False) -> str:
-    """What an edit says: who plays the agent when it was cast, its skills when they changed, its MCP key when it was touched."""
+def edit_text(e: AgentEdited, cast: bool, servers: bool = False, hooks: bool = False) -> str:
+    """What an edit says: who plays the agent when it was cast, its skills when they changed, its MCP key and its hooks when they were touched."""
     v = e.agent
     lines = [f"{v.id} « {v.shown} »" + (f" plays {v.persona}" if v.persona else " has no persona")] if cast else []
     if e.skills is not None:
@@ -283,6 +304,11 @@ def edit_text(e: AgentEdited, cast: bool, servers: bool = False) -> str:
     if servers:
         key = "no key, the account's connectors" if v.mcp is None else f"mcp {', '.join(v.mcp) or 'none'}"
         lines += [f"{v.id}: {key}", "takes effect at the next mission"]
+    if hooks:
+        lines += [
+            f"{v.id}: " + (f"hooks {', '.join(h.name for h in v.hooks)}" if v.hooks else "no hook"),
+            "takes effect at the next mission",
+        ]
     return "\n".join(lines)
 
 
@@ -398,6 +424,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
             "MCP: " + ("(account)" if a.mcp is None else ", ".join(a.mcp) or "none") + (f"  ! {a.mcp_problem}" if a.mcp_problem else ""),
             *[f"  ! {x}" for x in (a.error,) if x],
+            *_hooks(a),
             *[f"post {p.post}  on {p.scope_name} ({p.scope})" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
@@ -420,6 +447,16 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(debussy.assignments.agent(name.strip()), as_json, text)
+
+
+def _hooks(a: Any) -> list[str]:
+    """The lines of the hooks an agent names in `agent show` (ADR 0118): one per hook, then why a launch of it is refused and that its harness
+    holds none. Nothing for an agent that names none."""
+    return [
+        *[f"hook {h.name}  {h.event}  {h.matcher}  {h.command}" if h.event else f"hook {h.name}  (not defined)" for h in a.hooks],
+        *([f"  ! {a.hooks_problem}"] if a.hooks_problem else []),
+        *([f"  ! hooks not held by {a.harness}"] if a.hooks_unheld else []),
+    ]
 
 
 def _connectors(c: AgentConnectors) -> list[str]:

@@ -261,6 +261,7 @@
       "unheld": {
         "pattern": "the ban on",
         "connector": "the connector",
+        "hook": "the hook",
         "relief": "the relief at the context threshold"
       },
       "status": {
@@ -285,6 +286,9 @@
       "connectors": "Connectors",
       "account": "the account's",
       "mcpProblem": "{names} — nothing is defined: {why}",
+      "hooks": "Hooks",
+      "hooksProblem": "{names} — launch refused: {why}",
+      "hooksUnheld": "{names} — hooks not held (its harness plays none)",
       "skillMissing": "{name} (missing)",
       "tools": "Tools",
       "never": "Never",

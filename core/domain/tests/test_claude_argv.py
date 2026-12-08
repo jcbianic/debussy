@@ -21,8 +21,8 @@ from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
-from debussy.session import Kit, Sessions, Start, Tell
-from debussy.session.claude import ClaudeLocal
+from debussy.session import Hook, Kit, Sessions, Start, Tell
+from debussy.session.claude import ClaudeLocal, joined
 from debussy.session.places import PlaceKey
 
 DENIED = ("Bash(debussy ticket close *)", "WebFetch")  # what the instance's bricks above deny every agent
@@ -57,6 +57,7 @@ class Wired:
             claude=str(stub),
             claude_dir=claude_dir,
             plugins=tmp_path / "rt" / "skills" / "plugins",
+            roots={"instance": world.folder.parent},
         )
         agents = world.folder.parent / "agents"
         agents.mkdir(exist_ok=True)
@@ -264,6 +265,62 @@ def test_the_repository_s_claude_md_is_given_back_as_a_file_of_the_system_prompt
     assert flags(argv, "--append-system-prompt-file") == "<tmp>/logs/context/<hash>.md"
     file = next((wired.logs / "context").glob("*.md"))  # the adapter's own folder, Agent writes nothing of it
     assert "Rule: tests first." in file.read_text() and not (tmp_path / "rt" / "skills" / "context").exists()
+
+
+def hooked(world, tmp_path, agent_hooks='hooks = ["no-full-tests"]\n') -> Wired:
+    """An isolated agent, in an instance whose Claude folder has a hook of its own, that names a hook `hooks.toml` defines."""
+    wired = isolated(world, tmp_path, hooks=True)
+    root = world.folder.parent
+    (root / "hooks").mkdir()
+    script = root / "hooks" / "no-full-tests.py"
+    script.write_text("#!/usr/bin/env -S python3 -I\n")
+    script.chmod(0o755)
+    (root / "hooks.toml").write_text(
+        '[no-full-tests]\nevent = "PreToolUse"\nmatcher = "Bash"\ncommand = "instance:hooks/no-full-tests.py"\n'
+    )
+    wired.agent('skills = ["review"]\ninstructions = "Tu mènes."\n' + agent_hooks)
+    return wired
+
+
+@pytest.mark.proves("428:C5")
+@pytest.mark.proves("428:C6")
+def test_the_hooks_of_the_instance_come_first_then_those_of_the_agent_in_one_settings_option(world, tmp_path):
+    argv = born_in_work(hooked(world, tmp_path))
+    assert argv.count("--settings") == 1
+    script = "<tmp>/hooks/no-full-tests.py"  # absolute, under the test's folder `normal` hides (shlex.quote leaves it as it is)
+    assert json.loads(flags(argv, "--settings")) == {
+        "hooks": {"PreToolUse": [*HOOKS["PreToolUse"], {"matcher": "Bash", "hooks": [{"type": "command", "command": script}]}]}
+    }
+
+
+@pytest.mark.proves("428:C5")
+def test_the_hooks_of_the_agent_alone_are_given_when_the_instance_has_none(world, tmp_path):
+    wired = hooked(world, tmp_path)
+    (tmp_path / "claude-dir" / "settings.json").unlink(missing_ok=True)
+    argv = born_in_work(wired)
+    (entry,) = json.loads(flags(argv, "--settings"))["hooks"]["PreToolUse"]
+    assert entry["matcher"] == "Bash" and entry["hooks"][0]["command"].endswith("no-full-tests.py")
+
+
+@pytest.mark.proves("428:C7")
+def test_a_resume_is_given_the_same_hooks(world, tmp_path):
+    wired = hooked(world, tmp_path)
+    first = born_in_work(wired)
+    wired.assignments.tell(AssignmentTell(name="lead-1", text="encore", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
+    wired.settle(2)
+    second = wired.normal(wired.seen()[1])
+    assert second[-2:] == ["--resume", "sid-0001"] and flags(second, "--settings") == flags(first, "--settings")
+
+
+@pytest.mark.proves("428:C5")
+def test_a_script_whose_path_needs_quotes_is_given_quoted_and_under_its_event():
+    hook = Hook(event="PostToolUse", matcher="*", command="instance:hooks/mon garde.py")
+    found = joined({"PreToolUse": HOOKS["PreToolUse"]}, (hook,), lambda key: "/my instance/" + key.partition(":")[2])
+    assert found == {
+        **HOOKS,
+        "PostToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "'/my instance/hooks/mon garde.py'"}]}],
+    }
+    assert joined({}, (), str) == {}
 
 
 # ---- a launch and a send

@@ -261,6 +261,7 @@
       "unheld": {
         "pattern": "l'interdit",
         "connector": "le connecteur",
+        "hook": "le hook",
         "relief": "la relève au seuil de contexte"
       },
       "status": {
@@ -285,6 +286,9 @@
       "connectors": "Connecteurs",
       "account": "ceux du compte",
       "mcpProblem": "{names} — rien n'est défini : {why}",
+      "hooks": "Hooks",
+      "hooksProblem": "{names} — lancement refusé : {why}",
+      "hooksUnheld": "{names} — hooks non tenus (son harnais n'en joue aucun)",
       "skillMissing": "{name} (absent)",
       "tools": "Outils",
       "never": "Jamais",

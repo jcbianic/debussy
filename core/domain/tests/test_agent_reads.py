@@ -116,6 +116,23 @@ def test_a_launch_reads_the_same_files(world):
     assert len(seen) == 15
 
 
+@pytest.mark.proves("428:C3")
+def test_a_launch_of_an_agent_that_names_a_hook_adds_hooks_toml_and_its_script_to_the_files_it_reads(world):
+    root = world.folder.parent
+    write_agent(root / "agents", "lead", 'instructions = "Tu mènes."\nhooks = ["guard"]\n')
+    (root / "hooks").mkdir()
+    (root / "hooks" / "guard.py").write_text("#!/bin/sh\n")
+    (root / "hooks" / "guard.py").chmod(0o755)
+    (root / "hooks.toml").write_text('[guard]\nevent = "PreToolUse"\nmatcher = "Bash"\ncommand = "instance:hooks/guard.py"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=KIT), DIRECTOR)
+    with statted(root) as seen:
+        terms = world.assignments.terms("assignment:1", "lead")
+    assert terms is not None and terms.refused == "" and len(terms.kit.hooks) == 1
+    reads = {p.removeprefix(str(root)) for p in seen}
+    assert {"/hooks.toml", "/hooks/guard.py"} <= reads
+    assert not any(p.startswith("/hooks") for p in reads - {"/hooks.toml", "/hooks/guard.py"})  # nothing else of the folder is read
+
+
 @pytest.mark.proves("385:C6")
 def test_listing_the_personas_names_their_holders_without_reading_back_the_cast(world):
     ids = [world.assignments.create(NewAgent(name=who), DIRECTOR).id for who in ("Verdi", "Satie", "Fauré")]

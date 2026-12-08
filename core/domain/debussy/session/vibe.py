@@ -74,7 +74,12 @@ TRAITS = Traits(
     "Mistral Vibe",
     own_id=True,  # its `sessionId`, in the first event of its stream (D6)
     models=False,  # its models are its own aliases: the instance's default, a Claude alias, is never given to it
-    unheld=("pattern", "connector", "relief"),  # a profile keeps no deny list, the kit's `mcp` is ignored, no context fill is read (D7)
+    unheld=(
+        "pattern",
+        "connector",
+        "hook",
+        "relief",
+    ),  # a profile keeps no deny list, the kit's `mcp` and `hooks` are ignored, no context fill is read (D7, ADR 0118)
 )  # `holds_birth`: not measured, held like Claude Code
 
 

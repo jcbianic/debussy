@@ -28,7 +28,8 @@ import functools
 import hashlib
 import json
 import os
-from collections.abc import Mapping, Sequence
+import shlex
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
-from debussy.session.views import Kit, McpServer
+from debussy.session.views import Hook, Kit, McpServer
 
 PLUGIN = "debussy"  # the plugin's name: a skill is `debussy:<name>` for Claude Code
 
@@ -151,8 +152,11 @@ class ClaudeLocal:
         (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the whole tool and
         removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
 
-        An isolated kit adds no setting source (the repository's skills and settings are not read), the instance's hooks alone of the
-        Claude folder's settings, a plugin of its skills and the file of the repository's context.
+        An isolated kit adds no setting source (the repository's skills and settings are not read), one `--settings` holding the hooks
+        (the instance's, as its Claude folder's `settings.json` writes them, then the kit's: `joined`; nothing else of that file), a plugin
+        of its skills and the file of the repository's context. Each run, a resume as well, is given them again: a resumed session keeps
+        none (ADR 0118; measured on Claude Code 2.1.339: both sources in one `--settings` all run, a refusal of either wins, an `allow` of
+        the agent's lifts none of the instance's, and `--resume` with no `--settings` has no hook).
 
         A kit that says its MCP servers (`kit.mcp`, even none) passes a config file of them and `--strict-mcp-config`: the account's
         connectors are left out (measured). A restricted agent gains `mcp__<server>` for each server given of which it names no
@@ -189,7 +193,7 @@ class ClaudeLocal:
             args += ["--append-system-prompt", kit.prompt()]
         if kit.isolated:
             args += ["--setting-sources", ""]
-            if hooks := self._hooks():
+            if hooks := joined(self._hooks(), kit.hooks, lambda key: at(key, self._roots)):
                 args += ["--settings", json.dumps({"hooks": hooks})]
             if kit.folders:
                 args += ["--plugin-dir", str(self._plugin({n: at(f, self._roots) for n, f in kit.folders.items()}))]
@@ -244,6 +248,17 @@ class ClaudeLocal:
     def _transcript(self, session: str) -> PlaceKey | None:
         hits = list((self._claude_dir / "projects").glob(f"*/{session}.jsonl"))
         return keyed(str(max(hits, key=lambda p: p.stat().st_mtime)), self._roots) if hits else None
+
+
+def joined(instance: Mapping[str, Any], hooks: Sequence[Hook], locate: Callable[[str], str]) -> dict[str, Any]:
+    """The `hooks` of a `--settings` for Claude Code: those of the instance first, as its settings write them, then one entry per hook of the
+    kit under its event, its script's absolute path quoted. The order is for the reader: Claude Code runs them in parallel, and a refusal
+    wins (ADR 0118)."""
+    found: dict[str, Any] = {event: list(entries) for event, entries in instance.items() if isinstance(entries, list)}
+    for hook in hooks:
+        command = shlex.quote(locate(hook.command))
+        found.setdefault(hook.event, []).append({"matcher": hook.matcher, "hooks": [{"type": "command", "command": command}]})
+    return found
 
 
 def read_stream(path: Path) -> tuple[Summary, tuple[Step, ...], RunTrace]:

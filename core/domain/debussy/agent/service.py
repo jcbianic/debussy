@@ -29,6 +29,7 @@ from debussy.agent.connectors import Connectors
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.folder import Folder
+from debussy.agent.hooks import Hooks
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.installed import Installed
 from debussy.agent.model import AssignmentEntry, Listed
@@ -47,6 +48,7 @@ from debussy.agent.views import (
     AgentEdit,
     AgentEdited,
     AgentHarness,
+    AgentHook,
     AgentKey,
     AgentLink,
     AgentListing,
@@ -218,6 +220,9 @@ class Assignments:
         )
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
+        self._hooks = Hooks(
+            agents.parent if agents is not None else None
+        )  # `hooks.toml`, read when it changes, and only for an agent that names a hook
         self._isolated = (
             isolated  # a session of an agent runs on its own skills alone (ADR 0066), the instance's; without one, as Claude Code does
         )
@@ -912,6 +917,7 @@ class Assignments:
         keys, dropped = self._settings(id, req)
         keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
         keys.update(self._mcp_key(id, raw, req))
+        keys.update(self._hooks_key(id, raw, req))
         instructions = None
         skills, uncallable = None, {}
         with self._w.gesture(req.message.strip() or f"agent edit {id}", caller) as touched:  # one gesture, whatever the parts
@@ -976,6 +982,30 @@ class Assignments:
             return list(dict.fromkeys([*(n for n in current if n not in req.disconnect), *req.connect]))
 
         return {"mcp": servers}
+
+    def _hooks_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None]]:
+        """The key `hooks` `req` writes, none when it leaves it as it is. Refused before anything is written: NOT_FOUND `NO_HOOK` (a `hook`
+        that `hooks.toml` does not define: it says those it does, or why it reads none), NOT_FOUND `NOT_HOOKED` (an `unhook` the key does
+        not hold). The write is a function of the text read under the lock; the order is kept, a name twice is one, the last one out
+        removes the key."""
+        if not (req.hook or req.unhook):
+            return {}
+        try:
+            held = identity.hooks_of(raw.decode())
+        except tomllib.TOMLDecodeError:
+            raise invalid("BAD_AGENT", f"{AGENTS}/{id}.toml ne se lit pas : éditez-le à la main") from None
+        defined, unreadable = self._hooks.read()
+        if unknown := [n for n in req.hook if n not in defined]:
+            known = f"il définit : {', '.join(sorted(defined))}" if defined else "il ne définit aucun hook"
+            raise not_found("NO_HOOK", f"{', '.join(unknown)} : hooks.toml n'en définit pas ({unreadable or known})")
+        if gone := [n for n in req.unhook if n not in held]:
+            raise not_found("NOT_HOOKED", f"{', '.join(gone)} n'est pas dans la clé hooks de {id} : {', '.join(held) or 'aucune clé'}")
+
+        def made(text: str) -> list[str] | None:
+            names = list(dict.fromkeys([*(n for n in identity.hooks_of(text) if n not in req.unhook), *req.hook]))
+            return names or None
+
+        return {"hooks": made} if made(raw.decode()) != (held or None) else {}
 
     def _loss(self, id: str, asked: Sequence[str]) -> str:
         """What `id` would lose if `asked` were attached: the account's connectors its runs saw, those it called first."""
@@ -1515,11 +1545,13 @@ class Assignments:
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads, self._played(e.role)) if e.agent else None
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
+        refused = self._hooks.resolve(Agent.from_kept(e.agent).hooks or ())[1] if e.agent else ""
         return LaunchTerms(
             at=self._at(a, current),
             instructions=e.brief,
             hold=e.relief and not a.archived,
             paused=self._paused(root),
+            refused=refused,
             expects=expects,
             kit=kit,
         )
@@ -1827,7 +1859,21 @@ class Assignments:
             self._connectors.read()[1],
             self._runs_on()[0].harness,
             lambda a: "connector" in self._on(a).unheld,
+            self._hooks_of,
         )
+
+    def _hooks_of(self, agent: Agent | None) -> tuple[Sequence[AgentHook], str, bool]:
+        """The hooks `agent` names as `hooks.toml` defines them now, why a launch of it is refused (`Hooks.resolve`, the one rule), and
+        whether its harness holds none (ADR 0118). Nothing is read for an agent that names none."""
+        names = list(dict.fromkeys(agent.hooks or ())) if agent is not None else None
+        if not names:
+            return [], "", False
+        defined, _ = self._hooks.read()
+        shown = [
+            AgentHook(name=n, event=h.event, matcher=h.matcher, command=h.command) if (h := defined.get(n)) else AgentHook(name=n)
+            for n in names
+        ]
+        return shown, self._hooks.resolve(names)[1], "hook" in self._on(agent).unheld
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
@@ -2078,15 +2124,17 @@ class Assignments:
         are then the folders of those installed, not a list of names), what its definition says otherwise. Files are read, and written
         when what they say changed: never with the lock held. `reads`: given, the agent is read-only (`Agent.kit`); `persona`: who plays it
         now."""
-        servers = self._servers(role)
+        servers, hooks = self._servers(role), self._hooks.resolve(role.hooks or ())[0]
         if not self._isolated:
-            return role.kit(self._denied, reads, persona).model_copy(update={"mcp": servers})
+            return role.kit(self._denied, reads, persona).model_copy(update={"mcp": servers, "hooks": hooks})
         where = cwd or (str(self._agents.parent) if self._agents is not None else "")
         isolation = self._skills.isolation(role, where)
         return (
             replace(role, skills=None)
             .kit(self._denied, reads, persona)
-            .model_copy(update={"isolated": True, "folders": isolation.folders, "context": isolation.context, "mcp": servers})
+            .model_copy(
+                update={"isolated": True, "folders": isolation.folders, "context": isolation.context, "mcp": servers, "hooks": hooks}
+            )
         )
 
     def _servers(self, role: Agent) -> dict[str, McpServer] | None:
@@ -2231,7 +2279,9 @@ class _Organisation:
         mcp_problem: str = "",
         harness: str = "",
         unread: Callable[[Agent | None], bool] = lambda a: False,
+        hooks: Callable[[Agent | None], tuple[Sequence[AgentHook], str, bool]] = lambda a: ([], "", False),
     ):
+        self.hooks = hooks  # what an agent's hooks are: the hooks it names, why a launch is refused, whether its harness holds none
         self.unread = unread  # whether the harness an agent runs on reads none of the connectors
         self.declared = declared
         self.harness = harness  # the one of an agent whose file names none
@@ -2264,6 +2314,7 @@ class _Organisation:
             self.personas.cast.get(id, ""),
             self.harness,
             self.unread(mine),
+            *self.hooks(mine),
         )
 
 
