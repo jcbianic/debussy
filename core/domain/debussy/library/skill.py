@@ -88,8 +88,10 @@ def skills_of(text: str) -> list[str]:
 
 
 def bare(name: str) -> str:
-    """A skill's name as the catalogue says it: Claude Code calls an installed one `debussy:<name>`, after the plugin that holds it."""
-    return name.removeprefix("debussy:")
+    """A skill's name as the catalogue says it: Claude Code calls an installed one `<plugin>:<name>`, after the plugin that holds it. A
+    skill of the plugin `debussy` is the skill itself; a skill of another plugin counts for that plugin, installed whole (card 427)."""
+    plugin, sep, skill = name.partition(":")
+    return skill if plugin == "debussy" else plugin if sep else name
 
 
 def funnel(ref: str, lines: list[Line], held: Collection[str], called: Collection[str] | None = None) -> tuple[int, int, int | None]:

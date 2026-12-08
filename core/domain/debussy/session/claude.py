@@ -12,7 +12,8 @@ machine is whatever its harness (its process, its files, whether it is alive, it
 Everything Claude Code is lives here and nowhere above: the words of its command line, which the Kit (`Launch.kit`, in no harness's
 words) is translated into (`--agents`/`--agent`, `--disallowedTools=`, `--append-system-prompt`, `--setting-sources ""`, `--settings`,
 `--plugin-dir`, `--append-system-prompt-file`); the hooks of the instance's Claude folder (`settings.json`, nothing else of it); the
-plugin of the skills installed on an isolated agent, assembled (`local.skill_set`) in `plugins` (the runtime's `skills/plugins/`, given at the wiring). A
+plugin of the skills installed on an isolated agent, assembled (`local.skill_set`) in `plugins` (the runtime's `skills/plugins/`, given at the wiring), and the plugins installed whole, each
+passed at its pinned folder (card 427). A
 launch of a row of before the Kit carries the `args` its starter gave, passed as they are.
 
 The run's files are <logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code: a run whose process is gone and
@@ -154,9 +155,10 @@ class ClaudeLocal:
 
         An isolated kit adds no setting source (the repository's skills and settings are not read), one `--settings` holding the hooks
         (the instance's, as its Claude folder's `settings.json` writes them, then the kit's: `joined`; nothing else of that file), a plugin
-        of its skills and the file of the repository's context. Each run, a resume as well, is given them again: a resumed session keeps
-        none (ADR 0118; measured on Claude Code 2.1.339: both sources in one `--settings` all run, a refusal of either wins, an `allow` of
-        the agent's lifts none of the instance's, and `--resume` with no `--settings` has no hook).
+        of its skills, then each plugin installed whole at its pinned folder (never copied, and passed again at every run, a `--resume`
+        included: measured) with the hook events of the stream, and the file of the repository's context. Each run, a resume as well, is
+        given them again: a resumed session keeps none (ADR 0118; measured on Claude Code 2.1.339: both sources in one `--settings` all
+        run, a refusal of either wins, an `allow` of the agent's lifts none of the instance's, and `--resume` with no `--settings` has no hook).
 
         A kit that says its MCP servers (`kit.mcp`, even none) passes a config file of them and `--strict-mcp-config`: the account's
         connectors are left out (measured). A restricted agent gains `mcp__<server>` for each server given of which it names no
@@ -197,6 +199,10 @@ class ClaudeLocal:
                 args += ["--settings", json.dumps({"hooks": hooks})]
             if kit.folders:
                 args += ["--plugin-dir", str(self._plugin({n: at(f, self._roots) for n, f in kit.folders.items()}))]
+            for folder in kit.plugins.values():
+                args += ["--plugin-dir", at(folder, self._roots)]
+            if kit.plugins:
+                args += ["--include-hook-events"]  # a hook after an edit shows in the stream only then (measured, card 427)
             if kit.context:
                 args += ["--append-system-prompt-file", str(self._context(kit.context))]
         return args
