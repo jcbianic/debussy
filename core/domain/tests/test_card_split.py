@@ -837,50 +837,17 @@ def test_the_go_of_the_last_sub_card_wakes_the_mother_who_stays_in_go(framed):
 
 
 # ---------------------------------------------------------------------------------------- a mother has a gate to be reunited at (card 418)
-
-NO_GATE = """
-[board]
-name = "Sans réunion"
-
-[split]
-parent = "large"
-
-[[types]]
-id = "work"
-label = "Travail"
-
-[[types]]
-id = "large"
-label = "Grande"
-from = { delivered = ["go"] }
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "go"
-
-[[states]]
-id = "delivered"
-end = "success"
-when = { children = "ended" }
-"""
+# A board whose `[split] parent` has none is refused by its grammar (test_board_model): the split meets the rule on a board with no `[split]`.
 
 
 @pytest.mark.proves("418:C5")
 def test_a_card_is_not_cut_when_its_mother_would_have_no_gate_reading_her_sub_cards_ahead(world):
-    world.define("cut", NO_GATE)
+    world.define("cut", BOARD)
     world.cards.create(NewCard(title="Regrouper", board="cut"))
     err = refusal(lambda: world.cards.split("1", pieces("A", "B")))
     assert (err.kind, err.code) == (Kind.REFUSED, "NO_REUNION")
-    assert "Sans réunion" in err.why and "large" in err.why and "framing" in err.why
+    assert "Découpage" in err.why and "work" in err.why and "framing" in err.why
     assert CardStore(world.ledger).sub_cards(1) == []
     assert world.cards.list(board="cut").total == 1
-    assert world.cards.get("1").card.type == "work"
+    assert world.cards.get("1").type.id == "work"
     assert not {"type", "split"} & set(kinds(world, 1))
-
-
-def test_a_card_of_a_board_with_no_gate_reading_sub_cards_is_not_cut_either(world):
-    world.define("cut", BOARD)
-    world.cards.create(NewCard(title="Regrouper", board="cut"))
-    assert refusal(lambda: world.cards.split("1", pieces("A", "B"))).code == "NO_REUNION"

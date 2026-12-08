@@ -560,7 +560,7 @@ def test_a_board_without_recipe_shows_none_on_its_screen(lab):
 
 # What a board's view says of the tables the configuration page shows in full (card 242): its `[[test]]` steps, its `[targets]` and its `[split]`.
 TUNED = (
-    FLOW.replace("Flux", "Réglé")
+    FLOW.replace("Flux", "Réglé").replace('end = "success"\n', 'end = "success"\nwhen = { children = "ended" }\n', 1)
     + '\n[split]\nparent = "carte"\n\n[targets]\ncost = { carte = 8 }\nlead = { carte = "2d" }\nstay = { todo = "15m" }\n'
 )
 
