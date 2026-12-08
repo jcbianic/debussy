@@ -27,7 +27,8 @@ test("no key of the page meets a key of the global map, the console's gestures o
   const own = PLAN_COMMANDS.list.flatMap((c) => c.keys ?? []);
   assert.equal(new Set(own).size, own.length);
   for (const k of own) assert.ok(!taken.includes(k) && !k.startsWith("g "), `${k} is taken`);
-  for (const c of Object.values(CONSOLE_COMMANDS)) for (const k of c.keys) assert.ok(!own.includes(k));
+  // j / k of the home's panel act only while it is open, on the home: never on this page, where the page's own j / k come first.
+  for (const [id, c] of Object.entries(CONSOLE_COMMANDS)) if (!id.startsWith("thread.")) for (const k of c.keys) assert.ok(!own.includes(k));
 });
 
 test("the page declares the keys of the sorting: rank, clarify, merge, drop, undo, next, previous, capture", () => {
