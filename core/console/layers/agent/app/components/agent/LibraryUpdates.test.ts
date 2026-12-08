@@ -7,7 +7,7 @@ import type { AgentListing, PersonaView } from "../../utils/assignments.ts";
 import LibraryUpdates from "./LibraryUpdates.vue";
 
 const skills = [
-  { name: "tdd", description: "", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "def5678", origin: "", agents: ["lead"], installed: false },
+  { name: "tdd", description: "", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "def5678", origin: "", agents: ["lead"], installed: false, form: "skill", brings: {} },
 ] as LibrarySkill[];
 const agents = { agents: [{ id: "lead", name: "Ravel", department: "", face: "" }] } as unknown as AgentListing;
 const avatars = [

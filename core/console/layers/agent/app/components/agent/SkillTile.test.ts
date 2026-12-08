@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill } from "../../utils/agentSkills.ts";
 import SkillTile from "./SkillTile.vue";
 
-const skill = { name: "tdd", description: "Test first", source: "acme/s", path: "tdd", folder: "dev", state: "pulled", version: "abc1234", update: "", origin: "", agents: [], installed: false } as LibrarySkill;
+const skill = { name: "tdd", description: "Test first", source: "acme/s", path: "tdd", folder: "dev", state: "pulled", version: "abc1234", update: "", origin: "", agents: [], installed: false, form: "skill", brings: {} } as LibrarySkill;
 
 test("a tile says its name, description, source with folder, and state", async () => {
   const { find } = await mount(SkillTile, { name: "tdd", skill, folder: "dev" });

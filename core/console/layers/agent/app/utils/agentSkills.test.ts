@@ -10,7 +10,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
-  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, form: "skill", brings: {}, ...more }) as LibrarySkill;
 
 const LISTING = { agents: [
   { id: "lead", name: "Lea", shown: "Lea", title: "Cheffe", description: "Mène.", department: "Direction", face: "lead.png" }, { id: "dev", name: "Dora", shown: "Dora", title: "", description: "", department: "Atelier", face: "" },

@@ -6,7 +6,7 @@ import type { LibrarySkill, SkillDetail } from "../../utils/agentSkills.ts";
 import Skill from "./Skill.vue";
 
 const line = (more: Partial<LibrarySkill>) =>
-  ({ name: "tdd", description: "Test first", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "", origin: "", agents: ["lead"], installed: false, ...more }) as LibrarySkill;
+  ({ name: "tdd", description: "Test first", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "", origin: "", agents: ["lead"], installed: false, form: "skill", brings: {}, ...more }) as LibrarySkill;
 const detail = (more: Partial<LibrarySkill> = {}, diff: string[] = []) =>
   ({ skill: line(more), text: "---\nname: tdd\n---\n# TDD\n\nTest first.", files: ["notes.md"], diff }) as SkillDetail;
 
