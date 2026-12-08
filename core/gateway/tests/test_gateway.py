@@ -650,3 +650,12 @@ def test_the_instance_setup_is_read_in_one_route_and_bare_there_is_none(instance
         True,
     )
     assert client.get("/instance/setup").status_code == 404
+
+
+@pytest.mark.proves("421:C5")
+def test_setup_sessions_opens_the_stewards_proposal_and_bare_there_is_none(instance_of, client):
+    c = instance_of('product = "acme/app"\n')
+    told = c.post("/instance/setup/sessions", json={"text": ""})
+    assert told.status_code == 200 and told.json()["session"]
+    assert next(s for s in c.get("/instance/setup").json()["steps"] if s["id"] == "proposal")["session"] == told.json()["session"]
+    assert client.post("/instance/setup/sessions", json={"text": ""}).status_code == 404

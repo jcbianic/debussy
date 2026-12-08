@@ -74,3 +74,14 @@ def steps(
     waiting = next((s.id for s in made if not s.done), "")
     running = found["board"][0] and card and not proposal
     return Setup(steps=made, next=waiting, open=bool(waiting) and not running, count=sum(s.done for s in made))
+
+
+def brief(made: Setup, product: str, sources: Sequence[str]) -> str:
+    """The subject of the steward's proposal: data and one pointer, no command (ADR 0117 D3); the instruction lives in the skill."""
+    states = "\n".join(f"- `{s.id}` : {'faite' if s.done else 'à faire'}{f' ({s.detail})' if s.detail else ''}" for s in made.steps)
+    plugged = ", ".join(f"`{s}`" for s in sources) or "aucune"
+    return (
+        "La mise en route de l'instance : le Directeur te demande de proposer un board et une équipe pour son dépôt.\n\n"
+        f"Le Product (le dépôt à analyser) : `{product or 'non déclaré'}`.\nLes sources de la Bibliothèque branchées : {plugged}.\n\n"
+        f"Où en est la mise en route :\n{states}\n\nLe skill `onboard-instance` dit comment faire cette analyse."
+    )

@@ -53,6 +53,9 @@ GET  /instance/setup    {steps: [{id, done, detail, session}], next, open, count
 GET  /instance/extensions
                         [{name, state: loaded | off | absent | failed, why}]: the extensions the instance declares and how each loaded
                         (as at its start: a change of `debussy.toml` shows after a restart); the core names none (ADR 0057)
+POST /instance/setup/sessions {text, files}
+                        the steward's proposal: a new subject on the thread `setup`, told the Product, the sources and the steps' states,
+                        pointed to the skill `onboard-instance`; the Director then talks to it on its session page; 404 when Debussy runs bare
 POST /instance/extensions/sessions {text, extension}
                         a new session of the instance on its extensions, or on one (`extension`: its name; left out: in general), told
                         how they are declared and their state now: it is the session that edits `debussy.toml`, never the console;
@@ -118,6 +121,9 @@ GET  /instance/setup    {steps: [{id, done, detail, session}], next, open, count
 GET  /instance/extensions
                         [{name, state: loaded | off | absent | failed, why}]: the extensions the instance declares and how each loaded
                         (as at its start: a change of `debussy.toml` shows after a restart); the core names none (ADR 0057)
+POST /instance/setup/sessions {text, files}
+                        the steward's proposal: a new subject on the thread `setup`, told the Product, the sources and the steps' states,
+                        pointed to the skill `onboard-instance`; the Director then talks to it on its session page; 404 when Debussy runs bare
 POST /instance/extensions/sessions {text, extension}
                         a new session of the instance on its extensions, or on one (`extension`: its name; left out: in general), told
                         how they are declared and their state now: it is the session that edits `debussy.toml`, never the console;
@@ -268,6 +274,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/extensions/sessions", response_model=Told)
     def start_extensions(body: SayExtensions, who: Who) -> Told:
         return bricks().instance.start_extensions(body.text, body.extension, files=body.files, caller=who)
+
+    @r.post("/setup/sessions", response_model=Told)
+    def start_setup(body: Say, who: Who) -> Told:
+        return bricks().instance.start_setup(body.text, files=body.files, caller=who)
 
     @r.get("/draft", response_model=Waiting)
     def draft() -> Waiting:

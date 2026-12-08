@@ -690,3 +690,25 @@ def test_a_subject_on_the_thread_setup_makes_the_proposal_done_with_its_session(
     k._upkeep.start("Propose", subject="s", topic="Mise en route", thread="setup")
     step = next(x for x in k.setup().steps if x.id == "proposal")
     assert step.done and step.session
+
+
+@pytest.mark.proves("421:C5")
+def test_start_setup_opens_a_subject_on_the_thread_setup_told_the_product_and_the_seven_states(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    told = k.start_setup("")
+    s = world.sessions.get(told.session).session
+    assert s.title == "Mise en route"
+    [launch, _] = world.agent.launches[0]
+    assert "acme/app" in launch.prompt and "onboard-instance" in launch.prompt
+    for step in ("product", "library", "steward", "proposal", "board", "agents", "card"):
+        assert f"`{step}`" in launch.prompt
+    assert "debussy " not in launch.prompt.split("\n\n---\n\n", 2)[1]  # the subject tells no command
+    done = next(x for x in k.setup().steps if x.id == "proposal")
+    assert done.done and done.session == told.session
+    assert world.sessions.get(k.start_setup("Analyse-le").session).session.title == "Analyse-le"
+
+
+def test_start_setup_of_debussy_running_bare_is_refused(world):
+    with pytest.raises(DomainError) as e:
+        world.instance.start_setup("x")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_INSTANCE")

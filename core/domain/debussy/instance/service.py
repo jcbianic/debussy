@@ -29,6 +29,9 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
     start_shortcuts(text, commands, caller)
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
+    start_setup(text, caller, files)
+                        the steward's proposal for a new instance: a subject on the thread `setup`, told the Product, the sources and the
+                        steps' states, and pointed to the skill `onboard-instance` (ADR 0117); NOT_FOUND `NO_INSTANCE` when bare
     start_extensions(text, extension, caller)
                         a new session of the instance on its extensions, or on one of them (`extension`: its name): told how they are
                         declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
@@ -85,7 +88,7 @@ from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch
 from debussy.instance.rewording import Reworded, Rewording
 from debussy.instance.scaffold import DEFAULT_LIBRARY
-from debussy.instance.setup import Setup
+from debussy.instance.setup import SETUP_THREAD, SETUP_TOPIC, Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
@@ -401,6 +404,14 @@ class Keeper:
             card=self._carded(),
             **self._upkeep.setup_facts(),
         )
+
+    def start_setup(self, text: str, caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
+        """The steward's proposal (ADR 0117 D3): a subject on the thread `setup`, told the Product, the sources and the seven steps'
+        states, and the skill that says how. Open to whoever may start an extensions subject."""
+        i = self._need()
+        sources = [s.source for s in self._lib.skills.sources()] if self._lib is not None else []
+        subject = setup.brief(self.setup(), i.product or "", sources)
+        return self._upkeep.start(text, caller, subject=subject, topic=SETUP_TOPIC, thread=SETUP_THREAD, files=files)
 
     def equip(self, caller: Caller) -> Equipped:
         """What the default library gives the instance (equip.py): its copy, the steward's agent, its persona and the cast's line, each step
