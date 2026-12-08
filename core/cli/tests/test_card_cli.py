@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import card_branch, git, tree_of
+from conftest import card_branch, git, seen_of, tree_of
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import Change, Measure, NewCard, TimelineRow, TimeSplit
+from debussy.card import Change, Decide, Measure, NewCard, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -1230,6 +1230,25 @@ def test_a_card_artifact_show_reads_what_was_deposited_for_every_form(world, tmp
     kept = cli("card", "artifact", "--id", "1", "--type", "screens", "--show").output.strip()
     assert kept.endswith("a.png") and "/" in kept  # a capture: where it is kept
     assert json.loads(cli("card", "artifact", "--id", "1", "--type", "plan", "--show", "--json").output)["files"][0]["name"] == "plan.md"
+
+
+def test_a_card_artifact_show_reads_a_version_by_its_number(world, tmp_path, cli):
+    world.define(
+        "relire", RELIRE + '[[types.decisions]]\nid = "plan"\non = ["plan"]\noptions = [{ id = "go", label = "Go", green = true }]\n'
+    )
+    cli("card", "create", "--title", "T", "--board", "relire")
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
+    plan = tmp_path / "plan.md"
+    plan.write_text("premier\n")
+    cli("card", "artifact", "--id", "1", "--type", "plan", "--file", str(plan), env=handler)
+    world.cards.write("1", Decide(seen=seen_of(world.cards, "1"), decision="plan", option="go"), DIRECTOR)
+    plan.write_text("second\n")
+    cli("card", "artifact", "--id", "1", "--type", "plan", "--file", str(plan), env=handler)
+    show = lambda *a: cli("card", "artifact", "--id", "1", "--type", "plan", *a)  # noqa: E731
+    assert show("--show", "--version", "1").output == "premier\n"
+    assert show("--show").output == "second\n"
+    assert show("--show", "--version", "9").exit_code == 1
+    assert show("--version", "1").exit_code == 2  # without --show
 
 
 def test_a_card_artifact_show_is_refused_with_a_file_a_link_or_nothing_to_read(world, tmp_path, cli):

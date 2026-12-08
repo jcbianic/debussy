@@ -654,6 +654,16 @@ class Deposited(View):
     files: list[DepositedFile]
 
 
+class Handoff(View):
+    """The handoff of a card, which its type declares (`handoff = true`): the type of artifact and its label, and the number of the last
+    version a green decision closed (0: none yet)."""
+
+    card: int
+    type: str
+    label: str
+    version: int
+
+
 class Answered(View):
     """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
     telling the card's handler came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
