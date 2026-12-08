@@ -4,6 +4,7 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { type CardView, type CardShelf, type CardZone, type CardComment, type CardAwaited, type CardOption, cardArtifactPath, cardMainOption } from "./cards.ts";
 import { cardIsRecord } from "./cardDrafts.ts";
+import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
 
 /** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
  *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
@@ -173,4 +174,26 @@ export function cardFeedbackNumbers(items: readonly Pick<CardFeedbackItem, "vers
   const numbers: number[] = [];
   order.forEach((index, n) => { numbers[index] = n + 1; });
   return numbers;
+}
+
+/** The items waiting on each version of a type, for the chip of that version: `{ [version]: n }`, the versions with none left out. */
+export function cardFeedbackByVersion(items: readonly Pick<CardFeedbackItem, "type" | "version">[], type: string): Record<number, number> {
+  const counts: Record<number, number> = {};
+  for (const i of items) if (i.type === type) counts[i.version] = (counts[i.version] ?? 0) + 1;
+  return counts;
+}
+
+/** The items waiting on each section of an outline, for its entry: `{ [id]: n }` for one file (`artifact`). A section runs from its heading to the next entry of the outline, and a section counts those of its sub-sections;
+ *  an item on the whole file (no line), on a line before the first section or on another file counts nowhere. */
+export function cardFeedbackBySection(items: readonly Pick<CardFeedbackItem, "artifact" | "line">[], artifact: number, outline: readonly MdOutlineEntry[]): Record<string, number> {
+  const flat = outline.flatMap((e) => [{ id: e.id, parent: e.id, from: e.from }, ...e.under.map((u) => ({ id: u.id, parent: e.id, from: u.from }))]);
+  const counts: Record<string, number> = {};
+  for (const i of items) {
+    if (i.artifact !== artifact || !i.line) continue;
+    const at = flat.findLast((s) => s.from <= i.line!);
+    if (!at) continue;
+    counts[at.id] = (counts[at.id] ?? 0) + 1;
+    if (at.parent !== at.id) counts[at.parent] = (counts[at.parent] ?? 0) + 1;
+  }
+  return counts;
 }
