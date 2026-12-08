@@ -150,7 +150,9 @@ class Plan:
         """`login` as an addressee: empty is nobody; otherwise an active login, or ADDRESSEE. Written once, for the decision and the arming."""
         login = login.strip()
         if login and not any(x.login == login and x.state == "active" for x in self._logins()):
-            raise invalid("ADDRESSEE", f"{login!r} n'est pas un Directeur actif : on n'adresse une entrée qu'à un Directeur qui peut la recevoir")
+            raise invalid(
+                "ADDRESSEE", f"{login!r} n'est pas un Directeur actif : on n'adresse une entrée qu'à un Directeur qui peut la recevoir"
+            )
         return login
 
     def arming(self, key: str) -> PlanArming:
@@ -465,7 +467,9 @@ class Plan:
                 elif change.kind == "attached":
                     undo = self._attached(before, change, everyone)
                 elif change.kind == "addressed":
-                    self._store.update(m.applied(before, change.model_copy(update={"addressee": self._addressee(change.addressee)}), everyone))
+                    self._store.update(
+                        m.applied(before, change.model_copy(update={"addressee": self._addressee(change.addressee)}), everyone)
+                    )
                     undo = m.PlanChange.addressed(before.addressee)
                 else:
                     after = m.applied(before, change, everyone)
