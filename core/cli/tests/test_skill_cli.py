@@ -185,6 +185,6 @@ def test_a_plugin_is_pinned_by_its_folder_and_says_what_it_brings_and_a_folder_w
     cli("library", "source", "add", "--source", "acme/skills")
     cli("library", "source", "update")
     r = cli("skills", "plugin", "--source", "acme/skills", "--folder", "plug")
-    assert r.exit_code == 0 and r.output.split()[:2] == ["plug", "@" + git.revision(remote)[:7]] and "plugin: 1 agent" in r.output
+    assert r.exit_code == 0 and r.output.split()[:2] == ["plug", "@" + (git.revision(remote) or "")[:7]] and "plugin: 1 agent" in r.output
     refused = cli("skills", "plugin", "--source", "acme/skills", "--folder", "tdd")
     assert refused.exit_code == 2 and "tdd/.claude-plugin/plugin.json" in refused.output + refused.stderr

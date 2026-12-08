@@ -83,7 +83,7 @@ def by_name(library):
 def test_pinning_a_folder_of_a_source_writes_a_plugin_line_at_the_commit_its_copy_holds(world, library, remote):  # 427:C1
     head = git.revision(library._up.copy("acme/impeccable"))
     shown = library.pin_plugin("acme/impeccable", "plugin", DIRECTOR)
-    assert (shown.name, shown.form, shown.state, shown.version) == ("impeccable", "plugin", "pulled", head[:7])
+    assert (shown.name, shown.form, shown.state, shown.version) == ("impeccable", "plugin", "pulled", (head or "")[:7])
     assert toml(world)["plugin"] == [{"name": "impeccable", "source": "acme/impeccable", "path": "plugin", "version": head}]
     assert "skill" not in toml(world)
 

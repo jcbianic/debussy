@@ -87,12 +87,12 @@ export function skillBrings(s: Pick<LibrarySkill, "form" | "brings">, { t }: Ton
   const b = s.brings ?? {};
   if (s.form !== "plugin") return "";
   const parts = [
-    b.skills ? t("agent.skills.brings.skills", b.skills) : "",
-    b.hooks ? t("agent.skills.brings.hooks", b.hooks) : "",
-    b.agents ? t("agent.skills.brings.agents", b.agents) : "",
-    b.commands ? t("agent.skills.brings.commands", b.commands) : "",
-    b.servers ? t("agent.skills.brings.servers", b.servers) : "",
-    b.others ? t("agent.skills.brings.others", b.others) : "",
+    b.skills ? t("agent.skills.brings.skills", { n: b.skills }) : "",
+    b.hooks ? t("agent.skills.brings.hooks", { n: b.hooks }) : "",
+    b.agents ? t("agent.skills.brings.agents", { n: b.agents }) : "",
+    b.commands ? t("agent.skills.brings.commands", { n: b.commands }) : "",
+    b.servers ? t("agent.skills.brings.servers", { n: b.servers }) : "",
+    b.others ? t("agent.skills.brings.others", { n: b.others }) : "",
   ];
   return parts.filter(Boolean).join(", ");
 }
