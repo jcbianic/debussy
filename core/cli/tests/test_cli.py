@@ -276,9 +276,6 @@ def test_help_lists_the_verbs(cli):
 # ---- start
 
 
-LOGIN = "directeur\nDirecteur\nun mot de passe\nun mot de passe\n"  # what a person types when asked for the first login
-
-
 def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_path, start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake)
@@ -1149,7 +1146,7 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
 
 @pytest.mark.proves("421:C1")
 def test_init_asks_three_questions_and_one_confirmation_and_its_last_line_gives_the_console(tmp_path, bare):
-    r = bare("instance", "init", "--dev", tty=True, input="Acme\nacme/shop\nfr\ny\n" + LOGIN)
+    r = bare("instance", "init", "--dev", tty=True, input="Acme\nacme/shop\nfr\ny\n")
     asked = [
         q
         for q in ("Name of the instance", "Product, the repository", "Language of the console", "Plug jcbianic/debussy-templates")
@@ -1162,9 +1159,9 @@ def test_init_asks_three_questions_and_one_confirmation_and_its_last_line_gives_
 
 
 @pytest.mark.proves("421:C1")
-def test_init_ends_on_the_console_even_when_the_login_is_left_to_set(tmp_path, bare):
+def test_init_ends_on_the_console_and_leaves_the_login_to_start(tmp_path, bare):
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
-    assert r.exit_code == 1 and "no Director has a login" in r.output
+    assert r.exit_code == 0 and "no Director has a login" not in r.output
     assert r.output.strip().splitlines()[-1].startswith("next:") and "http://127.0.0.1:3150" in r.output.splitlines()[-1]
 
 
@@ -1173,7 +1170,7 @@ def test_a_no_to_the_library_plugs_nothing_and_still_goes_to_the_end(tmp_path, b
     r = bare("instance", "init", "--no-library", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     assert (folder / "debussy.toml").is_file() and not (folder / "library.toml").exists() and bare.equipped == []
-    r = bare("instance", "init", "--dev", tty=True, input="Acme\nacme/shop\nfr\nn\n" + LOGIN, here=tmp_path / "other")
+    r = bare("instance", "init", "--dev", tty=True, input="Acme\nacme/shop\nfr\nn\n", here=tmp_path / "other")
     assert r.exit_code == 0 and not (tmp_path / "other" / "library.toml").exists() and bare.equipped == []
 
 
