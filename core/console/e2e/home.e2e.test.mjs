@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
-import { homeCase } from "./home-case.mjs";
+import { homeCase, threadsCase } from "./home-case.mjs";
 
 const WIDTHS = [[2560, 1000], [1920, 1000], [1280, 900], [1024, 900], [390, 844], [375, 812]];
 const PANELS = ["[data-test=home-band]", "[data-test=home-threads]", "[data-test=home-boards]", ".home-group"];
@@ -116,3 +116,39 @@ for (const width of [1024, 390, 375]) {
     }
   });
 }
+
+test("the panel steps through the list as it was opened: 1 / 3, next, a reply leaves the order alone, and a draft is found again", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles, replied } = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
+    const at = panel.locator("[data-test=pile-at]");
+    const title = panel.locator("[data-test=thread-title]");
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await title.waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
+    assert.equal(await panel.locator("[data-act=pile-prev]").isDisabled(), true, "nothing before the first");
+    await panel.locator("[data-test=panel-reply] textarea").fill("Brouillon du premier");
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
+    assert.equal(await panel.locator("[data-test=panel-reply] textarea").inputValue(), "", "the draft stayed with its thread");
+    await panel.locator("[data-act=pile-prev]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
+    assert.equal(await panel.locator("[data-test=panel-reply] textarea").inputValue(), "Brouillon du premier");
+    await panel.locator("[data-test=panel-reply] textarea").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
+    await tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");
+    await tab.locator("[data-test=thread][data-state=agent]", { hasText: titles[0] }).waitFor();
+    assert.deepEqual(replied, ["a"]);
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3", "the suite kept its order");
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[2]}")`).waitFor();
+    assert.equal(await panel.locator("[data-act=pile-next]").isDisabled(), true, "nothing after the last");
+  } finally { await mine.close(); }
+});
