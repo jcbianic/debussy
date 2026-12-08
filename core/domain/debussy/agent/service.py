@@ -1865,7 +1865,7 @@ class Assignments:
     def _hooks_of(self, agent: Agent | None) -> tuple[Sequence[AgentHook], str, bool]:
         """The hooks `agent` names as `hooks.toml` defines them now, why a launch of it is refused (`Hooks.resolve`, the one rule), and
         whether its harness holds none (ADR 0118). Nothing is read for an agent that names none."""
-        names = agent.hooks if agent is not None else None
+        names = list(dict.fromkeys(agent.hooks or ())) if agent is not None else None
         if not names:
             return [], "", False
         defined, _ = self._hooks.read()

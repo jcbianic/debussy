@@ -205,3 +205,7 @@ son compte attendu ; la connexion Mistral par navigateur ; un troisième harnais
 
 La brique Agent ne connaît plus Claude Code ; `session/claude.py` porte ce qu'il en sait, mesures comprises. Les `args` déjà gardés
 (sessions, assignations) restent lus par l'adaptateur Claude pour les lignes d'avant et ne sont plus écrits.
+
+## Amendé (2026-12-08, carte 428, ADR 0118) : D7, un genre de plus
+
+`Traits.unheld` gagne le genre `hook` : un agent qui nomme des hooks sur un harnais qui n'en joue aucun.

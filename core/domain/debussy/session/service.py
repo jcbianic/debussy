@@ -328,7 +328,7 @@ class Sessions:
             del read[s.runner]  # it may launch: the next one of its runner counts the runs anew
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             if r is not None and (r.paused or r.refused):
-                continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
+                continue  # its owner is put aside, or refused (a hook it names, ADR 0118): nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
                 go = isinstance(barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), barriers.Go)
                 if go and s.id in cut:

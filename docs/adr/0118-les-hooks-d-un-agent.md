@@ -1,7 +1,7 @@
 # ADR 0118 — Les hooks d'un agent : un catalogue de l'instance, des noms dans l'agent
 
 **Statut** : proposé (2026-12-08), carte 428 de l'instance medicis. Architecte : Farrenc. Construit par T1 (la tranche verticale), puis T2
-(`agent edit --add-hook/--remove-hook`) et T3 (la page de l'agent). Amende, chacun par une ligne :
+(`agent edit --add-hook/--remove-hook`) ; la page de l'agent y dit la raison du refus et « hooks non tenus » (une ligne des permissions du Rail, sans liste détaillée). Amende, chacun par une ligne :
 
 - **0052 D7** : le hook `PreToolUse` mis de côté devient possible, agent par agent. La consigne et `debussy test` restent la voie de l'instance.
 - **0090 D7** : `Traits.unheld` gagne le genre `hook`.
@@ -67,4 +67,5 @@ réécrire `hooks/` (0018). Sur un atelier distant (0106), le script est cherch�
 - déplacer `.claude-instance/settings.json` dans `hooks.toml` (bit `+x` sur `ledger-guard.py`, événement lu sur stdin) ;
 - une vue du catalogue en lecture seule dans la console ;
 - la raison d'un refus visible sur la carte (aujourd'hui : la réponse du `tell`, `agent show` et la page de l'agent) ;
+- la page et le lancement ne lisent pas les mêmes noms : le lancement résout ceux gardés à la naissance de la mission, la page ceux du fichier actuel. Si le Directeur retire le nom fautif du fichier, la page se tait alors que la mission en cours reste refusée ;
 - les mots de chaque genre de `unheld` dans un seul catalogue : ils sont éparpillés en cinq endroits.

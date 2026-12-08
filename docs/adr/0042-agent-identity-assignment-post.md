@@ -231,3 +231,7 @@ Remesuré sur Claude Code 2.1.332 : une reprise garde le prompt système de sa n
 `-file` ignorés au `--resume` ; un `--resume` d'un id jamais lancé échoue, code 1) ; Vibe : non mesuré (pas de clé dans `<vibe_dir>/.env`),
 tenu comme Claude Code. Session garde par run l'empreinte du texte donné, le texte une fois par empreinte, et dit en vigueur celui de la
 naissance de la session du harnais ; elle ne le relit jamais pour lancer : seul Agent compose ce qui est donné.
+
+## Amendement de D2 (2026-12-08, carte 428, ADR 0118)
+
+La version d'un agent compte les noms de ses hooks (`hooks`), pas leurs définitions.

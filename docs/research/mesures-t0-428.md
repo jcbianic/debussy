@@ -3,7 +3,7 @@
 Mesuré le 2026-12-08 sur **Claude Code 2.1.339**, modèle haiku, avec `CLAUDE_CONFIG_DIR` de l'instance medicis, hors de tout dépôt.
 Conditions de Debussy : `-p --output-format stream-json --verbose --permission-mode bypassPermissions --setting-sources "" --settings …`.
 
-Commande : `debussy run --detach -- bash mesures-t0-428.sh` (le script du plan, T0 de `build-plan`, tel quel ; job 7004, 35 s).
+Commande : `CLAUDE_CONFIG_DIR=<dossier de l'instance> debussy run --detach -- bash docs/research/mesures-t0-428.sh` (le script du plan, T0 de `build-plan`, commité ici ; job 7004, 35 s). Dans le tableau, `settings a b` abrège l'appel du script : les deux hooks, l'instance d'abord.
 Chaque cas pose deux hooks `PreToolUse` (matcher `Bash`), l'instance d'abord, l'agent ensuite, dans un seul `--settings`.
 `a`/`b` : écrivent A/B dans `log`, sortie 0. `deny` : écrit DENY, message sur stderr, sortie 2. `yes` : écrit YES et répond `permissionDecision: allow`.
 

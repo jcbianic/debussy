@@ -249,8 +249,8 @@ def edit_agent(
     """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
     `skills`), its MCP servers (`mcp`: attach, detach, `--account` for the account's again). An agent with no key goes strict on its first
     `--connect`, which is refused (3) with what it keeps and loses until `--strict` confirms; `--strict` alone prints the same plan and writes
-    `mcp = []` (no connector), and writes nothing on an agent that has a key. A server `mcp.toml` does not define, or one
-    the key does not hold, is 1; its hooks (`hooks`: `--add-hook`, `--remove-hook`, one `hooks.toml` defines; 1 for one it does not, or one the key does not hold); a combination that makes no sense is 2. The next mission takes it, one under way keeps its own.
+    `mcp = []` (no connector), and writes nothing on an agent that has a key. Its hooks (`hooks`: `--add-hook`, `--remove-hook`, one `hooks.toml` defines) go the same way. A server `mcp.toml` does not define, a hook `hooks.toml` does not define, or one
+    the key does not hold, is 1; a combination that makes no sense is 2. The next mission takes it, one under way keeps its own.
     Refused (3) when another agent plays that persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
     debussy = wiring.debussy()
     if persona and no_persona:
@@ -296,7 +296,7 @@ def edit_agent(
 
 
 def edit_text(e: AgentEdited, cast: bool, servers: bool = False, hooks: bool = False) -> str:
-    """What an edit says: who plays the agent when it was cast, its skills when they changed, its MCP key when it was touched."""
+    """What an edit says: who plays the agent when it was cast, its skills when they changed, its MCP key and its hooks when they were touched."""
     v = e.agent
     lines = [f"{v.id} « {v.shown} »" + (f" plays {v.persona}" if v.persona else " has no persona")] if cast else []
     if e.skills is not None:

@@ -1045,7 +1045,7 @@ class AgentKey(View):
 
 
 class AgentUnheld(View):
-    """What a harness does not hold of what the agent's file declares: `kind` is `pattern`, `connector` or `relief` (`identity.Unheld`)."""
+    """What a harness does not hold of what the agent's file declares: `kind` is `pattern`, `connector`, `hook` or `relief` (`identity.Unheld`)."""
 
     kind: str
     name: str = ""
