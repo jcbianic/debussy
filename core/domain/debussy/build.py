@@ -210,21 +210,39 @@ def queue_named(sessions: session.Sessions, assignments: agent.Assignments, card
     return named
 
 
+def _board_of(cards: card.Cards, owner: str) -> str | None:
+    """The board an owner leads to: `board:<id>` itself, a card (`card:<n>`) the board it is on; None for any other owner or a card unknown."""
+    kind, _, ref = owner.partition(":")
+    if kind == "board":
+        return ref
+    if kind == "card":
+        known = cards.known([owner]).get(owner)
+        return known.board if known else None
+    return None
+
+
 def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], list[str] | None]:
     """The team a delegation's birth is bounded to (ADR 0079), for Agent (which names no board): the root owner of its chain says the board,
     a card (`card:<n>`) through the board it is on, a board (`board:<id>`) itself, and that board's team is Board's. The Director, the
     instance, `hr`, a conversation of the ADR 0050 and a card that does not exist: no bound."""
 
     def team(owner: str) -> list[str] | None:
-        kind, _, ref = owner.partition(":")
-        if kind == "board":
-            return boards.team(ref)
-        if kind == "card":
-            known = cards.known([owner]).get(owner)
-            return boards.team(known.board) if known else None
-        return None
+        id = _board_of(cards, owner)
+        return boards.team(id) if id is not None else None
 
     return team
+
+
+def team_members(cards: card.Cards, boards: board.Boards) -> Callable[[str], tuple[str, list[str]] | None]:
+    """The whole team of an owner, for Agent's documents (card 420): the owner's board (as `delegation_team` finds it) as `board:<id>`, and
+    its team bounded or not. None for an owner that leads to no board, or to one that does not exist."""
+
+    def members(owner: str) -> tuple[str, list[str]] | None:
+        id = _board_of(cards, owner)
+        agents = boards.team(id, whole=True) if id is not None else None
+        return (f"board:{id}", agents) if agents is not None else None
+
+    return members
 
 
 def product_clone(boards: board.Boards, s: Settings) -> Path | None:
@@ -314,6 +332,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         places=lambda owners: {**boards.named(owners), **plans.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
+        members=lambda owner: team_members(cards, boards)(owner),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
         draft=draft,
