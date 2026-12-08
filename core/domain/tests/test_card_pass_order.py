@@ -6,11 +6,14 @@ opened (card 410: stage passed to Board, after Card's steps)."""
 from itertools import pairwise
 from typing import Any
 
+import pytest
+
 from debussy.card import NewCard
 
 HYGIENE = '[board]\nname = "B"\n[[types]]\nid = "work"\n[[states]]\nid = "todo"\n'
 
 
+@pytest.mark.proves("410:C6")
 def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budget_flows(world, monkeypatch):
     for board in ("zeta", "alpha"):
         world.define(board, HYGIENE)
