@@ -31,7 +31,7 @@ export function usePlanTriage() {
   const motive = useState<PlanMotive | null>("plan:motive", () => null);
   const feature = useState<PlanFeatureChoice>("plan:feature", () => ({ feature: "", title: "", destination: "" }));
   const addressee = useState<string>("plan:addressee", () => "");   // the login the intake in front is addressed to, empty: whoever arms it
-  const undoing = useState<{ key: string; before: PlanChange; then?: PlanChange }[]>("plan:undo", () => []);   // `then`: what undoes the attachment made with it, sent first
+  const undoing = useState<{ key: string; before: PlanChange; then: PlanChange[] }[]>("plan:undo", () => []);   // `then`: what undoes what was done after the sorting (the attachment, the addressee), sent first, the last done first
 
   const index = computed(() => Math.max(0, intakes.value.findIndex((i) => i.key === front.value)));
   const current = computed<PlanIntake | null>(() => intakes.value[index.value] ?? null);
@@ -51,14 +51,14 @@ export function usePlanTriage() {
   const open = (key: string) => { front.value = key; };
 
   /** `change` sent for the intake in front: the toast tells it and offers to undo it; the one after it comes in front. */
-  async function decide(change: PlanChange, said: string, also?: (key: string) => Promise<PlanChange | undefined>) {
+  async function decide(change: PlanChange, said: string, also?: (key: string) => Promise<PlanChange[]>) {
     const at = current.value;
     if (!at || busy.value) return false;
     const next = (intakes.value[index.value + 1] ?? intakes.value[index.value - 1])?.key ?? "";
     const done = await run(async () => {
       const changed = await api.change(at.key, change);
-      const then = await also?.(at.key);
-      undoing.value = [...undoing.value, { key: at.key, before: changed.before, ...(then && { then }) }];
+      const then = (await also?.(at.key)) ?? [];
+      undoing.value = [...undoing.value, { key: at.key, before: changed.before, then }];
       await refresh();
     });
     if (!done) return false;
@@ -68,21 +68,21 @@ export function usePlanTriage() {
   }
 
   /** The feature the form picked, made first when it is new, the intake attached to it: the change that undoes the attachment, if there was one. */
-  async function attach(key: string): Promise<PlanChange | undefined> {
+  async function attach(key: string): Promise<PlanChange[]> {
     const pick = feature.value;
-    if (!pick.feature || pick.feature === (current.value?.feature ?? "")) return undefined;
+    if (!pick.feature || pick.feature === (current.value?.feature ?? "")) return [];
     const target = pick.feature === PLAN_NEW_FEATURE ? (await api.feature({ title: pick.title, destination: pick.destination })).key : pick.feature;
-    return (await api.change(key, { kind: "attached", feature: target })).before;
+    return [(await api.change(key, { kind: "attached", feature: target })).before];
   }
 
-  /** The Director the form picked, said to the plan when it differs from the intake's own; the plan refuses a login that is no longer active. */
-  async function address(key: string): Promise<undefined> {
-    if (addressee.value !== (current.value?.addressee ?? "")) await api.change(key, { kind: "addressed", addressee: addressee.value });
-    return undefined;
+  /** The Director the form picked, said to the plan when it differs from the intake's own (the plan refuses a login that is no longer active): the change that gives the former back. */
+  async function address(key: string): Promise<PlanChange[]> {
+    if (addressee.value === (current.value?.addressee ?? "")) return [];
+    return [(await api.change(key, { kind: "addressed", addressee: addressee.value })).before];
   }
 
   const rank = async () => {
-    const then = (key: string) => attach(key).then((undone) => address(key).then(() => undone));
+    const then = (key: string) => attach(key).then(async (attached) => [...attached, ...(await address(key))]);
     return decide({ kind: "triaged", triage: "ready", board: form.value.board, type: form.value.type, brief: form.value.brief }, label(tk("plan.done.ranked")), then);
   };
   const clarify = () => decide({ kind: "triaged", triage: "unclear" }, label(tk("plan.done.clarified")));
@@ -99,7 +99,7 @@ export function usePlanTriage() {
     const last = undoing.value.at(-1);
     if (!last || busy.value) return false;
     const done = await run(async () => {
-      if (last.then) await api.change(last.key, { ...last.then });   // the attachment first: the intake leaves its feature, then its sorting is given back
+      for (const back of [...last.then].reverse()) await api.change(last.key, { ...back });   // the addressee, the attachment: the intake leaves them before its sorting is given back
       await api.change(last.key, { ...last.before });   // a copy: what the state holds is reactive
       undoing.value = undoing.value.slice(0, -1);
       await refresh();

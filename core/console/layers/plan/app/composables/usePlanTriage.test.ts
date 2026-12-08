@@ -251,3 +251,21 @@ test("ranking with no feature sends the triage alone", async () => {
   assert.equal(gateway.to("POST /api/plan/features").length, 0);
   await unmount();
 });
+
+test("424:C4 ranking to a Director sends the addressee after the triage, and one undo gives back the former one first", async () => {
+  const live = serve([idea(1, "A", { brief: "b", addressee: "alma" })]);
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
+    const { key, change } = call.body as { key: string; change: { kind: string } };
+    if (change.kind === "triaged") live.splice(0, 1);
+    return { key, before: change.kind === "addressed" ? { kind: "addressed", addressee: "alma" } : { kind: "triaged", triage: "raw" }, after: change };
+  });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  result.addressee.value = "boris";
+  await result.rank();
+  await result.undo();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: unknown }).change).slice(1), [
+    { kind: "addressed", addressee: "boris" }, { kind: "addressed", addressee: "alma" }, { kind: "triaged", triage: "raw" },
+  ]);
+  await unmount();
+});
