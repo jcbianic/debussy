@@ -219,6 +219,24 @@ def test_a_leak_goes_with_a_clean_strict_run(world):
     assert a.connector_troubles().undeclared == []
 
 
+@pytest.mark.proves("352:C1")
+def test_an_account_connector_nobody_defines_or_names_is_no_failure_but_stays_seen(world):
+    _, a = team(world, {"lead": "", "scout": ""}, '[github]\ncommand = "npx"\n')
+    run_of(world, a, "lead", (("claude.ai Gmail", "needs-auth"), ("claude.ai Notion", "failed")))
+    run_of(world, a, "scout", (("claude.ai Gmail", "needs-auth"),))
+    assert a.connector_troubles().failed == []
+    seen_ = {s.server: s for s in a.connectors().seen}
+    assert {k: v.failed for k, v in seen_.items()} == {"claude_ai_Gmail": True, "claude_ai_Notion": True}
+
+
+@pytest.mark.proves("352:C2")
+def test_a_defined_server_seen_failing_only_by_a_no_key_agent_is_a_failure(world):
+    _, a = team(world, {"open": ""}, '[github]\ncommand = "npx"\n')
+    run_of(world, a, "open", (("github", "failed"),))
+    (t,) = a.connector_troubles().failed
+    assert (t.server, ids(t.agents)) == ("github", ["open"])
+
+
 def test_agents_with_no_key_are_counted_and_the_key_lowers_the_count(world):
     root, a = team(world, {"lead": "", "scout": "", "poet": 'harness = "vibe"\n', "tight": "mcp = []\n"})
     assert ids(a.connector_troubles().unrestricted) == ["lead", "scout"]  # Vibe has no account's connectors to restrict

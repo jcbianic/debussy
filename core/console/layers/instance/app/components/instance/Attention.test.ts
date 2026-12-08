@@ -99,12 +99,14 @@ test("393:C7 an agent a line cites says its title after its link", async () => {
   assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Cheffe.");
 });
 
-test("a server that needs a login shows the command to run, and its Copy button emits it", async () => {
-  const { find, findAll, emitted } = await mount(Attention, { items: [failed], busy: "" });
-  assert.deepEqual(findAll("[data-test=attention-command]").map((c) => c.textContent), ["debussy account login --mcp slack"]);   // github only failed: no command
-  (find("[data-test=attention-copy]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.copy, [["debussy account login --mcp slack"]]);
-  assert.match(find("[data-test=attention-copy]")!.getAttribute("aria-label") ?? "", /slack/);
+test("a server that needs a login offers no command (the domain gives none yet), and the act leads to the connectors", async () => {
+  const needs = item({ kind: "mcp_failed", tone: "bad", act: "connectors", connectors: [trouble("slack", "needs-auth", ["lead"])] });
+  const { find, findAll, emitted } = await mount(Attention, { items: [needs], busy: "" });
+  assert.deepEqual(findAll("[data-test=attention-command]"), []);
+  assert.equal(find("[data-test=attention-copy]"), null);
+  assert.equal(button(find, "connectors").textContent, "Voir les connecteurs");
+  button(find, "connectors").click();
+  assert.deepEqual(emitted.act, [["connectors"]]);
 });
 
 test("the agents that still get the account's connectors lead to the table of agents", async () => {
