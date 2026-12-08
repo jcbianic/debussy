@@ -763,10 +763,11 @@ test("415:C2 the passage in focus unfolds the band that holds it, and the band f
 class FakeHighlight { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } }
 const withHighlights = async (run: (registry: Map<string, FakeHighlight>) => Promise<void>) => {
   const g = globalThis as Record<string, unknown>;
+  const [css, highlight] = [g.CSS, g.Highlight];   // what the DOM of the tests already has (`CSS.escape`) is put back
   const registry = new Map<string, FakeHighlight>();
-  g.CSS = { highlights: registry };
+  g.CSS = Object.assign(Object.create(css ?? null), { highlights: registry });
   g.Highlight = FakeHighlight;
-  try { await run(registry); } finally { delete g.CSS; delete g.Highlight; }
+  try { await run(registry); } finally { g.CSS = css; g.Highlight = highlight; }
 };
 const waiting = (extra = {}) => ({ artifact: 5, line: 3, quote: "- un", text: "Pourquoi ?", type: "framing", version: 2, ...extra });
 const settled = () => new Promise((r) => setTimeout(r, 0));
