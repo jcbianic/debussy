@@ -19,7 +19,7 @@ import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
-type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;
+type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark" | "excerpt">;
 type Range = { line: number; end_line: number };
 const { t } = useI18n();
 
@@ -37,6 +37,7 @@ const dragging = ref(false);
 const root = ref<HTMLElement | null>(null);
 const { picked, clear: unpick } = trackCardTextSelection(root, computed(() => margin.value && !composing.value));
 let fromPick = false;   // the range marked is the selection's: it goes with it
+let excerpt = "";   // the words the selection took, kept with the range it marked until the comment is added
 let before: { range: Range | null; composing: boolean } | null = null;   // what was there when the drag began, put back if it is cancelled
 let opens = false;   // the drag began on a « + »: a range it marks opens the field
 let travelled = false;   // the drag left its first unit: it marks a range
@@ -116,11 +117,12 @@ function pick() {
   start.value = first ?? null;
   range.value = { line: p.line, end_line: p.end_line };
   fromPick = false;
+  excerpt = p.excerpt;
   composing.value = true;
   unpick();
   document.getSelection()?.removeAllRanges();
 }
-function close() { range.value = null; start.value = null; composing.value = false; armed.value = false; }
+function close() { excerpt = ""; range.value = null; start.value = null; composing.value = false; armed.value = false; }
 /** ✓ or ✗ on a bullet or a proposal: ✓ puts the mark in the buffer at once (on a bare ✓ already waiting, takes it out; over a ✗ it only emits its mark, the buffer's rule takes the ✗'s place); ✗ opens the field on the whole item with « invalidée » armed; 💬 opens it with no mark. */
 function judge(u: CardUnit, mark: "conform" | "adjust") {
   if (mark === "conform") {
@@ -192,7 +194,7 @@ function leave() {
 function add(text: string, files: File[], mark?: "conform" | "adjust") {
   const r = range.value;
   if (!r) return;
-  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
+  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(excerpt ? { excerpt } : {}), ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
   close();
 }
 const rows = computed(() => (changing.value
