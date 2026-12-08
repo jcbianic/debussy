@@ -100,6 +100,7 @@ La 387 (board mojenn) arrivait de Cadrage avec `delivered ← go` : Livrée n'é
 sous-cartes (`{ children = "ended" }` ou `{ children = { decision = … } }`). « Devant elle » est celui de `gates` : un état du chemin de son type, autre que le sien,
 que son `from` lui laisse atteindre **en un pas**. Une accessibilité dans le graphe ne suffit pas (c'est le cas de la 387).
 - **Un seul endroit** : `Cycle.reunites(type, état)`, la lecture structurelle de `reunion`, sans carte et sans tenir compte de l'ouverture de la porte.
+- **La grammaire** (`board check`, `board edit`, le tirage d'un modèle) refuse un `[split] parent` dont le type n'a pas, depuis sa naissance, un état qui lit ses sous-cartes (INVALID, `split.parent`).
 - **`card split`** refuse sinon (`NO_REUNION`, REFUSED), avant toute écriture : aucune sous-carte, aucune ligne `type`.
 
 ## Les décisions

@@ -102,6 +102,7 @@ sort = { by = "entered" }
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 
 [[columns]]
 id = "all"
