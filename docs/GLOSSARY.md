@@ -315,9 +315,7 @@ An MCP server the instance defines and an agent may be given (ADR 0098). French:
 _Avoid_: tool
 
 **Plugin**:
-A Claude Code plugin (a folder with `.claude-plugin/plugin.json`: skills, hooks, agents, commands, servers) that a source offers and the
-instance pins whole, at a commit, to install on an agent as it does a skill. Its components are its author's code, and its harness runs
-them without translation (card 427). French: *plugin*.
+A Claude Code plugin (a folder with `.claude-plugin/plugin.json`) that the instance pins whole, at a commit, to install on an agent as it does a skill (ADR 0093). French: *plugin*.
 _Avoid_: Extension, brick, layer, module (none of these is a Debussy plugin)
 
 **Hook**:
