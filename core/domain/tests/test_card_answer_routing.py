@@ -119,7 +119,7 @@ def test_a_question_whose_author_is_unknown_is_told_to_the_handler(world, card):
 def test_a_stage_steward_switched_off_is_told_all_the_same(world, card):
     lander = steward(world, card)
     line = ask(world, card, lander)
-    world.cards.switch_steward("re", "stage:landing", False)
+    world.boards.switch_steward("re", "stage:landing", False)
     reply(world, card, line)
     assert "Une seule." in bodies(world, lander.ref)[-1]
 

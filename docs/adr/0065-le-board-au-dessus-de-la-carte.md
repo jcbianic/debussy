@@ -108,6 +108,19 @@ carte naît par le verbe de Card. L'interrupteur d'une routine est une table de 
 commandes et les routes n'ont pas changé : elles étaient déjà celles du board. Reste de la tranche 7 : les stewards, puis la file
 (capacité, pauses, démarrage des handlers) et les lectures de la page d'un board.
 
+*Tranche 7, deuxième partie, amendement de la carte 410 : les stewards montent à Board, pour eux seuls.* Board prend les verbes (`stewards`,
+`switch_steward`, `relieve_steward`), les vues, la règle de nommage (`steward_name`, `post_of`) et la part de la passe qui les concerne.
+**La frontière** : les lectures de la page d'un board (`on_board`, `stats`, `delivered`, `waiting`…) lisent des cartes et restent à Card ;
+les déplacer ferait de Board un simple relais. **La forme du déplacement** : Board lit l'activité de Card en **une seule lecture**
+(`Cards.signals`), qui grandit par champs et jamais par verbes, sur le modèle de `Cards.routined` ; ses traces (`told`, `watched`) et ses
+interrupteurs vivent dans des tables de Board ; en retour, Card demande à son board ce que ses stewards tiennent par **une lecture du port**,
+`holding`, une lecture du ledger seul, car l'activité d'une carte (`handed`, `kept_by`, `missed`) en dépend. Le port gagne donc `holding`
+(et `tell_post`, tranche suivante) et perd `relieve`, `end_rotation`, `tell`, `steward_name` et `post_of` : il continue de rétrécir
+au total. L'ordre de la passe reste « Card puis Board ». Board appelle Card par son nom (`held`, `purge`, `served`, `entered`) : les
+quatre lambdas de `board.wire` tombent ; la liaison tardive `cards=lambda: cards` reste, Card étant câblée après Board.
+*Première étape faite* : l'interrupteur d'un steward est une table de Board, `board_post_off`, qui reprend les lignes de `card_off` qui ne
+sont pas des routines ; `Boards.switch_steward` écrit, `Boards.holding` dit, et Card supprime `card_off`.
+
 ## Ce qui reste ouvert
 
 - **La forme d'un dépôt.** Card vérifie aujourd'hui un dépôt selon la forme que le type de carte déclare (un questionnaire, des

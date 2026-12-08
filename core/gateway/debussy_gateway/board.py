@@ -230,7 +230,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.put("/{id}/stewards/{post}", response_model=Stewards)
     def switch_steward(id: str, post: str, body: Switch, who: Who) -> Stewards:
-        return bricks().cards.switch_steward(id, post, body.on, who)
+        return bricks().boards.switch_steward(id, post, body.on, who)
 
     @r.post("/{id}/stewards/{post}/relieve", response_model=Told)
     def relieve_steward(id: str, post: str, body: Relieve, who: Who) -> Told:

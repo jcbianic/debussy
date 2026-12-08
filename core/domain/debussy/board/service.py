@@ -74,7 +74,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Protocol, TypedDict
+from typing import Protocol, TypedDict, TypeVar
 
 from debussy.agent import (
     AgentPost,
@@ -114,6 +114,7 @@ from debussy.board.views import (
     Describe,
     FileView,
     GroupIssues,
+    Holding,
     IssueGroups,
     IssueSource,
     ListedBoard,
@@ -147,7 +148,7 @@ from debussy.board.views import (
     WorkingBoard,
     issue_group_view,
 )
-from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state, post_of
+from debussy.card import BOARD_ID, Cards, RoutineRun, Stewards, checked_state, post_of
 from debussy.cycle import Cycles
 from debussy.ids import Ids
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
@@ -196,6 +197,9 @@ def _read(b: BoardEntry) -> definition.Definition:
         ) from None
 
 
+T = TypeVar("T")
+
+
 class Boards:
     def __init__(
         self,
@@ -212,10 +216,6 @@ class Boards:
         cards: Callable[[], Cards] | None = None,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
-        held: Callable[[str], int] = lambda id: 0,
-        purge: Callable[[str], Sequence[str]] = lambda id: (),
-        served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
-        entered: Callable[[str, str, str], int] = lambda board, state, since: 0,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
         upstream: Upstream | None = None,
@@ -229,12 +229,11 @@ class Boards:
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
         (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
         Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
-        level it is asked (`Accounts.within`, the composition root's: Board names no Account); `held`: how many cards a board has, archived
-        ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `entered`: how many cards of a board entered a state since an instant, handed likewise, what a stage steward's
-        relief by the count reads (`steward_relieve_after`, default: none counted); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
+        level it is asked (`Accounts.within`, the composition root's: Board names no Account); Board reads its cards by their brick's names
+        (`held`: how many a board has, archived ones too, `purge`: how they go with it when it is deleted, `served`: what each agent serves,
+        `entered`: how many entered a state since an instant, what a stage steward's relief by the count reads): wired with no cards, it has
+        none (0, nothing, none served, none entered); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
         A file at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended by card 322)."""
-        self._held, self._purge, self._served, self._entered = held, purge, served, entered
         self._cards_of, self._paused, self._quota = cards, paused, quota
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
@@ -703,7 +702,11 @@ class Boards:
         if a.working or a.archived or post is None or not post.startswith("stage:") or _problem(b.definition):
             return False
         state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
-        return bool(state and state.steward_relieve_after and self._entered(b.id, state.id, a.born_at) >= state.steward_relieve_after)
+        return bool(
+            state
+            and state.steward_relieve_after
+            and self._read_cards(lambda c: c.entered(b.id, state.id, a.born_at), 0) >= state.steward_relieve_after
+        )
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
         """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, a state's stage steward or a task steward; None
@@ -792,7 +795,7 @@ class Boards:
         """What goes with the board if it is deleted: its cards, archived ones too. Nothing is removed."""
         with self._lock:
             b = self._need(key)
-        return Removal(board=b.id, name=b.name, cards=self._held(b.id))
+        return Removal(board=b.id, name=b.name, cards=self._read_cards(lambda c: c.held(b.id), 0))
 
     def delete(self, key: str, caller: Caller = DIRECTOR) -> Removal:
         """The board deleted, with its cards, their journals, deposits and files, its file and its own rows: the Director's
@@ -810,7 +813,7 @@ class Boards:
                 raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
         gone = self.removal(b.id)
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
-        kept = list(self._purge(b.id))
+        kept = self._purged(b.id)
         files.delete(b.id)
         gone_files = [b.id]
         with self._lock, self._store.transaction():
@@ -820,7 +823,7 @@ class Boards:
             requests = [x.id for x in self._store.listed() if poste.addressee_of(x.definition) == ("steward", b.id)]
         for id in requests:  # its Board Steward's requests, the boards whose `for` names it, have no board to be made of: they go with it
             self._agents.retire([f"board:{id}"], caller, f"le board {b.id} est supprimé")
-            kept += self._purge(id)
+            kept += self._purged(id)
             files.delete(id)
             gone_files.append(id)
             with self._lock, self._store.transaction():
@@ -870,6 +873,23 @@ class Boards:
             self._store.set_routine_off(b.id, r.id, "" if on else self._clock())
         return self._routine(b.id, r)
 
+    def switch_steward(self, key: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
+        """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
+        switched on or off on this machine, and what watches the board as it is now: off, the pass tells it nothing, a session at work goes
+        on, and what is due is told once it is back on. The post is one the board's rules declare. The board's file is not touched; no journal
+        keeps it."""
+        b = self._need_read(key)
+        if post not in {f"stage:{m.state}" if m.state else "watch" for m in self.rules(b.id).cards.stewards()}:
+            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
+        with self._lock, self._store.transaction():
+            self._store.set_post_off(b.id, post, None if on else self._clock())
+        return self._cards().stewards(b.id)
+
+    def holding(self, key: str) -> Holding:
+        """What a board has set aside on this machine for its stewards: the posts switched off, since when. The ledger alone."""
+        with self._lock:
+            return Holding(off=self._store.posts_off(key))
+
     def hide(self, key: str, hidden: bool, caller: Caller = DIRECTOR) -> None:
         """The board hidden from, or shown again in, the sidebar of the Director who asks (card 287). Theirs alone: the board runs as before
         and every other access stays open. Kept by the ledger under their login, so it follows them from machine to machine; a board
@@ -902,6 +922,15 @@ class Boards:
                 except DomainError:
                     continue
         return Opened(opened=opened)
+
+    def _read_cards(self, read: Callable[[Cards], T], none: T) -> T:
+        """What Card says of a board's cards, by its name; `none` when this board is wired with no cards (a test of Board alone)."""
+        return none if self._cards_of is None else read(self._cards_of())
+
+    def _purged(self, board: str) -> list[str]:
+        """The cards of a deleted board gone, the work folders left on the disk (Card's `purge`); none when wired with no cards."""
+        none: list[str] = []
+        return list(self._read_cards(lambda c: c.purge(board), none))
 
     def _cards(self) -> Cards:
         """The Card brick, or refused: a board wired with no cards (a test of Board alone) has no routine to run."""
@@ -1034,7 +1063,7 @@ class Boards:
             posts.setdefault(post.agent, []).append(label)
         for id in x.recruits or ():
             posts.setdefault(id, [])
-        served = self._served(b.id)
+        served: Mapping[str, tuple[Sequence[int], bool]] = self._read_cards(lambda c: c.served(b.id), {})
         return [
             Recruit(
                 agent=id,

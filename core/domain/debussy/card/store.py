@@ -235,6 +235,12 @@ SCHEMA_V26 = """
     ALTER TABLE cards ADD COLUMN tuning TEXT NOT NULL DEFAULT '';
 """
 
+# The stewards' switches are Board's (card 410, T1): `board_post_off` took the rows of `card_off` that were no routine's (the routines' went to
+# `board_routine_off`), so Card's table goes.
+SCHEMA_V27 = """
+    DROP TABLE card_off;
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -491,17 +497,6 @@ class CardStore:
         sql = "SELECT * FROM cards WHERE id IN (SELECT MAX(id) FROM cards WHERE board=? AND routine != '' GROUP BY routine)"
         return {r["routine"]: _card(r) for r in self._db.execute(sql, (board,))}
 
-    def off(self, board: str) -> dict[str, str]:
-        """What the board has switched off on this machine (a `routine:<id>`, `watch`, a `stage:<state>`), since when."""
-        return {r[0]: r[1] for r in self._db.execute("SELECT what, since FROM card_off WHERE board=?", (board,))}
-
-    def set_off(self, board: str, what: str, since: str | None) -> None:
-        """`what` switched off since `since`, or, None, on again. Switching off what is off keeps the first time."""
-        if since is None:
-            self._db.execute("DELETE FROM card_off WHERE board=? AND what=?", (board, what))
-        else:
-            self._db.execute("INSERT OR IGNORE INTO card_off (board, what, since) VALUES (?, ?, ?)", (board, what, since))
-
     def told(self, kind: str, cards: Iterable[int]) -> dict[int, tuple[str, ...]]:
         """Of `cards`, those told what `kind` says: the entry (its key's parts) they were told it at."""
         sql = "SELECT card_id, key FROM card_told WHERE kind = ? AND card_id IN (SELECT value FROM json_each(?))"
@@ -569,14 +564,12 @@ class CardStore:
         return [str(x) for x in json.loads(row[0])] if row else []
 
     def purge(self, board: str) -> list[int]:
-        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside), and what
-        the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
+        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside): the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
         gone = [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE board=?", (board,))]
         ids = json.dumps(gone)
         for table in ("card_told", "card_watch", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
-        self._db.execute("DELETE FROM card_off WHERE board=?", (board,))
         return gone
 
     def cards(self, ids: Iterable[int]) -> dict[int, CardEntry]:

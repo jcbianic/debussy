@@ -266,7 +266,7 @@ def test_a_card_is_idle_until_the_stage_steward_is_told(world):
 def test_a_stage_steward_switched_off_after_it_was_told_no_longer_has_the_card(world):
     c = hand(world)
     world.cards.set(c, Change.to_state("landing"))
-    world.cards.switch_steward("flux", "stage:landing", False)
+    world.boards.switch_steward("flux", "stage:landing", False)
     a = seen(world, c)
     assert (a.word, a.kept_by) == ("idle", "")
 

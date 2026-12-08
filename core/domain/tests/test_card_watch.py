@@ -476,10 +476,10 @@ def test_a_switched_off_post_archives_no_keeper_until_it_is_back_on(asking):
     asking.cards.sweep()
     rest(asking)
     asking.cards.set(c, Change.to_state("done"))
-    asking.cards.switch_steward("veille", "watch", False)
+    asking.boards.switch_steward("veille", "watch", False)
     asking.cards.sweep()
     assert [a.archived for a in gardiens(asking)] == [False] and rotations(asking) == []
-    asking.cards.switch_steward("veille", "watch", True)
+    asking.boards.switch_steward("veille", "watch", True)
     asking.cards.sweep()
     assert [a.archived for a in gardiens(asking)] == [True] and len(rotations(asking)) == 1
 
@@ -529,11 +529,11 @@ def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_
 
 def test_the_notices_a_suspended_post_holds_back_are_counted(watched):
     stall(watched, 2)
-    watched.cards.switch_steward("veille", "watch", False)
+    watched.boards.switch_steward("veille", "watch", False)
     watched.cards.sweep()
     watch = keepers(watched)
     assert (watch.status, watch.held) == ("off", 2)
-    watched.cards.switch_steward("veille", "watch", True)
+    watched.boards.switch_steward("veille", "watch", True)
     assert keepers(watched).held == 0
 
 

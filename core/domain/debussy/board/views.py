@@ -112,6 +112,12 @@ class QueueShareView(View):
     share: int = 0  # 0: none, only the instance's cap holds its jobs
 
 
+class Holding(View):
+    """What a board has set aside for its stewards on this machine (`Boards.holding`): the posts switched off, since when."""
+
+    off: dict[str, str] = {}
+
+
 class Removal(View):
     """What goes, or went, with a board that is deleted: its cards, archived ones too."""
 

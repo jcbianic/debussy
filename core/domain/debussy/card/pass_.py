@@ -271,10 +271,10 @@ class Pass:
             rules, cycles = self._boards.rules(board), self._cycle_for(board)
         except DomainError:
             return 0
+        off = self._boards.holding(board).off
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.told("stage", (c.id for c in live))
-            off = self._store.off(board)
             aside = self._store.paused(c.id for c in live)  # summoned by no one: it is due once the card resumes
 
         def entered(card: int) -> builtins.list[str]:
@@ -381,7 +381,7 @@ class Pass:
 
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived frees its
-        place, the guard switched off or not: switched off (`card_off`), it tells nothing and judges nothing, what is due is told once it
+        place, the guard switched off or not: switched off (`Boards.holding`), it tells nothing and judges nothing, what is due is told once it
         is back on. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules, cycles = self._boards.rules(board), self._cycle_for(board)
@@ -389,8 +389,8 @@ class Pass:
             return
         if (o := rules.cards.watch()) is None:
             return
+        off = "watch" in self._boards.holding(board).off
         with self._lock:
-            off = "watch" in self._store.off(board)
             kept = self._store.watched(board)
             ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
             self._store.clear_watch(ending)

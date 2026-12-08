@@ -52,8 +52,6 @@ its verbs:
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
   routined(board)               what a board's routines read of its cards: the places taken, each routine's newest card and whether it
                                 still works; Board runs the routines and asks it (ADR 0065, D5)
-  switch_steward(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
-                                told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in five parts
@@ -2559,6 +2557,7 @@ class Cards:
         rules = cycles if cycles is not None else Cycles.none()
         owners = [d.owner(c.id) for c in cards]
         ends = [s.id for s in rules.cards.states if s.end]
+        off = self._boards.holding(board).off if cycles is not None else {}  # Board's, read outside the lock: the ledger alone
         with self._lock:
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *rules.cards.weighed))
             held = self._artifacts.of_each(owners)
@@ -2568,7 +2567,6 @@ class Cards:
             staged = self._store.told("stage", (c.id for c in cards))
             missed = self._missed(cards, cycles)
             kept = self._store.watched(board) if cycles is not None else {}
-            off = self._store.off(board) if cycles is not None else {}
             line = {c.id: c for c in cards if c.archived_at is None}
             if cycles is not None:
                 everyone = population if population is not None else self._store.listed(board=board, outside=ends)
@@ -2920,6 +2918,7 @@ class Cards:
         for a in owned[f"board:{board}"].assignments:  # the newest first
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
+        off = self._boards.holding(board).off
         guarded = cycles.cards.watched
         unfinished, activities, spoke, facts_of = self._unfinished(board, cycles) if guarded else ([], {}, {}, {})
         candidates = self._signalled(cycles, unfinished, activities, spoke, facts_of) if guarded else []
@@ -2929,7 +2928,6 @@ class Cards:
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", {c.id for c in unfinished} | {c.id for c, *_ in candidates})
             stage_keys = self._store.told("stage", (c.id for c in every))
-            off = self._store.off(board)
             lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
             signals = self._journals.last([d.owner(c.id) for c in live], ("watch",)) if guarded else {}
             moves = self._journals.of_each([d.owner(c) for c in stage_keys], ("state",))
@@ -3111,18 +3109,6 @@ class Cards:
                 )
             )
         return out
-
-    def switch_steward(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
-        """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
-        switched on or off on this machine, and what watches the board as it is now (card 56): off, the pass tells it nothing, a session
-        at work goes on, and what is due is told once it is back on. The board's file is not touched. Not the Director's alone (as
-        `switch`), and not written to any journal."""
-        board = checked_id(board)
-        if post not in {m.id for m in self.stewards(board).stewards}:
-            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
-        with self._lock:
-            self._store.set_off(board, post, None if on else self._clock())
-        return self.stewards(board)
 
     def relieve_steward(self, board: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
         """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first

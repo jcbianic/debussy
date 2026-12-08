@@ -153,6 +153,14 @@ SCHEMA_V17 = """
     CREATE TABLE board_hidden (board TEXT NOT NULL, director TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, director));
 """
 
+# The stewards' posts a board has switched off on this machine (`watch`, `stage:<state>`), since when (card 410, T1): a post with no row is on.
+# Board runs its stewards, so the switch is its own, as `board_routine_off` is: the rows Card kept in `card_off` that no routine owns are
+# taken over, and Card drops its table. No foreign key: a card's number is never reused, a board's rows leave with it.
+SCHEMA_V18 = """
+    CREATE TABLE board_post_off (board TEXT NOT NULL, post TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, post));
+    INSERT INTO board_post_off (board, post, since) SELECT board, what, since FROM card_off WHERE what NOT LIKE 'routine:%';
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -240,6 +248,17 @@ class BoardStore:
             self._db.execute("INSERT OR IGNORE INTO board_routine_off (board, routine, since) VALUES (?, ?, ?)", (id, routine, since))
         else:
             self._db.execute("DELETE FROM board_routine_off WHERE board=? AND routine=?", (id, routine))
+
+    def posts_off(self, id: str) -> dict[str, str]:
+        """The stewards' posts of the board switched off on this machine (`watch`, `stage:<state>`), since when."""
+        return {str(r[0]): str(r[1]) for r in self._db.execute("SELECT post, since FROM board_post_off WHERE board=?", (id,))}
+
+    def set_post_off(self, id: str, post: str, since: str | None) -> None:
+        """The post switched off since `since`, or, None, on again. One already off keeps its first time."""
+        if since is None:
+            self._db.execute("DELETE FROM board_post_off WHERE board=? AND post=?", (id, post))
+        else:
+            self._db.execute("INSERT OR IGNORE INTO board_post_off (board, post, since) VALUES (?, ?, ?)", (id, post, since))
 
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
@@ -332,6 +351,7 @@ class BoardStore:
             "board_preset",
             "board_issue_groups",
             "board_routine_off",
+            "board_post_off",
             "board_hidden",
         ):
             self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))

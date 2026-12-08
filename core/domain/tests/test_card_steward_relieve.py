@@ -137,7 +137,7 @@ def test_the_boards_relieve_is_refused_while_the_steward_works(world):
 
 def test_a_steward_switched_off_is_not_relieved(world):
     kept(world)
-    world.cards.switch_steward("veille", "watch", False)
+    world.boards.switch_steward("veille", "watch", False)
     assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "OFF")
 
 

@@ -589,9 +589,6 @@ class World:
             None
         )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
-        self.served: Callable[[str], Any] = lambda id: self.cards.served(
-            id
-        )  # what the agents serve on a board: Card's, a test may hand a made-up port
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroupView]] = []
@@ -625,10 +622,6 @@ class World:
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
-            held=lambda id: self.cards.held(id),
-            purge=lambda id: self.cards.purge(id),
-            served=lambda id: self.served(id),
-            entered=lambda board, state, since: self.cards.entered(board, state, since),
             clock=clock,
             ids=self.registry,
             draft=self.draft,

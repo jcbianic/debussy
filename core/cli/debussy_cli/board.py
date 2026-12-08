@@ -742,7 +742,7 @@ def stewards(id: Id = "", as_json: Json = False) -> None:
 def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward on again, on this machine: what was due while it was off is told once."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch_steward(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
+    output(debussy.boards.switch_steward(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
 
 
 @steward_app.command("off")
@@ -750,7 +750,7 @@ def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
 def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
+    output(debussy.boards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
 
 
 @steward_app.command("relieve")
