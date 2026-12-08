@@ -2,13 +2,13 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem } from "../utils/cardFeedback";
+import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem } from "../utils/cardFeedback";
 import { cardKept } from "../utils/cardDrafts";
 import type { CardComment, CardDetail, CardRefusal } from "../utils/cards";
 
 /** The cards whose review is going out: a second send of the same card (another button of the page) waits for nothing, it does not start. */
 const going = new Set<string>();
-const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
+const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; focus: Ref<number | null>; users: number; read: boolean }>();
 
 const stored = (card: string): CardFeedbackItem[] => {
   try { return cardFeedbackRead(globalThis.sessionStorage?.getItem(cardFeedbackStore(card)) ?? null); } catch { return []; }
@@ -31,7 +31,7 @@ export function useCardFeedback(card: () => string) {
   const refresh = () => read.refresh();
   const sending = useAct();
   const acquire = (c: string) => {
-    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), users: 0, read: false };
+    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), focus: ref<number | null>(null), users: 0, read: false };
     found.users += 1;
     shared.set(c, found);
     return found;
@@ -48,7 +48,11 @@ export function useCardFeedback(card: () => string) {
   watch(card, (c) => { release(at); at = c; buffer.value = acquire(c); load(); });
   onBeforeUnmount(() => release(at));
   const items = computed(() => buffer.value.items.value);
+  /** The item the rail and the text have lit up, by its place in the buffer: shared by every mount of the card, and put out whenever the buffer changes (the places move when an item goes). */
+  const focus = computed({ get: () => buffer.value.focus.value, set: (i: number | null) => { buffer.value.focus.value = i; } });
+  const numbers = computed(() => cardFeedbackNumbers(items.value));
   const commit = (next: CardFeedbackItem[]) => {
+    buffer.value.focus.value = null;
     buffer.value.items.value = next.map((i) => (i.files?.length ? { ...i, attached: i.files.map((f) => f.name) } : i));
     keep(at, buffer.value.items.value);
   };
@@ -97,5 +101,5 @@ export function useCardFeedback(card: () => string) {
     const deposit = detail()?.groups.flatMap((g) => g.types).flatMap((s) => s.versions).flatMap((v) => v.deposits).find((d) => d.id === first);
     return cardFeedbackTo(detail()?.handler, deposit?.actor_kind === "session" ? deposit.actor_name : "");
   });
-  return { items, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
+  return { items, numbers, focus, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
 }

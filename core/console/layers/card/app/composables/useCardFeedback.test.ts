@@ -300,3 +300,18 @@ test("the way back is not worked out before the window or the form asks for it, 
   assert.equal((gateway.to("POST /api/cards/15/decisions")[0]!.body as { seen: number }).seen, 3);
   await unmount();
 });
+
+test("415:C10 the focus is shared by two mounts of the same card, and goes when the buffer changes", async () => {
+  fresh();
+  const a = await mountComposable(() => use("8"));
+  const b = await mountComposable(() => use("8"));
+  a.result.add(item({ line: 4 }));
+  a.result.add(item({ line: 2 }));
+  assert.deepEqual(a.result.numbers.value, [2, 1]);
+  a.result.focus.value = 1;
+  assert.equal(b.result.focus.value, 1);
+  a.result.discard(0);   // an index in the buffer moves when an item goes: the focus would point at another item
+  assert.equal(b.result.focus.value, null);
+  await a.unmount();
+  await b.unmount();
+});
