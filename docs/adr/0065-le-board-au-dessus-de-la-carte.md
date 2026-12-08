@@ -120,6 +120,17 @@ au total. L'ordre de la passe reste « Card puis Board ». Board appelle Card pa
 quatre lambdas de `board.wire` tombent ; la liaison tardive `cards=lambda: cards` reste, Card étant câblée après Board.
 *Première étape faite* : l'interrupteur d'un steward est une table de Board, `board_post_off`, qui reprend les lignes de `card_off` qui ne
 sont pas des routines ; `Boards.switch_steward` écrit, `Boards.holding` dit, et Card supprime `card_off`.
+*Deuxième étape faite* (T2, les stage stewards) : Board prévient chaque entrée à son steward (ou à l'archiviste, avec son budget, `ARCHIVED_PER_PASS`),
+dans `board/stewards.py`, ses règles pures dans `board/notices.py`. La preuve `stage` est une table de Board, `board_told`, qui reprend les lignes
+`stage` de `card_told` ; Board écrit la ligne `staged` au journal de la carte, avec la preuve, dans une seule transaction. `Cards.signals(board)`
+naît : l'entrée de chaque carte vivante, celles mises à part, et les états traversés des cartes demandées. **Le port gagne trois verbes, et le dit** :
+`holding` dit en plus l'entrée de chaque carte prévenue à son stage steward (`staged`), car l'activité d'une carte (`handed`) en dépend ;
+`tell_post` porte à un steward la réponse à une question qu'il a posée ; `entered_state` est ce que Card demande quand une carte change d'état, pour
+que le steward soit prévenu tout de suite, comme avant, et non à la passe suivante (Card ne peut pas nommer Board, et le cadrage n'autorise aucun
+changement visible). Même justification que `holding` : sans ces lectures et ces appels, il faudrait garder les preuves et la passe à Card, et la
+frontière tomberait. **Bilan du port** : il a maintenant 18 verbes. Il perd `tell` et `end_rotation` en T3 et `relieve` en T4 : **15 à la fin de T4**,
+`holding`, `tell_post` et `entered_state` restant, le plus bas que cette frontière permet. L'ordre de la passe devient « Card (start, announce, wakes,
+reunions), puis Board (stage, puis routines) » : une entrée qui réveille un post et nomme aussi un stage steward est dite d'abord au post.
 
 ## Ce qui reste ouvert
 
