@@ -169,6 +169,15 @@ def test_init_declares_the_default_library_without_copying_it_and_keeps_a_librar
     assert (tmp_path / "b" / "library.toml").read_text() == "# mine\n" and "library.toml" not in kept.files
 
 
+@pytest.mark.proves("421:C2")
+def test_init_declares_no_library_when_it_is_not_asked_to_and_the_setup_says_what_is_left(world, tmp_path):
+    made = init(tmp_path, "Acme", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git", library=False)
+    assert not (tmp_path / "library.toml").exists() and "library.toml" not in made.files
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=made.instance))
+    s = k.setup()
+    assert [x.id for x in s.steps if not x.done][:2] == ["library", "steward"] and s.next == "library"
+
+
 def test_init_writes_the_language_french_unless_asked_otherwise(tmp_path):
     up = "https://example.org/debussy.git"
     fr = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
@@ -652,3 +661,54 @@ def test_modified_files_never_make_a_gap(world, repo, tmp_path):
 def test_without_an_instance_the_repository_is_none(world, tmp_path):
     k = world.keeper(Settings(home=None, runtime=tmp_path / "state"))
     assert k.repository(fresh=True).state == "none"
+
+
+# ---------------------------------------------------------------------------------------------------------------- the setup (ADR 0117)
+
+
+def test_a_new_instance_has_its_product_and_nothing_else_set_up(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    s = k.setup()
+    assert ([x.id for x in s.steps if x.done], s.next, s.count, s.open) == (["product"], "library", 1, True)
+
+
+def test_the_setup_of_debussy_running_bare_is_refused(world):
+    with pytest.raises(DomainError) as e:
+        world.instance.setup()
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_INSTANCE")
+
+
+def test_the_instance_s_own_agent_for_its_steward_and_a_born_steward_on_the_core_template_leave_the_step_to_do(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    k.start("Bonjour")  # the steward is born, played by the core's template
+    assert "steward" not in [x.id for x in k.setup().steps if x.done]
+
+
+def test_a_subject_on_the_thread_setup_makes_the_proposal_done_with_its_session(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    assert next(x for x in k.setup().steps if x.id == "proposal").done is False
+    k._upkeep.start("Propose", subject="s", topic="Mise en route", thread="setup")
+    step = next(x for x in k.setup().steps if x.id == "proposal")
+    assert step.done and step.session
+
+
+@pytest.mark.proves("421:C5")
+def test_start_setup_opens_a_subject_on_the_thread_setup_told_the_product_and_the_seven_states(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    told = k.start_setup("")
+    s = world.sessions.get(told.session).session
+    assert s.title == "Mise en route"
+    [launch, _] = world.agent.launches[0]
+    assert "acme/app" in launch.prompt and "onboard-instance" in launch.prompt
+    for step in ("product", "library", "steward", "proposal", "board", "agents", "card"):
+        assert f"`{step}`" in launch.prompt
+    assert "debussy " not in launch.prompt.split("\n\n---\n\n", 2)[1]  # the subject tells no command
+    done = next(x for x in k.setup().steps if x.id == "proposal")
+    assert done.done and done.session == told.session
+    assert world.sessions.get(k.start_setup("Analyse-le").session).session.title == "Analyse-le"
+
+
+def test_start_setup_of_debussy_running_bare_is_refused(world):
+    with pytest.raises(DomainError) as e:
+        world.instance.start_setup("x")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_INSTANCE")

@@ -35,6 +35,9 @@ export type Change = Schemas["Change"];
  * draws it. An update says its `target` (the version an installed Debussy goes to) and its `stage` (preparing, ready, switching) while it goes;
  * its pin is a pull request merged before the cycle is asked (card 331, T7), which `pin` and the stage `pinning` no longer say. */
 export type Phase = Required<Schemas["Phase"]>;
+/** Where the instance stands in its setup (GET /instance/setup): seven steps, the next one, whether the region shows (ADR 0117). */
+export type InstanceSetup = Schemas["Setup"];
+export type InstanceSetupStep = Schemas["SetupStep"];
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
 /** The instance's steward as the assignments say it (GET /assignments/instance-steward): its key names its persona. */

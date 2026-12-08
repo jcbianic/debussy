@@ -1,7 +1,7 @@
 // The Home's presentation, with no Vue or Nuxt at run time (types aside): the cards that await the Director set out by board, the one light that says whether
 // Debussy runs, and the band of figures above them. The domain computed what waits (`/cards/awaiting`, the instance's attention) and each level (capacity, machine, quota): this
 // only groups, orders groups and takes the worst of the levels already judged. A read that failed is « unknown », never « ok ».
-import type { Ref } from "vue";
+import type { Component, Ref } from "vue";
 import type { Schemas } from "./gateway.gen";
 import type { Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
@@ -43,6 +43,8 @@ export interface HomeReads {
   /** « + Demande »: the layout's dialog, which the Home's button opens, and the thread its last request made, to mark. */
   openDemand?: () => void; fresh?: Reading<{ session: string; card: number } | null>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
+  /** The setup region of the instance (ADR 0117): a component the layout hands over, so that the shell names no brick; it takes `mode` and draws nothing when the setup is not open. */
+  setup?: Component;
 }
 
 /** The board a group is drawn for: its name, tint and icon when the list of boards knows them. */

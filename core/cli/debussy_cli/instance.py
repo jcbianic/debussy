@@ -9,12 +9,14 @@ debussy instance curtain [--json]
                                  the scene of the waiting screen the instance declares (`[instance] curtain`), checked as the console
                                  gets it: its file, its layers and its weight, or `no curtain: the lake` (0); the reason, with the
                                  line, when the file is refused (2)
-debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--language fr|en] [--dev]
+debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--language fr|en] [--dev] [--library|--no-library]
     a new instance in D (default: here): its debussy.toml (`language`, the console's for a browser that chose none: fr by default, 2 for another), a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, pinned by path,
-    with no tag. It writes files only: making D a git repository is yours. What is missing is asked on a
-    terminal; without one it is invalid (2). Never in
-    Debussy's checkout (2). `debussy start` offers it where it finds no instance.
+    with no tag. It writes files, and the default library's copy, steward, persona and cast line; it never migrates the ledger. Making D a git repository is yours. What is missing is asked on a
+    terminal (the name, the Product, the language, then a confirmation: plug the default library and pull its instance steward, yes
+    unless `--no-library`); without one it is invalid (2). Never in
+    Debussy's checkout (2). `debussy start` offers it where it finds no instance. The last line it says gives the console's address
+    and `debussy instance setup` (ADR 0117 D2)
 debussy instance rename NAME
     the instance's new name, the label the console shows, written in `debussy.toml` (comments kept); its `id`, which names its state, stays.
     The console reads it again at `debussy instance restart`
@@ -24,6 +26,11 @@ debussy instance agents list|pull|diff|check
 debussy instance personas list|pull|upgrade|keep
     the personas a plugged library offers, pulled with their avatar, replaced or kept when their source moved; `cast.toml` is never touched
     (instance_personas.py)
+debussy instance setup [--json] [--equip]
+    where the instance stands in its setup (ADR 0117): the seven steps (product, library, steward, proposal, board, agents, card), `[x]` or `[ ]`,
+    each with its proof, then the next one and the console's address; it changes nothing and exits 0, but with `--equip`, which first does what
+    `init` does of the default library (its copy, the steward, its persona, the cast's line: each step skipped when done), for a library
+    that did not answer; the Director's alone (3)
 debussy instance reload [--json]
     what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
     pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version
@@ -63,11 +70,23 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 import typer
 
-from debussy.instance import Aligned, Created, CurtainView, InstanceRepository, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import (
+    DEFAULT_LIBRARY,
+    Aligned,
+    Created,
+    CurtainView,
+    Equipped,
+    InstanceRepository,
+    Reloaded,
+    Setup,
+    Shortcuts,
+    chosen_shortcuts,
+)
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import checkout, instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.instance_agents import commands
 
 if TYPE_CHECKING:
     from debussy.build import Debussy
@@ -156,33 +175,69 @@ def init(
     name: Annotated[str, typer.Option(help="Its name, as the console shows it (default on a terminal: the folder's name).")] = "",
     product: Annotated[str, typer.Option(help="The Product: the repository it moves forward, owner/name.")] = "",
     folder: Annotated[Path, typer.Option(help="Where (default: here).")] = Path("."),
-    language: Annotated[str, typer.Option(help="The console's language for a browser that chose none: fr or en.")] = "fr",
+    language: Annotated[str, typer.Option(help="The console's language for a browser that chose none: fr (default) or en.")] = "",
     dev: Annotated[bool, typer.Option("--dev", help="Pin this checkout by path, with no tag.")] = False,
+    library: Annotated[
+        bool | None,
+        typer.Option(
+            "--library/--no-library", help=f"Plug {DEFAULT_LIBRARY} and pull its instance steward (asked on a terminal, yes by default)."
+        ),
+    ] = None,
 ) -> None:
-    """Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."""
-    made = create(folder.resolve(), name, product, dev=dev or None, language=language)
-    said(made)
-    # to the end: Claude Code reachable; else the instance is made, and says what is left (the first login is founded by `debussy start`)
-    preflight.ensure(Settings.from_env({**wiring.settings().env, "DEBUSSY_INSTANCE": str(made.instance.folder)}))
+    """Create an instance: its debussy.toml, a pyproject.toml that pins this Debussy, and the default library with its steward."""
+    made = create(folder.resolve(), name, product, dev=dev or None, language=language, library=library)
+    s = Settings.from_env({**wiring.settings().env, "DEBUSSY_INSTANCE": str(made.instance.folder)})
+    try:
+        # to the end: Claude Code reachable, the first login is founded by `debussy start`; else the instance is made, and says what is left
+        preflight.ensure(s)
+    finally:
+        typer.echo(f"next: `debussy start`, then open {stack.Site.of(s).console_url}; `debussy instance setup` says what is left")
 
 
-def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None, language: str = "fr") -> Created:
-    """A new instance in `folder`, what is missing asked on a terminal (its name, its Product, whether to pin the checkout); the rules are the instance module's.
-    `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only)."""
+def create(
+    folder: Path, name: str = "", product: str = "", *, dev: bool | None = None, language: str = "", library: bool | None = None
+) -> Created:
+    """A new instance in `folder`, what is missing asked on a terminal (its name, its Product, its language, whether to pin the checkout, whether to
+    plug the default library in); the rules are the instance module's. It is said, then equipped when the library is plugged (`equip`).
+    `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only).
+    `library`: None asks on a terminal, and is yes elsewhere."""
     s = wiring.settings()
     if wiring.interactive():
         name = name or typer.prompt("Name of the instance", default=folder.name)
         product = product or typer.prompt("Product, the repository it moves forward (owner/name)")
+        language = language or typer.prompt("Language of the console (fr or en)", default="fr")
         if dev is None and s.home is not None:
             dev = typer.confirm(f"Pin this checkout ({s.home}) by path, with no tag?", default=False)
-    made = define(folder, name, product, s, dev=bool(dev), language=language)
+        if library is None:
+            library = typer.confirm(f"Plug {DEFAULT_LIBRARY} and pull its instance steward?", default=True)
+    plug = library is not False
+    made = define(folder, name, product, s, dev=bool(dev), language=language or "fr", library=plug)
+    said(made)
+    if plug:
+        equip(Settings.from_env({**s.env, "DEBUSSY_INSTANCE": str(made.instance.folder)}))
     return made
 
 
 def said(made: Created) -> None:
     i = made.instance
     typer.echo(f"instance {i.id} ({i.name}) created in {i.folder}: {', '.join(made.files)}; product {i.product}")
-    typer.echo("no board yet (Debussy emits a board's id): once started, make the first with `debussy board create --name <its name>`")
+
+
+def equipped(s: Settings) -> Equipped:
+    """What the default library gives the instance `s` names (`Keeper.equip`), on the registry as any opener finds it: it is never migrated nor
+    claimed here (only `debussy start` does), and a ledger behind this code is refused as everywhere."""
+    d = wiring.debussy(s)
+    d.assignments.cited(commands())  # what the CLI has: the agent's screen checks the commands it cites against it
+    return d.instance.equip(caller_of(d))
+
+
+def equip(s: Settings) -> None:
+    """Equip the instance and say it: the steps done, or the one left and why (the init goes on, `debussy instance setup --equip` does the rest)."""
+    got = equipped(s)
+    if got.left:
+        typer.echo(f"equip: {got.left} left ({got.why}); `debussy instance setup --equip` does it again")
+    else:
+        typer.echo(f"equipped: {', '.join(got.done)}")
 
 
 @app.command()
@@ -310,6 +365,27 @@ def aligned(a: Aligned) -> str:
         lines.append(reloaded(a.reloaded))
     lines += [f"invalid, left as it was: {f}" for f in a.invalid]
     return "\n".join(lines)
+
+
+@app.command()
+@guarded
+def setup(
+    as_json: Json = False,
+    equip_: Annotated[bool, typer.Option("--equip", help="First do what `init` does of the default library, again.")] = False,
+) -> None:
+    """Where the instance stands in its setup: seven steps, each with its proof, the next one and the console's address. It says and exits 0
+    whatever it finds, and changes nothing but with `--equip` (the default library's steps again, ADR 0117)."""
+    s = wiring.settings()
+    if equip_:
+        equip(s)
+    found = wiring.debussy().instance.setup()
+    url = stack.Site.of(s).console_url
+
+    def say(v: Setup) -> str:
+        rows = [f"[{'x' if x.done else ' '}] {x.id:<9} {x.detail}".rstrip() for x in v.steps]
+        return "\n".join([*rows, f"next {v.next or '-'}", f"console {url}"])
+
+    output(found, as_json, say)
 
 
 @app.command()

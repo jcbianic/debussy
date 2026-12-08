@@ -8,6 +8,7 @@ bricks' own tests (`domain/tests/`)."""
 
 import functools
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -15,12 +16,13 @@ import typer.main
 import typer.testing
 from typer.testing import CliRunner, Result
 
+from debussy.instance import Equipped
 from debussy.kernel import settings as kernel_settings
 from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell, Told
 from debussy_cli import app as debussy
-from debussy_cli import stack, wiring
+from debussy_cli import instance, stack, wiring
 
 run = CliRunner()
 
@@ -162,12 +164,22 @@ def installed_verb(monkeypatch, tmp_path) -> Callable[..., Result]:
     return invoke
 
 
-@pytest.fixture
-def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
+class Bare:
     """A verb run in `here` (default: an empty `tmp_path/work`) where no instance is defined, Debussy's checkout in `tmp_path/home`, the
-    state under `tmp_path/state`; `tty`: a person answers (`input`)."""
+    state under `tmp_path/state`; `tty`: a person answers (`input`). The default library is the network's: `equips` is what it gave (a test
+    says another), `equipped` the instances it was asked for (test_instance_equip.py plays the real one)."""
 
-    def invoke(*args: str, tty: bool = False, input: str | None = None, here=None) -> Result:
+    def __init__(self, monkeypatch, tmp_path):
+        self.monkeypatch, self.tmp_path = monkeypatch, tmp_path
+        self.equips = Equipped(done=["source", "agent", "persona", "cast"], left="")
+        self.equipped: list[Path | None] = []
+
+    def _equip(self, s: Settings) -> Equipped:
+        self.equipped.append(s.instance.folder if s.instance else None)
+        return self.equips
+
+    def __call__(self, *args: str, tty: bool = False, input: str | None = None, here=None) -> Result:
+        monkeypatch, tmp_path = self.monkeypatch, self.tmp_path
         home, here = tmp_path / "home", here or tmp_path / "work"
         (home / "core").mkdir(parents=True, exist_ok=True)
         (home / "core" / "pyproject.toml").touch()  # a checkout of Debussy: its workspace
@@ -179,6 +191,10 @@ def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
         monkeypatch.setattr(wiring, "interactive", lambda: tty)
         monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
         monkeypatch.setattr(stack, "running", lambda s: None)
+        monkeypatch.setattr(instance, "equipped", self._equip)
         return run.invoke(debussy.app, list(args), input=input)
 
-    return invoke
+
+@pytest.fixture
+def bare(monkeypatch, tmp_path) -> Bare:
+    return Bare(monkeypatch, tmp_path)

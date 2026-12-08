@@ -113,6 +113,10 @@ definition, its boards, its agents and its library, which may edit itself. Its D
 Debussy only (ADR 0015). French: *instance*.
 _Avoid_: Deployment, project, fork
 
+**Setup**:
+Where an instance stands in its getting started: seven steps worked out from what exists, never stored, with the next one to do (ADR 0117). French: *mise en route*.
+_Avoid_: wizard, installation
+
 **Product**:
 The repository an instance moves forward, the one its sessions work on and deliver to: one per instance, and not the instance's own
 repository. French: *produit*.

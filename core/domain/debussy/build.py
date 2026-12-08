@@ -361,6 +361,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         queue_held=lambda: line.held(),
         closed=lambda: accounts.quota().closed,
         quota_queued=lambda: cards.quota_queued(),
+        carded=lambda: cards.list(limit=1).total > 0,
         extensions=lambda: extensions.report,
         upstream=upstream,
         draft=draft,

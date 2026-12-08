@@ -1,5 +1,7 @@
 # ADR 0015 — L'instance : un dépôt à elle, Debussy en dépendance épinglée, son état hors du dépôt
 
+**Amendé par l'ADR 0117** : `instance init` pose trois questions et une confirmation, branche la bibliothèque par défaut et tire l'intendant.
+
 **Statut** : accepté (2026-11-08, le Directeur : « Ça me va »). Première livraison : la définition et les versions (voir « Ce qui
 est livré, ce qui suit »).
 

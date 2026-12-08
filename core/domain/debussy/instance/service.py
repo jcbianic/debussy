@@ -19,6 +19,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         the kind `palette` of the library, data only (ADR 0093, D3): see copied.py
     styles(), preview_style(word, source), pull_style(word, source, version, caller)
                         the kind `style` of the library, data only (ADR 0093, D12): the same mechanism, the grammar of style.py
+    setup()             where the instance stands in its setup: seven steps worked out from what exists, `next`, and whether the console shows
+                        the region (setup.py, ADR 0117)
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Steward's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
@@ -27,6 +29,9 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
     start_shortcuts(text, commands, caller)
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
+    start_setup(text, caller, files)
+                        the steward's proposal for a new instance: a subject on the thread `setup`, told the Product, the sources and the
+                        steps' states, and pointed to the skill `onboard-instance` (ADR 0117); NOT_FOUND `NO_INSTANCE` when bare
     start_extensions(text, extension, caller)
                         a new session of the instance on its extensions, or on one of them (`extension`: its name): told how they are
                         declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
@@ -69,7 +74,7 @@ from debussy import git
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, palette, rename, rewording, style
+from debussy.instance import curtain, equip, palette, rename, rewording, setup, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -78,12 +83,15 @@ from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Outcome, Worktree
+from debussy.instance.equip import Equipped
 from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch
 from debussy.instance.rewording import Reworded, Rewording
+from debussy.instance.scaffold import DEFAULT_LIBRARY
+from debussy.instance.setup import SETUP_THREAD, SETUP_TOPIC, Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -160,11 +168,12 @@ class Keeper:
         upstream: Upstream | None = None,
         draft: Worktree | None = None,
         watch: Watch | None = None,
+        carded: Callable[[], bool] = lambda: False,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
-        self._repo = watch
+        self._repo, self._lib, self._carded = watch, upstream, carded
         self._sessions, self._assignments = sessions, assignments
         here = definition.folder if definition else None
         self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
@@ -383,6 +392,35 @@ class Keeper:
         if kind is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque d'où tirer une palette ou un style")
         return kind
+
+    def setup(self) -> Setup:
+        """Where the instance stands in its setup (setup.py): seven steps worked out from what exists, nothing stored (ADR 0117). NOT_FOUND
+        `NO_INSTANCE` when Debussy runs bare."""
+        i = self._need()
+        return setup.steps(
+            product=i.product or "",
+            sources=[s.source for s in self._lib.skills.sources()] if self._lib is not None else [],
+            source=DEFAULT_LIBRARY,
+            card=self._carded(),
+            **self._upkeep.setup_facts(),
+        )
+
+    def start_setup(self, text: str, caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
+        """The steward's proposal (ADR 0117 D3): a subject on the thread `setup`, told the Product, the sources and the seven steps'
+        states, and the skill that says how. Open to whoever may start an extensions subject."""
+        i = self._need()
+        sources = [s.source for s in self._lib.skills.sources()] if self._lib is not None else []
+        subject = setup.brief(self.setup(), i.product or "", sources)
+        return self._upkeep.start(text, caller, subject=subject, topic=SETUP_TOPIC, thread=SETUP_THREAD, files=files)
+
+    def equip(self, caller: Caller) -> Equipped:
+        """What the default library gives the instance (equip.py): its copy, the steward's agent, its persona and the cast's line, each step
+        skipped when done. A source that does not answer stops it there and says why, raising nothing. REFUSED `DIRECTOR` to a session
+        and NOT_FOUND `NO_INSTANCE` when Debussy runs bare."""
+        self._need()
+        if self._lib is None or self._assignments is None:
+            raise not_found("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque à brancher")
+        return equip.equip(self._lib, self._assignments, caller, DEFAULT_LIBRARY, STEWARD)
 
     def start(self, text: str = "", caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
         return self._upkeep.start(text, caller, files=files)
