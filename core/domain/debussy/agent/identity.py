@@ -32,7 +32,7 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
                                told who plays it (`persona`: the persona of the day, never the file's)
     agent.kept()               the agent as an assignment keeps the one it was born of: its role, no persona, no title
     conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
-    owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
+    owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, and a line to the command for the others')
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
@@ -445,25 +445,21 @@ def conflict(agents: Mapping[str, Agent], of: str = "") -> str | None:
 
 
 def owning(agent: str, agents: Mapping[str, Agent]) -> str:
-    """What the first message of the session of `agent` tells of the documents kept: its own, then those the others keep and how it
-    stands to each; empty when no one keeps any."""
+    """What the first message of the session of `agent` tells of the documents kept: its own, then, when another agent keeps any, one
+    line that points to `debussy agent documents` (which lists those its team keeps); empty when no one keeps any."""
     mine = agents[agent].owns or ()
-    others = [(id, o) for id, a in sorted(agents.items()) if id != agent for o in a.owns or ()]
+    others = any(a.owns for id, a in agents.items() if id != agent)
     lines = []
     if mine:
         lines += ["Documents que tu gardes (toi seul les écris ; les autres te passent une requête, tu décides, tu écris, tu réponds) :"]
         lines += [f"- {o.path} ({_MODE_OWN[o.mode]})" for o in mine]
     if others:
-        lines += ["Documents gardés par d'autres agents (n'y écris jamais ; pour un changement, adresse une requête au poste du gardien) :"]
-        lines += [f"- {o.path}, gardé par {id} ({_MODE_OTHER[o.mode]})" for id, o in others]
+        lines += [POINTER]
     return "\n".join(lines)
 
 
 _MODE_OWN = {"shared": "partagé : les autres le lisent", "strict": "strict : les autres ne le lisent pas, ils te posent leurs questions"}
-_MODE_OTHER = {
-    "shared": "partagé : tu peux le lire",
-    "strict": "strict : ne le lis pas, ni ne le cherche ; pose ta question au gardien par une requête",
-}
+POINTER = "Avant d'écrire un document, lance `debussy agent documents` : il liste ceux que garde ton équipe, et que tu ne dois pas écrire."
 
 
 def _basic(text: str) -> str:

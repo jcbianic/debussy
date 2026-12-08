@@ -515,6 +515,24 @@ def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_t
     assert team("director") is None and team("hr") is None and team("card:999") is None and team("agent:x") is None
 
 
+def test_the_members_of_an_owner_are_its_boards_whole_team_bounded_or_not(tmp_path):  # 420
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "cage.toml").write_text("")
+    d.assignments._ids.adopt(["cage"], "agent")
+    d.boards.edit(
+        "a",
+        '[board]\nname = "a"\nrecruits = ["cage"]\n[[states]]\nid = "build"\n[[states]]\nid = "landing"\n[[types]]\nid = "card"\nlabel = "Carte"\n',
+        DIRECTOR,
+    )
+    on_a, on_b = d.cards.create(NewCard(title="x", board="a")).id, d.cards.create(NewCard(title="y", board="b")).id
+    members = build.team_members(d.cards, d.boards)
+    assert members(f"card:{on_a}") == ("board:a", ["board-steward", "cage"]) == members("board:a")
+    assert members(f"card:{on_b}") == ("board:b", ["board-steward"]) == members("board:b")  # no `recruits` key: the holders, not None
+    for none in ("director", "hr", "card:999", "board:zz", "agent:x"):
+        assert members(none) is None
+
+
 def test_without_env_local_the_instance_has_its_own_hidden_vibe_folder(tmp_path):
     folder = _acme(tmp_path)
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})

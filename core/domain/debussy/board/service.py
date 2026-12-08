@@ -1181,20 +1181,20 @@ class Boards:
             for a in [known.get(id)]
         ]
 
-    def team(self, key: str) -> builtins.list[str] | None:
+    def team(self, key: str, *, whole: bool = False) -> builtins.list[str] | None:
         """What a delegation born under the board is bounded to (ADR 0079): the agents that hold its posts, then those `[board] recruits`
         lists, by id, each once. None when the definition has no `recruits` key (nothing is bounded), no longer reads, or there is no such
-        board: its cards wait on that already. A read of the ledger alone: the agents' files are not read."""
+        board: its cards wait on that already. With `whole`, the team whether or not it is bounded (the holders alone when the key is missing,
+        card 420), None only for no board. A read of the ledger alone: the agents' files are not read."""
         try:
             with self._lock:
                 b = self._need(key)
             x = _read(b)
         except DomainError:
             return None
-        if x.recruits is None:
+        if x.recruits is None and not whole:
             return None
-        held = [post.agent for _, post in x.posts()]
-        return list(dict.fromkeys([*held, *x.recruits]))
+        return list(x.team())
 
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
         """The agents the instance declares that are not of the board's team (no post held, none listed in `recruits`), in the

@@ -879,21 +879,18 @@ def test_an_agents_brief_opens_its_first_message_before_the_data_a_birth_brings(
     assert body.index("Tu es le chef du ticket.") < body.index("Le ticket 12.") < body.index("go")
 
 
-def test_a_keeper_is_told_its_documents_and_the_others_those_kept_by_the_keeper_with_their_mode(world):
+def test_a_keeper_keeps_its_block_and_the_others_are_told_one_line_that_points_to_the_command(world):  # 420:C1
     declare(world, "architect", 'owns = ["docs/architecture/", { path = "instance:roadmap", mode = "strict" }]\n')
     declare(world, "lead", "")
     keeper = world.sessions.get(tell(world, "arch-1", "go", Birth(role="architect", owner="ticket:1")).session).messages[0].body
     other = world.sessions.get(tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:2")).session).messages[0].body
     assert "Documents que tu gardes" in keeper and "- repo:docs/architecture (partagé" in keeper and "- instance:roadmap (strict" in keeper
-    assert "Documents gardés par d'autres" not in keeper
-    assert "- repo:docs/architecture, gardé par architect (partagé : tu peux le lire)" in other
-    assert "- instance:roadmap, gardé par architect (strict : ne le lis pas" in other
+    assert "debussy agent documents" not in keeper  # alone to keep any: nothing of the others to point to
+    pointer = [line for line in other.splitlines() if "debussy agent documents" in line]
+    assert len(pointer) == 1 and "ton équipe" in pointer[0]
     assert "Documents que tu gardes" not in other
-    assert (
-        "gardé"
-        not in world.sessions.get(tell(world, "x-1", "go", Birth(role="scribe", owner="ticket:3")).session).messages[0].body.split("go")[0]
-        or True
-    )
+    for told in ("docs/architecture", "roadmap", "architect", "poste"):
+        assert told not in other.split("go")[0]
 
 
 def test_nothing_is_told_of_documents_when_no_agent_keeps_any(world):

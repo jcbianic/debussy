@@ -1,5 +1,7 @@
 # ADR 0068 — Le gardien d'un document : `owns`, un agent seul à écrire ses chemins
 
+**Amendé par la carte 420** : le premier message d'une session ne liste plus les chemins gardés par les autres, il renvoie à `debussy agent documents` (voir la note sous D5).
+
 **Amendé par l'ADR 0116 (D4)** : les documents gardés vont à un module à côté, propriétaire opaque ; `converse` perd `about`.
 
 **Statut** : accepté (2026-11-17), carte 28 (volet B de la carte 24), avec le Directeur. Le cadrage (artefact 586) proposait deux modes de
@@ -29,6 +31,11 @@ system. Les documents dérivent, et deux agents se contredisent en les modifiant
 5. **L'application est une consigne** : le premier message de la session d'un agent (avant le brief de sa naissance) liste les chemins
    que les **autres** gardent, avec leur mode, et au gardien les siens. Elle est relue à la relève (le brief est redit). Une session qui
    a déjà commencé garde sa consigne : un `owns` changé vaut pour les affectations nées après.
+   > **Note (carte 420)** : le premier message ne liste plus les chemins des autres. Une seule ligne, présente quand un autre agent garde
+   > au moins un chemin, renvoie à `debussy agent documents`. Sans `--name`, cette commande rend les documents que gardent les agents de
+   > l'équipe de l'appelant (ADR 0079 : titulaires et `recruits`), groupés par agent ; `--owner <kind>:<ref>` en choisit une autre. C'est
+   > `--owner` et non `--board`, parce que la brique Agent ne nomme aucune brique au-dessus (ADR 0016). `conflict()` reste global : un
+   > chemin n'a qu'un gardien dans toute l'instance. Le bloc « Documents que tu gardes » du gardien ne change pas.
 6. **Hors de cette carte** : le refus mécanique (l'outil d'écriture, de lecture, de recherche, le shell, qui refusent un chemin gardé).
    Un `strict` n'est pas étanche tant qu'il n'est pas fait ; c'est la carte suivante, plus lourde pour `repo:` dont les fichiers sont dans
    le clone.

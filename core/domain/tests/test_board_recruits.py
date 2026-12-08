@@ -319,6 +319,15 @@ def test_the_team_a_delegation_is_bounded_to_is_the_holders_and_the_listed_recru
     assert world.boards.team("nope") is None
 
 
+def test_the_whole_team_of_a_board_is_its_holders_with_or_without_the_recruits_key_none_for_no_board(world):  # 420
+    world.define("b", STAFFED)
+    assert world.boards.team("b") is None
+    assert world.boards.team("b", whole=True) == ["ravel", "satie", "lucie", "faure"]  # no key: the holders, not None
+    world.define("b", with_recruits(STAFFED, ["cage"]))
+    assert world.boards.team("b", whole=True) == world.boards.team("b")
+    assert world.boards.team("nope", whole=True) is None
+
+
 # ------------------------------------------------------------------------------------------------------- the recruits as a place says them
 
 

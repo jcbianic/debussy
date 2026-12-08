@@ -573,6 +573,7 @@ class World:
                 **{o: k.title for o, k in self.cards.known(owners).items()},
             },
             team=lambda owner: self.team(owner),
+            members=lambda owner: self.members(owner),
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
             clock=clock,
@@ -594,6 +595,9 @@ class World:
         self.team: Callable[[str], Any] = lambda owner: (
             None
         )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
+        self.members: Callable[[str], Any] = lambda owner: (
+            None
+        )  # the whole team of an owner, as (its key, its agents) (None: no such team), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks

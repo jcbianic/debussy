@@ -576,6 +576,30 @@ class AgentPost(View):
     requests: str = ""
 
 
+class KeptPath(View):
+    """A path an agent keeps, with how the others stand to it (`shared` or `strict`)."""
+
+    path: str
+    mode: str
+
+
+class TeamKeeper(View):
+    """An agent of a team that keeps at least one path: its id, its name as a person reads it, and what it keeps, in its file's order."""
+
+    agent: str
+    agent_name: str
+    kept: list[KeptPath]
+
+
+class TeamDocuments(View):
+    """What the agents of a team keep (ticket 420): the team's owner (an opaque `<kind>:<ref>`) and the name it is shown by, then the agents
+    that keep at least one path, by name. No keeper is an answer, not an error."""
+
+    owner: str
+    owner_name: str
+    keepers: list[TeamKeeper]
+
+
 class AgentRecruit(View):
     """An agent a team lists that holds no post there (ADR 0079): who (a reference, as `AgentPost.agent`), and where (`scope`, an
     opaque `<kind>:<ref>`, and `scope_name`, what a person reads). What the Organisation says « Équipe » of; never a post."""
