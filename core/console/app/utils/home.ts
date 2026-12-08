@@ -38,6 +38,8 @@ export interface HomeReads {
   conversations: Reading<readonly Conversation[] | undefined>; conversationsError: Reading<unknown>;
   /** The layout's panel, which a click on a thread opens (the thread read, not its page). */
   openThread?: (thread: HomeThread, from: { scope: HomeScope; types: readonly ThreadType[] }) => void;
+  /** The keys of the list as the open panel saw it: the list behind keeps their order while the panel is open; null when it is not. */
+  held?: Reading<readonly string[] | null>;
   /** The threads read again once a gesture changed one (a reply, a closing, a relaunch): the conversations, the cards of the threads and the cards that await. */
   refreshThreads?: () => Promise<unknown>;
   /** « + Demande »: the layout's dialog, which the Home's button opens, and the thread its last request made, to mark. */
@@ -288,10 +290,12 @@ export const homeHandOff = (cards: number, conversations: readonly Conversation[
 export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter, number>; hiddenClosed: number; typesOff: boolean }
 
 /** What the list shows under a scope and the types kept: the order of P10, « Tout » leaving out what is closed for more than 24 h (counted in `hiddenClosed`, its foot) and « Clos » reaching 7 days; the counts are of every type. */
-export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[]): HomeThreadView {
+export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[], held?: readonly string[] | null): HomeThreadView {
   const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < WEEK));   // a closed thread is kept 7 days; an open one, however old, is still the Director's to see
   const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
-  const rows = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
+  const sorted = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
+  // `held`: the keys of the list as the panel opened on it. Its threads keep that order, whatever state they are in now (a reply or a closing moves none); the arrivals follow, in the order of P10.
+  const rows = held ? [...held.flatMap((key) => threads.filter((t) => t.key === key && types.includes(t.type))), ...sorted.filter((t) => !held.includes(t.key))] : sorted;
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
   return { rows, counts: homeThreadCounts(threads, 0), hiddenClosed, typesOff: types.length === 0 };
 }

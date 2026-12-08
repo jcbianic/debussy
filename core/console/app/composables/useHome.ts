@@ -52,7 +52,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const calm = computed(() => cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && total.value === 0);
   const scope = ref<HomeScope>("");
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
-  const threadView = computed(() => homeThreadView(threads.value, scope.value, types.value));
+  const threadView = computed(() => homeThreadView(threads.value, scope.value, types.value, reads.held?.value));
   const toggleType = (type: ThreadType) => { types.value = types.value.includes(type) ? types.value.filter((k) => k !== type) : THREAD_TYPES.filter((k) => k === type || types.value.includes(k)); };
   const allTypes = () => { types.value = [...THREAD_TYPES]; };
   // A card's thread leads to the card's page (its gestures come in T6); a conversation opens the layout's panel.

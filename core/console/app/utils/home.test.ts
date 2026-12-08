@@ -225,6 +225,14 @@ test("a thread closed for more than 24 hours is out of « Tout » and counted in
   assert.equal(closed.hiddenClosed, 0);
 });
 
+test("held: the list keeps the order of the opening while its threads live on; one that left the filter stays, an arrival comes last", () => {
+  const view = (held?: string[]) => homeThreadView(homeThreads([conv("a", "talk", "director", 90), conv("b", "talk", "agent", 50), conv("c", "talk", "director", 10), conv("n", "talk", "director", 5)], TNOW), "hand", ["conversation"], held);
+  assert.deepEqual(view().rows.map((t) => t.key), ["a", "c", "n"], "without held, the order of P10");
+  const kept = view(["c", "b", "a"]);
+  assert.deepEqual(kept.rows.map((t) => [t.key, t.state]), [["c", "director"], ["b", "agent"], ["a", "director"], ["n", "director"]], "b answered stays in its place, working; n comes last");
+  assert.equal(kept.counts.hand, 3, "the counts stay alive");
+});
+
 test("a thread at rest is shown under « Tout » and has no filter of its own", () => {
   const view = homeThreadView(homeThreads([conv("r", "talk", "idle", 5), conv("a", "talk", "agent", 5)], TNOW), "", ["conversation"]);
   assert.deepEqual(view.rows.map((t) => t.key), ["a", "r"]);

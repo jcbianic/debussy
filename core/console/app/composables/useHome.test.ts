@@ -239,6 +239,18 @@ test("the conversations become threads in the order of the brick's hands, under 
   await unmount();
 });
 
+test("while the panel holds the list, the view keeps its order and the counts stay alive; once released, it sorts again", async () => {
+  const held = ref<string[] | null>(["b", "a"]);
+  const { result, unmount } = await open(reads({ held, conversations: ref([thread("a", "agent"), thread("b", "director")]) }));
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
+  held.value = ["a", "b"];
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["a", "b"], "the order is the one held");
+  assert.equal(result.counts.value.hand, 1, "b is at the hand still: the counts read the threads, not the list held");
+  held.value = null;
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
+  await unmount();
+});
+
 test("the band counts the threads: what runs, what waits in line and what failed, and the hand adds the cards, a thread of the Director's counted once", async () => {
   const { result, unmount } = await open(reads({
     cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]),
