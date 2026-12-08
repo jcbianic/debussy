@@ -1,0 +1,57 @@
+# Le board qui reçoit une remise (carte 424) : sa carte naît au nom du Directeur destinataire (le plan l'y adresse, voir
+# `handoff-design.toml`) et sa gate de cadrage sert de Go de réception. Le handler y remplit le questionnaire de réception sur la remise
+# que son brief lui cite (`debussy card artifact --id <carte> --type remise --show --version N`) ; le Directeur le lit et donne son Go,
+# ou refuse une remise incomplète avant que la construction commence. Il n'y a pas de canal retour : un refus reste sur cette carte.
+# Une instance le reprend sous `boards/<id>.toml` ; `debussy board check --file docs/examples/handoff-backend.toml` le vérifie.
+[board]
+name = "Backend"
+description = "Un service construit sur la remise de l'équipe Design."
+
+[[states]]
+id = "framing"
+label = "Réception"
+
+# La gate de cadrage : le questionnaire de réception est rempli, et le Directeur a donné son Go.
+[[states]]
+id = "build"
+label = "Construction"
+from = ["framing"]
+when = [{ artifact = "reception" }, { decision = "go" }]
+
+[[states]]
+id = "delivered"
+label = "Livrée"
+from = ["build"]
+end = "success"
+fold = true
+
+[[states]]
+id = "closed"
+label = "Fermée"
+from = ["framing", "build"]
+end = "failure"
+
+[[types]]
+id = "api"
+label = "API"
+handler = { agents = "handler-backend", brief = """
+Tu es le handler de cette carte. Ton brief cite la remise reçue, figée à une version : relis-la avec la commande qu'il donne, jamais une
+version plus récente. Remplis le questionnaire de réception (artefact `reception`) avant de construire : les écrans de la remise sont-ils
+tous couverts, le contrat de l'API s'en déduit-il, que manque-t-il ? Le Directeur donne son Go, ou refuse une remise incomplète : son
+refus reste sur cette carte, et ses questions deviennent une nouvelle entrée du plan.
+""" }
+
+[[types.artifacts]]
+id = "reception"
+label = "Le questionnaire de réception"
+form = "questionnaire"
+description = "Trois questions sur la remise reçue : couverture des écrans, contrat déductible, ce qui manque."
+
+[[types.decisions]]
+id = "go"
+label = "Go de réception"
+on = ["reception"]
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "refuse", label = "Remise incomplète", note = true },
+]
