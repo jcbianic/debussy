@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_TALK_TAB } from "./cards.ts";
+import { CARD_TALK_TAB, CARD_JOURNAL_TAB } from "./cards.ts";
 import { cardForYou, cardOpening, cardForYouTidy, cardForYouDone, cardForYouNext } from "./cardForYou.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, AWAITED, WAITING, COURSE, SHELVES } from "../../test/fixtures.ts";
 import type { CardDetail } from "./cards.ts";
@@ -85,13 +85,13 @@ test("the next entry of « À toi » is the next one not dealt with after the on
   assert.equal(cardForYouNext([], "a"), null);
 });
 
-// The tab a card opens on: the first entry of « À toi », else the last deposit, else the journal. One line per row of the table of the framing.
+// The tab a card opens on: the first entry of « À toi », else the last deposit, else the talk, never the journal. One line per row of the table of the framing.
 const shelfOf = (type: string, id: number, more: Partial<typeof FRAMING> = {}) => ({ ...FRAMING, type, label: type, count: 1, awaited: false, versions: [{ ...FRAMING.versions[1]!, decision: null, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, id, type }] }], ...more });
 const PROTO = shelfOf("prototype", 40, { form: "prototype" });
 const verdict = [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }];
 const none = { talk: false, pieces: [] as string[] };
 const OPENINGS: [string, Partial<CardDetail>, { talk: boolean; pieces: string[] }, string][] = [
-  ["framing, nothing deposited", { groups: [{ label: "", types: [shelfOf("framing", 0, { count: 0, versions: [] })] }] as never }, none, "journal"],
+  ["framing, nothing deposited", { groups: [{ label: "", types: [shelfOf("framing", 0, { count: 0, versions: [] })] }] as never }, none, "echange"],
   ["a session asks a `question` in the journal", { groups: [{ label: "", types: [FRAMING] }] as never, waiting: [WAITING] }, none, "echange"],
   ["the handler waits for an answer and its message is not read", { groups: [{ label: "", types: [FRAMING] }] as never, handler: { name: "card-42", awaits: true } as never }, { talk: true, pieces: [] }, "echange"],
   ["the handler waits for an answer, read: it counts for nothing", { groups: [{ label: "", types: [FRAMING, PR] }] as never, handler: { name: "card-42", awaits: true } as never }, none, "pr"],
@@ -101,10 +101,11 @@ const OPENINGS: [string, Partial<CardDetail>, { talk: boolean; pieces: string[] 
   ["the framing verdict is awaited", { groups: [{ label: "", types: [{ ...FRAMING, awaited: true }] }] as never, awaited: [{ ...AWAITED, id: "framing", deposits: FRAMING.versions[1]!.deposits }] }, none, "framing"],
   ["nothing waits: the last deposit", { groups: [{ label: "", types: [FRAMING, PR] }] as never }, none, "pr"],
   ["a validation with its before / after", { groups: [{ label: "", types: [FRAMING, DEMO] }] as never, awaited: verdict }, none, "demo"],
-  ["a validation without before / after: the journal", { groups: [{ label: "", types: [FRAMING, PR] }] as never, awaited: [{ ...AWAITED, deposits: [] }] }, none, "journal"],
+  ["a validation without before / after: the talk, not the journal", { groups: [{ label: "", types: [FRAMING, PR] }] as never, awaited: [{ ...AWAITED, deposits: [] }] }, none, "echange"],
   ["only an unread message of the handler", { groups: [{ label: "", types: [FRAMING, PR] }] as never, handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] }, "echange"],
   ["a verdict and a `question` at once: the verdict's piece", { groups: [{ label: "", types: [FRAMING, DEMO] }] as never, awaited: verdict, waiting: [WAITING] }, none, "demo"],
   ["the answer before the verdict", { groups: [{ label: "", types: [{ ...FRAMING, awaited: true }, QUESTIONS] }] as never, awaited: [{ ...AWAITED, id: "framing", deposits: FRAMING.versions[1]!.deposits }] }, none, "questions"],
+  ["a new card: no deposit, nothing waits", { groups: [{ label: "", types: [] }] as never }, none, "echange"],
   ["a first visit: the piece new earliest in the course", { groups: [{ label: "", types: [FRAMING, PR] }] as never }, { talk: false, pieces: ["pr", "framing"] }, "framing"],
 ];
 const detailOf = (more: Partial<CardDetail>) => ({ course: COURSE, awaited: [], waiting: [], handler: null, groups: [], ...more }) as never;
@@ -114,7 +115,7 @@ for (const [name, more, news, tab] of OPENINGS) {
     const d = detailOf(more);
     assert.equal(cardOpening(d, news), tab);
     const list = cardForYou(d, news, FR_TONGUE);
-    if (list.length) assert.equal(cardOpening(d, news), list[0]!.tab, "the first entry of « À toi »");
+    if (list.length && list[0]!.tab !== CARD_JOURNAL_TAB) assert.equal(cardOpening(d, news), list[0]!.tab, "the first entry of « À toi »");
   });
 }
 
