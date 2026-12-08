@@ -1,5 +1,11 @@
 # ADR 0093 — La bibliothèque généralisée : un module, des sortes déclarées par leur propriétaire, le board et la palette tirés
 
+**Amendé par la carte 427** : une sorte `plugin`, épinglée et non copiée, déclarée par `Skills` (`[[plugin]]`, ajoutée en
+dernier à `KINDS`). On épingle un dossier nommé d'une source, au commit de sa copie, et seulement s'il contient
+`.claude-plugin/plugin.json` (le nom vient du manifeste ; `debussy` est refusé). La sorte ne déclare aucun `offered` : rien
+n'est deviné entre deux plugins du même nom dans une source. Le catalogue montre ce qu'apporte le plugin (skills, hooks,
+agents, commandes, serveurs, autres). Il ne se fait pas sien et se met à jour avec son diff, comme un skill tiré.
+
 **Amendé par l'ADR 0116 (D2)** : la bibliothèque porte aussi skills, personas avec le cast, et avatars ; elle ne nomme aucun agent.
 
 **Statut** : proposé (2026-11-23), amendé le 2026-11-24 (carte 166), puis le 2026-12-02 (carte 313 : D6, D12 et D13). Carte 127 de l'instance medicis, cadrage validé par le Directeur

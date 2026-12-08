@@ -1,5 +1,11 @@
 # ADR 0066 — Les skills d'un agent : les siens, installés depuis les bibliothèques de l'instance
 
+**Amendé par la carte 427** : un agent installe un plugin entier comme un skill (le même geste et la même clé `skills`, un
+espace de noms par catalogue). Sa session reçoit un `--plugin-dir` par plugin installé, le dossier épinglé lui-même, après
+le plugin `debussy`. Claude Code y lit les skills (`<plugin>:<skill>`), les hooks et les agents du plugin. L'isolation tient :
+seul l'agent qui l'installe le reçoit. `--setting-sources ""` et les hooks de l'instance ne changent pas. L'usage d'un skill
+`<plugin>:<skill>` compte pour le plugin.
+
 **Amendé par l'ADR 0116 (D2)** : le catalogue des skills vit dans `debussy.library` ; Agent garde l'installation et l'isolation, et le fonds le refuse par un port.
 
 **Statut** : accepté (2026-11-17), carte 2 « Agent : ajout des Skills ». Le Directeur : « je ne veux pas que les agents aient accès

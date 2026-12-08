@@ -499,7 +499,18 @@
       "clear": "Clear",
       "retry": "Retry",
       "openLibrary": "Open in the Library",
-      "calledFull": "called {n} times without being installed"
+      "calledFull": "called {n} times without being installed",
+      "brings": {
+        "skills": "{n} skill | {n} skills",
+        "hooks": "{n} hook | {n} hooks",
+        "agents": "{n} agent | {n} agents",
+        "commands": "{n} command | {n} commands",
+        "servers": "{n} server | {n} servers",
+        "others": "{n} other | {n} others"
+      },
+      "form": {
+        "plugin": "plugin"
+      }
     },
     "libraryAvatars": {
       "count": "{n} avatar | {n} avatars",

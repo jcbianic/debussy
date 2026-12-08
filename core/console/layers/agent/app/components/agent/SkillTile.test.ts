@@ -49,3 +49,14 @@ test("data-tone follows the tone", async () => {
   await set({ tone: undefined });
   assert.equal(find("[data-test=skill-tile]")!.hasAttribute("data-tone"), false);
 });
+
+const plugin = { ...skill, name: "impeccable", form: "plugin", brings: { skills: 1, hooks: 3, agents: 5 } } as LibrarySkill;
+
+test("427:C2 a plugin's tile carries its pill and says what it brings, a skill's tile neither", async () => {
+  const on = await mount(SkillTile, { name: "impeccable", skill: plugin });
+  assert.match(on.find("[data-test=skill-tile-plugin]")!.textContent!, /plugin/);
+  assert.match(on.find("[data-test=skill-tile-brings]")!.textContent!, /1 skill, 3 hooks, 5 agents/);
+  const off = await mount(SkillTile, { name: "tdd", skill });
+  assert.equal(off.find("[data-test=skill-tile-plugin]"), null);
+  assert.equal(off.find("[data-test=skill-tile-brings]"), null);
+});
