@@ -1,4 +1,4 @@
-// « À armer pour vous » on the fake gateway: the rows are the keys the brick says are the caller's (`yours`), each with its feature, its board,
+// « À armer pour vous » on the fake gateway (an intake of a feature is no tile in the default view, only in `yours`): the rows are the intakes the brick says are the caller's (`yours`), each with its feature, its board,
 // its finished blockers and their handoff version; the arming opens from a row; nothing is filtered here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,15 +13,16 @@ const intake = (n: number, title: string, more: Record<string, unknown> = {}) =>
   ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "backend", group: "", type: "api", triage: "ready", reason: "", done_by: null, merged_into: "", card: null, horizon: "now", feature: "feature:1", addressee: "boris", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director", frontier: true, ...more });
 const feature = { key: "feature:1", title: "Écran Paiement", destination: "", horizon: "now", release: "", progress: {}, intakes: [], frontier: [] };
 
-function serve(yours: string[], intakes = [intake(2, "API paiement", { blockers: [blocker("Maquette paiement", 3), { ...blocker("Parcours d'erreur", 0), key: "intake:4" }] }), intake(3, "Autre")]) {
-  gateway.on("GET /api/plan", { cut: { columns: "horizon", rows: "none", scope: "all" }, triage: [], yours, columns: [{ key: "now", tiles: [{ kind: "feature", feature }, ...intakes.map((i) => ({ kind: "intake", intake: i }))] }] });
+const API = intake(2, "API paiement", { blockers: [blocker("Maquette paiement", 3), { ...blocker("Parcours d'erreur", 0), key: "intake:4" }] });
+function serve(yours: Record<string, unknown>[]) {
+  gateway.on("GET /api/plan", { cut: { columns: "horizon", rows: "none", scope: "all" }, triage: [], yours, columns: [{ key: "now", tiles: [{ kind: "feature", feature }] }] });
   gateway.on("GET /api/plan/intakes/2/arming", { key: "intake:2", board: "backend", board_name: "Backend", capacity: 0, running: 0, queued: 0, full: false, paused: false, addressee: "boris", addressee_name: "Boris", runner_name: "desk", absent: "", received: [] });
   gateway.on("POST /api/plan/intakes/2/arm", { id: 12, title: "API paiement", board: "backend" });
 }
 const region = async () => { const m = await mount(ForYouRegion); await settle(); return m; };
 
 test("424:C4 it lists the intakes the brick says are yours, with their feature, their board and the handoff of their blockers", async () => {
-  serve(["intake:2"]);
+  serve([API]);
   const { find, findAll } = await region();
   const rows = findAll("[data-test=plan-foryou-row]");
   assert.equal(rows.length, 1);
@@ -44,7 +45,7 @@ test("424:C4 when nothing is yours the region says so and draws no row", async (
 });
 
 test("arming from a row opens the arming of that intake and arms it on confirm", async () => {
-  serve(["intake:2"]);
+  serve([API]);
   const { find } = await region();
   find("[data-test=plan-foryou-arm]")!.dispatchEvent(new Event("click", { bubbles: true }));
   await settle();

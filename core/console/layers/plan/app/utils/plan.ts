@@ -50,15 +50,10 @@ export const planFeatures = (view: Pick<PlanView, "columns"> | undefined): PlanF
 /** A row of « À armer pour vous »: an intake the brick says is the caller's (`PlanView.yours`), the title of its feature, its blockers (all finished). */
 export interface PlanForYouRow { intake: PlanIntake; feature: string; blockers: readonly PlanBlocker[] }
 
-/** The rows of « À armer pour vous », in the order the brick gave the keys: it decided which are the caller's, the console only finds and names them. */
+/** The rows of « À armer pour vous », as the brick gave them: it decided which intakes are the caller's, the console only names their feature. */
 export function planForYou(view: Pick<PlanView, "columns" | "yours"> | undefined): PlanForYouRow[] {
-  const tiles = (view?.columns ?? []).flatMap((c) => c.tiles);
-  const intakes = planIntakes(tiles);
   const features = planFeatures(view);
-  return (view?.yours ?? []).flatMap((key) => {
-    const intake = intakes.find((i) => i.key === key);
-    return intake ? [{ intake, feature: features.find((f) => f.key === intake.feature)?.title ?? "", blockers: intake.blockers ?? [] }] : [];
-  });
+  return (view?.yours ?? []).map((intake) => ({ intake, feature: features.find((f) => f.key === intake.feature)?.title ?? "", blockers: intake.blockers ?? [] }));
 }
 
 /** The page of a feature (`feature:3`): the one view the Director opens it by. */

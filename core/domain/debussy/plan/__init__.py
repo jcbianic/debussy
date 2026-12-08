@@ -17,7 +17,7 @@ another brick, an extension):
     plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
     plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on, its addressee, their runner (name, absent), the handoffs its brief will receive (asked when the arming opens)
-    plans.read(cut, caller).yours   the keys of the frontier's intakes addressed to the caller's login (a named Director's: the console filters nothing)
+    plans.read(cut, caller).yours   the frontier's intakes (views) addressed to the caller's login (a named Director's: the console filters nothing)
     plans.arm("intake:3", caller)   the Director's alone (DIRECTOR for a session): the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.set("intake:3", PlanChange.blocked_by("intake:2"))   # waits for these, all of them replaced; refused: itself, a cycle (CYCLE), an armed one (ARMED)

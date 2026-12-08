@@ -415,7 +415,7 @@ class Plan:
             else [RowView(key=k, name=n) for k, n in boards]
         )
         return PlanView(
-            cut=cut, yours=[v.key for v in views.values() if v.frontier and mine and v.addressee == mine], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
+            cut=cut, yours=[v for v in views.values() if v.frontier and mine and v.addressee == mine], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
             feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
 

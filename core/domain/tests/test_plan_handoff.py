@@ -10,7 +10,7 @@ import pytest
 from conftest import seen_of
 from debussy.card import Change, Decide
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.plan import Cut, NewIdea, PlanChange
+from debussy.plan import Cut, NewFeature, NewIdea, PlanChange
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "docs" / "examples"
 HANDLER = Caller("session", "id-0001")
@@ -120,9 +120,20 @@ def test_an_addressed_intake_is_yours_once_its_blockers_are_finished_and_only_fo
     addressed(w, key)
     assert w.plans.read(Cut(), BORIS).yours == []  # still blocked by a card at work
     w.cards.set(card, Change.to_state("done"))
-    assert w.plans.read(Cut(), BORIS).yours == [key]
+    assert [v.key for v in w.plans.read(Cut(), BORIS).yours] == [key]
     assert w.plans.read(Cut(), ALMA).yours == []
     assert w.plans.read(Cut(), DIRECTOR).yours == []
+
+
+@pytest.mark.proves("424:C4")
+def test_an_addressed_intake_of_a_feature_is_yours_though_the_default_view_draws_it_in_no_tile(w):
+    key = ready(w, "Le paiement", "p", "work")
+    feature = w.plans.create(NewFeature(title="Écran Paiement", destination="d"), DIRECTOR).key
+    w.plans.set(key, PlanChange.attached(feature), DIRECTOR)
+    addressed(w, key)
+    view = w.plans.read(Cut(), BORIS)
+    assert [t.kind for c in view.columns for t in c.tiles if t.kind == "intake"] == []  # the feature is the tile, its intake is inside it
+    assert [(v.key, v.feature) for v in view.yours] == [(key, feature)]
 
 
 @pytest.mark.proves("424:C4")

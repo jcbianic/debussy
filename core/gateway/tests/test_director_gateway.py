@@ -444,6 +444,6 @@ def test_to_arm_for_you_is_read_for_the_login_the_badge_opens(door, directors, w
 
     def yours(login):
         assert door.post("/director", json={"login": login, "password": PASSWORD}).status_code == 204
-        return door.get("/plan").json()["yours"]
+        return [i["key"] for i in door.get("/plan").json()["yours"]]
 
     assert (yours("alice"), yours("bob")) == ([], [key])
