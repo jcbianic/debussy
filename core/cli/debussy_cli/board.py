@@ -111,8 +111,9 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Stewards,
 )
-from debussy.card import RoutineRun, StateLineView, Stewards, TurnsView
+from debussy.card import RoutineRun, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
@@ -734,7 +735,7 @@ Post = Annotated[str, typer.Option("--post", help="The steward's post: watch, or
 @guarded
 def stewards(id: Id = "", as_json: Json = False) -> None:
     """Say what watches a board: its task stewards and stage stewards, each with its post, status, cards and next due card."""
-    output(wiring.debussy().cards.stewards(_needed(id)), as_json, stewards_text)
+    output(wiring.debussy().boards.stewards(_needed(id)), as_json, stewards_text)
 
 
 @steward_app.command("on")
@@ -764,7 +765,7 @@ def steward_relieve(
 ) -> None:
     """Relieve a steward now: a new one of its post takes the hand, told what its former kept, which is archived with the reason."""
     debussy = wiring.debussy()
-    told = debussy.cards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
+    told = debussy.boards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

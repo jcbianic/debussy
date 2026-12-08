@@ -94,10 +94,12 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
+from debussy.board.model import post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
+from debussy.board.reliefs import LINE_MAX, relief_text
 from debussy.board.rules import Rules, cycles
-from debussy.board.stewards import StagePass, TaskPass
+from debussy.board.stewards import StagePass, StewardsRead, TaskPass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -140,6 +142,7 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Stewards,
     Synced,
     Talks,
     TestStepView,
@@ -150,7 +153,7 @@ from debussy.board.views import (
     WorkingBoard,
     issue_group_view,
 )
-from debussy.card import BOARD_ID, Cards, RoutineRun, Stewards, checked_state, post_of
+from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state
 from debussy.cycle import Cycles
 from debussy.ids import Ids
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
@@ -255,6 +258,15 @@ class Boards:
             self.rules,
             self.cycles,
             self.workdir,
+            lambda: None if self._cards_of is None else self._cards_of(),
+        )
+        self._read = StewardsRead(
+            assignments,
+            self._journals,
+            lambda: self._clock(),
+            self.rules,
+            self.cycles,
+            self.holding,
             lambda: None if self._cards_of is None else self._cards_of(),
         )
         self._tasks = TaskPass(
@@ -678,7 +690,7 @@ class Boards:
             Relief(key=a.key, tell=tell, why=why or f"relevée à son seuil : {a.name} passe la main à sa relève"), caller
         )
 
-    def relieve(self, key: str, name: str, why: str, text: str, caller: Caller = DIRECTOR) -> Told:
+    def _relieve_named(self, key: str, name: str, why: str, text: str, caller: Caller) -> Told:
         """The board's post `name` (a steward's assignment: a stage steward, a task steward or a conversation of the Board Steward)
         relieved now, whatever its threshold (ADR 0042, D5): a new one of its post as the board's file gives it, told its handover,
         then `text`, then what waited; the former is archived with `why`. Refused while it or a session below it works (WORKING):
@@ -899,6 +911,42 @@ class Boards:
             self._store.set_routine_off(b.id, r.id, "" if on else self._clock())
         return self._routine(b.id, r)
 
+    def stewards(self, key: str) -> Stewards:
+        """What watches a board (card 56; Board's since card 410, T4): each steward it declares, the guard's task stewards (`watch`) then each state's
+        stage steward (`stage:<state>`, the archivist's among them), its post read without drawing, its assignments, the cards told and to tell,
+        and the next due; the guard's figure besides, each card once: the stops due and not told yet (`unsaid`), and what it has to do with
+        (`stopped`). Reading births no assignment and draws no agent. Only a board with a `[watch]` reads its cards' activity."""
+        return self._read.stewards(self._need_read(key).id)
+
+    def relieve_steward(self, key: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
+        """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
+        by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
+        kept (`relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, `LINE_MAX` at most). Refused
+        while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
+        the post is unknown or no steward of it is born."""
+        if not is_director(caller):
+            raise refused("DIRECTOR_ONLY", "seul le Directeur relève un steward")
+        b, reason = self._need_read(key), why.strip()
+        if not reason:
+            raise invalid("WHY", "une relève se motive : dis pourquoi")
+        if len(reason) > LINE_MAX:
+            raise invalid("TEXT", f"une raison de relève : {LINE_MAX} caractères au plus")
+        found = next((m for m in self.stewards(b.id).stewards if m.id == post), None)
+        if found is None:
+            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
+        if found.status == "off":
+            raise refused("OFF", f"le steward {post} est éteint : rallume-le d'abord")
+        alive = [a for a in found.agents if not a.archived]
+        keeper = next((a for a in reversed(alive) if not name or a.name == name), None)
+        if keeper is None:
+            raise not_found("STEWARD", f"le steward {name or post} n'est pas né" if not name else f"le board n'a pas de steward {name!r}")
+        if post == "watch":
+            keepers = {k.name: k.cards for k in found.keepers}
+            cards = [(c.id, c.title, c.state, c.since, c.n, c.tries) for c in keepers.get(keeper.name, [])]
+        else:
+            cards = [(c.card, c.title, found.state, c.since, 0, 0) for c in found.cards if c.told]
+        return self._relieve_named(b.id, keeper.name, reason, relief_text(b.id, keeper.name, cards, self.rules(b.id).name), caller)
+
     def switch_steward(self, key: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
         """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
         switched on or off on this machine, and what watches the board as it is now: off, the pass tells it nothing, a session at work goes
@@ -909,16 +957,18 @@ class Boards:
             raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
         with self._lock, self._store.transaction():
             self._store.set_post_off(b.id, post, None if on else self._clock())
-        return self._cards().stewards(b.id)
+        return self.stewards(b.id)
 
     def holding(self, key: str) -> Holding:
         """What a board has set aside on this machine for its stewards: the posts switched off, since when, what its stage stewards were told, the
         task steward that keeps each card, the stop it was told and the figures judged over their targets. The ledger alone, two reads."""
         with self._lock:
             proofs, off, kept = self._store.proofs(key), self._store.posts_off(key), self._store.watchers(key)
+        told = proofs.get("stage", {})
         return Holding(
             off=off,
-            staged=proofs.get("stage", {}),
+            staged=told,
+            handed={c: (steward_name(key, k[0]), *k) for c, k in told.items() if len(k) == 2 and f"stage:{k[0]}" not in off},
             kept=kept,
             stopped=proofs.get("watch", {}),
             judged={k: v for k, v in proofs.items() if k.startswith("target-")},

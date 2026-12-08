@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from debussy.agent import AssignmentView, Tuned, Tuning
+from debussy.agent import Tuned, Tuning
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.card import stats as st
 from debussy.card import timeline as tl
@@ -26,7 +26,6 @@ from debussy.cycle import (
     JournalKindView,
     MoveView,
     PieceView,
-    PostView,
     RetypeView,
     StepView,
     WaitingView,
@@ -1771,6 +1770,7 @@ class SignalCard(View):
     state: str = ""
     state_at: str = ""
     type: str = ""
+    archived: bool = False  # only among the cards asked with `archived`
 
 
 class Stop(View):
@@ -1800,129 +1800,15 @@ class SignalGap(View):
 class BoardSignals(View):
     """What Board reads of a board's cards to run its stewards (`Cards.signals`, ADR 0065, D2): the cards not archived (those at an end state too), the
     ones put aside (`aside`: told nothing), and what was asked for besides: the states some of them went through, the last their own (`entered`,
-    the cards asked for), the cards stalled or silent (`stops`) and the figures of the live cards read against their targets (`gaps`; the cards put
+    the cards asked for), the cards stalled or silent (`stops`, and which of the live ones ask the Director: `asking`) and the figures of the live cards read against their targets (`gaps`; the cards put
     aside are left out of both, and a board without targets reads none). It grows by fields."""
 
     cards: list[SignalCard] = []
     aside: list[int] = []
     entered: dict[int, list[str]] = {}
     stops: list[Stop] = []
+    asking: list[int] = []  # with `stops`: the live cards whose activity is `asks`, a question of the Director's open on them
     gaps: list[SignalGap] = []
-
-
-class WatchedCard(View):
-    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
-    try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
-    asked (`asks`: a question of his is open on it)."""
-
-    id: int
-    title: str
-    state: str
-    since: str = ""
-    told_at: str = ""
-    n: int = 0
-    tries: int
-    asks: bool = False
-
-
-class Keeper(View):
-    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
-    and that session's `status`."""
-
-    name: str
-    session: str = ""
-    status: str = ""
-    cost_usd: float = 0.0  # what the assignments of this name cost, its reliefs' included
-    last_said: str = ""  # the end of its current session's last run ("" before one)
-    last_card: int = 0  # the card it was told of last (0: none it keeps now)
-    cards: list[WatchedCard] = []
-
-
-class StewardCard(View):
-    """A card told, or to tell, to a steward (`StewardState.cards`)."""
-
-    card: int
-    title: str
-    since: str  # the watch's: stalled since; a state's: in the state since (`state_at`)
-    at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
-    told: bool  # told for this stop, or this entry
-    kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
-
-
-class Handled(View):
-    """A card a steward handled (`StewardState.handled`): `at` the notice, and how it stands. A task steward's: its keeper, the try `n` and
-    the stop it said (`since`), `lifted`, `raised` or `ongoing`; a stage steward's: `left` (to `to`) or `still` there."""
-
-    card: int
-    title: str
-    at: str
-    outcome: Literal["lifted", "raised", "ongoing", "left", "still"]
-    keeper: str = ""
-    n: int = 0
-    since: str = ""
-    to: str = ""
-    way: Literal["forward", "back", ""] = (
-        ""  # a stage steward's `left`: to a later state of the cycle, an earlier one, or one it no more declares
-    )
-    came_from: int = 0  # under a relief: the number of the relief the card came from (0: told to this one)
-    passed_to: int = 0  # the number of the relief the card was passed to, still in the state (0: none)
-
-
-class Relief(View):
-    """A relief of a stage steward (`StewardState.reliefs`) and the cards it had in hand, archived ones too (`cards`, in the order they
-    came). `n`: its rank among its post's births (1 the first), 0 for the unknown relief, the cards told before the lines said who
-    received them; `assignment`: its key, empty for the unknown one; `ended_at`: the birth of the next relief, empty for the last; `live`:
-    its assignment is not archived."""
-
-    assignment: str
-    n: int
-    born_at: str
-    ended_at: str
-    live: bool
-    cards: list[Handled] = []
-
-
-class StewardState(View):
-    """A steward of a board and what it has to watch (card 56): the guard's task stewards (`id` `watch`) or the stage steward of a state
-    (`stage:<state>`, the archivist's among them): its post read without drawing, its assignments, the cards told and to tell, the next due."""
-
-    id: str
-    kind: Literal["task", "stage"]
-    state: str = ""
-    post: PostView
-    brief: str = ""
-    after: int = 0
-    archiving: bool = False
-    stalled: int = 0
-    pool: int = 0
-    agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
-    status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
-    off_since: str = ""
-    awaits: bool = (
-        False  # its current session spoke last in an exchange the Director opened: he is awaited, whatever the cards say (no `asks`)
-    )
-    in_charge: int = 0  # the cards told to it
-    cost_usd: float = 0.0  # what all its assignments cost, its reliefs' included
-    held: int = 0  # the notices a suspended post holds back: the cards due, told when it is on again (0 when it is on)
-    keepers: list[Keeper] = []  # a line per steward of the post (an assignment's name: its reliefs share it), by name
-    cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
-    unsaid: list[int] = []  # the watch's: the cards stopped whose stop is due (`at` passed) and not told yet, by number; a stage's: none
-    stopped: int = 0  # the watch's: the cards it has to do with, each once: those kept whose Director is not asked, and `unsaid`
-    next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
-    next_at: str = ""
-    handled: list[Handled] = []  # the guard's: the cards it handled, the latest first, bounded; empty for a stage steward (see `reliefs`)
-    reliefs: list[Relief] = []  # a stage steward's: its reliefs, the latest first, the unknown one last (empty for the guard)
-    reliefs_out: int = 0  # the reliefs older than the last `HANDLED` notices: counted, not drawn
-
-
-class Stewards(View):
-    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward.
-    `at_work`: the agents with a session at work for the board, whether or not it declares a steward: its Board Steward, its stewards, the
-    handlers of its live cards (by agent id)."""
-
-    board: str
-    stewards: list[StewardState] = []
-    at_work: list[str] = []
 
 
 class CardsOnBoard(View):

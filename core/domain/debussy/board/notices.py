@@ -8,7 +8,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from debussy.card import TARGET_PROOF, steward_name, stop_told, target_key
+from debussy.board.model import steward_name
+from debussy.card import TARGET_PROOF, stop_told, target_key
 from debussy.cycle import Gap
 from debussy.kernel.clock import seconds, shifted
 

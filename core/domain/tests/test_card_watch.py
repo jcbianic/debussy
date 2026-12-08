@@ -348,7 +348,7 @@ def test_a_replayed_pass_writes_no_second_line_and_a_new_stop_writes_one(asking)
 
 def keepers(w):
     """The task stewards of the board's watch, as `Cards.stewards` reads them."""
-    return next(m for m in w.cards.stewards("veille").stewards if m.id == "watch")
+    return next(m for m in w.boards.stewards("veille").stewards if m.id == "watch")
 
 
 def test_the_stewards_read_who_keeps_which_card_at_which_try(asking):
@@ -504,7 +504,7 @@ def test_the_director_writing_to_an_archived_keeper_by_its_key_makes_no_line_and
 def test_a_board_without_a_watch_has_no_steward_to_show(tmp_path):
     w = World(folder=tmp_path / "boards")
     w.define("veille", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
-    assert w.cards.stewards("veille").stewards == []
+    assert w.boards.stewards("veille").stewards == []
 
 
 def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_says_its_last_words(watched):

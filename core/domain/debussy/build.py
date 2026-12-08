@@ -353,6 +353,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         assignments,
         boards,
         cycle_for=lambda b: boards.cycles(b),
+        post_of=board.post_of,
         wake=lambda b, state: waking(boards, keeper.start, b, state),
         jobs=lambda: card_jobs(line)(),
         history=lambda owners: card_history(line)(owners),

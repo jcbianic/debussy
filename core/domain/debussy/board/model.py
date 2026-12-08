@@ -187,3 +187,15 @@ def criteria(g: IssueGroup) -> str:
         )
         if x
     )
+
+
+def steward_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
+    `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def post_of(thread: str) -> str | None:
+    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    the Board Steward's or a recruit's. A name is never cut."""
+    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None

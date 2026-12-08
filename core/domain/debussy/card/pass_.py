@@ -40,7 +40,6 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
         mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]],
         clock: Callable[[], str],
@@ -48,12 +47,10 @@ class Pass:
         worksite: Worksites,
     ):
         """`wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
-        told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
-        reads their activity); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
+        entering a state of a board is told to, if anyone (the composition root's); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
         `mothers`: the live parent cards of a board, each with the gates open now that read its sub-cards (`Cards`', who reads the families)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
-        self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
+        self._journals, self._cycle_for, self._wake, self._gaps = journals, cycle_for, wake, gaps
         self._mothers = mothers
         self._clock = clock
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)

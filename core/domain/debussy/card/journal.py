@@ -321,20 +321,6 @@ def written(
     return Entry(owner(card), at, actor, kind, text, data={**({"to": str(to)} if to else {}), **data, **attached(files)}, state=state)
 
 
-def signalled(e: Entry) -> tuple[str, int, str]:
-    """What a `watch` line says of its notice: the task steward told, the try, the stop it said (`since`); empty, 0, empty for a line
-    written before it carried them."""
-    x = e.data
-    return x.get("keeper", ""), int(x.get("try") or 0), x.get("since", "")
-
-
-def staged(e: Entry) -> tuple[str, str, str, bool]:
-    """What a `staged` line says of its notice: the assignment that received it (its key; empty when unknown), how it was told, the
-    entry it announces (`state_at`) and whether it is held for the assignment's relief."""
-    x = e.data
-    return x.get("assignment", ""), x.get("outcome", ""), x.get("entered", ""), bool(x.get("relief"))
-
-
 def chosen(e: Entry) -> Choice:
     x = e.data
     return Choice(decision=x["decision"], option=x["option"], note=x.get("note", ""), green=bool(x.get("green")))

@@ -3,6 +3,7 @@ card folder and bench the machine still holds. Through `Cards`, wired again on t
 
 import pytest
 
+from debussy.board import post_of
 from debussy.card import Cards, NewCard
 
 BOARD = """
@@ -25,6 +26,7 @@ def rewired(world, folders, benches) -> Cards:
         world.assignments,
         world.boards,
         cycle_for=world.boards.cycles,
+        post_of=post_of,
         media=world.media,
         folders=folders,
         benches=benches,

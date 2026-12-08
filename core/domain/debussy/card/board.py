@@ -6,7 +6,6 @@ it no more). Pure.
                                         and the card becomes free (D2), and goes with the last of them
     Rules, Posts, Posting, Source…      what those verbs answer, read by their fields alone
     checked_id, checked_state           a board's id and a card's state by their form: the words a card keeps without reading them
-    steward_name, post_of               the one rule of the names and of the posts of a board's stewards, which Board reads from here
 
 What a card's views carry of a board (`IssueGroupView`) is in views.py: a view is no protocol."""
 
@@ -21,7 +20,7 @@ from debussy.kernel.errors import invalid
 
 if TYPE_CHECKING:
     from debussy.agent import Told
-    from debussy.card.model import Cloned, Declared
+    from debussy.card.model import Cloned
     from debussy.card.views import IssueGroupView
 
 BOARD_ID_MAX = 40
@@ -43,18 +42,6 @@ def checked_state(text: str) -> str:
     if not WORD.fullmatch(text):
         raise invalid("STATE", f"état invalide {text!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
     return text
-
-
-def steward_name(board: str, state: str = "", n: int = 1) -> str:
-    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
-    `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
-    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
-
-
-def post_of(thread: str) -> str | None:
-    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
-    the Board Steward's or a recruit's. A name is never cut."""
-    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
 
 class Posting(Protocol):
@@ -87,7 +74,6 @@ class Posts(Protocol):
 
     def handler(self, type: str = "") -> Posting | None: ...
     def stage(self, state: str) -> Posting | None: ...
-    def stewards(self) -> Sequence[Declared]: ...
 
 
 class Routine(Protocol):
@@ -154,12 +140,10 @@ class Held(Protocol):
 
 
 class Holding(Protocol):
-    """What a board has set aside for its stewards on this machine (Board's `Holding`): the posts switched off, since when, the entry each card was told to its stage steward, who keeps each card, the stop it was told and the figures judged over their targets."""
+    """What a board has set aside for its stewards on this machine (Board's `Holding`): the stage steward that has each card in hand (its name, the state and the entry it was told), none when its post is switched off, who keeps each card, the stop it was told and the figures judged over their targets."""
 
     @property
-    def off(self) -> Mapping[str, str]: ...
-    @property
-    def staged(self) -> Mapping[int, tuple[str, ...]]: ...
+    def handed(self) -> Mapping[int, tuple[str, ...]]: ...
     @property
     def kept(self) -> Mapping[int, str]: ...
     @property
@@ -186,4 +170,3 @@ class Board(Protocol):
     def state_pause(self, key: str) -> dict[str, str]: ...
     def tell_post(self, board: str, state: str, text: str, caller: Caller = ...) -> Told | None: ...
     def entered_state(self, board: str, caller: Caller = ...) -> None: ...
-    def relieve(self, key: str, name: str, why: str, text: str, caller: Caller = ...) -> Told: ...

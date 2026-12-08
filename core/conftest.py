@@ -25,7 +25,7 @@ from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView, post_of
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.documents import Documents
@@ -639,6 +639,7 @@ class World:
             self.assignments,
             self.boards,
             cycle_for=self.boards.cycles,
+            post_of=post_of,
             media=self.media,
             clock=clock,
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),

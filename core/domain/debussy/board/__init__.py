@@ -104,6 +104,7 @@ from debussy.board.model import (
     ICONS,
     STEWARD_ROLE,
     THREADS,
+    post_of,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.service import Boards
@@ -167,6 +168,7 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Stewards,
     Synced,
     Talks,
     TestStepView,
@@ -300,10 +302,12 @@ __all__ = [
     "SetCapacity",
     "SetPause",
     "SetQueueShare",
+    "Stewards",
     "Synced",
     "Talks",
     "TestStepView",
     "WorkflowText",
+    "post_of",
     "read_post",
     "wire",
 ]

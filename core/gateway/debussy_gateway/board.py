@@ -104,12 +104,13 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Stewards,
     Talks,
     TestStepView,
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import AgentWork, CardView, RoutineRun, Stewards
+from debussy.card import AgentWork, CardView, RoutineRun
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 
@@ -226,7 +227,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/stewards", response_model=Stewards)
     def board_stewards(id: str) -> Stewards:
-        return bricks().cards.stewards(id)
+        return bricks().boards.stewards(id)
 
     @r.put("/{id}/stewards/{post}", response_model=Stewards)
     def switch_steward(id: str, post: str, body: Switch, who: Who) -> Stewards:
@@ -234,7 +235,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/stewards/{post}/relieve", response_model=Told)
     def relieve_steward(id: str, post: str, body: Relieve, who: Who) -> Told:
-        return bricks().cards.relieve_steward(id, post, body.reason, body.name, who)
+        return bricks().boards.relieve_steward(id, post, body.reason, body.name, who)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

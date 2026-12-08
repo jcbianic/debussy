@@ -62,7 +62,7 @@ def stop(w):
 
 
 def post(w, key):
-    return next(m for m in w.cards.stewards("veille").stewards if m.id == key)
+    return next(m for m in w.boards.stewards("veille").stewards if m.id == key)
 
 
 def names(w):

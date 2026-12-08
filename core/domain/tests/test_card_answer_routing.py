@@ -87,7 +87,7 @@ def test_after_a_relief_of_the_post_the_new_holder_is_told_the_answer(world, car
     line = ask(world, card, lander)
     world.agent.finish(world.sessions.get(lander.ref).runs[-1].id)
     world.sessions.sweep()
-    world.cards.relieve_steward("re", "stage:landing", "x", "", DIRECTOR)
+    world.boards.relieve_steward("re", "stage:landing", "x", "", DIRECTOR)
     new = world.assignments.get(POST).assignment.current.id
     assert new != lander.ref
     reply(world, card, line)
