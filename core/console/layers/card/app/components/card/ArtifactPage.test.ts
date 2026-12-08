@@ -117,7 +117,7 @@ test("a video has its page: a player and its name", async () => {
 test("a Mermaid source deposited as a file is read line by line, each with its comment margin", async () => {
   const mmd = { ...FRAMING.versions[1]!.deposits[0]!, name: "archi.mmd" };
   const shelf = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [mmd] }] };
-  const { find, findAll } = await mount(ArtifactPage, of(shelf, 2, { deposit: mmd, texts: { 5: "graph TD\n  A --> B" }, lines: ["graph TD", "  A --> B"] }));
+  const { find, findAll } = await mount(ArtifactPage, of(shelf, 2, { deposit: mmd, texts: { 5: "graph TD\n  A --> B" }, read: { lines: ["graph TD", "  A --> B"] } }));
   assert.ok(find("[data-test=source]") !== null);
   assert.equal(findAll("[data-test=source-row]").length, 2);
   assert.equal(findAll("[data-test=source-add]").length, 2);
@@ -175,7 +175,7 @@ test("a video's field starts with its playing time", async () => {
 });
 
 test("a markdown of a file's form is drawn Formatted with no gutter: no number, no « + »", async () => {
-  const { find, findAll } = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# Cadrage v2\n\nUn para" }, lines: ["# Cadrage v2", "", "Un para"] }));
+  const { find, findAll } = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# Cadrage v2\n\nUn para" }, read: { lines: ["# Cadrage v2", "", "Un para"] } }));
   assert.ok(find("[data-view=formatted]") !== null);
   assert.equal(findAll("[data-test=source-n]").length, 0);
   assert.equal(findAll("[data-test=source-add]").length, 0);
@@ -227,4 +227,20 @@ test("the source of a .py version is drawn in colour, its text as it is", async 
   const pre = find("pre.card-doc")!;
   assert.ok(pre.querySelector("[data-tok=keyword]"));
   assert.equal(pre.textContent, "def f():\n    return 1\n");
+});
+
+const REVISION = { against: 1, added: 1, removed: 1, rows: [{ kind: "ctx", old: 1, new: 1, text: "# Cadrage" }, { kind: "del", old: 2, new: null, text: "- un" }, { kind: "add", old: null, new: 2, text: "- deux" }] };
+
+test("415:C1 the page offers Changements beside Formaté and Source when the version has a revision, with its counts", async () => {
+  const { find, findAll } = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# Cadrage\n- deux" }, read: { lines: ["# Cadrage", "- deux"], revision: REVISION } }));
+  assert.deepEqual(findAll(".segmented button").map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Formaté", "Source", "Changements +1 −1"]);
+  (findAll(".segmented button")[2] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(find("[data-view=changes]") !== null);
+  assert.equal(findAll("[data-test=source-removed]").length, 1);
+});
+
+test("415:C1 a first version has no Changements", async () => {
+  const { findAll } = await mount(ArtifactPage, of(FRAMING, 1, { texts: { 3: "# Cadrage" }, read: { lines: ["# Cadrage"], revision: null } }));
+  assert.deepEqual(findAll(".segmented button").map((b) => b.textContent!.trim()), ["Formaté", "Source"]);
 });

@@ -12,7 +12,7 @@ test("each text shown is read once, line by line; an image is not read, nor a fi
   const shown = ref([{ id: 5, name: "cadrage.md" }, { id: 6, name: "notes.txt" }, { id: 7, name: "visuel.png" }]);
   const { result, unmount } = await mountComposable(() => useCardSources(() => "42", () => shown.value));
   await tick(0);
-  assert.deepEqual(result.value, { 5: ["# Cadrage", "", "Le but"] });
+  assert.deepEqual(result.value, { 5: { lines: ["# Cadrage", "", "Le but"] } });
   shown.value = [{ id: 5, name: "cadrage.md" }];
   await tick(0);
   assert.equal(gateway.to("GET /api/cards/42/artifacts/5/source").length, 1);

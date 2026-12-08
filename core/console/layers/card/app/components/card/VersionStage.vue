@@ -1,18 +1,21 @@
 <script setup lang="ts">
-// One version of a type, in full: its deposits (an image drawn, a text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, a
+// One version of a type, in full: its deposits (an image drawn, a text shown as it is once the page has read it, a markdown formatted unless its source or its changes are asked for (`view`), a diff tinted, a
 // prototype played in its own frame, any file opened) and, above them, the note of the decision that closed it, folded to a line. What is said of the version (who, the decision, its
 // page, Formaté / Source) is the row of versions' to say. A click on an image opens the version's images in a BaseViewer (zoom, a step to the next). Its viewer belongs to the version: the
-// assembly keys it by the version, so that another version starts afresh; the choice of source is the assembly's (`source`), one for all the version's markdown.
+// assembly keys it by the version, so that another version starts afresh; the choice of view is the page's (`view`), one for all the version's texts; a text that has no such view is drawn in its first one.
 // A text whose form is commented by lines, once the page has read its source (`sources`), is drawn commentable (`ArtifactSource`: by lines in the Source view, by selection in the Formatted one), as on the artifact's page: what the
 // Director comments there goes to the card's buffer (`buffer`), with the type and the version.
-import type { CardArtifact, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardArtifact, CardShelf, CardSource, CardVersion } from "../../utils/cards";
+import type { CardTextView } from "../../utils/cardText";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
-const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; source: boolean; sources?: Readonly<Record<number, readonly string[]>>; feedback?: readonly CardFeedbackItem[]; who?: Voice }>();
-const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
+const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; view: CardTextView; sources?: Readonly<Record<number, CardSource>>; feedback?: readonly CardFeedbackItem[]; who?: Voice }>();
+const emit = defineEmits<{ "update:view": [view: CardTextView]; frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
 const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
+/** The view a text is drawn in: the version's, or the first one that text offers (a text with no version before it has no Changements). */
+const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArtifactIsMarkdown(d), !!props.sources?.[d.id]?.revision));
 
 const viewing = ref<number | undefined>(undefined);   // the image shown in the viewer (none: the viewer is closed)
 const images = computed<CardArtifact[]>(() => props.version.deposits.filter(cardArtifactIsImage));
@@ -46,10 +49,11 @@ const decision = computed(() => props.version.decision);
           <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
             <CardArtifactSource
-              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!" :queued="feedback" :diff="cardArtifactIsDiff(d)" :formatted="cardArtifactIsMarkdown(d) && !source" :who="who"
+              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!.lines" :queued="feedback" :diff="cardArtifactIsDiff(d)" :formatted="viewOf(d) === 'formatted' && cardArtifactIsMarkdown(d)" :revision="viewOf(d) === 'changes' ? sources![d.id]!.revision : undefined" :version="version.n" :who="who"
+              @formatted="emit('update:view', 'formatted')"
               @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
             />
-            <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && !source" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
+            <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && viewOf(d) === 'formatted'" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <BaseCode v-else class="card-doc" :text="texts[d.id] ?? '…'" :of="d.name" />
           </template>
