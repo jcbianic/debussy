@@ -6149,7 +6149,7 @@ test("a card that deposited a stack of three pull requests opens on the last, an
   await page.locator("[data-test=card-diff-seen][aria-checked=true]").first().waitFor();
   await page.locator("[data-test=card-comment-add]").first().click({ force: true });   // a line of one.py, only t1 has it
   await page.fill("[data-test=card-composer] textarea", "Sur la un");
-  await page.click("[data-test=card-comment-queue]");
+  await page.click("[data-test=card-composer] [data-test=review-form-add]");
   await page.click("[data-test=card-queue-send]");
   await page.locator("[data-test=card-note-sent]", { hasText: "Sur la un" }).waitFor();   // under t1
   await options.nth(2).click();
