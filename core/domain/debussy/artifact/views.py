@@ -361,6 +361,7 @@ class RevisedLine(View):
     old: int | None
     new: int | None
     text: str
+    words: list[tuple[int, int]] = []  # the changed spans of a −/+ pair, [start, end) in `text`
 
 
 class Revision(View):
