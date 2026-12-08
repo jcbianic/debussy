@@ -6,14 +6,14 @@ import { pileArrive, pileClose, pileOpen, pilePlace, pileReplied, pileStep, pile
 const th = (key: string, o: Partial<HomeThread> = {}): HomeThread => ({ key, type: "conversation", state: "director", agent: "Ravel", title: key, place: "", since: "", minutes: 1, session: `s-${key}`, ...o });
 const known = (...ts: HomeThread[]) => new Map(ts.map((t) => [t.key, t]));
 
-test("the suite is the list seen at the opening; a card opens on its page, so it is left out and not counted", () => {
+test("423:C7 the suite is the list seen at the opening; a card opens on its page, so it is left out and not counted", () => {
   const [a, l, b] = [th("a"), th("l", { type: "learning", card: 7 }), th("b")];
   const pile = pileOpen([a, l, b], "a");
   assert.deepEqual(pileSuite(pile, known(a, l, b)), ["a", "b"]);
   assert.equal(pilePlace(pileSuite(pile, known(a, l, b)), "b")!.of, 2);
 });
 
-test("the place counts from 1 and the ends have no way further", () => {
+test("423:C2 the place counts from 1 and the ends have no way further", () => {
   const suite = ["a", "b", "c"];
   assert.deepEqual(pilePlace(suite, "a"), { at: 1, of: 3, prev: null, next: "b" });
   assert.deepEqual(pilePlace(suite, "c"), { at: 3, of: 3, prev: "b", next: null });
@@ -23,7 +23,7 @@ test("the place counts from 1 and the ends have no way further", () => {
   assert.equal(pileStep(suite, "a", 1), "b");
 });
 
-test("a thread that changes state, and so its rank in the list, keeps its place in the suite", () => {
+test("423:C3 423:C8 a thread that changes state, and so its rank in the list, keeps its place in the suite", () => {
   const [a, b, c] = [th("a"), th("b"), th("c")];
   const pile = pileOpen([a, b, c], "a");
   const after = known(a, th("b", { state: "agent" }), c);   // b was answered: it would now sort below c
@@ -37,7 +37,7 @@ test("a thread the reads no longer know is left out of the suite", () => {
 
 const suiteOf = (pile: ReturnType<typeof pileOpen>, ...ts: HomeThread[]) => pileSuite(pile, known(...ts));
 
-test("closing the 2nd of 3 shows the former 3rd, at « 2 / 2 »; the closed thread never comes back", () => {
+test("423:C4 423:C8 closing the 2nd of 3 shows the former 3rd, at « 2 / 2 »; the closed thread never comes back", () => {
   const ts = [th("a"), th("b"), th("c")];
   const pile = pileClose(pileOpen(ts, "b"), suiteOf(pileOpen(ts, "b"), ...ts), "b", "done");
   assert.equal(pile.at, "c");
@@ -46,7 +46,7 @@ test("closing the 2nd of 3 shows the former 3rd, at « 2 / 2 »; the closed thre
   assert.deepEqual(pilePlace(suite, "c"), { at: 2, of: 2, prev: "a", next: null });
 });
 
-test("closing the last thread leads to the end of the pile; a step back from there returns to the last one left", () => {
+test("423:C4 423:C8 closing the last thread leads to the end of the pile; a step back from there returns to the last one left", () => {
   const ts = [th("a"), th("b")];
   const open = pileOpen(ts, "b");
   const pile = pileClose(open, suiteOf(open, ...ts), "b", "dropped");
@@ -56,7 +56,7 @@ test("closing the last thread leads to the end of the pile; a step back from the
   assert.equal(pileStep(suite, null, 1), null);
 });
 
-test("closing the only thread leaves nothing in the pile", () => {
+test("423:C8 closing the only thread leaves nothing in the pile", () => {
   const ts = [th("a")];
   const open = pileOpen(ts, "a");
   const pile = pileClose(open, suiteOf(open, ...ts), "a", "done");

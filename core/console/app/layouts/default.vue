@@ -192,7 +192,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
-    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? t('shell.home.threads.pile.end.rest') : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? t(pile.left.value ? 'shell.home.threads.pile.end.rest' : 'shell.home.threads.pile.end.empty') : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
       <template v-if="pile.place.value" #nav>
         <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" :keys="pileKeys" @step="pile.step" />
       </template>

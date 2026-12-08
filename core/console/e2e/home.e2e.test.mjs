@@ -117,7 +117,7 @@ for (const width of [1024, 390, 375]) {
   });
 }
 
-test("the panel steps through the list as it was opened: 1 / 3, next, a reply leaves the order alone, and a draft is found again", { timeout: 180_000 }, async () => {
+test("423:C1 423:C2 423:C3 423:C5 the panel steps through the list as it was opened: 1 / 3, next, a reply leaves the order alone, and a draft is found again", { timeout: 180_000 }, async () => {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
@@ -154,7 +154,7 @@ test("the panel steps through the list as it was opened: 1 / 3, next, a reply le
   } finally { await mine.close(); }
 });
 
-test("j and k step the panel outside the reply field; in the field, j is written", { timeout: 180_000 }, async () => {
+test("423:C6 j and k step the panel outside the reply field; in the field, j is written", { timeout: 180_000 }, async () => {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
@@ -181,7 +181,7 @@ test("j and k step the panel outside the reply field; in the field, j is written
   } finally { await mine.close(); }
 });
 
-test("closing from the panel shows the next thread, « 2 / 2 »; closing the last leads to the end of the pile, then back and home", { timeout: 180_000 }, async () => {
+test("423:C4 423:C8 closing from the panel shows the next thread, « 2 / 2 »; closing the last leads to the end of the pile, then back and home", { timeout: 180_000 }, async () => {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
