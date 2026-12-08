@@ -23,7 +23,6 @@ from typing import Any
 from debussy.agent.catalogue import Catalogue
 from debussy.agent.identity import SERVER
 from debussy.session import Hook
-from debussy.session.places import PlaceKey, well_formed
 
 FILE = "hooks.toml"  # at the root of the instance
 ROOT = "instance"  # the root of place a hook's command is under
@@ -59,7 +58,7 @@ class Hooks:
             found.append(hook)
         return tuple(found), ""
 
-    def _unfit(self, key: PlaceKey) -> str:
+    def _unfit(self, key: str) -> str:
         """Why the script `key` cannot run (empty: it can): it is absent, or not executable (Claude Code would fail on it without blocking anything)."""
         if self._root is None:
             return "pas d'instance"
@@ -99,6 +98,9 @@ def _hook(name: str, value: Any) -> Hook:
         raise ValueError(f"event : {' ou '.join(EVENTS)} est attendu")
     if not isinstance(matcher, str) or not matcher.strip() or "\n" in matcher.strip():
         raise ValueError("matcher : un texte d'une ligne est attendu (* pour tous les outils)")
-    if not isinstance(command, str) or not command.startswith(f"{ROOT}:") or not well_formed(command) or not command[len(ROOT) + 1 :]:
-        raise ValueError(f"command : une clé de lieu sous {ROOT}: est attendue ({ROOT}:hooks/x.py)")
-    return Hook(event=event, matcher=matcher.strip(), command=PlaceKey(command))
+    try:
+        if not isinstance(command, str) or not command.startswith(f"{ROOT}:") or not command[len(ROOT) + 1 :]:
+            raise ValueError
+        return Hook(event=event, matcher=matcher.strip(), command=command)
+    except ValueError:  # a key that climbs or starts with `/` is refused by the Hook itself
+        raise ValueError(f"command : une clé de lieu sous {ROOT}: est attendue ({ROOT}:hooks/x.py)") from None

@@ -20,7 +20,7 @@ from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
 from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
-from debussy.session.places import PlaceKey
+from debussy.session.places import PlaceKey, is_key, well_formed
 
 _VARIABLE = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)\}")
 
@@ -66,7 +66,14 @@ class Hook(BaseModel):
 
     event: str
     matcher: str
-    command: PlaceKey
+    command: str
+
+    @field_validator("command")
+    @classmethod
+    def _command(cls, v: str) -> str:
+        if not is_key(v) or not well_formed(v):
+            raise ValueError(f"{v!r} n'est pas une clé de lieu")
+        return v
 
 
 class Kit(BaseModel):

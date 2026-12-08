@@ -26,10 +26,10 @@ from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.connectors import Connectors
-from debussy.agent.hooks import Hooks
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.folder import Folder
+from debussy.agent.hooks import Hooks
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.installed import Installed
 from debussy.agent.model import AssignmentEntry, Listed
@@ -40,7 +40,6 @@ from debussy.agent.views import (
     AgentAssignment,
     AgentAssignments,
     AgentConnectors,
-    AgentHook,
     AgentCosts,
     AgentCounts,
     AgentCreated,
@@ -49,6 +48,7 @@ from debussy.agent.views import (
     AgentEdit,
     AgentEdited,
     AgentHarness,
+    AgentHook,
     AgentKey,
     AgentLink,
     AgentListing,

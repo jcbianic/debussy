@@ -105,6 +105,8 @@ Behind it, the brick's own files: model.py (the words and the rules, pure), stor
 learning.py (what a learning is told: the assignments chosen, the agent's file now), templates.py (the templates of `templates/`: the files
 the package carries, what the instance pulls of them). Refusals are `kernel.errors.DomainError`s.
 
+`catalogue.py`: a file of the instance's root that defines things by name, read again when its `stat` moves (an adapter: it reads a file).
+`hooks.py`: the hooks the instance defines, `hooks.toml` at its root (ADR 0118; an adapter: it reads a file and checks its scripts).
 `connectors.py`: the MCP servers the instance defines, `mcp.toml` at its root (ADR 0097; an adapter: it reads a file).
 `context.py`: the instructions a folder's `CLAUDE.md` files give, read by Debussy (an adapter: it reads files).
 `conversation.py`: how a message finds its conversation (pure).
