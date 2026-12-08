@@ -611,6 +611,8 @@ class Recruitable(View):
     agent: str
     agent_name: str
     has_face: bool  # its file gives it an image to fetch
+    title: str = ""  # its file's, "" when it writes none: nothing is made up
+    description: str = ""
 
 
 class NewRecruit(BaseModel):
@@ -711,6 +713,8 @@ class WorkflowAgent(View):
     agent: str
     agent_name: str
     has_face: bool
+    title: str = ""  # what its file writes, empty when it writes none
+    description: str = ""
 
 
 class WorkflowWatch(View):
@@ -792,8 +796,8 @@ class Workflow(View):
     agents: list[WorkflowAgent] = []  # every agent cited above, once, in the order they are met
 
     @classmethod
-    def of(cls, board: definition.Definition, places: Mapping[str, int], known: Mapping[str, tuple[str, bool]] | None = None) -> Workflow:
-        """`known`: the name and whether it has an image, by id, of the agents the instance declares (an id missing keeps its id as its name)."""
+    def of(cls, board: definition.Definition, places: Mapping[str, int], known: Mapping[str, WorkflowAgent] | None = None) -> Workflow:
+        """`known`: what a person reads of each agent the instance declares, by id (an id missing keeps its id as its name, with no title)."""
         x = board.cards
         ranks, edges = x.workflow()
         stage_of = {s: c.id for c in board.columns for s in c.states}
@@ -822,10 +826,7 @@ class Workflow(View):
             steward=board.steward.agent if board.steward else "",
             watch=WorkflowWatch(agent=board.watch.steward.agent, stalled=board.watch.stalled) if board.watch else None,
             unplaced=[a for a in board.recruits or () if a not in held and a not in named],
-            agents=[
-                WorkflowAgent(agent=a, agent_name=(known or {}).get(a, ("", False))[0] or a, has_face=(known or {}).get(a, ("", False))[1])
-                for a in cited
-            ],
+            agents=[(known or {}).get(a) or WorkflowAgent(agent=a, agent_name=a, has_face=False) for a in cited],
             states=[
                 WorkflowState(
                     id=s.id,

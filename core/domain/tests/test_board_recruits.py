@@ -197,6 +197,19 @@ def test_the_recruitable_are_the_declared_agents_that_are_not_of_the_team(world)
     assert {r.agent for r in world.boards.recruitable("b")} == {"debussy", "faure", "gardien"}  # a listed recruit is of the team already
 
 
+@pytest.mark.proves("393:C2", "393:C8")
+def test_a_recruitable_carries_the_title_and_description_its_file_writes_and_none_otherwise(world):
+    agents(
+        world,
+        ravel=('title = "Product Owner"\ndescription = "Tient le cap."\n', 'name = "Ravel"\n'),
+        satie=("", 'name = "Satie"\n'),
+    )
+    world.define("b", TWO + '[watch]\nsteward = "gardien"\nstalled = "30m"\n')
+    got = {r.agent: r for r in world.boards.recruitable("b")}
+    assert (got["ravel"].title, got["ravel"].description) == ("Product Owner", "Tient le cap.")
+    assert (got["satie"].title, got["satie"].description) == ("", "")
+
+
 def test_a_held_agent_is_not_recruitable_and_an_unreadable_board_has_none(world):
     roster(world, "ravel", "satie")
     world.define("b", STAFFED)

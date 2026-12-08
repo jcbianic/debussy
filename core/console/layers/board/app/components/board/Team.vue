@@ -41,6 +41,7 @@ const dismiss = (agent: string) => {
         <BasePersonaFace :persona="{ id: o.agent, name: o.agent_name, has_face: o.has_face }" />
         <span class="board-recruit__text">
           <span class="board-recruit__name">{{ o.agent_name }}</span>
+          <BaseRole :title="o.title" :description="o.description" />
         </span>
       </button>
       <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">{{ t('board.team.none') }}</p>

@@ -329,7 +329,9 @@ def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board
     write_agent(folder, "chopin", persona='name = "Chopin"\n')
     world.define("livraison", FLOW)
     r = client.get("/boards/livraison/recruitable")
-    assert r.status_code == 200 and r.json() == [{"agent": "chopin", "agent_name": "Chopin", "has_face": False}]
+    assert r.status_code == 200 and r.json() == [
+        {"agent": "chopin", "agent_name": "Chopin", "has_face": False, "title": "", "description": ""}
+    ]
     r = client.post("/boards/livraison/recruits", json={"agent": "chopin"})
     assert r.status_code == 200 and r.json()["bounded"] and r.json()["file"] == "boards/livraison.toml"
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward", "chopin"]

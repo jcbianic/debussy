@@ -74,6 +74,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
+from typing import Protocol, TypedDict
 
 from debussy.agent import (
     AgentPost,
@@ -141,6 +142,7 @@ from debussy.board.views import (
     TestStepView,
     Unloaded,
     Workflow,
+    WorkflowAgent,
     WorkflowText,
     WorkingBoard,
     issue_group_view,
@@ -266,7 +268,7 @@ class Boards:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
         found = grammar.places(text)
-        known = {a.id: (a.name or a.id, bool(a.face)) for a in self._agents.agents().agents}
+        known = {a.id: WorkflowAgent(agent=a.id, **_read_of(a.id, a)) for a in self._agents.agents().agents}
         return Checked(
             name=x.name,
             start=x.cards.start,
@@ -1036,18 +1038,16 @@ class Boards:
         return [
             Recruit(
                 agent=id,
-                agent_name=(a.name if (a := known.get(id)) else "") or id,
+                **_read_of(id, a),
                 posts=held,
-                department=(a.department if (a := known.get(id)) else "") or "",
-                title=a.title if a else "",
-                description=a.description if a else "",
+                department=(a.department if a else "") or "",
                 cards=len(served.get(id, ((), False))[0]),
                 reliefs=sum(1 for r in live if r.role == id),
                 working=served.get(id, ((), False))[1] or any(_busy(r) for r in live if r.role == id),
                 awaits=id in asking,
-                has_face=bool(a and a.face),
             )
             for id, held in posts.items()
+            for a in [known.get(id)]
         ]
 
     def team(self, key: str) -> builtins.list[str] | None:
@@ -1076,7 +1076,7 @@ class Boards:
             return []
         team = set(x.team())
         return [
-            Recruitable(agent=a.id, agent_name=a.name or a.id, has_face=bool(a.face))
+            Recruitable(agent=a.id, **_read_of(a.id, a))
             for a in self._agents.agents().agents
             if a.declared_by and not a.error and a.id not in team
         ]
@@ -1798,6 +1798,33 @@ def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[As
 
 
 STAGE_TALK = "stage-talk:"  # the thread of the conversation a stage steward holds with the board's steward, apart from the post's own
+
+
+class _Persona(Protocol):
+    """What an `AgentView` gives of an agent (Board does not import the brick's views)."""
+
+    name: str
+    face: str
+    title: str
+    description: str
+
+
+class _Read(TypedDict):
+    agent_name: str
+    has_face: bool
+    title: str
+    description: str
+
+
+def _read_of(id: str, a: _Persona | None) -> _Read:
+    """What a person reads of an agent (its name, else its id; its face; its title and description, empty when its file writes none): said once,
+    for the recruits and the recruitable."""
+    return {
+        "agent_name": (a.name if a else "") or id,
+        "has_face": bool(a and a.face),
+        "title": a.title if a else "",
+        "description": a.description if a else "",
+    }
 
 
 def _talk(board: str, a: AssignmentView) -> bool:

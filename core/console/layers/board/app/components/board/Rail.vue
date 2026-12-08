@@ -31,6 +31,7 @@ const repositories = computed(() => board.value.repositories);
     <ul class="board-agents" data-test="board-agents">
       <li v-for="r in holders" :key="r.agent">
         <NuxtLink :to="agentPath(r.agent)" class="board-link">{{ r.agent_name }}</NuxtLink>
+        <BaseRole :title="r.title" :description="r.description" />
         <small>{{ r.posts.join(", ") }}</small>
       </li>
     </ul>

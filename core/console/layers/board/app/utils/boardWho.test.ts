@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowPersona, flowBand, flowGate, flowLit, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
+import { flowPersona, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
 import type { BoardFlow } from "./boards.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
 
 type S = BoardFlow["states"][number];
 const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], id: "", ids: [] as string[], judges: [] as string[], options: [] as { label: string; green: boolean }[], ...more });
@@ -20,7 +21,7 @@ const flow: BoardFlow = {
     { id: "quick", label: "quick", states: ["framing", "implement", "landing"], handler: "bach", verdicts: [{ state: "implement", decision: "framing", label: "Verdict", same_as: "" }, { state: "landing", decision: "validation", label: "Validation", same_as: "" }] },
   ],
   steward: "beethoven", watch: { agent: "beethoven", stalled: 15 }, unplaced: ["tchai"],
-  agents: ["beethoven", "bach", "chopin", "clara", "farrenc", "vivaldi", "schubert", "tchai"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "clara" })),
+  agents: ["beethoven", "bach", "chopin", "clara", "farrenc", "vivaldi", "schubert", "tchai"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "clara", title: "", description: "" })),
 };
 
 test("with a type chosen, the mark is full where the gate is the first to ask the verdict and dimmed, naming the state, where it asks it again", () => {
@@ -91,4 +92,11 @@ test("the Board Steward before it has a conversation is still a face and a name:
   assert.deepEqual(flowPersona(flow, "clara"), { id: "clara", name: "CLARA", has_face: false });
   assert.equal(flowPersona(flow, "nobody"), null);
   assert.equal(flowPersona(null, "beethoven"), null);
+});
+
+test("393:C3 an agent of the drawing is named with its title, and by its name alone without one", () => {
+  const titled = { ...flow, agents: flow.agents.map((a) => (a.agent === "bach" ? { ...a, title: "Dev" } : a)) } as BoardFlow;
+  assert.equal(flowNamed(titled, "bach", { name: "Jean", face: null }, tongueOf("fr")), "BACH, Dev");
+  assert.equal(flowNamed(titled, "chopin", { name: "Jean", face: null }, tongueOf("fr")), "CHOPIN");
+  assert.equal(flowNamed(titled, "dir", { name: "Jean", face: null }, tongueOf("fr")), "Jean");
 });

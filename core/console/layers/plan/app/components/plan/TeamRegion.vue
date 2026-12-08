@@ -4,10 +4,11 @@
 // conversation has the room; with no team, it names the file and the line that declares one. It reads the team through usePlanTeam (read again after a message, never polled), binds no key.
 const recruit = defineModel<string>("recruit", { default: "" });
 const { t } = useI18n();
+const tongue = useTongue();
 const { recruits } = usePlanTeam();
 const FILE = "plans/plan.toml";   // where the team is declared (data, not a message): the line to write is its first key
 const SNIPPET = `# ${FILE}\nrecruits = ["ravel"]`;
-const label = (r: { agent_name: string; awaits: boolean }) => t("plan.team.talk", { name: r.agent_name }) + (r.awaits ? ` · ${t("plan.team.awaits")}` : "");
+const label = (r: { agent_name: string; title: string; awaits: boolean }) => t("plan.team.talk", { name: nameAndTitle({ name: r.agent_name, title: r.title }, "tip", tongue.value) }) + (r.awaits ? ` · ${t("plan.team.awaits")}` : "");
 const persona = (r: { agent: string; agent_name: string; has_face: boolean }) => ({ id: r.agent, name: r.agent_name, has_face: r.has_face });
 </script>
 
@@ -33,6 +34,7 @@ const persona = (r: { agent: string; agent_name: string; has_face: boolean }) =>
             <span class="plan-recruit__face"><BasePersonaFace :persona="persona(r)" /></span>
             <span class="plan-recruit__text">
               <span class="plan-recruit__name">{{ r.agent_name }}<span class="plan-recruit__state">{{ r.working ? t("plan.team.working") : t("plan.team.quiet") }}</span></span>
+              <BaseRole :title="r.title" :description="r.description" />
               <span v-if="r.awaits" class="plan-recruit__awaits">{{ t("plan.team.awaits") }}</span>
             </span>
           </button>

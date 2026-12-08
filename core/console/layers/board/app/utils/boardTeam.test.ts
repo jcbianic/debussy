@@ -48,6 +48,11 @@ test("the head of a board is the holder of its steward's post, none without one;
   assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working", FR_TONGUE), "Parler à RAVEL (au travail) : vous attend");   // a conversation waits for the Director
 });
 
+test("393:C3 a recruit's face says its title after its name, and nothing more without one", () => {
+  assert.equal(boardRecruitText({ ...recruit("ravel"), title: "Product Owner" }, "quiet", FR_TONGUE), "Parler à RAVEL, Product Owner (au repos)");
+  assert.equal(boardRecruitText({ ...recruit("ravel"), title: "" }, "quiet", FR_TONGUE), "Parler à RAVEL (au repos)");
+});
+
 test("a recruit's subtitle is its posts, or its department when it holds none, or nothing; the brick's order is kept", () => {
   assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
   assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");

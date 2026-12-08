@@ -109,7 +109,7 @@ const cast: BoardFlow = {
   edges: [], stage_edges: [],
   types: [{ id: "work", label: "work", states: ["framing", "plan", "implement", "landing"], handler: "bach", verdicts: [{ state: "plan", decision: "framing", label: "Verdict de cadrage", same_as: "" }, { state: "implement", decision: "framing", label: "Verdict de cadrage", same_as: "plan" }] }],
   steward: "beethoven",
-  agents: ["chopin", "clara", "vivaldi", "lili", "farrenc", "schubert", "bach", "beethoven"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "clara" })),
+  agents: ["chopin", "clara", "vivaldi", "lili", "farrenc", "schubert", "bach", "beethoven"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "clara", title: "", description: "" })),
 };
 const cast$ = (more = {}) => props({ flow: cast, type: "work", ...more });
 

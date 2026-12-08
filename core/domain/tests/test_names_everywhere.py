@@ -1,6 +1,7 @@
 """A party is shown by its id and its name, whatever the view (ADR 0076): an id is what a command takes, the name is what a person reads,
 and renaming changes the name alone. The board and the agent are named by the views of Board, Card and Agent."""
 
+import pytest
 from pydantic import BaseModel
 
 from conftest import write_agent
@@ -84,3 +85,27 @@ def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_pa
     assert seen() == {"on-card": ("card:1", "Première"), "on-board": ("board:b", "Deux")}
     world.cards.set("1", Change.titled("Seconde"))
     assert seen() == {"on-card": ("card:1", "Seconde"), "on-board": ("board:b", "Deux")}
+
+
+@pytest.mark.proves("393:C10")
+def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_description():
+    from typing import get_args
+
+    from debussy.agent import AgentListing, AgentPersona
+    from debussy.board import Checked, Recruit, Recruitable
+    from debussy.plan import PlanRecruit
+
+    def item(model: object, field: str) -> type[BaseModel]:  # the view a list field holds, when the package does not export it
+        assert isinstance(model, type) and issubclass(model, BaseModel)
+        held: type[BaseModel] = get_args(model.model_fields[field].annotation)[0]
+        return held
+
+    views: list[type[BaseModel]] = [
+        item(AgentListing, "agents"),  # `AgentView`
+        AgentPersona,
+        Recruit,
+        Recruitable,
+        PlanRecruit,
+        item(Checked.model_fields["workflow"].annotation, "agents"),  # `WorkflowAgent`
+    ]  # each ticket of card 393 adds its views here
+    assert [m.__name__ for m in views if not {"title", "description"} <= set(m.model_fields)] == []

@@ -6,7 +6,7 @@ import Team from "./Team.vue";
 
 const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: string[]; department: string; cards: number; reliefs: number; has_face: boolean }> = {}) =>
   ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Steward"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
-const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: ["Stage Steward todo"] });
+const option = (agent: string, o: { title?: string; description?: string } = {}) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, title: "", description: "", ...o });
 
 test("the team lists every agent with its posts and its state, the Steward first and crowned, whatever the order it was given", async () => {
   const recruits = [recruit("satie", { posts: ["Stage Steward todo", "Stage Steward done"] }), recruit("ravel")];
@@ -18,6 +18,15 @@ test("the team lists every agent with its posts and its state, the Steward first
   assert.match(rows[1]!.textContent!, /SATIE\s*Stage Steward todo, Stage Steward done\s*au travail/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
+});
+
+test("393:C2 a recruitable option shows the candidate's title under its name, and nothing when its file writes none", async () => {
+  const options = [option("ravel", { title: "Product Owner", description: "Tient le cap." }), option("satie")];
+  const { findAll } = await mount(Team, { recruits: [recruit("faure")], head: "faure", atWork: [], adding: true, options });
+  const rows = findAll("[data-test=board-recruit-option]");
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.textContent, "Product Owner");
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Tient le cap.");
+  assert.equal(rows[1]!.querySelector("[data-test=role]"), null);
 });
 
 test("a line shows the agent's role under its name, its description in the tooltip, and nothing when there is none", async () => {

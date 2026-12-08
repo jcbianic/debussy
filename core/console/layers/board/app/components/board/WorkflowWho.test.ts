@@ -10,7 +10,7 @@ const flow: BoardFlow = {
   states: [st("a", { recruits: ["chopin"], entry: [verdict] }), st("b", { recruits: ["chopin"], steward: "schubert" })],
   edges: [], stages: [], stage_edges: [], flat: true, types: [],
   steward: "beethoven", watch: { agent: "beethoven", stalled: 15 }, unplaced: [],
-  agents: ["beethoven", "chopin", "schubert", "tchai"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "chopin" })),
+  agents: ["beethoven", "chopin", "schubert", "tchai"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "chopin", title: "", description: "" })),
 };
 const props = (more = {}) => ({ flow, lit: "", director: { name: "Jean", face: "/api/director/avatar" }, ...more });
 
@@ -20,6 +20,14 @@ test("the Board Steward and the watch are one face on the whole board, with a ma
   assert.match(find("[data-level=board] .who__agent")!.getAttribute("title")!, /BEETHOVEN/);
   assert.equal(findAll("[data-level=board] .post > span").length, 2);
   assert.match(find("[data-level=board] .post")!.textContent!, /15m/);
+});
+
+test("393:C3 the bubble of a face begins with its name and its title", async () => {
+  const titled = { ...flow, agents: flow.agents.map((a) => (a.agent === "schubert" ? { ...a, title: "Tech Lead" } : a)) };
+  const { find } = await mount(WorkflowWho, props({ flow: titled }));
+  assert.match(find("[data-agent=schubert]")!.getAttribute("title")!, /^SCHUBERT, Tech Lead, /);
+  assert.match(find("[data-agent=schubert]")!.getAttribute("aria-label")!, /^SCHUBERT, Tech Lead, /);
+  assert.match(find("[data-agent=chopin]")!.getAttribute("title")!, /^CHOPIN, /);
 });
 
 test("whoever stands on a state is a button, the Director first; a number tells only a recruit that stands on two states or more", async () => {

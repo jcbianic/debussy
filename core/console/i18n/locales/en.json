@@ -807,6 +807,10 @@
       "atMost": "≤ {n}",
       "range": "usual range {range} (n {n})",
       "insufficient": "insufficient history ({n}/{need})"
+    },
+    "persona": {
+      "tip": "{name}, {title}",
+      "option": "{name} — {title}"
     }
   }
 }

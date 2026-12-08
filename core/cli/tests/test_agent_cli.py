@@ -4,6 +4,7 @@
 import json
 from dataclasses import replace
 
+import pytest
 from typer.testing import CliRunner
 
 from conftest import write_agent
@@ -86,17 +87,42 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1
 
 
+@pytest.mark.proves("393:C9", "393:C10")
 def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
     assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
     assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
-    write_agent(world.folder.parent / "agents", "lead", 'model = "opus"\n', persona='name = "Ravel"\n')
+    write_agent(world.folder.parent / "agents", "lead", 'model = "opus"\ntitle = "Product Owner"\n', persona='name = "Ravel"\n')
     world.debussy = replace(world.debussy, assignments=assignments)
     lines = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
-    assert lines[0].split() == ["lead", "instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
+    assert lines[0].split() == [
+        "lead",
+        "instance",
+        "model",
+        "opus",
+        "effort",
+        "-",
+        "0",
+        "assignment(s)",
+        "$0.00",
+        "as",
+        "Ravel",
+        "—",
+        "Product",
+        "Owner",
+    ]
     assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
-    assert json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]["id"] == "lead"
+    first = json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]
+    assert (first["id"], first["title"]) == ("lead", "Product Owner")
+
+
+def test_agent_list_says_the_title_of_an_agent_without_a_persona_name(world, monkeypatch):  # 393:C9
+    assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    write_agent(world.folder.parent / "agents", "lead", 'title = "Product Owner"\n')
+    world.debussy = replace(world.debussy, assignments=assignments)
+    assert agent(world, monkeypatch, "list", noun="agent").output.splitlines()[0].endswith("as Product Owner")
 
 
 def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_its_versions(world, monkeypatch):
