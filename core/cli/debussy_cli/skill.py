@@ -8,6 +8,7 @@ options, calls `Upstream.skills`, prints.
     debussy agent edit --id AGENT --add-skill NAME…      skills installed on an agent, or uninstalled (--remove-skill): agent.py
     debussy skills pull --skill NAME…                    skills of the libraries pulled: pinned at their version in library.toml
     debussy skills upgrade [--skill NAME…]               skills pulled moved to their update (each that has one, by default)
+    debussy skills plugin --source S --folder F          a folder of a source pinned whole as a plugin, at the commit its copy holds
     debussy skills unlock --skill NAME                   a skill made callable by the model: its disable-model-invocation line removed (made own first)
     debussy skills own --skill NAME                      a skill pulled made the instance's own: copied into skills/, to edit
     debussy skills write --skill NAME [--description T]  a skill of the instance written from nothing, in skills/
@@ -46,10 +47,16 @@ def list_(id: Annotated[str, typer.Option("--id", help="Mark the skills installe
         typer.echo("\n".join(catalogue_line(s) for s in found) or "no skill: plug a library in")
 
 
+def brings(s: LibrarySkill) -> str:
+    one = {k: k.removesuffix("s") for k in s.brings if k != "others"}
+    return ", ".join(f"{n} {one[k] if n == 1 else k}" if k in one else f"{n} {k}" for k, n in s.brings.items())
+
+
 def catalogue_line(s: LibrarySkill) -> str:
     state = {"own": "own", "pulled": f"@{s.version}", "library": "offered"}[s.state]
     update = f"  update {s.update}" if s.update else ""
-    return f"{'*' if s.installed else ' '} {s.name:<24} {state:<9} {s.description}  [{s.source}]{update}"
+    kind = f"  plugin: {brings(s)}" if s.form == "plugin" else ""
+    return f"{'*' if s.installed else ' '} {s.name:<24} {state:<9} {s.description}  [{s.source}]{kind}{update}"
 
 
 @agent_skill.command()
@@ -97,6 +104,18 @@ def pull(skill: Names) -> None:
     """Pull skills from the libraries that offer them: pinned at the version their copy holds (library.toml), downloaded."""
     d = wiring.debussy()
     typer.echo("pulled: " + (", ".join(d.library.skills.pull(skill, caller_of(d))) or "nothing new"))
+
+
+@skills.command()
+@guarded
+def plugin(
+    source: Annotated[str, typer.Option("--source", help="A plugged source, `owner/repo`.")],
+    folder: Annotated[str, typer.Option("--folder", help="The folder of the plugin in it (`.` for the root).")],
+) -> None:
+    """Pin a folder of a source whole as a plugin (it holds .claude-plugin/plugin.json), at the commit its copy holds; says what it brings."""
+    d = wiring.debussy()
+    shown = d.library.skills.pin_plugin(source, folder, caller_of(d))
+    typer.echo(catalogue_line(shown).strip())
 
 
 @skills.command()

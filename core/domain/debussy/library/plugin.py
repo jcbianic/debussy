@@ -33,7 +33,9 @@ def manifest(text: str) -> str:
     if not isinstance(name, str):
         raise invalid("BAD_PLUGIN", f"{MANIFEST} doit être un objet JSON avec un « name »")
     if name == RESERVED:
-        raise invalid("BAD_PLUGIN", f"« {RESERVED} » est le plugin que Debussy assemble pour chaque session : un autre nom, s'il vous plaît")
+        raise invalid(
+            "BAD_PLUGIN", f"« {RESERVED} » est le plugin que Debussy assemble pour chaque session : un autre nom, s'il vous plaît"
+        )
     return checked_skill(name)
 
 
@@ -49,7 +51,7 @@ def description(text: str) -> str:
 def brings(folder: Path) -> dict[str, int]:
     try:
         data = json.loads((folder / MANIFEST).read_text(errors="replace"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         data = {}
     given = data if isinstance(data, dict) else {}
     found = {
@@ -100,7 +102,7 @@ def _json(folder: Path, rel: str) -> Any:
     path = _inside(folder, rel)
     try:
         return json.loads(path.read_text(errors="replace")) if path is not None and path.is_file() else None
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 

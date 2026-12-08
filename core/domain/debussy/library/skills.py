@@ -132,7 +132,9 @@ class Skills:
             offered=_scan,
             looks_for=f"skill (aucun {SKILL})",
         )
-        self._pl = upstream.declare("plugin", check=checked_skill, only="seul le Directeur épingle un plugin (ADR 0093)")  # offers nothing: a folder is named
+        self._pl = upstream.declare(
+            "plugin", check=checked_skill, only="seul le Directeur épingle un plugin (ADR 0093)"
+        )  # offers nothing: a folder is named
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
@@ -216,7 +218,9 @@ class Skills:
         decl = self._handle(found)
         if found.view.state == "pulled" and found.pin is not None:
             folder = decl.at(found.pin) or folder
-        main = plugin.MANIFEST if found.view.form == "plugin" else SKILL  # what is read first: the manifest of a plugin, the `SKILL.md` of a skill
+        main = (
+            plugin.MANIFEST if found.view.form == "plugin" else SKILL
+        )  # what is read first: the manifest of a plugin, the `SKILL.md` of a skill
         text = (folder / main).read_text(errors="replace") if folder is not None and (folder / main).is_file() else ""
         files = (
             sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and not _hidden(p.relative_to(folder)))
@@ -335,7 +339,9 @@ class Skills:
                     self._same_plugin(p.name, folder)
                 moved[p.name] = (decl, new)
         with self._w.gesture(f"skill upgrade {', '.join(sorted(moved))}", caller):
-            self._up.edit(lambda refs, now: (refs, [moved[p.name][1] if p.name in moved and moved[p.name][0] is self._up else p for p in now]))
+            self._up.edit(
+                lambda refs, now: (refs, [moved[p.name][1] if p.name in moved and moved[p.name][0] is self._up else p for p in now])
+            )
             if any(d is self._pl for d, _ in moved.values()):
                 self._pl.edit(lambda refs, now: (refs, [moved[p.name][1] if p.name in moved else p for p in now]))
         return sorted(moved)
@@ -509,14 +515,21 @@ class Skills:
 
     def _not_plugin(self, found: _Found | None) -> None:
         if found is not None and found.view.form == "plugin":
-            raise refused("PLUGIN", f"{found.view.name} est un plugin : un plugin se lit tel que son auteur l'écrit, il ne se fait pas sien")
+            raise refused(
+                "PLUGIN", f"{found.view.name} est un plugin : un plugin se lit tel que son auteur l'écrit, il ne se fait pas sien"
+            )
 
     def _same_plugin(self, name: str, folder: Path) -> None:
         """REFUSED (RENAMED) when the manifest at a plugin's new version names it otherwise: a name is what agents install."""
         file = folder / plugin.MANIFEST
         said = plugin.manifest(file.read_text(errors="replace")) if file.is_file() else None
         if said != name:
-            raise refused("RENAMED", f"{name} : à la nouvelle version, {plugin.MANIFEST} " + (f"nomme {said!r}" if said else "manque") + " : rien n'est mis à jour")
+            raise refused(
+                "RENAMED",
+                f"{name} : à la nouvelle version, {plugin.MANIFEST} "
+                + (f"nomme {said!r}" if said else "manque")
+                + " : rien n'est mis à jour",
+            )
 
     def _own_skills(self) -> dict[str, Path]:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}

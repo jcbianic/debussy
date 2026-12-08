@@ -174,3 +174,17 @@ def test_a_skill_reserved_to_the_human_is_made_callable_and_its_message_says_how
     assert "disable-model-invocation" not in (world.folder.parent / "skills" / "tdd" / "SKILL.md").read_text()
     assert "not callable" not in cli("agent", "skill", "usage", "--id", "lead").output
     assert cli("skills", "unlock", "--skill", "ghost").exit_code == 1
+
+
+def test_a_plugin_is_pinned_by_its_folder_and_says_what_it_brings_and_a_folder_without_manifest_is_refused(cli, remote):  # 427:C1
+    (remote / "plug" / ".claude-plugin").mkdir(parents=True)
+    (remote / "plug" / ".claude-plugin" / "plugin.json").write_text('{"name": "plug"}')
+    (remote / "plug" / "agents").mkdir()
+    (remote / "plug" / "agents" / "a.md").write_text("---\nname: a\n---\n")
+    commit(remote)
+    cli("library", "source", "add", "--source", "acme/skills")
+    cli("library", "source", "update")
+    r = cli("skills", "plugin", "--source", "acme/skills", "--folder", "plug")
+    assert r.exit_code == 0 and r.output.split()[:2] == ["plug", "@" + git.revision(remote)[:7]] and "plugin: 1 agent" in r.output
+    refused = cli("skills", "plugin", "--source", "acme/skills", "--folder", "tdd")
+    assert refused.exit_code == 2 and "tdd/.claude-plugin/plugin.json" in refused.output + refused.stderr

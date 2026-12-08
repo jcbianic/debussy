@@ -155,7 +155,9 @@ def test_brings_counts_the_paths_its_manifest_gives_once_and_the_other_component
     (here / "extra" / "more" / "SKILL.md").write_text("---\nname: more\n---\n")
     (here / ".mcp.json").write_text(json.dumps({"mcpServers": {"one": {}, "two": {}}}))
     (here / ".claude-plugin" / "plugin.json").write_text(
-        manifest("rich", skills=["./skills", "./extra"], hooks="./hooks/hooks.json", mcpServers={"two": {}, "three": {}}, lspServers={"go": {}})
+        manifest(
+            "rich", skills=["./skills", "./extra"], hooks="./hooks/hooks.json", mcpServers={"two": {}, "three": {}}, lspServers={"go": {}}
+        )
     )
     remote.commit("rich")
     library.update("", DIRECTOR)
