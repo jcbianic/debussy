@@ -308,7 +308,7 @@ test("a selection from the middle of a paragraph to a list item offers « Commen
   assert.equal(cellOf(findAll, "7").nextElementSibling!.contains(find("[data-test=source-composer]")), true);
   assert.equal(ask(find), null, "the button goes once used");
   await write(find, "Du para à l'item.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à l'item." }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à l'item.", excerpt: "paragraphe.\nun\nde" }]]);
 });
 
 test("the next block taken at offset 0 by a triple-click is not taken", async () => {
@@ -322,7 +322,7 @@ test("in the Source view the selection of lines 2 to 4 gives line 2, end_line 4"
   await select(textIn(rows(findAll)[1]!, "bb"), 0, textIn(rows(findAll)[3]!, "dd"), 2);
   await click(ask(find));
   await write(find, "Trois lignes.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "Trois lignes." }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "Trois lignes.", excerpt: "bb\ncc\ndd" }]]);
 });
 
 test("Escape, or a selection that ends, takes the button away", async () => {
@@ -398,7 +398,7 @@ test("Formatted: a selection, « Commenter », 👎 and Échap emit the passage 
   await click(find("[data-test=review-form-adjust]"));
   find("[data-test=source-composer] textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", mark: "adjust" }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", mark: "adjust", excerpt: "paragraphe.\nun\nde" }]]);
 });
 
 test("Source: « + » then 👍 emits the line with its mark at once", async () => {
