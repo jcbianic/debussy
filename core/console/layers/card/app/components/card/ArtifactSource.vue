@@ -16,14 +16,15 @@
 import type { CardArtifact } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
+import type { CardRevision } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
 type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;
 type Range = { line: number; end_line: number };
 const { t } = useI18n();
 
-const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; who?: Voice; diff?: boolean; formatted?: boolean }>();
-const emit = defineEmits<{ comment: [c: SourceComment]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
+const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
+const emit = defineEmits<{ comment: [c: SourceComment]; amend: [index: number, text: string, files?: File[]]; discard: [index: number]; formatted: [] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 /** A passage of a markdown text, not of a diff, can be validated or invalidated (👍 👎), not only commented. */
 const marks = computed(() => margin.value && !props.diff && cardArtifactIsMarkdown(props.deposit));
@@ -43,8 +44,11 @@ let suppress = false;   // the click that follows a drag over several units is t
 const mine = computed(() => (props.queued ?? []).map((c, index) => ({ ...c, index })).filter((c) => c.artifact === props.deposit.id));
 /** A line of a diff deposited is tinted by what it begins with (`diffKind`); context and the lines of any other text are not. */
 const tint = (text: string) => { const k = props.diff ? diffKind(text) : undefined; return k === "ctx" ? undefined : k; };
-/** Each line cut into tokens by the language of the deposit's name, read once per text. */
-const tokens = computed(() => highlight(props.lines, props.deposit.name));
+/** The Changements view (`revision`: the text compared with the version before it) draws every line of both, a removed one with no gesture. A text with nothing changed says so instead. */
+const changing = computed(() => !!props.revision && !props.formatted);
+const unchanged = computed(() => !!props.revision && props.revision.added + props.revision.removed === 0);
+/** Each line cut into tokens by the language of the deposit's name, read once per text (in Changements, per row: the removed lines too). */
+const tokens = computed(() => highlight(changing.value ? props.revision!.rows.map((r) => r.text) : props.lines, props.deposit.name));
 const endOf = (c: { line: number; end_line?: number | null }) => c.end_line || c.line;
 const whole = (c: { line: number; end_line?: number | null }) => c.line >= 1 && endOf(c) >= c.line && endOf(c) <= props.lines.length;
 /** The sent comments whose first line is still as it was; the others (another text under that number, or none) close the file. */
@@ -177,7 +181,9 @@ function add(text: string, files: File[], mark?: "conform" | "adjust") {
   emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
   close();
 }
-const rows = computed(() => units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "" })));
+const rows = computed(() => (changing.value
+  ? props.revision!.rows.map((r, i) => ({ u: r.new ? { from: r.new, to: r.new } : null, text: r.text, kind: r.kind, old: r.old, tokens: tokens.value[i]! }))
+  : units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "", kind: tint(props.lines[u.from - 1] ?? ""), old: undefined, tokens: tokens.value[u.from - 1]! }))));
 const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: queuedAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
 const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
@@ -196,13 +202,14 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
 </script>
 
 <template>
-  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
-      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
+      <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
+      <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
@@ -215,14 +222,21 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
         </CardTextUnit>
       </template>
     </BaseMarkdown>
-    <div v-else class="source__table source__table--lines" role="table">
-      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="tint(x.text)" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
-        <code><BaseTokens v-if="x.text" :tokens="tokens[x.u.from - 1]!" /><template v-else>{{ " " }}</template></code>
-        <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
-        <template v-if="shown(x.u.from)" #notes>
-          <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
-        </template>
-      </CardTextUnit>
+    <p v-else-if="unchanged" class="source__same" data-test="source-nochange">{{ t("card.source.changesSame", { from: revision!.against }) }} · <button type="button" class="card-version-old__latest" @click="emit('formatted')">{{ t("card.source.changesRead", { to: version }) }}</button></p>
+    <div v-else class="source__table source__table--lines" :class="{ 'source__table--changes': changing }" role="table">
+      <template v-for="(x, i) in rows" :key="changing ? i : x.u!.from">
+        <div v-if="!x.u" class="source__row" data-kind="del" role="row" data-test="source-removed">
+          <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
+          <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
+        </div>
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+          <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
+          <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
+          <template v-if="shown(x.u.from)" #notes>
+            <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+          </template>
+        </CardTextUnit>
+      </template>
     </div>
     <div v-if="old.length || lost.length" class="card-notes" data-test="source-old">
       <p v-for="(c, j) in old" :key="`o${j}`" class="card-thread card-thread__span" data-test="source-note-old">{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }} — {{ c.text }}</p>

@@ -631,3 +631,44 @@ test("329:C10 the group of a proposal that recalls an earlier mark is beside the
   assert.ok(row.querySelector(":scope > .source__judge [data-test=proposal-carry]"), "the label is in the group, a child of the row");
   assert.equal(row.querySelector(".source__cell [data-test=proposal-carry]"), null);
 });
+
+// ---- Changements (card 415): v2 drawn against v1, commentable on its v2 lines
+const NEW = ["# Cadrage", "- un", "- DEUX", "- trois"];
+const REVISION = {
+  against: 1, added: 1, removed: 1,
+  rows: [
+    { kind: "ctx", old: 1, new: 1, text: "# Cadrage" },
+    { kind: "ctx", old: 2, new: 2, text: "- un" },
+    { kind: "del", old: 3, new: null, text: "- deux" },
+    { kind: "add", old: null, new: 3, text: "- DEUX" },
+    { kind: "ctx", old: 4, new: 4, text: "- trois" },
+  ],
+};
+const changed = (more = {}) => of({ lines: NEW, revision: REVISION, version: 2, ...more });
+const all = (findAll: (s: string) => Element[]) => findAll("[data-view=changes] [role=row][data-kind]");
+
+test("415:C2 rows carry + and − and their kind, a double number and the header says v1 → v2", async () => {
+  const { find, findAll } = await mount(ArtifactSource, changed());
+  assert.match(find("[data-test=source-head-changes]")!.textContent!, /v1\s*→\s*v2/);
+  assert.deepEqual(all(findAll).map((r) => r.getAttribute("data-kind")), ["ctx", "ctx", "del", "add", "ctx"]);
+  assert.deepEqual(all(findAll).map((r) => [r.querySelector(".source__o")!.textContent!.trim(), r.querySelector(".source__n")!.textContent!.trim()]), [["1", "1"], ["2", "2"], ["3", ""], ["", "3"], ["4", "4"]]);
+  assert.deepEqual(all(findAll).map((r) => r.querySelector(".source__sign")!.textContent!.trim()), ["", "", "−", "+", ""]);
+});
+
+test("415:C7 a removed row offers no + nor ✓ ✗ ; an added row comments on its v2 line", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, changed({ lines: NEW }));
+  const removed = findAll("[data-kind=del]")[0]!;
+  assert.ok(removed.querySelector("[data-test=source-add]") === null && removed.querySelector("[data-test=proposal-conform]") === null);
+  assert.equal(removed.getAttribute("data-from"), null, "no gesture reads it");
+  await click(findAll("[data-kind=add]")[0]!.querySelector("[data-test=source-add]"));
+  await write(find, "Pourquoi en majuscules ?");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- DEUX", text: "Pourquoi en majuscules ?" }]]);
+});
+
+test("415:C4 no change says so and offers to read v2 formatted", async () => {
+  const { find, emitted } = await mount(ArtifactSource, changed({ revision: { against: 1, added: 0, removed: 0, rows: NEW.map((text, i) => ({ kind: "ctx", old: i + 1, new: i + 1, text })) } }));
+  assert.match(find("[data-test=source-nochange]")!.textContent!, /v1/);
+  assert.ok(find("[data-test=source-row]") === null);
+  (find("[data-test=source-nochange] button") as HTMLElement).click();
+  assert.deepEqual(emitted.formatted, [[]]);
+});
