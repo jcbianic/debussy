@@ -108,6 +108,8 @@
         "copied": "Command copied",
         "copyFailed": "Could not copy"
       },
+      "error": "The setup's state could not be read.",
+      "retry": "Try again",
       "propose": "Let the steward propose",
       "invite": "{name} reads your repository and proposes a board and a team. It changes nothing and draws nothing without you.",
       "resume": "Resume the conversation with {name}",

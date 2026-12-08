@@ -120,3 +120,18 @@ test("without a persona the steward is « l'intendant »", async () => {
   const { find } = await shown("home", s);
   assert.match(find("[data-test=setup-invite]")!.textContent!, /^l'intendant lit ton dépôt/);
 });
+
+test("421:C4 a setup that cannot be read says so, with a way to read it again, and a bare Debussy draws nothing", async () => {
+  gateway.on("GET /api/instance/setup", () => { throw gateway.failure(500, "boom"); });
+  const failed = await mount(Region, { mode: "home" });
+  await settle();
+  assert.ok(failed.find("[data-test=setup-error]"), "the Home is not left empty");
+  gateway.on("GET /api/instance/setup", setup(3));
+  await click(failed.find("[data-test=setup-retry]"));
+  assert.equal(failed.find("[data-test=setup-error]"), null);
+  assert.ok(failed.find("[data-test=setup]"));
+  gateway.on("GET /api/instance/setup", () => { throw gateway.failure(404, "Debussy tourne nu"); });
+  const bare = await mount(Region, { mode: "home" });
+  await settle();
+  assert.equal(bare.find("[data-test=setup-error]"), null);
+});

@@ -5,7 +5,7 @@
 // button that opens the composer (never launches: § D5), the Library's pages, the boards. Once the proposal was asked, « Reprendre la
 // conversation » leads to its session. It takes the mode, binds no key.
 const props = defineProps<{ mode: "home" | "instance" }>();
-const { setup, composing, draft, files, open, close, ask, asking, askFailure } = useInstanceSetup();
+const { setup, error, refresh, composing, draft, files, open, close, ask, asking, askFailure } = useInstanceSetup();
 const { t } = useI18n();
 const tongue = useTongue();
 const toast = useToast();
@@ -20,7 +20,11 @@ async function copy() {
 </script>
 
 <template>
-  <section v-if="setup?.open" class="panel setup" :aria-label="t('instance.setup.label')" :data-mode="props.mode" data-test="setup">
+  <section v-if="error && !setup" class="panel setup" :aria-label="t('instance.setup.label')" :data-mode="props.mode" data-test="setup-error">
+    <p class="setup__invite">{{ t("instance.setup.error") }}</p>
+    <UButton icon="i-lucide-refresh-cw" :label="t('instance.setup.retry')" data-test="setup-retry" @click="refresh()" />
+  </section>
+  <section v-else-if="setup?.open" class="panel setup" :aria-label="t('instance.setup.label')" :data-mode="props.mode" data-test="setup">
     <header class="setup__head">
       <h2 class="setup__title"><UIcon name="i-lucide-activity" class="icon-l" />{{ t("instance.setup.title") }}</h2>
       <span class="setup__count num" :aria-label="t('instance.setup.count', { n: setup.count })" data-test="setup-count"><b>{{ setup.count }}</b>/7</span>

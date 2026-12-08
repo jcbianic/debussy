@@ -108,6 +108,8 @@
         "copied": "Commande copiée",
         "copyFailed": "Copie impossible"
       },
+      "error": "L'état de la mise en route n'a pas pu être lu.",
+      "retry": "Réessayer",
       "propose": "Laisser l'intendant proposer",
       "invite": "{name} lit ton dépôt et te propose un board et une équipe. Il ne modifie rien et ne tire rien sans toi.",
       "resume": "Reprendre la conversation avec {name}",

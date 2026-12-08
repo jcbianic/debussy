@@ -7,8 +7,8 @@ import { setupProduct } from "../utils/setup";
 export function useInstanceSetup() {
   const api = useInstanceApi();
   const { t } = useI18n();
-  const asyncData = useRead("instance-setup", () => api.setup().catch(() => null), { default: () => null });   // bare Debussy: no setup, nothing shown
-  const { data: setup, refresh } = asyncData;
+  const asyncData = useRead("instance-setup", () => api.setup().catch((e) => { if (isNotFound(e)) return null; throw e; }), { default: () => null });   // bare Debussy (404): no setup, nothing shown; any other failure is the region's to say
+  const { data: setup, refresh, error } = asyncData;
   const composing = ref(false);   // whether the composer is open under the button
   const draft = ref("");
   const files = ref<File[]>([]);
@@ -29,5 +29,5 @@ export function useInstanceSetup() {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, setup, refresh, composing, draft, files, open, close, ask, asking: asking.busy, askFailure: asking.failure };
+  return { ready, setup, error, refresh, composing, draft, files, open, close, ask, asking: asking.busy, askFailure: asking.failure };
 }
