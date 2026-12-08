@@ -29,7 +29,7 @@ def test_the_block_says_no_login_yet(tmp_path):
     from debussy_cli import preflight, stack
 
     settings = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")})
-    assert settings.directors.asks() == "key"
+    assert settings.directors.asks() == "found"
     block = preflight.door(settings, stack.Site.of(settings), console=True)
     line = next(x for x in block.splitlines() if x.strip().startswith("logins"))
     assert "-  (to invite or reset one" in line

@@ -76,7 +76,9 @@ def test_without_a_session_the_extension_route_answers_401(served, tmp_path, mon
     for path in ("/echo/hello", "/limits"):
         r = client.get(path)
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", path
-    assert client.post("/director", json={"key": "la-cle"}).status_code == 204
+    assert (
+        client.post("/director/found", json={"key": "la-cle", "login": "jc", "password": "un mot de passe assez long"}).status_code == 204
+    )
     assert client.get("/echo/hello").status_code == 200
 
 

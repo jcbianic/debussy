@@ -41,7 +41,7 @@ def ensure(settings: Settings) -> None:
             err=True,
         )
         raise typer.Exit(1)
-    if settings.directors.asks() == "key":
+    if settings.directors.asks() == "found":
         _ask_login(settings)
     if (former := settings.directors.migrated()) is not None:
         typer.echo(

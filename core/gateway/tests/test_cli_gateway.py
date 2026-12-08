@@ -102,7 +102,9 @@ def test_without_a_token_or_with_the_director_s_session_cli_answers_401(served, 
         watch_every=0,
     )
     with TestClient(app) as door:
-        assert door.post("/director", json={"key": "la-cle"}).status_code == 204  # the Director's session, the cookie the client keeps
+        assert (
+            door.post("/director/found", json={"key": "la-cle", "login": "jc", "password": "un mot de passe assez long"}).status_code == 204
+        )  # the Director's first login, the cookie the client keeps
         assert door.get("/sessions").status_code == 200  # it opens every other route
         status, body, *_ = call(door, None, "whoami")
         assert status == 401 and body["code"] == "NO_RUN"  # and never this one
