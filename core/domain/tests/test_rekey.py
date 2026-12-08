@@ -294,6 +294,7 @@ WITHOUT_ID = {
     "board_pause": "since",
     "board_preset": "preset",
     "board_post_off": "board post since",  # born after the rekey (card 410): the rows `card_off` kept for the stewards, rewritten by it
+    "board_told": "board kind key",  # born after the rekey (card 410): what Board told its stewards, taken from `card_told` rows that hold a state and its stamp, never an old board or agent id; the board is an id already emitted
     "board_routine_off": "board routine since",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate
     "boards": "created_at updated_at requester_kind",
     "card_pause": "since reason held",
