@@ -383,6 +383,11 @@ class Skills:
                 self._pl.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
         return list(dict.fromkeys(names))
 
+    def plugins(self, names: Iterable[str]) -> builtins.list[str]:
+        """Those of `names` that are pinned plugins, in order. Reads `library.toml` alone."""
+        held = {p.name for p in self._pl.lines()}
+        return [n for n in dict.fromkeys(names) if n in held]
+
     def pin_plugin(self, source: str, folder: str, caller: Caller) -> LibrarySkill:
         """The folder `folder` of the plugged source `source` pinned whole as a plugin, at the commit its copy holds, downloaded. The Director
         names the folder: nothing is guessed between two plugins of one name. Its name is its manifest's. NOT_FOUND (NO_SOURCE) for a source

@@ -105,3 +105,48 @@ def test_the_recorded_stream_of_two_plugins_and_their_hook_events_reads_without_
 
     summary, steps, trace = read_stream(Path(__file__).parent / "fixtures" / "claude" / "plugins" / "two-plugins-init-and-hooks.jsonl")
     assert summary is not None and steps and trace is not None
+
+
+# ------------------------------------------------------------------------------------------------------------ a harness that holds none
+
+
+@pytest.mark.proves("427:C6")
+def test_installing_a_plugin_on_an_agent_whose_harness_does_not_hold_plugins_is_refused_naming_the_trait(world, library):
+    from debussy.agent import AgentEdit
+
+    agent_file(world, "chopin", 'harness = "vibe"\ninstructions = "x"\n')
+    file = world.folder.parent / "agents" / "chopin.toml"
+    before = file.read_text()
+    with pytest.raises(DomainError) as e:
+        world.assignments.edit("chopin", AgentEdit(install=["impeccable"]), DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "UNHELD")
+    assert "plugin" in e.value.why and "impeccable" in e.value.why and "chopin" in e.value.why
+    assert file.read_text() == before
+
+
+def test_installing_a_skill_on_a_vibe_agent_is_still_allowed(world, library):
+    from debussy.agent import AgentEdit
+
+    agent_file(world, "chopin", 'harness = "vibe"\ninstructions = "x"\n')
+    library.pull(["tdd"], DIRECTOR)
+    world.assignments.edit("chopin", AgentEdit(install=["tdd"]), DIRECTOR)
+    assert tomllib.loads((world.folder.parent / "agents" / "chopin.toml").read_text())["skills"] == ["tdd"]
+
+
+def test_switching_an_agent_with_a_plugin_to_vibe_says_the_plugin_unheld(world, library):
+    agent_file(world, "chopin", 'skills = ["impeccable"]\ninstructions = "x"\n')
+    shown = {h.harness: h for h in world.assignments.agent("chopin").harnesses}
+    assert [(u.kind, u.name) for u in shown["vibe"].unheld] == [("plugin", "impeccable")]
+    assert shown["claude"].unheld == []
+
+
+def test_a_tuning_to_a_harness_without_plugins_writes_the_plugin_in_the_journal_s_warning(world, library):
+    from debussy.agent import Tuning
+    from debussy.card import NewCard
+
+    board = '[board]\nname = "Missions"\n\n[[types]]\nid = "work"\nhandler = { agents = "lead", tunable = true }\n\n[[states]]\nid = "build"\n\n[[states]]\nid = "done"\nend = "success"\nwhen = { children = "ended" }\n'
+    world.define("ms", board)
+    agent_file(world, "lead", 'instructions = "x"\nskills = ["impeccable"]\n')
+    card = world.cards.create(NewCard(title="Une carte", board="ms", type="work", tuning=Tuning(harness="vibe"))).id
+    line = next(e.text for e in world.cards.get(str(card)).journal if "non tenu" in e.text)
+    assert line.startswith("⚠ non tenu par Mistral Vibe :") and "plugin impeccable" in line

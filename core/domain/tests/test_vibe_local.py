@@ -329,3 +329,8 @@ time.sleep(30)
         time.sleep(0.01)
     assert not ev.alive and ev.exit_code is None
     assert ev.summary.error is False and ev.summary.cost == 0.0007  # `terminated`: Vibe wrote its export on the way out
+
+
+def test_a_kit_with_plugins_launches_vibe_without_them(tmp_path):
+    kit = Kit(agent="a", plugins={"impeccable": PlaceKey("local:x")})
+    assert words(tmp_path, kit) == words(tmp_path, Kit(agent="a"))

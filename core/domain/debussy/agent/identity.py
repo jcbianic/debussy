@@ -592,21 +592,22 @@ def tuned(agent: Agent, harness: str | None, model: str, effort: str, models: bo
 @dataclass(frozen=True)
 class Unheld:
     """What an agent's file declares and a harness does not hold: a `pattern` of `disallowed_tools` (`Bash(rm *)`), a `connector` of `mcp`
-    (by name), a `hook` (by name), or the `relief` at the context threshold (`name` empty)."""
+    (by name), a `hook` (by name), a `plugin` it installs, or the `relief` at the context threshold (`name` empty)."""
 
     kind: str
     name: str = ""
 
 
-def unheld(agent: Agent, kinds: Collection[str], relief: bool = False) -> list[Unheld]:
+def unheld(agent: Agent, kinds: Collection[str], relief: bool = False, plugins: Collection[str] = ()) -> list[Unheld]:
     """What `agent` declares that its sessions would lose on a harness that does not hold `kinds` (ADR 0090, D7; what the harness's adapter
     says, `HarnessView.unheld`): the patterns of its `disallowed_tools` (those that name an argument, `(`), its connectors, and the relief
-    at the threshold when its post has one (`relief`). Pure."""
+    at the threshold when its post has one (`relief`), and the `plugins` it installs. Pure."""
     return [
         *(Unheld("pattern", t) for t in agent.disallowed_tools or () if "pattern" in kinds and "(" in t),
         *(Unheld("connector", n) for n in agent.mcp or () if "connector" in kinds),
         *(Unheld("hook", n) for n in agent.hooks or () if "hook" in kinds),
         *([Unheld("relief")] if relief and "relief" in kinds else []),
+        *(Unheld("plugin", n) for n in plugins if "plugin" in kinds),
     ]
 
 

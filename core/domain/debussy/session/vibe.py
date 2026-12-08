@@ -79,7 +79,8 @@ TRAITS = Traits(
         "connector",
         "hook",
         "relief",
-    ),  # a profile keeps no deny list, the kit's `mcp` and `hooks` are ignored, no context fill is read (D7, ADR 0118)
+        "plugin",
+    ),  # no deny list, `mcp`, `hooks` and `plugins` of the kit ignored, no context fill read (D7, ADR 0118)
 )  # `holds_birth`: not measured, held like Claude Code
 
 
