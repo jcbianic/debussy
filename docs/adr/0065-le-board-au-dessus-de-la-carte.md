@@ -108,6 +108,38 @@ carte naît par le verbe de Card. L'interrupteur d'une routine est une table de 
 commandes et les routes n'ont pas changé : elles étaient déjà celles du board. Reste de la tranche 7 : les stewards, puis la file
 (capacité, pauses, démarrage des handlers) et les lectures de la page d'un board.
 
+*Tranche 7, deuxième partie, amendement de la carte 410 : les stewards montent à Board, pour eux seuls.* Board prend les verbes (`stewards`,
+`switch_steward`, `relieve_steward`), les vues, la règle de nommage (`steward_name`, `post_of`) et la part de la passe qui les concerne.
+**La frontière** : les lectures de la page d'un board (`on_board`, `stats`, `delivered`, `waiting`…) lisent des cartes et restent à Card ;
+les déplacer ferait de Board un simple relais. **La forme du déplacement** : Board lit l'activité de Card en **une seule lecture**
+(`Cards.signals`), qui grandit par champs et jamais par verbes, sur le modèle de `Cards.routined` ; ses traces (`told`, `watched`) et ses
+interrupteurs vivent dans des tables de Board ; en retour, Card demande à son board ce que ses stewards tiennent par **une lecture du port**,
+`holding`, une lecture du ledger seul, car l'activité d'une carte (`handed`, `kept_by`, `missed`) en dépend. Le port gagne donc `holding`
+(et `tell_post`, tranche suivante) et perd `relieve`, `end_rotation`, `tell`, `steward_name` et `post_of` : il continue de rétrécir
+au total. L'ordre de la passe reste « Card puis Board ». Board appelle Card par son nom (`held`, `purge`, `served`, `entered`) : les
+quatre lambdas de `board.wire` tombent ; la liaison tardive `cards=lambda: cards` reste, Card étant câblée après Board.
+*Première étape faite* : l'interrupteur d'un steward est une table de Board, `board_post_off`, qui reprend les lignes de `card_off` qui ne
+sont pas des routines ; `Boards.switch_steward` écrit, `Boards.holding` dit, et Card supprime `card_off`.
+*Deuxième étape faite* (T2, les stage stewards) : Board prévient chaque entrée à son steward (ou à l'archiviste, avec son budget, `ARCHIVED_PER_PASS`),
+dans `board/stewards.py`, ses règles pures dans `board/notices.py`. La preuve `stage` est une table de Board, `board_told`, qui reprend les lignes
+`stage` de `card_told` ; Board écrit la ligne `staged` au journal de la carte, avec la preuve, dans une seule transaction. `Cards.signals(board)`
+naît : l'entrée de chaque carte vivante, celles mises à part, et les états traversés des cartes demandées. **Le port gagne trois verbes, et le dit** :
+`holding` dit en plus l'entrée de chaque carte prévenue à son stage steward (`staged`), car l'activité d'une carte (`handed`) en dépend ;
+`tell_post` porte à un steward la réponse à une question qu'il a posée ; `entered_state` est ce que Card demande quand une carte change d'état, pour
+que le steward soit prévenu tout de suite, comme avant, et non à la passe suivante (Card ne peut pas nommer Board, et le cadrage n'autorise aucun
+changement visible). Même justification que `holding` : sans ces lectures et ces appels, il faudrait garder les preuves et la passe à Card, et la
+frontière tomberait. **Bilan du port** : il a maintenant 18 verbes. Il perd `tell` et `end_rotation` en T3 et `relieve` en T4 : **15 à la fin de T4**,
+`holding`, `tell_post` et `entered_state` restant, le plus bas que cette frontière permet. L'ordre de la passe devient « Card (start, announce, wakes,
+reunions), puis Board (stage, puis routines) » : une entrée qui réveille un post et nomme aussi un stage steward est dite d'abord au post.
+*Troisième et quatrième étapes faites* (T3, T4) : la ronde des task stewards et les écarts aux cibles passent à Board (`board_told`, `board_watch`),
+puis **la vue et la relève**. `Boards.stewards` et `Boards.relieve_steward` remplacent ceux de Card ; la vue, ses règles pures (`board/reliefs.py`)
+et la règle de nommage (`steward_name`, `post_of`) montent avec eux. Board lit les cartes par `Cards.signals`, qui grandit par champs (`asking`, et
+`archived=` pour les cartes archivées que la vue des relèves nomme), jamais par verbes ; il lit lui-même les lignes `staged` et `watch` qu'il écrit au journal
+des cartes. Card reçoit `post_of` de `build.py` (comme `cycle_for`) pour ses lectures propres (la route d'une réponse, les reçus, les relations) et ne
+compose ni ne coupe plus aucun nom ; `Holding.off` quitte le port, remplacé par `handed` (le steward de stage qui tient la carte, son poste allumé),
+ce que l'activité d'une carte lit. **Bilan du port : 15 verbes**, le plus bas que la frontière permet (`holding`, `tell_post`, `entered_state` restent) ;
+un garde (`test_card_has_no_steward_verb_view_or_naming_rule`) tient C1.
+
 ## Ce qui reste ouvert
 
 - **La forme d'un dépôt.** Card vérifie aujourd'hui un dépôt selon la forme que le type de carte déclare (un questionnaire, des

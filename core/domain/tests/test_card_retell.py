@@ -76,7 +76,7 @@ def test_after_a_relief_the_answer_is_told_again_to_the_new_holder(world, answer
     card, lander, _, reply = answered
     world.agent.finish(world.sessions.get(lander.ref).runs[-1].id)
     world.sessions.sweep()
-    world.cards.relieve_steward("rd", "stage:landing", "x", "", DIRECTOR)
+    world.boards.relieve_steward("rd", "stage:landing", "x", "", DIRECTOR)
     new = world.assignments.get(POST).assignment.current.id
     assert new != lander.ref
     told = world.cards.tell(card, "", DIRECTOR, None, reply)

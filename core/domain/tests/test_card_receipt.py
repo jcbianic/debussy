@@ -135,7 +135,7 @@ def test_after_a_relief_the_receipt_follows_the_new_holder(world):
     answer(world, card, line)
     world.sessions.sweep()
     at_rest(world, lander)
-    world.cards.relieve_steward("ac", "stage:landing", "x", "", DIRECTOR)
+    world.boards.relieve_steward("ac", "stage:landing", "x", "", DIRECTOR)
     new = world.assignments.get(POST).assignment.current.id
     assert new != lander.ref
     world.sessions.sweep()

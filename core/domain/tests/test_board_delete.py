@@ -47,6 +47,13 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         world.ledger.db.execute(
             "INSERT INTO board_routine_off (board, routine, since) VALUES ('flux', 'nuit', 't'), ('other', 'nuit', 't')"
         )
+        world.ledger.db.execute("INSERT INTO board_post_off (board, post, since) VALUES ('flux', 'watch', 't'), ('other', 'watch', 't')")
+        world.ledger.db.execute(
+            "INSERT INTO board_watch (board, card_id, watcher) VALUES ('flux', 1, 'task-flux-1'), ('other', 2, 'task-other-1')"
+        )
+        world.ledger.db.execute(
+            "INSERT INTO board_told (board, card_id, kind, key) VALUES ('flux', 1, 'watch', '[]'), ('other', 2, 'target-cost', '[]')"
+        )
     world.boards.hide("flux", True, director("alice"))
     world.boards.hide("other", True, director("alice"))
     gone = world.boards.delete("flux", DIRECTOR)
@@ -67,6 +74,9 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         "board_preset",
         "board_issue_groups",
         "board_routine_off",
+        "board_post_off",
+        "board_watch",
+        "board_told",
         "board_hidden",
     ):
         column = "id" if table == "boards" else "board"
@@ -75,6 +85,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'flux'") == []
     )  # its journal is the module's, gone with it
     assert db(world, "SELECT 1 FROM board_routine_off WHERE board = 'other'")
+    assert db(world, "SELECT 1 FROM board_watch WHERE board = 'other'") and db(world, "SELECT 1 FROM board_told WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM board_hidden WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM boards WHERE id = 'other'") and db(
         world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'other'"
@@ -147,3 +158,18 @@ def test_deleting_a_board_says_the_work_folders_it_kept_for_work_not_pushed(flux
     gone = flux.boards.delete("flux", DIRECTOR)
     assert gone.kept == [str(work)] and (work / "a.py").is_file()
     assert flux.boards.removal("other").kept == []
+
+
+@pytest.mark.proves("410:C4")
+def test_board_takes_no_lambda_on_card_and_wired_without_cards_it_holds_none(tmp_path):
+    import inspect
+
+    from debussy import board as board_brick
+    from debussy.board import Boards
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS
+
+    assert not {"held", "purge", "served", "entered"} & set(inspect.signature(board_brick.wire).parameters)
+    assert not {"held", "purge", "served", "entered"} & set(inspect.signature(Boards.__init__).parameters)
+    alone = Boards(Ledger(":memory:", MIGRATIONS), None, None)  # type: ignore[arg-type]
+    assert alone.holding("b").off == {}

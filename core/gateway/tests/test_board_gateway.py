@@ -440,7 +440,7 @@ def test_the_stewards_are_read_with_their_keepers_and_their_cards(client, world)
     for _ in range(60):
         world.clock()
     assert [x["card"] for x in client.get("/boards/b/stewards").json()["stewards"][0]["cards"] if not x["told"]] == [card.id]
-    world.cards.sweep()
+    world.sweep()
     watch = client.get("/boards/b/stewards").json()["stewards"][0]
     (keeper,) = watch["keepers"]
     assert (keeper["name"], watch["held"], watch["cost_usd"]) == ("task-b-1", 0, 0.0)

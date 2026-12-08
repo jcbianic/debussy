@@ -319,12 +319,11 @@ def test_a_routine_switched_off_before_the_migration_still_is(tmp_path):
         old.db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('hyg', 'architecture', '2026-11-01T08:00:00Z')")
     old.db.close()
     ledger = open_ledger(path, migrate=True)
-    assert CardStore(ledger).off("hyg") == {}  # the switch is Board's since it runs the routines (ADR 0065, D5): the row left Card's table
     assert [tuple(r) for r in ledger.db.execute("SELECT board, routine, since FROM board_routine_off")] == [
         ("hyg", "architecture", "2026-11-01T08:00:00Z")
     ]
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert "card_off" in tables and "card_routine_off" not in tables
+    assert "card_off" not in tables and "card_routine_off" not in tables  # card_off itself went with the stewards' switches (card 410, T1)
 
 
 @pytest.fixture

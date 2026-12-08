@@ -7,8 +7,9 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentView
+from debussy.board.notices import staged_text
+from debussy.board.reliefs import relief_rank
 from debussy.card import Change, NewCard
-from debussy.card.model import relief_rank, staged_text
 from debussy.kernel.instance import Archive
 
 TEMPO = """
@@ -81,7 +82,7 @@ def test_after_a_relief_the_next_notice_names_the_relief_and_its_rank(tempo):
     a, b = new(tempo), new(tempo)
     tempo.cards.set(a, Change.to_state("staging"))
     first = fill_and_relieve_ready(tempo)
-    tempo.cards.relieve_steward("tempo", "stage:staging", "x")
+    tempo.boards.relieve_steward("tempo", "stage:staging", "x")
     tempo.cards.set(b, Change.to_state("staging"))
     second = next(x for x in promoters(tempo) if not x.archived)
     assert second.key != first.key
@@ -115,12 +116,12 @@ def test_a_notice_the_pause_refused_writes_no_line_and_the_next_pass_writes_one(
     c = new(tempo)
     tempo.paused = True
     tempo.cards.set(c, Change.to_state("staging"))
-    tempo.cards.sweep()
+    tempo.sweep()
     assert staged(tempo, c) == []
     tempo.paused = False
-    tempo.cards.sweep()
+    tempo.sweep()
     assert len(staged(tempo, c)) == 1
-    tempo.cards.sweep()
+    tempo.sweep()
     assert len(staged(tempo, c)) == 1  # once
 
 
@@ -132,7 +133,7 @@ def test_the_archivist_s_notice_has_its_staged_line_too(tempo):
     c = new(tempo)
     tempo.cards.set(c, Change.to_state("prod"))
     tempo.at = "2026-12-30T10:00:00Z"
-    tempo.cards.sweep()
+    tempo.sweep()
     (line,) = staged(tempo, c)
     (a,) = [a for a in tempo.assignments.list(owner="board:tempo", archived=None).assignments if a.role == "nadia"]
     assert (line.state, line.data["assignment"]) == ("prod", a.key)

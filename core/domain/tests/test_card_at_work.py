@@ -30,21 +30,21 @@ def rest(w, session):
 
 def test_a_handler_at_work_is_at_work_until_its_run_ends(world):
     world.define("veille", HEAD + STATES)
-    assert world.cards.stewards("veille").at_work == []  # a board with no steward declared says it too
+    assert world.boards.stewards("veille").at_work == []  # a board with no steward declared says it too
     card = world.cards.create(NewCard(title="Une carte", board="veille"))
     handler = world.cards.get(str(card.id)).handler
-    assert world.cards.stewards("veille").at_work == ["card-handler"]
+    assert world.boards.stewards("veille").at_work == ["card-handler"]
     rest(world, handler.name)
-    assert world.cards.stewards("veille").at_work == []
+    assert world.boards.stewards("veille").at_work == []
 
 
 def test_a_board_steward_at_work_is_at_work_until_its_run_ends(world):
     id = world.boards.create(NewBoard(name="Veille", brief="x")).board
     world.written(id, HEAD + STATES)
     [steward] = world.assignments.owned_by([f"board:{id}"])[f"board:{id}"].assignments
-    assert world.cards.stewards(id).at_work == [steward.role]
+    assert world.boards.stewards(id).at_work == [steward.role]
     rest(world, steward.current.id)
-    assert world.cards.stewards(id).at_work == []
+    assert world.boards.stewards(id).at_work == []
 
 
 def test_a_task_steward_at_work_is_at_work_until_its_run_ends(world):
@@ -52,11 +52,11 @@ def test_a_task_steward_at_work_is_at_work_until_its_run_ends(world):
     card = world.cards.create(NewCard(title="Une carte", board="veille"))
     rest(world, world.cards.get(str(card.id)).handler.name)
     world.at = stamp(instant(T0) + timedelta(minutes=16))
-    world.cards.sweep()
-    [task] = world.cards.stewards("veille").stewards[0].agents
-    assert world.cards.stewards("veille").at_work == ["gardien"]
+    world.sweep()
+    [task] = world.boards.stewards("veille").stewards[0].agents
+    assert world.boards.stewards("veille").at_work == ["gardien"]
     rest(world, task.current.id)
-    assert world.cards.stewards("veille").at_work == []
+    assert world.boards.stewards("veille").at_work == []
 
 
 def test_a_steward_at_work_for_a_card_is_not_among_the_cards_agents_at_work(world):
@@ -64,9 +64,9 @@ def test_a_steward_at_work_for_a_card_is_not_among_the_cards_agents_at_work(worl
     card = world.cards.create(NewCard(title="Une carte", board="veille"))
     rest(world, world.cards.get(str(card.id)).handler.name)
     world.at = stamp(instant(T0) + timedelta(minutes=16))
-    world.cards.sweep()
-    [task] = world.cards.stewards("veille").stewards[0].agents
-    assert world.cards.stewards("veille").at_work == ["gardien"]  # the steward works on the card…
+    world.sweep()
+    [task] = world.boards.stewards("veille").stewards[0].agents
+    assert world.boards.stewards("veille").at_work == ["gardien"]  # the steward works on the card…
     activity = world.cards.get(str(card.id)).activity
     assert activity.kept_by  # …and keeps its own signal
     assert activity.at_work == []  # …without being one of its agents at work

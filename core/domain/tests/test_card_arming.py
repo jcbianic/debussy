@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import card as card_brick
-from debussy.board import HANDLER_ROLE, GroupIssues
+from debussy.board import HANDLER_ROLE, GroupIssues, post_of
 from debussy.card import Arm, Change, NewCard, wire
 from debussy.card.store import CardStore
 from debussy.git import Issue, IssueProject
@@ -89,7 +89,7 @@ def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_pa
     gh.write_text(f'#!/bin/sh\necho x >> {count}\necho \'[{{"number": 1, "title": "Un"}}]\'\n')
     gh.chmod(0o755)
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
-    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles)
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
     calls = lambda: len(count.read_text().split())  # noqa: E731
     cards.armable("p")
     cards.armable("p")
@@ -123,7 +123,7 @@ def test_wire_reads_github_with_the_gh_debussy_gh_names(armed, tmp_path):
     gh.write_text('#!/bin/sh\necho \'[{"number": 1, "title": "Un"}]\'\n')
     gh.chmod(0o755)
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
-    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles)
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
     assert [x.issue.ref for x in cards.armable("p").issues] == ["acme/produit#1"]
 
 

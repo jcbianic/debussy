@@ -62,19 +62,14 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     w.cards.set(str(gone[0]), Change.aside(reason="un temps"))
     db = w.ledger.db
     db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (?, 'line', '[\"framing\", \"\"]')", (gone[1],))
-    db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (?, 'gardien')", (gone[1],))
-    db.execute(
-        "INSERT INTO card_off (board, what, since) VALUES ('doomed', 'routine:nuit', ''), ('doomed', 'watch', ''), ('kept', 'routine:nuit', '')"
-    )
     assert w.cards.held("doomed") == 2
     assert w.cards.purge("doomed") == []
     assert w.cards.held("doomed") == 0 and [c.id for c in w.cards.list(board="doomed", archived=None).cards] == []
     marks = f"({gone[0]}, {gone[1]})"
     for table, column in (("journal", "owner_ref"), ("artifacts", "owner_ref")):
         assert count(w, table, f"owner_kind = 'card' AND CAST({column} AS INTEGER) IN {marks}") == 0
-    for table in ("card_pause", "card_told", "card_watch"):
+    for table in ("card_pause", "card_told"):
         assert count(w, table, f"card_id IN {marks}") == 0
-    assert count(w, "card_off", "board = 'doomed'") == 0 and count(w, "card_off", "board = 'kept'") == 1
     assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]
     assert list(Artifacts(w.ledger, media=w.media).of(f"card:{kept}")) and (w.media / str(kept)).is_dir()
     assert not any((w.media / str(c)).exists() for c in gone)  # their files went too

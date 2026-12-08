@@ -124,7 +124,7 @@ def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(wor
     for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
         write_agent(agents, id, persona=f'name = "{name}"\n')
     world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nsteward = "ravel"\nrecruits = ["farrenc", "chopin"]'))
-    world.served = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
+    world.cards.served = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
     shown = cli("board", "show", "--id", "livraison").output
     assert "  Ravel (ravel): Board Steward\n" in shown  # no card, at rest: nothing said
     assert "  Farrenc (farrenc), at work, 2 cards in progress\n" in shown
@@ -753,7 +753,7 @@ def test_the_stewards_of_a_board_say_their_agents_and_their_cards(world, cli):
     out = cli("board", "stewards", "--id", "b").output.splitlines()
     assert f"  card {card} « Une » due at 2026-11-10T10:01:00Z, not told" in out and f"  next: card {card} at 2026-11-10T10:01:00Z" in out
     world.at = "2026-11-10T10:02:00Z"
-    world.cards.sweep()
+    world.sweep()
     out = cli("board", "stewards", "--id", "b").output.splitlines()
     assert out[0].endswith(": running") and out[1].startswith("  agents: task-b-1 (session id-")
     assert f"  card {card} « Une » stalled since 2026-11-10T10:00:00Z, told, kept by task-b-1" in out
@@ -790,7 +790,7 @@ WATCHING = LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\n
 def test_a_steward_at_rest_is_relieved_and_one_at_work_is_refused(world, cli):
     world.define("b", WATCHING)
     stall_one(world)
-    world.cards.sweep()
+    world.sweep()
     assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "x").exit_code == 3  # its run is under way
     world.agent.finish(world.sessions.get(world.assignments.get("task-b-1").assignment.current.id).runs[-1].id)
     world.sessions.sweep()
@@ -812,7 +812,7 @@ def test_the_stewards_say_who_keeps_which_card_and_at_which_try(world, cli):
     world.define("b", WATCHING)
     c = stall_one(world)
     assert f"card {c} « Une carte » due at" in cli("board", "stewards", "--id", "b").output  # not told yet
-    world.cards.sweep()
+    world.sweep()
     r = cli("board", "stewards", "--id", "b")
     assert r.exit_code == 0 and "  steward task-b-1 (" in r.output
     assert f"    card {c} « Une carte » at todo: try 1/2, told " in r.output and "stopped since" in r.output

@@ -13,20 +13,18 @@ from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Re
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.board import Board as Boards
-from debussy.card.board import Posting, Rules, post_of
-from debussy.card.model import TARGET_PROOF, CardEntry, Lent, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
+from debussy.card.board import Posting, Rules
+from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, reunited, woken
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
-from debussy.journal import Entry, Journal
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
-from debussy.kernel.text import clipped_title
 from debussy.session import Attachment, Told
 from debussy.worksite import Worksites
 
-ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 ASIDE = "carte en pause : ce message est gardé et sera dit à son handler à la reprise"
 
@@ -42,7 +40,6 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
         mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]],
         clock: Callable[[], str],
@@ -50,12 +47,10 @@ class Pass:
         worksite: Worksites,
     ):
         """`wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
-        told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
-        reads their activity); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
+        entering a state of a board is told to, if anyone (the composition root's); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
         `mothers`: the live parent cards of a board, each with the gates open now that read its sub-cards (`Cards`', who reads the families)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
-        self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
+        self._journals, self._cycle_for, self._wake, self._gaps = journals, cycle_for, wake, gaps
         self._mothers = mothers
         self._clock = clock
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
@@ -224,11 +219,11 @@ class Pass:
         """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
         return self._agents.owned_by([f"card:{card}"])[f"card:{card}"].assignment()
 
-    def run(self, archivable: int) -> Released:
+    def run(self) -> Released:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
-        next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `stage`, `wakes`,
-        `reunions`, `watch`, `targets`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
+        next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `wakes`,
+        `reunions`); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
         with self._lock:
@@ -241,11 +236,8 @@ class Pass:
             turns, cards = self.line(board, cycles)
             started += [id for id in turns.starts if self.start(cards[id], rules, engine("sweep"))]
             self.announce(board, engine("sweep"))
-            archivable -= self.stage(board, engine("sweep"), archivable)
             self.wakes(board, engine("sweep"))
             self.reunions(board, engine("sweep"))
-            self.watch(board, engine("sweep"))
-            self.targets(board, engine("sweep"))
         return Released(started=started)
 
     def announce(self, board: str, caller: Caller) -> None:
@@ -263,98 +255,18 @@ class Pass:
         lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses))
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
-    def stage(self, board: str, caller: Caller, archivable: int) -> int:
-        """Each card that entered a state naming a stage steward is told to it once per entry (the steward is an agent the board owns,
-        born on the first, in the board's workdir), and a final state that names none has the instance's archivist (ADR 0056), told at
-        most `archivable` cards; how many it was told. A message, never a barrier."""
-        try:
-            rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        except DomainError:
-            return 0
-        with self._lock:
-            live = self._store.listed(board=board)
-            told = self._store.told("stage", (c.id for c in live))
-            off = self._store.off(board)
-            aside = self._store.paused(c.id for c in live)  # summoned by no one: it is due once the card resumes
-
-        def entered(card: int) -> builtins.list[str]:
-            with self._lock:
-                return [e.text for e in self._journals.of(d.owner(card)) if e.kind == "state"]
-
-        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered, rules.name, aside)
-        # a post switched off is told nothing: what is due stays due (its proof is written at the telling) and is told once it is back on
-        return self.deliver([s for s in summons if f"stage:{s.card.state}" not in off], caller, archivable)
-
-    def deliver(self, summons: Sequence[Summons], caller: Caller, budget: int | None = None) -> int:
+    def deliver(self, summons: Sequence[Summons], caller: Caller) -> None:
         """The summons told in the order given, each at most once: its proof is kept only when it was told, so one that could not be
-        (a refusal, the pause) stays to be told by the next pass. `budget` bounds the archiving ones; how many were told."""
-        spent = 0
+        (a refusal, the pause) stays to be told by the next pass."""
         for s in summons:
-            if s.archiving and budget is not None and spent >= budget:
+            if not self._told(s, caller):
                 continue
-            sent, told = (True, None) if not s.tell else self._told(s, caller)
-            if not sent:
-                continue
-            held = self._holder(s, told) if told is not None and s.steward and (s.proof.kind == "stage" or s.line) else None
             with self._lock, self._store.transaction():
-                if s.ask:  # the Director's question is the core's own line, written with its proof: both or neither
-                    kind, text = s.ask
-                    self._journals.write(j.written(s.card.id, self._clock(), caller, kind, text, 0, s.card.state))
-                if s.line:  # the round made visible (ADR 0046, D6): a line of the core's, which says nothing of why the card stopped
-                    k = s.proof.key or ()
-                    data = {"keeper": s.proof.keeper, "try": k[1], "since": k[2]} if len(k) == 3 else {}
-                    if held:
-                        data["assignment"] = held[0].key
-                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state, data))
-                if told is not None and s.steward and s.proof.kind == "stage":  # the relief that received the notice (card 186)
-                    self._journals.write(self._staged(s, told, held))
-                self._proved(s.card.id, s.proof)
-            spent += s.archiving
-        return spent
+                self._store.set_told(s.card.id, s.proof.kind, s.proof.key)
 
-    def _told(self, s: Summons, caller: Caller) -> tuple[bool, Told | None]:
-        """Whether the summons was told, and what the agent it went to answered (`Told`; None for any other one)."""
-        if s.wake is not None:
-            return s.wake(s.text, caller), None
-        m = s.steward
-        if m is None:
-            return bool(self.tell_handler(s.card, s.text, caller)[0]), None
-        told = self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller, m.thread)
-        return told is not None, told
-
-    def _holder(self, s: Summons, told: Told) -> tuple[AssignmentView, int] | None:
-        """The assignment of the board that holds the session a notice went to, and its rank among its post's births; None when
-        none does. Read with the lock released."""
-        assert s.steward is not None
-        owned = self._agents.owned_by([f"board:{s.steward.board}"])[f"board:{s.steward.board}"]
-        for a in owned.assignments:
-            if a.current is not None and a.current.id == told.session:
-                return a, d.relief_rank(owned.assignments, a.key)
-        return None
-
-    def _staged(self, s: Summons, told: Told, held: tuple[AssignmentView, int] | None) -> Entry:
-        """The line of a notice delivered: which relief received it, how, which entry it announces; `relief` when it is held for the
-        relief of an assignment at its threshold (only that makes a held notice go to the next one)."""
-        assert s.steward is not None
-        a, n = held or (None, 0)
-        relief = bool(a and told.outcome == "held" and a.due)
-        data = {"assignment": a.key if a else "", "outcome": told.outcome, "entered": s.card.state_at}
-        if relief:
-            data["relief"] = "1"
-        text = d.staged_text(a.role_name if a and a.role_name else s.steward.o.role, n, relief)
-        return j.written(s.card.id, self._clock(), engine("stage"), "staged", text, 0, s.card.state, data)
-
-    def _proved(self, card: int, proof: Proof) -> None:
-        if proof.keeper:
-            self._store.set_watch(card, proof.keeper)
-        self._store.set_told(card, proof.kind, proof.key)
-
-    def _board_name(self, board: str) -> str:
-        """The board's name, what the titles and the messages told to its agents say; its id when it does not read."""
-        try:
-            return self._boards.rules(board).name
-        except DomainError:
-            return board
+    def _told(self, s: Summons, caller: Caller) -> bool:
+        """Whether the summons was told: by its `wake` when it has one, else to the card's handler."""
+        return s.wake(s.text, caller) if s.wake is not None else bool(self.tell_handler(s.card, s.text, caller)[0])
 
     def wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone is told to them once per entry, in the order they entered. A message,
@@ -378,91 +290,6 @@ class Pass:
             told = self._store.told("children", (c.id for c, _ in found))
             aside = self._store.paused(c.id for c, _ in found)
         self.deliver(reunited(found, told, aside), caller)
-
-    def watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived frees its
-        place, the guard switched off or not: switched off (`card_off`), it tells nothing and judges nothing, what is due is told once it
-        is back on. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
-        try:
-            rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        except DomainError:
-            return
-        if (o := rules.cards.watch()) is None:
-            return
-        with self._lock:
-            off = "watch" in self._store.off(board)
-            kept = self._store.watched(board)
-            ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
-            self._store.clear_watch(ending)
-        if off:
-            return
-        candidates = self._stalled(board, cycles)
-        now = self._clock()  # read once: what is due and what is told are judged on the same instant
-        stalled = [(c, since, silent, waits_for, waits_on) for c, since, at, silent, waits_for, waits_on in candidates if at <= now]
-        with self._lock:
-            told = self._store.told("watch", (c.id for c, *_ in stalled))
-        kept = {id: w for id, w in kept.items() if id not in ending}
-        kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
-        self.deliver(watched(board, stalled, told, kept, o, now, kinds, self._board_name(board)), caller)
-        self._ended(board, caller)
-
-    def _ended(self, board: str, caller: Caller) -> None:
-        """The rotation of each task steward that no longer keeps a card ended (card 117): its assignment archived and a line `rotation`
-        in the board's journal. One that works is kept, a later pass at rest archives it."""
-        with self._lock:
-            keeping = set(self._store.watched(board).values())
-        owned = self._agents.owned_by([f"board:{board}"]).get(f"board:{board}")
-        names = {a.name for a in (owned.assignments if owned else []) if post_of(a.thread) == "watch" and not a.archived}
-        for name in sorted(names - keeping):
-            try:
-                self._boards.end_rotation(board, name, caller)
-            except DomainError:
-                continue
-
-    def targets(self, board: str, caller: Caller) -> None:
-        """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where
-        to read it. Nothing is read on a board without targets, and a card put aside is judged by a later pass, once it resumes. A board
-        with no steward keeps the proof and tells no one. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
-        try:
-            rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        except DomainError:
-            return
-        if not cycles.cards.targets:
-            return
-        ends = [s.id for s in cycles.cards.states if s.end]
-        with self._lock:
-            live = self._store.listed(board=board, outside=ends)
-            aside = self._store.paused(c.id for c in live)
-            told = {kind: self._store.told(kind, (c.id for c in live)) for kind in TARGET_PROOF.values()}
-        found = self._gaps([c for c in live if c.id not in aside], cycles)
-
-        def wake(text: str, caller: Caller) -> bool:
-            try:
-                self._boards.tell(board, text, caller)
-            except DomainError:
-                return False
-            return True
-
-        self.deliver(targeted(board, found, told, wake if rules.steward else None), caller)
-
-    def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller, thread: str = "") -> Told | None:
-        """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
-        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; what it answered, None when it was
-        refused (the pause)."""
-        birth = Birth(
-            role=o.role,
-            owner=f"board:{board}",
-            title=clipped_title(title),
-            cwd=self._boards.workdir(board),
-            brief=o.brief,
-            threshold=o.threshold,
-            relief=True,
-            thread=thread,
-        )
-        try:
-            return self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
-        except DomainError:
-            return None
 
     def tell_handler(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's handler as it is, adding nothing, unless it is the caller or there is none: what the
@@ -488,8 +315,8 @@ class Pass:
             except DomainError as err:
                 return "", err.why
             return told.outcome, told.why
-        if route.kind == "post" and (o := self._stage_of(c, route)) is not None:
-            born = self._tell_stage(c, route, o, text, caller)
+        if route.kind == "post" and self._stage_of(c, route) is not None:
+            born = self._boards.tell_post(c.board, route.state, text, caller)
             return (born.outcome, born.why) if born else ("", "")
         return self.tell_handler(c, text, caller)
 
@@ -501,14 +328,9 @@ class Pass:
             return None
 
     def tell_post(self, c: CardEntry, route: d.Route, text: str, caller: Caller) -> Told | None:
-        """`text` told to the stage steward of the post `route` names, whoever holds it: born at this message when it has none, even
-        switched off. What it answered; None when the post no longer names a steward, or the steward was refused (the pause)."""
-        o = self._stage_of(c, route)
-        return self._tell_stage(c, route, o, text, caller) if o is not None else None
-
-    def _tell_stage(self, c: CardEntry, route: d.Route, o: Posting, text: str, caller: Caller) -> Told | None:
-        m = d.stage_steward(c.board, route.state, o, self._board_name(c.board))
-        return self.tell_agent(m.board, m.name, m.title, text, m.o, caller, m.thread)
+        """`text` told to the stage steward of the post `route` names, whoever holds it (Board's `tell_post`): born at this message when it has
+        none, even switched off. What it answered; None when the post no longer names a steward, or the steward was refused (the pause)."""
+        return self._boards.tell_post(c.board, route.state, text, caller) if self._stage_of(c, route) is not None else None
 
     def hold(self, c: CardEntry, text: str) -> bool:
         """`text` kept for the handler of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""

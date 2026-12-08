@@ -211,6 +211,12 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V15,  # 121. assignments.runner: the runner an agent is born at, kept for its sessions and its delegations, `''` the Hub's (ADR 0106, card 300)
     session.SCHEMA_V26,  # 122. runs.tools, run_tools: what each run called of each MCP server's tools, kept with its end, and whether it kept the detail (ADR 0098, D11, card 307)
     card.SCHEMA_V26,  # 123. cards.tuning: what a card asked of its handler's agent at its creation, the values chosen alone as JSON, empty for the cards before it (ADR 0115, card 353)
+    board.SCHEMA_V18,  # 124. board_post_off: the stewards' posts a board switched off, Board's since it runs them; the rows of card_off that are no routine's taken over (card 410, T1)
+    card.SCHEMA_V27,  # 125. card_off dropped: its rows are Board's (card 410, T1)
+    board.SCHEMA_V19,  # 126. board_told: what Board's stewards were told of its cards, once per entry; the `stage` rows of card_told taken over (card 410, T2)
+    card.SCHEMA_V28,  # 127. the `stage` rows of card_told dropped: they are Board's (card 410, T2)
+    board.SCHEMA_V20,  # 128. board_watch and the `watch` and `target-*` proofs in board_told: the task stewards' memory, taken over from Card (card 410, T3)
+    card.SCHEMA_V29,  # 129. the `watch` and `target-*` rows of card_told and card_watch dropped: they are Board's (card 410, T3)
 )
 
 

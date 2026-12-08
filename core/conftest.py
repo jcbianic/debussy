@@ -25,7 +25,7 @@ from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView, post_of
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.documents import Documents
@@ -497,6 +497,12 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
+    def sweep(self):
+        """Card's pass then Board's, without the other steps (C6 is proved by `world.debussy.sweep()`, the engine's own order)."""
+        released = self.cards.sweep()
+        self.boards.sweep()
+        return released
+
     def __init__(self, cap=4, folder=None, ledger_at=None, remote=False, product="acme/produit", draft=None):
         self.draft = draft  # where the instance's definition is written (card 331): None, in place
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
@@ -589,9 +595,6 @@ class World:
             None
         )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
-        self.served: Callable[[str], Any] = lambda id: self.cards.served(
-            id
-        )  # what the agents serve on a board: Card's, a test may hand a made-up port
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroupView]] = []
@@ -625,10 +628,6 @@ class World:
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
-            held=lambda id: self.cards.held(id),
-            purge=lambda id: self.cards.purge(id),
-            served=lambda id: self.served(id),
-            entered=lambda board, state, since: self.cards.entered(board, state, since),
             clock=clock,
             ids=self.registry,
             draft=self.draft,
@@ -640,6 +639,7 @@ class World:
             self.assignments,
             self.boards,
             cycle_for=self.boards.cycles,
+            post_of=post_of,
             media=self.media,
             clock=clock,
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),

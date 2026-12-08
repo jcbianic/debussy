@@ -73,7 +73,7 @@ def stall(w, n=1):
 
 
 def post(w, key):
-    return next(m for m in w.cards.stewards("veille").stewards if m.id == key)
+    return next(m for m in w.boards.stewards("veille").stewards if m.id == key)
 
 
 def watch_lines(w, c):
@@ -83,7 +83,7 @@ def watch_lines(w, c):
 def test_a_watch_line_carries_its_keeper_its_try_and_the_stop_it_says(world):
     (c,) = stall(world)
     since = world.cards.get(c).activity.since
-    world.cards.sweep()
+    world.sweep()
     (line,) = watch_lines(world, c)
     assert {k: v for k, v in line.data.items() if k != "assignment"} == {"keeper": "task-veille-1", "try": "1", "since": since}
     assert line.data["assignment"].startswith("assignment:")
@@ -91,7 +91,7 @@ def test_a_watch_line_carries_its_keeper_its_try_and_the_stop_it_says(world):
 
 def test_a_stop_told_and_still_the_cards_is_ongoing(world):
     (c,) = stall(world)
-    world.cards.sweep()
+    world.sweep()
     (h,) = post(world, "watch").handled
     since = world.cards.get(c).activity.since
     assert (h.card, h.title, h.keeper, h.n, h.since, h.outcome) == (int(c), "Carte 0", "task-veille-1", 1, since, "ongoing")
@@ -100,7 +100,7 @@ def test_a_stop_told_and_still_the_cards_is_ongoing(world):
 
 def test_a_stop_that_is_no_more_the_cards_is_lifted(world):
     (c,) = stall(world)
-    world.cards.sweep()
+    world.sweep()
     world.cards.write(c, Progress(text="Je reprends."), HANDLER)
     (h,) = post(world, "watch").handled
     assert h.outcome == "lifted"
@@ -108,19 +108,19 @@ def test_a_stop_that_is_no_more_the_cards_is_lifted(world):
 
 def test_a_card_that_ended_has_its_notice_lifted(world):
     (c,) = stall(world)
-    world.cards.sweep()
+    world.sweep()
     world.cards.set(c, Change.to_state("done"))
     assert [h.outcome for h in post(world, "watch").handled] == ["lifted"]
 
 
 def test_a_director_asked_makes_the_notice_raised(world):
     (c,) = stall(world)
-    world.cards.sweep()
+    world.sweep()
     world.cards.relaunch(c)
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     tick(world, 1)
-    world.cards.sweep()  # the last try: the core asks the Director
+    world.sweep()  # the last try: the core asks the Director
     (h,) = post(world, "watch").handled
     assert (h.n, h.outcome) == (2, "raised")
 
@@ -136,7 +136,7 @@ def test_an_old_line_without_data_shows_without_a_keeper(world):
 
 def test_the_handled_are_the_latest_first_and_bounded(world):
     stall(world, 25)
-    world.cards.sweep()
+    world.sweep()
     handled = post(world, "watch").handled
     assert len(handled) == 20
     assert [h.at for h in handled] == sorted((h.at for h in handled), reverse=True)
@@ -147,7 +147,7 @@ def test_a_stage_steward_s_handled_is_empty_its_cards_are_under_its_reliefs(worl
     for c in (a, b):
         world.cards.set(c, Change.to_state("landing"))
     tick(world, 2)
-    world.cards.sweep()
+    world.sweep()
     world.cards.set(a, Change.to_state("done"))
     stage = post(world, "stage:landing")
     assert stage.handled == []

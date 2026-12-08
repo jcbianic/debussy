@@ -77,7 +77,7 @@ def test_a_recruit_is_at_work_only_while_a_session_of_its_relief_runs(world):
 
 def test_the_missions_of_a_recruit_are_the_cards_the_port_says_it_serves_and_its_reliefs_are_apart(world):
     world.define("b", STAFFED)
-    world.served = lambda id: {"lucie": ([3, 7], False), "ravel": ([4], True)}
+    world.cards.served = lambda id: {"lucie": ([3, 7], False), "ravel": ([4], True)}
     by = lambda: {r.agent: r for r in world.boards.recruits("b")}  # noqa: E731
     assert [(by()[a].cards, by()[a].reliefs, by()[a].working) for a in ("lucie", "ravel", "satie")] == [
         (2, 0, False),
@@ -90,7 +90,7 @@ def test_the_missions_of_a_recruit_are_the_cards_the_port_says_it_serves_and_its
 
 def test_a_card_at_work_makes_its_agent_at_work_without_any_relief(world):
     world.define("b", STAFFED)
-    world.served = lambda id: {"lucie": ([3], True)}
+    world.cards.served = lambda id: {"lucie": ([3], True)}
     by = {r.agent: r for r in world.boards.recruits("b")}
     assert (by["lucie"].working, by["satie"].working) == (True, False)
 

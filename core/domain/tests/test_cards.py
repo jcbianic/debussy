@@ -4,7 +4,7 @@ import pytest
 
 from conftest import touching
 from debussy import card as card_brick
-from debussy.board import BoardFiles, Boards
+from debussy.board import BoardFiles, Boards, post_of
 from debussy.card import Cards, Change, NewCard
 from debussy.card.store import CardStore
 from debussy.journal import Journal
@@ -358,6 +358,7 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
         world.assignments,
         boards,
         cycle_for=boards.cycles,
+        post_of=post_of,
         media=world.media,
         clock=world.clock,
     )
@@ -385,7 +386,14 @@ def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_nu
         card(world, title, board="self")
     boards = Asked(world)
     cards = Cards(
-        world.store._ledger, world.sessions, world.assignments, boards, cycle_for=boards.cycles, media=world.media, clock=world.clock
+        world.store._ledger,
+        world.sessions,
+        world.assignments,
+        boards,
+        cycle_for=boards.cycles,
+        post_of=post_of,
+        media=world.media,
+        clock=world.clock,
     )
     on = cards.on_board("self")
     assert (on.total, on.columns[0].count, boards.asked) == (3, 3, 1)  # each card placed and given its moves: one read

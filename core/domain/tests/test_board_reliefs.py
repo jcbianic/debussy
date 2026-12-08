@@ -1,4 +1,4 @@
-"""The reliefs of a stage steward and their cards (card 186, T3): `Cards.stewards` says, for the stage steward of a state, each relief
+"""The reliefs of a stage steward and their cards (card 186, T3): `Boards.stewards` says, for the stage steward of a state, each relief
 (the most recent first) and under it the cards it had in hand, archived ones too: a card is under the relief a `staged` line says
 received its notice, and under each relief born while it stayed in the state. Through the interface, on an in-memory ledger."""
 
@@ -6,8 +6,8 @@ import json
 
 import pytest
 
+from debussy.board.reliefs import HANDLED, Staged, reliefs, stage_outcome, stage_way
 from debussy.card import Change, NewCard
-from debussy.card.model import HANDLED, Notice, reliefs, stage_outcome, stage_way
 
 TEMPO = """
 [board]
@@ -37,11 +37,11 @@ def tempo(world):
 
 
 def new(w):
-    return str(w.cards.create(NewCard(title=f"Carte {len(w.cards.stewards('tempo').stewards)}", board="tempo")).id)
+    return str(w.cards.create(NewCard(title=f"Carte {len(w.boards.stewards('tempo').stewards)}", board="tempo")).id)
 
 
 def stage(w):
-    return next(m for m in w.cards.stewards("tempo").stewards if m.id == "stage:staging")
+    return next(m for m in w.boards.stewards("tempo").stewards if m.id == "stage:staging")
 
 
 def shape(m):
@@ -56,7 +56,7 @@ def relieve(w):
     if run.status in ("starting", "running"):
         w.agent.finish(run.id, result="Fait.")
         w.sessions.sweep()
-    w.cards.relieve_steward("tempo", "stage:staging", "x")
+    w.boards.relieve_steward("tempo", "stage:staging", "x")
 
 
 def test_each_card_is_under_the_relief_that_was_told_it_and_under_no_other(tempo):
@@ -115,7 +115,7 @@ def test_a_card_that_left_for_the_archivist_or_was_archived_stays_under_its_reli
     tempo.cards.set(a, Change.archived())
     assert shape(stage(tempo)) == [(1, [(int(a), "left", "prod", "forward", 0, 0)])]
     # the key of `card_told` was overwritten by another steward's: nothing is lost
-    tempo.ledger.db.execute("UPDATE card_told SET key = '[\"prod\", \"x\"]' WHERE card_id = ? AND kind = 'stage'", (int(a),))
+    tempo.ledger.db.execute("UPDATE board_told SET key = '[\"prod\", \"x\"]' WHERE card_id = ? AND kind = 'stage'", (int(a),))
     assert [h.card for h in stage(tempo).reliefs[0].cards] == [int(a)]
 
 
@@ -125,7 +125,9 @@ def test_cards_told_before_the_lines_are_under_the_unknown_relief(tempo):
     tempo.paused = True  # no notice, so no line: the entry is written below as the history left it
     tempo.cards.set(b, Change.to_state("staging"))
     entered = tempo.cards.get(b).card.state_at
-    tempo.ledger.db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (?, 'stage', ?)", (int(b), json.dumps(["staging", entered])))
+    tempo.ledger.db.execute(
+        "INSERT INTO board_told (board, card_id, kind, key) VALUES ('tempo', ?, 'stage', ?)", (int(b), json.dumps(["staging", entered]))
+    )
     m = stage(tempo)
     assert [(r.assignment == "", r.n, [h.card for h in r.cards]) for r in m.reliefs] == [(False, 1, [int(a)]), (True, 0, [int(b)])]
     h = m.reliefs[-1].cards[0]
@@ -141,7 +143,7 @@ def test_an_unborn_steward_has_no_relief_and_a_first_one_has_one(tempo):
 def test_the_guard_has_no_reliefs(world):
     world.define("veille", TEMPO + '\n[watch]\nsteward = "gardien"\nstalled = "15m"\n')
     new_ = world.cards.create(NewCard(title="x", board="veille"))
-    assert new_ and all(m.reliefs == [] for m in world.cards.stewards("veille").stewards if m.kind == "task")
+    assert new_ and all(m.reliefs == [] for m in world.boards.stewards("veille").stewards if m.kind == "task")
 
 
 # The pure rule.
@@ -168,7 +170,7 @@ def test_a_move_in_the_second_of_the_entry_that_came_before_it_is_not_the_way_ou
 
 def test_a_card_crosses_a_chain_of_three_reliefs_and_leaves_in_the_second():
     agents = [A(3, "t5", False), A(2, "t3"), A(1, "t1")]
-    notices = [Notice(7, "t2", "assignment:1", "t2")]
+    notices = [Staged(7, "t2", "assignment:1", "t2")]
     got, out = reliefs(agents, notices, {7: [("t4", "z")]}, STATES, "s")
     assert out == 0
     spells = {h.n: [(s.at, s.outcome, s.to, s.came_from, s.passed_to) for s in h.spells] for h in got}
@@ -178,14 +180,14 @@ def test_a_card_crosses_a_chain_of_three_reliefs_and_leaves_in_the_second():
 
 def test_reliefs_older_than_the_window_are_counted_not_drawn_empty():
     agents = [A(3, "t09", False), A(2, "t05"), A(1, "t01")]
-    notices = [Notice(c, f"t{c}", "assignment:3", f"t{c}") for c in range(10, 10 + HANDLED)]
+    notices = [Staged(c, f"t{c}", "assignment:3", f"t{c}") for c in range(10, 10 + HANDLED)]
     got, out = reliefs(agents, notices, {}, STATES, "s")
     assert (out, [h.n for h in got]) == (2, [3]) and len(got[0].spells) == HANDLED
 
 
 def test_a_window_that_is_not_full_draws_every_relief_even_empty_and_counts_none_out():
     agents = [A(3, "t09", False), A(2, "t05"), A(1, "t01")]
-    notices = [Notice(c, f"t{c}", "assignment:3", f"t{c}") for c in range(10, 10 + HANDLED - 1)]
+    notices = [Staged(c, f"t{c}", "assignment:3", f"t{c}") for c in range(10, 10 + HANDLED - 1)]
     got, out = reliefs(agents, notices, {}, STATES, "s")
     assert (out, [h.n for h in got]) == (0, [3, 2, 1])
     assert reliefs(agents, [], {}, STATES, "s")[1] == 0

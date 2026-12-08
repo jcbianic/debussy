@@ -52,8 +52,6 @@ another brick, an extension):
     cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
-    cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
-    cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
     cards.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
     cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
@@ -66,7 +64,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V26               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V29               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -106,11 +104,11 @@ from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
 from debussy.card.births import Learn, RoutineRun
-from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state, post_of
+from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state
 from debussy.card.change import Change
 from debussy.card.lines import Measure
 from debussy.card.measure import TRACKABLE
-from debussy.card.model import DENIED, ENTRY_KINDS, Job
+from debussy.card.model import DENIED, ENTRY_KINDS, TARGET_PROOF, Job, stop_told, target_key
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
     SCHEMA_V1,
@@ -139,6 +137,9 @@ from debussy.card.store import (
     SCHEMA_V24,
     SCHEMA_V25,
     SCHEMA_V26,
+    SCHEMA_V27,
+    SCHEMA_V28,
+    SCHEMA_V29,
 )
 from debussy.card.views import (
     AgentWork,
@@ -195,7 +196,6 @@ from debussy.card.views import (
     SessionHome,
     Split,
     StateLineView,
-    Stewards,
     SubCard,
     Timeline,
     TimelineRow,
@@ -223,6 +223,7 @@ def wire(
     boards: Board,
     *,
     cycle_for: Callable[[str], Cycles],
+    post_of: Callable[[str], str | None],
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
     jobs: Callable[[], Sequence[Job]] = lambda: (),
     history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
@@ -231,7 +232,7 @@ def wire(
     """The brick on the ledger, its handler an agent of the Agent brick, its boards read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
     none). `cycle_for`: the cycles of a board, what its cards are judged by (the composition root hands `Boards.cycles`: ADR 0065,
-    D10). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
+    D10). `post_of`: the post a steward holds by its thread (Board's rule, handed by the composition root: Card cuts no name). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
     session belongs to. `history`: every job these sessions asked, live or ended (the composition root hands `card_history`), the
     lines of a card's timeline. The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", GH))
@@ -241,6 +242,7 @@ def wire(
         assignments,
         boards,
         cycle_for=cycle_for,
+        post_of=post_of,
         media=settings.runtime / "media" / "cards",
         wake=wake,
         jobs=jobs,
@@ -286,6 +288,10 @@ __all__ = [
     "SCHEMA_V24",
     "SCHEMA_V25",
     "SCHEMA_V26",
+    "SCHEMA_V27",
+    "SCHEMA_V28",
+    "SCHEMA_V29",
+    "TARGET_PROOF",
     "TRACKABLE",
     "WORD",
     "AgentWork",
@@ -348,7 +354,6 @@ __all__ = [
     "SessionHome",
     "Split",
     "StateLineView",
-    "Stewards",
     "SubCard",
     "TimeSplit",
     "Timeline",
@@ -358,6 +363,7 @@ __all__ = [
     "Write",
     "Written",
     "checked_state",
-    "post_of",
+    "stop_told",
+    "target_key",
     "wire",
 ]
