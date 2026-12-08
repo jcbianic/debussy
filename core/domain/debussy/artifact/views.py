@@ -353,7 +353,29 @@ class ArtifactFile(View):
     form: str
 
 
+class RevisedLine(View):
+    """A line of a text compared with the version before it: kept (`ctx`), added or removed. `old` is its number in that version (None:
+    added), `new` its number in this one (None: removed), the one a comment anchors on."""
+
+    kind: Literal["add", "del", "ctx"]
+    old: int | None
+    new: int | None
+    text: str
+
+
+class Revision(View):
+    """A text compared with version `against`, the one before it: how many lines were added and removed, and every line of both, the
+    unchanged ones too (the console folds them)."""
+
+    against: int
+    added: int
+    removed: int
+    rows: list[RevisedLine]
+
+
 class ArtifactSource(View):
-    """The text of a file deposited as an artifact, line by line: a comment's `line` counts them from 1."""
+    """The text of a file deposited as an artifact, line by line: a comment's `line` counts them from 1. `revision`: that text compared
+    with the version before it, None when there is none to compare with."""
 
     lines: list[str]
+    revision: Revision | None = None
