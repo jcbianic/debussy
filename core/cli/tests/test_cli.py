@@ -1139,7 +1139,9 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     folder = tmp_path / "work" / "acme"
     # made, then stopped short: the Director has no login, and nobody is there to set one
     assert r.exit_code == 1 and "no Director has a login" in r.output, r.output
-    assert f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml; product acme/shop" in r.output
+    assert (
+        f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml; product acme/shop" in r.output
+    )
     assert "make the first with `debussy board create --name <its name>`" in r.output
     assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
 

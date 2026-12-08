@@ -17,7 +17,9 @@ from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, VIBE_FO
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
-DEFAULT_LIBRARY = "jcbianic/debussy-templates"  # the library a new instance plugs in (`library.toml`), read from its repository, no copy made here
+DEFAULT_LIBRARY = (
+    "jcbianic/debussy-templates"  # the library a new instance plugs in (`library.toml`), read from its repository, no copy made here
+)
 IGNORED = (
     LOCAL,
     f"/{CLAUDE_FOLDER}/",
