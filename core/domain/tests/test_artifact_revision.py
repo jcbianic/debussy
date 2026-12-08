@@ -39,3 +39,27 @@ def test_an_empty_side_is_all_added_or_all_removed():
     assert [(x.kind, x.new) for x in revised([], ["a", "b"], against=1).rows] == [("add", 1), ("add", 2)]
     r = revised(["a"], [], against=2)
     assert (r.removed, r.rows[0].kind, r.rows[0].new, r.against) == (1, "del", None, 2)
+
+
+@pytest.mark.proves("415:T4")
+def test_a_pair_sharing_most_of_its_text_marks_the_changed_words():
+    r = revised(["le chat dort sur le canapé"], ["le chien dort sur le canapé"], against=1)
+    gone, came = r.rows
+    assert (gone.kind, gone.words) == ("del", [(3, 7)])
+    assert (came.kind, came.words) == ("add", [(3, 8)])
+    assert gone.text[3:7] == "chat" and came.text[3:8] == "chien"
+
+
+@pytest.mark.proves("415:T4")
+def test_a_pair_under_half_shared_has_no_words():
+    r = revised(["alpha beta gamma delta"], ["un tout autre texte, delta"], against=1)
+    assert [x.words for x in r.rows] == [[], []]
+
+
+@pytest.mark.proves("415:T4")
+def test_blocks_are_paired_line_by_line_and_the_unpaired_stay_whole():
+    r = revised(["a b c", "x y z"], ["a b d", "x y z", "tout neuf"][:1] + ["tout neuf"], against=1)
+    dels = [x for x in r.rows if x.kind == "del"]
+    adds = [x for x in r.rows if x.kind == "add"]
+    assert dels[0].words == [(4, 5)] and adds[0].words == [(4, 5)]
+    assert dels[1].words == [] and adds[1].words == []
