@@ -86,7 +86,7 @@ class Kit(BaseModel):
     `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
     the key of its folder (a place, never a path: Session keys it at each launch, the adapter resolves it), when it is `isolated` (its own
     skills alone, the repository's out). `plugins`: the plugins installed on it whole, by name, each at the key of its folder, when it is
-    isolated (card 427; a kit kept before them reads with none). `context`: the text of the repository's context, given back as instructions; empty for none (a kit
+    isolated (a kit kept before them reads with none). `context`: the text of the repository's context, given back as instructions; empty for none (a kit
     kept with its former `context_file` is read without it). `model`, `effort`: as the agent declares them.
     `mcp`: the MCP servers it is given, by name (ADR 0097): None, not said (the harness passes nothing: the account's connectors stay);
     `{}`, strict with no server; the values of the variables are never in it. `hooks`: the hooks it is given, those of the instance not among

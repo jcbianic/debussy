@@ -80,6 +80,7 @@ class Launch:
         keys = [("cwd", self.cwd)]
         keys += [("fichier joint", k) for _, files in self.told for k in files]
         keys += [(f"skill {n}", k) for n, k in (self.kit.folders if self.kit else {}).items()]
+        keys += [(f"plugin {n}", k) for n, k in (self.kit.plugins if self.kit else {}).items()]
         for what, k in keys:
             if not well_formed(k):
                 raise invalid("PLACE", f"{what} {k!r} : une clé de lieu (`racine:relatif`) est attendue, jamais un chemin absolu")

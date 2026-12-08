@@ -1335,8 +1335,15 @@ class Sessions:
         return Ref(r.id, r.pid, r.session, PlaceKey(r.transcript) if r.transcript else None, s.harness, s.native, s.runner)
 
     def _keyed_kit(self, kit: Kit) -> Kit:
-        """The kit with the folder of each skill as a key (one already a key is left as it is)."""
-        return kit.model_copy(update={"folders": {n: self._keyed(f) for n, f in kit.folders.items()}}) if kit.folders else kit
+        """The kit with the folder of each skill and of each plugin as a key (one already a key is left as it is)."""
+        if not (kit.folders or kit.plugins):
+            return kit
+        return kit.model_copy(
+            update={
+                "folders": {n: self._keyed(f) for n, f in kit.folders.items()},
+                "plugins": {n: self._keyed(f) for n, f in kit.plugins.items()},
+            }
+        )
 
     def _file_key(self, session: str, name: str) -> PlaceKey:
         """A file a message carries, as the key of its place: the harness reads it at the path its machine resolves."""

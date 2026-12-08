@@ -2133,7 +2133,14 @@ class Assignments:
             replace(role, skills=None)
             .kit(self._denied, reads, persona)
             .model_copy(
-                update={"isolated": True, "folders": isolation.folders, "context": isolation.context, "mcp": servers, "hooks": hooks}
+                update={
+                    "isolated": True,
+                    "folders": isolation.folders,
+                    "plugins": isolation.plugins,
+                    "context": isolation.context,
+                    "mcp": servers,
+                    "hooks": hooks,
+                }
             )
         )
 

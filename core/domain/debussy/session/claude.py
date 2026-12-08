@@ -13,7 +13,7 @@ Everything Claude Code is lives here and nowhere above: the words of its command
 words) is translated into (`--agents`/`--agent`, `--disallowedTools=`, `--append-system-prompt`, `--setting-sources ""`, `--settings`,
 `--plugin-dir`, `--append-system-prompt-file`); the hooks of the instance's Claude folder (`settings.json`, nothing else of it); the
 plugin of the skills installed on an isolated agent, assembled (`local.skill_set`) in `plugins` (the runtime's `skills/plugins/`, given at the wiring), and the plugins installed whole, each
-passed at its pinned folder (card 427). A
+passed at its pinned folder. A
 launch of a row of before the Kit carries the `args` its starter gave, passed as they are.
 
 The run's files are <logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code: a run whose process is gone and
@@ -202,7 +202,7 @@ class ClaudeLocal:
             for folder in kit.plugins.values():
                 args += ["--plugin-dir", at(folder, self._roots)]
             if kit.plugins:
-                args += ["--include-hook-events"]  # a hook after an edit shows in the stream only then (measured, card 427)
+                args += ["--include-hook-events"]  # a hook after an edit shows in the stream only then (measured)
             if kit.context:
                 args += ["--append-system-prompt-file", str(self._context(kit.context))]
         return args

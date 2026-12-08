@@ -31,7 +31,7 @@ What an agent asks of it, to install a skill, to pull a template and to launch a
     .needs(names, requires)         how each skill stands (`SkillNeed`): here, to pin, to plug or unknown
     .pin(pins, caller)              the skills of `pins` (name: version shown) pinned, each checked before the one write
     .locked(names)                  those whose `SKILL.md` reserves them to the human
-    .folders(names)                 the folder of each skill that has one, and the names that have none"""
+    .folders(names)                 the folder of each skill that has one, of each plugin pinned (card 427), and the names that have none"""
 
 from __future__ import annotations
 
@@ -194,19 +194,30 @@ class Skills:
             raise not_found("NO_SKILL", self._unknown(unknown, found))
         return [n for n in names if found[n].view.state == "library"]
 
-    def folders(self, names: Iterable[str]) -> tuple[dict[str, str], builtins.list[str]]:
-        """The folder each skill of `names` is read from (the instance's, else its pin's, downloaded when it is not on this machine), and
-        the names that have none: neither the instance's nor pinned, or pinned and gone. The rule of a launch."""
+    def folders(self, names: Iterable[str]) -> tuple[dict[str, str], dict[str, str], builtins.list[str]]:
+        """The folder each skill of `names` is read from (the instance's, else its pin's, downloaded when it is not on this machine), the
+        folder of each plugin of `names` (its pin's, whole, downloaded likewise), and the names that have none: neither the instance's nor
+        pinned, or pinned and gone. The rule of a launch."""
         own = self._own_skills()
         pinned = {p.name: p for p in self._up.lines() if not p.own}
+        plugins = {p.name: p for p in self._pl.lines()}
         folders: dict[str, str] = {}
+        wholes: dict[str, str] = {}
         missing: builtins.list[str] = []
         for n in dict.fromkeys(names):
-            if (folder := self._folder_of(n, own, pinned)) is not None:
+            if n in plugins and n not in own and n not in pinned:
+                folder = self._pl.at(plugins[n])
+                if (
+                    folder is not None and (folder / plugin.MANIFEST).is_file()
+                ):  # a version without its manifest is gone, as a missing skill
+                    wholes[n] = str(folder)
+                else:
+                    missing.append(n)
+            elif (folder := self._folder_of(n, own, pinned)) is not None:
                 folders[n] = str(folder)
             else:
                 missing.append(n)
-        return folders, missing
+        return folders, wholes, missing
 
     def installable(self) -> set[str]:
         """The names of the skills the instance owns or has pulled: those an agent may install."""
@@ -289,10 +300,11 @@ class Skills:
         plugged = set(self._up.refs())
         to_plug = [s for block in requires if not plugged.intersection(block) for s in block]
         own, pinned = self._own_skills(), {p.name: p for p in self._up.lines() if not p.own}
+        plugins = {p.name for p in self._pl.lines()}
         found = self._found()
         shown = []
         for n in dict.fromkeys(names):
-            if self._folder_of(n, own, pinned) is not None:
+            if self._folder_of(n, own, pinned) is not None or n in plugins:
                 shown.append(SkillNeed(name=n, state="here"))
             elif n in found and found[n].view.state == "library":
                 source = found[n].view.source
