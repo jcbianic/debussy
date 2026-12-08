@@ -54,3 +54,11 @@ test("a nav the layout gives is drawn in the head, before the cross; none is dra
   const without = await mount(ThreadPane, base);
   assert.equal(without.find("[data-test=nav]"), null);
 });
+
+test("a default content replaces the reading and the conversation, and no link leads to a session when there is none", async () => {
+  const { find } = await mount(ThreadPane, { ...base, session: "" }, { default: () => h("p", { "data-test": "end" }, "Fin") });
+  assert.ok(find("[data-test=end]"));
+  assert.equal(find("[data-test=thread-reading]"), null);
+  assert.equal(find("[data-test=thread-failed]"), null);
+  assert.equal(find("[data-test=thread-page]"), null);
+});

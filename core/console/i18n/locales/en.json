@@ -527,7 +527,16 @@
           "prev": "Previous thread",
           "next": "Next thread",
           "at": "{at} / {of}",
-          "said": "Thread {at} of {of}: {title}"
+          "said": "Thread {at} of {of}: {title}",
+          "end": {
+            "empty": "Nothing left in this list",
+            "rest": "End of the list",
+            "done": "Done",
+            "dropped": "Dropped",
+            "replied": "Replied",
+            "back": "See the thread left again | See the {n} threads left again",
+            "home": "Back to the Home"
+          }
         },
         "closing": {
           "done": "Mark done",
