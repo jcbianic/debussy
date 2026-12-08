@@ -198,13 +198,14 @@ function add(text: string, files: File[], mark?: "conform" | "adjust") {
 const rows = computed(() => (changing.value
   ? props.revision!.rows.map((r, i) => ({ u: r.new ? { from: r.new, to: r.new } : null, text: r.text, kind: r.kind, old: r.old, tokens: cardTokensMarked(tokens.value[i]!, r.words ?? []) }))
   : units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "", kind: tint(props.lines[u.from - 1] ?? ""), old: undefined, tokens: tokens.value[u.from - 1]! }))));
-/** The Changements view folds the lines that did not change (`cardRevisionFold`): a band is unfolded by a click on it, by « Tout déplier », and while it holds the field's lines or the line the address names. */
+/** The Changements view folds the lines that did not change (`cardRevisionFold`): a band is unfolded by a click on it, by « Tout déplier », and while it holds the field's lines, the passage in focus or the line the address names. */
 const bands = computed(() => (changing.value ? cardRevisionFold(props.revision!.rows, { context: 3, least: 4 }) : []));
 const folds = computed(() => bands.value.filter((b) => "fold" in b).length);
 const unfolded = ref<ReadonlySet<number>>(new Set());   // the bands a click opened, by their first row
 const everything = ref(false);   // « Tout déplier »
 const hashed = ref(0);   // the line the address names (`#L12`)
-const holds = (b: { from: number; to: number }) => props.revision!.rows.slice(b.from, b.to + 1).some((r) => !!r.new && (r.new === hashed.value || (composing.value && !!range.value && r.new >= range.value.line && r.new <= range.value.end_line)));
+const focused = computed(() => (props.review?.focus != null ? mine.value.find((c) => c.index === props.review!.focus) : undefined));   // the pending item whose card is lit: its passage is shown
+const holds = (b: { from: number; to: number }) => props.revision!.rows.slice(b.from, b.to + 1).some((r) => !!r.new && (r.new === hashed.value || (composing.value && !!range.value && r.new >= range.value.line && r.new <= range.value.end_line) || (!!focused.value?.line && r.new >= focused.value.line && r.new <= endOf(focused.value))));
 const entries = computed(() => {
   type Entry = { key: string | number; x?: (typeof rows.value)[number]; band?: Extract<(typeof bands.value)[number], { fold: true }> };
   if (!changing.value) return rows.value.map((x): Entry => ({ x, key: x.u!.from }));

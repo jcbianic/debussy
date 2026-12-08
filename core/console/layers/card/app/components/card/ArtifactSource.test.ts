@@ -745,3 +745,16 @@ test("415:T4 the changed words of a pair are marked, the rest is not", async () 
   assert.deepEqual(findAll("[data-changed]").map((e) => e.textContent), ["chat", "chien"]);
   assert.equal(findAll("[data-kind=add] .source__cell code")[0]!.textContent, "le chien dort");
 });
+
+test("415:C2 the passage in focus unfolds the band that holds it, and the band folds back when the focus goes", async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}`);
+  const revision = { against: 1, added: 1, removed: 0, rows: lines.map((text, i) => ({ kind: i === 0 ? "add" : "ctx", old: i === 0 ? null : i, new: i + 1, text, words: [] })) };
+  const queued = [{ artifact: 5, line: 15, text: "Là.", type: "framing", version: 2 }];
+  const r = reviewing(queued, [1]);
+  const { find, set } = await mount(ArtifactSource, of({ lines, queued, revision, version: 2, review: r.review }));
+  assert.ok(find("#L15") === null, "folded");
+  await set({ review: r.give(0) });
+  assert.ok(find("#L15") !== null, "the focus unfolds its band");
+  await set({ review: r.give(null) });
+  assert.ok(find("#L15") === null, "and it folds back");
+});
