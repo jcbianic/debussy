@@ -19,6 +19,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         the kind `palette` of the library, data only (ADR 0093, D3): see copied.py
     styles(), preview_style(word, source), pull_style(word, source, version, caller)
                         the kind `style` of the library, data only (ADR 0093, D12): the same mechanism, the grammar of style.py
+    setup()             where the instance stands in its setup: seven steps worked out from what exists, `next`, and whether the console shows
+                        the region (setup.py, ADR 0117)
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Steward's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
@@ -69,7 +71,7 @@ from debussy import git
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, palette, rename, rewording, style
+from debussy.instance import curtain, setup, palette, rename, rewording, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -81,6 +83,8 @@ from debussy.instance.draft import Outcome, Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch
 from debussy.instance.rewording import Reworded, Rewording
+from debussy.instance.scaffold import DEFAULT_LIBRARY
+from debussy.instance.setup import Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
@@ -160,11 +164,12 @@ class Keeper:
         upstream: Upstream | None = None,
         draft: Worktree | None = None,
         watch: Watch | None = None,
+        carded: Callable[[], bool] = lambda: False,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
-        self._repo = watch
+        self._repo, self._lib, self._carded = watch, upstream, carded
         self._sessions, self._assignments = sessions, assignments
         here = definition.folder if definition else None
         self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
@@ -383,6 +388,18 @@ class Keeper:
         if kind is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque d'où tirer une palette ou un style")
         return kind
+
+    def setup(self) -> Setup:
+        """Where the instance stands in its setup (setup.py): seven steps worked out from what exists, nothing stored (ADR 0117). NOT_FOUND
+        `NO_INSTANCE` when Debussy runs bare."""
+        i = self._need()
+        return setup.steps(
+            product=i.product or "",
+            sources=[s.source for s in self._lib.skills.sources()] if self._lib is not None else [],
+            source=DEFAULT_LIBRARY,
+            card=self._carded(),
+            **self._upkeep.setup_facts(),
+        )
 
     def start(self, text: str = "", caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
         return self._upkeep.start(text, caller, files=files)

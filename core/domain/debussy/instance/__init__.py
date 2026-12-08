@@ -36,6 +36,7 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.shortcuts(); keeper.set_shortcuts(chosen); keeper.start_shortcuts(text, commands, caller)
                                               # the console's shortcuts the instance chooses (`[shortcuts]` in debussy.toml, read at
                                               # each ask: no restart), written by the Director, or edited by a session of the instance
+    keeper.setup()                            # where the instance stands in its setup: seven steps worked out from what exists (setup.py, ADR 0117)
     keeper.start_extensions(text, extension, caller)
                                               # a session of the instance on the extensions (`about().extensions` says how they loaded) (or on one), which edits
                                               # debussy.toml: the console never does
@@ -75,6 +76,7 @@ from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, Waiting, chosen_shortcuts
+from debussy.instance.setup import Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import FUNCTIONS, Conversations, Reloaded, Upkeep, UpkeepState
@@ -98,6 +100,7 @@ def wire(
     queue_held: Callable[[], str] = lambda: "",
     closed: Callable[[], Closed | None] = lambda: None,
     quota_queued: Callable[[], int] = lambda: 0,
+    carded: Callable[[], bool] = lambda: False,
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
     draft: Worktree | None = None,
     clock: Callable[[], str] = now,
@@ -106,7 +109,7 @@ def wire(
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
     here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
-    says it); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
+    says it); `carded`: whether a card exists, which `build.py` reads from Card for it (the setup's last step); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
     It keeps nothing in the ledger (ADR 0064: its mode on this machine went to the runtime)."""
     upkeep = Upkeep(
         sessions,
@@ -133,6 +136,7 @@ def wire(
         vibe_dir=settings.vibe_dir,
         extensions=extensions,
         upstream=upstream,
+        carded=carded,
         draft=draft,
         watch=Watch(settings.instance.folder, look=look, fetch=fetch, clock=clock) if settings.instance else None,
     )
@@ -179,6 +183,7 @@ __all__ = [
     "PaletteView",
     "Reloaded",
     "Reworded",
+    "Setup",
     "Rewording",
     "Shortcuts",
     "StyleView",

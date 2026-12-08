@@ -49,7 +49,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -74,6 +74,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
+from debussy.instance.setup import SETUP_THREAD
 from debussy.library import AvatarView, Miscast, PersonaView, Upstream
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
@@ -332,6 +333,30 @@ class Upkeep:
             found += [Orphan(file=FILE, key="[priority] boards", target=b) for b in i.priority.boards if not self._there(b)]
         return found + [Orphan(file="cast.toml", key="cast", target=w) for w in self._agents.miscast().orphans]
 
+    def setup_facts(self) -> dict[str, Any]:
+        """What the setup (setup.py) reads of the agents, the cast, the steward's assignments and the boards, as `setup.steps` takes it."""
+        i = self._need()
+        word = self._post(i).agent
+        agent = next((t.agent for t in self._agents.templates() if t.id == word and t.agent), word)
+        own = self._agents.answers([word]).agents[0].state == "here"
+        steward = self._steward_assignment()
+        owned = self._agents.list(owner=steward.key, archived=None, named=False).assignments if steward is not None else []
+        asked = next((a for a in owned if a.thread == SETUP_THREAD), None)
+        boards = self._boards.list().boards if self._boards is not None else []
+        mine = self._own()
+        return {
+            "steward_own": own,
+            "persona": self._agents.agent(agent).agent.persona if own else "",
+            "plays": "" if steward is None else "own" if steward.role == agent else "core",
+            "proposal": (asked.current.id if asked.current is not None else asked.key) if asked is not None else "",
+            "boards": sum(b.id != mine for b in boards),
+            "agents": sum(bool(a.declared_by) and a.id != agent for a in self._agents.agents().agents),
+        }
+
+    def _steward_assignment(self) -> AssignmentView | None:
+        i = self._need()
+        return self._agents.owned_by([f"instance:{i.id}"])[f"instance:{i.id}"].assignment(name=STEWARD)
+
     def _there(self, board: str) -> bool:
         try:
             return self._boards is not None and bool(self._boards.get(board))
@@ -342,14 +367,16 @@ class Upkeep:
         """The id of the instance's own board, empty when it has none (or no Board to ask)."""
         return self._boards.own() if self._boards is not None else ""
 
-    def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", files: Sequence[Attachment] = ()) -> Told:
+    def start(
+        self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", thread: str = "steward", files: Sequence[Attachment] = ()
+    ) -> Told:
         """A new subject of the instance: a new conversation of its steward, played by the steward's agent; `subject`: what it is about,
         told after the brief and before the text (the shortcuts'), and `topic`, its title when the text says none; `files`: attached to
-        the first message (ADR 0043)."""
+        the first message (ADR 0043); `thread`: what it holds (the setup's, ADR 0117, `setup`)."""
         i, text = self._need(), text.strip()
         steward = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder, self._own()), subject) if part)
-        born = Birth(role=steward.role, owner=steward.key, title=title(i, text, topic), cwd=str(i.folder), brief=told, thread="steward")
+        born = Birth(role=steward.role, owner=steward.key, title=title(i, text, topic), cwd=str(i.folder), brief=told, thread=thread)
         return self._agents.tell(AgentConversation(text=text, at=born, new=True, director_only=False, files=list(files)), caller)
 
     def discuss(
