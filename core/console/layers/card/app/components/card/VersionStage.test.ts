@@ -34,7 +34,7 @@ test("a text of a file's form, once its source is read, is drawn with its margin
   field.dispatchEvent(new Event("input"));
   await new Promise((r) => setTimeout(r, 0));
   click(find("[data-test=review-form-add]"));
-  assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 5, line: 1, quote: "# Titre", text: "Garder", type: "framing", version: 2 });
+  assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 5, line: 1, quote: "# Titre", text: "Garder", excerpt: "Titre", type: "framing", version: 2 });
 });
 
 test("without its source read, a text is drawn as it is, with no margin", async () => {
