@@ -60,7 +60,7 @@ test("331:C11 published: the pull request, and what the alignment says (invalid 
 test("331:C11 conflict: the draft is kept, the reason is told, and one can publish again", async () => {
   const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: ["board edit rr0xwy"], count: 1, outcome: out({ state: "conflict", why: "la branche a changé boards/rr0xwy.toml", url: "", title: "" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "conflict");
-  assert.match(text(find("[data-test=draft-why]")), /la branche a changé boards\/rr0xwy\.toml/);
+  assert.equal(find("[data-test=draft-why]"), null, "the engine's reason repeats the hint, in Git words: not shown");
   assert.match(text(find("[data-test=draft-publish]")), /Republier \(1\)/);
   (find("[data-test=draft-publish]") as HTMLButtonElement).click();
   assert.equal(emitted.publish?.length, 1);
@@ -85,7 +85,7 @@ test("331:C11 an ask refused says why", async () => {
 test("414:C7 a publication with an alert says it in its name", async () => {
   const late = new Date(NOW - 60000).toISOString();
   const { find } = await mount(DraftPill, props(waiting({ outcome: out({ state: "published", at: late, invalid: ["boards/x.toml"], restart: [{ field: "gateway.port", running: "8710", defined: "8720", reconfigured: false, running_off: [], defined_off: [] }] }) })));
-  assert.equal(find("[data-test=draft-pill]")!.getAttribute("aria-label"), "Publié : PR #215, à vérifier : 1 invalides, 1 au redémarrage");
+  assert.equal(find("[data-test=draft-pill]")!.getAttribute("aria-label"), "Publié : PR #215, à vérifier : 1 invalide, 1 au redémarrage");
 });
 
 const pillOf = async (draft: Waiting) => (await mount(DraftPill, props(draft))).find("[data-test=draft-pill]")!;
@@ -145,9 +145,9 @@ const everyState = () => [
   waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) }),
   waiting({ outcome: out({ state: "published" }) }),
   waiting({ outcome: out({ state: "published", at: new Date(NOW - 60000).toISOString(), invalid: ["x"] }) }),
-  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "non", url: "" }) }),
-  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "non", url: "" }) }),
-  waiting({ outcome: out({ state: "align_refused", why: "La racine n'est pas propre.", blockers: ["a"] }) }),
+  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent", url: "" }) }),
+  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "GitHub ne répond pas", url: "" }) }),
+  waiting({ outcome: out({ state: "align_refused", why: "la racine ne peut pas être alignée : fichier suivi modifié : a", blockers: ["fichier suivi modifié : a"] }) }),
 ];
 
 test("414:C9 the window repeats nothing of the pill: its head is its icon and its title, no progress bar", async () => {
@@ -165,7 +165,16 @@ test("414:C9 the window says no Git word without its meaning", async () => {
   for (const w of everyState()) {
     const { find } = await mount(DraftPill, props(w));
     const said = text(find("[data-test=draft-pop]"));
-    // the engine's own reason (« why ») is its text, not ours: only what the console writes is checked
-    assert.doesNotMatch(said.replace(w.outcome?.why ?? "", ""), /racine|branche par défaut/i);
+    assert.doesNotMatch(said, /racine|branche par défaut/i, "the whole rendered text, the engine's reason included");
   }
+});
+
+test("414 the pill's name says no « # » alone without a pull request, and the count agrees in number", async () => {
+  const none = await pillOf(waiting({ outcome: out({ state: "published", url: "" }) }));
+  assert.doesNotMatch(none.getAttribute("aria-label")!, /#/);
+  const late = new Date(NOW - 60000).toISOString();
+  const one = await pillOf(waiting({ outcome: out({ state: "published", at: late, invalid: ["x"] }) }));
+  assert.match(one.getAttribute("aria-label")!, /1 invalide,/);
+  const two = await pillOf(waiting({ outcome: out({ state: "published", at: late, invalid: ["x", "y"] }) }));
+  assert.match(two.getAttribute("aria-label")!, /2 invalides,/);
 });

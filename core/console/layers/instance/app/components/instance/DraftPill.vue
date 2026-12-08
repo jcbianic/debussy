@@ -26,17 +26,17 @@ const word = computed(() => {
   }
 });
 const label = computed(() => {
-  const [count, at] = [n.value, pr.value];
+  const [count, at] = [n.value, pr.value ? `PR #${pr.value}` : t("instance.draft.noPr")];
   switch (state.value) {
     case "pending": return t("instance.draft.ariaPending", { n: count }, count);
     case "asked": return t("instance.draft.ariaAsked", { n: count });
     case "publishing": return t("instance.draft.ariaPublishing", { n: count });
     case "published": return alerts(o.value)
-      ? t("instance.draft.ariaPublishedAlert", { pr: `#${at}`, invalid: o.value!.invalid.length, restart: o.value!.restart.length })
-      : t("instance.draft.ariaPublished", { pr: `#${at}` });
+      ? t("instance.draft.ariaPublishedAlert", { pr: at, invalid: o.value!.invalid.length, restart: o.value!.restart.length }, o.value!.invalid.length)
+      : t("instance.draft.ariaPublished", { pr: at });
     case "conflict": return t("instance.draft.ariaConflict", { n: count });
     case "failed": return t("instance.draft.ariaFailed", { n: count });
-    case "align_refused": return t("instance.draft.ariaMerged", { pr: `#${at}`, n: o.value?.blockers.length ?? 0 });
+    case "align_refused": return t("instance.draft.ariaMerged", { pr: at, n: o.value?.blockers.length ?? 0 });
     default: return "";
   }
 });
@@ -84,7 +84,8 @@ function restart() { open.value = false; emit("restart"); }
         <a v-if="o?.url && (state === 'published' || state === 'align_refused')" class="draft-pop__pr" :href="o.url" target="_blank" rel="noopener" data-test="draft-pr">
           <UIcon name="i-lucide-git-merge" class="icon-s" /><span class="num">#{{ pr }}</span><span class="draft-pop__title">{{ o.title }}</span><UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <BaseNotice v-if="o?.why && state !== 'published'" :tone="state === 'align_refused' ? 'warn' : 'bad'" :icon="state === 'align_refused' ? 'i-lucide-file-warning' : state === 'failed' ? 'i-lucide-circle-x' : 'i-lucide-git-pull-request-closed'" data-test="draft-why">{{ o.why }}</BaseNotice>
+        <!-- The engine's reason is shown for a failure only: on a conflict or a merge not aligned it repeats the hint (and the blockers) in Git words. -->
+        <BaseNotice v-if="o?.why && state === 'failed'" tone="bad" icon="i-lucide-circle-x" data-test="draft-why">{{ o.why }}</BaseNotice>
         <ul v-if="n && state !== 'align_refused' && state !== 'published'" class="draft-pop__list" :data-tone="state === 'conflict' ? 'bad' : undefined">
           <li v-for="s in draft?.subjects" :key="s" data-test="draft-subject"><UIcon name="i-lucide-pencil" class="icon-s" /><span :title="s">{{ s }}</span></li>
         </ul>
