@@ -534,7 +534,16 @@
           "prev": "Fil précédent",
           "next": "Fil suivant",
           "at": "{at} / {of}",
-          "said": "Fil {at} sur {of} : {title}"
+          "said": "Fil {at} sur {of} : {title}",
+          "end": {
+            "empty": "Plus rien dans cette liste",
+            "rest": "Fin de la liste",
+            "done": "Faits",
+            "dropped": "Abandonnés",
+            "replied": "Répondus",
+            "back": "Revoir le fil laissé | Revoir les {n} fils laissés",
+            "home": "Retour à l'accueil"
+          }
         },
         "closing": {
           "done": "Terminer",
