@@ -232,3 +232,9 @@ test("415:C10 a section counts the items on its lines, its sub-sections' too; th
   const made = [fbItem(5, { line: 2 }), fbItem(5, { line: 3 }), fbItem(5, { line: 5, end_line: 6 }), fbItem(5, { line: 9 }), fbItem(5, { line: 12 }), fbItem(5, { line: 40 }), fbItem(5), fbItem(6, { line: 5 })];
   assert.deepEqual(cardFeedbackBySection(made, 5, outline), { a: 3, a1: 1, b: 2 });
 });
+
+test("415:T7 the excerpt survives a re-read of the buffer, and one that is no text is dropped", () => {
+  const [kept, bad] = cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2, excerpt: "trois choses" }), fbItem(1, { line: 3, excerpt: 7 })]));
+  assert.equal(kept!.excerpt, "trois choses");
+  assert.equal("excerpt" in bad!, false);
+});
