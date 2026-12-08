@@ -9,7 +9,7 @@ import typer
 
 from conftest import write_agent
 from debussy.board import poste
-from debussy.instance import Reloaded
+from debussy.instance import Equipped, Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
@@ -17,7 +17,7 @@ from debussy.kernel.instance import debussy_version, released
 from debussy.kernel.settings import Settings
 from debussy.runtime import Cycle, UpdateCheck
 from debussy.session import Start, Tell
-from debussy_cli import brand, checkout, common, stack, wiring
+from debussy_cli import brand, checkout, common, instance, stack, wiring
 from debussy_cli.checkout import said
 from debussy_cli.instance import reloaded
 
@@ -1142,8 +1142,45 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     assert (
         f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml; product acme/shop" in r.output
     )
-    assert "make the first with `debussy board create --name <its name>`" in r.output
+    assert "debussy board create" not in r.output  # the console guides the first board now (ADR 0117)
     assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
+
+
+@pytest.mark.proves("421:C1")
+def test_init_asks_three_questions_and_one_confirmation_and_its_last_line_gives_the_console(tmp_path, bare):
+    r = bare("instance", "init", "--dev", tty=True, input="Acme\nacme/shop\nfr\ny\n" + LOGIN)
+    asked = [
+        q
+        for q in ("Name of the instance", "Product, the repository", "Language of the console", "Plug jcbianic/debussy-templates")
+        if q in r.output
+    ]
+    assert len(asked) == 4 and r.output.count("[Y/n]") == 1, r.output  # the three questions, and the one confirmation
+    assert bare.equipped == [tmp_path / "work"]
+    last = r.output.strip().splitlines()[-1]
+    assert "http://127.0.0.1:3150" in last and "debussy instance setup" in last
+
+
+@pytest.mark.proves("421:C1")
+def test_init_ends_on_the_console_even_when_the_login_is_left_to_set(tmp_path, bare):
+    r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
+    assert r.exit_code == 1 and "no Director has a login" in r.output
+    assert r.output.strip().splitlines()[-1].startswith("next:") and "http://127.0.0.1:3150" in r.output.splitlines()[-1]
+
+
+@pytest.mark.proves("421:C2")
+def test_a_no_to_the_library_plugs_nothing_and_still_goes_to_the_end(tmp_path, bare):
+    r = bare("instance", "init", "--no-library", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
+    folder = tmp_path / "work" / "acme"
+    assert (folder / "debussy.toml").is_file() and not (folder / "library.toml").exists() and bare.equipped == []
+    r = bare("instance", "init", "--dev", tty=True, input="Acme\nacme/shop\nfr\nn\n" + LOGIN, here=tmp_path / "other")
+    assert r.exit_code == 0 and not (tmp_path / "other" / "library.toml").exists() and bare.equipped == []
+
+
+def test_a_library_that_does_not_answer_says_what_is_left_and_the_init_goes_on(tmp_path, bare):
+    bare.equips = Equipped(done=["source"], left="agent", why="hors ligne")
+    r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
+    assert "equip: agent left (hors ligne)" in r.output and "debussy instance setup --equip" in r.output
+    assert (tmp_path / "work" / "acme" / "library.toml").is_file()
 
 
 def test_a_new_instance_lists_no_file_it_refuses_as_a_board(tmp_path, bare):
@@ -1169,7 +1206,7 @@ def test_debussy_init_is_short_for_instance_init(tmp_path, bare):
 
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
     assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
-    r = bare("instance", "init", tty=True, input="\nacme/app\n\n")
+    r = bare("instance", "init", tty=True, input="\nacme/app\n\n\n\n")
     assert r.exit_code == 0 and "instance work (work) created" in r.output and "Login" not in r.output  # the folder's name, by default
 
 
@@ -1185,7 +1222,7 @@ def test_start_without_an_instance_and_nobody_to_ask_does_not_start(tmp_path, ba
 
 
 def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare):
-    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n")
+    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n\n\n")
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
@@ -1309,14 +1346,14 @@ def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says
 
 
 def test_init_dev_pins_the_checkout_by_path_and_writes_nothing_in_the_ledger(tmp_path, cli, bare):
-    r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev", tty=True)
+    r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev", tty=True, input="\n\n")
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
     assert f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
     assert "dev = true" not in (tmp_path / "work" / "debussy.toml").read_text()
     assert not (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").exists()  # nothing is said to a ledger
-    r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
+    r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\n\ny\n\n")
     assert "Pin this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
-    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
+    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n\n\n")  # no: the tag
     assert f'tag = "v{released(debussy_version())}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
 
 
@@ -1416,6 +1453,17 @@ def test_instance_orphans_says_each_reference_that_leads_nowhere_and_exits_0(wor
     assert r.exit_code == 0 and 'boards/zz9.toml  for = "steward:meta"' in r.output and "no orphan" not in r.output
     listed = json.loads(verb(FakeStack(), "instance", "orphans", "--json").output)
     assert listed == [{"file": "boards/zz9.toml", "key": "for", "target": "steward:meta"}]
+
+
+def test_setup_equip_asks_the_library_again_then_says_where_the_setup_stands(world, monkeypatch, tmp_path, verb, FakeStack):
+    env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(Settings.from_env(env)))
+    asked = []
+    monkeypatch.setattr(
+        instance, "equipped", lambda s: asked.append(s.instance.folder) or Equipped(done=["source", "agent", "persona", "cast"], left="")
+    )
+    r = verb(FakeStack(), "instance", "setup", "--equip", toml='product = "acme/app"\n')
+    assert r.exit_code == 0 and asked == [tmp_path / "demo"] and "equipped" in r.output and "[x] product" in r.output
 
 
 @pytest.mark.proves("421:C3")
