@@ -36,6 +36,7 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.shortcuts(); keeper.set_shortcuts(chosen); keeper.start_shortcuts(text, commands, caller)
                                               # the console's shortcuts the instance chooses (`[shortcuts]` in debussy.toml, read at
                                               # each ask: no restart), written by the Director, or edited by a session of the instance
+    keeper.equip(caller)                      # what the default library gives it: its copy, the steward's agent, its persona, the cast's line (equip.py, ADR 0117 D2)
     keeper.setup()                            # where the instance stands in its setup: seven steps worked out from what exists (setup.py, ADR 0117)
     keeper.start_extensions(text, extension, caller)
                                               # a session of the instance on the extensions (`about().extensions` says how they loaded) (or on one), which edits
@@ -47,7 +48,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
-Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
+Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), equip.py (what the default library gives it), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), align.py (the root brought up to its remote: the rule that stops it, the order), draft.py (the draft: a worktree where the definition's writes wait, and their publication), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), repository.py (where the folder stands against its followed branch, card 343), service.py (`Keeper`).
 
@@ -68,10 +69,11 @@ from debussy.git import Position, position
 from debussy.instance.align import Aligned
 from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Worktree
+from debussy.instance.equip import Equipped
 from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch, followed
 from debussy.instance.rewording import Reworded, Rewording
-from debussy.instance.scaffold import Created
+from debussy.instance.scaffold import DEFAULT_LIBRARY, Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
@@ -151,12 +153,22 @@ def drafting(settings: Settings) -> Worktree | None:
     return Worktree(inst.folder, settings.runtime, git.Gh(settings.env.get("DEBUSSY_GH", git.GH)))
 
 
-def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, language: str = "fr") -> Created:
+def create(
+    folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, language: str = "fr", library: bool = True
+) -> Created:
     """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout. Refused in
     Debussy's checkout (INVALID `IN_CHECKOUT`); a dev instance needs one (NOT_FOUND `NO_CHECKOUT`). It writes files only: it never touches
     the ledger."""
     return _init(
-        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev, language=language
+        folder,
+        name,
+        product,
+        debussy=debussy_version(),
+        upstream=upstream(settings),
+        home=settings.home,
+        dev=dev,
+        language=language,
+        library=library,
     )
 
 
@@ -171,6 +183,7 @@ def entries(folder: Path) -> int:
 
 
 __all__ = [
+    "DEFAULT_LIBRARY",
     "FUNCTIONS",
     "About",
     "Aligned",
@@ -178,6 +191,7 @@ __all__ = [
     "Conversations",
     "Created",
     "CurtainView",
+    "Equipped",
     "InstanceRepository",
     "Keeper",
     "PaletteView",

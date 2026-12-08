@@ -248,7 +248,6 @@ def _an_instance(settings: Settings) -> Settings:
     if not typer.confirm(ask, default=not n):
         raise typer.Exit(1)
     made = instance.create(here)
-    instance.said(made)
     return Settings.from_env({**settings.env, "DEBUSSY_INSTANCE": str(made.instance.folder)}, cwd=here)
 
 

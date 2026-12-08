@@ -72,7 +72,11 @@ TABLE: dict[str, Entry] = {
         "stop",
         "Stop the `debussy start` that is up, as Ctrl-C would: the gateway and the console with it. Nothing up is not an error.",
     ),
-    "init": _verb("instance", "init", "Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."),
+    "init": _verb(
+        "instance",
+        "init",
+        "Create an instance: its debussy.toml, a pyproject.toml that pins this Debussy, and the default library with its steward.",
+    ),
     "test": _verb(
         "checkout",
         "run_tests",

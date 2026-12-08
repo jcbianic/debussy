@@ -49,7 +49,12 @@ def keeper(world, tmp_path, remote):
     world.library.file = here / "library.toml"
     world.fonds(tmp_path / "rt", fetch)
     world.assignments._templates = Templates(
-        here / "agents", Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, upstream=world.library, skills=world.library.skills,
+        here / "agents",
+        Ids(world.ledger),
+        runtime=tmp_path / "rt",
+        fetch=fetch,
+        upstream=world.library,
+        skills=world.library.skills,
         faces=lambda: {"satie.png"},
     )
     k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(here)))

@@ -15,12 +15,13 @@ import typer.main
 import typer.testing
 from typer.testing import CliRunner, Result
 
+from debussy.instance import Equipped
 from debussy.kernel import settings as kernel_settings
 from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell, Told
 from debussy_cli import app as debussy
-from debussy_cli import stack, wiring
+from debussy_cli import instance, stack, wiring
 
 run = CliRunner()
 
@@ -179,6 +180,9 @@ def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
         monkeypatch.setattr(wiring, "interactive", lambda: tty)
         monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
         monkeypatch.setattr(stack, "running", lambda s: None)
+        monkeypatch.setattr(instance, "equipped", lambda s: invoke.equipped.append(s.instance.folder) or invoke.equips)
         return run.invoke(debussy.app, list(args), input=input)
 
+    invoke.equips = Equipped(done=["source", "agent", "persona", "cast"], left="")  # what the library gave; a test says another
+    invoke.equipped = []  # the instances `equip` was asked for: the network is the library's, a test plays it (test_instance_equip.py)
     return invoke

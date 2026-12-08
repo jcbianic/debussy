@@ -169,6 +169,15 @@ def test_init_declares_the_default_library_without_copying_it_and_keeps_a_librar
     assert (tmp_path / "b" / "library.toml").read_text() == "# mine\n" and "library.toml" not in kept.files
 
 
+@pytest.mark.proves("421:C2")
+def test_init_declares_no_library_when_it_is_not_asked_to_and_the_setup_says_what_is_left(world, tmp_path):
+    made = init(tmp_path, "Acme", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git", library=False)
+    assert not (tmp_path / "library.toml").exists() and "library.toml" not in made.files
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=made.instance))
+    s = k.setup()
+    assert [x.id for x in s.steps if not x.done][:2] == ["library", "steward"] and s.next == "library"
+
+
 def test_init_writes_the_language_french_unless_asked_otherwise(tmp_path):
     up = "https://example.org/debussy.git"
     fr = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)

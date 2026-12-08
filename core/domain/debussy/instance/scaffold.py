@@ -1,5 +1,5 @@
 """scaffold: a new instance in a folder (`debussy instance init`, and `debussy start` where it finds none): its `debussy.toml` (id
-from the name, version 0.1.0) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `library.toml` that plugs in the default library (unless one is there), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
+from the name, version 0.1.0) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `library.toml` that plugs in the default library (unless one is there, or `library=False`), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). No board: a board's id is emitted by the ledger (ADR 0076), so the first one is made by `debussy board create --name`. Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
 already. It writes files only: making the folder a repository is whoever creates the instance's, not Debussy's. No ledger: nothing marks an instance as dev."""
@@ -60,8 +60,10 @@ def init(
     home: Path | None = None,
     dev: bool = False,
     language: str = "fr",
+    library: bool = True,
 ) -> Created:
-    """The instance's files in `folder`; `home`: Debussy's checkout (None when installed)."""
+    """The instance's files in `folder`; `home`: Debussy's checkout (None when installed); `library`: whether it plugs the default library in
+    (False: the Director said no, ADR 0117 D2, and no `library.toml` is written)."""
     if in_checkout(folder, home):
         raise invalid(
             "IN_CHECKOUT", f"{folder} est dans le checkout de Debussy, qui ne tient aucune instance : créez-la dans un dossier à part"
@@ -110,7 +112,7 @@ def init(
             + "\n"
         )
         files.append(".gitignore")
-    if not (folder / "library.toml").exists():
+    if library and not (folder / "library.toml").exists():
         (folder / "library.toml").write_text(f"[[source]]\nsource = {q(DEFAULT_LIBRARY)}\n")
         files.append("library.toml")
     return Created(instance=read(folder), files=files)

@@ -56,6 +56,10 @@ debussy init --name "My instance" --product owner/repo --folder my-instance
 cd my-instance && debussy start
 ```
 
+On a terminal, `debussy init` asks the name, the Product and the language, then one confirmation: plug the default library
+(`jcbianic/debussy-templates`) and pull its instance steward (yes by default; `--no-library` says no). Its last line gives the
+console's address and `debussy instance setup`, which says what is left to set up.
+
 The **Product** is the repository the instance moves forward. The first `start` builds the console, then prints its link: open it.
 The console is on http://127.0.0.1:3150. On a terminal, it asks for the Director's first login and password; `debussy director
 invite <login>` invites another Director.
