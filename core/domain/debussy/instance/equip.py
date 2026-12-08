@@ -17,7 +17,7 @@ from pathlib import Path
 
 from debussy.agent import AgentEdit, Assignments, FromTemplate
 from debussy.kernel.caller import Caller, is_director
-from debussy.kernel.errors import DomainError, not_found, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.views import View
 from debussy.library import Upstream
 
@@ -41,10 +41,11 @@ def equip(library: Upstream, agents: Assignments, caller: Caller, source: str, w
         agent = _agent(agents, caller, source, word)
         done.append("agent")
         persona = _persona(library, source, word)
-        if persona:
-            _pulled(library, caller, persona)
+        if not persona:
+            raise not_found("NO_PERSONA", f"{source} ne donne aucune persona à {word}")
+        _pulled(library, caller, persona)
         done.append("persona")
-        if persona and agents.agent(agent).agent.persona != persona:
+        if agents.agent(agent).agent.persona != persona:
             agents.edit(agent, AgentEdit(persona=persona), caller)
         done.append("cast")
     except DomainError as e:
@@ -75,10 +76,15 @@ def _agent(agents: Assignments, caller: Caller, source: str, word: str) -> str:
 
 
 def _persona(library: Upstream, source: str, word: str) -> str:
-    """The persona the source's `cast.toml` gives the template `word` ("" when it gives none)."""
+    """The persona the source's `cast.toml` gives the template `word` ("" when it gives none); INVALID `BAD_CAST` when that file does not read."""
     held = next((s for s in library.skills.sources() if s.source == source and s.commit), None)
     cast = Path(held.path) / "cast.toml" if held is not None else None
-    return str(tomllib.loads(cast.read_text()).get(word, "")) if cast is not None and cast.is_file() else ""
+    if cast is None or not cast.is_file():
+        return ""
+    try:
+        return str(tomllib.loads(cast.read_text()).get(word, ""))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise invalid("BAD_CAST", f"le cast.toml de {source} ne se lit pas : {e}") from e
 
 
 def _pulled(library: Upstream, caller: Caller, persona: str) -> None:

@@ -75,7 +75,7 @@ session. Sur l'accueil, la région remplace le bloc « Instance neuve » (`HomeF
 
 ## L'interface
 
-Module Instance : `+ Setup`, `+ Equipped` (noms), `+ Keeper.setup`, `+ Keeper.equip`, `+ Keeper.start_setup` (verbes), soit 23 → 25
+Module Instance : `+ Setup`, `+ Equipped`, `+ DEFAULT_LIBRARY` (noms), `+ Keeper.setup`, `+ Keeper.equip`, `+ Keeper.start_setup` (verbes), soit 23 → 26
 noms et 36 → 39 verbes sur le pin `INTERFACE`. Passerelle : `GET /instance/setup`, `POST /instance/setup/sessions` (la forme de
 `/instance/extensions/sessions`). CLI : `debussy instance setup [--json] [--equip]`. Aucune brique, aucune table et aucune migration
 nouvelles.
@@ -86,7 +86,7 @@ nouvelles.
 - Même vue partout : le JSON de la passerelle est égal à celui de `instance setup --json`, et la console dessine ce que la route rend.
 - `equip` est idempotent, ne casse rien hors ligne, et l'agent tiré joue bien les sujets : `core/domain/tests/test_instance.py -k
   equip`.
-- Le brief ne nomme aucune commande : `test_architecture.py` (`IN_RUN` inchangé). Le pin `INTERFACE` passe à (25, 39).
+- Le brief ne nomme aucune commande : `test_architecture.py` (`IN_RUN` inchangé). Le pin `INTERFACE` passe à (26, 39).
 - La région n'est jamais interrogée en boucle : `core/tests/test_polled.py`, inchangé.
 - Le board `debussy-product` est portable : aucun id émis ailleurs. Tiré sur une instance neuve, `debussy instance orphans` est vide
   une fois ses agents tirés (critère 421:C8).

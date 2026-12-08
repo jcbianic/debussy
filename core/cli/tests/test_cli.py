@@ -1313,11 +1313,12 @@ def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says
     assert not (work / "debussy.toml").exists()
 
 
-def test_init_dev_pins_the_checkout_by_path(tmp_path, cli, bare):
+def test_init_dev_pins_the_checkout_by_path_and_writes_nothing_in_the_ledger(tmp_path, cli, bare):
     r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev", tty=True, input="\n\n" + LOGIN)
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
     assert f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
     assert "dev = true" not in (tmp_path / "work" / "debussy.toml").read_text()
+    assert not (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").exists()  # nothing is said to a ledger
     r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\n\ny\n\n" + LOGIN)
     assert "Pin this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
     r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n\n\n" + LOGIN)  # no: the tag
@@ -1434,6 +1435,23 @@ def test_setup_equip_asks_the_library_again_then_says_where_the_setup_stands(wor
     monkeypatch.setattr(instance, "equipped", equipped)
     r = verb(FakeStack(), "instance", "setup", "--equip", toml='product = "acme/app"\n')
     assert r.exit_code == 0 and asked == [tmp_path / "demo"] and "equipped" in r.output and "[x] product" in r.output
+
+
+def test_equipping_opens_the_registry_and_never_migrates_it_nor_inscribes_an_engine(world, monkeypatch, tmp_path):
+    """Only `debussy start` migrates and says which Debussy is the ledger's engine (AGENTS.md, One ledger): `init_ledger` is never asked."""
+
+    def boom(*_a, **_k):
+        raise AssertionError("init_ledger: only `debussy start` migrates the ledger")
+
+    monkeypatch.setattr("debussy.build.init_ledger", boom)
+    monkeypatch.setattr(instance, "init_ledger", boom, raising=False)
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n')
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")})
+    d = world.debussy_for(s)
+    monkeypatch.setattr(d.instance, "equip", lambda caller: Equipped(done=["source"], left="agent", why="hors ligne"))
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: d)
+    assert instance.equipped(s).left == "agent"
 
 
 @pytest.mark.proves("421:C3")

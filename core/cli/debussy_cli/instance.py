@@ -12,7 +12,7 @@ debussy instance curtain [--json]
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--language fr|en] [--dev] [--library|--no-library]
     a new instance in D (default: here): its debussy.toml (`language`, the console's for a browser that chose none: fr by default, 2 for another), a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, pinned by path,
-    with no tag. It writes files only: making D a git repository is yours. What is missing is asked on a
+    with no tag. It writes files, and the default library's copy, steward, persona and cast line; it never migrates the ledger. Making D a git repository is yours. What is missing is asked on a
     terminal (the name, the Product, the language, then a confirmation: plug the default library and pull its instance steward, yes
     unless `--no-library`); without one it is invalid (2). Never in
     Debussy's checkout (2). `debussy start` offers it where it finds no instance. The last line it says gives the console's address
@@ -28,7 +28,7 @@ debussy instance personas list|pull|upgrade|keep
     (instance_personas.py)
 debussy instance setup [--json] [--equip]
     where the instance stands in its setup (ADR 0117): the seven steps (product, library, steward, proposal, board, agents, card), `[x]` or `[ ]`,
-    each with its proof, then the next one and the console's address; it changes nothing and exits 0. With `--equip`, it first does what
+    each with its proof, then the next one and the console's address; it changes nothing and exits 0, but with `--equip`, which first does what
     `init` does of the default library (its copy, the steward, its persona, the cast's line: each step skipped when done), for a library
     that did not answer; the Director's alone (3)
 debussy instance reload [--json]
@@ -70,7 +70,6 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 import typer
 
-from debussy.build import init_ledger
 from debussy.instance import (
     DEFAULT_LIBRARY,
     Aligned,
@@ -225,8 +224,8 @@ def said(made: Created) -> None:
 
 
 def equipped(s: Settings) -> Equipped:
-    """What the default library gives the instance `s` names (`Keeper.equip`), on a registry prepared as `debussy start` does."""
-    init_ledger(s)
+    """What the default library gives the instance `s` names (`Keeper.equip`), on the registry as any opener finds it: it is never migrated nor
+    claimed here (only `debussy start` does), and a ledger behind this code is refused as everywhere."""
     d = wiring.debussy(s)
     d.assignments.cited(commands())  # what the CLI has: the agent's screen checks the commands it cites against it
     return d.instance.equip(caller_of(d))
@@ -374,8 +373,8 @@ def setup(
     as_json: Json = False,
     equip_: Annotated[bool, typer.Option("--equip", help="First do what `init` does of the default library, again.")] = False,
 ) -> None:
-    """Where the instance stands in its setup: seven steps, each with its proof, the next one and the console's address. It says, changes
-    nothing and exits 0 whatever it finds (ADR 0117)."""
+    """Where the instance stands in its setup: seven steps, each with its proof, the next one and the console's address. It says and exits 0
+    whatever it finds, and changes nothing but with `--equip` (the default library's steps again, ADR 0117)."""
     s = wiring.settings()
     if equip_:
         equip(s)
