@@ -812,3 +812,21 @@ def test_an_attach_over_http_writes_the_same_file_as_the_domain_and_strict_is_a_
     path.write_bytes(raw)
     world.assignments.edit("lead", AgentEdit(connect=["github"], strict=True), DIRECTOR)
     assert path.read_bytes() == over_http
+
+
+def test_installing_a_plugin_on_a_vibe_agent_is_a_409(world, client, tmp_path):
+    root = tmp_path / "remote"
+    (root / "plugin" / ".claude-plugin").mkdir(parents=True)
+    (root / "plugin" / ".claude-plugin" / "plugin.json").write_text('{"name": "impeccable"}')
+    (root / "tdd").mkdir()
+    (root / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one"], check=True)
+    lib = world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('harness = "vibe"\ninstructions = "x"\n')
+    lib.add("acme/skills", DIRECTOR)
+    lib.pin_plugin("acme/skills", "plugin", DIRECTOR)
+    refused = client.patch("/agents/lead", json={"install": ["impeccable"]})
+    assert refused.status_code == 409 and "plugin" in refused.json()["detail"]

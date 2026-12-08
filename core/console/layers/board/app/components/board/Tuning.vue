@@ -14,7 +14,7 @@ const open = ref(false);
 const { t } = useI18n();
 const label = useLabel();
 const FROM: Record<string, MessageKey> = { agent: tk("board.tuning.fromAgent"), instance: tk("board.tuning.fromInstance"), harness: tk("board.tuning.fromHarness") };
-const UNHELD: Record<string, MessageKey> = { pattern: tk("board.tuning.unheld.pattern"), connector: tk("board.tuning.unheld.connector"), hook: tk("board.tuning.unheld.hook"), relief: tk("board.tuning.unheld.relief") };
+const UNHELD: Record<string, MessageKey> = { pattern: tk("board.tuning.unheld.pattern"), connector: tk("board.tuning.unheld.connector"), hook: tk("board.tuning.unheld.hook"), plugin: tk("board.tuning.unheld.plugin"), relief: tk("board.tuning.unheld.relief") };
 const harnessName = (id: string) => props.harnesses.find((h) => h.harness === id)?.name || label(harnessShown(id).label);
 const chosen = (field: "harness" | "model" | "effort") => props.shown.origin[field] === "chosen";
 const harnessOptions = computed(() => props.harnesses.map((h) => ({ id: h.harness, label: harnessName(h.harness), image: harnessShown(h.harness).logo, ...(h.why ? { disabled: true, hint: h.why } : {}) })));

@@ -952,7 +952,10 @@ class Assignments:
         target = next((h for h in self._runs_on() if h.harness == req.harness), None) if req.harness else None
         on = target or self._on(mine)
         if "plugin" in on.unheld and (named := self._upstream.skills.plugins(req.install)):
-            raise refused("UNHELD", f"{on.name or on.harness} ne tient pas les plugins (trait « plugin ») : {', '.join(named)} n'est pas installé sur {id}")
+            raise refused(
+                "UNHELD",
+                f"{on.name or on.harness} ne tient pas les plugins (trait « plugin ») : {', '.join(named)} n'est pas installé sur {id}",
+            )
 
     def _mcp_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None] | None]:
         """The key `mcp` `req` writes, none when it leaves it as it is. Refused before anything is written, in this order: INVALID `MCP`
@@ -1145,7 +1148,9 @@ class Assignments:
                 harness=h.harness,
                 why=h.why,
                 drops=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(mine, k))] if h.harness != on else [],
-                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.unheld, relief, self._plugins_of(mine))] if h.harness != on else [],
+                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.unheld, relief, self._plugins_of(mine))]
+                if h.harness != on
+                else [],
             )
             for h in self._sessions.harnesses()
         ]
@@ -2023,7 +2028,9 @@ class Assignments:
             effort=laid.effort or "",
             effort_from=origin(laid.effort, asked.effort, agent.effort, "harness"),
             harnesses=[TunedHarness(harness=h.harness, name=h.name, default=h.default, models=h.models, why=h.why) for h in views],
-            unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True, plugins=self._plugins_of(laid))],
+            unheld=[
+                AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True, plugins=self._plugins_of(laid))
+            ],
             cleared=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(merged, k)) and not getattr(laid, k)],
             agent_file=file is not None,
         )

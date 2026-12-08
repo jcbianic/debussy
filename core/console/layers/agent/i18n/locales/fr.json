@@ -262,6 +262,7 @@
         "pattern": "l'interdit",
         "connector": "le connecteur",
         "hook": "le hook",
+        "plugin": "le plugin",
         "relief": "la relève au seuil de contexte"
       },
       "status": {

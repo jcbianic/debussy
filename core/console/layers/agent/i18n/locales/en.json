@@ -262,6 +262,7 @@
         "pattern": "the ban on",
         "connector": "the connector",
         "hook": "the hook",
+        "plugin": "the plugin",
         "relief": "the relief at the context threshold"
       },
       "status": {
