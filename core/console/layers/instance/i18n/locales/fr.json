@@ -213,6 +213,7 @@
       }
     },
     "draft": {
+      "unaligned": "Pas alignée",
       "pending": "Publier",
       "publishing": "Publication",
       "ariaPending": "Publier ({n}) : {n} geste attend dans le brouillon | Publier ({n}) : {n} gestes attendent dans le brouillon",

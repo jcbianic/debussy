@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { Waiting } from "../../utils/instance.ts";
-import { draftState } from "../../utils/draft.ts";
+import { draftForce, draftState } from "../../utils/draft.ts";
 import DraftPill from "./DraftPill.vue";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
@@ -10,8 +10,8 @@ const URL = "https://github.com/jcbianic/medicis/pull/215";
 const out = (o: Record<string, unknown>) => ({ title: "board edit rr0xwy", url: URL, why: "", at: "2026-12-04T11:59:58Z", invalid: [], blockers: [], restart: [], following: "", ...o });
 const waiting = (o: Record<string, unknown> = {}) => ({ armed: true, subjects: [], count: 0, asked: false, outcome: null, ...o }) as unknown as Waiting;
 const three = ["agent skill update kjm604", "library pull impeccable", "board recruit sep3ey"];
-const props = (draft: Waiting | null, o: Record<string, unknown> = {}) => ({ draft, state: draftState(draft, NOW), publishing: false, failure: "", ...o });
-const stated = (draft: Waiting | null) => ({ draft, state: draftState(draft, NOW) });
+const props = (draft: Waiting | null, o: Record<string, unknown> = {}) => ({ draft, state: draftState(draft, NOW), force: draftForce(draftState(draft, NOW), draft), publishing: false, failure: "", ...o });
+const stated = (draft: Waiting | null) => ({ draft, state: draftState(draft, NOW), force: draftForce(draftState(draft, NOW), draft) });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 
 test("331:C11 one write waiting: « Publier (1) », nothing drawn when nothing waits or no draft is kept", async () => {
@@ -41,7 +41,7 @@ test("331:C11 asked, then in progress: the engine has the hand, no button", asyn
   assert.equal(find("[data-test=draft-publish]"), null);
   await set(stated(waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "publishing");
-  assert.equal(text(find(".draft-pill__word")), "Publication");
+  assert.equal(find(".draft-pill__word"), null, "the engine at work says no word");
   assert.ok(find("[role=progressbar]"));
   assert.equal(find("[data-test=draft-publish]"), null);
 });
@@ -87,4 +87,55 @@ test("414:C7 a publication with an alert says it in its name", async () => {
   const late = new Date(NOW - 60000).toISOString();
   const { find } = await mount(DraftPill, props(waiting({ outcome: out({ state: "published", at: late, invalid: ["boards/x.toml"], restart: [{ field: "gateway.port", running: "8710", defined: "8720", reconfigured: false, running_off: [], defined_off: [] }] }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("aria-label"), "Publié : PR #215, à vérifier : 1 invalides, 1 au redémarrage");
+});
+
+const pillOf = async (draft: Waiting) => (await mount(DraftPill, props(draft))).find("[data-test=draft-pill]")!;
+
+test("414:C1 Publier and Échec are full, with their word and the gestures waiting", async () => {
+  const pending = await pillOf(waiting({ subjects: three, count: 3 }));
+  assert.equal(pending.getAttribute("data-force"), "act");
+  assert.equal(text(pending.querySelector(".draft-pill__word")), "Publier");
+  assert.equal(text(pending.querySelector(".draft-pill__n")), "3");
+  const failed = await pillOf(waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "non", url: "" }) }));
+  assert.equal(failed.getAttribute("data-force"), "act");
+  assert.equal(text(failed.querySelector(".draft-pill__word")), "Échec");
+  assert.equal(text(failed.querySelector(".draft-pill__n")), "1");
+});
+
+test("414:C2 Conflit and Pas alignée are tinted and say their word; a publication with an alert is tinted, without a word", async () => {
+  const conflict = await pillOf(waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "non", url: "" }) }));
+  assert.equal(conflict.getAttribute("data-force"), "watch");
+  assert.equal(text(conflict.querySelector(".draft-pill__word")), "Conflit");
+  const unaligned = await pillOf(waiting({ outcome: out({ state: "align_refused", blockers: ["a", "b"] }) }));
+  assert.equal(unaligned.getAttribute("data-force"), "watch");
+  assert.equal(text(unaligned.querySelector(".draft-pill__word")), "Pas alignée");
+  const alerted = await pillOf(waiting({ outcome: out({ state: "published", at: new Date(NOW - 60000).toISOString(), invalid: ["x"] }) }));
+  assert.equal(alerted.getAttribute("data-force"), "watch");
+  assert.equal(alerted.querySelector(".draft-pill__word"), null);
+});
+
+test("414:C3 asked, in progress and published without an alert draw no word", async () => {
+  for (const w of [waiting({ subjects: ["x"], count: 1, asked: true }), waiting({ subjects: ["x"], count: 1, outcome: out({ state: "publishing" }) }), waiting({ outcome: out({ state: "published" }) })]) {
+    const pill = await pillOf(w);
+    assert.equal(pill.getAttribute("data-force"), "wait");
+    assert.equal(pill.querySelector(".draft-pill__word"), null);
+  }
+});
+
+test("414:C5 the round case counts gestures only: none on a publication or a merge not aligned, whose counts are mentions with their icon", async () => {
+  const published = await pillOf(waiting({ outcome: out({ state: "published", invalid: ["x"], restart: [{ field: "a.b", running: "1", defined: "2", reconfigured: false, running_off: [], defined_off: [] }] }) }));
+  assert.equal(published.querySelector(".draft-pill__n"), null);
+  assert.equal(published.querySelectorAll(".draft-pill__chip").length, 2);
+  const merged = await pillOf(waiting({ outcome: out({ state: "align_refused", blockers: ["a", "b"] }) }));
+  assert.equal(merged.querySelector(".draft-pill__n"), null);
+  assert.equal(text(merged.querySelector(".draft-pill__chip")), "2");
+  assert.doesNotMatch(text(merged), /#/, "no PR mention on a merge not aligned");
+  const noUrl = await pillOf(waiting({ outcome: out({ state: "published", url: "" }) }));
+  assert.doesNotMatch(text(noUrl), /#/, "no « # » alone when the publication has no PR");
+});
+
+test("414:C8 a click on the full pill asks no publication", async () => {
+  const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: three, count: 3 })));
+  (find("[data-test=draft-pill]") as HTMLButtonElement).click();
+  assert.equal(emitted.publish, undefined);
 });

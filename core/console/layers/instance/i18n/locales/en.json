@@ -213,6 +213,7 @@
       }
     },
     "draft": {
+      "unaligned": "Not aligned",
       "pending": "Publish",
       "publishing": "Publishing",
       "ariaPending": "Publish ({n}): {n} gesture waits in the draft | Publish ({n}): {n} gestures wait in the draft",

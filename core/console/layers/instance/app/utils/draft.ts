@@ -24,3 +24,16 @@ export function draftState(w: Waiting | null | undefined, now: number, seen = ""
   if (o?.state === "published" && (now - Date.parse(o.at) < PUBLISHED_STAYS || (alerts(o) && o.at !== seen))) return "published";
   return null;
 }
+
+export type DraftForce = "act" | "watch" | "wait";
+
+/** What the state asks of the Director: a gesture (act), an eye (watch), or nothing, the engine works (wait). */
+export function draftForce(state: DraftState | null, w: Waiting | null | undefined): DraftForce | null {
+  switch (state) {
+    case "pending": case "failed": return "act";
+    case "conflict": case "align_refused": return "watch";
+    case "published": return alerts(w?.outcome) ? "watch" : "wait";
+    case "asked": case "publishing": return "wait";
+    default: return null;
+  }
+}

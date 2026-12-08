@@ -6,7 +6,7 @@
 // Nothing is drawn when the instance keeps no draft or nothing is to be said.
 import type { Change, Waiting } from "../../utils/instance";
 
-const props = defineProps<{ draft: Waiting | null; state: DraftState | null; publishing: boolean; failure: string }>();
+const props = defineProps<{ draft: Waiting | null; state: DraftState | null; force: DraftForce | null; publishing: boolean; failure: string }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ publish: []; restart: [] }>();
 const { t } = useI18n();
@@ -15,6 +15,16 @@ const state = computed(() => props.state);
 const o = computed(() => props.draft?.outcome ?? null);
 const n = computed(() => props.draft?.count ?? 0);
 const pr = computed(() => o.value?.url.match(/\/pull\/(\d+)/)?.[1] ?? "");
+// The four states that ask something of the Director carry a word; the others, the engine at work or a thing done, do not.
+const word = computed(() => {
+  switch (state.value) {
+    case "pending": return t("instance.draft.pending");
+    case "failed": return t("instance.draft.failedHead");
+    case "conflict": return t("instance.draft.conflictHead");
+    case "align_refused": return t("instance.draft.unaligned");
+    default: return "";
+  }
+});
 const label = computed(() => {
   const [count, at] = [n.value, pr.value];
   switch (state.value) {
@@ -54,16 +64,16 @@ function restart() { open.value = false; emit("restart"); }
 
 <template>
   <UPopover v-if="state" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="draft-pill" :data-state="state" :aria-label="label" :title="label" data-test="draft-pill">
+    <button type="button" class="draft-pill" :data-state="state" :data-force="force" :aria-label="label" :title="label" data-test="draft-pill">
       <UIcon :name="icon" class="icon-s" />
-      <span v-if="state === 'pending' || state === 'publishing'" class="draft-pill__word">{{ state === "pending" ? t("instance.draft.pending") : t("instance.draft.publishing") }}</span>
-      <span v-if="state === 'published' || state === 'align_refused'">#{{ pr }}</span>
+      <span v-if="word" class="draft-pill__word">{{ word }}</span>
+      <span v-if="state === 'published' && pr">#{{ pr }}</span>
       <span v-if="state === 'align_refused'" class="draft-pill__chip"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o?.blockers.length }}</span>
       <template v-else-if="state === 'published'">
         <span v-if="o?.invalid.length" class="draft-pill__chip" data-tone="warn"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o.invalid.length }}</span>
         <span v-if="changes.length" class="draft-pill__chip" data-tone="warn"><UIcon name="i-lucide-rotate-cw" class="icon-s" />{{ changes.length }}</span>
       </template>
-      <span v-else class="draft-pill__n num">{{ n }}</span>
+      <span v-else-if="force === 'act' || state === 'conflict'" class="draft-pill__n num">{{ n }}</span>
     </button>
     <template #content>
       <div class="draft-pop" role="dialog" :aria-label="t('instance.draft.popLabel')" data-test="draft-pop">

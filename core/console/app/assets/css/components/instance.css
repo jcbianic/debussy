@@ -118,25 +118,24 @@
 .instance-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .instance-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* InstanceDraftPill (card 331): in the header, left of the version's pill, « Publier (N) » and the states of a publication; its popover.
-   An icon a state, a number; the word « Publier » when the bar has room (it yields below 1100px, as the steward's name does). */
-.draft-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer;
-  transition: border-color .2s, color .2s, background-color .2s, box-shadow .3s; animation: draft-pill-in .32s cubic-bezier(.16,1,.3,1); }
+/* InstanceDraftPill (card 331, then 414): in the header, left of the version's pill. Three forces: full when a gesture waits (Publier, Échec),
+   tinted when it asks an eye (Conflit, Pas alignée, a publication with an alert), neutral while the engine works. Four states carry a word;
+   it yields below 1100px on the tinted ones, never on the full ones. One voice: the interface's font, tabular figures. */
+.draft-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 12.5px/18px var(--sk-font-ui); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: border-color .2s, color .2s, background-color .2s; animation: draft-pill-in .32s cubic-bezier(.16,1,.3,1); }
 .draft-pill:hover, .draft-pill[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
-.draft-pill__word { font-family: var(--sk-font-ui); font-size: 12.5px; letter-spacing: 0; }
 .draft-pill__n { min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink); text-align: center; }
 .draft-pill__chip { display: inline-flex; align-items: center; gap: 2px; }
 .draft-pill__chip[data-tone="warn"] { color: var(--sk-warn); }
-@container topbar (width < 1100px) { .draft-pill__word { display: none; } }
-.draft-pill[data-state="pending"] { border-color: var(--sk-accent); color: var(--sk-ink); }
-.draft-pill[data-state="pending"] .draft-pill__n { background: var(--sk-accent); color: var(--sk-on-accent); }
-.draft-pill[data-state="asked"] { border-style: dashed; }
-.draft-pill[data-state="publishing"] { border-color: transparent; background: var(--sk-accent-fill); color: var(--sk-on-accent); box-shadow: var(--sk-glow); }
-.draft-pill[data-state="publishing"] .draft-pill__n { background: color-mix(in oklab, var(--sk-on-accent) 22%, transparent); color: inherit; }
-.draft-pill[data-state="published"] { border-color: color-mix(in oklab, var(--sk-ok) 55%, transparent); color: var(--sk-ok); }
-.draft-pill[data-state="conflict"], .draft-pill[data-state="failed"] { border-color: var(--sk-bad); color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 9%, var(--sk-raised)); }
-.draft-pill[data-state="align_refused"] { border-color: var(--sk-warn); color: var(--sk-warn); background: color-mix(in oklab, var(--sk-warn) 9%, var(--sk-raised)); }
-.draft-pill[data-state="conflict"] .draft-pill__n, .draft-pill[data-state="failed"] .draft-pill__n { background: var(--sk-bad); color: var(--sk-ground); }
+.draft-pill[data-state="published"] svg:first-child { color: var(--sk-ok); }
+.draft-pill[data-force="act"] { border-color: transparent; background: var(--sk-accent); color: var(--sk-on-accent); }
+.draft-pill[data-force="act"] .draft-pill__n { background: color-mix(in oklab, var(--sk-on-accent) 20%, transparent); color: inherit; }
+.draft-pill[data-state="failed"] { background: var(--sk-bad-solid); color: var(--sk-bad-on); }
+.draft-pill[data-state="failed"] .draft-pill__n { background: color-mix(in oklab, var(--sk-bad-on) 20%, transparent); }
+.draft-pill[data-force="watch"] { border-color: var(--sk-warn); color: var(--sk-warn); background: color-mix(in oklab, var(--sk-warn) 9%, var(--sk-raised)); }
+.draft-pill[data-state="conflict"] { border-color: var(--sk-bad); color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 9%, var(--sk-raised)); }
+.draft-pill[data-state="conflict"] .draft-pill__n { background: color-mix(in oklab, var(--sk-bad) 16%, transparent); color: inherit; }
+@container topbar (width < 1100px) { .draft-pill[data-force="watch"] .draft-pill__word { display: none; } }
 @keyframes draft-pill-in { from { opacity: 0; transform: translateY(-4px) scale(.96); filter: blur(3px); } }
 .draft-pop { display: grid; gap: 10px; width: min(340px, calc(100vw - 24px)); padding: 14px; }
 .draft-pop__head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }

@@ -15,6 +15,7 @@ export function useInstanceDraft(instance: () => string) {
   const seen = useCookie<Record<string, string>>("debussy-draft-seen", { default: () => ({}), maxAge: 60 * 60 * 24 * 365, path: "/", sameSite: "lax" });
   const now = useNow();
   const state = computed(() => draftState(draft.value, now.value, seen.value?.[instance()] ?? ""));
+  const force = computed(() => draftForce(state.value, draft.value));
   const open = ref(false);
   watch(open, (isOpen, wasOpen) => {
     const o = draft.value?.outcome;
@@ -24,5 +25,5 @@ export function useInstanceDraft(instance: () => string) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, draft, publish, state, open, publishing: asking.busy, failure: asking.failure };
+  return { ready, draft, publish, state, force, open, publishing: asking.busy, failure: asking.failure };
 }
