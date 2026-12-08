@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, startEach, tick } from "../../../../test/composable.ts";
-import { useSessionVerbatim } from "./useSessionVerbatim.ts";
+import { useSessionVerbatim, type StepRead } from "./useSessionVerbatim.ts";
 
 startEach(import.meta.url);
 
@@ -97,6 +97,6 @@ test("341:B1 what was read of one session is not given for another: a new sessio
   assert.equal(v.reads["1:1"], undefined);
   v.read(1, 1);
   await settle();
-  assert.equal(v.reads["1:1"]?.step?.say, "autre");
+  assert.equal((v.reads as Record<string, StepRead>)["1:1"]?.step?.say, "autre");
   await unmount();
 });

@@ -13,5 +13,9 @@ export function useCardDiffRead(card: () => string, pull: () => number = () => 0
   const diff = computed<CardDiff | null>(() => data.value?.diff ?? null);
   /** The card moved since the diff was read: both are known, and they differ. */
   const stale = computed(() => !!data.value?.at && !!moved.value && data.value.at !== moved.value);
-  return { diff, error, busy: computed(() => status.value === "pending"), refresh, detail, moved, stale };
+  // The server never reads (`server: false`) and draws « not read »; the browser starts the read before it hydrates the tab, so `pending` must not be shown
+  // until it has mounted, or it hydrates onto « Reading the diff… » (#1251).
+  const mounted = ref(false);
+  onMounted(() => { mounted.value = true; });
+  return { diff, error, busy: computed(() => mounted.value && status.value === "pending"), refresh, detail, moved, stale };
 }

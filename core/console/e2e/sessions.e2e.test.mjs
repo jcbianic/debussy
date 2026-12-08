@@ -5249,6 +5249,7 @@ test("a board's header turns compact once its page is scrolled, and does not fli
   for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/boards/demandes`);
   await page.locator(".page-head").waitFor();
+  await hydrated();   // the wedge below is added to the DOM: before the hydration ends it is a mismatch, and the header's observer is not there yet
   const tall = await page.evaluate(() => document.querySelector(".page-head").offsetHeight);   // the expanded header's height: the guard's thresholds are its own
   // The card's page is shorter than the window, and the document never is: a wedge makes the content the taller, whatever the window,
   // and a window is then cut that the page overflows by `by` px.
@@ -6149,7 +6150,7 @@ test("a card that deposited a stack of three pull requests opens on the last, an
   await page.locator("[data-test=card-diff-seen][aria-checked=true]").first().waitFor();
   await page.locator("[data-test=card-comment-add]").first().click({ force: true });   // a line of one.py, only t1 has it
   await page.fill("[data-test=card-composer] textarea", "Sur la un");
-  await page.click("[data-test=card-comment-queue]");
+  await page.click("[data-test=card-composer] [data-test=review-form-add]");
   await page.click("[data-test=card-queue-send]");
   await page.locator("[data-test=card-note-sent]", { hasText: "Sur la un" }).waitFor();   // under t1
   await options.nth(2).click();
@@ -6535,6 +6536,14 @@ test("a split is read on its board: its band above the columns, a halo with « k
     const x = await b.boundingBox();
     assert.ok(x.x + x.width <= edge.x + edge.width - 10, `the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
   }
+  // wider fonts than the machine's (the runner's fallback) must not push it out either: the band's label yields, the button stays
+  const wide = await page.addStyleTag({ content: ".cardtile__band b, .cardtile__since { letter-spacing: .3em }" });
+  for (const b of await halo("build").locator("[data-test=board-card] .cardtile__fold").all()) {
+    const x = await b.boundingBox();
+    assert.ok(x.x + x.width <= edge.x + edge.width - 10, `with wider fonts, the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
+  }
+  for (const l of await halo("build").locator("[data-test=board-card] .cardtile__band b").all()) assert.ok((await l.boundingBox()).width > 0, "the band's label is still there");
+  await wide.evaluate((e) => e.remove());
   await shot("decoupe-1-bureau");
   assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/cards\/\d+$/);   // linked to her page
   move(render, "done");   // a sub-card that ended is a card like any other, with no halo

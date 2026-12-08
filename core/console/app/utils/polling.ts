@@ -46,8 +46,9 @@ export function whileShown(clock: Clock, page: () => Page = () => document): Clo
 export const LEDGER_QUIET_MS = 30_000;
 
 /** What the gateway's stream says of the ledger (ADR 0087): whether it is open, and each time its mark moved, to whoever hears. The first
- *  mark is no move (what was read is fresh); a mark heard after the stream was lost and found again is one when it differs (a restart of
- *  the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows. */
+ *  mark wakes too: a read made before the stream opened (the page's own, at load) may have missed a move that came before the first mark,
+ *  and nothing would say so until the quiet read of 30 s; a mark heard after the stream was lost and found again wakes when it differs (a
+ *  restart of the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows. */
 export function ledgerFeed() {
   let live = false;
   let mark = "";
@@ -56,7 +57,7 @@ export function ledgerFeed() {
     get live() { return live; },
     said(now: string) {
       live = true;
-      const moved = mark !== "" && now !== mark;
+      const moved = now !== mark;
       mark = now;
       if (moved) for (const hear of [...heard]) hear();
     },

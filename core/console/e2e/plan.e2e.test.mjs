@@ -55,7 +55,8 @@ before(async () => {
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  // 1800 px: the rail (320 px) and the sidebar leave the page too little at 1200 px (the drop button under the rail, the road's columns out of reach): issue #1250.
+  const context = await browser.newContext({ viewport: { width: 1800, height: 900 } });
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);
   page = await context.newPage();

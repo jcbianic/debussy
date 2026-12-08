@@ -170,24 +170,24 @@ function manual() {
   return { clock, fire: () => { for (const t of [...ticks.values()]) t(); }, running: () => ticks.size };
 }
 
-test("the feed wakes its listeners when the mark moves, never at the first mark it hears, and says whether the stream is open", () => {
+test("the feed wakes its listeners when the mark moves, and at the first mark it hears (a read before the stream opened may be stale), and says whether the stream is open", () => {
   const feed = ledgerFeed();
   let woken = 0;
   const leave = feed.hear(() => { woken += 1; });
   assert.equal(feed.live, false, "closed until it says something");
   feed.said("a:1.0");
-  assert.deepEqual([feed.live, woken], [true, 0], "the first mark: what was read is fresh");
+  assert.deepEqual([feed.live, woken], [true, 1], "the first mark: what was read before the stream opened is read again, the ledger may have moved meanwhile");
   feed.said("a:1.0");
-  assert.equal(woken, 0, "the same mark again: nothing moved");
+  assert.equal(woken, 1, "the same mark again: nothing moved");
   feed.said("a:1.2");
-  assert.equal(woken, 1);
+  assert.equal(woken, 2);
   feed.lost();
   assert.equal(feed.live, false);
   feed.said("b:1.0");
-  assert.deepEqual([feed.live, woken], [true, 2], "the stream back on another mark (a restart, or a move while it was lost): read again");
+  assert.deepEqual([feed.live, woken], [true, 3], "the stream back on another mark (a restart, or a move while it was lost): read again");
   leave();
   feed.said("b:1.1");
-  assert.equal(woken, 2, "a listener gone hears nothing");
+  assert.equal(woken, 3, "a listener gone hears nothing");
 });
 
 test("a clock of the ledger ticks on its period while the stream is closed, and on a move while it is open, its period stretched to 30 s", () => {
@@ -199,22 +199,25 @@ test("a clock of the ledger ticks on its period while the stream is closed, and 
   const h = clock.start(() => { ticks += 1; }, 2000);
   at = 2000; m.fire();
   assert.equal(ticks, 1, "no stream: every period, as before");
-  feed.said("a:1");
+  at = 2500; feed.said("a:1");
+  assert.equal(ticks, 1, "the stream opens within the period of the last read: it waits for the period's tick");
   at = 4000; m.fire();
+  assert.equal(ticks, 2, "what was read before the stream opened may be stale: read again");
+  at = 6000; m.fire();
   at = 30_000; m.fire();
-  assert.equal(ticks, 1, "the stream open: the period alone does not read again before 30 s");
+  assert.equal(ticks, 2, "the stream open: the period alone does not read again before 30 s");
   feed.said("a:2");
-  assert.equal(ticks, 2, "the ledger moved: read at once");
+  assert.equal(ticks, 3, "the ledger moved: read at once");
   at = 59_000; m.fire();
-  assert.equal(ticks, 2, "30 s count from the last read");
+  assert.equal(ticks, 3, "30 s count from the last read");
   at = 60_000; m.fire();
-  assert.equal(ticks, 3, "what is judged by time (a card late) is read again all the same");
+  assert.equal(ticks, 4, "what is judged by time (a card late) is read again all the same");
   feed.lost();
   at = 62_000; m.fire();
-  assert.equal(ticks, 4, "the stream lost: back to every period");
+  assert.equal(ticks, 5, "the stream lost: back to every period");
   clock.stop(h);
   feed.said("a:3");
-  assert.deepEqual([ticks, m.running()], [4, 0], "stopped: no tick, from the feed or the period");
+  assert.deepEqual([ticks, m.running()], [5, 0], "stopped: no tick, from the feed or the period");
 });
 
 test("moves closer together than the period read once a period: a busy ledger costs no more than polling did", () => {
@@ -224,11 +227,10 @@ test("moves closer together than the period read once a period: a busy ledger co
   const clock = changing(m.clock, feed, () => at);
   let ticks = 0;
   clock.start(() => { ticks += 1; }, 2000);
-  feed.said("a:1");
-  at = 2500; feed.said("a:2");
-  assert.equal(ticks, 1, "the period gone since the last read: at once");
-  at = 3000; feed.said("a:3");
-  at = 3500; feed.said("a:4");
+  at = 2500; feed.said("a:1");
+  assert.equal(ticks, 1, "the stream opens: the period gone since the last read, at once");
+  at = 3000; feed.said("a:2");
+  at = 3500; feed.said("a:3");
   assert.equal(ticks, 1, "a move within the period waits for it");
   at = 4500; m.fire();
   assert.equal(ticks, 2, "the period's tick reads what moved meanwhile, once");
@@ -243,9 +245,11 @@ test("a period longer than 30 s is kept when the stream is open", () => {
   const clock = changing(m.clock, feed, () => at);
   let ticks = 0;
   clock.start(() => { ticks += 1; }, 300_000);
-  feed.said("a:1");
+  feed.said("a:1");   // the first mark: what was read before is read again, at the period's tick
   at = 60_000; m.fire();
-  assert.equal(ticks, 0);
-  at = 300_000; m.fire();
   assert.equal(ticks, 1);
+  at = 300_000; m.fire();
+  assert.equal(ticks, 1, "then nothing moved: the period of 300 s is kept");
+  at = 360_000; m.fire();
+  assert.equal(ticks, 2);
 });

@@ -306,3 +306,13 @@ test("a comment queued on a pull request is sent with it, as it was queued: back
   assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[{ ...C1, pull: 7 }, C2]]);
   await unmount();
 });
+
+test("the diff is not said to be read while the page hydrates (the server drew « not read », #1251), and is from the first mount on", async () => {
+  read(CHANGES);
+  let first: boolean | undefined;
+  const { result, unmount } = await mountComposable(() => { const d = useCardDiff(() => "42"); first = d.busy.value; return d; });
+  assert.equal(first, false, "what the server drew: nothing is being read yet");
+  assert.equal(result.busy.value, false, "answered by now");
+  assert.equal(result.files.value?.length, CHANGES.length);
+  await unmount();
+});

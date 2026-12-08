@@ -39,10 +39,10 @@ test("the read is made again when the ledger moves, not on a timer", async () =>
   try {
     LEDGER.said("g:1");
     await tick(5000);
-    assert.equal(gateway.to("GET /api/cards/board/flux/delivered").length, 1);
+    assert.equal(gateway.to("GET /api/cards/board/flux/delivered").length, 2, "the stream opened: the read made before it is made once more, then none on a timer");
     LEDGER.said("g:2");
-    await tick(0);
-    assert.equal(gateway.to("GET /api/cards/board/flux/delivered").length, 2);
+    await tick(5000);   // the catch-up read may have just been made: a move reads at the next period at the latest
+    assert.equal(gateway.to("GET /api/cards/board/flux/delivered").length, 3);
   } finally {
     LEDGER.lost();
     await unmount();

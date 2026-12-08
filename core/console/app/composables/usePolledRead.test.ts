@@ -114,16 +114,16 @@ test("while the gateway's stream is open, a read of the ledger waits for a move,
   try {
     LEDGER.said("g:1");
     await tick(5000);
-    assert.equal(gateway.to("GET /api/a").length, 1, "nothing moved: not read again");
+    assert.equal(gateway.to("GET /api/a").length, 2, "the stream opened: what was read before it is read once more, at the period's tick, then nothing moved: not read again");
     assert.equal(gateway.to("GET /api/trace").length, 6, "a trace is a file: nothing says it moved, it is read on its period");
     LEDGER.said("g:2");
-    await tick(0);
-    assert.equal(gateway.to("GET /api/a").length, 2, "the ledger moved: read at once");
+    await tick(1000);   // the catch-up read may have just been made: a move reads at the next period at the latest
+    assert.equal(gateway.to("GET /api/a").length, 3, "the ledger moved: read");
     await tick(30_000);
-    assert.equal(gateway.to("GET /api/a").length, 3, "30 s with no move: read all the same");
+    assert.equal(gateway.to("GET /api/a").length, 4, "30 s with no move: read all the same");
     LEDGER.lost();
     await tick(1000);
-    assert.equal(gateway.to("GET /api/a").length, 4, "the stream lost: every period again");
+    assert.equal(gateway.to("GET /api/a").length, 5, "the stream lost: every period again");
   } finally {
     LEDGER.lost();   // the console's one feed: the next test finds it closed
     await ledger.unmount();
