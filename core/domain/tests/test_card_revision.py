@@ -98,3 +98,10 @@ def test_a_first_version_that_is_not_utf8_gives_nothing(card):
     f.write_bytes(b"\xff\xfe\x00bad")
     card.cards.deposit("1", "notes", [f], HANDLER)
     assert revision(card, put(card, V2)) is None
+
+
+def test_a_text_too_long_to_compare_is_served_with_its_lines_alone(card):
+    put(card, "a\n" * 6000)
+    n2 = put(card, "b\n" * 6000)
+    assert len(card.cards.source("1", str(n2)).lines) == 6000
+    assert revision(card, n2) is None
