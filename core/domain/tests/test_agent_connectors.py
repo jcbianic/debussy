@@ -294,12 +294,26 @@ def test_a_mixed_instance_is_told_whole(world):
                     {"id": "scout", "name": "scout", **NONE},
                 ],
             },
-            {"server": "linear", "status": "failed", "kind": "local", "connectable": False, "agents": [{"id": "scout", "name": "scout", **NONE}]},
+            {
+                "server": "linear",
+                "status": "failed",
+                "kind": "local",
+                "connectable": False,
+                "agents": [{"id": "scout", "name": "scout", **NONE}],
+            },
         ],
         "undeclared": [
-            {"server": "claude_ai_Gmail", "status": "undeclared", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}
+            {
+                "server": "claude_ai_Gmail",
+                "status": "undeclared",
+                "kind": "",
+                "connectable": False,
+                "agents": [{"id": "lead", "name": "lead", **NONE}],
+            }
         ],
-        "undefined": [{"server": "ghost", "status": "undefined", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}],
+        "undefined": [
+            {"server": "ghost", "status": "undefined", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}
+        ],
         "unrestricted": [{"id": "open", "name": "open", **NONE}],
         "unreadable": "",
     }
@@ -311,7 +325,15 @@ def test_an_unreadable_file_is_told_whole(world):
     assert a.connector_troubles().model_dump() == {
         "failed": [],
         "undeclared": [],
-        "undefined": [{"server": "github", "status": "undefined", "kind": "", "connectable": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}],
+        "undefined": [
+            {
+                "server": "github",
+                "status": "undefined",
+                "kind": "",
+                "connectable": False,
+                "agents": [{"id": "lead", "name": "lead", **NONE}],
+            }
+        ],
         "unrestricted": [{"id": "open", "name": "open", **NONE}],
         "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
     }
