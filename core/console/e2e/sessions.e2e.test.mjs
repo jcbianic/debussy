@@ -5249,6 +5249,7 @@ test("a board's header turns compact once its page is scrolled, and does not fli
   for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/boards/demandes`);
   await page.locator(".page-head").waitFor();
+  await hydrated();   // the wedge below is added to the DOM: before the hydration ends it is a mismatch, and the header's observer is not there yet
   const tall = await page.evaluate(() => document.querySelector(".page-head").offsetHeight);   // the expanded header's height: the guard's thresholds are its own
   // The card's page is shorter than the window, and the document never is: a wedge makes the content the taller, whatever the window,
   // and a window is then cut that the page overflows by `by` px.
