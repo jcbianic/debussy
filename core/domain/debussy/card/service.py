@@ -101,7 +101,7 @@ from typing import Any, Literal, Protocol, cast
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Conversation, OwnerWork, PostWork, Tuned, Tuning
 from debussy.agent import Relief as AgentRelief
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, revised, versions
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -113,6 +113,7 @@ from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import measure as ms
 from debussy.card import model as d
+from debussy.card import proposals as pr
 from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
@@ -1226,13 +1227,21 @@ class Cards:
 
     def source(self, key: str, n: str) -> ArtifactSource:
         """The text of the file of the artifact at line `n` of the card's journal, line by line (what a comment's `line` counts), read
-        with the lock released. Only a file of the form `file` has one, and only a text."""
-        return ArtifactSource(lines=self._source(key, int(n) if n.isdigit() else -1))
+        with the lock released. Only a file of the form `file` has one, and only a text. With it, `revision`: that text compared with the
+        same file of the version just before (`previous`), None when there is none, or it is pruned or no text."""
+        lines, card, back = self._source(key, int(n) if n.isdigit() else -1)
+        before = self._lines_before(card, back)
+        return ArtifactSource(lines=lines, revision=None if before is None else revised(before[1], lines, before[0]))
 
-    def _source(self, key: str, n: int) -> list[str]:
+    def _source(self, key: str, n: int) -> tuple[list[str], int, tuple[int, Artifact] | None]:
+        """The lines of artifact `n`, its card, and the artifact of the version just before it with that version's number (`previous`).
+        The journal's seals are read under the lock, as `deposited` does, the file with it released."""
         with self._lock:
             c = self._need(key)
-            a = self._held(c.id).get(n)
+            journal, held = self._journal(c.id)
+            a = held.get(n)
+            words = self._words([c]).get((c.board, c.type), Words())
+            back = None if a is None else pr.previous(a, held.values(), j.seals(journal, words))
         if a is None:
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n}")
         dep = a.deposit
@@ -1240,9 +1249,20 @@ class Cards:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas un fichier de texte, il n'a pas de ligne à commenter")
         f = self.artifact(key, str(n))  # a pruned file, a file gone: not found
         try:
-            return j.source_lines(Path(f.path).read_text(encoding="utf-8"))
+            lines = j.source_lines(Path(f.path).read_text(encoding="utf-8"))
         except UnicodeDecodeError:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
+        return lines, c.id, back
+
+    def _lines_before(self, card: int, back: tuple[int, Artifact] | None) -> tuple[int, list[str]] | None:
+        """The lines of the artifact `back` (a version and its file), None when it is no more there or not a text."""
+        if back is None or back[1].pruned or not back[1].deposit.file:
+            return None
+        path = self._artifacts.path(f"card:{card}", back[1])
+        try:
+            return back[0], j.source_lines(path.read_text(encoding="utf-8"))
+        except OSError, UnicodeDecodeError:
+            return None
 
     def _branch(
         self,
@@ -1380,7 +1400,7 @@ class Cards:
 
     def _sources_of(self, key: str, line: Comments | Decide) -> dict[int, Sequence[str]]:
         """What a send of comments reads first, the lock released: the lines of each file commented at a line (`source`)."""
-        return {r.artifact: self._source(key, r.artifact) for r in line.comments if r.line}
+        return {r.artifact: self._source(key, r.artifact)[0] for r in line.comments if r.line}
 
     def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]) -> _Penned:
         """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
