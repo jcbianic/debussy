@@ -132,7 +132,10 @@ def test_a_steward_at_work_is_not_relieved_and_nothing_is_born(world):
 def test_a_relief_is_refused_while_the_steward_works(world):
     stall(world)
     world.sweep()
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "task-veille-1", DIRECTOR)) == (Kind.REFUSED, "WORKING")
+    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "task-veille-1", DIRECTOR)) == (
+        Kind.REFUSED,
+        "WORKING",
+    )
 
 
 def test_a_steward_switched_off_is_not_relieved(world):

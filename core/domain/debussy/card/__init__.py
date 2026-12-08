@@ -52,8 +52,6 @@ another brick, an extension):
     cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
-    cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
-    cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
     cards.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
     cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`

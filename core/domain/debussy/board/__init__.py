@@ -39,6 +39,8 @@ another brick, an extension):
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routines("livraison")                 # (`Routines`) its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     boards.switch_routine("livraison", "hygiene", False, caller)    # a routine switched off on this machine (the ledger's, never the board's file)
+    boards.stewards("livraison")                    # what watches a board: each steward, its post, its cost, its keepers and the cards each keeps, the try n of N, the reliefs of a stage steward (cards 56, 80, 410)
+    boards.relieve_steward("livraison", "watch", "why", "task-livraison-1", caller)   # a steward relieved now by the Director (card 80)
     boards.switch_steward("livraison", "watch", False, caller)   # a steward's post (`watch`, `stage:<state>`) switched off on this machine, and what watches the board as it is now (card 410); boards.holding("livraison") says what is set aside: the ledger alone, which Card reads
     boards.sweep()                               # (`Opened`) its pass over the routines: each one due opens its card, through Card (ADR 0065, D5)
     boards.own()                                 # the id of the instance's own board, the one whose file says `self = true`, "" when none does (card 168)
@@ -74,7 +76,7 @@ another brick, an extension):
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
-service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once, and its `cycles`), stewards.py (the stage stewards told what enters their state, `Boards` says it) with notices.py (what each is told, pure), views.py (what crosses the interface).
+service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once, and its `cycles`), stewards.py (the stewards told what enters their state or stalls, and the view of what watches the board: `Boards` says them) with notices.py (what each is told, pure) and reliefs.py (what the view shows of them, pure), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s.
 
 `poste.py`: the model of a post's board (ADR 0051), pure.

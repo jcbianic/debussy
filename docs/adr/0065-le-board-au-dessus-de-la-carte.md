@@ -131,6 +131,14 @@ changement visible). Même justification que `holding` : sans ces lectures et ce
 frontière tomberait. **Bilan du port** : il a maintenant 18 verbes. Il perd `tell` et `end_rotation` en T3 et `relieve` en T4 : **15 à la fin de T4**,
 `holding`, `tell_post` et `entered_state` restant, le plus bas que cette frontière permet. L'ordre de la passe devient « Card (start, announce, wakes,
 reunions), puis Board (stage, puis routines) » : une entrée qui réveille un post et nomme aussi un stage steward est dite d'abord au post.
+*Troisième et quatrième étapes faites* (T3, T4) : la ronde des task stewards et les écarts aux cibles passent à Board (`board_told`, `board_watch`),
+puis **la vue et la relève**. `Boards.stewards` et `Boards.relieve_steward` remplacent ceux de Card ; la vue, ses règles pures (`board/reliefs.py`)
+et la règle de nommage (`steward_name`, `post_of`) montent avec eux. Board lit les cartes par `Cards.signals`, qui grandit par champs (`asking`, et
+`archived=` pour les cartes archivées que la vue des relèves nomme), jamais par verbes ; il lit lui-même les lignes `staged` et `watch` qu'il écrit au journal
+des cartes. Card reçoit `post_of` de `build.py` (comme `cycle_for`) pour ses lectures propres (la route d'une réponse, les reçus, les relations) et ne
+compose ni ne coupe plus aucun nom ; `Holding.off` quitte le port, remplacé par `handed` (le steward de stage qui tient la carte, son poste allumé),
+ce que l'activité d'une carte lit. **Bilan du port : 15 verbes**, le plus bas que la frontière permet (`holding`, `tell_post`, `entered_state` restent) ;
+un garde (`test_card_has_no_steward_verb_view_or_naming_rule`) tient C1.
 
 ## Ce qui reste ouvert
 
