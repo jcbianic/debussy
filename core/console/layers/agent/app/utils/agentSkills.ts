@@ -82,11 +82,20 @@ export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">
   return { label: t("agent.skill.toPull"), tone: "neutral" };
 }
 
-const BRINGS = ["skills", "hooks", "agents", "commands", "servers", "others"] as const;
-
 /** What a plugin brings, before any install: « 1 skill, 3 hooks, 5 agents », in a fixed order, the non-zero kinds only; "" for a skill. */
-export const skillBrings = (s: Pick<LibrarySkill, "form" | "brings">, { t }: Tongue): string =>
-  s.form !== "plugin" ? "" : BRINGS.filter((k) => (s.brings?.[k] ?? 0) > 0).map((k) => t(`agent.skills.brings.${k}`, s.brings![k]!)).join(", ");
+export function skillBrings(s: Pick<LibrarySkill, "form" | "brings">, { t }: Tongue): string {
+  const b = s.brings ?? {};
+  if (s.form !== "plugin") return "";
+  const parts = [
+    b.skills ? t("agent.skills.brings.skills", b.skills) : "",
+    b.hooks ? t("agent.skills.brings.hooks", b.hooks) : "",
+    b.agents ? t("agent.skills.brings.agents", b.agents) : "",
+    b.commands ? t("agent.skills.brings.commands", b.commands) : "",
+    b.servers ? t("agent.skills.brings.servers", b.servers) : "",
+    b.others ? t("agent.skills.brings.others", b.others) : "",
+  ];
+  return parts.filter(Boolean).join(", ");
+}
 
 /** What a skill's update is: a newer version to apply to one pulled, what its library did since for one made the instance's own. */
 export const skillUpdate = (s: Pick<LibrarySkill, "state" | "version" | "update">, { t }: Tongue): string =>
