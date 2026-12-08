@@ -52,7 +52,7 @@ def test_a_task_steward_at_work_is_at_work_until_its_run_ends(world):
     card = world.cards.create(NewCard(title="Une carte", board="veille"))
     rest(world, world.cards.get(str(card.id)).handler.name)
     world.at = stamp(instant(T0) + timedelta(minutes=16))
-    world.cards.sweep()
+    world.sweep()
     [task] = world.cards.stewards("veille").stewards[0].agents
     assert world.cards.stewards("veille").at_work == ["gardien"]
     rest(world, task.current.id)
@@ -64,7 +64,7 @@ def test_a_steward_at_work_for_a_card_is_not_among_the_cards_agents_at_work(worl
     card = world.cards.create(NewCard(title="Une carte", board="veille"))
     rest(world, world.cards.get(str(card.id)).handler.name)
     world.at = stamp(instant(T0) + timedelta(minutes=16))
-    world.cards.sweep()
+    world.sweep()
     [task] = world.cards.stewards("veille").stewards[0].agents
     assert world.cards.stewards("veille").at_work == ["gardien"]  # the steward works on the card…
     activity = world.cards.get(str(card.id)).activity

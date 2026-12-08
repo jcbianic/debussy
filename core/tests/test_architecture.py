@@ -472,7 +472,9 @@ VERBS_FOR_TESTS: dict[str, set[str]] = {
         "refs",
         "unplug",
     },  # card 385 (T3): the upstream's own, read by the catalogue of skills (`library/skills.py`) beside it, which Agent's library used from outside; a test plugs a source by them
-    "board": {"watch"},  # card 410 (T3): `Posts.watch` is read by Board's own task pass now, Card no longer reads it; the tests read a board's watch post by it
+    "board": {
+        "watch"
+    },  # card 410 (T3): `Posts.watch` is read by Board's own task pass now, Card no longer reads it; the tests read a board's watch post by it
     "runners": set(),  # the orders (card 300): Session writes, reads and proves them (300-1.3, 300-1.4), and its performer pushes them (300-1.5)
 }  # `deposit` is the CLI's verb since it deposits a set
 
