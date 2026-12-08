@@ -77,7 +77,7 @@ def test_a_launch_refuses_a_plugin_given_as_a_path_and_not_a_key():
     from debussy.session.runner import Launch, LaunchError  # noqa: F401  (the guard is Launch's own)
 
     with pytest.raises(DomainError) as e:
-        Launch(run="r", session="s", model="m", cwd="here:x", told=(), kit=Kit(plugins={"impeccable": "/abs/impeccable"}))  # type: ignore[dict-item]
+        Launch(run="r", session="s", model="m", cwd="here:x", told=(), kit=Kit(plugins={"impeccable": "/abs/impeccable"}))  # type: ignore[dict-item,arg-type]
     assert e.value.code == "PLACE"
 
 
