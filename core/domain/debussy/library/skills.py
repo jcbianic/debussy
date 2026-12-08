@@ -18,6 +18,8 @@ names no agent.
     .pull(names, caller)            skills of the libraries pulled at the version their copy holds, downloaded, pinned: `pin` at the head
     .upgrade(names, caller)         skills pulled moved to their update (each that has one when `names` is empty)
     .drop(names, caller)            skills pulled unpinned, skills of the instance deleted; refused while an agent installs one
+    .pin_plugin(source, folder, caller)    a folder of a plugged source pinned whole as a plugin (card 427): the Director names it; refused
+                                    (NO_PLUGIN) when it holds no `.claude-plugin/plugin.json`; its name is the manifest's
     .own(name, caller); .unlock(name, caller)    a skill pulled made the instance's own: copied into `skills/`, followed no more; made callable by the model
     .write(name, description, caller); .edit(name, text, caller)    a skill of the instance written from nothing; its `SKILL.md` edited
 
@@ -42,6 +44,7 @@ from typing import TYPE_CHECKING
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import plugin
 from debussy.library.model import SHORT, Line, is_folder, parse_source, walkable
 from debussy.library.skill import (
     OWN,
@@ -59,7 +62,7 @@ from debussy.library.skill import (
 from debussy.library.skill import locked as reserves
 
 if TYPE_CHECKING:
-    from debussy.library.service import Upstream
+    from debussy.library.service import Declared, Upstream
 
 SKIPPED = {"node_modules"}  # skipped when a library is scanned; a hidden folder is walked (but `.git`) and a visible path wins on a name
 DEPTH = 5
@@ -129,13 +132,14 @@ class Skills:
             offered=_scan,
             looks_for=f"skill (aucun {SKILL})",
         )
+        self._pl = upstream.declare("plugin", check=checked_skill, only="seul le Directeur épingle un plugin (ADR 0093)")  # offers nothing: a folder is named
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
     def sources(self, used: bool = False) -> builtins.list[SkillSource]:
         """`used`: each library also says how many of its adopted skills a session called (`used`), read from the port `called`, which reads
         the streams of the whole instance's runs the first time: asked once a page, never polled."""
-        lines = self._up.lines()
+        lines = self._lines()
         held = self._holders()
         called = self._called() if used else None
         return [self._shown(r, lines, held, called) for r in self._up.refs()]
@@ -148,13 +152,17 @@ class Skills:
         self.director(caller)
         source = parse_source(ref)
         self._up.plug(source, caller)
-        return self._shown(source.ref, self._up.lines(), self._holders())
+        return self._shown(source.ref, self._lines(), self._holders())
 
     def remove(self, ref: str, caller: Caller) -> None:
         """The library `ref` unplugged: its lines go with it, and its copy. Refused while an agent installs one of the skills pulled from
-        it; the skills made the instance's own stay."""
+        it, the plugins pinned from it too; the skills made the instance's own stay."""
         holders = self._holders()
-        self._up.unplug(ref, caller, lambda lines: [p.name for p in lines if holders.get(p.name)])
+        ref = ref.strip()
+        plugins = [p for p in self._pl.lines() if p.source == ref]
+        self._up.unplug(ref, caller, lambda lines: [p.name for p in [*lines, *plugins] if holders.get(p.name)])
+        if plugins:
+            self._pl.edit(lambda refs, now: (refs, [p for p in now if p.source != ref]))
 
     def update(self, ref: str, caller: Caller) -> builtins.list[SkillSource]:
         """The copies of the libraries read again from their repositories (`ref`, or each when it is empty): what the updates are read
@@ -200,15 +208,16 @@ class Skills:
 
     def installable(self) -> set[str]:
         """The names of the skills the instance owns or has pulled: those an agent may install."""
-        pins = self._up.lines()
-        return set(self._own_skills()) | {p.name for p in pins if not p.own}
+        return set(self._own_skills()) | {p.name for p in self._lines() if not p.own}
 
     def show(self, name: str) -> SkillDetail:
         found = self._need(name)
         folder = found.folder
+        decl = self._handle(found)
         if found.view.state == "pulled" and found.pin is not None:
-            folder = self._up.at(found.pin) or folder
-        text = (folder / SKILL).read_text(errors="replace") if folder is not None and (folder / SKILL).is_file() else ""
+            folder = decl.at(found.pin) or folder
+        main = plugin.MANIFEST if found.view.form == "plugin" else SKILL  # what is read first: the manifest of a plugin, the `SKILL.md` of a skill
+        text = (folder / main).read_text(errors="replace") if folder is not None and (folder / main).is_file() else ""
         files = (
             sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and not _hidden(p.relative_to(folder)))
             if folder is not None
@@ -216,8 +225,8 @@ class Skills:
         )
         diff: builtins.list[str] = []
         if found.view.update and found.pin is not None:
-            diff = self._up.changes(found.pin)
-        return SkillDetail(skill=found.view, text=text, files=[f for f in files if f != SKILL][:FILES], diff=diff)
+            diff = decl.changes(found.pin)
+        return SkillDetail(skill=found.view, text=text, files=[f for f in files if f not in (SKILL, main)][:FILES], diff=diff)
 
     # ------------------------------------------------------------------------------------------------------------------ pulled
 
@@ -305,26 +314,30 @@ class Skills:
         return found
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
-        """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each
-        that has one. REFUSED (NOT_PULLED) for a name not pulled; one with no update is left as it is. Returns those moved."""
+        """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first; a plugin's manifest is read
+        again there, and its name must not change (REFUSED RENAMED). With no name, each that has one. REFUSED (NOT_PULLED) for a name not pulled; one with no update is left as it is. Returns those moved."""
         self.director(caller)
-        pins = self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state != "pulled"]
         if stray:
             raise refused("NOT_PULLED", f"{', '.join(stray)} : pas un skill tiré ; seul un skill tiré se met à jour")
         targets = set(names) or {n for n, f in found.items() if f.view.state == "pulled" and f.view.update}
-        moved: dict[str, Line] = {}
-        for p in pins:
-            if p.own or p.name not in targets or not found[p.name].view.update:
-                continue
-            version = self._up.head(p.source) or p.version
-            new = replace(p, version=version)
-            if self._up.at(new) is None:
-                raise not_found("UPSTREAM", f"{p.name} ne se télécharge pas de {p.source} à {version[:SHORT]}")
-            moved[p.name] = new
+        moved: dict[str, tuple[Declared, Line]] = {}
+        for decl in (self._up, self._pl):
+            for p in decl.lines():
+                if p.own or p.name not in targets or not found[p.name].view.update:
+                    continue
+                version = decl.head(p.source) or p.version
+                new = replace(p, version=version)
+                if (folder := decl.at(new)) is None:
+                    raise not_found("UPSTREAM", f"{p.name} ne se télécharge pas de {p.source} à {version[:SHORT]}")
+                if decl is self._pl:
+                    self._same_plugin(p.name, folder)
+                moved[p.name] = (decl, new)
         with self._w.gesture(f"skill upgrade {', '.join(sorted(moved))}", caller):
-            self._up.edit(lambda refs, now: (refs, [moved.get(p.name, p) for p in now]))
+            self._up.edit(lambda refs, now: (refs, [moved[p.name][1] if p.name in moved and moved[p.name][0] is self._up else p for p in now]))
+            if any(d is self._pl for d, _ in moved.values()):
+                self._pl.edit(lambda refs, now: (refs, [moved[p.name][1] if p.name in moved else p for p in now]))
         return sorted(moved)
 
     def drop(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
@@ -348,7 +361,41 @@ class Skills:
                     shutil.rmtree(self._w.at(folder))
                     touched(f"{OWN}/{n}")
             self._up.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
+            if any(found[n].view.form == "plugin" for n in names):
+                self._pl.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
         return list(dict.fromkeys(names))
+
+    def pin_plugin(self, source: str, folder: str, caller: Caller) -> LibrarySkill:
+        """The folder `folder` of the plugged source `source` pinned whole as a plugin, at the commit its copy holds, downloaded. The Director
+        names the folder: nothing is guessed between two plugins of one name. Its name is its manifest's. NOT_FOUND (NO_SOURCE) for a source
+        not plugged; INVALID (NO_PLUGIN) for a folder without `.claude-plugin/plugin.json`, (BAD_PLUGIN) for a manifest that does not read or names
+        `debussy`; REFUSED (EXISTS) for a name the instance owns or has pulled. One write."""
+        self.director(caller)
+        self._pl.writable()
+        ref = parse_source(source).ref
+        if ref not in self._up.refs():
+            raise not_found("NO_SOURCE", f"{ref!r} n'est pas branchée ; les bibliothèques : {', '.join(self._up.refs()) or 'aucune'}")
+        parts = [x for x in [*parse_source(ref).folder.split("/"), *folder.strip().strip("/").split("/")] if x not in ("", ".")]
+        if not all(walkable(x) for x in parts):
+            raise invalid("BAD_SOURCE", f"{folder!r} : un dossier se nomme a/b, sans « .. » ni « .git »")
+        path = "/".join(parts)
+        shown = f"{folder.strip().strip('/') or '.'}/{plugin.MANIFEST}".removeprefix("./")
+        head = self._up.head(ref)
+        if head is None:
+            raise not_found("UPSTREAM", f"la copie de {ref} ne dit pas sa version : « Vérifier » la refait")
+        data = self._pl.local(Line("plugin", ref, path, head), plugin.MANIFEST)
+        if data is None:
+            raise invalid("NO_PLUGIN", f"{shown} manque dans {ref} : un plugin est un dossier qui a ce fichier, nommez le bon dossier")
+        name = plugin.manifest(data.decode("utf-8", "replace"))
+        held = self._found().get(name)
+        if held is not None and held.view.state != "library":  # a skill a source merely offers under that name gives way to the plugin
+            raise refused("EXISTS", f"{name} existe déjà dans le catalogue de l'instance : retirez-le d'abord (debussy skills drop)")
+        line = Line(name, ref, path, head)
+        if self._pl.at(line) is None:
+            raise not_found("UPSTREAM", f"{name} ne se télécharge pas de {ref} à {head[:SHORT]}")
+        with self._w.gesture(f"skill plugin {name}", caller):
+            self._pl.record(line)
+        return self._found()[name].view
 
     # ------------------------------------------------------------------------------------------------------------------ the instance's
 
@@ -357,6 +404,7 @@ class Skills:
         where it came from. REFUSED (NOT_PULLED) for one not pulled, (EXISTS) when `skills/` holds that name already."""
         self.director(caller)
         found = self._found().get(name)
+        self._not_plugin(found)
         if found is None or found.view.state != "pulled" or found.pin is None:
             raise refused("NOT_PULLED", f"{name} : pas un skill tiré ; seul un skill tiré se fait sien")
         assert self._own is not None
@@ -378,6 +426,7 @@ class Skills:
         found = self._found().get(name)
         if found is None:
             raise not_found("NO_SKILL", f"{name} : ni tiré, ni un skill de l'instance")
+        self._not_plugin(found)
         if found.view.state != "own":
             self.own(name, caller)
         assert self._own is not None
@@ -406,6 +455,7 @@ class Skills:
         instance's (a pulled one is made its own first); INVALID when its head names another skill."""
         self.director(caller)
         found = self._found().get(name)
+        self._not_plugin(found)
         if found is None or found.view.state != "own" or found.folder is None:
             raise refused("NOT_OWN", f"{name} n'est pas un skill de l'instance : faites-le sien d'abord")
         said = front_matter(text).get("name", name)
@@ -449,6 +499,25 @@ class Skills:
         offers = self._shared.offers(ref)
         return shown(offers.get("skill", 0), commit, str(root), offers=offers)
 
+    def _lines(self) -> builtins.list[Line]:
+        """The lines of both kinds: the skills pulled and the plugins pinned."""
+        return [*self._up.lines(), *self._pl.lines()]
+
+    def _handle(self, found: _Found) -> Declared:
+        """The kind a catalogue entry is written under."""
+        return self._pl if found.view.form == "plugin" else self._up
+
+    def _not_plugin(self, found: _Found | None) -> None:
+        if found is not None and found.view.form == "plugin":
+            raise refused("PLUGIN", f"{found.view.name} est un plugin : un plugin se lit tel que son auteur l'écrit, il ne se fait pas sien")
+
+    def _same_plugin(self, name: str, folder: Path) -> None:
+        """REFUSED (RENAMED) when the manifest at a plugin's new version names it otherwise: a name is what agents install."""
+        file = folder / plugin.MANIFEST
+        said = plugin.manifest(file.read_text(errors="replace")) if file.is_file() else None
+        if said != name:
+            raise refused("RENAMED", f"{name} : à la nouvelle version, {plugin.MANIFEST} " + (f"nomme {said!r}" if said else "manque") + " : rien n'est mis à jour")
+
     def _own_skills(self) -> dict[str, Path]:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}
 
@@ -489,6 +558,25 @@ class Skills:
                 version=pin.version[:SHORT],
                 update=self._up.moved(pin),
                 agents=held.get(pin.name, []),
+            )
+            found[pin.name] = _Found(view, shown, pin)
+        for pin in self._pl.lines():
+            if pin.name in found:
+                continue
+            shown = self._pl.shown(pin)
+            head = (shown / plugin.MANIFEST) if shown is not None else None
+            view = LibrarySkill(
+                name=pin.name,
+                description=plugin.description(head.read_text(errors="replace")) if head is not None and head.is_file() else "",
+                source=pin.source,
+                path=pin.path,
+                folder=_parent(pin.path + "/x", parse_source(pin.source).folder),
+                state="pulled",
+                version=pin.version[:SHORT],
+                update=self._pl.moved(pin),
+                agents=held.get(pin.name, []),
+                form="plugin",
+                brings=plugin.brings(shown) if shown is not None else {},
             )
             found[pin.name] = _Found(view, shown, pin)
         for o in self._up.offered(first=True):

@@ -159,6 +159,8 @@ class LibrarySkill(View):
     origin: str = ""
     agents: list[str] = []
     installed: bool = False  # on the agent the catalogue was read for
+    form: Literal["skill", "plugin"] = "skill"  # a plugin is pinned whole (card 427): its `path` is its folder, its `brings` what it carries
+    brings: dict[str, int] = {}  # a plugin's components by kind (`skills`, `hooks`, `agents`, `commands`, `servers`, `others`), the non-zero ones
 
 
 class SkillDetail(View):

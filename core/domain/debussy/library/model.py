@@ -34,6 +34,7 @@ KINDS = (
     "palette",
     "persona",
     "style",
+    "plugin",
 )  # a table each; a new kind goes last: `write` orders the tables by it
 SHORT = 7  # a version as shown
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
