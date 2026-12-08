@@ -52,6 +52,8 @@ export const CONSOLE_COMMANDS = {
   up: { label: tk("shell.commands.up"), icon: "i-lucide-corner-left-up", keys: ["u"] },
   sidebar: { label: tk("shell.commands.sidebar"), icon: "i-lucide-panel-left", keys: ["meta+b"] },
   rail: { label: tk("shell.commands.rail"), icon: "i-lucide-panel-right", keys: ["meta+shift+b"] },
+  "thread.next": { label: tk("shell.commands.threadNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
+  "thread.prev": { label: tk("shell.commands.threadPrev"), icon: "i-lucide-chevron-up", keys: ["k"] },
 } as const satisfies Record<string, Omit<CommandSpec, "id">>;
 export type ConsoleCommandId = keyof typeof CONSOLE_COMMANDS;
 const consoleGroup = (id: ConsoleCommandId): CommandGroup => (id === "up" ? "go" : "console");   // up goes to a page

@@ -572,7 +572,9 @@
       "curtainPreview": "Preview the loading screen",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
-      "rail": "Page panel: fold, unfold"
+      "rail": "Page panel: fold, unfold",
+      "threadNext": "Next thread of the list",
+      "threadPrev": "Previous thread of the list"
     },
     "titleIn": "{page} · {section}",
     "crumbs": {

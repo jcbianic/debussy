@@ -150,7 +150,7 @@ test("a page's commands act while it gives them an act: those without one are ne
 });
 
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
-  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["evolution.ask", "console"], ["curtain.preview", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
+  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["evolution.ask", "console"], ["curtain.preview", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"], ["thread.next", "console"], ["thread.prev", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
   const pages = [
     { page: tk("session.one"), list: [{ id: "session.chat", label: tk("session.commands.chat"), keys: ["c", "u"] }] },
@@ -235,4 +235,15 @@ test("in English, the cards' group is « Cards » and the archived mark is Engli
   const last = paletteGroups(keymap([]), tongueOf("en"), FOUND).at(-1)!;
   assert.equal(last.label, "Cards");
   assert.equal(last.items[1]!.suffix, "Ancien · Fini · archived");
+});
+
+test("j and k step through the threads: gestures of the console, plain keys that do not act while typing, which the instance may choose again", () => {
+  assert.deepEqual([CONSOLE_COMMANDS["thread.next"].keys, CONSOLE_COMMANDS["thread.prev"].keys], [["j"], ["k"]]);
+  const tongue = { label: (k: string) => k } as Parameters<typeof consoleSpecs>[0];
+  assert.deepEqual(consoleSpecs(tongue).filter((c) => c.id.startsWith("thread.")).map((c) => [c.id, c.group]), [["thread.next", "console"], ["thread.prev", "console"]]);
+  const bound = keymap(consoleSpecs(tongue).map((c) => ({ ...c, run: () => {} })).filter((c) => c.id.startsWith("thread.")));
+  const config = shortcuts(bound);
+  assert.deepEqual([config.j!.usingInput, config.k!.usingInput], [false, false]);
+  const chosen = keymap([command("thread.next", ["j"]), command("thread.prev", ["k"])], { "thread.next": ["n"] });
+  assert.deepEqual(chosen.map((c) => [c.id, c.keys]), [["thread.next", ["n"]], ["thread.prev", ["k"]]]);
 });

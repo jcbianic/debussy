@@ -132,6 +132,8 @@ const { bound, run } = useKeymap({
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
+    "thread.next": pile.open.value && pile.place.value?.next ? () => pile.step(1) : undefined,   // j / k only while the panel reads a thread and the step is possible; from the end of the pile, k goes back to the last thread left
+    "thread.prev": pile.open.value && (pile.place.value?.prev || (pile.end.value && pile.left.value)) ? () => pile.step(-1) : undefined,
     rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : asideToggle(aside)) : undefined,
   }),
   chosen: () => shortcuts.value?.chosen,

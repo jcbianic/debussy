@@ -572,7 +572,9 @@
       "curtainPreview": "Voir l'écran de chargement",
       "up": "Remonter d'un niveau",
       "sidebar": "Barre latérale : replier, déplier",
-      "rail": "Panneau de la page : replier, déplier"
+      "rail": "Panneau de la page : replier, déplier",
+      "threadNext": "Fil suivant de la liste",
+      "threadPrev": "Fil précédent de la liste"
     },
     "titleIn": "{page} · {section}",
     "crumbs": {
