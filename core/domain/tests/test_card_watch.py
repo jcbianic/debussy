@@ -28,6 +28,7 @@ id = "build"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 ASKING = WATCHED.replace("pool = 5\n", "pool = 5\n\n[activity]\nlate = 60\n").replace(

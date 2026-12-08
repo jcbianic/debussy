@@ -992,8 +992,12 @@ def test_an_handler_is_relieved_as_the_director_and_refused_while_it_works(clien
     assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
 
 
+# A board whose last state waits for the sub-cards: a card cut there has a gate to be reunited at (card 418).
+SPLITTABLE = '[board]\nname = "self"\n[[states]]\nid = "todo"\n[[states]]\nid = "draft"\nwhen = { children = "ended" }\n[[types]]\nid = "card"\nlabel = "Carte"\n'
+
+
 def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
-    world.add_board("self", "todo", "draft")
+    world.define("self", SPLITTABLE)
     client.post("/cards", json={"title": "Regrouper", "board": "self"})
     assert client.get("/cards/1").json()["split"] is None
     world.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
@@ -1008,7 +1012,7 @@ def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
 
 
 def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(client, world):
-    world.add_board("self", "todo", "draft")
+    world.define("self", SPLITTABLE)
     for title in ("Mère", "Seule"):
         client.post("/cards", json={"title": title, "board": "self"})
     world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))

@@ -755,7 +755,7 @@ class Cards:
         order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
         was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
         Director and the card's own handler. When its board declares a type for its parent cards (`[split] parent`), this card takes it
-        in the same transaction, a `type` line before the `split` one, and is refused (`PATH`) when that type's path misses its state.
+        in the same transaction, a `type` line before the `split` one, and is refused (`PATH`) when that type's path misses its state. The card is also refused (`NO_REUNION`) when its mother type has no gate that reads the sub-cards ahead of it at its state (card 418).
         Then each sub-card's handler is started in order, and this card's is told, unless it did it itself."""
         self._own(key, caller)
         home = self._home_director(caller)

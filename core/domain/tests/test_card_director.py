@@ -32,7 +32,7 @@ id = "framing"
 
 [[states]]
 id = "build"
-when = { decision = "framing" }
+when = [{ decision = "framing" }, { children = "ended" }]
 """
 
 ALICE, BOB = director("alice"), director("bob")

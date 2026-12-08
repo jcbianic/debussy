@@ -43,7 +43,7 @@ end = "failure"
 
 @pytest.fixture
 def cut(world):
-    world.define("cut", BOARD)
+    world.define("cut", SEALED)
     world.mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
     return world
 
@@ -252,7 +252,7 @@ def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut
 # ----------------------------------------------------------------------------------------------------- drawing the split on the board (T2.1)
 
 COLUMNS = (
-    BOARD.replace('[[states]]\nid = "build"', '[[states]]\nid = "build"\n\n[[states]]\nid = "review"')
+    BOARD.replace('[[states]]\nid = "build"', '[[states]]\nid = "build"\n\n[[states]]\nid = "review"\nwhen = { children = "ended" }')
     + """
 [[types]]
 id = "short"
@@ -434,10 +434,10 @@ def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
 
 
 def test_a_mother_off_her_path_stays_an_ordinary_card(drawn):
-    drawn.cards.set("1", Change.to_state("review"))
-    drawn.define("cut", COLUMNS.replace('"build", "review"', '"build"').replace('[[states]]\nid = "review"\n', ""))
+    drawn.cards.set("1", Change.to_state("build"))
+    drawn.define("cut", COLUMNS.replace('"build", "review"', '"review"').replace('[[states]]\nid = "build"\n\n', ""))
     on = drawn.cards.on_board("cut")
-    assert [p for p in placed(on) if p[0] == 1] == [(1, "", "review", "stray")]
+    assert [p for p in placed(on) if p[0] == 1] == [(1, "", "build", "stray")]
     assert [g.parent for g in on.columns[0].groups] == [1] and [p.card.id for p in on.columns[0].groups[0].cards] == [2, 3, 4]
 
 
@@ -578,7 +578,7 @@ id = "large"
 label = "Large"
 handler = "card-handler"
 states = ["framing", "go", "delivered"]
-from = { delivered = ["go"] }
+from = { delivered = ["framing", "go"] }
 
 [[states]]
 id = "framing"
@@ -636,7 +636,10 @@ def test_a_split_that_fails_leaves_the_mother_s_type(mothers):
 
 def test_a_parent_type_whose_path_misses_the_mother_s_state_refuses_the_split(world):
     world.define(
-        "cut", MOTHERS.replace('states = ["framing", "go", "delivered"]\nfrom = { delivered = ["go"] }', 'states = ["go", "delivered"]')
+        "cut",
+        MOTHERS.replace(
+            'states = ["framing", "go", "delivered"]\nfrom = { delivered = ["framing", "go"] }', 'states = ["go", "delivered"]'
+        ),
     )
     world.cards.create(NewCard(title="Regrouper", board="cut"))
     before = kinds(world, 1)
@@ -694,7 +697,7 @@ id = "large"
 label = "Large"
 handler = "card-handler"
 states = ["framing", "go", "ongoing", "done"]
-from = { done = ["ongoing"] }
+from = { ongoing = ["framing", "go"], done = ["ongoing"] }
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -831,3 +834,20 @@ def test_the_go_of_the_last_sub_card_wakes_the_mother_who_stays_in_go(framed):
     assert len(reunited_by(framed, "ongoing")) == 1 and framed.cards.get("1").card.state == "go"
     framed.cards.sweep()
     assert len(reunited_by(framed, "ongoing")) == 1  # once
+
+
+# ---------------------------------------------------------------------------------------- a mother has a gate to be reunited at (card 418)
+# A board whose `[split] parent` has none is refused by its grammar (test_board_model): the split meets the rule on a board with no `[split]`.
+
+
+@pytest.mark.proves("418:C5")
+def test_a_card_is_not_cut_when_its_mother_would_have_no_gate_reading_her_sub_cards_ahead(world):
+    world.define("cut", BOARD)
+    world.cards.create(NewCard(title="Regrouper", board="cut"))
+    err = refusal(lambda: world.cards.split("1", pieces("A", "B")))
+    assert (err.kind, err.code) == (Kind.REFUSED, "NO_REUNION")
+    assert "Découpage" in err.why and "work" in err.why and "framing" in err.why
+    assert CardStore(world.ledger).sub_cards(1) == []
+    assert world.cards.list(board="cut").total == 1
+    assert world.cards.get("1").type.id == "work"
+    assert not {"type", "split"} & set(kinds(world, 1))

@@ -284,9 +284,7 @@ class Cycle:
         entries, and for the same reasons."""
         t = self.type_of(f)
         found: list[Gate] = []
-        for s in self.states:
-            if s.id == f.state or not self.on_path(t, s.id) or self._whence(t, f.state, s):
-                continue
+        for s in self._ahead(t, f.state):
             by: dict[str, Hold] = {}
             for c in s.when:
                 if not holds(t, c, f, s.id):
@@ -296,12 +294,25 @@ class Cycle:
             found.append(Gate(s, tuple(by.values())))
         return tuple(found)
 
+    def _ahead(self, t: CardType, state: str) -> tuple[State, ...]:
+        """The states ahead of a card of type `t` at `state`, in the board's order: on the path of `t`, other than `state`, that its `from`
+        lets it enter in one step (a stray sees its whole path)."""
+        return tuple(s for s in self.states if s.id != state and self.on_path(t, s.id) and not self._whence(t, state, s))
+
+    @staticmethod
+    def _reads_children(s: State) -> bool:
+        """Whether the `when` of `s` reads the sub-cards (`ChildrenEnded`, `ChildrenDecided`): what a reunion is."""
+        return any(isinstance(c, ChildrenEnded | ChildrenDecided) for c in s.when)
+
+    def reunites(self, t: CardType, state: str) -> bool:
+        """Whether a card of type `t` at `state` has ahead of it a gate that reads its sub-cards, open or not: where a mother is reunited
+        (ADR 0069, card 418). `reunion` reads the same states on a card."""
+        return any(self._reads_children(s) for s in self._ahead(t, state))
+
     def reunion(self, f: Facts) -> tuple[State, ...]:
         """The states ahead of the card whose gate is open and whose `when` reads the sub-cards (`ChildrenEnded`, `ChildrenDecided`): what
         a mother is told when her sub-cards open one (ADR 0069, D7 bis). Read on `gates`, the one reading (ADR 0108, D4)."""
-        return tuple(
-            g.state for g in self.gates(f) if not g.holds and any(isinstance(c, ChildrenEnded | ChildrenDecided) for c in g.state.when)
-        )
+        return tuple(g.state for g in self.gates(f) if not g.holds and self._reads_children(g.state))
 
     def entry(self, state: str) -> tuple[Need, ...]:
         """What it takes to enter `state`, one `Need` per condition, in the file's words and without a card (none for an unknown
@@ -455,16 +466,23 @@ class Cycle:
 
     def parent_type(self, f: Facts) -> CardType | None:
         """The type a split gives the card with these facts: None without `[split] parent` or when the card is already of it; else that
-        type if its path holds the card's state, or the refusal says why the card cannot be split here."""
+        type if its path holds the card's state. Or the refusal says why the card cannot be split here: `PATH` (the mother's path misses
+        the state), `NO_REUNION` (no gate that reads her sub-cards is ahead of her there, so she would never be woken)."""
+        own = self.type_of(f)
         t = self.type(self.parent) if self.parent else None  # type("") is the board's first type, not none
-        if t is None or self.type_of(f) is t:
-            return None
-        if t.states and f.state not in t.states:
+        mother = t or own
+        if t is not None and own is not t and t.states and f.state not in t.states:
             raise refused(
                 "PATH",
                 f"le board « {self.name} » fait de ses cartes mères des cartes « {t.label} », qui ne passent pas par {f.state} : la carte ne se découpe pas à cet état",
             )
-        return t
+        if not self.reunites(mother, f.state):
+            raise refused(
+                "NO_REUNION",
+                f"le board « {self.name} » : une carte mère « {mother.id} » à {f.state} n'a devant elle aucun état qui attende ses sous-cartes "
+                f'(`when = {{ children = "ended" }}`) : elle ne serait jamais réveillée ; la carte ne se découpe pas',
+            )
+        return None if t is None or own is t else t
 
     def retypes(self, f: Facts) -> tuple[tuple[CardType, str], ...]:
         """Each type of the board but the card's, with why the card may not take it now (empty: it may): `retype`, asked of each."""

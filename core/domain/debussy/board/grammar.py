@@ -179,7 +179,8 @@ whose grammar is this module's:
 
     [split]                             # optional: the type of the board's parent cards (ADR 0069): a card that is split becomes one, in the
                                         # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
-    parent = "large"                    # required: a type the board declares
+    parent = "large"                    # required: a type the board declares, with a state that reads its sub-cards (`children`) ahead of its
+                                        # birth state, in one step (card 418): else the mother would never be woken
 
     [targets]                           # optional: what the Director expects, figures that are indicative: nothing is refused or held back
                                         # for them, a card beyond one is told to the board's steward (ADR 0078)
@@ -965,7 +966,16 @@ class _Reader:
             raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
         cycle = Cycle(name, states, marked[0] if marked else ids[0])
         parent = self.split(data["split"], [x.id for x in types]) if "split" in data else ""
-        return replace(cycle, types=tuple(self.path(t, cycle) for t in types), parent=parent)
+        cycle = replace(cycle, types=tuple(self.path(t, cycle) for t in types), parent=parent)
+        mother = cycle.type(parent) if parent else None
+        if mother is not None and not cycle.reunites(mother, cycle.birth(mother)):
+            at = cycle.birth(mother)
+            raise self.bad(
+                "split.parent",
+                f'une carte « {mother.id} » née à {at} n\'a devant elle aucun état qui lit ses sous-cartes ({{ children = "ended" }}) : '
+                f"la mère découpée à {at} ne serait jamais réveillée ; ouvre un tel état depuis {at} (`from`)",
+            )
+        return cycle
 
     def split(self, value: Any, types: list[str]) -> str:
         """The board's `[split]` (ADR 0069): `parent`, required, the type a split gives its card, one the board declares."""

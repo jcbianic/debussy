@@ -48,6 +48,7 @@ when = { decision = "framing" }
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card

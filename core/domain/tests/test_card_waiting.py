@@ -28,6 +28,7 @@ id = "landing"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 """
 
 

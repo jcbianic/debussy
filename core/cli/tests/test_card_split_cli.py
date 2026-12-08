@@ -16,6 +16,7 @@ id = "spike"
 id = "framing"
 [[states]]
 id = "build"
+when = { children = "ended" }
 """
 
 

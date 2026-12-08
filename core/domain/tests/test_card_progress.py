@@ -25,6 +25,7 @@ id = "build"
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 
 [[states]]
 id = "closed"
