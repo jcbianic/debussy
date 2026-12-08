@@ -2478,4 +2478,6 @@ def test_agent_s_wire_takes_sixteen_parameters():
 
     from debussy import agent
 
-    assert len(inspect.signature(agent.wire).parameters) == 16  # 15 + `members` (ticket 420): the whole team of an owner, for the documents it keeps
+    assert (
+        len(inspect.signature(agent.wire).parameters) == 16
+    )  # 15 + `members` (ticket 420): the whole team of an owner, for the documents it keeps
