@@ -187,3 +187,20 @@ test("a version with nothing to compare with falls back on Formaté once its sou
   assert.deepEqual(nuxt.navigations.at(-1), { query: { vue: "framing", view: undefined } });
   await unmount();
 });
+
+test("415:C10 the outline counts the items waiting in each section of the file shown", async () => {
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage\n## Problème\nx\n## Solution\ny\n## Périmètre");
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.deepEqual(result.outlineCounts.value, {});
+  result.feedback.add({ artifact: 5, type: "framing", version: 2, line: 3, text: "a" });
+  result.feedback.add({ artifact: 5, type: "framing", version: 2, line: 5, text: "b" });
+  result.feedback.add({ artifact: 5, type: "framing", version: 2, text: "whole file" });
+  assert.deepEqual(result.outlineCounts.value, { "md-probleme": 1, "md-solution": 1 });
+  result.feedback.discard(0);
+  result.feedback.discard(0);
+  result.feedback.discard(0);
+  await unmount();
+  globalThis.sessionStorage?.clear();
+});
