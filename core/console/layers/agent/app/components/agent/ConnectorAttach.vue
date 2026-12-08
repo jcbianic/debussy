@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // « Attacher » (ADR 0098): a button that opens the servers `mcp.toml` defines and the agent's key does not name, each with the variables it lacks
-// (by name), to tick; the button of the sheet attaches the ticked ones. A server no file defines is not offered. Presenter: it emits `attach`.
+// (by name), to tick (`open`: the mode control of the tab opens it for none → strict); the button of the sheet attaches the ticked ones. A server no file defines is not offered. Presenter: it emits `attach`.
 import type { ConnectorEntry } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ candidates: ConnectorEntry[]; busy?: boolean }>();
+const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ attach: [servers: string[]] }>();
 const { t } = useI18n();
 const chosen = ref<string[]>([]);
@@ -13,7 +14,7 @@ const go = () => { emit("attach", props.candidates.filter((e) => chosen.value.in
 </script>
 
 <template>
-  <UPopover :content="{ side: 'bottom', align: 'start' }" :ui="{ content: 'holders-sheet' }">
+  <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start' }" :ui="{ content: 'holders-sheet' }">
     <UButton size="sm" color="neutral" variant="soft" icon="i-lucide-plug" :label="t('agent.connector.act.attach')" :title="t('agent.connector.act.attachTitle')" :disabled="busy" data-test="attach-trigger" />
     <template #content>
       <div class="holders-pop" data-test="attach-pop">

@@ -977,22 +977,23 @@ class Assignments:
 
     def _mcp_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None] | None]:
         """The key `mcp` `req` writes, none when it leaves it as it is. Refused before anything is written, in this order: INVALID `MCP`
-        (`account` with a `connect` or a `disconnect`, `strict` with no `connect`), NOT_FOUND `NO_SERVER` (a `connect` that `mcp.toml` does
+        (`account` with a `connect`, a `disconnect` or `strict`), NOT_FOUND `NO_SERVER` (a `connect` that `mcp.toml` does
         not define: it says those it does, or why it reads none), NOT_FOUND `NOT_CONNECTED` (a `disconnect` the key does not hold), REFUSED
         `STRICT` (a `connect` on an agent with no key, without `strict`: it says what the agent would lose). The write is a function of the
-        text read under the lock, so two attaches lose none."""
+        text read under the lock, so two attaches lose none. `strict` alone writes `mcp = []` on an agent with no key (its sessions get no
+        connector) and nothing on one that has a key."""
         if not (req.connect or req.disconnect or req.strict or req.account):
             return {}
-        if req.account and (req.connect or req.disconnect):
-            raise invalid("MCP", "retirer la clé mcp (account) ne se combine ni avec connect, ni avec disconnect")
-        if req.strict and not req.connect:
-            raise invalid("MCP", "strict confirme un connect : donnez le serveur à attacher")
+        if req.account and (req.connect or req.disconnect or req.strict):
+            raise invalid("MCP", "retirer la clé mcp (account) ne se combine ni avec connect, ni avec disconnect, ni avec strict")
         try:
             held = identity.mcp_of(raw.decode())
         except tomllib.TOMLDecodeError:
             raise invalid("BAD_AGENT", f"{AGENTS}/{id}.toml ne se lit pas : éditez-le à la main") from None
         if req.account:
             return {} if held is None else {"mcp": None}
+        if req.strict and not (req.connect or req.disconnect):
+            return {"mcp": lambda _: []} if held is None else {}
         defined, unreadable = self._connectors.read()
         if unknown := [n for n in req.connect if n not in defined]:
             known = f"il définit : {', '.join(sorted(defined))}" if defined else "il ne définit aucun serveur"

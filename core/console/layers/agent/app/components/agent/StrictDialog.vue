@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The warning before an agent with no key goes strict (ADR 0098): the figures first (the account's, kept, lost, and those lost that served in
 // 30 days), what it keeps (`mcp.toml`'s servers: the one asked is locked, those already called are ticked) and what it loses (the account's), and a button
-// that names the act and the number. Focus starts on Annuler, which writes nothing. Presenter: it sends nothing, it emits `confirm`.
+// that names the act and the number (with no box ticked, the passage to no connector, and the line `mcp = []`). Focus starts on Annuler, which writes nothing. Presenter: it sends nothing, it emits `confirm`.
 import type { StrictPlan } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ agent: string; plan: StrictPlan; asked: string[]; busy?: boolean; failure?: string }>();
@@ -50,10 +50,11 @@ const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTM
           </section>
         </div>
         <p class="mcp-why"><UIcon name="i-lucide-clock" class="icon-s" aria-hidden="true" /> {{ t("agent.connector.act.strictNext") }}</p>
+        <p v-if="!picked.length" class="mcp-why" data-test="strict-empty"><UIcon name="i-lucide-circle-slash" class="icon-s" aria-hidden="true" /> {{ t("agent.connector.act.strictEmpty") }}</p>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="strict-failure">{{ failure }}</BaseNotice>
         <div class="strict__acts">
           <UButton color="neutral" variant="ghost" :label="t('agent.connector.act.strictCancel')" data-autofocus data-test="strict-cancel" @click="open = false" />
-          <UButton :label="t('agent.connector.act.strictGo', { n: picked.length })" :loading="busy" data-test="strict-go" @click="$emit('confirm')" />
+          <UButton :label="picked.length ? t('agent.connector.act.strictGo', { n: picked.length }) : t('agent.connector.act.strictGoNone')" :loading="busy" data-test="strict-go" @click="$emit('confirm')" />
         </div>
       </div>
     </template>
