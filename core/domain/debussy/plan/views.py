@@ -180,7 +180,7 @@ class PlanView(View):
     feature: FeatureView | None = None  # the feature of a cut scoped to one
     releases: list[ReleaseView] = []  # the releases to deliver, in order, those delivered left out unless reopened
     triage: list[IntakeView]
-    yours: list[IntakeView] = []  # the frontier's intakes addressed to the caller, whole (a tile or not): computed here, the console filters nothing
+    yours: list[IntakeView] = []  # the frontier's intakes addressed to the caller, whole: computed here, not filtered by the console
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
 
