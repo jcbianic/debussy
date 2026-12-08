@@ -105,7 +105,12 @@ def test_outside_a_brick_nothing_reaches_its_files():
 ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "remote", "performer", "local", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "installed", "context", "connectors"},
-    "board": {"service", "store", "files", "stewards"},  # stewards: holds the BoardStore and the ledger's lock of the stewards' passes (card 410)
+    "board": {
+        "service",
+        "store",
+        "files",
+        "stewards",
+    },  # stewards: holds the BoardStore and the ledger's lock of the stewards' passes (card 410)
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
     "card": {"service", "store", "pass_", "servers"},
     "host": {"service", "store", "probe"},
