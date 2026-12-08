@@ -81,7 +81,12 @@ class Directors:
         self._write(path, key + "\n")
         return key
 
-    def asks(self) -> Literal["found", "login"]:
+    def asks(self, *, settled: bool = False) -> Literal["found", "login"]:
+        """What the door shows. `settled`: after a founding under way has ended (it holds the lock, with the key already renewed and the
+        login not yet written): for a caller whose key was refused, to tell a wrong key from a founding that was another's."""
+        if settled:
+            with self._locked():
+                pass
         return "login" if self.exposed or self._read()["logins"] else "found"
 
     # -- the logins
@@ -237,11 +242,16 @@ class Directors:
         return self._kept
 
     @contextmanager
-    def _edit(self) -> Iterator[dict[str, Any]]:
-        """A read-modify-write of the accounts, under a lock: the CLI and the gateway both write them."""
+    def _locked(self) -> Iterator[None]:
         self.runtime.mkdir(parents=True, exist_ok=True)
         with open(self.runtime / "directors.lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+    @contextmanager
+    def _edit(self) -> Iterator[dict[str, Any]]:
+        """A read-modify-write of the accounts, under a lock: the CLI and the gateway both write them."""
+        with self._locked():
             path = self.runtime / FILE
             try:
                 kept = json.loads(path.read_text())

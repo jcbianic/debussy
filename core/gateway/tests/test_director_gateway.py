@@ -1,6 +1,7 @@
 """The Directors' door (ADR 0027, 0107): every route but /health, /director and /director/welcome answers a badge alone, a cookie of a
 day the gateway signs with the key and which a reset or a revocation closes; the key founds the first login, and opens nothing."""
 
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -130,14 +131,27 @@ def test_the_key_opens_no_session(door, directors):
 
 
 @pytest.mark.proves("413:C8")
-def test_two_founds_at_once_make_one_login(door, directors):
+def test_two_founds_at_once_make_one_login_and_the_second_is_409_not_a_wrong_key(door, directors, monkeypatch):
+    """The first founding is held under the lock, its key renewed and its login not yet written: the second one, which reads the old key
+    as a wrong one, must still be told that a login now exists."""
+    inside, release = threading.Event(), threading.Event()
+    real = kernel.hashed
+
+    def held(password):
+        inside.set()
+        release.wait(5)
+        return real(password)
+
+    monkeypatch.setattr(kernel, "hashed", held)
+    send = lambda n: door.post("/director/found", json={"key": "la-cle", "login": f"jc{n}", "password": PASSWORD}).status_code  # noqa: E731
     with door, ThreadPoolExecutor(2) as pool:
-        codes = list(
-            pool.map(
-                lambda n: door.post("/director/found", json={"key": "la-cle", "login": f"jc{n}", "password": PASSWORD}).status_code, [0, 1]
-            )
-        )
-    assert sorted(codes) == [204, 409] and len(directors.logins()) == 1
+        first = pool.submit(send, 0)
+        assert inside.wait(5)  # key renewed, directors.json not written
+        assert directors.asks() == "found" and directors.key() != "la-cle"
+        second = pool.submit(send, 1)
+        threading.Timer(0.5, release.set).start()  # the second has reached the lock by then, or sees the login: 409 either way
+        codes = [first.result(10), second.result(10)]
+    assert codes == [204, 409] and len(directors.logins()) == 1
 
 
 def test_once_a_login_exists_it_opens_the_door_and_the_key_no_more(door, directors):

@@ -226,6 +226,8 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
             raise refusal("EXISTS", "un login existe déjà, ou ce hub écoute hors de la boucle locale : la clé ne fonde rien")
         if not same(body.key, directors.key()):
             await asyncio.sleep(PAUSE)
+            if await asyncio.to_thread(directors.asks, settled=True) != "found":  # a founding that was another's renewed the key meanwhile
+                raise refusal("EXISTS", "un login existe déjà, ou ce hub écoute hors de la boucle locale : la clé ne fonde rien")
             return refused("WRONG_KEY", WRONG_KEY)
         assert tries
         badge = await tries.check(directors.found, body.login, body.name, body.password)
@@ -249,8 +251,8 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         """The login the request's badge opens for: refused while there is none (no login yet, or no directors at all)."""
         if directors is None:
             raise refusal("NO_DIRECTORS", "cette passerelle n'a pas de login de Directeur")
-        login = _who(request, directors)
-        assert login  # the door let the request in: it carries a badge
+        if not (login := _who(request, directors)):
+            raise refusal("NO_LOGIN", "aucun login n'est connecté : ouvrez la porte de la console")  # the door lets only a badge in
         return login
 
     @r.get("/director/persona", response_model=Persona)

@@ -46,8 +46,8 @@ exposé, ou sans console, le terminal le demande comme avant. Le même verbe **r
 passe est effacé, la génération monte, les badges tombent aussitôt. Sur un login révoqué, il est refusé. `debussy director revoke`
 ferme les badges du compte ; `list` n'imprime aucun secret. `debussy director password` disparaît. Ces commandes sont refusées dans une
 session et hors d'un terminal (3) : quiconque tient le terminal du hub gère les comptes, sans rôle d'administrateur. Le mot de
-passe n'est jamais tapé par celui qui crée le compte, sauf le premier login, que `debussy start` demande au terminal du hub quand
-il n'y en a aucun (celui qui le tape est celui qui s'en servira).
+passe n'est jamais tapé par celui qui crée le compte, sauf le premier login d'un hub exposé ou sans console, que `debussy start` demande
+au terminal du hub (celui qui le tape est celui qui s'en servira) ; sur un hub local avec console, la console le fonde.
 
 **D4. La clé signe, et fonde le premier login ; elle n'ouvre aucune session.** *(Amendé par la carte 413 ; D4 disait : tant qu'aucun login
 n'existe, la clé ouvre encore la porte.)* La porte ne connaît que le badge. Tant qu'aucun login n'existe (révoqués compris) et que le hub

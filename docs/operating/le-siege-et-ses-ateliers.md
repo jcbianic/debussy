@@ -186,7 +186,7 @@ sur lui n'ont pas de commande pour être reprises (voir « Pas encore »). Ne su
 ### Ce que cette page n'a pas répété
 
 Chaque commande ci-dessus a été confrontée à son `--help` et au code de la version `v0.2.0-nightly.19`. La **répétition de bout en bout n'a pas eu lieu** : elle
-demande de jouer `debussy director invite` dans un terminal et de créer le premier login dans le navigateur (le lien que `debussy start` imprime), ce qu'un agent ne fait pas. Les lignes de sortie citées (`runners:`,
+demande de jouer `debussy director invite` dans un terminal et de créer le premier login (dans le navigateur, par le lien que `debussy start` imprime ; avec `[runners] listen` sur une IP privée, `start` le demande au terminal), ce qu'un agent ne fait pas. Les lignes de sortie citées (`runners:`,
 `door fingerprint`, `joined … as runner …`, `silencieux depuis …`) sont recopiées du code, pas d'une exécution ; la variante sur deux machines, le
 refus d'un `join` sur une ancienne empreinte restent à éprouver.
 
