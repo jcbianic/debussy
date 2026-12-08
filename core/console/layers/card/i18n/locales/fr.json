@@ -10,6 +10,7 @@
       "diffHunkPrevious": "Hunk précédent, dans le diff",
       "diffNoteNext": "Commentaire suivant, dans le diff",
       "diffNotePrevious": "Commentaire précédent, dans le diff",
+      "textStrike": "Supprimer la sélection",
       "diffSeen": "Fichier lu : le marquer vu, puis le non vu suivant",
       "courseNext": "Ligne suivante du parcours",
       "coursePrevious": "Ligne précédente du parcours",

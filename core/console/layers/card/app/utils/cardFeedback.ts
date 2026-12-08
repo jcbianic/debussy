@@ -194,8 +194,8 @@ export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifac
 export const cardFeedbackBackLabel = (label: string): string => (/^\p{Lu}{2}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
 
 /** What a text is given of the buffer, in one piece so that no component between the page and the text widens: the items waiting, the number of each (`cardFeedbackNumbers`), the item lit (its place in the buffer),
- *  the one the rail asks the text to go to (a new object each time) and the two gestures the text makes: hovering a passage (`hover`, none: out of any) and clicking a number (`reveal`). */
-export type CardReview = { items: readonly CardFeedbackItem[]; numbers: readonly number[]; focus: number | null; target: { index: number } | null; hover: (index: number | null) => void; reveal: (index: number) => void };
+ *  the one the rail asks the text to go to (a new object each time) and the two gestures the text makes: hovering a passage (`hover`, none: out of any) and clicking a number (`reveal`), and the one the text offers while a selection is picked: its act of striking it (`pick`, none when the selection goes), which the page gives to ⌫. */
+export type CardReview = { items: readonly CardFeedbackItem[]; numbers: readonly number[]; focus: number | null; target: { index: number } | null; hover: (index: number | null) => void; reveal: (index: number) => void; pick?: (strike: (() => void) | null) => void };
 
 /** The number of each item of the buffer, by its place in it: the same at the rail and in the text, which is the order of the text: the latest version first, then by line (the whole artifact before any line),
  *  then in the order the items were made. */

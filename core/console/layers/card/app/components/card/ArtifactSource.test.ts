@@ -852,3 +852,17 @@ test("415:C11 a strike's number is magenta at the end of its unit", async () => 
   const { find } = await mount(ArtifactSource, of({ queued, review: reviewing(queued, [1]).review }));
   assert.equal(find("[data-test=source-tag]")!.getAttribute("data-kind"), "strike");
 });
+
+test("415:C11 a selection gives the page an act that strikes it (⌫), and gives it back when the selection goes", async () => {
+  const acts: (null | (() => void))[] = [];
+  const r = reviewing([], []);
+  const review = { ...r.review, pick: (a: null | (() => void)) => { acts.push(a); } };
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true, review }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  assert.equal(typeof acts.at(-1), "function");
+  acts.at(-1)!();
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", excerpt: "paragraphe.\nun\nde", strike: true }]]);
+  await unselect();
+  assert.equal(acts.at(-1), null);
+  assert.equal(strikeBtn(find), null);
+});

@@ -128,6 +128,7 @@ export function useCardPage(id: Ref<string>) {
   };
   const inbox = useCardPrototypeInbox(() => id.value);
   const feedback = useCardFeedback(() => id.value);
+  useCommands(() => ({ "card.text.strike": feedback.strike.value }));   // ⌫: only while the text holds a selection
   const drafts = useCardDrafts(() => id.value);   // what is begun in the questionnaire and the boxes of a dag: the card's tab and its artifacts' pages draw the same
   /** The proposal of a prototype, sent: taken off the page first, so that the Director sees what comes of it and a next proposal may come. */
   const sendPrototype = async () => {

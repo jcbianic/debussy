@@ -10,6 +10,7 @@
       "diffHunkPrevious": "Previous hunk, in the diff",
       "diffNoteNext": "Next comment, in the diff",
       "diffNotePrevious": "Previous comment, in the diff",
+      "textStrike": "Delete the selection",
       "diffSeen": "File read: mark it seen, then the next unseen one",
       "courseNext": "Next line of the course",
       "coursePrevious": "Previous line of the course",

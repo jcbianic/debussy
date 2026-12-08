@@ -8,6 +8,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const card = useCard(id);
   const { data } = card;
   const feedback = useCardFeedback(() => id.value);
+  useCommands(() => ({ "card.text.strike": feedback.strike.value }));   // ⌫: only while the text holds a selection
   const drafts = useCardDrafts(() => id.value);
   const inbox = useCardPrototypeInbox(() => id.value);
   const proposal = computed(() => (inbox.proposal.value && data.value ? cardPrototypeProposal(inbox.proposal.value, data.value.groups, tongue.value) : ""));

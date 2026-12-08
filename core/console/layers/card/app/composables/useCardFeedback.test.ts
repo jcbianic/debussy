@@ -341,3 +341,17 @@ test("415:C11 a strike goes as a comment « Supprimer “…”. reason » on it
   assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Supprimer “trois choses”. trop long", line: 43, end_line: 44 }]);
   await unmount();
 });
+
+test("415:C11 the text offers its strike while a selection is picked, and takes it back: ⌫ has an act only then", async () => {
+  fresh();
+  const { result, unmount } = await mountComposable(() => use("8"));
+  assert.equal(result.strike.value, undefined);
+  let struck = 0;
+  const act = () => { struck += 1; };
+  result.review.value.pick!(act);
+  result.strike.value!();
+  assert.equal(struck, 1);
+  result.review.value.pick!(null);
+  assert.equal(result.strike.value, undefined);
+  await unmount();
+});

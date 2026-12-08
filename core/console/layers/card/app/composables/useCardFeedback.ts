@@ -9,7 +9,7 @@ import type { CardComment, CardDetail, CardRefusal } from "../utils/cards";
 
 /** The cards whose review is going out: a second send of the same card (another button of the page) waits for nothing, it does not start. */
 const going = new Set<string>();
-const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; focus: Ref<number | null>; target: Ref<{ index: number } | null>; users: number; read: boolean }>();
+const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; focus: Ref<number | null>; target: Ref<{ index: number } | null>; strike: Ref<(() => void) | null>; users: number; read: boolean }>();
 
 const stored = (card: string): CardFeedbackItem[] => {
   try { return cardFeedbackRead(globalThis.sessionStorage?.getItem(cardFeedbackStore(card)) ?? null); } catch { return []; }
@@ -33,7 +33,7 @@ export function useCardFeedback(card: () => string) {
   const refresh = () => read.refresh();
   const sending = useAct();
   const acquire = (c: string) => {
-    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), focus: ref<number | null>(null), target: ref<{ index: number } | null>(null), users: 0, read: false };
+    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), focus: ref<number | null>(null), target: ref<{ index: number } | null>(null), strike: ref<(() => void) | null>(null), users: 0, read: false };
     found.users += 1;
     shared.set(c, found);
     return found;
@@ -58,6 +58,9 @@ export function useCardFeedback(card: () => string) {
   const go = (index: number) => { buffer.value.target.value = { index }; };
   const hover = (index: number | null) => { buffer.value.focus.value = index; };
   const reveal = (index: number) => { buffer.value.focus.value = index; globalThis.document?.getElementById(`note-${index}`)?.scrollIntoView?.({ block: "nearest" }); };
+  /** The act of striking the text's selection (⌫), given by the text while it holds one (`review.pick`), shared by the mounts of the card; none otherwise, so that ⌫ is the browser's. */
+  const strike = computed(() => buffer.value.strike.value ?? undefined);
+  const pick = (act: (() => void) | null) => { buffer.value.strike.value = act; };
   const commit = (next: CardFeedbackItem[]) => {
     buffer.value.focus.value = null;
     buffer.value.items.value = next.map((i) => (i.files?.length ? { ...i, attached: i.files.map((f) => f.name) } : i));
@@ -111,6 +114,6 @@ export function useCardFeedback(card: () => string) {
   /** What the handler will read: each item that goes, its place and its words (`cardFeedbackReading`), the same rule as the send's. */
   const reading = computed(() => cardFeedbackReading(sendable.value.map((r) => r.item), tongue.value));
   /** The buffer as a text takes it (`CardReview`). */
-  const review = computed<CardReview>(() => ({ items: items.value, numbers: numbers.value, focus: focus.value, target: target.value, hover, reveal }));
-  return { items, numbers, reading, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
+  const review = computed<CardReview>(() => ({ items: items.value, numbers: numbers.value, focus: focus.value, target: target.value, hover, reveal, pick }));
+  return { items, numbers, reading, strike, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
 }
