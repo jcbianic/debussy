@@ -8,6 +8,7 @@ bricks' own tests (`domain/tests/`)."""
 
 import functools
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -163,12 +164,22 @@ def installed_verb(monkeypatch, tmp_path) -> Callable[..., Result]:
     return invoke
 
 
-@pytest.fixture
-def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
+class Bare:
     """A verb run in `here` (default: an empty `tmp_path/work`) where no instance is defined, Debussy's checkout in `tmp_path/home`, the
-    state under `tmp_path/state`; `tty`: a person answers (`input`)."""
+    state under `tmp_path/state`; `tty`: a person answers (`input`). The default library is the network's: `equips` is what it gave (a test
+    says another), `equipped` the instances it was asked for (test_instance_equip.py plays the real one)."""
 
-    def invoke(*args: str, tty: bool = False, input: str | None = None, here=None) -> Result:
+    def __init__(self, monkeypatch, tmp_path):
+        self.monkeypatch, self.tmp_path = monkeypatch, tmp_path
+        self.equips = Equipped(done=["source", "agent", "persona", "cast"], left="")
+        self.equipped: list[Path | None] = []
+
+    def _equip(self, s: Settings) -> Equipped:
+        self.equipped.append(s.instance.folder if s.instance else None)
+        return self.equips
+
+    def __call__(self, *args: str, tty: bool = False, input: str | None = None, here=None) -> Result:
+        monkeypatch, tmp_path = self.monkeypatch, self.tmp_path
         home, here = tmp_path / "home", here or tmp_path / "work"
         (home / "core").mkdir(parents=True, exist_ok=True)
         (home / "core" / "pyproject.toml").touch()  # a checkout of Debussy: its workspace
@@ -180,9 +191,10 @@ def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
         monkeypatch.setattr(wiring, "interactive", lambda: tty)
         monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
         monkeypatch.setattr(stack, "running", lambda s: None)
-        monkeypatch.setattr(instance, "equipped", lambda s: invoke.equipped.append(s.instance.folder) or invoke.equips)
+        monkeypatch.setattr(instance, "equipped", self._equip)
         return run.invoke(debussy.app, list(args), input=input)
 
-    invoke.equips = Equipped(done=["source", "agent", "persona", "cast"], left="")  # what the library gave; a test says another
-    invoke.equipped = []  # the instances `equip` was asked for: the network is the library's, a test plays it (test_instance_equip.py)
-    return invoke
+
+@pytest.fixture
+def bare(monkeypatch, tmp_path) -> Bare:
+    return Bare(monkeypatch, tmp_path)

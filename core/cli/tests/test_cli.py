@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import typer
@@ -1458,10 +1459,13 @@ def test_instance_orphans_says_each_reference_that_leads_nowhere_and_exits_0(wor
 def test_setup_equip_asks_the_library_again_then_says_where_the_setup_stands(world, monkeypatch, tmp_path, verb, FakeStack):
     env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(Settings.from_env(env)))
-    asked = []
-    monkeypatch.setattr(
-        instance, "equipped", lambda s: asked.append(s.instance.folder) or Equipped(done=["source", "agent", "persona", "cast"], left="")
-    )
+    asked: list[Path] = []
+
+    def equipped(s):
+        asked.append(s.instance.folder)
+        return Equipped(done=["source", "agent", "persona", "cast"], left="")
+
+    monkeypatch.setattr(instance, "equipped", equipped)
     r = verb(FakeStack(), "instance", "setup", "--equip", toml='product = "acme/app"\n')
     assert r.exit_code == 0 and asked == [tmp_path / "demo"] and "equipped" in r.output and "[x] product" in r.output
 
