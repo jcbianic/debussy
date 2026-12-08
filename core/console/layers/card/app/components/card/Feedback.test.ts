@@ -91,3 +91,10 @@ test("415:C10 the cards follow the numbers of the text, and hovering one lights 
   await set({ focus: null });
   unmount();
 });
+
+test("415:T7 a card quotes the words selected, else the first line of the passage", async () => {
+  const groups = [{ type: "framing", label: "Cadrage", version: 1, latest: 1, rows: [row(0, { line: 3, quote: "Le plan", excerpt: "plan de trois semaines" }), row(1, { line: 4, quote: "Le reste" })] }] as unknown as CardFeedbackGroup[];
+  const { findAll, unmount } = await mount(Feedback, { groups });
+  assert.deepEqual(findAll("[data-test=note-quote]").map((q) => q.textContent), ["plan de trois semaines", "Le reste"]);
+  await unmount();
+});

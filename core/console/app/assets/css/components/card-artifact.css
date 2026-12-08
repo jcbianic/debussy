@@ -286,3 +286,9 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__all:hover { text-decoration: underline; }
 .source__row[data-kind="add"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-ok) 30%, transparent); }
 .source__row[data-kind="del"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-bad) 30%, transparent); }
+
+/* The words a pending item cites, highlighted in the text (CSS Custom Highlight API, `paint` in ArtifactSource): the passage itself is no longer tinted as a whole. */
+.source__row[data-pending][data-words]:not([data-focus]) { background: none; }
+::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); }
+::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); }
+::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); }
