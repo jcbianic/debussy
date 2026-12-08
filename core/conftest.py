@@ -498,7 +498,7 @@ class World:
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def sweep(self):
-        """The engine's pass over the cards and the boards, in its order: Card's, then Board's (the stage stewards, then the routines, card 410)."""
+        """Card's pass then Board's, without the other steps (C6 is proved by `world.debussy.sweep()`, the engine's own order)."""
         released = self.cards.sweep()
         self.boards.sweep()
         return released

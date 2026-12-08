@@ -37,7 +37,7 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
     for step in ("watch", "targets"):
         monkeypatch.setattr(type(world.boards._tasks), step, spy("board", step))
 
-    world.sweep()
+    world.debussy.sweep()
     ours = [(o, b, s) for o, b, s in seen if b in ("alpha", "zeta")]
     card_steps = ["announce", "wakes", "reunions"]
     assert ours == (
@@ -84,7 +84,7 @@ def test_a_card_stopped_is_watched_then_told_to_its_stage_steward_and_its_task_s
     world.sessions.sweep()
     for _ in range(120):  # two minutes: past `stalled = "1m"`
         world.clock()
-    world.sweep()
+    world.debussy.sweep()
     assert world.boards.holding("ronde").kept == {c: "task-ronde-1"}  # told to a task steward by Board's pass
     world.cards.set(str(c), Change.to_state("staging"))
     assert [e.kind for e in world.journal.of(f"card:{c}") if e.kind in ("staged", "watch")] == [
@@ -95,6 +95,6 @@ def test_a_card_stopped_is_watched_then_told_to_its_stage_steward_and_its_task_s
     world.agent.finish(world.sessions.get(keeper).runs[-1].id, result="Gardée.")  # a keeper that works is not archived
     world.sessions.sweep()
     world.cards.set(str(c), Change.to_state("done"))
-    world.sweep()
+    world.debussy.sweep()
     assert world.boards.holding("ronde").kept == {}  # the card ended: its place is free
     assert [e.text for e in world.journal.of("board:ronde") if e.kind == "rotation"] == ["task-ronde-1 : rotation finie"]
