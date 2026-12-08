@@ -10,8 +10,10 @@ quelle livraison elle reçoit.
 
 ## Les décisions
 
-**D1. Une remise est une dépendance du plan, franchie quand un Directeur arme la carte suivante.** Pas d'état « handoff », pas de notion
-Handoff dans le core, pas de Directeur de board : une carte a un handler, un board, un Directeur et une branche. Le mot est *remise*
+**D1. Une remise est une dépendance du plan, franchie quand un Directeur arme la carte suivante.** Pas d'état « handoff », pas de Directeur de
+board, pas de table ni de règle : une carte a un handler, un board, un Directeur et une branche. Le core n'a qu'une vue de lecture,
+`Handoff` (carte, type, version de la dernière remise validée), et le verbe `Cards.handoffs` qui la donne ; le plan la lit pour la
+frontière, rien ne la décide hors du drapeau du board (D3). Le mot est *remise*
 (*handoff*) ; « passation » reste le mot de la relève d'un steward. Armer consomme du budget (carte 346) : la remise est manuelle.
 
 **D2. Le destinataire est porté par l'entrée, et la carte naît chez lui.** `NewCard.director` et `Arm.director` fixent le login au nom

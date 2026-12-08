@@ -160,7 +160,7 @@ class Plan:
 
     def arming(self, key: str) -> PlanArming:
         """What arming `key` would meet: the load of the board it would be armed on, its place (`capacity`, 0: no limit), what works and what
-        waits there. Asked when the Director opens the arming, never polled; the ledger alone."""
+        waits there. Asked when the Director opens the arming, never polled; the ledger, and the files of the logins and the runners (the addressee's name and workshop)."""
         if self._cards is None or self._boards is None:
             raise not_found("NOT_FOUND", "pas de board où armer")
         i, blockers = self._free(key)
@@ -476,6 +476,8 @@ class Plan:
             self._unarmed(
                 key
             )  # an armed intake is read from its card: dropping, merging or sorting it again would take it out of « En cours »
+        if change.kind == "addressed":  # the logins and their avatars are files: read before the ledger's lock is taken, as `arm` does
+            change = change.model_copy(update={"addressee": self._addressee(change.addressee)})
         with self._lock, self._store.transaction():
             if key.startswith("release:"):
                 undo = self._release_changed(m.release_number(key), change, caller)
@@ -491,9 +493,7 @@ class Plan:
                 elif change.kind == "attached":
                     undo = self._attached(before, change, everyone)
                 elif change.kind == "addressed":
-                    self._store.update(
-                        m.applied(before, change.model_copy(update={"addressee": self._addressee(change.addressee)}), everyone)
-                    )
+                    self._store.update(m.applied(before, change, everyone))
                     undo = m.PlanChange.addressed(before.addressee)
                 else:
                     after = m.applied(before, change, everyone)

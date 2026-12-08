@@ -63,3 +63,10 @@ def test_an_earlier_version_is_read_after_a_later_one_is_deposited(design, tmp_p
     with pytest.raises(DomainError) as e:
         design.cards.deposited("1", "remise", version=9)
     assert e.value.kind == Kind.NOT_FOUND
+
+
+def test_a_negative_version_is_invalid_not_counted_from_the_end(design, tmp_path):
+    put(design, tmp_path, "v1")
+    with pytest.raises(DomainError) as e:
+        design.cards.deposited("1", "remise", version=-1)
+    assert e.value.kind == Kind.INVALID

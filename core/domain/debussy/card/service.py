@@ -2226,6 +2226,8 @@ class Cards:
             c = self._need(key)
             journal, held = self._journal(c.id)
             words = self._words([c]).get((c.board, c.type), Words())
+        if version < 0:
+            raise invalid("VERSION", f"la version se compte à partir de 1 (0 : la dernière), pas {version}")
         found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
         if not found:
             raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
