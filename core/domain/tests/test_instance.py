@@ -652,3 +652,32 @@ def test_modified_files_never_make_a_gap(world, repo, tmp_path):
 def test_without_an_instance_the_repository_is_none(world, tmp_path):
     k = world.keeper(Settings(home=None, runtime=tmp_path / "state"))
     assert k.repository(fresh=True).state == "none"
+
+
+# ---------------------------------------------------------------------------------------------------------------- the setup (ADR 0117)
+
+
+def test_a_new_instance_has_its_product_and_nothing_else_set_up(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    s = k.setup()
+    assert ([x.id for x in s.steps if x.done], s.next, s.count, s.open) == (["product"], "library", 1, True)
+
+
+def test_the_setup_of_debussy_running_bare_is_refused(world):
+    with pytest.raises(DomainError) as e:
+        world.instance.setup()
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_INSTANCE")
+
+
+def test_the_instance_s_own_agent_for_its_steward_and_a_born_steward_on_the_core_template_leave_the_step_to_do(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    k.start("Bonjour")  # the steward is born, played by the core's template
+    assert "steward" not in [x.id for x in k.setup().steps if x.done]
+
+
+def test_a_subject_on_the_thread_setup_makes_the_proposal_done_with_its_session(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    assert next(x for x in k.setup().steps if x.id == "proposal").done is False
+    k._upkeep.start("Propose", subject="s", topic="Mise en route", thread="setup")
+    step = next(x for x in k.setup().steps if x.id == "proposal")
+    assert step.done and step.session
