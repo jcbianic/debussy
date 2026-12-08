@@ -14,7 +14,7 @@ html[data-palette="contraste"] {
   --sk-line: #000000; --sk-line2: #000000;
   --sk-accent: #0033c4; --sk-on-accent: #ffffff;
   --sk-human: #8a0063; --sk-human-bg: #ffe6f5;
-  --sk-ok: #00602a; --sk-warn: #6b3d00; --sk-bad: #a30000; --sk-info: #00468c;
+  --sk-ok: #00602a; --sk-warn: #6b3d00; --sk-bad: #a30000; --sk-info: #00468c; --sk-strike: #9c0073;
   --sk-rail-bg: #000000; --sk-rail-ink: #ffffff; --sk-rail-ink2: #d9d9d9; --sk-rail-line: rgb(255 255 255 / .3); --sk-rail-on: rgb(255 255 255 / .18);
   --sk-rail-ok: #7ee08f; --sk-rail-warn: #ffd400; --sk-rail-bad: #ff8f8f; --sk-rail-info: #8ec5ff;
   --sk-human-on: #ffffff; --sk-logo-tile: #ffffff; --sk-bad-solid: #a30000; --sk-bad-on: #ffffff; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .4);
@@ -39,7 +39,7 @@ html.dark[data-palette="contraste"] {
   --sk-line: #ffffff; --sk-line2: #ffffff;
   --sk-accent: #ffd400; --sk-on-accent: #000000;
   --sk-human: #ff9ee0; --sk-human-bg: #3d0030;
-  --sk-ok: #7ee08f; --sk-warn: #ffa95e; --sk-bad: #ff8f8f; --sk-info: #8ec5ff;
+  --sk-ok: #7ee08f; --sk-warn: #ffa95e; --sk-bad: #ff8f8f; --sk-info: #8ec5ff; --sk-strike: #ff8ae6;
   --sk-rail-bg: #000000; --sk-rail-ink: #ffffff; --sk-rail-ink2: #d6d6d6; --sk-rail-line: rgb(255 255 255 / .4); --sk-rail-on: rgb(255 212 0 / .2);
   --sk-logo-ring: rgb(255 255 255 / .4); --sk-drawer-shadow: rgb(0 0 0 / .7);
   /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
