@@ -22,13 +22,14 @@ from typing import Any, cast
 import pytest
 
 from debussy import account, build, instance, runtime
+from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
+from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
-from debussy.git import committed as git_committed
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
@@ -39,6 +40,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.library import FILE, Upstream, inverted
 from debussy.plan import Plan
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.runners import Runners
@@ -539,10 +541,20 @@ class World:
         self.registry = FixtureIds(
             ledger, self.folder.parent / "agents"
         )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
+        self.library = Upstream(
+            self.folder.parent / FILE,
+            self.folder.parent / "runtime" / "skills",
+            draft=self.draft,
+            names=lambda ids: self.assignments.agent_names(ids),
+            files=lambda: self.assignments.installs(),
+            holders=lambda: inverted(self.assignments.installs()),
+            called=lambda: {fonds.bare(c.name) for c in self.sessions.skill_calls()},
+        )  # the fonds, shared with Assignments (`world.library.avatars`, `world.library.personas`); the ports are those `build.py` gives
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
+            upstream=self.library,
             ids=self.registry,
             labels=labels,
             posts=lambda: self.boards.posts(),
@@ -558,9 +570,15 @@ class World:
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
             clock=clock,
-            committed=lambda path: git_committed(self.draft.root if self.draft is not None else self.folder.parent, path),
             draft=self.draft,
         )
+        self.documents = Documents(
+            self.folder.parent,
+            self.folder.parent / "runtime",
+            lambda id: self.assignments.kept(id),
+            clock=clock,
+            draft=self.draft,
+        )  # the documents an agent keeps, beside it: it gives what an agent keeps; the Product's clone, a test plugs (`world.documents._repo`)
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
@@ -681,6 +699,8 @@ class World:
         self._played: account.Accounts | None = None  # `accounts`, once asked
         self._claude_state: Path | None = None
         self.debussy = Debussy(
+            library=self.library,
+            documents=self.documents,
             sessions=self.sessions,
             assignments=self.assignments,
             boards=self.boards,
@@ -828,10 +848,18 @@ class World:
             ),  # as `build.py` hands it: the quota's, read from the ledger
             quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
-            upstream=upstream,
+            upstream=upstream or self.library,  # as `build.py` hands it: the one fonds
             draft=self.draft,
             clock=lambda: self.clock(),
         )
+
+    def fonds(self, runtime, fetch=None):
+        """The world's fonds kept in `runtime` (its copies and downloads under `library/`), every source it plugs played by `fetch(url, here)`:
+        what a test says of the libraries it plugs. Returns the catalogue of the skills."""
+        self.library.home = runtime / "library"
+        if fetch is not None:
+            self.library.fetch = fetch
+        return self.library.skills
 
     def runtime_for(self, settings):
         """The runtime on the world's ledger, for `settings`, Debussy's repository the fake upstream (`published`)."""
@@ -851,6 +879,8 @@ class World:
         d = Debussy(
             sessions=self.sessions,
             assignments=self.assignments,
+            library=self.library,
+            documents=self.documents,
             boards=self.boards,
             cards=self.cards,
             plans=self.plans,
@@ -1002,6 +1032,27 @@ def file_world(tmp_path):
     w = World(folder=tmp_path / "boards", ledger_at=tmp_path / "runtime" / "debussy.sqlite")
     yield w
     w.close()
+
+
+class LocalLibrary:
+    """A Git repository that plays a library of skills: skills written in it and committed (a source a test plugs, `world.fonds`)."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+
+    def skill(self, name: str, description: str = "", folder: str | None = None, body: str = "") -> None:
+        where = self.root / (folder or name)
+        where.mkdir(parents=True, exist_ok=True)
+        (where / "SKILL.md").write_text(
+            f"---\nname: {name}\ndescription: {description or name + ' skill'}\n---\n{body or 'Body of ' + name}\n"
+        )
+
+    def commit(self, message: str = "skills") -> str:
+        ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(self.root), *ident, "commit", "-q", "-m", message], check=True)
+        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def write_agent(folder: Path, id: str, text: str = "", persona: str | None = None) -> None:

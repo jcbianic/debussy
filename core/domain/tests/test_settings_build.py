@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 
 from debussy import account, board, build, git, host, ids, instance, queue, session
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.card import Change, NewCard
 from debussy.kernel import settings
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -115,8 +115,8 @@ def test_the_names_of_the_boards_reach_the_agent_brick_to_say_where_a_conversati
     (tmp_path / "agents" / "dev.toml").write_text('instructions = "Tu codes."\n')
     d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: the test's registry adopts it
     at = Birth(role="dev", owner="board:a", title="Dev · a")
-    d.assignments.converse("dev", "bonjour", DIRECTOR, at=at)
-    d.assignments.converse("dev", "ailleurs", DIRECTOR, at=at.model_copy(update={"owner": "board:gone"}))
+    d.assignments.tell(Conversation(agent="dev", text="bonjour", at=at), DIRECTOR)
+    d.assignments.tell(Conversation(agent="dev", text="ailleurs", at=at.model_copy(update={"owner": "board:gone"})), DIRECTOR)
     assert d.assignments.agent("dev").places == {"board:a": "a"}  # a board that is no more is left out: the page keeps the owner's key
 
 
@@ -160,7 +160,7 @@ def test_a_ledger_init_ledger_creates_adopts_the_boards_and_agents_the_instance_
     assert build.init_ledger(s).what == "created"  # `debussy start` on a new machine: the services open the ledger after it
     debussy = build.build(s)
     assert "k7m2qx" in debussy.boards.sync().registered
-    assert debussy.assignments.templates._refusal("m2k7qx") == ""
+    assert debussy.assignments._templates._refusal("m2k7qx") == ""
 
 
 def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):
@@ -543,7 +543,7 @@ def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
 
 def test_the_pass_says_how_long_each_step_held_the_ledger(world):
     swept = world.debussy.sweep()
-    steps = ("quota", "runners", "sessions", "assignments", "boards", "plan", "cards", "routines", "host", "queue", "jobs")
+    steps = ("quota", "runners", "sessions", "assignments", "rewordings", "boards", "plan", "cards", "routines", "host", "queue", "jobs")
     assert set(swept) == {*steps, "lock"}
     assert set(swept["lock"]) == set(steps) and all(m.taken >= 0 for m in swept["lock"].values())
 

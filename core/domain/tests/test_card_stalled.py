@@ -200,7 +200,7 @@ def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
 
 def delegate(w, c, name="relecture"):
     """The card's handler delegates to a session of its assignment: owned by the assignment, in no session's tree."""
-    key = w.assignments.owned(f"card:{c}").assignments[0].key
+    key = w.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="reviewer", owner=key)))
 
 

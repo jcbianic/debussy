@@ -25,8 +25,9 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, ids, instance, library, plan, queue, runners, runtime, session
+from debussy import account, agent, board, card, documents, git, host, ids, instance, library, plan, queue, runners, runtime, session
 from debussy.account import QuotaSampled
+from debussy.documents import Documents  # by name: on `Debussy`, `documents` is the field
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine, is_director
@@ -36,6 +37,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger, LedgerTime
+from debussy.library import Upstream  # by name: on `Debussy`, `library` is the field
 from debussy.plan import Plan
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.runners import HUB
@@ -53,6 +55,8 @@ class Debussy:
 
     sessions: session.Sessions
     assignments: agent.Assignments
+    documents: Documents  # the documents an agent keeps, read and edited from its page (ADR 0068), beside Agent
+    library: Upstream  # the instance's fonds, below the bricks: what it pulls from a library and keeps (the avatars: `library.avatars`, ADR 0116)
     boards: board.Boards
     cards: card.Cards
     plans: Plan  # what the Director means to do before a card is born (ADR 0110): the plan's intakes, above Board and Card
@@ -126,6 +130,7 @@ class Debussy:
             "runners": step("runners", self.runners.sweep),
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
             "assignments": step("assignments", self.assignments.report),
+            "rewordings": step("rewordings", self.instance.sweep),
             "boards": step("boards", self.boards.sync),
             "plan": step("plan", self.plans.sync),
             "cards": step("cards", self.cards.sweep),
@@ -288,7 +293,14 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         ),  # a runner's quota is unknown until its account is read there (ADR 0085)
     )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
     draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own (card 331); else None: written in place
-    upstream = library.wire(s, draft)  # the one upstream of the instance: Agent's kinds and Board's declare theirs on it
+    upstream = library.wire(
+        s,
+        draft,
+        names=lambda ids: assignments.agent_names(ids),
+        files=lambda: assignments.installs(),
+        holders=lambda: library.inverted(assignments.installs()),
+        called=lambda: {library.bare(c.name) for c in sessions.skill_calls()},
+    )  # the one upstream of the instance, the fonds: Agent's kinds and Board's declare theirs on it; it asks the agents for their names, their files and the skills each installs by these ports
     assignments = agent.wire(
         ledger,
         s,
@@ -302,12 +314,13 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         places=lambda owners: {**boards.named(owners), **plans.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
-        repo=lambda: product_clone(boards, s),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
-        committed=lambda path: git.committed(draft.root, path) if draft is not None else None,
         draft=draft,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
+    docs = documents.wire(
+        s, draft, kept=lambda id: assignments.kept(id), repo=lambda: product_clone(boards, s)
+    )  # the documents an agent keeps: it gives what an agent keeps (`kept`), the boards where the Product's clone is
     boards = board.wire(
         ledger,
         s,
@@ -364,6 +377,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
     return Debussy(
         sessions=sessions,
         assignments=assignments,
+        library=upstream,
+        documents=docs,
         boards=boards,
         cards=cards,
         plans=plans,

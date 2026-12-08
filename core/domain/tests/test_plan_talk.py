@@ -5,6 +5,7 @@ plan, never a command that acts. The plan's team is `recruits` of `plans/plan.to
 import pytest
 
 from conftest import write_agent
+from debussy.agent import Conversation
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -45,7 +46,7 @@ def test_346_c4_without_the_key_nobody_is_a_recruit(w):
 
 def test_a_conversation_belongs_to_the_plan_works_in_the_instance_folder_and_is_titled_by_both(w):
     w.plans.talk("satie", "Où en est le plan ?", DIRECTOR)
-    [talk] = w.assignments.owned("plan:plan").assignments
+    [talk] = w.assignments.owned_by(["plan:plan"])["plan:plan"].assignments
     assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == (
         "talk-plan-satie",
         "satie",
@@ -62,7 +63,7 @@ def test_the_agent_is_read_only_for_the_conversation_alone(w):
     w.plans.talk("satie", "Écris un fichier", DIRECTOR)
     kit = launched(w)
     assert kit.tools == ("Read", "Bash(read *)") and kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
-    w.assignments.converse("satie", "ici", DIRECTOR)
+    w.assignments.tell(Conversation(agent="satie", text="ici"), DIRECTOR)
     assert launched(w).tools == ("Read", "Write", "Bash")
 
 
@@ -75,7 +76,7 @@ def test_346_c3_the_conversations_listed_are_this_agents_at_the_plan_and_the_rea
 
 def test_the_brief_says_whom_it_speaks_to_and_where_the_plan_is_and_names_no_command_that_acts(w):
     w.plans.talk("satie", "Où en est-on ?", DIRECTOR)
-    [talk] = w.assignments.owned("plan:plan").assignments
+    [talk] = w.assignments.owned_by(["plan:plan"])["plan:plan"].assignments
     assert talk.current is not None
     first = w.sessions.get(talk.current.id).messages[0].body
     for said in ("Directeur", "debussy plan show", "DIRECTOR", str(w.folder.parent)):
@@ -84,10 +85,10 @@ def test_the_brief_says_whom_it_speaks_to_and_where_the_plan_is_and_names_no_com
 
 
 def test_a_conversation_does_not_collide_with_the_directors_own_nor_a_boards(w):
-    w.assignments.converse("satie", "ici", DIRECTOR)
+    w.assignments.tell(Conversation(agent="satie", text="ici"), DIRECTOR)
     w.plans.talk("satie", "là", DIRECTOR)
     assert [c.name for c in w.assignments.agent("satie").conversations if c.owner == "director"] == ["talk-satie"]
-    assert [c.name for c in w.assignments.owned("plan:plan").assignments] == ["talk-plan-satie"]
+    assert [c.name for c in w.assignments.owned_by(["plan:plan"])["plan:plan"].assignments] == ["talk-plan-satie"]
 
 
 def test_346_c6_the_agents_page_and_the_owner_name_attribute_the_conversation_to_the_plan(w):
@@ -111,7 +112,7 @@ def test_a_recruit_awaits_the_director_while_a_conversation_of_the_plan_has_the_
 
 
 def test_the_directors_other_conversation_with_the_agent_makes_no_recruit_await(w):
-    said = w.assignments.converse("satie", "ici", DIRECTOR)
+    said = w.assignments.tell(Conversation(agent="satie", text="ici"), DIRECTOR)
     w.agent.finish(said.run, result="Dites.")
     w.sessions.sweep()
     assert {r.awaits for r in w.plans.recruits()} == {False}

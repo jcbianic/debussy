@@ -37,7 +37,7 @@ Collection = Annotated[str | None, typer.Option("--collection", help="A collecti
 @guarded
 def list_(collection: Collection = None, as_json: Json = False) -> None:
     """Each avatar the libraries offer, with its collection, and whether the instance has pulled it."""
-    found = wiring.debussy().assignments.avatars.list(collection)
+    found = wiring.debussy().library.avatars.list(collection)
     if as_json:
         typer.echo("[" + ",".join(a.model_dump_json() for a in found) + "]")
     else:
@@ -58,7 +58,7 @@ def pull(avatar: Names = [], collection: Collection = None) -> None:  # noqa: B0
     if not avatar and not collection:
         raise invalid("NOTHING_TO_PULL", "donnez au moins un --avatar ou une --collection")
     d = wiring.debussy()
-    done = d.assignments.avatars.pull(avatar, caller_of(d), collection=collection or "")
+    done = d.library.avatars.pull(avatar, caller_of(d), collection=collection or "")
     typer.echo("pulled: " + ", ".join(done) if done else "nothing to pull: the instance has them all")
 
 
@@ -66,7 +66,7 @@ def pull(avatar: Names = [], collection: Collection = None) -> None:  # noqa: B0
 @guarded
 def show(avatar: Annotated[str, typer.Option("--avatar", help="An avatar's file name (bach.png).")]) -> None:
     """An avatar pulled, and what its library holds now: the version and the weight of each image."""
-    avatars = wiring.debussy().assignments.avatars
+    avatars = wiring.debussy().library.avatars
     one = next((a for a in avatars.list() if a.name == avatar and a.state == "pulled"), None)
     if one is None:
         raise not_found("NO_AVATAR", f"{avatar} n'est pas un avatar tiré d'une bibliothèque")
@@ -80,7 +80,7 @@ def show(avatar: Annotated[str, typer.Option("--avatar", help="An avatar's file 
 def upgrade(avatar: Names) -> None:
     """Write the library's image over the instance's, and move the version. Refused when the library holds no other image."""
     d = wiring.debussy()
-    typer.echo("upgraded: " + ", ".join(d.assignments.avatars.replace(a, caller_of(d)) for a in dict.fromkeys(avatar)))
+    typer.echo("upgraded: " + ", ".join(d.library.avatars.replace(a, caller_of(d)) for a in dict.fromkeys(avatar)))
 
 
 @app.command()
@@ -88,4 +88,4 @@ def upgrade(avatar: Names) -> None:
 def keep(avatar: Names) -> None:
     """Keep the instance's image: move the version to the library's and write no file. The signal returns at its next change."""
     d = wiring.debussy()
-    typer.echo("kept: " + ", ".join(d.assignments.avatars.keep(a, caller_of(d)) for a in dict.fromkeys(avatar)))
+    typer.echo("kept: " + ", ".join(d.library.avatars.keep(a, caller_of(d)) for a in dict.fromkeys(avatar)))

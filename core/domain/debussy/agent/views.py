@@ -9,15 +9,16 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
-from debussy.agent import identity, rewording
+from debussy.agent import identity
 from debussy.agent import model as d
-from debussy.agent.identity import Agent, Persona
+from debussy.agent.identity import Agent
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 from debussy.kernel.usual import UsualRange
 from debussy.kernel.views import UsualRangeView, View
+from debussy.library import Persona, SkillNeed
 from debussy.session import Attachment, SessionState, SessionView
 
 
@@ -115,6 +116,29 @@ class Delegation(BaseModel):
         return checked_title(v)
 
 
+class Relief(BaseModel):
+    """The assignment `key` relieved (ADR 0042, D5): `tell` is what its relief is born and told (its birth, its text), `why` what the former
+    one's session is archived for."""
+
+    key: str
+    tell: AssignmentTell
+    why: str
+
+
+class Conversation(BaseModel):
+    """A message in one of an agent's conversations (ADR 0050): to `agent`, the Director's by default, or a brick above's (`at`, ADR 0079;
+    `director_only` False for a post's); `conversation` names one, `new` opens one; `preface` opens the message before the words."""
+
+    agent: str = ""
+    text: str = ""
+    at: Birth | None = None
+    director_only: bool = True
+    conversation: str = ""
+    new: bool = False
+    files: list[Attachment] = []
+    preface: str = ""
+
+
 class Learning(BaseModel):
     """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
 
@@ -122,26 +146,6 @@ class Learning(BaseModel):
     last: int = Field(default=5, ge=1, le=100)  # how many, when it is the last ones
 
     model_config = ConfigDict(extra="forbid")
-
-
-class Rewording(BaseModel):
-    """A draft the Director asks an agent to reword (ADR 0081): its text, the word of the surface it is written on (`brief-form`) and what
-    that surface points at (`ticket:7`; empty: nothing), an opaque pointer."""
-
-    draft: str = Field(max_length=50_000)
-    surface: str = Field(pattern=f"^{rewording.SURFACE}$")
-    about: str = Field(default="", max_length=120, pattern=r"^\S*$")
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class Reworded(View):
-    """The proposal of a rewording's session: `working` while its run goes, `held` while a barrier holds it (`why` says which), `done` with
-    the proposed `text`, `failed` with `why`."""
-
-    state: rewording.State
-    text: str = ""
-    why: str = ""
 
 
 class Hand(View):
@@ -1087,36 +1091,23 @@ class NewAgent(BaseModel):
     name: str
 
 
-class PersonaView(View):
-    """A persona of the instance (`personas/<word>.toml`, ADR 0096): its `word` (its identity), name, face and personality, and the agent
-    that plays it (`agent`, its id, and `agent_name`, what a person reads; both empty for a free persona). `state` says where it comes from:
-    `own`, `pulled` (with its `source`, `version` and `update`, as an avatar's) or, offered by a library, `offered` (T5)."""
+class FromTemplate(BaseModel):
+    """What the Director asks to have an agent drawn from a template: its `word`, the library it is pulled from (`source`, empty: the package's),
+    the `version` its screen showed (a source that moved since refuses) and the `pins` of the skills that screen named (skill -> version)."""
 
     word: str
-    name: str
-    face: str = ""
-    personality: str = ""
-    agent: str = ""
-    agent_name: str = ""
-    state: str = "own"  # `own`, `pulled` from a library (its line `[[persona]]`) or `offered` by one, not pulled yet
     source: str = ""
-    version: str = ""  # the short id of the version a pulled persona is at
-    update: str = ""  # the short id of the version its source holds when the file differs there
-
-
-class NewPersona(BaseModel):
-    """What the Director writes of a persona: a name, a face (a relative path of the instance's repository) and a personality."""
-
-    name: str
-    face: str = ""
-    personality: str = ""
+    version: str = ""
+    pins: dict[str, str] = {}
 
 
 class AgentCreated(View):
-    """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
+    """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name` (a template's word, for an agent
+    drawn from one). Asked not to apply (`create(..., apply=False)`), nothing is born: `id` is empty and `preview` says what would be written."""
 
     id: str
     name: str
+    preview: AgentPreview | None = None
 
 
 class AgentMerge(View):
@@ -1159,18 +1150,6 @@ class Citation(View):
     words: list[str]
     options: list[str]
     wrong: str = ""  # why this CLI lacks it (a word that is no command, an option it does not take); empty when it has it
-
-
-class SkillNeed(View):
-    """A skill an agent installs, as the catalogue stands to it (ADR 0088): `here` (the instance's, or pinned already), `to_pin` (a plugged
-    source offers it: `source` and `version`, the short id of its copy's commit, say what a pull would pin), `to_plug` (none offers it, and the agent
-    names `sources` to plug, one of which the Director may) or `unknown` (none offers it, nothing to plug)."""
-
-    name: str
-    state: str  # here | to_pin | to_plug | unknown
-    source: str = ""
-    version: str = ""
-    sources: list[str] = []  # for `to_plug`: the sources the agent says to look in, one button each
 
 
 class AgentPreview(View):
@@ -1235,84 +1214,6 @@ class Unfilled(View):
 
     agent: str
     posts: list[str]
-
-
-class Miscast(View):
-    """What is wrong in the instance's cast (`cast.toml`, ADR 0096), in the words of the personas, never an id: `orphans`, the personas whose
-    line names an agent that is gone; `unknown`, the words of a line that have no file; `doubles`, the personas two agents hold; `unreadable`,
-    why a file does not read (`cast.toml` or a persona's), empty when all read."""
-
-    orphans: list[str] = []
-    unknown: list[str] = []
-    doubles: list[str] = []
-    unreadable: str = ""
-
-    @property
-    def empty(self) -> bool:
-        return not (self.orphans or self.unknown or self.doubles or self.unreadable)
-
-
-class SkillSource(View):
-    """A library of skills the instance plugs in (`library.toml`): where it is read from, the version it is at (the short id of its
-    commit; empty when it is not copied on this machine) and its funnel: `available`, the skills its copy holds (None when `problem`
-    says why it gives nothing: a folder, no longer a library, ADR 0077, or a copy not made yet); `pulled`, the skills pinned from it,
-    those made the instance's own included; `adopted`, those of them installed on at least one agent; `used`, those a session called at least once (None when this answer did not read
-    the sessions: `Assignments.library_usage` does)."""
-
-    source: str
-    available: int | None
-    pulled: int
-    adopted: int
-    commit: str
-    path: str
-    problem: str = ""
-    used: int | None = None
-    offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
-
-
-class AvatarView(View):
-    """An avatar of a source's `avatars/` (state `offered`) or pulled into the instance's (`pulled`): its file's name, the source, the version
-    it was pulled at (short; empty while offered), and `update`, the short id of the version its source holds when the image differs there
-    (empty: it does not, or the source cannot say). `collection` is the sub-folder of `avatars/` it sits in at its source, empty outside any
-    (ADR 0088 D1, amended)."""
-
-    name: str
-    source: str
-    state: str
-    version: str = ""
-    update: str = ""
-    collection: str = ""
-
-
-class LibrarySkill(View):
-    """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
-    where); `pulled`, pinned in `library.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
-    (`skills/` for one of the instance's own), `path` its folder there; `update`, the short id of a newer version of that folder in the
-    library's copy (for one made its own: the library moved since); `folder`, the folder that holds it, relative to the root of its library
-    (`skills/` for an own one; a library limited to a folder, ADR 0077 D6, from that folder), in posix, `""` at the root; `agents`, those
-    that install it."""
-
-    name: str
-    description: str
-    source: str
-    path: str = ""
-    folder: str = ""
-    state: Literal["own", "pulled", "library"] = "library"
-    version: str = ""
-    update: str = ""
-    origin: str = ""
-    agents: list[str] = []
-    installed: bool = False  # on the agent the catalogue was read for
-
-
-class SkillDetail(View):
-    """A skill to read: its line of the catalogue, its `SKILL.md`, the other files of its folder (relative paths), and `diff`, the lines
-    of what its update changes (for one made its own: what its library changed since), empty when there is none."""
-
-    skill: LibrarySkill
-    text: str
-    files: list[str]
-    diff: list[str] = []
 
 
 class SkillUsage(View):

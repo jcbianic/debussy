@@ -112,24 +112,19 @@ from debussy.agent import (
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
-    AvatarView,
     ConnectorCatalogue,
     ConnectorPage,
-    DocumentList,
-    DocumentRead,
+    Conversation,
+    FromTemplate,
     Instructions,
-    LibrarySkill,
-    NewPersona,
-    PersonaView,
-    Reworded,
-    Rewording,
-    SkillDetail,
-    SkillSource,
     SkillUsage,
     StrictPlan,
     TemplateView,
 )
 from debussy.build import Debussy
+from debussy.documents import DocumentList, DocumentRead
+from debussy.instance import Reworded, Rewording
+from debussy.library import AvatarView, LibrarySkill, NewPersona, PersonaView, SkillDetail, SkillSource
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 from debussy_gateway.instance import SHOWN
@@ -209,7 +204,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/assignments/{key}/close", response_model=AssignmentView)
     def close_assignment(key: str, body: Closing, who: Who) -> AssignmentView:
-        return bricks().assignments.close(key, body.outcome, caller=who)
+        return bricks().assignments.archive(key, who, outcome=body.outcome)
 
     @r.get("/assignments/{key}/persona", response_model=AgentPersona | None)
     def assignment_persona(key: str) -> AgentPersona | None:
@@ -260,79 +255,79 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:
-        return bricks().assignments.skills.sources()
+        return bricks().library.skills.sources()
 
     @r.get("/skills/sources/usage", response_model=list[SkillSource])
     def skill_sources_usage() -> list[SkillSource]:
-        return bricks().assignments.library_usage()
+        return bricks().library.skills.sources(used=True)
 
     @r.post("/skills/sources", response_model=SkillSource, status_code=201)
     def plug_skill_source(body: SourceRef, who: Who) -> SkillSource:
-        return bricks().assignments.skills.add(body.source, who)
+        return bricks().library.skills.add(body.source, who)
 
     @r.post("/skills/sources/remove", status_code=204)
     def unplug_skill_source(body: SourceRef, who: Who) -> None:
-        bricks().assignments.skills.remove(body.source, who)
+        bricks().library.skills.remove(body.source, who)
 
     @r.post("/skills/sources/update", response_model=list[SkillSource])
     def update_skill_sources(body: SourceRef, who: Who) -> list[SkillSource]:
-        return bricks().assignments.skills.update(body.source, who)
+        return bricks().library.skills.update(body.source, who)
 
     @r.get("/skills", response_model=list[LibrarySkill])
     def skill_catalogue(agent: str = "") -> list[LibrarySkill]:
-        return bricks().assignments.skills.catalogue(agent)
+        return bricks().library.skills.catalogue(agent)
 
     @r.get("/skills/{name}", response_model=SkillDetail)
     def skill_detail(name: str) -> SkillDetail:
-        return bricks().assignments.skills.show(name)
+        return bricks().library.skills.show(name)
 
     @r.post("/skills/pull", response_model=list[str])
     def pull_skills(body: Names, who: Who) -> list[str]:
-        return bricks().assignments.skills.pull(body.skills, who)
+        return bricks().library.skills.pull(body.skills, who)
 
     @r.post("/skills/upgrade", response_model=list[str])
     def upgrade_skills(body: Names, who: Who) -> list[str]:
-        return bricks().assignments.skills.upgrade(body.skills, who)
+        return bricks().library.skills.upgrade(body.skills, who)
 
     @r.post("/skills/drop", response_model=list[str])
     def drop_skills(body: Names, who: Who) -> list[str]:
-        return bricks().assignments.skills.drop(body.skills, who)
+        return bricks().library.skills.drop(body.skills, who)
 
     @r.post("/skills/write", response_model=SkillDetail, status_code=201)
     def write_skill(body: NewSkill, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.write(body.name, body.description, who)
         return skills.show(body.name)
 
     @r.post("/skills/{name}/own", response_model=SkillDetail)
     def own_skill(name: str, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.own(name, who)
         return skills.show(name)
 
     @r.post("/skills/{name}/unlock", response_model=SkillDetail)
     def unlock_skill(name: str, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.unlock(name, who)
         return skills.show(name)
 
     @r.put("/skills/{name}", response_model=SkillDetail)
     def edit_skill(name: str, body: SkillText, who: Who) -> SkillDetail:
-        skills = bricks().assignments.skills
+        skills = bricks().library.skills
         skills.edit(name, body.text, who)
         return skills.show(name)
 
     @r.get("/agents/{id}/documents", response_model=DocumentList)
     def agent_documents(id: str) -> DocumentList:
-        return bricks().assignments.documents.listing(id)
+        return bricks().documents.listing(id)
 
     @r.get("/agents/{id}/documents/read", response_model=DocumentRead)
     def agent_document(id: str, path: str) -> DocumentRead:
-        return bricks().assignments.documents.read(id, path)
+        return bricks().documents.read(id, path)
 
     @r.put("/agents/{id}/documents", response_model=DocumentRead)
     def edit_agent_document(id: str, body: Edit, who: Who) -> DocumentRead:
-        return bricks().assignments.documents.write(id, body.path, body.text, who)
+        return bricks().documents.write(id, body.path, body.text, who)
 
     @r.get("/agents/{id}/instructions", response_model=Instructions)
     def agent_instructions(id: str) -> Instructions:
@@ -344,63 +339,65 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/personas", response_model=list[PersonaView])
     def list_personas() -> list[PersonaView]:
-        return bricks().assignments.personas.list()
+        return bricks().library.personas.list()
 
     @r.get("/personas/offered", response_model=list[PersonaView])
     def offered_personas() -> list[PersonaView]:
-        return bricks().assignments.personas.offered()
+        return bricks().library.personas.offered()
 
     @r.post("/personas/pull", response_model=list[str])
     def pull_personas(body: PersonaPull, who: Who) -> list[str]:
-        return bricks().assignments.personas.pull(body.words, who, body.version)
+        return bricks().library.personas.pull(body.words, who, body.version)
 
     @r.get("/personas/{word}/upstream", response_class=Response, responses={200: {"content": {"text/plain": {}}}})
     def persona_upstream(word: str) -> Response:
-        return Response(bricks().assignments.personas.upstream(word), media_type="text/plain; charset=utf-8")
+        return Response(bricks().library.personas.upstream(word), media_type="text/plain; charset=utf-8")
 
     @r.post("/personas/{word}/replace", status_code=204, response_class=Response)
     def replace_persona(word: str, who: Who) -> None:
-        bricks().assignments.personas.replace(word, who)
+        bricks().library.personas.replace(word, who)
 
     @r.post("/personas/{word}/keep", status_code=204, response_class=Response)
     def keep_persona(word: str, who: Who) -> None:
-        bricks().assignments.personas.keep(word, who)
+        bricks().library.personas.keep(word, who)
 
     @r.post("/personas", response_model=PersonaView, status_code=201)
     def create_persona(body: NewPersona, who: Who) -> PersonaView:
-        return bricks().assignments.personas.write("", body.name, body.face, body.personality, who)
+        return bricks().library.personas.write("", body.name, body.face, body.personality, who)
 
     @r.put("/personas/{word}", response_model=PersonaView)
     def write_persona(word: str, body: NewPersona, who: Who) -> PersonaView:
-        return bricks().assignments.personas.write(word, body.name, body.face, body.personality, who)
+        return bricks().library.personas.write(word, body.name, body.face, body.personality, who)
 
     @r.post("/personas/{word}/rename", response_model=PersonaView)
     def rename_persona(word: str, body: Renaming, who: Who) -> PersonaView:
-        return bricks().assignments.personas.rename(word, body.to, who)
+        return bricks().library.personas.rename(word, body.to, who)
 
     @r.delete("/personas/{word}", status_code=204, response_class=Response)
     def drop_persona(word: str, who: Who) -> Response:
-        bricks().assignments.personas.drop(word, who)
+        bricks().library.personas.drop(word, who)
         return Response(status_code=204)
 
     @r.post("/agents/rewordings", response_model=Told, status_code=201)
     def reword(body: Rewording, who: Who) -> Told:
-        return bricks().assignments.reword(body, who)
+        return bricks().instance.reword(body, who)
 
     @r.get("/agents/rewordings/{session}", response_model=Reworded)
     def reworded(session: str) -> Reworded:
-        return bricks().assignments.reworded(session)
+        return bricks().instance.reworded(session)
 
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk, who: Who) -> Told:
-        return bricks().assignments.converse(
-            id,
-            body.text,
+        return bricks().assignments.tell(
+            Conversation(
+                agent=id,
+                text=body.text,
+                conversation=body.conversation,
+                new=body.new,
+                files=body.files,
+                preface=bricks().documents.question(id, body.document) if body.document else "",
+            ),
             who,
-            conversation=body.conversation,
-            new=body.new,
-            files=body.files,
-            about=body.document,
         )
 
     @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)
@@ -417,38 +414,41 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/templates", response_model=list[TemplateView])
     def list_templates() -> list[TemplateView]:
-        return bricks().assignments.templates.list()
+        return bricks().assignments.templates()
 
     @r.get("/templates/{word}/preview", response_model=AgentPreview)
-    def preview_template(word: str, source: str) -> AgentPreview:
-        return bricks().assignments.templates.preview(word, source)
+    def preview_template(word: str, source: str, who: Who) -> AgentPreview:
+        shown = bricks().assignments.create(FromTemplate(word=word, source=source), who, apply=False).preview
+        assert shown is not None
+        return shown
 
     @r.post("/templates/{word}/pull", response_model=TemplateView)
     def pull_template(word: str, body: TemplatePull, who: Who) -> TemplateView:
-        return bricks().assignments.templates.pull(word, who, source=body.source, version=body.version, pins=body.pins)
+        pulled = bricks().assignments.create(FromTemplate(word=word, source=body.source, version=body.version, pins=body.pins), who)
+        return TemplateView(id=word, state="pulled", agent=pulled.id, source=body.source)
 
     @r.get("/avatars", response_model=list[AvatarView])
     def list_avatars() -> list[AvatarView]:
-        return bricks().assignments.avatars.list()
+        return bricks().library.avatars.list()
 
     @r.post("/avatars/pull", response_model=list[str])
     def pull_avatars(body: AvatarNames, who: Who) -> list[str]:
-        return bricks().assignments.avatars.pull(body.avatars, who, collection=body.collection)
+        return bricks().library.avatars.pull(body.avatars, who, collection=body.collection)
 
     @r.get("/avatars/{w}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar(w: str) -> Response:
-        return shown(bricks().assignments.avatars.image(w), w)
+        return shown(bricks().library.avatars.image(w), w)
 
     @r.get("/avatars/{w}/upstream", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar_upstream(w: str) -> Response:
-        return shown(bricks().assignments.avatars.upstream(w), w)
+        return shown(bricks().library.avatars.upstream(w), w)
 
     @r.post("/avatars/{w}/replace", status_code=204, response_class=Response)
     def replace_avatar(w: str, who: Who) -> None:
-        bricks().assignments.avatars.replace(w, who)
+        bricks().library.avatars.replace(w, who)
 
     @r.post("/avatars/{w}/keep", status_code=204, response_class=Response)
     def keep_avatar(w: str, who: Who) -> None:
-        bricks().assignments.avatars.keep(w, who)
+        bricks().library.avatars.keep(w, who)
 
     return r

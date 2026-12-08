@@ -353,13 +353,16 @@ class AssignmentStore:
         *,
         owner: Owner | None = None,
         role: str = "",
+        thread: str = "",
         archived: bool | None = None,
         delegation: bool = False,
         given_by: str = "",
         born_of: Sequence[tuple[str, str]] = (),
     ) -> int:
         """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
-        sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of)
+        sql, args = self._where(
+            owner=owner, role=role, thread=thread, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of
+        )
         source = "assignments" if archived is None else f"({_LISTED})"
         return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
 
@@ -408,26 +411,29 @@ class AssignmentStore:
     def reach(self, owners: Sequence[tuple[str, Owner]], depth: int) -> tuple[list[Beneath], list[tuple[str, int | None, str]]]:
         """What each owner (`root`, its owner) reaches down to `depth` levels (0 for its own assignments): its assignments, as
         `Beneath`, and the sessions of those assignments and those given to the owner by hand, archived ones too, newest first, as
-        `(root, assignment id or None, session id)`. Two reads, whatever the number of owners and levels; no count, no cost."""
-        given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
-        found = self._db.execute(
-            f"{_REACH} SELECT d.root, d.depth, d.parent, a.id, a.name, a.role, a.born_at, a.thread FROM d JOIN assignments a ON a.id = d.id",
-            (given, depth - 1),
-        ).fetchall()
-        links = self._links(given, depth)
-        return [Beneath(*r) for r in found], [(r[0], r[1], r[2]) for r in links]
+        `(root, assignment id or None, session id)`. One climb, one read, whatever the number of owners and levels; no count, no cost."""
+        rows = self._climb(owners, depth, assignments=True)
+        return [Beneath(r[1], r[3], r[4], r[2], r[5], r[6], r[7], r[8]) for r in rows if r[0] == "a"], [
+            (r[1], r[2], r[9]) for r in rows if r[0] == "s"
+        ]
 
     def below(self, owners: Sequence[tuple[str, Owner]], depth: int) -> list[tuple[str, str]]:
-        """The sessions each owner (`root`, its owner) reaches, as `(root, session id)`, newest first: `reach`'s second read alone."""
-        return [(r[0], r[2]) for r in self._links(json.dumps([[root, o.kind, o.ref] for root, o in owners]), depth)]
+        """The sessions each owner (`root`, its owner) reaches, as `(root, session id)`, newest first: `reach`'s climb, its sessions alone."""
+        return [(r[1], r[9]) for r in self._climb(owners, depth, assignments=False)]
 
-    def _links(self, given: str, depth: int) -> list[sqlite3.Row]:
+    def _climb(self, owners: Sequence[tuple[str, Owner]], depth: int, *, assignments: bool) -> list[sqlite3.Row]:
+        """The one climb below the owners, `reach` and `below` read: rows `(kind, root, assignment id, depth, parent, name, role, born_at,
+        thread, session id, started_at, rowid)`, `a` for an assignment reached (what `assignments` asks), `s` for a session, newest first."""
+        given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
         return self._db.execute(
-            f"{_REACH} SELECT d.root AS root, d.id AS aid, s.id AS sid, s.started_at AS at, s.rowid AS n FROM d CROSS JOIN sessions s"
+            f"{_REACH} SELECT 'a' AS k, d.root, d.id, d.depth, d.parent, a.name, a.role, a.born_at, a.thread, NULL, NULL AS at, NULL AS n"
+            " FROM d JOIN assignments a ON a.id = d.id WHERE ?"
+            " UNION ALL SELECT 's', d.root, d.id, NULL, NULL, NULL, NULL, NULL, NULL, s.id, s.started_at, s.rowid FROM d CROSS JOIN sessions s"
             " ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref"
-            " UNION ALL SELECT p.root, NULL, s.id, s.started_at, s.rowid FROM p CROSS JOIN sessions s ON s.owner_kind = p.kind AND s.owner_ref = p.ref"
+            " UNION ALL SELECT 's', p.root, NULL, NULL, NULL, NULL, NULL, NULL, NULL, s.id, s.started_at, s.rowid FROM p CROSS JOIN sessions s"
+            " ON s.owner_kind = p.kind AND s.owner_ref = p.ref"
             " ORDER BY at DESC, n DESC",
-            (given, depth - 1),
+            (given, depth - 1, assignments),
         ).fetchall()
 
     def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:

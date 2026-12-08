@@ -222,7 +222,7 @@ class Pass:
 
     def handler(self, card: int) -> AssignmentView | None:
         """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
-        return self._agents.owned(f"card:{card}").assignment()
+        return self._agents.owned_by([f"card:{card}"])[f"card:{card}"].assignment()
 
     def run(self, archivable: int) -> Released:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
@@ -326,7 +326,7 @@ class Pass:
         """The assignment of the board that holds the session a notice went to, and its rank among its post's births; None when
         none does. Read with the lock released."""
         assert s.steward is not None
-        owned = self._agents.owned(f"board:{s.steward.board}")
+        owned = self._agents.owned_by([f"board:{s.steward.board}"])[f"board:{s.steward.board}"]
         for a in owned.assignments:
             if a.current is not None and a.current.id == told.session:
                 return a, d.relief_rank(owned.assignments, a.key)

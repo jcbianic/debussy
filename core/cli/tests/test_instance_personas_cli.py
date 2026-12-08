@@ -7,8 +7,8 @@ import subprocess
 import pytest
 
 from debussy import git
-from debussy.agent import Library
 from debussy.kernel.caller import DIRECTOR
+from debussy.library import FILE, Upstream
 
 
 def test_migrate_is_no_longer_a_command(cli):
@@ -40,8 +40,8 @@ def remote(world, tmp_path):
         git.clone(f"file://{root}", here)
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.personas = type(world.assignments.personas)(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.fonds(tmp_path / "rt", fetch)
+    world.library.personas = type(world.library.personas)(Upstream(world.folder.parent / FILE, tmp_path / "rt" / "library", fetch=fetch))
     return root
 
 
@@ -65,7 +65,7 @@ def test_a_persona_changed_upstream_is_upgraded_or_kept_and_a_session_may_not(cl
     assert cli("instance", "personas", "keep", "--persona", "farrenc").exit_code == 3  # nothing changed upstream
     (remote / "personas" / "farrenc.toml").write_text(FARRENC.replace("Farrenc", "Farrenc II"))
     commit(remote)
-    world.assignments.skills.update("", DIRECTOR)
+    world.library.skills.update("", DIRECTOR)
     assert "update" in next(x for x in cli("instance", "personas", "list").output.splitlines() if x.startswith("farrenc"))
     env = {"DEBUSSY_SESSION_ID": spawn("alpha").session}
     assert cli("instance", "personas", "upgrade", "--persona", "farrenc", env=env).exit_code == 3
@@ -73,6 +73,6 @@ def test_a_persona_changed_upstream_is_upgraded_or_kept_and_a_session_may_not(cl
     assert here.read_text() == FARRENC
     (remote / "personas" / "farrenc.toml").write_text(FARRENC.replace("Farrenc", "Farrenc III"))
     commit(remote)
-    world.assignments.skills.update("", DIRECTOR)
+    world.library.skills.update("", DIRECTOR)
     assert cli("instance", "personas", "upgrade", "--persona", "farrenc").output.strip() == "upgraded: farrenc"
     assert "Farrenc III" in here.read_text()

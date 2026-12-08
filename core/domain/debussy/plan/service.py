@@ -15,7 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import overload
 
-from debussy.agent import Assignments, Birth
+from debussy.agent import Assignments, Birth, Conversation
 from debussy.board import Boards, Talks
 from debussy.card import Arm, Cards, CardView, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
@@ -216,7 +216,9 @@ class Plan:
         with self._lock:
             team = definition.recruits(self._store.definition()[0])
         known = {a.id: a for a in self._agents.agents().agents} if self._agents else {}
-        mine = [a for a in self._agents.owned(OWNER).assignments if a.thread == "talk" and not a.archived] if self._agents else []
+        mine = (
+            [a for a in self._agents.owned_by([OWNER])[OWNER].assignments if a.thread == "talk" and not a.archived] if self._agents else []
+        )
         return [
             PlanRecruit(
                 agent=id,
@@ -262,12 +264,16 @@ class Plan:
             brief=prompts.talk(str(workdir)),
             read_only=True,
         )
-        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+        return self._agents.tell(
+            Conversation(agent=agent, text=text, at=birth, conversation=conversation, new=new, files=list(files)), caller
+        )
 
     def talks(self, agent: str) -> Talks:
         """The conversations `agent` holds with the Director about the plan, newest first, archived ones too, and how it is held to read
         them (`Talks.read_only`, the board's default)."""
-        mine = [a for a in self._agents.owned(OWNER).assignments if a.thread == "talk" and a.role == agent] if self._agents else []
+        mine = (
+            [a for a in self._agents.owned_by([OWNER])[OWNER].assignments if a.thread == "talk" and a.role == agent] if self._agents else []
+        )
         return Talks(conversations=mine)
 
     def named(self, owners: Iterable[str]) -> dict[str, str]:

@@ -148,3 +148,33 @@ def test_the_next_assignment_is_a_new_version_and_the_one_under_way_keeps_its_ow
     world.assignments.edit("lead", AgentEdit(instructions="Autre façon.", fingerprint=fp), DIRECTOR)
     world.assignments.tell(AssignmentTell(name="lead-2", text="x", birth=Birth(role="lead", owner="ticket:2")))
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(2, 1), (1, 1)]
+
+
+class Recorded:
+    """A draft that has committed every file it is asked of, at a made-up commit."""
+
+    def __init__(self, root):
+        self.root = root
+
+    def record(self, paths, said, caller):
+        return None
+
+    def removed(self):
+        return set()
+
+    def committed(self, path):
+        return "abc1234" if path == "agents/lead.toml" else None
+
+
+def test_the_instructions_say_the_file_committed_in_the_draft_with_its_short_id(tmp_path):
+    from conftest import World
+
+    folder = tmp_path / "shelf"
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "lead.toml").write_text(FILE)
+    world = World(folder=folder, draft=Recorded(tmp_path))
+    assert world.assignments.instructions("lead").commit.model_dump() == {"state": "committed", "hash": "abc1234", "why": ""}
+
+
+def test_the_instructions_say_written_when_the_draft_commits_nothing(world, lead):
+    assert world.assignments.instructions("lead").commit.state == "written"

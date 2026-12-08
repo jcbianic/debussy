@@ -64,7 +64,7 @@ def test_a_card_s_handler_is_born_at_its_director_s_runner_and_its_stewards_at_t
     assert handler_runner(act, card) == runner
     (opened,) = orders(act, runner, "site.")
     assert (opened.kind, opened.ref, json.loads(opened.body)["repositories"]) == ("site.open", str(card), ["app"])
-    [steward] = act.assignments.owned(f"board:{id}").assignments
+    [steward] = act.assignments.owned_by([f"board:{id}"])[f"board:{id}"].assignments
     assert act.sessions.get(steward.current.id).session.runner == ""  # the board's steward goes by no card: it stays at the Hub
 
 

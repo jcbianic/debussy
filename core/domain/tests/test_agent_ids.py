@@ -7,7 +7,7 @@ import tomllib
 import pytest
 
 from debussy import agent as agent_brick
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AssignmentTell, Birth, FromTemplate, NewAgent
 from debussy.ids import is_issued
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -53,21 +53,22 @@ def test_an_agent_is_created_in_an_instance_only(world, tmp_path):
 
 
 def test_a_pull_writes_the_agent_at_an_emitted_id_under_the_template_it_comes_from(world):
-    pulled = world.assignments.templates.pull("archivist", DIRECTOR)
-    assert is_issued(pulled.agent) and world.registry.known(pulled.agent, "agent") and pulled.id == "archivist"
-    written = (agents_of(world) / f"{pulled.agent}.toml").read_text()
+    pulled = world.assignments.create(FromTemplate(word="archivist"), DIRECTOR)
+    assert is_issued(pulled.id) and world.registry.known(pulled.id, "agent") and pulled.name == "archivist"
+    written = (agents_of(world) / f"{pulled.id}.toml").read_text()
     assert written.startswith('template = "archivist"\n') and not (agents_of(world) / "archivist.toml").exists()
-    assert [(t.id, t.state, t.agent) for t in world.assignments.templates.list() if t.id == "archivist"] == [
-        ("archivist", "pulled", pulled.agent)
-    ]
-    assert refusal(lambda: world.assignments.templates.pull("archivist", DIRECTOR)) == (Kind.REFUSED, "EXISTS")  # the same template, twice
+    assert [(t.id, t.state, t.agent) for t in world.assignments.templates() if t.id == "archivist"] == [("archivist", "pulled", pulled.id)]
+    assert refusal(lambda: world.assignments.create(FromTemplate(word="archivist"), DIRECTOR)) == (
+        Kind.REFUSED,
+        "EXISTS",
+    )  # the same template, twice
 
 
 def test_a_refused_pull_names_the_agent_that_already_comes_from_the_template(world):
-    pulled = world.assignments.templates.pull("archivist", DIRECTOR)
+    pulled = world.assignments.create(FromTemplate(word="archivist"), DIRECTOR)
     with pytest.raises(DomainError) as e:
-        world.assignments.templates.pull("archivist", DIRECTOR)
-    assert pulled.agent in e.value.why
+        world.assignments.create(FromTemplate(word="archivist"), DIRECTOR)
+    assert pulled.id in e.value.why
 
 
 def test_an_id_is_never_a_template_s_word_nor_a_file_that_is_there(world, monkeypatch):
@@ -115,7 +116,7 @@ def test_a_hand_written_file_at_the_form_of_an_id_that_bears_a_template_is_the_a
     agents_of(world).mkdir()
     (agents_of(world) / "p3d9ra.toml").write_text('template = "archivist"\ninstructions = "Écrit à la main."\n')
     assert [a.state for a in world.assignments.answers(["archivist"]).agents] == ["here"]
-    assert refusal(lambda: world.assignments.templates.pull("archivist", DIRECTOR))[0] == Kind.REFUSED
+    assert refusal(lambda: world.assignments.create(FromTemplate(word="archivist"), DIRECTOR))[0] == Kind.REFUSED
 
 
 def test_a_file_named_by_a_word_is_still_read_until_the_ids_are_issued(world):

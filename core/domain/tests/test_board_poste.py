@@ -206,7 +206,7 @@ def test_a_board_that_says_steward_false_after_its_conversations_began_has_them_
     world.define("livraison", TWO)
     world.boards.tell("livraison", "bonjour")
     world.define("livraison", TWO.replace('name = "Livraison"', 'name = "Livraison"\nsteward = false'))
-    a = next(a for a in world.assignments.owned("board:livraison").assignments if a.name == "steward-livraison")
+    a = next(a for a in world.assignments.owned_by(["board:livraison"])["board:livraison"].assignments if a.name == "steward-livraison")
     assert world.boards._birth_of(world.boards._store.board("livraison"), a) is None
 
 
@@ -214,7 +214,7 @@ def test_the_relief_of_a_board_steward_is_found_by_its_thread_whatever_its_assig
     world.define("livraison", TWO)
     world.boards.tell("livraison", "bonjour")
     world.ledger.db.execute("UPDATE assignments SET name = 'autre' WHERE name = 'steward-livraison'")
-    a = next(a for a in world.assignments.owned("board:livraison").assignments if a.name == "autre")
+    a = next(a for a in world.assignments.owned_by(["board:livraison"])["board:livraison"].assignments if a.name == "autre")
     assert a.thread == "steward"
     birth = world.boards._birth_of(world.boards._store.board("livraison"), a)
     assert birth is not None and birth.thread == "steward"

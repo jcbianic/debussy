@@ -1,5 +1,5 @@
 """skill: the skills of an agent, the instance's catalogue and the libraries they come from (ADR 0066, ADR 0077). Each verb parses its
-options, calls `Assignments.skills`, prints.
+options, calls `Upstream.skills`, prints.
 
     debussy agent skill list [--id AGENT] [--json]       every skill: the instance's (skills/), pulled, or offered by a library, with its
                                                          version and its update; those installed on the agent marked
@@ -22,7 +22,8 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import LibrarySkill, SkillUsage
+from debussy.agent import SkillUsage
+from debussy.library import LibrarySkill
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -38,7 +39,7 @@ Names = Annotated[list[str], typer.Option("--skill", help="A skill's name; repea
 def list_(id: Annotated[str, typer.Option("--id", help="Mark the skills installed on this agent.")] = "", as_json: Json = False) -> None:
     """Every skill: the instance's, pulled (with its version, and its update), or offered by a library; with --id, those installed on
     that agent marked."""
-    found = wiring.debussy().assignments.skills.catalogue(id)
+    found = wiring.debussy().library.skills.catalogue(id)
     if as_json:
         typer.echo("[" + ",".join(s.model_dump_json() for s in found) + "]")
     else:
@@ -56,7 +57,7 @@ def catalogue_line(s: LibrarySkill) -> str:
 def show(skill: Annotated[str, typer.Option("--skill", help="A skill's name.")], as_json: Json = False) -> None:
     """A skill of the catalogue: where it comes from, its SKILL.md, the other files of its folder and what its update changes."""
     output(
-        wiring.debussy().assignments.skills.show(skill),
+        wiring.debussy().library.skills.show(skill),
         as_json,
         lambda s: (
             catalogue_line(s.skill).strip()
@@ -95,7 +96,7 @@ def usage_line(u: SkillUsage) -> str:
 def pull(skill: Names) -> None:
     """Pull skills from the libraries that offer them: pinned at the version their copy holds (library.toml), downloaded."""
     d = wiring.debussy()
-    typer.echo("pulled: " + (", ".join(d.assignments.skills.pull(skill, caller_of(d))) or "nothing new"))
+    typer.echo("pulled: " + (", ".join(d.library.skills.pull(skill, caller_of(d))) or "nothing new"))
 
 
 @skills.command()
@@ -103,7 +104,7 @@ def pull(skill: Names) -> None:
 def upgrade(skill: Annotated[list[str], typer.Option("--skill", help="A skill pulled (default: each that has an update).")] = []) -> None:  # noqa: B006
     """Move skills pulled to their update: the version their library's copy holds (`library source update` reads it again first)."""
     d = wiring.debussy()
-    typer.echo("upgraded: " + (", ".join(d.assignments.skills.upgrade(skill, caller_of(d))) or "nothing"))
+    typer.echo("upgraded: " + (", ".join(d.library.skills.upgrade(skill, caller_of(d))) or "nothing"))
 
 
 @skills.command()
@@ -111,7 +112,7 @@ def upgrade(skill: Annotated[list[str], typer.Option("--skill", help="A skill pu
 def own(skill: Annotated[str, typer.Option("--skill", help="A skill pulled.")]) -> None:
     """Make a skill pulled the instance's own: copied into skills/, to edit; it follows its library no more."""
     d = wiring.debussy()
-    d.assignments.skills.own(skill, caller_of(d))
+    d.library.skills.own(skill, caller_of(d))
     typer.echo(f"skills/{skill}: the instance's own")
 
 
@@ -120,7 +121,7 @@ def own(skill: Annotated[str, typer.Option("--skill", help="A skill pulled.")]) 
 def unlock(skill: Annotated[str, typer.Option("--skill", help="A skill pulled, or the instance's own.")]) -> None:
     """Make a skill callable by the model: made the instance's own if it is pulled, its disable-model-invocation line removed."""
     d = wiring.debussy()
-    d.assignments.skills.unlock(skill, caller_of(d))
+    d.library.skills.unlock(skill, caller_of(d))
     typer.echo(f"skills/{skill}: callable by the model")
 
 
@@ -132,7 +133,7 @@ def write(
 ) -> None:
     """Write a skill of the instance from nothing: skills/<name>/SKILL.md, to fill."""
     d = wiring.debussy()
-    d.assignments.skills.write(skill, description, caller_of(d))
+    d.library.skills.write(skill, description, caller_of(d))
     typer.echo(f"skills/{skill}/SKILL.md written")
 
 
@@ -141,4 +142,4 @@ def write(
 def drop(skill: Names) -> None:
     """Take skills out of the catalogue: a pulled one unpinned, one of the instance deleted. Refused while an agent installs one."""
     d = wiring.debussy()
-    typer.echo("dropped: " + ", ".join(d.assignments.skills.drop(skill, caller_of(d))))
+    typer.echo("dropped: " + ", ".join(d.library.skills.drop(skill, caller_of(d))))

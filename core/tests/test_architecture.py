@@ -47,10 +47,11 @@ NOT_BRICKS = {
     "ids",
     "worksite",
     "library",
+    "documents",
     "runners",
     "timing",
 }  # timing: the relevé, neither brick nor module, imported by the edges alone (ADR 0100)
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library", "runners"]
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library", "documents", "runners"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -103,7 +104,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "remote", "performer", "local", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents", "personas", "connectors"},
+    "agent": {"service", "store", "templates", "folder", "installed", "context", "connectors"},
     "board": {"service", "store", "files"},
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
     "card": {"service", "store", "pass_", "servers"},
@@ -132,7 +133,13 @@ ADAPTERS = {
         "copies",
         "performer",
     },  # performer: the atelier's half, a folder (card 300); copies: the seat's copies of the repositories it reads, a folder, a lock, a thread (card 226)
-    "library": {"service"},  # model is pure
+    "library": {
+        "service",
+        "avatars",
+        "personas",
+        "skills",
+    },  # model, persona and skill are pure; avatars reads and writes the instance's `avatars/` (card 385, T1), personas its `personas/` and `cast.toml` (T2), skills its `skills/` and the copies of the libraries (T3)
+    "documents": {"service"},  # the files it reads and writes, and its trace (card 385, T6); model is pure
     "runners": {"service", "store", "hub", "http", "serve"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
@@ -226,7 +233,7 @@ def _imports(path: Path) -> set[str]:
 def test_the_library_leaves_git_and_the_copies_to_the_upstream():
     # ADR 0088, ADR 0093: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the module library's; the
     # skills' library only reads skills from what it hands back, and no file of Agent runs git.
-    imported = _imports(DOMAIN / "agent" / "library.py")
+    imported = _imports(DOMAIN / "agent" / "installed.py")
     assert not {m for m in imported if m == "debussy.git" or m.startswith("debussy.git.")}
     assert "debussy.library" in imported
     for path in (DOMAIN / "agent").glob("*.py"):
@@ -422,10 +429,7 @@ FOR_TESTS = {
     "agent": {
         "Agent",
         "parse_agent",
-        "Persona",
-        "Library",
-        "Avatars",
-    },  # an agent and its persona a test declares or reads (Board no longer reads the grammar: ADR 0067); a library of skills and the avatars it offers, which a test plugs a played source into
+    },  # an agent a test declares or reads (Board no longer reads the grammar: ADR 0067)
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -448,6 +452,7 @@ FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
 FOR_TESTS["library"] = set()
+FOR_TESTS["documents"] = set()
 FOR_TESTS["plan"] = set()
 FOR_TESTS["runners"] = {
     "PROTOCOL",
@@ -460,6 +465,13 @@ FOR_TESTS["git"] = {
     "IssueProject",
 }  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS: dict[str, set[str]] = {
+    "library": {
+        "head",
+        "offers",
+        "plug",
+        "refs",
+        "unplug",
+    },  # card 385 (T3): the upstream's own, read by the catalogue of skills (`library/skills.py`) beside it, which Agent's library used from outside; a test plugs a source by them
     "runners": set(),  # the orders (card 300): Session writes, reads and proves them (300-1.3, 300-1.4), and its performer pushes them (300-1.5)
 }  # `deposit` is the CLI's verb since it deposits a set
 
@@ -535,15 +547,15 @@ def test_every_name_and_verb_of_an_interface_has_a_user_outside():
 
 
 def test_the_usage_guard_reads_every_verb_the_pin_counts(monkeypatch):
-    """A public verb added to `Personas`, which Assignments holds and no production code outside Agent calls, fails the guard."""
-    from debussy.agent.personas import Personas
+    """A public verb added to `Personas`, which the fonds holds and no production code outside the library calls, fails the guard."""
+    from debussy.library.personas import Personas
 
     monkeypatch.setattr(Personas, "invented", lambda self: None, raising=False)
     verbs.cache_clear()
     try:
-        assert "Personas.invented" in verbs("agent")
+        assert "Personas.invented" in verbs("library")
         unused = interface_unused(
-            exported("agent"), set(exported("agent")), [v.partition(".")[2] for v in verbs("agent")], "", set(), set()
+            exported("library"), set(exported("library")), [v.partition(".")[2] for v in verbs("library")], "", set(), set()
         )
         assert "invented(): a verb nothing outside calls" in unused
     finally:
@@ -623,9 +635,9 @@ INTERFACE = {
     # card 307 (T2): + StrictPlan, strict_plan: what the passage to strict does with a key naming some servers, drawn by the domain for the
     # CLI's refusal and the console's dialog (GET /agents/{id}/strict). 73 -> 74 names, 96 -> 97 verbs
     "agent": (
-        76,
-        98,
-    ),  # card 353 (T1b): + tuning, Tuned: the tuning a card of an agent would have (what is retained, where each value comes from, what is cleared and not held), which Card reads to refuse and to write what the harness does not hold, and the form shows; the harnesses it lists stay nested (TunedHarness); card 353 (T1a): + Tuning: what a card asks of the agent that takes it at its creation (harness, model, effort), which Card reads and Birth carries, laid over the agent where its assignment is born (ADR 0115); card 318 (T3b): - Migrated, - migrate (the former `[persona]` block is no longer read); the polled reads' climbs: + roots, whom each session works for in the end, a level of every climb per read, which Card asks to place the queue's jobs on their cards and a session at its home instead of climbing session by session through `get` (measured on an instance: two thirds of the Card pass and of the sidebar's counts); 300-4.1 (ADR 0106): + SCHEMA_V15, the migration `schema.py` imports for assignments.runner, the runner an agent is born at (the verbs stay: Birth carries the field); the polled reads' CPU: + naming, a scope in which the agents' files are `stat`ed once for a read that names agents many
+        65,
+        52,
+    ),  # card 385 (review): + thread_of: the thread an assignment was born with, one read of the ledger, which `reworded` (read in a loop by the console) asks instead of `get`, a whole view (11 reads); card 385 (T8): - owned, library_usage (2 verbs): `owned` was `owned_by([owner])[owner]`, which its users now say; the usage of the libraries is the fonds' (`Upstream.skills.sources(used=True)`, the port `called` that `build.py` gives from Session's `skill_calls`); card 385 (T7): - relieve, delegate, converse, close (4 verbs); + Relief, Conversation (2 names): `tell` takes an AssignmentTell, a Delegation, a Relief or a Conversation, the one door to act on an agent, each keeping its refusals in its order (the table of `test_agent_tell_refusals`); `archive` takes the `outcome` of a close. `birth` stays a verb: a birth with no session makes no `Told`; card 385 (T6): - DocumentList, DocumentRead, documents (`.listing`, `.read`, `.write`), the `about` of converse: the documents an agent keeps moved to `debussy.documents`; + kept: what an agent keeps, the port the module asks; card 385 (T5): - Rewording, Reworded, reword, reworded: the reformulation of a draft is the instance's, Agent is its client (`tell`; `list` gains the filter `thread=`, a parameter, no verb); card 385 (T4): + FromTemplate, and `templates`, `template_diff`, `cited` (the templates stay in Agent, folded into `create`, which draws a template with `FromTemplate` and answers `apply=False` with `AgentCreated.preview`; the attribute `templates` is private); - pull and preview, the verbs of `templates`, no longer reached from outside: 66 -> 67 names, 66 -> 62 verbs; card 385 (T3): - Library, LibrarySkill, SkillDetail, SkillSource and the 13 verbs of the catalogue (sources, add, remove, update, catalogue, show, pull, upgrade, drop, own, unlock, write, edit), which `Upstream.skills` of the fonds now holds and the gateway and the CLI call there; the installing and the isolation stay, private (`installed.py`), the catalogue read through the port `holders` (ADR 0116); card 385 (T2): - Persona, PersonaView, NewPersona, Miscast, `Personas` and its 13 verbs (of, miscast, list, write, rename, drop, offered, pull, updates, upstream, replace, keep, stamp), + installs (the port the fonds asks: each agent that has a file, with the skills it installs): the personas and `cast.toml` are the fonds', `debussy.library` (ADR 0116, D2); Agent keeps the act of casting (`edit(persona=)`) and reaches the files by `Upstream.personas`; 91 -> 79 verbs, 74 -> 70 names; card 385 (T1): - Avatars, AvatarView, `assignments.avatars` and its 7 verbs (list, pull, updates, image, upstream, replace, keep): the avatars are the fonds', `debussy.library` (ADR 0116, D2); the pull, the faces and the attention reach them by `Upstream.avatars`; card 353 (T1b): + tuning, Tuned: the tuning a card of an agent would have (what is retained, where each value comes from, what is cleared and not held), which Card reads to refuse and to write what the harness does not hold, and the form shows; the harnesses it lists stay nested (TunedHarness); card 353 (T1a): + Tuning: what a card asks of the agent that takes it at its creation (harness, model, effort), which Card reads and Birth carries, laid over the agent where its assignment is born (ADR 0115); card 318 (T3b): - Migrated, - migrate (the former `[persona]` block is no longer read); the polled reads' climbs: + roots, whom each session works for in the end, a level of every climb per read, which Card asks to place the queue's jobs on their cards and a session at its home instead of climbing session by session through `get` (measured on an instance: two thirds of the Card pass and of the sidebar's counts); 300-4.1 (ADR 0106): + SCHEMA_V15, the migration `schema.py` imports for assignments.runner, the runner an agent is born at (the verbs stay: Birth carries the field); the polled reads' CPU: + naming, a scope in which the agents' files are `stat`ed once for a read that names agents many
     # times (Card's reading of every board, Board's listing, the instance's attention): without it, each name `stat`ed every file again;
     # the one write of an agent (`edit`, ADR 0105 D1): - set_title, set_instructions, cast, install_skills, their routes and `agent cast`, `agent skill add|remove` folded into AgentEdit, - Installed and AgentView (nested in AgentEdited); card 206 (T1): + known: whether the instance knows an agent (a file, or an assignment that plays it), which Card asks to check the origin `agent:<id>` of a request, as `learning_brief` judges it (ADR 0101); card 196 (T4): + AgentEdited: what the edit answers, the agent and the keys a switch of harness removed (the nested views AgentKey, AgentHarness and AgentUnheld stay inside); card 196 (T3): + AgentEdit, edit: the Director sets an agent's model and effort in its file (one key each, no version made), which the gateway's PATCH /agents/{id} answers and the page of the agent reads back in `AgentDetail.settings`; card 204 (C3): + install_skills: an install says which skills just installed cannot be called; card 193 (T1): + Instructions, instructions and set_instructions: the text of an agent's instructions with the fingerprint of its file, and the Director's write of that key alone, which the gateway answers (the console's tab, T2); card 194 (T1): + AgentDelegations, SCHEMA_V14 and delegations: an agent's delegations counted by partner, one read of the ledger, which the gateway's GET /agents/{id}/delegations answers, and the index assignments_role it reads by (the partner of a line is a nested view, DelegationPartner); card 185 (T3b): + connector_troubles, ConnectorTroubles, ConnectorTrouble and AgentLink: what is wrong with the connectors of every agent, which the instance's attention says in a line a kind of problem (the views are the attention's own fields, AgentLink names the agents they cite); card 185 (T2): + AgentConnectors, the state of an agent's MCP connectors that the CLI's `agent show` prints and `AgentDetail` carries (a view: its rule is model.connectors); card 168 (T3): - propose, - decide, - AgentProposal, + SCHEMA_V13: the hr path and its proposals go, `agent_proposals` is dropped; card 168 (T2): - learn, + learning_brief: the pin does not move (the request that opens a learning is Card's); card 167 (T4, ADR 0096): + Migrated, what `debussy instance personas migrate` says of each agent it moved to the distribution (a view: `Personas.migrate` is a verb of the attribute `personas`, not of Assignments); card 167 (T3, ADR 0096): + PersonaView, NewPersona (what the gateway answers and takes for /personas) and cast (the Director has a persona play an agent: PUT /agents/{id}/persona, `agent cast`); card 167 (T2, ADR 0096): + Miscast and miscast: what is wrong in the cast (an orphan line, an unknown word, a double, a file that does not read), which the instance's attention says;  # + AgentAssignments and agent_assignments: a page of an agent's assignments or delegations, newest first, which the gateway's route GET /agents/{id}/assignments and the CLI's `agent assignments` answer, so that the agent's page no longer carries every delegation it gave and received (card 152, F5); + session_ids: the ids of the sessions an owner reaches, as reach reads them and nothing of them, which Card's stats read before the runs of all of them instead of every session's state (card 150, T4); + Reach and reach: what works for an owner through its assignments and the delegations below, at any depth, in a constant number of reads, which Card reads for its board's column and its pass instead of `owned_by` level by level (card 150, T2); + SCHEMA_V12: assignments.outcome, the migration of the outcome of a conversation (card 125, ADR 0092); + close: a conversation closed by its outcome, done or dropped, which the gateway answers (card 125, ADR 0092); + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside; card 197: - compared, AgentComparisons, PostComparison, ComparedAgent, ComparedVersion, Tallied, PostHolder: a post has one agent; card 185 (T3b): + connector_troubles, ConnectorTroubles, ConnectorTrouble and AgentLink: what is wrong with the connectors of every agent, which the instance's attention says in a line a kind of problem (the views are the attention's own fields, AgentLink names the agents they cite); card 185 (T2): + AgentConnectors, the state of an agent's MCP connectors that the CLI's `agent show` prints and `AgentDetail` carries (a view: its rule is model.connectors); card 168 (T3): - propose, - decide, - AgentProposal, + SCHEMA_V13: the hr path and its proposals go, `agent_proposals` is dropped; card 168 (T2): - learn, + learning_brief: the pin does not move (the request that opens a learning is Card's); card 167 (T4, ADR 0096): + Migrated, what `debussy instance personas migrate` says of each agent it moved to the distribution (a view: `Personas.migrate` is a verb of the attribute `personas`, not of Assignments); card 167 (T3, ADR 0096): + PersonaView, NewPersona (what the gateway answers and takes for /personas) and cast (the Director has a persona play an agent: PUT /agents/{id}/persona, `agent cast`); card 167 (T2, ADR 0096): + Miscast and miscast: what is wrong in the cast (an orphan line, an unknown word, a double, a file that does not read), which the instance's attention says;  # + AgentAssignments and agent_assignments: a page of an agent's assignments or delegations, newest first, which the gateway's route GET /agents/{id}/assignments and the CLI's `agent assignments` answer, so that the agent's page no longer carries every delegation it gave and received (card 152, F5); + session_ids: the ids of the sessions an owner reaches, as reach reads them and nothing of them, which Card's stats read before the runs of all of them instead of every session's state (card 150, T4); + Reach and reach: what works for an owner through its assignments and the delegations below, at any depth, in a constant number of reads, which Card reads for its board's column and its pass instead of `owned_by` level by level (card 150, T2); + SCHEMA_V12: assignments.outcome, the migration of the outcome of a conversation (card 125, ADR 0092); + close: a conversation closed by its outcome, done or dropped, which the gateway answers (card 125, ADR 0092); + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
@@ -667,9 +679,9 @@ INTERFACE = {
         14,
     ),  # card 286 (T2): + SCHEMA_V5, the migration `schema.py` imports for quota_probe and quota_samples per harness (the verbs stay: `quota` and `probe` take a harness); - PERIODS: the periods of a history are the kernel's (`kernel.period`), written once for Host and Account; + Closed: the quota closed by a refused window (`Quota.closed`), which the instance's attention names as the type of its `closed` callback (card 129, T1, ADR 0094); + setup: `debussy account login --harness vibe` hands the terminal to Vibe's own `vibe --setup`, which only the CLI can do (the gateway has no terminal), so it is a verb of its own and the port Provider does not carry it (card 122, T1); + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
-        21,
-        33,
-    ),  # card 343 (T2): + InstanceRepository, Keeper.repository: where the instance's folder stands against its followed branch, which the gateway serves on GET /instance/repository for the console's pill and rail, and the attention reads from memory (21 names, 33 verbs); card 322 (T3): + Keeper.orphans: the references that lead nowhere (the boards', debussy.toml's, the cast's), read from Board and Agent; card 331 (T5): + Waiting, Keeper.publish_asked, Keeper.ask_publication: the Director's gesture asks a publication that the loop of `debussy start` does (the one publisher), and the gateway serves the draft and the Director's ask (19 -> 20 names, 29 -> 31 verbs). card 331 (T4): - Keeper.commit: the Instance Steward is no longer asked to commit, the draft records each gesture (30 -> 29 verbs). card 331 (T3): + drafting, Keeper.draft, Keeper.publish: the draft where the definition's writes wait (a worktree of the instance's repository) and its publication, a pull request merged then `align`, which build.py hands to Board and to the instance (ADR 0063 D3, amended). card 331 (T2): + Aligned, Keeper.align: the root brought up to its remote then the definition taken up (ADR 0064 D5, amended), + Keeper.ensure_aligned: the refusal ROOT_BEHIND that `update` asks first and the CLI's `update apply` asks where nothing runs. card 317 (T2): + CurtainView, curtain: the instance's scene, read at each ask, checked and rewritten (ADR 0114). card 249 (T2): - Keeper.rekey, the one migration of ADR 0076 removed: 26 -> 25 verbs. card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        23,
+        36,
+    ),  # card 385 (T5): + Rewording, Reworded, reword, reworded, sweep: the reformulation of a draft moved from Agent (ADR 0081), `sweep` archives the sessions whose run ended, the engine's step `rewordings`; card 343 (T2): + InstanceRepository, Keeper.repository: where the instance's folder stands against its followed branch, which the gateway serves on GET /instance/repository for the console's pill and rail, and the attention reads from memory (21 names, 33 verbs); card 322 (T3): + Keeper.orphans: the references that lead nowhere (the boards', debussy.toml's, the cast's), read from Board and Agent; card 331 (T5): + Waiting, Keeper.publish_asked, Keeper.ask_publication: the Director's gesture asks a publication that the loop of `debussy start` does (the one publisher), and the gateway serves the draft and the Director's ask (19 -> 20 names, 29 -> 31 verbs). card 331 (T4): - Keeper.commit: the Instance Steward is no longer asked to commit, the draft records each gesture (30 -> 29 verbs). card 331 (T3): + drafting, Keeper.draft, Keeper.publish: the draft where the definition's writes wait (a worktree of the instance's repository) and its publication, a pull request merged then `align`, which build.py hands to Board and to the instance (ADR 0063 D3, amended). card 331 (T2): + Aligned, Keeper.align: the root brought up to its remote then the definition taken up (ADR 0064 D5, amended), + Keeper.ensure_aligned: the refusal ROOT_BEHIND that `update` asks first and the CLI's `update apply` asks where nothing runs. card 317 (T2): + CurtainView, curtain: the instance's scene, read at each ask, checked and rewritten (ADR 0114). card 249 (T2): - Keeper.rekey, the one migration of ADR 0076 removed: 26 -> 25 verbs. card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     # counted since the honest pins, a measurement corrected, not growth: + 7: the exported Cycle, the half `debussy start` runs (ask, take, advance, pin_failed, fail, settle, phase), a second class the count did not see
     # card 235 (T3): - Cycle.ask: private, the runtime alone asks (restart, update). 16 -> 15 verbs
     "runtime": (
@@ -707,9 +719,13 @@ INTERFACE = {
     # counted since the honest pins, a measurement corrected, not growth: + 2: `declare` and `offers` of Upstream, the class `wire` returns (Declared, the larger, has the 22)
     "timing": (6, 0),  # the relevé under the guards of an interface, as every brick and module: pinned at what it had
     "library": (
-        10,
-        24,
-    ),  # one pull from a source, once (the pin does not move): + take, read, record, renew: an offer found and read at its source's version, the lines of what was pulled, the line whose source moved taken there, which Agent's kinds, Board and the instance's copied kinds each wrote out; - blob (read, at the kind's limit), - stale and - keep (renew, with or without a write), - Declared.offers (a pass-through to Upstream.offers); Offer says the line `pulled` from it; card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
+        20,
+        65,
+    ),  # card 385 (T8): + bare: a skill's name as the catalogue says it, moved from Agent's `skills.py`; `build.py` gives the port `called` (Session's `skill_calls`, by `bare`) to `Skills.sources(used=True)`, which Agent's `library_usage` read; card 385 (T3): + LibrarySkill, SkillDetail, SkillNeed, SkillSource, inverted, skills_of, Upstream.skills (sources, add, remove, update, catalogue, show, pull, upgrade, drop, own, unlock, write, edit, director, unpulled, installable, needs, pin, locked, folders): the catalogue of the skills, moved from Agent; the views keep their names; - is_folder, walkable: no longer used outside; card 385 (T2): + Persona, PersonaView, NewPersona, Miscast, Upstream.personas: the personas of the instance and the cast (of, miscast, list, write, rename, drop, cast, offered, pull, updates, upstream, replace, keep, stamp), moved from Agent, which wrote `cast.toml` in the same act as the files it indexes (ADR 0116, D2); the ports `names` and `files` come from `build.py`; card 385 (T1): + AvatarView, Upstream.avatars: the avatars the sources offer and the instance pulls (list, pull, updates, image, upstream, replace, keep), moved from Agent, which they never needed (ADR 0116, D2); one pull from a source, once (the pin does not move): + take, read, record, renew: an offer found and read at its source's version, the lines of what was pulled, the line whose source moved taken there, which Agent's kinds, Board and the instance's copied kinds each wrote out; - blob (read, at the kind's limit), - stale and - keep (renew, with or without a write), - Declared.offers (a pass-through to Upstream.offers); Offer says the line `pulled` from it; card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
+    "documents": (
+        6,
+        7,
+    ),  # card 385 (T6): Documents (listing, read, write, question), DocumentList, DocumentRead, Kept, edits, wire: the documents an agent keeps, moved from Agent
     "runners": (
         17,
         23,
@@ -886,13 +902,13 @@ WRITTEN_TWICE: dict[tuple[str, ...], str] = {
     # what is skipped when a folder of skills is walked: Agent (above Session) and Session's runner each say it; Session's to export, once
     # Agent reads its skills through it
     (
-        "domain/debussy/agent/library.py:_hidden",
+        "domain/debussy/library/skills.py:_hidden",
         "domain/debussy/session/local.py:_hidden",
     ): "what is skipped when a folder of skills is walked",
     (
-        "domain/debussy/agent/personas.py:_stat",
         "domain/debussy/agent/service.py:_stat",
-    ): "a file's stamp for a cache, in two of Agent's files",
+        "domain/debussy/library/personas.py:_stat",
+    ): "a file's stamp for a cache, in the fonds' personas and in Agent's service",
     ("domain/debussy/agent/views.py:current", "domain/debussy/agent/views.py:current"): "two views of Agent with the same property",
     ("domain/debussy/card/model.py:rank", "domain/debussy/card/model.py:rank"): "two orders of Card's model with the same key",
 }
@@ -1156,6 +1172,12 @@ APART = {
     ),
     "worksite": Apart(
         "cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?", ("test_worksite.py",), ("a card", "its Agent", "the handler")
+    ),
+    # no `agents?` nor `sessions?`: the views of a document say `agent` (the surface is frozen, card 385), and a test plays a caller of the kernel's kind `session`
+    "documents": Apart(
+        "cards?|cartes?|boards?|artifacts?|artefacts?|handlers?",
+        ("test_documents.py",),
+        ("la Carte", "the Board", "a handler"),
     ),
     "runners": Apart(
         "sessions?|cards?|boards?|agents?|artifacts?|handlers?|worksites?|chantiers?",
@@ -2397,3 +2419,12 @@ def test_the_usual_range_guard_bites():
         "domain/debussy/agent/x.py"
     ]
     assert hampel_copies({"app/utils/y.ts": "const k = 2"}) == []
+
+
+@pytest.mark.proves("385:C2")
+def test_agent_s_wire_takes_fifteen_parameters():
+    import inspect
+
+    from debussy import agent
+
+    assert len(inspect.signature(agent.wire).parameters) == 15

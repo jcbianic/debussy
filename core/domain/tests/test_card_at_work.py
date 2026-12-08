@@ -41,7 +41,7 @@ def test_a_handler_at_work_is_at_work_until_its_run_ends(world):
 def test_a_board_steward_at_work_is_at_work_until_its_run_ends(world):
     id = world.boards.create(NewBoard(name="Veille", brief="x")).board
     world.written(id, HEAD + STATES)
-    [steward] = world.assignments.owned(f"board:{id}").assignments
+    [steward] = world.assignments.owned_by([f"board:{id}"])[f"board:{id}"].assignments
     assert world.cards.stewards(id).at_work == [steward.role]
     rest(world, steward.current.id)
     assert world.cards.stewards(id).at_work == []

@@ -66,10 +66,10 @@ from typing import Any, Literal
 from pydantic import Field, computed_field
 
 from debussy import git
-from debussy.agent import AgentPost, Attachment
+from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, palette, rename, style
+from debussy.instance import curtain, palette, rename, rewording, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -80,18 +80,20 @@ from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Outcome, Worktree
 from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch
+from debussy.instance.rewording import Reworded, Rewording
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
-from debussy.kernel.caller import DIRECTOR, Caller, is_director
+from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
+from debussy.kernel.text import checked_text, clipped_title
 from debussy.kernel.views import View
 from debussy.library import Upstream
 from debussy.runtime import Restart, Runtime
-from debussy.session import Told
+from debussy.session import Sessions, Told
 
 
 class Waiting(View):
@@ -149,6 +151,8 @@ class Keeper:
         runtime: Runtime,
         upkeep: Upkeep,
         *,
+        sessions: Sessions | None = None,
+        assignments: Assignments | None = None,
         folder: Path | None = None,
         claude_dir: Path | None = None,
         vibe_dir: Path | None = None,
@@ -161,6 +165,7 @@ class Keeper:
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
         self._repo = watch
+        self._sessions, self._assignments = sessions, assignments
         here = definition.folder if definition else None
         self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
         self._palettes = self._styles = None
@@ -171,6 +176,60 @@ class Keeper:
             self._styles = Copied(
                 upstream, here, "style", "styles", style.fields, StyleView, a="un style", the="le style", adr="D10", draft=draft
             )
+
+    def reword(self, req: Rewording, caller: Caller = DIRECTOR) -> Told:
+        """A draft the Director asks an agent to reword (ADR 0081): an assignment of the agent the word `reword` names (its file, else the
+        generic agent served under it), owned by `reword:<surface>`, one session each, told the draft, the surface and what it points at.
+        It proposes and sends nothing; `reworded` reads the proposal. The Director's act alone, refused while Debussy is paused; the
+        ceilings of the runs hold it like any run (outcome `held`). INVALID for a blank draft."""
+        sessions, assignments = self._need_bricks()
+        if not is_director(caller):
+            raise refused("DIRECTOR", "seul le Directeur fait reformuler un brouillon (ADR 0081)")
+        checked_text(req.draft)
+        if sessions.capacity().paused:
+            raise refused("PAUSED", "Debussy est en pause : la reformulation attend sa reprise")
+        birth = Birth(
+            role=rewording.REWORD,
+            owner=rewording.owner(req.surface),
+            title=clipped_title(f"Reformuler : {req.surface}"),
+            cwd=str(self.definition.folder) if self.definition is not None else "",
+            brief=rewording.brief(req.draft, req.surface, req.about),
+            thread=rewording.THREAD,
+        )
+        return assignments.tell(AssignmentTell(birth=birth), caller)
+
+    def reworded(self, session: str) -> Reworded:
+        """The proposal of a rewording's session: its state, the text its last run gave and why it failed or waits. The ledger alone, cheap
+        to read in a loop; an archived session still answers. NOT_FOUND `REWORD` for a session that is no rewording's."""
+        sessions, assignments = self._need_bricks()
+        detail = sessions.get(session)
+        kind, _, ref = detail.session.owner.partition(":")
+        if kind != "assignment" or not ref.isdigit() or assignments.thread_of(detail.session.owner) != rewording.THREAD:
+            raise not_found("REWORD", f"la session {session!r} ne reformule aucun brouillon")
+        last = detail.runs[-1] if detail.runs else None
+        state, text, why = rewording.settle(
+            detail.session.status, last.result if last else "", detail.session.failure, last is not None and last.status == "stopped"
+        )
+        if state == "held":
+            cap = sessions.capacity(detail.session.runner)
+            why = rewording.held_why(cap.budget_held, bool(cap.pace_held), cap.running, cap.cap)
+        return Reworded(state=state, text=text, why=why)
+
+    def sweep(self) -> int:
+        """The instance's pass over its rewordings: a rewording's session leaves the living ones once its run ended, done, failed or
+        stopped (it stays read in Observabilité with its cost). How many were archived."""
+        sessions, assignments = self._need_bricks()
+        held = assignments.list(thread=rewording.THREAD, named=False).assignments
+        archived = 0
+        for s in sessions.find(owners=[a.key for a in held], archived=False) if held else []:
+            if not s.live and s.status != "held":
+                sessions.archive(s.id, engine("instance"), "reformulation finie")
+                archived += 1
+        return archived
+
+    def _need_bricks(self) -> tuple[Sessions, Assignments]:
+        assert self._sessions is not None and self._assignments is not None, "the keeper was wired without its sessions"
+        return self._sessions, self._assignments
 
     def about(self) -> About:
         return self._about(self._runtime.about())

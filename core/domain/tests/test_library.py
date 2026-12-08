@@ -107,10 +107,15 @@ def test_a_kind_declared_by_a_test_is_counted_among_a_source_s_offers(tmp_path: 
         looks_for="widget (widgets/)",
     )
     (widget.copy("o/r") / "widgets").mkdir(parents=True)
-    assert up.offers("o/r") == {"widget": 0}
+    assert up.offers("o/r") == {
+        "avatar": 0,
+        "persona": 0,
+        "skill": 0,
+        "widget": 0,
+    }  # the avatars, the personas and the skills are declared by the upstream itself
     for n in ("a", "b"):
         (widget.copy("o/r") / "widgets" / f"{n}.toml").write_text("")
-    assert up.offers("o/r") == {"widget": 2}
+    assert up.offers("o/r") == {"avatar": 0, "persona": 0, "skill": 0, "widget": 2}
 
 
 def _widgets(up: Upstream, refs: dict[str, list[str]]):

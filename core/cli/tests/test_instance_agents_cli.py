@@ -91,7 +91,6 @@ import subprocess  # noqa: E402
 import pytest  # noqa: E402
 
 from debussy import git  # noqa: E402
-from debussy.agent import Library  # noqa: E402
 from debussy.agent.templates import Templates  # noqa: E402
 from debussy.ids import Ids  # noqa: E402
 
@@ -128,11 +127,17 @@ def remote(world, tmp_path):
 
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    world.assignments.skills = Library(folder, tmp_path / "rt", fetch=fetch)
-    world.assignments.templates = Templates(
-        folder, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
+    world.fonds(tmp_path / "rt", fetch)
+    world.assignments._templates = Templates(
+        folder,
+        Ids(world.ledger),
+        runtime=tmp_path / "rt",
+        fetch=fetch,
+        upstream=world.library,
+        skills=world.library.skills,
+        faces=lambda: {"ravel.png"},
     )
-    world.assignments.skills.add("acme/templates", DIRECTOR)
+    world.library.skills.add("acme/templates", DIRECTOR)
     return root
 
 
@@ -160,7 +165,7 @@ def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_y
 def test_the_screen_says_where_to_plug_a_skill_nobody_offers_and_a_pull_plugs_nothing(world, monkeypatch, remote):
     (remote / "agents" / "ravel.toml").write_text(RAVEL.replace('["tdd"]', '["tdd", "pr"]') + '\n[[requires]]\nsources = ["c/z", "d/w"]\n')
     commit_all(remote)
-    world.assignments.skills.update("", DIRECTOR)
+    world.library.skills.update("", DIRECTOR)
     r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
     assert "pr (to plug: c/z or d/w (debussy library source add c/z))" in r.output
     assert agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes").exit_code == 0
@@ -170,7 +175,7 @@ def test_the_screen_says_where_to_plug_a_skill_nobody_offers_and_a_pull_plugs_no
 def test_a_pull_from_a_source_cites_a_command_the_cli_lacks_is_refused_before_any_write(world, monkeypatch, remote, tmp_path):
     (remote / "agents" / "ravel.toml").write_text(RAVEL.replace("card show", "card shw"))
     commit_all(remote)
-    world.assignments.skills.update("", DIRECTOR)
+    world.library.skills.update("", DIRECTOR)
     r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")
     assert r.exit_code == 2 and "no command `debussy card shw`" in r.output
     assert not list((world.folder.parent / "agents").glob("*.toml"))

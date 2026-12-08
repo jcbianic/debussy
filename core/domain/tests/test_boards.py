@@ -437,7 +437,7 @@ def test_a_message_to_a_closed_conversation_of_the_steward_erases_its_outcome_an
     told = world.boards.tell("b", "Où en est-on ?")
     world.agent.finish(told.run, result="Là.")
     world.sessions.sweep()
-    world.assignments.close("steward-b", "done")
+    world.assignments.archive("steward-b", outcome="done")
     assert world.assignments.get("assignment:1").assignment.outcome == "done"
     world.boards.tell("b", "Reviens.", conversation="steward-b")
     shown = world.assignments.get("assignment:1").assignment
@@ -556,7 +556,10 @@ def test_a_message_naming_an_archived_conversation_wakes_it(world):
     told = world.boards.tell("b", "deux", conversation="steward-b")
     assert told.name == "steward-b" and told.outcome in ("queued", "resumed")
     assert [m.body for m in world.sessions.get("steward-b").messages][-1] == "deux"
-    assert len(world.assignments.owned("board:b").sessions) == 1 and world.assignments.list(owner="board:b", archived=None).total == 1
+    assert (
+        len(world.assignments.owned_by(["board:b"])["board:b"].sessions) == 1
+        and world.assignments.list(owner="board:b", archived=None).total == 1
+    )
 
 
 def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_not_archived(world):
@@ -598,7 +601,7 @@ def test_a_conversation_the_board_does_not_have_is_not_found(world):
 def test_a_blank_message_to_the_steward_is_refused_even_when_the_board_adds_its_own_words(world):
     assert kind_of(lambda: world.boards.tell("b", "")) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: world.boards.tell("b", "  \n ")) == (Kind.INVALID, "TEXT")
-    assert world.assignments.owned("board:b").assignments == []
+    assert world.assignments.owned_by(["board:b"])["board:b"].assignments == []
 
 
 def test_a_steward_is_told_only_for_a_board(world):
@@ -609,7 +612,10 @@ def test_two_messages_in_a_row_start_one_steward_and_the_second_is_queued(world)
     world.define("b", starter("b"))
     first, second = world.boards.tell("b", "un"), world.boards.tell("b", "deux")
     assert (first.outcome, second.outcome, second.name) == ("started", "queued", "steward-b")
-    assert len(world.assignments.owned("board:b").sessions) == 1 and world.assignments.list(owner="board:b", archived=None).total == 1
+    assert (
+        len(world.assignments.owned_by(["board:b"])["board:b"].sessions) == 1
+        and world.assignments.list(owner="board:b", archived=None).total == 1
+    )
     assert world.sessions.get("steward-b").messages[-1].body == "deux"
 
 

@@ -103,7 +103,7 @@ def born(w, cost=3.0):
 def said(w):
     """What the Board Steward was told, in order, by the engine's pass (a message that came with the card's number)."""
     found = []
-    for a in w.assignments.owned("board:cibles").assignments:
+    for a in w.assignments.owned_by(["board:cibles"])["board:cibles"].assignments:
         if a.current is not None:
             found += [m.body for m in w.sessions.get(a.current.id).messages if "est hors cible" in m.body]
     return found

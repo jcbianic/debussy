@@ -33,9 +33,9 @@ def test_an_agent_serves_each_card_once_and_works_when_any_of_its_links_does():
 
 
 def delegate(world, owner, role, name):
-    key = world.assignments.owned(owner).assignments[0].key if owner.startswith("card:") else owner
+    key = world.assignments.owned_by([owner])[owner].assignments[0].key if owner.startswith("card:") else owner
     told = world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=key, cwd="/w")), DIRECTOR)
-    return told, next(a.key for a in world.assignments.owned(key).assignments if a.name == name)
+    return told, next(a.key for a in world.assignments.owned_by([key])[key].assignments if a.name == name)
 
 
 def make(world, title="Une carte"):

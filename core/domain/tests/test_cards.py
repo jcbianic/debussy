@@ -648,6 +648,6 @@ def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_
     world.cards.tell(str(c.id), "Et la suite ?")
     d = world.cards.get(str(c.id))
     assert d.handler.id != first.id and d.handler.name == first.name
-    assert len(world.assignments.owned(f"card:{c.id}").assignments) == 1  # the card stays one agent's
+    assert len(world.assignments.owned_by([f"card:{c.id}"])[f"card:{c.id}"].assignments) == 1  # the card stays one agent's
     assert world.assignments.terms(d.handler.owner, d.handler.role).at == 0.5
     assert "Cadrage écrit." in world.agent.launches[-1][0].prompt

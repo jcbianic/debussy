@@ -35,6 +35,7 @@ KINDS = (
     "persona",
     "style",
 )  # a table each; a new kind goes last: `write` orders the tables by it
+SHORT = 7  # a version as shown
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
 REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")  # owner/repo, GitHub's, and a folder in it

@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import card_branch, seen_of, statted, touching
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AssignmentTell, Birth, NewAgent, Relief
 from debussy.board import SetPause
 from debussy.card import Change, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
@@ -313,7 +313,7 @@ def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_ru
     """A delegation is owned by an assignment, not by a session: it is in no session's tree, and works for the card all the same."""
     c = new(act)
     end_run(act, cost=0.25)  # the handler rests
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
@@ -326,7 +326,7 @@ def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_ru
 def test_an_agent_that_finished_its_delegation_stays_a_participant_at_rest(act):
     c = new(act)
     end_run(act)
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     told = act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert ([x.agent for x in a.at_work], [x.agent for x in a.participants]) == (["reviewer"], ["reviewer"])
@@ -340,8 +340,10 @@ def test_a_relieved_handler_s_sub_sessions_still_at_work_keep_the_card_running(a
     c = new(act)
     end_run(act)
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
-    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), "seuil")
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
+    act.assignments.tell(
+        Relief(key=key, tell=AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), why="seuil"), DIRECTOR
+    )
     end_run(act, name=act.cards.get(c).handler.name)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
@@ -405,7 +407,7 @@ def test_a_message_for_a_resting_handler_waits_a_place_in_line_since_it_came(act
 def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for_its_report(act):
     c = new(act)
     end_run(act, cost=0.25)
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     _full(act)
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     word, who, what, _ = _both(act, c)
@@ -1251,7 +1253,7 @@ def test_a_card_whose_handler_has_every_tool_is_unchanged(act):
 def test_a_card_shows_the_sessions_of_its_delegations(act):
     c = new(act)
     end_run(act)
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     assert {s.name for s in act.cards.get(c).sessions} == {"card-1", "relecture"}
     act.agent.finish(act.sessions.get("relecture").runs[-1].id)
@@ -1263,7 +1265,7 @@ def test_a_card_shows_the_sessions_of_its_delegations(act):
 def test_a_delegation_s_waiting_message_counts_once_in_the_activity(act):
     c = new(act)
     end_run(act)
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     detail = act.cards.get(c)
     assert len([s for s in detail.sessions if s.name == "relecture"]) == 1
@@ -1274,9 +1276,9 @@ def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(ac
     c = new(act)
     end_run(act)
     handler = act.sessions.get("card-1").session
-    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     told = act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
-    first = act.assignments.owned(key).assignments[0].key
+    first = act.assignments.owned_by([key])[key].assignments[0].key
     act.assignments.tell(AssignmentTell(name="lecteur", text="x", birth=Birth(role="reader", owner=first)))
     act.sessions.tell(Tell(name="card-1", text="rapport fini"), Caller("session", act.sessions.get("relecture").session.id))
     act.agent.finish(act.sessions.get("relecture").runs[-1].id, result="relu")
@@ -1299,7 +1301,7 @@ def test_a_card_s_tree_without_a_handler_is_not_found(act):
 
 def delegate(w, c, name, role):
     """The handler of card `c` delegates to `role`, in the session `name`; its id."""
-    key = w.assignments.owned(f"card:{c}").assignments[0].key
+    key = w.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=key)))
     return w.sessions.get(name).session.id
 

@@ -1,5 +1,7 @@
 # ADR 0028 — L'agent : un rôle tenu pour un owner, joué par des sessions ; une brique au-dessus de Session
 
+**Amendé par l'ADR 0116** : l'agent est une configuration et une trace ; le fonds, la reformulation et les documents gardés sortent du module.
+
 **Statut** : accepté (2026-11-09, le Directeur : « squash merge »). *Amendé le 2026-11-21 (carte 93)* : D2, la passe `report` ne rapporte
 la fin d'un run à son owner qu'au repos. Vient de sa question : « conceptualiser la
 notion d'agent, et comment elle pourrait s'insérer dans les briques existantes ». Ses mots : « une session est forcément celle d'un

@@ -6,8 +6,9 @@ from dataclasses import replace
 
 from conftest import write_agent
 from debussy import git
-from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation, Library
+from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.library import FILE, Upstream
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -179,9 +180,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "one"], check=True)
-    world.assignments.skills = Library(
-        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
-    )
+    world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "x"\n')
     assert client.post("/skills/sources", json={"source": str(tmp_path)}).status_code == 422  # a folder is no library
@@ -265,6 +264,10 @@ def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_ab
     assert (repository / "notes" / "a.md").read_text() == "Revu\n"
     r = client.post("/agents/architect/conversations", json={"text": "Pourquoi ?", "document": "instance:notes/a.md"})
     assert r.status_code == 201
+    body = world.sessions.get(r.json()["name"]).messages[0].body
+    assert "Question sur le document `instance:notes/a.md`" in body and "Revu" in body and "Pourquoi ?" in body
+    general = client.post("/agents/architect/conversations", json={"text": "Où en est-on ?", "new": True})
+    assert "Question sur le document" not in world.sessions.get(general.json()["name"]).messages[0].body
     assert client.get("/agents/architect/documents/read", params={"path": "repo:docs/x.md"}).status_code == 404
     assert client.get("/agents/architect/documents/read", params={"path": "instance:notes/a.txt"}).status_code == 422
     assert client.post("/agents/architect/conversations", json={"text": "?", "document": "instance:other/x.md"}).status_code == 404
@@ -332,8 +335,6 @@ def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with
 
 def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_replaced_or_kept_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars
-
     old, new = b"\x89PNG\r\n\x1a\nold", b"\x89PNG\r\n\x1a\nnew"
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
@@ -348,10 +349,9 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
     commit()
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.fonds(tmp_path / "rt", fetch)
     client.post("/skills/sources", json={"source": "acme/templates"})
-    world.assignments.avatars.pull(["bach.png"], DIRECTOR)
+    world.library.avatars.pull(["bach.png"], DIRECTOR)
     assert client.get("/avatars/bach.png").content == old and client.get("/avatars/bach.png").headers["content-type"] == "image/png"
     assert client.get("/avatars/ghost.png").status_code == 404 and client.get("/avatars/bach.png/replace").status_code == 405
     assert client.post("/avatars/bach.png/keep").status_code == 409  # nothing changed upstream
@@ -374,8 +374,6 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
 
 def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars
-
     png = b"\x89PNG\r\n\x1a\nbach"
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
@@ -386,8 +384,7 @@ def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world,
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.fonds(tmp_path / "rt", fetch)
     assert client.get("/avatars").json() == []
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert [(a["name"], a["state"]) for a in client.get("/avatars").json()] == [("bach.png", "offered"), ("logo.svg", "offered")]
@@ -419,9 +416,9 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
     commit()
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.personas = type(world.assignments.personas)(
-        world.folder.parent, tmp_path / "rt", names=world.assignments.agent_names, fetch=fetch
+    world.fonds(tmp_path / "rt", fetch)
+    world.library.personas = type(world.library.personas)(
+        Upstream(world.folder.parent / FILE, tmp_path / "rt" / "library", fetch=fetch), names=world.assignments.agent_names
     )
     client.post("/skills/sources", json={"source": "acme/templates"})
     [one] = client.get("/personas/offered").json()
@@ -447,8 +444,6 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
 
 def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars
-
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     for path in ("musiciens/bach.png", "musiciens/liszt.png", "peintres/bach.png", "robots/r2.png", "logo.png"):
@@ -458,8 +453,7 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    world.fonds(tmp_path / "rt", fetch)
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert {(a["name"], a["collection"]) for a in client.get("/avatars").json()} >= {("r2.png", "robots"), ("logo.png", "")}
     assert client.post("/avatars/pull", json={"collection": "nope"}).status_code == 404
@@ -470,7 +464,7 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
 
 def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_as_shown_over_http(world, demo, tmp_path):
     client = demo
-    from debussy.agent import Avatars, remember_commands
+    from debussy.agent import remember_commands
     from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
@@ -496,10 +490,15 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
-    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
-    world.assignments.templates = Templates(
-        agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
+    world.fonds(tmp_path / "rt", fetch)
+    world.assignments._templates = Templates(
+        agents,
+        Ids(world.ledger),
+        runtime=tmp_path / "rt",
+        fetch=fetch,
+        upstream=world.library,
+        skills=world.library.skills,
+        faces=lambda: {"ravel.png"},
     )
     remember_commands(tmp_path / "rt", {"agent": [], "agent show": ["--id"]})
     client.post("/skills/sources", json={"source": "acme/templates"})
@@ -567,7 +566,7 @@ def test_an_agents_delegations_are_counted_by_its_page_and_paged_by_its_route_ne
         (folder / f"{id}.toml").write_text("")
     boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     for n in range(5):
-        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+        world.assignments.tell(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
     page = client.get("/agents/ravel").json()
     assert "given" not in page and "received" not in page and page["counts"]["given"] == 5
     first = client.get("/agents/ravel/assignments", params={"among": "given", "limit": 2}).json()
@@ -591,7 +590,7 @@ def test_what_a_page_of_an_agent_sends_does_not_grow_with_its_delegations(world,
         (folder / f"{id}.toml").write_text("")
     boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     for n in range(60):
-        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+        world.assignments.tell(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
     assert len(client.get("/agents/ravel/assignments", params={"among": "given"}).json()["assignments"]) == 50
     assert client.get("/agents/ravel/assignments", params={"among": "given"}).json()["total"] == 60
     assert "assignments" not in client.get("/agents/ravel").json()
@@ -679,7 +678,7 @@ def _delegating(world):
         (folder / f"{id}.toml").write_text("")
     told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7", cwd="/w")))
     for n in (1, 2):
-        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="Fais."), Caller("session", told.session))
+        world.assignments.tell(Delegation(to="satie", name=f"d-{n}", text="Fais."), Caller("session", told.session))
 
 
 def test_an_agents_delegations_by_partner_are_read_in_one_call_and_an_unknown_agent_is_404(world, client):
@@ -731,9 +730,7 @@ def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, t
     ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "one"], check=True)
-    world.assignments.skills = Library(
-        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
-    )
+    world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     client.post("/skills/sources", json={"source": "acme/skills"})

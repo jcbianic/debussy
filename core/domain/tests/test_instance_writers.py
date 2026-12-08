@@ -34,11 +34,11 @@ def edit_instructions(world, who):
 VERBS = [
     ("agent create", lambda w, who: w.assignments.create(NewAgent(name="Ravel"), who), True),
     ("agent edit ravel", edit_instructions, False),
-    ("persona write Sat", lambda w, who: w.assignments.personas.write("", "Sat", "", "", who), False),
-    ("persona drop ravel", lambda w, who: w.assignments.personas.drop("ravel", who), False),
-    ("skill write s2", lambda w, who: w.assignments.skills.write("s2", "un autre", who), False),
-    ("skill edit s1", lambda w, who: w.assignments.skills.edit("s1", SKILL + "Encore.\n", who), False),
-    ("skill drop s1", lambda w, who: w.assignments.skills.drop(["s1"], who), False),
+    ("persona write Sat", lambda w, who: w.library.personas.write("", "Sat", "", "", who), False),
+    ("persona drop ravel", lambda w, who: w.library.personas.drop("ravel", who), False),
+    ("skill write s2", lambda w, who: w.library.skills.write("s2", "un autre", who), False),
+    ("skill edit s1", lambda w, who: w.library.skills.edit("s1", SKILL + "Encore.\n", who), False),
+    ("skill drop s1", lambda w, who: w.library.skills.drop(["s1"], who), False),
 ]
 
 

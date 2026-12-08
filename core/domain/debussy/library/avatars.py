@@ -1,4 +1,4 @@
-"""avatars: the images an instance pulls from a library (ADR 0088). A source offers them in its `avatars/` folder, one file each, no
+"""avatars: the images an instance pulls from a library (ADR 0088; the fonds, ADR 0116). A source offers them in its `avatars/` folder, one file each, no
 metadata, no folder around it; the instance has them at the same path, `avatars/<word>.<ext>`, which an agent's `persona.face` cites as it
 is, and a line `[[avatar]]` of `library.toml` (committed) says where the file came from and at which version. Only the Director pulls, and
 nothing is ever written over: the file of the instance is the reference.
@@ -6,8 +6,8 @@ nothing is ever written over: the file of the instance is the reference.
 A source may range its avatars in **collections**, one level of sub-folders (`avatars/<collection>/<word>.png`, ADR 0088 D1 amended); the
 instance stays flat (`avatars/<word>.png`), the collection lives in the line's `path` alone.
 
-    Avatars(instance, runtime, fetch=, refresh=)    over the instance's repository (None: no instance) and the runtime that keeps the
-                                    sources' copies, shared with the skills' library
+    Upstream.avatars                the kind's handle, `Avatars(upstream)`: over the instance's repository (None: no instance) and the
+                                    sources' copies the one upstream keeps, shared with every other kind
     .list()                         every avatar the sources offer and the instance has pulled, by name (`AvatarView`)
     .list(collection=None)          the same, only those of `collection` when given ("" : those outside any collection)
     .pull(names, caller, collection=)   avatars written at `avatars/<name>` at the version their source's copy holds, each with its line;
@@ -31,19 +31,35 @@ from __future__ import annotations
 
 import builtins
 import re
-from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from debussy.agent.views import AvatarView
 from debussy.kernel.caller import Caller
-from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
+from debussy.kernel.views import View
+from debussy.library.model import SHORT, Line
+
+if TYPE_CHECKING:
+    from debussy.library.service import Declared, Offer, Upstream
 
 FOLDER = "avatars"  # in a source, and in the instance
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
 LIMIT = 2 * 1024 * 1024  # 2 MiB: the portraits in use weigh about 500 KB
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+class AvatarView(View):
+    """An avatar of a source's `avatars/` (state `offered`) or pulled into the instance's (`pulled`): its file's name, the source, the version
+    it was pulled at (short; empty while offered), and `update`, the short id of the version its source holds when the image differs there
+    (empty: it does not, or the source cannot say). `collection` is the sub-folder of `avatars/` it sits in at its source, empty outside any
+    (ADR 0088 D1, amended)."""
+
+    name: str
+    source: str
+    state: str
+    version: str = ""
+    update: str = ""
+    collection: str = ""
 
 
 def checked(name: str) -> str:
@@ -83,20 +99,14 @@ def declared(up: Upstream) -> Declared:
 
 
 class Avatars:
-    def __init__(
-        self,
-        instance: Path | None,
-        runtime: Path,
-        *,
-        fetch: Callable[[str, Path], None] | None = None,
-        refresh: Callable[[Path], None] | None = None,
-        upstream: Upstream | None = None,
-        draft: Draft | None = None,
-    ):
+    FOLDER = FOLDER  # where the instance keeps them, and a source
+    SUFFIXES = SUFFIXES  # the raster images an avatar may be
+
+    def __init__(self, upstream: Upstream):
+        instance = upstream.file.parent if upstream.file is not None else None
         self._folder = instance / FOLDER if instance is not None else None
-        self._w = Gestures(draft, instance)  # where the verbs write (ADR 0063, D3)
-        shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
-        self._up = declared(shared)
+        self._w = upstream.gestures  # where the verbs write (ADR 0063, D3): the upstream's, over the instance's repository
+        self._up = self.kind = declared(upstream)  # `kind`: the handle a persona pulled with its avatar writes the line by
 
     def list(self, collection: str | None = None) -> builtins.list[AvatarView]:
         found: dict[tuple[str, str], AvatarView] = {}

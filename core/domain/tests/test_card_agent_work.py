@@ -3,7 +3,7 @@ holds elsewhere. Through the interface, on an in-memory ledger."""
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -37,7 +37,7 @@ def make(world, title="Une carte", board="ms"):
 
 
 def delegate(world, owner, role, name):
-    key = world.assignments.owned(owner).assignments[0].key if owner.startswith("card:") else owner
+    key = world.assignments.owned_by([owner])[owner].assignments[0].key if owner.startswith("card:") else owner
     world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=key, cwd="/w")), DIRECTOR)
 
 
@@ -91,11 +91,11 @@ def test_the_cards_are_those_of_served_and_an_end_state_an_archive_or_an_archive
 def test_a_stage_steward_is_a_post_line_and_a_conversation_comes_last(world):
     n = make(world)
     world.cards.set(str(n), Change.to_state("staging"))
-    world.assignments.converse(
-        "promoter",
-        "Bonjour",
-        at=Birth(role="promoter", owner="board:ms", cwd="/w", thread="talk"),
-        director_only=False,
+    world.assignments.tell(
+        Conversation(
+            agent="promoter", text="Bonjour", at=Birth(role="promoter", owner="board:ms", cwd="/w", thread="talk"), director_only=False
+        ),
+        DIRECTOR,
     )
     work = world.cards.agent_work("ms", "promoter")
     assert [(s.kind, s.card, s.what) for s in work.sessions] == [("post", 0, "stage:staging"), ("talk", 0, "")]
@@ -105,7 +105,7 @@ def test_a_stage_steward_is_a_post_line_and_a_conversation_comes_last(world):
 def test_a_delegation_below_a_post_takes_the_posts_label(world):
     n = make(world)
     world.cards.set(str(n), Change.to_state("staging"))
-    key = world.assignments.owned("board:ms").assignments[0].key
+    key = world.assignments.owned_by(["board:ms"])["board:ms"].assignments[0].key
     delegate(world, key, "reviewer", "sous-releve")
     [line] = world.cards.agent_work("ms", "reviewer").sessions
     assert (line.kind, line.what, line.delegated) == ("post", "stage:staging", True)

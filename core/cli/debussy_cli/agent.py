@@ -70,10 +70,11 @@ from debussy.agent import (
     AssignmentView,
     ConnectorCatalogue,
     ConnectorPage,
+    Conversation,
     Delegation,
-    DocumentList,
     NewAgent,
 )
+from debussy.documents import DocumentList
 from debussy.kernel.errors import DomainError, invalid
 from debussy_cli import learning, skill, wiring
 from debussy_cli.common import Json, caller_of, guarded, named, output
@@ -297,7 +298,7 @@ def strict_text(id: str, plan: Any) -> str:
 @guarded
 def personas_agent(as_json: Json = False) -> None:
     """The personas of the instance, each with the word `agent edit --persona` takes and the agent that plays it, if any."""
-    found = wiring.debussy().assignments.personas.list()
+    found = wiring.debussy().library.personas.list()
     if as_json:
         typer.echo(json.dumps([p.model_dump() for p in found], indent=2, ensure_ascii=False))
         return
@@ -488,7 +489,7 @@ def delegate(
     included), and outside the session of an assignment."""
     debussy = wiring.debussy()
     req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title, cwd=cwd)
-    told = debussy.assignments.delegate(req, caller_of(debussy))
+    told = debussy.assignments.tell(req, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
@@ -547,7 +548,7 @@ def agent_documents(
     and the Markdown files under it. With --path, one document's text. The Director edits a document from the agent's page, not from here."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
-    docs = wiring.debussy().assignments.documents
+    docs = wiring.debussy().documents
     if path.strip():
         output(docs.read(name.strip(), path.strip()), as_json, lambda r: r.text)
         return
@@ -577,6 +578,10 @@ def talk(
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --id <id>")
     debussy = wiring.debussy()
-    say = debussy.instance.discuss if steward else debussy.assignments.converse
-    told = say(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    who, words = caller_of(debussy), " ".join(text or [])
+    told = (
+        debussy.instance.discuss(name.strip(), words, who, conversation=conversation, new=new)
+        if steward
+        else debussy.assignments.tell(Conversation(agent=name.strip(), text=words, conversation=conversation, new=new), who)
+    )
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))

@@ -1,5 +1,7 @@
 # ADR 0096 — La persona et la distribution : qui joue un agent est un choix de l'instance, hors du fichier de l'agent
 
+**Amendé par l'ADR 0116 (D2)** : le fichier de persona et `cast.toml` passent à `debussy.library`, indexés par un id opaque ; l'agent garde `edit(persona=)`.
+
 **Statut** : proposé (2026-11-24), carte 167 de l'instance medicis. Le Go du Directeur porte sur le cadrage ; ce ticket (T2) livre la lecture.
 L'écriture (T3), la migration (T4, livrée) et la sorte de la Bibliothèque (T5) complètent cet ADR dans leurs propres pull requests.
 **Amendé par l'ADR 0105 (D1)** : associer une persona à un agent est une clé de son édition (`Assignments.edit`, `AgentEdit.persona`,

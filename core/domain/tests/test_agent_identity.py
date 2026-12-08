@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from debussy.agent import Agent, Persona, parse_agent
+from debussy.agent import Agent, parse_agent
 from debussy.kernel.errors import DomainError, Kind
+from debussy.library import Persona
 from debussy.session import Kit
 
 FULL = {

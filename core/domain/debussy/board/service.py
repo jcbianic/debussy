@@ -84,6 +84,9 @@ from debussy.agent import (
     AssignmentView,
     Attachment,
     Birth,
+    Conversation,
+    FromTemplate,
+    Relief,
     Told,
 )
 from debussy.board import definition, grammar, poste, prompts
@@ -235,6 +238,7 @@ class Boards:
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._groups, self._archive = groups, archive
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
+        self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
         self._lock = ledger.lock
         self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
@@ -253,7 +257,7 @@ class Boards:
         id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._steward_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Steward du board {name}"))
-        told = self._agents.converse("", "", caller, at=birth, director_only=False, new=True, files=req.files)
+        told = self._agents.tell(Conversation(at=birth, director_only=False, new=True, files=list(req.files)), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return BoardCreated(**told.model_dump(), board=id)
@@ -339,11 +343,13 @@ class Boards:
             raise invalid("BAD_COMMAND", f"des commandes citées n'existent pas dans cette CLI, rien n'est tiré : {' ; '.join(bad)}")
         text = _filled(text, [s.id for s in shown.slots], repositories)
         if skills := [n.word for n in tree if n.kind == "skill"]:
-            self._agents.skills.pull(skills, caller)
+            assert self._upstream is not None
+            self._upstream.skills.pull(skills, caller)
         if faces := [n.word for n in tree if n.kind == "avatar"]:
-            self._agents.avatars.pull(faces, caller)
+            assert self._upstream is not None
+            self._upstream.avatars.pull(faces, caller)
         for n in agents:
-            self._agents.templates.pull(n.word, caller, source=n.source, version=versions.get(n.source, ""))
+            self._agents.create(FromTemplate(word=n.word, source=n.source, version=versions.get(n.source, "")), caller)
         files = self._drafted()
         id = self._ids.emit("board", avoid=set(files.ids()) | set(self._folder().ids()))
         with Gestures(self._draft).gesture(f"board pull {id}", caller) as touched:  # the file and the lockfile's line are one gesture
@@ -532,8 +538,11 @@ class Boards:
         if (stage := self._stage_of(b.id, caller)) and not conversation and not new:
             # a stage steward (the lander) speaks in a conversation of its own post, born at its first message, then reused
             birth = birth.model_copy(update={"thread": f"{STAGE_TALK}{stage}", "relief": False})
-        told = self._agents.converse(
-            "", text, caller, at=birth, director_only=False, conversation=conversation, new=new, files=files or [], preface=why
+        told = self._agents.tell(
+            Conversation(
+                text=text, at=birth, director_only=False, conversation=conversation, new=new, files=list(files or []), preface=why
+            ),
+            caller,
         )  # the conversation's own role, whatever the board names now; a conversation at its threshold holds the message
         return self._relieved_now(b, told, caller) if told.outcome == "held" else told
 
@@ -542,7 +551,7 @@ class Boards:
         Director, the engine and any other session."""
         if caller.kind != "session":
             return ""
-        owned = self._agents.owned(f"board:{board}")
+        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"]
         mine = {s.owner for s in owned.sessions if s.id == caller.ref}
         return next((a.thread.removeprefix("stage:") for a in owned.assignments if a.key in mine and a.thread.startswith("stage:")), "")
 
@@ -592,14 +601,16 @@ class Boards:
             brief=prompts.talk(b.id, x, self.workdir(b.id)),
             read_only=True,
         )
-        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+        return self._agents.tell(
+            Conversation(agent=agent, text=text, at=birth, conversation=conversation, new=new, files=list(files)), caller
+        )
 
     def talks(self, key: str, agent: str) -> Talks:
         """The conversations `agent` holds with the Director about the board, newest first, archived ones too, and how it is held to
         read them (`READ_ONLY`): the brick says it, the console only shows it."""
         with self._lock:
             b = self._need(key)
-        mine = [a for a in self._agents.owned(f"board:{b.id}").assignments if a.thread == "talk" and a.role == agent]
+        mine = [a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if a.thread == "talk" and a.role == agent]
         return Talks(conversations=mine)
 
     def _steward_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
@@ -636,7 +647,9 @@ class Boards:
             self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
         told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
         tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
-        return self._agents.relieve(a.key, tell, why or f"relevée à son seuil : {a.name} passe la main à sa relève", caller)
+        return self._agents.tell(
+            Relief(key=a.key, tell=tell, why=why or f"relevée à son seuil : {a.name} passe la main à sa relève"), caller
+        )
 
     def relieve(self, key: str, name: str, why: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """The board's post `name` (a steward's assignment: a stage steward, a task steward or a conversation of the Board Steward)
@@ -648,7 +661,9 @@ class Boards:
             raise refused("DIRECTOR_ONLY", "seul le Directeur relève un steward")
         with self._lock:
             b = self._need(key)
-        a = next((x for x in self._agents.owned(f"board:{b.id}").assignments if x.name == name and not x.archived), None)
+        a = next(
+            (x for x in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if x.name == name and not x.archived), None
+        )
         birth = self._birth_of(b, a) if a is not None and a.current is not None else None
         if a is None or birth is None:
             raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
@@ -667,7 +682,7 @@ class Boards:
         """The posts of the board `b` whose session reached its threshold, at rest with a message waiting, relieved, each with its relief;
         a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next pass."""
         done = []
-        for a in (a for a in self._agents.owned(f"board:{b.id}").assignments if a.current and self._worn(b, a)):
+        for a in (a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if a.current and self._worn(b, a)):
             birth = self._birth_of(b, a)
             if birth is None:
                 continue
@@ -1008,7 +1023,7 @@ class Boards:
             x = _read(b)
         except DomainError:
             return []
-        owned = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
+        owned = [a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if not a.archived]
         live = [a for a in owned if not _talk(b.id, a)]
         asking = {a.role for a in owned if _talk(b.id, a) and a.current is not None and a.current.awaits}
         known = {a.id: a for a in self._agents.agents().agents}
@@ -1248,7 +1263,7 @@ class Boards:
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._state_capacity(b)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
-        owned = self._agents.owned(f"board:{b.id}")
+        owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),

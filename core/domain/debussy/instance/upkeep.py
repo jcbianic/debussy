@@ -59,14 +59,12 @@ from debussy.agent import (
     Assignments,
     AssignmentView,
     Attachment,
-    AvatarView,
     Birth,
     ConnectorTroubles,
-    Miscast,
-    PersonaView,
     Unfilled,
     agent_fiche,
 )
+from debussy.agent import Conversation as AgentConversation
 from debussy.board import BoardConversation, Boards, Orphan, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
@@ -76,6 +74,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
+from debussy.library import AvatarView, Miscast, PersonaView, Upstream
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
@@ -226,6 +225,7 @@ class Upkeep:
         folder: Path,
         *,
         boards: Boards | None = None,
+        upstream: Upstream | None = None,
         paused: Callable[[], bool] = lambda: False,
         queue_held: Callable[[], str] = lambda: "",
         closed: Callable[[], Closed | None] = lambda: None,
@@ -237,6 +237,7 @@ class Upkeep:
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._queue_held, self._boards = folder, queue_held, boards
         self._closed, self._quota_queued, self._clock = closed, quota_queued, clock
+        self._upstream = upstream  # the fonds: the avatars pulled whose image moved (`upstream.avatars`)
 
     def naming(self) -> AbstractContextManager[None]:
         """A read of the agents' names that `stat`s their files once (`Assignments.naming`): the attention's, which asks them often."""
@@ -265,11 +266,11 @@ class Upkeep:
 
     def avatars(self) -> list[AvatarView]:
         """The avatars pulled whose image changed in their library (what the attention says, one line each)."""
-        return self._agents.avatars.updates()
+        return self._upstream.avatars.updates() if self._upstream is not None else []
 
     def personas(self) -> list[PersonaView]:
         """The personas pulled whose file changed in their library (what the attention says with the avatars', one line each)."""
-        return self._agents.personas.updates()
+        return self._upstream.personas.updates() if self._upstream is not None else []
 
     def miscast(self) -> Miscast:
         """What is wrong in the instance's cast (what the attention says, one line)."""
@@ -349,7 +350,7 @@ class Upkeep:
         steward = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder, self._own()), subject) if part)
         born = Birth(role=steward.role, owner=steward.key, title=title(i, text, topic), cwd=str(i.folder), brief=told, thread="steward")
-        return self._agents.converse("", text, caller, at=born, new=True, director_only=False, files=files)
+        return self._agents.tell(AgentConversation(text=text, at=born, new=True, director_only=False, files=list(files)), caller)
 
     def discuss(
         self,
@@ -386,7 +387,7 @@ class Upkeep:
             brief=told,
             thread=f"about:{agent}",
         )
-        return self._agents.converse("", text, caller, at=born, conversation=conversation, new=new, files=files)
+        return self._agents.tell(AgentConversation(text=text, at=born, conversation=conversation, new=new, files=list(files)), caller)
 
     def verify(self) -> Told:
         """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""
@@ -422,7 +423,7 @@ class Upkeep:
             return []
         i = self._instance
         requests = self._requests() if self._boards is not None else ""
-        steward = self._agents.owned(f"instance:{i.id}").assignment(name=STEWARD)
+        steward = self._agents.owned_by([f"instance:{i.id}"])[f"instance:{i.id}"].assignment(name=STEWARD)
         duty = steward.role if steward is not None and not steward.archived else ""
         return [
             AgentPost(
@@ -516,7 +517,7 @@ class Upkeep:
         """The keys of the assignments the instance's steward owns, archived ones too: its conversations and its former subjects."""
         if self._instance is None:
             return []
-        steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
+        steward = self._agents.owned_by([f"instance:{self._instance.id}"])[f"instance:{self._instance.id}"].assignment(name=STEWARD)
         return [a.key for a in self._agents.list(owner=steward.key, archived=None, named=False).assignments] if steward is not None else []
 
     def _own_conversations(self) -> list[Conversation]:
@@ -524,7 +525,7 @@ class Upkeep:
         threads too)."""
         if self._instance is None:
             return []
-        steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
+        steward = self._agents.owned_by([f"instance:{self._instance.id}"])[f"instance:{self._instance.id}"].assignment(name=STEWARD)
         if steward is None:
             return []
         owned = self._agents.list(owner=steward.key, archived=None, named=False).assignments

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from debussy.kernel.caller import DIRECTOR
-from debussy.kernel.draft import Gestures
+from debussy.kernel.draft import Gestures, InPlace
 
 
 class Spy:
@@ -17,6 +17,9 @@ class Spy:
 
     def removed(self):
         return set()
+
+    def committed(self, path):
+        return None
 
 
 def test_a_gesture_is_one_record_of_what_was_touched_when_it_ends():
@@ -48,3 +51,8 @@ def test_a_gesture_that_touched_nothing_records_nothing_and_one_that_failed_reco
     except ValueError:
         pass
     assert spy.recorded == [(["agents/a.toml"], "agent edit a", DIRECTOR)]
+
+
+def test_a_draft_in_place_commits_nothing_so_no_file_is_said_committed(tmp_path):
+    (tmp_path / "a.toml").write_text("x")
+    assert InPlace(tmp_path).committed("a.toml") is None

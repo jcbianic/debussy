@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from conftest import write_agent
-from debussy.agent import Assignments, AssignmentTell, Birth, Library
+from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
@@ -60,7 +60,6 @@ class Wired:
         )
         agents = world.folder.parent / "agents"
         agents.mkdir(exist_ok=True)
-        self.library = Library(agents, tmp_path / "rt") if skills else None
         ids = iter(f"sid-{n:04d}" for n in range(1, 99))
         self.sessions = Sessions(
             world.ledger,
@@ -70,8 +69,9 @@ class Wired:
             new_id=lambda: next(ids),
         )
         self.assignments = Assignments(
-            world.ledger, self.sessions, agents=agents, ids=world.registry, denied=DENIED, reads=READS, skills=self.library
+            world.ledger, self.sessions, agents=agents, ids=world.registry, denied=DENIED, reads=READS, isolated=skills
         )
+        self.library = self.assignments._upstream.skills if skills else None
 
     def agent(self, text: str, id: str = "lead", persona: str | None = None) -> None:
         write_agent(self.world.folder.parent / "agents", id, text, persona)

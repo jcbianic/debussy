@@ -23,7 +23,7 @@ def kept(w, text):
 
 
 def delegated(w, first):
-    return w.assignments.delegate(Delegation(to="satie", brief="Relis.", text="Dis-moi."), Caller("session", first.session))
+    return w.assignments.tell(Delegation(to="satie", brief="Relis.", text="Dis-moi."), Caller("session", first.session))
 
 
 def rests(w, told):
@@ -37,7 +37,7 @@ def test_an_assignment_at_rest_is_archived_with_its_delegations_out_of_the_list_
     rests(world, sub)
     rests(world, first)
 
-    assert world.assignments.archive("keeper-9", reason="rotation finie") == 2
+    assert world.assignments.archive("keeper-9", reason="rotation finie").archived
 
     assert world.assignments.list(owner="ticket:9").assignments == []
     got = world.assignments.get("assignment:1")
@@ -62,9 +62,9 @@ def test_an_assignment_that_works_is_refused_with_working_and_nothing_is_archive
 
 def test_archiving_twice_gives_the_same_result(world):
     rests(world, kept(world, "Commence."))
-    assert world.assignments.archive("keeper-9", reason="r") == 1
-    assert world.assignments.archive("keeper-9", reason="r") == 0
-    assert world.assignments.get("assignment:1").assignment.archived
+    assert world.assignments.archive("keeper-9", reason="r").archived
+    again = world.assignments.archive("keeper-9", reason="r")  # nothing left to archive: nothing done
+    assert again.archived and [s.archived for s in world.assignments.get("assignment:1").sessions] == [True]
 
 
 def test_an_archived_assignment_told_answers_and_stays_archived(world):

@@ -1,13 +1,13 @@
-"""library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
+"""skills: the catalogue of the instance's skills (ADR 0066, ADR 0077, ADR 0116). The instance plugs libraries in (Git repositories, written in its
 `library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
-(Git, the copies, the lockfile, the versions) is the module library's (ADR 0088, ADR 0093); the library reads skills in what it hands back. A skill of the instance lives
-in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
-pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs on those
-alone, never the skills of the repository it works in.
+(Git, the copies, the lockfile, the versions) is the upstream's (ADR 0088, ADR 0093). A skill of the instance lives in its `skills/`
+folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those pulled. Which agent
+installs which skill is not known here: `build.py` gives the port `holders` (a skill's name to the agents that install it), and the fonds
+names no agent.
 
-    Library(agents, runtime)        over the instance's `agents/` folder (None: no instance) and the runtime, where copies are kept
-    .sources()                      the libraries plugged in, each with its funnel (offered, pulled, installed) and the version its copy is at (`SkillSource`)
+    Upstream.skills                 the catalogue (`Skills`), over the upstream and the port `holders`
+    .sources(called)                the libraries plugged in, each with its funnel (offered, pulled, installed) and the version its copy is at (`SkillSource`)
     .add(ref, caller)               a library plugged in, a whole repository or one of its folders: the Director's; refused when it
                                     holds no skill, is plugged already, or names a folder off its default branch or not in it
     .remove(ref, caller)            a library unplugged, its lines with it; refused while an agent installs one of its skills pulled
@@ -18,30 +18,48 @@ alone, never the skills of the repository it works in.
     .pull(names, caller)            skills of the libraries pulled at the version their copy holds, downloaded, pinned: `pin` at the head
     .upgrade(names, caller)         skills pulled moved to their update (each that has one when `names` is empty)
     .drop(names, caller)            skills pulled unpinned, skills of the instance deleted; refused while an agent installs one
-    .own(name, caller)              a skill pulled made the instance's own: copied into `skills/`, followed no more
+    .own(name, caller); .unlock(name, caller)    a skill pulled made the instance's own: copied into `skills/`, followed no more; made callable by the model
     .write(name, description, caller); .edit(name, text, caller)    a skill of the instance written from nothing; its `SKILL.md` edited
-    ._uninstall(id, names, caller)   skills taken off an agent's file; what installs, pins and isolates them is `Assignments`'s, through private verbs"""
+
+What an agent asks of it, to install a skill, to pull a template and to launch a session:
+
+    .director(caller)               REFUSED (DIRECTOR) unless the Director
+    .unpulled(names)                the names a library offers and the instance has not pulled; NOT_FOUND (NO_SKILL) for a name the catalogue lacks
+    .installable()                  the names of the skills the instance owns or has pulled
+    .needs(names, requires)         how each skill stands (`SkillNeed`): here, to pin, to plug or unknown
+    .pin(pins, caller)              the skills of `pins` (name: version shown) pinned, each checked before the one write
+    .locked(names)                  those whose `SKILL.md` reserves them to the human
+    .folders(names)                 the folder of each skill that has one, and the names that have none"""
 
 from __future__ import annotations
 
 import builtins
 import shutil
-import tomllib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING
 
-from debussy.agent import avatars, context, personas, templates
-from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.identity import parse as parse_agent
-from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of, unlocked
-from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
-from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.draft import Draft, Gestures
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Line, Upstream, is_folder, parse_source, walkable
+from debussy.library.model import SHORT, Line, is_folder, parse_source, walkable
+from debussy.library.skill import (
+    OWN,
+    SKILL,
+    LibrarySkill,
+    SkillDetail,
+    SkillNeed,
+    SkillSource,
+    checked_skill,
+    front_matter,
+    funnel,
+    new_skill,
+    unlocked,
+)
+from debussy.library.skill import locked as reserves
+
+if TYPE_CHECKING:
+    from debussy.library.service import Upstream
 
 SKIPPED = {"node_modules"}  # skipped when a library is scanned; a hidden folder is walked (but `.git`) and a visible path wins on a name
 DEPTH = 5
@@ -83,17 +101,6 @@ def _scan(root: Path) -> dict[str, Path]:
 
 
 @dataclass(frozen=True)
-class Isolation:
-    """What keeps a session to its own skills: `folders`, each skill installed on the agent at its folder, and `context`, the text of
-    the repository's instructions given back ('' for none); `missing`, the skills installed that have no folder (neither the
-    instance's nor pinned, or pinned and gone), which the session goes without."""
-
-    folders: dict[str, str]
-    context: str = ""
-    missing: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class _Found:
     """A skill of the catalogue as read here: its view, the folder that holds it now (None: not on this machine) and its line."""
 
@@ -102,33 +109,20 @@ class _Found:
     pin: Line | None
 
 
-class Library:
+class Skills:
     def __init__(
         self,
-        agents: Path | None,
-        runtime: Path,
+        upstream: Upstream,
         *,
-        fetch: Callable[[str, Path], None] | None = None,
-        refresh: Callable[[Path], None] | None = None,
-        upstream: Upstream | None = None,
-        draft: Draft | None = None,
+        holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {},
+        called: Callable[[], Collection[str]] = lambda: (),
     ):
-        self._agents = agents
-        self._w = Gestures(
-            draft, agents.parent if agents is not None else None
-        )  # where the verbs write (ADR 0063, D3), and the gesture each is
-        self._files = Folder(agents, runtime, self._w.at)  # the one door that writes an agent's file
-        self._own = agents.parent / OWN if agents is not None else None
-        shared = upstream
-        if shared is None:  # on its own, it still counts what a source offers of the other kinds
-            shared = Upstream(
-                agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh, draft=draft
-            )
-            avatars.declared(shared)
-            templates.declared(shared)
-            personas.declared(shared)
-        self._shared = shared  # what a source offers, by kind: `offers`
-        self._up = shared.declare(
+        self._shared = upstream  # what a source offers, by kind: `offers`
+        self._w = upstream.gestures  # where the verbs write (ADR 0063, D3), and the gesture each is
+        self._own = upstream.file.parent / OWN if upstream.file is not None else None
+        self._held = holders  # the agents that install each skill: what `build.py` gives of the agents
+        self._called = called  # the skills' names that sessions called, as the catalogue says them: what `build.py` gives of the sessions
+        self._up = upstream.declare(
             "skill",
             check=checked_skill,
             only="seul le Directeur gère les skills de l'instance et en installe sur un agent (ADR 0066)",
@@ -138,11 +132,12 @@ class Library:
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
-    def sources(self, called: Collection[str] | None = None) -> builtins.list[SkillSource]:
-        """`called`: the skills' names that sessions called, as the catalogue says them; given, each library also says how many of its
-        adopted skills were (`used`)."""
+    def sources(self, used: bool = False) -> builtins.list[SkillSource]:
+        """`used`: each library also says how many of its adopted skills a session called (`used`), read from the port `called`, which reads
+        the streams of the whole instance's runs the first time: asked once a page, never polled."""
         lines = self._up.lines()
         held = self._holders()
+        called = self._called() if used else None
         return [self._shown(r, lines, held, called) for r in self._up.refs()]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
@@ -150,7 +145,7 @@ class Library:
         an instance and for a library plugged already; INVALID for a folder of this machine (ADR 0077, D4), a branch other than the
         repository's default (BRANCH: its copy follows that one alone), a folder the repository does not hold (NO_SUCH_FOLDER) or a
         library with no skill; NOT_FOUND for a repository that does not answer."""
-        self._director(caller)
+        self.director(caller)
         source = parse_source(ref)
         self._up.plug(source, caller)
         return self._shown(source.ref, self._up.lines(), self._holders())
@@ -172,10 +167,39 @@ class Library:
     def catalogue(self, id: str = "") -> builtins.list[LibrarySkill]:
         """Every skill: the instance's first in the order of their names, each once (the instance's winning over a pin, a pin over a
         library, the first library plugged over the others); with the id of an agent, those it has installed marked."""
-        have = self._installed(id) if id else []
+        held = self._holders()
+        have = {n for n, ids in held.items() if id in ids} if id else set()
         return [f.view.model_copy(update={"installed": f.view.name in have}) for f in self._found().values()]
 
-    def _installable(self) -> set[str]:
+    def director(self, caller: Caller) -> None:
+        """REFUSED (DIRECTOR) unless `caller` is the Director: the one rule of the catalogue's writes, and of an agent's installs."""
+        self._up.director(caller)
+
+    def unpulled(self, names: Iterable[str]) -> builtins.list[str]:
+        """Those of `names` that a library offers and the instance has not pulled. NOT_FOUND (NO_SKILL) for a name the catalogue lacks,
+        before anything is written."""
+        found = self._found()
+        unknown = [n for n in names if n not in found]
+        if unknown:
+            raise not_found("NO_SKILL", self._unknown(unknown, found))
+        return [n for n in names if found[n].view.state == "library"]
+
+    def folders(self, names: Iterable[str]) -> tuple[dict[str, str], builtins.list[str]]:
+        """The folder each skill of `names` is read from (the instance's, else its pin's, downloaded when it is not on this machine), and
+        the names that have none: neither the instance's nor pinned, or pinned and gone. The rule of a launch."""
+        own = self._own_skills()
+        pinned = {p.name: p for p in self._up.lines() if not p.own}
+        folders: dict[str, str] = {}
+        missing: builtins.list[str] = []
+        for n in dict.fromkeys(names):
+            if (folder := self._folder_of(n, own, pinned)) is not None:
+                folders[n] = str(folder)
+            else:
+                missing.append(n)
+        return folders, missing
+
+    def installable(self) -> set[str]:
+        """The names of the skills the instance owns or has pulled: those an agent may install."""
         pins = self._up.lines()
         return set(self._own_skills()) | {p.name for p in pins if not p.own}
 
@@ -201,7 +225,7 @@ class Library:
         """`names` pulled from the libraries that offer them, at the version their copy holds: `pin` at its head. One pulled already or
         the instance's own is left as it is; NOT_FOUND (NO_SKILL), before anything is written, for a name no library offers. Returns
         those pulled now."""
-        self._director(caller)
+        self.director(caller)
         found = self._found()
         unknown = [n for n in names if n not in found]
         if unknown:
@@ -210,14 +234,14 @@ class Library:
         if lost := [n for n, h in heads.items() if h is None]:
             raise not_found("UPSTREAM", f"la copie de {found[lost[0]].view.source} ne dit pas sa version : « Vérifier » la refait")
         with self._w.gesture(f"skill pull {', '.join(dict.fromkeys(names))}", caller):
-            return self._pin({n: h for n, h in heads.items() if h}, caller)
+            return self.pin({n: h for n, h in heads.items() if h}, caller)
 
-    def _pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]:
+    def pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]:
         """Each skill of `pins` (name: version) that a library offers pinned in `library.toml` at that version, which its copy must hold
         (REFUSED MOVED when it moved) and which downloads (NOT_FOUND UPSTREAM); one pulled already or the instance's own is left as it
         is; NOT_FOUND (NO_SKILL) for a name no library offers. Every check comes before the one write; no source is plugged. Returns
         those pinned now."""
-        self._director(caller)
+        self.director(caller)
         self._up.writable()
         found = self._found()
         unknown = [n for n in pins if n not in found]
@@ -244,7 +268,7 @@ class Library:
             self._up.record(*added)
         return [p.name for p in added]
 
-    def _needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]:
+    def needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]:
         """What the catalogue holds of each skill of `names`, by the rule a launch applies (`_folder_of`): `here` when it has a folder,
         `to_pin` when a plugged source offers it (with that source and the commit of its copy). Otherwise `to_plug` when a block of
         `requires` (an agent's `[[requires]]`: a block is satisfied when one of its sources is plugged, all must be) is not, with the
@@ -264,7 +288,7 @@ class Library:
                 shown.append(SkillNeed(name=n, state="to_plug", sources=to_plug) if to_plug else SkillNeed(name=n, state="unknown"))
         return shown
 
-    def _locked(self, names: Iterable[str]) -> set[str]:
+    def locked(self, names: Iterable[str]) -> set[str]:
         """The skills of `names` whose `SKILL.md` reserves them to the human (`disable-model-invocation`), read where a session would
         receive them: the instance's folder, else the pin's kept folder, else its source's copy at that version. Nothing is downloaded;
         a skill with no file readable is not locked here."""
@@ -276,14 +300,14 @@ class Library:
                 data = file.read_bytes() if file.is_file() else None
             else:
                 data = self._up.local(pinned[n], SKILL) if n in pinned else None
-            if data is not None and locked(front_matter(data.decode("utf-8", "replace"))):
+            if data is not None and reserves(front_matter(data.decode("utf-8", "replace"))):
                 found.add(n)
         return found
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each
         that has one. REFUSED (NOT_PULLED) for a name not pulled; one with no update is left as it is. Returns those moved."""
-        self._director(caller)
+        self.director(caller)
         pins = self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state != "pulled"]
@@ -306,7 +330,7 @@ class Library:
     def drop(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills out of the catalogue: one pulled loses its pin, one of the instance its folder in `skills/`. NOT_FOUND (NO_SKILL) for a
         name the catalogue does not hold; REFUSED (INSTALLED) while an agent installs one: nothing is done then."""
-        self._director(caller)
+        self.director(caller)
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state == "library"]
         if stray:
@@ -331,7 +355,7 @@ class Library:
     def own(self, name: str, caller: Caller) -> None:
         """A skill pulled made the instance's own: its files copied into `skills/<name>/`, to edit; its pin kept, `own = true`, to say
         where it came from. REFUSED (NOT_PULLED) for one not pulled, (EXISTS) when `skills/` holds that name already."""
-        self._director(caller)
+        self.director(caller)
         found = self._found().get(name)
         if found is None or found.view.state != "pulled" or found.pin is None:
             raise refused("NOT_PULLED", f"{name} : pas un skill tiré ; seul un skill tiré se fait sien")
@@ -350,7 +374,7 @@ class Library:
     def unlock(self, name: str, caller: Caller) -> None:
         """A skill made callable by the model: made the instance's own (`own`, unless it is already), then the `disable-model-invocation`
         line of its `SKILL.md` removed, the rest as it was. NOT_FOUND (NO_SKILL) for a name the catalogue lacks; the refusals of `own`."""
-        self._director(caller)
+        self.director(caller)
         found = self._found().get(name)
         if found is None:
             raise not_found("NO_SKILL", f"{name} : ni tiré, ni un skill de l'instance")
@@ -365,7 +389,7 @@ class Library:
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a
         name Claude Code would not take; REFUSED (EXISTS) for a name the catalogue holds."""
-        self._director(caller)
+        self.director(caller)
         self._up.writable()
         assert self._own is not None
         checked_skill(name)
@@ -380,7 +404,7 @@ class Library:
     def edit(self, name: str, text: str, caller: Caller) -> None:
         """The `SKILL.md` of a skill of the instance written as the Director edited it. REFUSED (NOT_OWN) for one that is not the
         instance's (a pulled one is made its own first); INVALID when its head names another skill."""
-        self._director(caller)
+        self.director(caller)
         found = self._found().get(name)
         if found is None or found.view.state != "own" or found.folder is None:
             raise refused("NOT_OWN", f"{name} n'est pas un skill de l'instance : faites-le sien d'abord")
@@ -391,68 +415,12 @@ class Library:
             (self._w.at(found.folder) / SKILL).write_text(text)
             touched(f"{OWN}/{name}/{SKILL}")
 
-    # ------------------------------------------------------------------------------------------------------------------ installed
-
-    def _installed(self, id: str) -> builtins.list[str]:
-        return skills_of(self._text(id))
-
-    def _install(self, id: str, names: builtins.list[str], caller: Caller, denied: Sequence[str] = ()) -> builtins.list[str]:
-        """`names` installed on the agent `id`: its file's `skills`, completed, the order kept; one a library offers and the instance has
-        not pulled is pulled first. NOT_FOUND (NO_SKILL) naming those no library holds, before anything is written. Takes effect for the
-        sessions born after: an assignment keeps its launch. In the same write, `Skill` joins the `allowed_tools` the file writes (non-empty,
-        with no `Skill` in it), unless the agent or `denied` (the instance's) forbids that tool: the skills are then installed, not callable."""
-        self._director(caller)
-        self._text(id, drafted=True)
-        found = self._found()
-        unknown = [n for n in names if n not in found]
-        if unknown:
-            raise not_found("NO_SKILL", self._unknown(unknown, found))
-        with self._w.gesture(f"skill install {id}", caller):
-            self.pull([n for n in names if found[n].view.state == "library"], caller)
-            return self._set(
-                id,
-                lambda current: [*current, *[n for n in dict.fromkeys(names) if n not in current]],
-                lambda text: {"allowed_tools": tools} if (tools := _with_skill_tool(id, text, denied)) else {},
-            )
-
-    def _uninstall(self, id: str, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
-        self._director(caller)
-        current = skills_of(self._text(id, drafted=True))
-        missing = [n for n in names if n not in current]
-        if missing:
-            raise not_found(
-                "NOT_INSTALLED", f"{', '.join(missing)} n'est pas installé sur {id} ; installés : {', '.join(current) or 'aucun'}"
-            )
-        with self._w.gesture(f"skill uninstall {id}", caller):
-            return self._set(id, lambda held: [n for n in held if n not in names])
-
-    # ------------------------------------------------------------------------------------------------------------------ a session
-
-    def _isolation(self, role: Agent, cwd: str) -> Isolation:
-        """What keeps a session of `role` to its own skills: the folder of each skill installed on it, and what the repository's `CLAUDE.md`
-        files say, given back as text, written nowhere (the harness's adapter keeps what it needs). Read at every launch; a skill pulled
-        and not on this machine yet is downloaded, and left out when it cannot be."""
-        own = self._own_skills()
-        pinned = {p.name: p for p in self._up.lines() if not p.own}
-        folders: dict[str, str] = {}
-        missing: builtins.list[str] = []
-        for n in dict.fromkeys(role.skills or ()):
-            if (folder := self._folder_of(n, own, pinned)) is not None:
-                folders[n] = str(folder)
-            else:
-                missing.append(n)
-        text = context.gathered(Path(cwd or (self._agents.parent if self._agents else ".")))
-        return Isolation(folders, text, tuple(missing))
-
     # ------------------------------------------------------------------------------------------------------------------ internal
 
     def _folder_of(self, name: str, own: Mapping[str, Path], pinned: Mapping[str, Line]) -> Path | None:
         """The folder a skill is read from: the instance's, else its pin's, downloaded when it is not on this machine; None when it has
         none. The one rule of a launch, of the screen of a pull and of an agent's page."""
         return own.get(name) or (self._up.at(pinned[name]) if name in pinned else None)
-
-    def _director(self, caller: Caller) -> None:
-        self._up.director(caller)
 
     def _shown(self, ref: str, lines: builtins.list[Line], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
         pulled, adopted, used = funnel(ref, lines, held, called)
@@ -485,16 +453,8 @@ class Library:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}
 
     def _holders(self) -> dict[str, builtins.list[str]]:
-        """The agents that install each skill, read from their files."""
-        held: dict[str, builtins.list[str]] = {}
-        for f in sorted(self._agents.glob("*.toml")) if self._agents is not None and self._agents.is_dir() else []:
-            try:
-                names = skills_of(f.read_text())
-            except ValueError:  # a file that does not read: its agent says so on its own page
-                continue
-            for n in names:
-                held.setdefault(n, []).append(f.stem)
-        return held
+        """The agents that install each skill, as the port says them."""
+        return {n: list(ids) for n, ids in self._held().items()}
 
     def _found(self) -> dict[str, _Found]:
         """The catalogue, by name: the instance's skills, then the pinned ones, then what the libraries offer."""
@@ -555,43 +515,3 @@ class Library:
         return f"{', '.join(names)} : aucun skill de ce nom dans les bibliothèques de l'instance ; disponibles : " + (
             ", ".join(sorted(known)) or "aucun (branchez une bibliothèque : debussy library source add)"
         )
-
-    def _text(self, id: str, drafted: bool = False) -> str:
-        path = self._w.at(self._agents) if drafted and self._agents is not None else self._agents
-        path = path / f"{id}.toml" if path is not None else None
-        if path is None or not path.is_file():
-            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
-        return path.read_text()
-
-    def _set(
-        self,
-        id: str,
-        change: Callable[[builtins.list[str]], builtins.list[str]],
-        also: Callable[[str], Mapping[str, Any]] | None = None,
-    ) -> builtins.list[str]:
-        """The skills of the agent `id` once `change` has made them of those its file installs when the write holds its lock: two installs lose none."""
-        self._text(id, drafted=True)
-        made: builtins.list[str] = []
-
-        def skills(text: str) -> builtins.list[str]:
-            made[:] = change(skills_of(text))
-            return made
-
-        with self._w.gesture(f"skill set {id}", DIRECTOR) as touched:  # joins the verb's gesture
-            self._files.write(id, {"skills": skills, **(also(self._text(id, drafted=True)) if also else {})})
-            touched(f"{AGENTS}/{id}.toml")
-        return made
-
-
-def _with_skill_tool(id: str, text: str, denied: Sequence[str]) -> builtins.list[str] | None:
-    """The `allowed_tools` of an agent's file with `Skill` added, or None when nothing is to change: none written or empty (every tool),
-    a `Skill` there already (a pattern `Skill(x)` counts), or the tool forbidden by the agent or by `denied`."""
-    try:
-        agent = parse_agent(id, tomllib.loads(text), "")
-    except tomllib.TOMLDecodeError, DomainError:
-        return None
-    if not agent.allowed_tools or agent.has_tool("Skill", denied):
-        return None
-    if not replace(agent, allowed_tools=None).has_tool("Skill", denied):
-        return None
-    return [*agent.allowed_tools, "Skill"]
