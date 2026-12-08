@@ -172,6 +172,13 @@
 .source__row[data-kind="del"] .source__cell { opacity: .85; }
 .source__same { margin: 0; padding: 14px 16px; color: var(--sk-ink2); font-size: 13px; }
 .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__row[data-pending] { background: color-mix(in oklab, var(--sk-warn) 9%, transparent); }   /* a passage that waits for the review's send: tinted, its number at the end */
+.source__row[data-pending][data-focus] { background: color-mix(in oklab, var(--sk-warn) 24%, transparent); box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__row[data-pulse] { animation: source-pulse 1.2s ease-out 1; }
+@keyframes source-pulse { from { background: color-mix(in oklab, var(--sk-warn) 45%, transparent); } }
+.source__tag { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border: 0; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-bg); font: 600 11px/1 var(--sk-font-ui); cursor: pointer; vertical-align: 1px; }
+.source__tag[data-kind="conform"] { background: var(--sk-ok); }
+.source__tag[data-kind="adjust"] { background: var(--sk-bad); }
 .source__tally { margin-left: auto; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); }
 .source__row:is([data-proposal], [data-item]) { position: relative; }
 .source__row:is([data-proposal="conform"], [data-mark="conform"]) { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }

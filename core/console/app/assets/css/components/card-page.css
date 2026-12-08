@@ -37,6 +37,22 @@
 .card-buffer__head { display: flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
 .card-buffer__head h4 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 12.5px; font-weight: 600; color: var(--sk-ink); white-space: nowrap; text-overflow: ellipsis; }
 .card-buffer__head .num { color: var(--sk-ink3); font-size: 11.5px; font-weight: 500; }
+.card-note { --sk-note: var(--sk-warn); display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-note); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: 13px/1.5 var(--sk-font-ui); }
+.card-note[data-kind="conform"] { --sk-note: var(--sk-ok); }
+.card-note[data-kind="adjust"] { --sk-note: var(--sk-bad); }
+.card-note[data-focus] { background: color-mix(in oklab, var(--sk-note) 10%, var(--sk-raised)); border-color: var(--sk-note); }
+.card-note:not([data-sendable]) { opacity: .75; }
+.card-note__head { display: flex; align-items: center; gap: 6px; }
+.card-note__n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-note); color: var(--sk-bg); font: 600 11px/1 var(--sk-font-ui); }
+.card-note__kind { color: var(--sk-note); font-weight: 600; font-size: 12px; }
+.card-note__at { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sk-accent); font: 600 11px/1.4 var(--sk-font-mono); cursor: pointer; }
+.card-note__at:hover { text-decoration: underline; }
+.card-note__acts { display: inline-flex; gap: 2px; opacity: 0; }
+.card-note:is(:hover, :focus-within) .card-note__acts { opacity: 1; }
+.card-note__acts button { padding: 2px; border: 0; background: none; color: var(--sk-ink3); cursor: pointer; }
+.card-note__acts button:hover { color: var(--sk-ink); }
+.card-note__quote { overflow: hidden; color: var(--sk-ink3); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; quotes: none; }
+.card-note__text { margin: 0; white-space: pre-wrap; }
 .card-buffer__quote { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--sk-ink3); text-align: left; cursor: pointer; }
 .card-buffer__quote:hover q { color: var(--sk-ink2); text-decoration: underline; }
 .card-buffer__at { flex: none; font: 600 11px/1.4 var(--sk-font-mono); color: var(--sk-accent); }

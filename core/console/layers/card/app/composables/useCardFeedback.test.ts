@@ -315,3 +315,18 @@ test("415:C10 the focus is shared by two mounts of the same card, and goes when 
   await a.unmount();
   await b.unmount();
 });
+
+test("415:C10 going to an item asks for it by a new target each time, and revealing one lights it", async () => {
+  fresh();
+  const { result, unmount } = await mountComposable(() => use("9"));
+  result.add(item({ line: 4 }));
+  result.go(0);
+  const first = result.target.value;
+  assert.equal(first?.index, 0);
+  result.go(0);
+  assert.notEqual(result.target.value, first, "the same item again is a new ask");
+  result.reveal(0);
+  assert.equal(result.focus.value, 0);
+  assert.deepEqual(result.review.value.numbers, [1]);
+  await unmount();
+});

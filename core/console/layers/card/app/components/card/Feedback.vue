@@ -10,7 +10,7 @@ import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{ groups: readonly CardFeedbackGroup[]; numbers?: readonly number[]; focus?: number | null; who?: Voice }>();
-const emit = defineEmits<{ discard: [index: number]; amend: [index: number, text: string, files?: File[]]; open: [group: CardFeedbackGroup, item: CardFeedbackItem]; focus: [index: number | null] }>();
+const emit = defineEmits<{ discard: [index: number]; amend: [index: number, text: string, files?: File[]]; open: [group: CardFeedbackGroup, item: CardFeedbackItem, index: number]; focus: [index: number | null] }>();
 const total = computed(() => props.groups.reduce((n, g) => n + g.rows.length, 0));
 const numberOf = (index: number) => props.numbers?.[index] ?? index + 1;
 /** The groups in the order of the text: each one's rows by number, the groups by their first. */
@@ -26,7 +26,7 @@ const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, i
       <header class="card-buffer__head"><UIcon name="i-lucide-file-text" class="icon-s" /><h4>{{ t("card.feedback.group", { label: g.label, n: g.version }) }}</h4><b class="num">{{ g.rows.length }}</b></header>
       <CardFeedbackNote
         v-for="r in g.rows" :key="r.index" :id="`note-${r.index}`" :n="numberOf(r.index)" :anchor="where(r.item)" :quote="r.item.line ? (r.item.quote) : undefined" :text="r.item.text" :mark="r.item.mark" :files="r.item.attached" :sendable="r.sendable" :focused="focus === r.index"
-        @amend="(text, files) => emit('amend', r.index, text, files)" @discard="emit('discard', r.index)" @go="emit('open', g, r.item)" @hover="(on) => emit('focus', on ? r.index : null)"
+        @amend="(text, files) => emit('amend', r.index, text, files)" @discard="emit('discard', r.index)" @go="emit('open', g, r.item, r.index)" @hover="(on) => emit('focus', on ? r.index : null)"
       >
         <template v-if="r.flags.length" #flags>
           <span class="card-buffer__flags"><em v-for="m in r.flags" :key="m" :data-flag="m" data-test="card-buffered-mark">{{ flagText(m, g) }}</em></span>
