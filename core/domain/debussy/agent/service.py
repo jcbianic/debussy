@@ -129,6 +129,7 @@ from debussy.session import (
     Kit,
     LaunchTerms,
     McpServer,
+    ServerSeen,
     ServerUsage,
     Sessions,
     SessionState,
@@ -1130,10 +1131,14 @@ class Assignments:
         names = self._sessions.names({x.session for x in seen})
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
-        on = self._on(mine if not error else None)
-        found = d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
+        found = self._state_of(mine if not error else None, defined, unreadable, seen)
         plan = self._plan(found, defined, [n for n in found.suggested if n in defined])
         return AgentConnectors.of(found, names, plan).model_copy(update={"attachable": d.attachable(declared, set(defined))})
+
+    def _state_of(self, mine: Agent | None, defined: Mapping[str, McpServer], unreadable: str, seen: Sequence[ServerSeen]) -> d.Connectors:
+        """`model.connectors` of an agent as it is declared (`mine`: None when it is not, or does not read), on its harness."""
+        on = self._on(mine)
+        return d.connectors(mine.mcp if mine is not None else None, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
 
     def _plan(self, found: d.Connectors, defined: Mapping[str, McpServer], keep: Sequence[str]) -> d.StrictPlan | None:
         """`model.strict_plan` of `found` for a key naming `keep`, with the variables `.env.local` gives."""
@@ -1149,15 +1154,7 @@ class Assignments:
         mine, error = known.declared[id]
         seen = self._sessions.servers_seen([id])[id]
         defined, _ = self._connectors.read()
-        on = self._on(mine if not error else None)
-        found = d.connectors(
-            mine.mcp if mine is not None and not error else None,
-            set(defined),
-            known.mcp_problem,
-            on.harness,
-            seen,
-            "connector" in on.unheld,
-        )
+        found = self._state_of(mine if not error else None, defined, known.mcp_problem, seen)
         plan = self._plan(found, defined, keep)
         return None if plan is None else StrictPlan.model_validate(plan)
 
@@ -1168,8 +1165,7 @@ class Assignments:
         read = {id: mine for id, (mine, error) in known.declared.items() if mine is not None and not error}
         seen = self._sessions.servers_seen(read)  # one read for every agent, not one each
         for id, mine in read.items():
-            on = self._on(mine)
-            states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen[id], "connector" in on.unheld)
+            states[id] = self._state_of(mine, defined, unreadable, seen[id])
         return defined, unreadable, states
 
     def connectors(self) -> ConnectorCatalogue:
