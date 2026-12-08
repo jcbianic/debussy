@@ -1251,7 +1251,18 @@ def reunited(
     return out
 
 
-def target_key(measure: str, c: CardEntry) -> tuple[str, ...]:
+class Keyed(Protocol):
+    """What a figure's key reads of a card: its type, its state and when it entered it (a `CardEntry`, or Board's `SignalCard`)."""
+
+    @property
+    def type(self) -> str: ...
+    @property
+    def state(self) -> str: ...
+    @property
+    def state_at(self) -> str: ...
+
+
+def target_key(measure: str, c: Keyed) -> tuple[str, ...]:
     """What a figure over its target is told by (ADR 0078): the card's type for its cost and its lead, which the type that changes
     rearms; its state and `state_at` for its stay, which each entry in a state rearms."""
     return (c.state, c.state_at) if measure == "stay" else (c.type,)

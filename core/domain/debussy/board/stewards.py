@@ -163,7 +163,7 @@ class TaskPass:
         steward: Callable[[str, str, Caller], object],
         end_rotation: Callable[[str, str, Caller], None],
     ):
-        """`steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards.end_rotation`)."""
+        """`steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards._end_rotation`)."""
         self._lock, self._store, self._agents, self._journals, self._clock = lock, store, agents, journals, clock
         self._rules, self._cycles, self._workdir, self._cards = rules, cycles, workdir, cards
         self._steward, self._end_rotation = steward, end_rotation
@@ -232,7 +232,7 @@ class TaskPass:
         for g in seen.gaps:
             found.setdefault(g.card, []).append(Gap(g.measure, g.state, g.value, g.target))
         with self._lock:
-            told = {kind: self._store.told(board, kind) for kind in TARGET_PROOF.values()}
+            told: dict[str, dict[int, tuple[str, ...]]] = {kind: self._store.told(board, kind) for kind in TARGET_PROOF.values()}
         self._deliver(board, targeted(board, [(by_id[c], gaps) for c, gaps in found.items()], told, bool(rules.steward)), caller)
 
     def _deliver(self, board: str, tasks: Sequence[Task], caller: Caller) -> None:

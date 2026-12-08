@@ -32,3 +32,15 @@ def test_the_entry_told_to_the_stage_steward_is_held_by_board(world):
     at = world.cards.get(str(c)).card.state_at
     assert world.boards.holding("tempo").staged == {c: ("staging", at)}
     assert world.boards.holding("other").staged == {}
+
+
+def test_holding_says_who_keeps_each_card_the_stop_told_and_the_figures_judged(world):
+    world.define("tempo", TEMPO)
+    with world.ledger.lock, world.ledger.transaction():
+        world.boards._store.set_watch("tempo", 7, "task-tempo-1")
+        world.boards._store.set_told("tempo", 7, "watch", ("x", "1", "y"))
+        world.boards._store.set_told("tempo", 7, "target-cost", ("work",))
+        world.boards._store.set_told("other", 8, "watch", ("z",))
+    held = world.boards.holding("tempo")
+    assert (held.kept, held.stopped, held.judged) == ({7: "task-tempo-1"}, {7: ("x", "1", "y")}, {"target-cost": {7: ("work",)}})
+    assert world.boards.holding("other").kept == {}

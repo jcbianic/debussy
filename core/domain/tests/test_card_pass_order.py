@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 
 HYGIENE = '[board]\nname = "B"\n[[types]]\nid = "work"\n[[states]]\nid = "todo"\n'
 
@@ -49,3 +49,52 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
     assert left[0] == 3 and all(
         b == a - 2 for a, b in pairwise(left)
     )  # the budget flows: 3 for the first board, minus the 2 each stage told
+
+
+RONDE = """
+[board]
+name = "Ronde"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[watch]
+steward = "gardien"
+stalled = "1m"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "staging"
+steward = "promoter"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+@pytest.mark.proves("410:C6")
+def test_a_card_stopped_is_watched_then_told_to_its_stage_steward_and_its_task_steward_is_relieved_when_it_ends(world):
+    world.define("ronde", RONDE)
+    c = world.cards.create(NewCard(title="a", board="ronde")).id
+    world.agent.finish(world.sessions.get(f"card-{c}").runs[-1].id)
+    world.sessions.sweep()
+    for _ in range(120):  # two minutes: past `stalled = "1m"`
+        world.clock()
+    world.sweep()
+    assert world.boards.holding("ronde").kept == {c: "task-ronde-1"}  # told to a task steward by Board's pass
+    world.cards.set(str(c), Change.to_state("staging"))
+    assert [e.kind for e in world.journal.of(f"card:{c}") if e.kind in ("staged", "watch")] == [
+        "watch",
+        "staged",
+    ]  # then to the stage steward
+    keeper = world.assignments.get("task-ronde-1").assignment.current.id
+    world.agent.finish(world.sessions.get(keeper).runs[-1].id, result="Gardée.")  # a keeper that works is not archived
+    world.sessions.sweep()
+    world.cards.set(str(c), Change.to_state("done"))
+    world.sweep()
+    assert world.boards.holding("ronde").kept == {}  # the card ended: its place is free
+    assert [e.text for e in world.journal.of("board:ronde") if e.kind == "rotation"] == ["task-ronde-1 : rotation finie"]

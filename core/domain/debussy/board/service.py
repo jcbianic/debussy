@@ -268,7 +268,7 @@ class Boards:
             self.workdir,
             lambda: None if self._cards_of is None else self._cards_of(),
             lambda board, text, caller: self.tell(board, text, caller),
-            lambda board, name, caller: self.end_rotation(board, name, caller),
+            lambda board, name, caller: self._end_rotation(board, name, caller),
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -531,7 +531,7 @@ class Boards:
             line = self._write(self._need(key).id, caller, "incident", req.text.strip(), data)
         return BoardLineView.of(line, self._actors([line]))
 
-    def end_rotation(self, key: str, name: str, caller: Caller) -> None:
+    def _end_rotation(self, key: str, name: str, caller: Caller) -> None:
         """The rotation of the steward `name` of the board ended: its live assignment archived at rest (`Assignments.archive`: refused
         with WORKING while it works, nothing written then), then the line `rotation` in the board's journal, its name in `data.keeper`."""
         with self._lock:
