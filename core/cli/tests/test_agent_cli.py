@@ -195,6 +195,37 @@ def test_agent_show_says_its_hooks_and_why_a_launch_is_refused(world, monkeypatc
     assert (as_json["hooks"][0]["name"], as_json["hooks_problem"], as_json["hooks_unheld"]) == ("no-full-tests", "", True)
 
 
+def test_edit_adds_and_removes_a_hook_and_says_when_it_takes_effect(world, monkeypatch):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    path = root / "agents" / "lead.toml"
+    path.write_text('model = "opus"\n')
+    (root / "hooks.toml").write_text(
+        '[no-full-tests]\nevent = "PreToolUse"\nmatcher = "Bash"\ncommand = "instance:hooks/no-full-tests.py"\n'
+    )
+    added = agent(world, monkeypatch, "edit", "--id", "lead", "--add-hook", "no-full-tests", noun="agent")
+    assert added.exit_code == 0
+    assert added.stdout.splitlines() == ["lead: hooks no-full-tests", "takes effect at the next mission"]
+    assert 'hooks = ["no-full-tests"]' in path.read_text()
+    assert agent(world, monkeypatch, "edit", "--id", "lead", "--add-hook", "ghost", noun="agent").exit_code == 1
+    removed = agent(world, monkeypatch, "edit", "--id", "lead", "--remove-hook", "no-full-tests", noun="agent")
+    assert removed.stdout.splitlines() == ["lead: no hook", "takes effect at the next mission"]
+    assert "hooks" not in path.read_text()
+    assert agent(world, monkeypatch, "edit", "--id", "lead", "--remove-hook", "no-full-tests", noun="agent").exit_code == 1
+
+
+def test_edit_says_on_stderr_when_the_harness_holds_no_hook(world, monkeypatch):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text('harness = "vibe"\n')
+    (root / "hooks.toml").write_text(
+        '[no-full-tests]\nevent = "PreToolUse"\nmatcher = "Bash"\ncommand = "instance:hooks/no-full-tests.py"\n'
+    )
+    r = agent(world, monkeypatch, "edit", "--id", "lead", "--add-hook", "no-full-tests", noun="agent")
+    assert r.exit_code == 0
+    assert "lead: hooks not held by vibe" in r.stderr
+
+
 def test_agent_show_says_the_state_of_its_connectors(world, monkeypatch):
     root = world.folder.parent
     (root / "agents").mkdir(exist_ok=True)

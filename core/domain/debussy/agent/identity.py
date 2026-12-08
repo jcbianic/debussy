@@ -664,3 +664,9 @@ def mcp_of(text: str) -> list[str] | None:
     """The MCP servers an agent's file names (None when it writes no key `mcp`: its sessions get the account's connectors)."""
     value = tomllib.loads(text).get("mcp")
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else None
+
+
+def hooks_of(text: str) -> list[str]:
+    """The hooks an agent's file names, in its order (none when it writes no key `hooks`)."""
+    value = tomllib.loads(text).get("hooks")
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []

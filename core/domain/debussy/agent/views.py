@@ -1033,6 +1033,8 @@ class AgentEdit(BaseModel):
     disconnect: list[str] = []  # MCP servers detached from it (they are in its key)
     strict: bool = False  # confirms the passage of an agent with no key to strict: its sessions no longer get the account's connectors; alone, it writes `mcp = []`
     account: bool = False  # removes its key `mcp`: its sessions get the account's connectors again (alone: no connect, no disconnect)
+    hook: list[str] = []  # hooks named on it (`hooks.toml` defines them)
+    unhook: list[str] = []  # hooks removed from it (they are in its key `hooks`)
 
 
 class AgentKey(View):

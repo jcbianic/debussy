@@ -917,6 +917,7 @@ class Assignments:
         keys, dropped = self._settings(id, req)
         keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
         keys.update(self._mcp_key(id, raw, req))
+        keys.update(self._hooks_key(id, raw, req))
         instructions = None
         skills, uncallable = None, {}
         with self._w.gesture(req.message.strip() or f"agent edit {id}", caller) as touched:  # one gesture, whatever the parts
@@ -981,6 +982,30 @@ class Assignments:
             return list(dict.fromkeys([*(n for n in current if n not in req.disconnect), *req.connect]))
 
         return {"mcp": servers}
+
+    def _hooks_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None]]:
+        """The key `hooks` `req` writes, none when it leaves it as it is. Refused before anything is written: NOT_FOUND `NO_HOOK` (a `hook`
+        that `hooks.toml` does not define: it says those it does, or why it reads none), NOT_FOUND `NOT_HOOKED` (an `unhook` the key does
+        not hold). The write is a function of the text read under the lock; the order is kept, a name twice is one, the last one out
+        removes the key."""
+        if not (req.hook or req.unhook):
+            return {}
+        try:
+            held = identity.hooks_of(raw.decode())
+        except tomllib.TOMLDecodeError:
+            raise invalid("BAD_AGENT", f"{AGENTS}/{id}.toml ne se lit pas : éditez-le à la main") from None
+        defined, unreadable = self._hooks.read()
+        if unknown := [n for n in req.hook if n not in defined]:
+            known = f"il définit : {', '.join(sorted(defined))}" if defined else "il ne définit aucun hook"
+            raise not_found("NO_HOOK", f"{', '.join(unknown)} : hooks.toml n'en définit pas ({unreadable or known})")
+        if gone := [n for n in req.unhook if n not in held]:
+            raise not_found("NOT_HOOKED", f"{', '.join(gone)} n'est pas dans la clé hooks de {id} : {', '.join(held) or 'aucune clé'}")
+
+        def made(text: str) -> list[str] | None:
+            names = list(dict.fromkeys([*(n for n in identity.hooks_of(text) if n not in req.unhook), *req.hook]))
+            return names or None
+
+        return {"hooks": made} if made(raw.decode()) != (held or None) else {}
 
     def _loss(self, id: str, asked: Sequence[str]) -> str:
         """What `id` would lose if `asked` were attached: the account's connectors its runs saw, those it called first."""
