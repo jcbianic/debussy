@@ -20,7 +20,7 @@ const options = computed(() => props.harnesses.map((h) => ({
 const reason = computed(() => props.harnesses.find((h) => h.harness !== current.value && h.why)?.why ?? "");
 
 const KEY: Record<string, MessageKey> = { model: tk("agent.settings.confirm.key.model"), effort: tk("agent.settings.confirm.key.effort") };
-const UNHELD: Record<string, MessageKey> = { pattern: tk("agent.settings.unheld.pattern"), connector: tk("agent.settings.unheld.connector"), relief: tk("agent.settings.unheld.relief") };
+const UNHELD: Record<string, MessageKey> = { pattern: tk("agent.settings.unheld.pattern"), connector: tk("agent.settings.unheld.connector"), hook: tk("agent.settings.unheld.hook"), relief: tk("agent.settings.unheld.relief") };
 const asked = ref("");   // the harness the confirmation is about, "" when closed
 const root = ref<HTMLElement | null>(null);
 const target = computed(() => props.harnesses.find((h) => h.harness === asked.value));

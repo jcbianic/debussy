@@ -122,7 +122,7 @@
       "locked": "Modèle et effort : défauts de {harness}",
       "unheldTitle": "{harness} ne tiendra pas, pour l'agent qui prend la carte :",
       "unheldAfter": "La carte se pose quand même ; ce sera écrit à son journal.",
-      "unheld": { "pattern": "l'interdit", "connector": "le connecteur", "relief": "la relève au seuil de contexte" },
+      "unheld": { "pattern": "l'interdit", "connector": "le connecteur", "hook": "le hook", "relief": "la relève au seuil de contexte" },
       "account": "Connecter le compte"
     },
     "newCard": {

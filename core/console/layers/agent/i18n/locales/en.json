@@ -261,6 +261,7 @@
       "unheld": {
         "pattern": "the ban on",
         "connector": "the connector",
+        "hook": "the hook",
         "relief": "the relief at the context threshold"
       },
       "status": {

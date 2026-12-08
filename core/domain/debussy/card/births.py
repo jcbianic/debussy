@@ -96,7 +96,7 @@ def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
 
 def unheld(tuned: Tuned) -> str:
     """The line of a card's journal that says what the harness of its tuning does not hold of its agent's file (card 353); empty when it holds it all."""
-    words = {"pattern": "motif refusé {}", "connector": "connecteur {}", "relief": "relève au seuil de contexte"}
+    words = {"pattern": "motif refusé {}", "connector": "connecteur {}", "hook": "hook {}", "relief": "relève au seuil de contexte"}
     said = [words[u.kind].format(u.name) for u in tuned.unheld]
     name = next((h.name or h.harness for h in tuned.harnesses if h.harness == tuned.harness), tuned.harness)
     return f"⚠ non tenu par {name} : {', '.join(said)}" if said else ""

@@ -351,6 +351,15 @@ class Instructions(View):
     commit: Commit
 
 
+class AgentHook(View):
+    """A hook an agent names: its `name`, and what `hooks.toml` says of it (ADR 0118), `event` empty when it does not define it."""
+
+    name: str
+    event: str = ""
+    matcher: str = ""
+    command: str = ""
+
+
 class AgentView(View):
     """A role as the instance reads it: the instance's declaration, completed by the brick above's (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""
@@ -378,6 +387,9 @@ class AgentView(View):
     mcp: list[str] | None = None  # its MCP servers by name; None: it names none, its sessions get the account's connectors (ADR 0097)
     mcp_problem: str = ""  # why `mcp.toml` defines nothing, when the agent names servers and the file is unreadable
     mcp_mode: str = "account"  # what its key makes of its connectors (`model.mode`)
+    hooks: list[AgentHook] = []  # the hooks it names, in order; `event` empty for a name `hooks.toml` does not define (ADR 0118)
+    hooks_problem: str = ""  # why a launch of it is refused for its hooks: the same words as the refusal (`Hooks.resolve`)
+    hooks_unheld: bool = False  # it names hooks and its harness holds none
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -401,6 +413,9 @@ class AgentView(View):
         cast: str = "",
         harness: str = "",
         unread: bool = False,
+        hooks: Sequence[AgentHook] = (),
+        hooks_problem: str = "",
+        hooks_unheld: bool = False,
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word);
         `harness`: the one of an agent whose file names none."""
@@ -426,6 +441,9 @@ class AgentView(View):
             mcp=None if r.mcp is None else list(r.mcp),
             mcp_problem=mcp_problem if r.mcp is not None else "",
             mcp_mode=d.mode(r.mcp, unread),
+            hooks=list(hooks),
+            hooks_problem=hooks_problem,
+            hooks_unheld=hooks_unheld,
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,

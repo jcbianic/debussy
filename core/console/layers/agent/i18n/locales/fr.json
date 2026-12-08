@@ -261,6 +261,7 @@
       "unheld": {
         "pattern": "l'interdit",
         "connector": "le connecteur",
+        "hook": "le hook",
         "relief": "la relève au seuil de contexte"
       },
       "status": {

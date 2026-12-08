@@ -122,7 +122,7 @@
       "locked": "Model and effort: {harness}'s defaults",
       "unheldTitle": "{harness} won't hold, for the agent that takes the card:",
       "unheldAfter": "The card is posted anyway; this will be written to its journal.",
-      "unheld": { "pattern": "the forbidden pattern", "connector": "the connector", "relief": "the hand-over at the context threshold" },
+      "unheld": { "pattern": "the forbidden pattern", "connector": "the connector", "hook": "the hook", "relief": "the hand-over at the context threshold" },
       "account": "Connect the account"
     },
     "newCard": {
