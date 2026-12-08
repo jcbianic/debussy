@@ -632,3 +632,18 @@ def test_the_repository_loop_fetches_after_its_delay_then_on_its_period(world, t
             time.sleep(0.02)
     assert len(asked) >= 3 and all(fresh for fresh, _ in asked)
     assert asked[0][1] - t0 >= 0.15  # not at the start: the pin's push may be running
+
+
+@pytest.mark.proves("421:C3")
+def test_the_instance_setup_is_read_in_one_route_and_bare_there_is_none(instance_of, client):
+    got = instance_of('product = "acme/app"\n').get("/instance/setup")
+    assert got.status_code == 200
+    body = got.json()
+    assert [s["id"] for s in body["steps"]] == ["product", "library", "steward", "proposal", "board", "agents", "card"]
+    assert (body["steps"][0], body["next"], body["count"], body["open"]) == (
+        {"id": "product", "done": True, "detail": "acme/app", "session": ""},
+        "library",
+        1,
+        True,
+    )
+    assert client.get("/instance/setup").status_code == 404

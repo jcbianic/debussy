@@ -24,6 +24,9 @@ debussy instance agents list|pull|diff|check
 debussy instance personas list|pull|upgrade|keep
     the personas a plugged library offers, pulled with their avatar, replaced or kept when their source moved; `cast.toml` is never touched
     (instance_personas.py)
+debussy instance setup [--json]
+    where the instance stands in its setup (ADR 0117): the seven steps (product, library, steward, proposal, board, agents, card), `[x]` or `[ ]`,
+    each with its proof, then the next one and the console's address; it changes nothing and exits 0
 debussy instance reload [--json]
     what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
     pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version
@@ -63,7 +66,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 import typer
 
-from debussy.instance import Aligned, Created, CurtainView, InstanceRepository, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import Aligned, Created, CurtainView, InstanceRepository, Reloaded, Setup, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import checkout, instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
@@ -310,6 +313,22 @@ def aligned(a: Aligned) -> str:
         lines.append(reloaded(a.reloaded))
     lines += [f"invalid, left as it was: {f}" for f in a.invalid]
     return "\n".join(lines)
+
+
+@app.command()
+@guarded
+def setup(as_json: Json = False) -> None:
+    """Where the instance stands in its setup: seven steps, each with its proof, the next one and the console's address. It says, changes
+    nothing and exits 0 whatever it finds (ADR 0117)."""
+    s = wiring.settings()
+    found = wiring.debussy().instance.setup()
+    url = stack.Site.of(s).console_url
+
+    def say(v: Setup) -> str:
+        rows = [f"[{'x' if x.done else ' '}] {x.id:<9} {x.detail}".rstrip() for x in v.steps]
+        return "\n".join([*rows, f"next {v.next or '-'}", f"console {url}"])
+
+    output(found, as_json, say)
 
 
 @app.command()

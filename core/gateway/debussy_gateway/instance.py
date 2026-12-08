@@ -48,6 +48,8 @@ PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those 
 POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a new session of the instance on its shortcuts: the
                         brief, their grammar and the console's commands (which the console alone knows) with their keys, then the
                         text; 404 when Debussy runs bare
+GET  /instance/setup    {steps: [{id, done, detail, session}], next, open, count}: where the instance stands in its setup, seven steps worked
+                        out from what exists (ADR 0117); the console reads it on arrival and after its acts, never on a period; 404 bare
 GET  /instance/extensions
                         [{name, state: loaded | off | absent | failed, why}]: the extensions the instance declares and how each loaded
                         (as at its start: a change of `debussy.toml` shows after a restart); the core names none (ADR 0057)
@@ -111,6 +113,8 @@ PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those 
 POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a new session of the instance on its shortcuts: the
                         brief, their grammar and the console's commands (which the console alone knows) with their keys, then the
                         text; 404 when Debussy runs bare
+GET  /instance/setup    {steps: [{id, done, detail, session}], next, open, count}: where the instance stands in its setup, seven steps worked
+                        out from what exists (ADR 0117); the console reads it on arrival and after its acts, never on a period; 404 bare
 GET  /instance/extensions
                         [{name, state: loaded | off | absent | failed, why}]: the extensions the instance declares and how each loaded
                         (as at its start: a change of `debussy.toml` shows after a restart); the core names none (ADR 0057)
@@ -149,6 +153,7 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.instance import (
+    Setup,
     About,
     ConsoleCommand,
     Conversations,
@@ -251,6 +256,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/shortcuts/sessions", response_model=Told)
     def start_shortcuts(body: SayShortcuts, who: Who) -> Told:
         return bricks().instance.start_shortcuts(body.text, body.commands, files=body.files, caller=who)
+
+    @r.get("/setup", response_model=Setup)
+    def setup() -> Setup:
+        return bricks().instance.setup()
 
     @r.get("/extensions", response_model=list[Extension])
     def extensions() -> list[Extension]:
