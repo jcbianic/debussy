@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The form of the invitation's page, in the cartouche of the curtain (ADR 0107): the password a Director chooses for the login they are
 // invited as, typed twice, 12 characters at least; handed over as typed. Presenter: /welcome gives it, with the invitation, to the gateway.
-const MIN = 12;   // the kernel's PASSWORD_MIN: the gateway decides, this only spares a round trip
+const MIN = PASSWORD_MIN;   // the kernel's: the gateway decides, this only spares a round trip
 defineProps<{ sending: boolean; failure: string; name?: string | null }>();
 const emit = defineEmits<{ give: [password: string] }>();
 const id = useId();

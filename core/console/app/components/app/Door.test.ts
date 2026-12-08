@@ -122,3 +122,17 @@ test("with no kept instance, the door carries no mention", async () => {
   const { find } = await mount(Door, { sending: false, failure: "" });
   assert.equal(find(".curtain__by"), null);
 });
+
+test("after a founding that was another tab's, the login typed is kept, the note says so and is no alert, and the focus is on the password", async () => {
+  const { find } = await mount(Door, { sending: false, failure: "", login: "jc", existed: true });
+  assert.equal((find("[data-test=director-login]") as HTMLInputElement).value, "jc");
+  assert.match(find("[data-test=door-existed]")!.textContent!, /déjà un login/);
+  assert.match(find("[data-test=door-existed]")!.textContent!, /debussy director invite <login>/);
+  assert.equal(find("[role=alert]"), null);
+  assert.equal(document.activeElement, find("[data-test=director-password]"));
+});
+
+test("without a founding that was another's, the door has no note", async () => {
+  const { find } = await mount(Door, { sending: false, failure: "" });
+  assert.equal(find("[data-test=door-existed]"), null);
+});
