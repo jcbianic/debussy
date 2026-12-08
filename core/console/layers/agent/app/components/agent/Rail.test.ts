@@ -56,6 +56,14 @@ test("its connectors: the account's when it names none, none when it names none 
   assert.match(await facts({ mcp: ["github"], mcp_problem: "mcp.toml : boom" }), /github[\s\S]*mcp\.toml : boom/);
 });
 
+test("its hooks: none when it names none, else their names, why a launch is refused, and that its harness holds none", async () => {
+  const facts = async (o: Partial<AgentView>) => (await mount(Rail, { settings, agent: agent(o), face: null, posts: [] })).find("[data-test=agent-permissions]")!.textContent!;
+  assert.doesNotMatch(await facts({ hooks: [] }), /Hooks/);
+  assert.match(await facts({ hooks: [{ name: "lint", event: "PreToolUse", matcher: "", command: "x" }] }), /Hooks[\s\S]*lint/);
+  assert.match(await facts({ hooks: [{ name: "lint", event: "", matcher: "", command: "" }], hooks_problem: "hooks.toml : lint n'est pas défini" }), /lint[\s\S]*refusé[\s\S]*hooks\.toml : lint n'est pas défini/);
+  assert.match(await facts({ hooks: [{ name: "lint", event: "PreToolUse", matcher: "", command: "x" }], hooks_unheld: true }), /lint[\s\S]*hooks non tenus/);
+});
+
 test("the posts it holds, each where it is, without a post, none", async () => {
   const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Handler des tickets", function: "handler", requests: "" };
   const { find } = await mount(Rail, { settings, agent: agent({}), face: null, posts: [post] });
