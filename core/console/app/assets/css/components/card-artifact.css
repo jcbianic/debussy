@@ -161,6 +161,16 @@
 .source__row[data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 10%, var(--sk-raised)); }
 .source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
+/* Changements: the version before's number, the line's, then its sign; a removed line is no gesture's */
+.source__table--changes .source__row { grid-template-columns: var(--sk-source-old, 44px) var(--sk-source-gutter) minmax(0, 1fr); }
+.source__table--changes .source__row[data-kind="ctx"] { background: transparent; }
+.source__o { padding: 0 6px 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; user-select: none; opacity: .75; }
+.source__sign { display: inline-block; width: 1.5ch; margin-left: 8px; font-style: normal; font-weight: 700; user-select: none; }
+.source__row[data-kind="add"] .source__sign { color: var(--sk-ok); }
+.source__row[data-kind="del"] .source__sign { color: var(--sk-bad); }
+.source__table--changes .source__cell code { padding-left: 6px; }
+.source__row[data-kind="del"] .source__cell { opacity: .85; }
+.source__same { margin: 0; padding: 14px 16px; color: var(--sk-ink2); font-size: 13px; }
 .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
 .source__tally { margin-left: auto; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); }
 .source__row:is([data-proposal], [data-item]) { position: relative; }
