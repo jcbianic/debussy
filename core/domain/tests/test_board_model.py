@@ -2021,6 +2021,27 @@ def test_findings_are_refused_outside_a_file_twice_in_a_type_or_with_another_val
     assert "findings" in refused(minimal(body.replace("true", "3")))
 
 
+HANDOFF_TYPE = 'id = "remise"\nhandoff = true\n'
+
+
+def test_a_board_marks_the_type_that_is_its_handoff():
+    d = grammar.parse(minimal(FRAMING + "\n[[types.artifacts]]\n" + HANDOFF_TYPE))
+    assert [a.handoff for a in d.cards.types[0].artifacts] == [False, True]
+    from debussy.cycle import ArtifactTypeView
+
+    assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).handoff is True
+    for form in ("link", "captures"):
+        extra = 'axes = { theme = ["a"] }\n' if form == "captures" else ""
+        grammar.parse(minimal(FRAMING + "\n[[types.artifacts]]\n" + HANDOFF_TYPE + f'form = "{form}"\n{extra}'))
+
+
+def test_a_handoff_is_refused_twice_in_a_type_on_a_form_that_cannot_hold_it_or_with_another_value_than_a_flag():
+    body = FRAMING + "\n[[types.artifacts]]\n" + HANDOFF_TYPE
+    assert "une seule remise" in refused(minimal(body + '[[types.artifacts]]\nid = "other"\nhandoff = true\n'))
+    assert "remise" in refused(minimal(body + 'form = "questionnaire"\n'))
+    assert "handoff" in refused(minimal(body.replace("true", "3")))
+
+
 # ---- the former forms (ADR 0056, 0073, 0074, 0097, 0065) are read no more: each is an unknown key, at its place
 
 

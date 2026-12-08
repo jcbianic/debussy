@@ -108,6 +108,8 @@ whose grammar is this module's:
     findings = true                     # optional (default: false), and only with form = "file": this artifact is the review, whose bullets and headings
                                         # that open with `[Rn]` or `[Rn: C3]` are findings, read at the deposit (an `Rn` twice is refused) and, when one names a
                                         # criterion of the contract, contest its row on the card's grid (card 309); at most one per card type
+    handoff = true                      # optional (default: false), and only with form = "file", "link" or "captures": this artifact is what the card hands to
+                                        # the team that follows it; a plan cites its last version closed by a green decision (card 424); at most one per card type
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
                                         # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
@@ -707,6 +709,7 @@ KEYS: dict[
             "contract",
             "plan",
             "findings",
+            "handoff",
         }
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
@@ -999,6 +1002,9 @@ class _Reader:
         reviewed = [i for i, a in enumerate(artifacts) if a.findings]
         if len(reviewed) > 1:
             raise self.bad(f"{at}.artifacts[{reviewed[1]}].findings", "une seule revue par type de carte")
+        handed = [i for i, a in enumerate(artifacts) if a.handoff]
+        if len(handed) > 1:
+            raise self.bad(f"{at}.artifacts[{handed[1]}].handoff", "une seule remise par type de carte")
         planned = [i for i, a in enumerate(artifacts) if a.plan]
         if len(planned) > 1:
             raise self.bad(f"{at}.artifacts[{planned[1]}].plan", "un seul plan par type de carte")
@@ -1539,6 +1545,11 @@ class _Reader:
         findings = self.flag(a, "findings", at)
         if findings and form != "file":
             raise self.bad(f"{at}.findings", "une revue ne se déclare que sur un artefact de forme file")
+        handoff = self.flag(a, "handoff", at)
+        if handoff and form not in ("file", "link", "captures"):
+            raise self.bad(
+                f"{at}.handoff", "une remise est un fichier, un lien ou des captures : les autres formes ne se citent pas par version"
+            )
         skill = self.word(a["skill"], f"{at}.skill") if "skill" in a else self.recipes[recipe][1].skill if recipe else ""
         return ArtifactType(
             id,
@@ -1559,6 +1570,7 @@ class _Reader:
             contract=contract,
             plan=plan,
             findings=findings,
+            handoff=handoff,
         )
 
     def server(self, a: dict[str, Any], at: str) -> tuple[tuple[str, ...], str, str, int, str]:
