@@ -2473,9 +2473,9 @@ def test_the_usual_range_guard_bites():
 
 
 @pytest.mark.proves("385:C2")
-def test_agent_s_wire_takes_fifteen_parameters():
+def test_agent_s_wire_takes_sixteen_parameters():
     import inspect
 
     from debussy import agent
 
-    assert len(inspect.signature(agent.wire).parameters) == 15
+    assert len(inspect.signature(agent.wire).parameters) == 16  # 15 + `members` (ticket 420): the whole team of an owner, for the documents it keeps
