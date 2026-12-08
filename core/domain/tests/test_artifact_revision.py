@@ -58,7 +58,7 @@ def test_a_pair_under_half_shared_has_no_words():
 
 @pytest.mark.proves("415:T4")
 def test_blocks_are_paired_line_by_line_and_the_unpaired_stay_whole():
-    r = revised(["a b c", "x y z"], ["a b d", "x y z", "tout neuf"][:1] + ["tout neuf"], against=1)
+    r = revised(["a b c", "x y z"], ["a b d", "tout neuf"], against=1)
     dels = [x for x in r.rows if x.kind == "del"]
     adds = [x for x in r.rows if x.kind == "add"]
     assert dels[0].words == [(4, 5)] and adds[0].words == [(4, 5)]
