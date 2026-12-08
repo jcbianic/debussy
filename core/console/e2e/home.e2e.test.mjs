@@ -152,3 +152,34 @@ test("the panel steps through the list as it was opened: 1 / 3, next, a reply le
     assert.equal(await panel.locator("[data-act=pile-next]").isDisabled(), true, "nothing after the last");
   } finally { await mine.close(); }
 });
+
+test("closing from the panel shows the next thread, « 2 / 2 »; closing the last leads to the end of the pile, then back and home", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles, closed } = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
+    const at = panel.locator("[data-test=pile-at]");
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    await panel.locator("[data-act=close-done]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[2]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/2", "the closed thread left the count");
+    assert.deepEqual(closed, [{ key: "b", outcome: "done" }]);
+    await panel.locator("[data-act=close-dropped]").click();
+    await panel.locator("[data-test=pile-end]").waitFor();
+    assert.equal(await panel.locator("[data-test=pile-end-title]").innerText(), "Fin de la liste", "one thread was left behind");
+    assert.deepEqual(closed.map((c) => c.outcome), ["done", "dropped"]);
+    await panel.locator("[data-act=pile-back]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/1");
+    await panel.locator("[data-act=close-done]").click();
+    assert.equal(await panel.locator("[data-test=pile-end-title]").innerText(), "Plus rien dans cette liste");
+    await panel.locator("[data-act=pile-home]").click();
+    await panel.waitFor({ state: "detached" });
+  } finally { await mine.close(); }
+});
