@@ -245,7 +245,7 @@ test("while the panel holds the list, the view keeps its order and the counts st
   assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
   held.value = ["a", "b"];
   assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["a", "b"], "the order is the one held");
-  assert.equal(result.counts.value.hand, 1, "b is at the hand still: the counts read the threads, not the list held");
+  assert.equal(result.hand.value, 1, "b is at the hand still: the counts read the threads, not the list held");
   held.value = null;
   assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
   await unmount();
