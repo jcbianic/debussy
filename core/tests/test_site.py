@@ -534,6 +534,32 @@ def test_the_step_titles_of_the_install_section_keep_their_text_in_one_span(tmp_
     html = built(tmp_path)["index.html"]
     assert re.search(r'<h3 class="step__h"><span data-t="s1h">', html)
     assert re.search(r'<h3 class="step__h"><span data-t="s2h">', html)
+    assert re.search(r'<h3 class="step__h"><span data-t="s3h">', html)
+
+
+def test_the_hero_offers_a_new_instance_and_an_existing_one_while_the_header_and_the_dock_keep_install(tmp_path):
+    html = built(tmp_path)["index.html"]
+    hero = re.search(r'<div class="title__actions" id="hero-cta">(.*?)</div>', html, re.S)
+    assert hero
+    actions = hero.group(1)
+    assert re.findall(r'<a class="btn [^"]*" href="#install"><span data-t="(\w+)">', actions) == ["cta_new", "cta_existing"]
+    assert 'href="#install" data-t="cta_top">Install<' in html
+    assert re.search(r'<div class="dock" id="dock"><a [^>]*href="#install" data-t="cta_install">Install<', html)
+
+
+def test_the_prompt_forks_and_draws_its_two_branches_bold_yet_copies_them_as_written():
+    assert "do I start a new instance, or run an existing one" in build.PROMPT
+    drawn = build.prompt_html(build.PROMPT)
+    assert re.findall(r'<span class="pl__b">([^<]*)</span>', drawn) == ["If it is a new one:", "If it is an existing one:"]
+    build.check(home())
+
+
+def test_an_existing_instance_is_cloned_from_its_own_repository_never_the_products(tmp_path):
+    """The instance lives in its own repository (debussy.toml, boards, agents); the product's repository is what Debussy develops."""
+    product = build.REPO.removeprefix("https://")
+    clones = re.findall(r"git clone ([^\n]*)", unescape(re.sub(r"<[^>]+>", "", built(tmp_path)["index.html"])))
+    assert len(clones) == 2  # the prompt's branch, and the step by hand
+    assert all(product not in line for line in clones)
 
 
 def test_step_6_says_where_the_question_arrives(tmp_path):

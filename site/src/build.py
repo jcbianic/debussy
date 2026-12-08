@@ -32,18 +32,21 @@ REPO = "https://github.com/jcbianic/debussy"
 INSTALL = "curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | sh"
 # The prompt the visitor pastes into their agent: English only, read in full on the page, copied exactly as shown. It carries the
 # install command (one source, INSTALL) and cannot name the agent or its binary (see the guards).
-PROMPT = f"""Install Debussy on this machine for me. Speak to me in the language I write to you in.
+PROMPT = f"""Set up Debussy on this machine for me. Speak to me in the language I write to you in.
 
 1. Check this is macOS or Linux; otherwise stop and tell me.
 2. Run: {INSTALL}
    If it lists things "still to install", tell me what they are and ask before installing each one.
    If node is older than 22, tell me and ask before upgrading it.
    If debussy is not found afterwards, run `uv tool update-shell` and use ~/.local/bin/debussy for now.
-3. Ask me, and wait for my answers: the instance's name, its Product (the GitHub repository it moves forward, owner/name), and the folder to create it in.
-4. Run: debussy init --name "<name>" --product <owner/name> --folder <folder> --language <fr if I write to you in French, en otherwise>
+3. Ask me, and wait for my answer: do I start a new instance, or run an existing one (a repository that already holds an instance)?
+4. If it is a new one: ask me, and wait for my answers: the instance's name, its Product (the GitHub repository it moves forward, owner/name), and the folder to create it in.
+   Run: debussy init --name "<name>" --product <owner/name> --folder <folder> --language <fr if I write to you in French, en otherwise>
    It prints "created in <absolute path>", then exits with code 1: that is expected, the instance is created.
    Its message is either "no Director has a login", or that the code agent is not found by this shell: then tell me, I have to install it before I start.
-5. Do not run `debussy start`. Tell me to run `cd <absolute path> && debussy start` in my own terminal (a new one if debussy was not found afterwards): it asks for my login and password, which only I should type, then prints the console's address."""
+5. If it is an existing one: ask me, and wait for my answers: the instance's repository and the folder to clone it into.
+   Run: git clone <repository> <folder>
+6. Do not run `debussy start`. Tell me to run `cd <absolute path> && debussy start` in my own terminal (a new one if debussy was not found afterwards): it asks for my login and password, which only I should type, then prints the console's address."""
 DESCRIPTION = ("Control what matters. The rest runs itself: your agents follow your paths and stop only where you decide. "
                "Open source, Apache-2.0.")
 OG_ALT = "Debussy: control what matters. The rest runs itself."
@@ -197,7 +200,9 @@ def prompt_html(prompt: str) -> str:
             text = text.replace(keep, f'<span class="nw">{keep}</span>')
         numbered = re.match(r"(\d+\.)( .*)", text, re.S)
         if numbered:
-            text = f'<span class="pl__n">{numbered.group(1)}</span>{numbered.group(2)}'
+            branch = re.match(r"( If [^:]+:)(.*)", numbered.group(2), re.S)
+            rest = f'<span class="pl__b">{branch.group(1)[1:]}</span>{branch.group(2)}' if branch else numbered.group(2)[1:]
+            text = f'<span class="pl__n">{numbered.group(1)}</span> {rest}'
         kind = "pl pl--gap" if not line else "pl pl--item" if numbered or line.startswith(" ") else "pl"
         out.append(f'<span class="{kind}">{text}{"" if i == len(lines) - 1 else chr(10)}</span>')
     return "".join(out)
@@ -434,7 +439,7 @@ class Reader(HTMLParser):
 # <span>s. Only these spans may appear, and the text under them, entities decoded, must be PROMPT exactly: "Copy" copies the
 # <code>'s textContent, so what is copied is what is shown.
 PROMPT_BLOCK = re.compile(r'(<pre id="cmd-prompt"[^>]*><code>)(.*?)(</code></pre>)', re.S)
-SPAN = re.compile(r'</span>|<span class="(?:pl(?: pl--gap| pl--item)?|pl__n|nw)">')
+SPAN = re.compile(r'</span>|<span class="(?:pl(?: pl--gap| pl--item)?|pl__n|pl__b|nw)">')
 
 
 def check_prompt(checked: str, page: str) -> str:
