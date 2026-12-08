@@ -6,9 +6,9 @@ import { type CardView, type CardShelf, type CardZone, type CardComment, type Ca
 import { cardIsRecord } from "./cardDrafts.ts";
 import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
 
-/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
+/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes (`quote`), the words selected, exactly (`excerpt`: kept in this buffer alone, never sent) and the names of the files it was written with
  *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
-export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[] };
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[]; excerpt?: string };
 
 /** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
 export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
@@ -19,7 +19,10 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)));
-    return kept.map(({ validated, ...c }: CardFeedbackItem & { validated?: boolean }) => (validated && !c.mark ? { ...c, mark: "conform" as const } : c));
+    return kept.map(({ validated, excerpt, ...c }: CardFeedbackItem & { validated?: boolean }) => {
+      const whole = typeof excerpt === "string" && excerpt ? { ...c, excerpt } : c;   // an excerpt that is no text is dropped
+      return validated && !whole.mark ? { ...whole, mark: "conform" as const } : whole;
+    });
   } catch {
     return [];
   }
