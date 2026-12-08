@@ -202,5 +202,5 @@ test("415:C10 the outline counts the items waiting in each section of the file s
   result.feedback.discard(0);
   result.feedback.discard(0);
   await unmount();
-  globalThis.sessionStorage?.clear();
+  globalThis.sessionStorage?.removeItem("debussy:card:1:feedback");
 });
