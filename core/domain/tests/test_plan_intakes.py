@@ -142,3 +142,32 @@ def test_no_change_moves_a_card(plan: Plan, ledger: Ledger):
             plan.set(key, PlanChange.triaged("raw"), DIRECTOR)
             plan.set(key, change, DIRECTOR)
         assert ledger.db.execute("SELECT card FROM plan_intakes WHERE id = ?", (n,)).fetchone()[0] == 7
+
+
+# -- the addressee (card 424)
+
+
+def test_addressing_an_intake_is_undone_by_the_change_it_hands_back():
+    from debussy.kernel.director import Login
+
+    plan = wire(open_ledger(":memory:"), directors=lambda: [Login("boris", "Boris", "active", False)])
+    key = idea(plan)
+    done = plan.set(key, PlanChange.addressed("boris"), DIRECTOR)
+    assert seen(plan, key).addressee == "boris"
+    plan.set(key, done.before, DIRECTOR)
+    assert seen(plan, key).addressee == ""
+    plan.set(key, PlanChange.addressed("boris"), DIRECTOR)
+    plan.set(key, PlanChange.addressed(""), DIRECTOR)  # emptied: no check, and nobody
+    assert seen(plan, key).addressee == ""
+
+
+def test_an_unknown_or_revoked_login_is_not_an_addressee():
+    from debussy.kernel.director import Login
+
+    plan = wire(open_ledger(":memory:"), directors=lambda: [Login("carl", "Carl", "revoked", False)])
+    key = idea(plan)
+    for who in ("nobody", "carl"):
+        with pytest.raises(DomainError) as e:
+            plan.set(key, PlanChange.addressed(who), DIRECTOR)
+        assert (e.value.kind, e.value.code) == ("invalid", "ADDRESSEE")
+    assert seen(plan, key).addressee == ""

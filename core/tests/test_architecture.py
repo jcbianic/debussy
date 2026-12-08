@@ -711,9 +711,10 @@ INTERFACE = {
     # ticket 06 (PR G): + NewFeature, FeatureView and SCHEMA_V2: a feature gathers intakes under a destination (`create` takes a `NewFeature`, `set` a `feature:N` key and `PlanChange.attached`); no verb
     # ticket 08 (PR I): + NewRelease, ReleaseView and SCHEMA_V3: a release gathers features for a delivery, made by `create`, filed and delivered by `set` (`PlanChange.filed`, `delivered`); no verb
     # card 346 (T1a): + talk, talks, named (a conversation with a recruit, held by `plan:plan`; named is handed to Agent's `places` by build.py), + PlanRecruit and recruits, the plan's team (`recruits = [...]` of `plans/plan.toml`), read for the console's team region and the CLI
+    # card 424 (T2): + SCHEMA_V4 (plan_intakes.addressee, a migration has to be exported), + PlanAddressee and `addressees`: the active logins an intake may be addressed to, a file outside the ledger that the gateway's GET /plan/addressees and the CLI read when the triage opens (`PlanChange.addressed` is a constructor of the exported PlanChange, no name)
     "plan": (
-        20,
-        12,
+        22,
+        13,
     ),
     "queue": (
         26,

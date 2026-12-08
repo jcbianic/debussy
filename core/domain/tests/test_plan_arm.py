@@ -9,7 +9,8 @@ import pytest
 from debussy.board import GroupIssues
 from debussy.card import Arm, Change, Split, SubCard
 from debussy.git import Issue
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
+from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewIdea, PlanChange, TakeIssue
 
@@ -230,3 +231,88 @@ def test_arming_reads_the_ledger_alone(w):
     asked, fresh = list(w.github_asked), list(w.fresh_asked)
     w.plans.arming(key)
     assert (w.github_asked, w.fresh_asked) == (asked, fresh) and w.lock_free()
+
+
+# -- the addressee: an intake names the Director its card is born in the name of (card 424)
+
+ADDRESSED = """
+[board]
+name = "Act"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[repositories]]
+id = "app"
+repository = "acme/app"
+default = true
+"""
+
+
+def login(name, state="active"):
+    return Login(name, name.title(), state, False)
+
+
+@pytest.fixture
+def hub(tmp_path):
+    from conftest import World
+
+    world = World(folder=tmp_path / "boards", remote=True)
+    world.define("p", ADDRESSED)
+    world.logins = [login("alma"), login("boris")]
+    yield world
+    world.close()
+
+
+def runner_of(w, card):
+    return w.sessions.get(w.cards.get(str(card)).handler.name).session.runner
+
+
+@pytest.mark.proves("424:C1")
+def test_an_intake_addressed_to_boris_is_armed_by_alma_in_his_name_and_its_handler_runs_at_his_runner(hub):
+    alma, boris = hub.runners.join("alma", "laptop").id, hub.runners.join("boris", "desk").id
+    key = ready_idea(hub)
+    hub.plans.set(key, PlanChange.addressed("boris"), director("alma"))
+    assert seen(hub, key).addressee == "boris"
+    card = hub.plans.arm(key, director("alma"))
+    assert hub.cards.get(str(card.id)).card.director == "boris"
+    assert runner_of(hub, card.id) == boris != alma
+
+
+@pytest.mark.proves("424:C6")
+def test_an_intake_without_an_addressee_is_born_in_the_name_of_whoever_arms_it(hub):
+    key = ready_idea(hub)
+    card = hub.plans.arm(key, director("alma"))
+    assert hub.cards.get(str(card.id)).card.director == "alma"
+
+
+def test_an_issue_addressed_to_boris_is_born_in_his_name_too(hub):
+    hub.boards.group("p", GroupIssues(id="backlog"))
+    hub.on_github["acme/app"] = [TABLEAU]
+    key = ready_issue(hub)
+    hub.plans.set(key, PlanChange.addressed("boris"), DIRECTOR)
+    card = hub.plans.arm(key, director("alma"))
+    assert hub.cards.get(str(card.id)).card.director == "boris"
+
+
+def test_an_addressee_revoked_between_the_decision_and_the_arming_refuses_the_arming(hub):
+    key = ready_idea(hub)
+    hub.plans.set(key, PlanChange.addressed("boris"), DIRECTOR)
+    hub.logins = [login("alma"), login("boris", "revoked")]
+    with pytest.raises(DomainError) as e:
+        hub.plans.arm(key, director("alma"))
+    assert (e.value.kind, e.value.code) == ("invalid", "ADDRESSEE")
+    assert hub.cards.list().cards == []
+
+
+def test_the_addressees_are_the_active_logins_with_their_names(hub):
+    hub.logins = [login("alma"), login("boris", "invited"), login("carl", "revoked")]
+    assert [(a.login, a.name) for a in hub.plans.addressees()] == [("alma", "Alma")]

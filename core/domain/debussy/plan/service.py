@@ -21,6 +21,7 @@ from debussy.card import Arm, Cards, CardView, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import instant, now
+from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX, checked_title, clipped_title
@@ -38,6 +39,7 @@ from debussy.plan.views import (
     NewFeature,
     NewIdea,
     NewRelease,
+    PlanAddressee,
     PlanArming,
     PlanIssue,
     PlanIssues,
@@ -64,8 +66,9 @@ class Plan:
         boards: Boards | None = None,
         cards: Cards | None = None,
         agents: Assignments | None = None,
+        directors: Callable[[], Sequence[Login]] | None = None,
     ):
-        self._agents = agents
+        self._agents, self._directors = agents, directors
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
@@ -125,15 +128,30 @@ class Plan:
             raise not_found("NOT_FOUND", "pas de carte à armer")
         with self._arming:
             i = self._free(key)
+            who = self._addressee(i.addressee)  # still active: a login revoked since the decision refuses the arming
             born: NewCard | Arm = (
-                NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type)
+                NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type, director=who)
                 if i.source == "idea"
-                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type)
+                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type, director=who)
             )
             card = self._cards.create(born, caller)
             with self._lock, self._store.transaction():
                 self._store.update(replace(self._found(i.id), card=card.id))
             return card
+
+    def addressees(self) -> list[PlanAddressee]:
+        """The Directors an intake may be addressed to: the active logins. A file outside the ledger, read when the triage opens, never polled."""
+        return [PlanAddressee(login=x.login, name=x.name) for x in self._logins() if x.state == "active"]
+
+    def _logins(self) -> Sequence[Login]:
+        return self._directors() if self._directors is not None else []
+
+    def _addressee(self, login: str) -> str:
+        """`login` as an addressee: empty is nobody; otherwise an active login, or ADDRESSEE. Written once, for the decision and the arming."""
+        login = login.strip()
+        if login and not any(x.login == login and x.state == "active" for x in self._logins()):
+            raise invalid("ADDRESSEE", f"{login!r} n'est pas un Directeur actif : on n'adresse une entrée qu'à un Directeur qui peut la recevoir")
+        return login
 
     def arming(self, key: str) -> PlanArming:
         """What arming `key` would meet: the load of the board it would be armed on, its place (`capacity`, 0: no limit), what works and what
@@ -428,7 +446,7 @@ class Plan:
             return IntakeView.of(self._found(self._store.add(made)))
 
     def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
-        if change.kind in ("blocked", "triaged", "dropped", "merged") and not key.startswith(("feature:", "release:")):
+        if change.kind in ("blocked", "triaged", "dropped", "merged", "addressed") and not key.startswith(("feature:", "release:")):
             self._unarmed(
                 key
             )  # an armed intake is read from its card: dropping, merging or sorting it again would take it out of « En cours »
@@ -446,6 +464,9 @@ class Plan:
                     undo = self._placed(before, change, everyone)
                 elif change.kind == "attached":
                     undo = self._attached(before, change, everyone)
+                elif change.kind == "addressed":
+                    self._store.update(m.applied(before, change.model_copy(update={"addressee": self._addressee(change.addressee)}), everyone))
+                    undo = m.PlanChange.addressed(before.addressee)
                 else:
                     after = m.applied(before, change, everyone)
                     if change.kind == "merged":
