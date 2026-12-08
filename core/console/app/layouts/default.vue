@@ -96,7 +96,7 @@ const homeReads: HomeReads = {
   cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,   // the cards that await, and the answers given
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,   // the boards, one line each
   conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
-  openThread: (th, from) => pile.show(th, from), refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
+  openThread: (th, from) => pile.show(th, from), held: pile.held, refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
   setup: resolveComponent("InstanceSetupRegion") as Component,   // the setup region the Home draws in place of the new instance's block (ADR 0117)
   upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,   // what the instance runs on
 };

@@ -396,6 +396,7 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 /* The pile's arrows in the panel's head: ↑ n / N ↓, next to the cross, at the same place whatever the title. */
 .pile { display: inline-flex; flex: none; align-items: center; padding-left: 10px; border-left: var(--sk-stroke) solid var(--sk-line); }
 .pile__at { min-width: 44px; color: var(--sk-ink2); font-size: 12px; text-align: center; white-space: nowrap; }
+.pile__at--grew { color: var(--sk-ink); font-weight: 600; transition: color .2s; }
 @media (max-width: 640px) { .pile { padding-left: 6px; } .pile__at { min-width: 38px; } }
 
 /* The end of the pile, in the panel's body: the sentence, the tally of the way, the ways out. */

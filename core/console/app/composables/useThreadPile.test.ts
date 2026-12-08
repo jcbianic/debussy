@@ -96,3 +96,52 @@ test("after a closing the current thread is the next one; at the end of the pile
   assert.equal(p.end.value, false);
   await unmount();
 });
+
+test("a thread that arrives under the filter of the opening joins the end: N grows by one, the one shown stays", async () => {
+  const { result: p, unmount, threads } = await setup([th("a"), th("b")]);
+  p.show(threads.value[0]!, { scope: "hand", types: from.types });
+  assert.equal(p.place.value!.of, 2);
+  threads.value = [...threads.value, th("n")];
+  await settle();
+  assert.deepEqual(p.place.value, { at: 1, of: 3, prev: null, next: "b" });
+  p.step(1);
+  p.step(1);
+  assert.equal(p.current.value!.key, "n", "the arrival is last");
+  threads.value = [...threads.value];
+  await settle();
+  assert.equal(p.place.value!.of, 3, "once only");
+  await unmount();
+});
+
+test("a thread that does not enter the filter of the opening is no arrival", async () => {
+  const { result: p, unmount, threads } = await setup([th("a")]);
+  p.show(threads.value[0]!, { scope: "hand", types: from.types });
+  threads.value = [...threads.value, th("w", { state: "agent" })];
+  await settle();
+  assert.equal(p.place.value!.of, 1);
+  await unmount();
+});
+
+test("at the end of the pile, the arrival is opened", async () => {
+  const { result: p, unmount, threads } = await setup([th("a")]);
+  p.show(threads.value[0]!, { scope: "hand", types: from.types });
+  p.closed("a", "done");
+  assert.equal(p.end.value, true);
+  threads.value = [...threads.value, th("n")];
+  await settle();
+  assert.equal(p.end.value, false);
+  assert.equal(p.current.value!.key, "n");
+  await unmount();
+});
+
+test("held is the list's keys in the order of the opening while the panel is open, null once it is closed", async () => {
+  const { result: p, unmount, threads } = await setup([th("a"), th("b")]);
+  assert.equal(p.held.value, null);
+  p.show(threads.value[0]!, from);
+  threads.value = [...threads.value, th("n")];
+  await settle();
+  assert.deepEqual(p.held.value, ["a", "b", "n"]);
+  p.open.value = false;
+  assert.equal(p.held.value, null);
+  await unmount();
+});

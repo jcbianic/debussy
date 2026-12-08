@@ -49,3 +49,13 @@ test("the arrows' tooltips show the keys that are bound, not letters written in;
   const unset = await mount(ThreadPile, { place: place(2, 4), title: "T" });
   assert.deepEqual(unset.findAll("[data-kbds]").map((t) => t.getAttribute("data-disabled")), ["", ""]);
 });
+
+test("when N grows, the count is flagged for a moment; it is not at the start, nor when N shrinks", async () => {
+  const m = await mount(ThreadPile, { place: place(2, 4), title: "T" });
+  const at = () => m.find("[data-test=pile-at]")!;
+  assert.equal(at().classList.contains("pile__at--grew"), false);
+  await m.set({ place: place(2, 5) });
+  assert.equal(at().classList.contains("pile__at--grew"), true);
+  await m.set({ place: place(2, 4) });
+  assert.equal(at().classList.contains("pile__at--grew"), false);
+});

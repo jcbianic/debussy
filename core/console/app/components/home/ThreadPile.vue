@@ -10,6 +10,14 @@ const root = ref<HTMLElement | null>(null);
 const button = (which: "prev" | "next") => root.value?.querySelector<HTMLButtonElement>(`[data-act=pile-${which}]`);
 const held = ref<"prev" | "next" | null>(null);   // the button that has the focus
 const leaving = (e: FocusEvent) => { if (e.relatedTarget && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) held.value = null; };
+const grew = ref(false);   // N just grew (an arrival): flagged for a moment
+let fade: ReturnType<typeof setTimeout> | undefined;
+watch(() => props.place.of, (now, before) => {
+  clearTimeout(fade);
+  grew.value = now > before;
+  if (grew.value) fade = setTimeout(() => { grew.value = false; }, 2500);
+});
+onBeforeUnmount(() => clearTimeout(fade));
 watch(() => [props.place.prev, props.place.next], () => {
   if (held.value === "prev" && !props.place.prev) button('next')?.focus();
   else if (held.value === "next" && !props.place.next) button('prev')?.focus();
@@ -22,7 +30,7 @@ watch(() => [props.place.prev, props.place.next], () => {
       <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-up" :disabled="!place.prev" :aria-label="t('shell.home.threads.pile.prev')"
                data-act="pile-prev" @focus="held = 'prev'" @click="$emit('step', -1)" />
     </UTooltip>
-    <span class="pile__at num" data-test="pile-at">{{ t('shell.home.threads.pile.at', { at: place.at, of: place.of }) }}</span>
+    <span class="pile__at num" :class="{ 'pile__at--grew': grew }" data-test="pile-at">{{ t('shell.home.threads.pile.at', { at: place.at, of: place.of }) }}</span>
     <UTooltip :text="t('shell.home.threads.pile.next')" :kbds="kbds(keys?.next[0])" :disabled="!keys?.next.length">
       <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-down" :disabled="!place.next" :aria-label="t('shell.home.threads.pile.next')"
                data-act="pile-next" @focus="held = 'next'" @click="$emit('step', 1)" />
