@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { useState } from "../../../../test/nuxt.ts";
 import { useInstanceDraft } from "./useInstanceDraft.ts";
 
 startEach(import.meta.url);
 
 const waiting = (o: Record<string, unknown> = {}) => ({ armed: true, subjects: [], count: 0, asked: false, outcome: null, ...o });
-const open = () => mountComposable(() => useInstanceDraft());
+const open = (id = "i1") => mountComposable(() => useInstanceDraft(() => id));
+const alerted = () => waiting({ outcome: { state: "published", at: new Date(Date.now() - 20000).toISOString(), url: "", title: "", why: "", invalid: ["boards/x.toml"], blockers: [], restart: [], following: "" } });
 
 test("331:C11 a draft with one write waiting is read, and its publication asked by a click", async () => {
   gateway.on("GET /api/instance/draft", waiting({ subjects: ["agent skill update kjm604"], count: 1 }));
@@ -35,5 +37,46 @@ test("331:C11 a refused ask says why and keeps what was read", async () => {
   assert.equal(await result.publish(), false);
   assert.ok(result.failure.value);
   assert.equal(result.draft.value?.count, 1);
+  await unmount();
+});
+
+test("414:C7 the window closed on a publication with an alert keeps it seen, for this instance, after a reload", async () => {
+  const w = alerted();
+  gateway.on("GET /api/instance/draft", w);
+  const first = await open();
+  assert.equal(first.result.state.value, "published", "stays past 8 s");
+  first.result.open.value = true;
+  await tick(10);
+  first.result.open.value = false;
+  await tick(10);
+  assert.equal(first.result.state.value, null);
+  await first.unmount();
+  const again = await open();
+  assert.equal(again.result.state.value, null, "after a reload");
+  await again.unmount();
+  const other = await open("i2");
+  assert.equal(other.result.state.value, "published", "another instance has seen nothing");
+  await other.unmount();
+});
+
+test("414:C7 closing the window on what waits sees nothing", async () => {
+  gateway.on("GET /api/instance/draft", waiting({ subjects: ["x"], count: 1 }));
+  const { result, unmount } = await open();
+  result.open.value = true;
+  await tick(10);
+  result.open.value = false;
+  await tick(10);
+  assert.deepEqual(useState("cookie:debussy-draft-seen", () => ({})).value, {});
+  await unmount();
+});
+
+test("the window shuts when the pill has nothing left to say", async () => {
+  gateway.on("GET /api/instance/draft", waiting({ subjects: ["x"], count: 1 }));
+  const { result, unmount } = await open();
+  result.open.value = true;
+  gateway.on("GET /api/instance/draft", waiting());
+  await tick(2000);
+  assert.equal(result.state.value, null);
+  assert.equal(result.open.value, false);
   await unmount();
 });

@@ -6,12 +6,12 @@
 // Nothing is drawn when the instance keeps no draft or nothing is to be said.
 import type { Change, Waiting } from "../../utils/instance";
 
-const props = defineProps<{ draft: Waiting | null; now: number; publishing: boolean; failure: string }>();
+const props = defineProps<{ draft: Waiting | null; state: DraftState | null; publishing: boolean; failure: string }>();
+const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ publish: []; restart: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const open = ref(false);
-const state = computed(() => draftState(props.draft, props.now));
+const state = computed(() => props.state);
 const o = computed(() => props.draft?.outcome ?? null);
 const n = computed(() => props.draft?.count ?? 0);
 const pr = computed(() => o.value?.url.match(/\/pull\/(\d+)/)?.[1] ?? "");
@@ -21,7 +21,9 @@ const label = computed(() => {
     case "pending": return t("instance.draft.ariaPending", { n: count }, count);
     case "asked": return t("instance.draft.ariaAsked", { n: count });
     case "publishing": return t("instance.draft.ariaPublishing", { n: count });
-    case "published": return t("instance.draft.ariaPublished", { pr: `#${at}` });
+    case "published": return alerts(o.value)
+      ? t("instance.draft.ariaPublishedAlert", { pr: `#${at}`, invalid: o.value!.invalid.length, restart: o.value!.restart.length })
+      : t("instance.draft.ariaPublished", { pr: `#${at}` });
     case "conflict": return t("instance.draft.ariaConflict", { n: count });
     case "failed": return t("instance.draft.ariaFailed", { n: count });
     case "align_refused": return t("instance.draft.ariaMerged", { pr: `#${at}`, n: o.value?.blockers.length ?? 0 });

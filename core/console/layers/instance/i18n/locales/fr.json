@@ -219,6 +219,7 @@
       "ariaAsked": "Publication demandée ({n}), le moteur la prendra",
       "ariaPublishing": "Publication en cours ({n})",
       "ariaPublished": "Publié : PR {pr} fusionnée, l'instance est alignée",
+      "ariaPublishedAlert": "Publié : PR {pr}, à vérifier : {invalid} invalides, {restart} au redémarrage",
       "ariaConflict": "Conflit : la publication est refusée, {n} en attente",
       "ariaFailed": "Échec de la publication, {n} en attente",
       "ariaMerged": "PR {pr} fusionnée, alignement refusé : {n} en cause",

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { Waiting } from "../../utils/instance.ts";
+import { draftState } from "../../utils/draft.ts";
 import DraftPill from "./DraftPill.vue";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
@@ -9,7 +10,8 @@ const URL = "https://github.com/jcbianic/medicis/pull/215";
 const out = (o: Record<string, unknown>) => ({ title: "board edit rr0xwy", url: URL, why: "", at: "2026-12-04T11:59:58Z", invalid: [], blockers: [], restart: [], following: "", ...o });
 const waiting = (o: Record<string, unknown> = {}) => ({ armed: true, subjects: [], count: 0, asked: false, outcome: null, ...o }) as unknown as Waiting;
 const three = ["agent skill update kjm604", "library pull impeccable", "board recruit sep3ey"];
-const props = (draft: Waiting | null, o: Record<string, unknown> = {}) => ({ draft, now: NOW, publishing: false, failure: "", ...o });
+const props = (draft: Waiting | null, o: Record<string, unknown> = {}) => ({ draft, state: draftState(draft, NOW), publishing: false, failure: "", ...o });
+const stated = (draft: Waiting | null) => ({ draft, state: draftState(draft, NOW) });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 
 test("331:C11 one write waiting: « Publier (1) », nothing drawn when nothing waits or no draft is kept", async () => {
@@ -19,9 +21,9 @@ test("331:C11 one write waiting: « Publier (1) », nothing drawn when nothing w
   assert.equal(text(pill.querySelector(".draft-pill__word")), "Publier");
   assert.equal(text(pill.querySelector(".draft-pill__n")), "1");
   assert.equal(pill.getAttribute("aria-label"), "Publier (1) : 1 geste attend dans le brouillon");
-  await set({ draft: waiting() });
+  await set(stated(waiting()));
   assert.equal(find("[data-test=draft-pill]"), null);
-  await set({ draft: null });
+  await set(stated(null));
   assert.equal(find("[data-test=draft-pill]"), null);
 });
 
@@ -37,7 +39,7 @@ test("331:C11 asked, then in progress: the engine has the hand, no button", asyn
   const { find, set } = await mount(DraftPill, props(waiting({ subjects: three, count: 3, asked: true })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "asked");
   assert.equal(find("[data-test=draft-publish]"), null);
-  await set({ draft: waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) }) });
+  await set(stated(waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "publishing");
   assert.equal(text(find(".draft-pill__word")), "Publication");
   assert.ok(find("[role=progressbar]"));
@@ -69,7 +71,7 @@ test("331:C11 failed and merged-but-not-aligned each say their own thing", async
   const { find, findAll, set } = await mount(DraftPill, props(waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "GitHub ne répond pas", url: "" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "failed");
   assert.match(text(find("[data-test=draft-publish]")), /Réessayer \(1\)/);
-  await set({ draft: waiting({ outcome: out({ state: "align_refused", why: "La racine n'est pas propre.", blockers: ["fichier suivi modifié : agents/kjm604.toml"] }) }) });
+  await set(stated(waiting({ outcome: out({ state: "align_refused", why: "La racine n'est pas propre.", blockers: ["fichier suivi modifié : agents/kjm604.toml"] }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "align_refused");
   assert.equal(find("[data-test=draft-publish]"), null);
   assert.equal(text(find("[data-test=draft-pr]")).startsWith("#215"), true);
@@ -79,4 +81,10 @@ test("331:C11 failed and merged-but-not-aligned each say their own thing", async
 test("331:C11 an ask refused says why", async () => {
   const { find } = await mount(DraftPill, props(waiting({ subjects: ["x"], count: 1 }), { failure: "le brouillon est vide" }));
   assert.equal(text(find("[data-test=draft-failure]")), "le brouillon est vide");
+});
+
+test("414:C7 a publication with an alert says it in its name", async () => {
+  const late = new Date(NOW - 60000).toISOString();
+  const { find } = await mount(DraftPill, props(waiting({ outcome: out({ state: "published", at: late, invalid: ["boards/x.toml"], restart: [{ field: "gateway.port", running: "8710", defined: "8720", reconfigured: false, running_off: [], defined_off: [] }] }) })));
+  assert.equal(find("[data-test=draft-pill]")!.getAttribute("aria-label"), "Publié : PR #215, à vérifier : 1 invalides, 1 au redémarrage");
 });

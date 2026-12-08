@@ -30,3 +30,14 @@ test("331:C11 merged but not aligned stays until an alignment rewrites it; publi
   assert.equal(draftState(waiting({ outcome: late }), NOW), null);
   assert.equal(draftState(waiting({ subjects: ["b"], count: 1, outcome: late }), NOW), "pending");
 });
+
+test("414:C7 a publication that leaves an alert stays until its window is seen; one without fades after 8 s", () => {
+  const at = new Date(NOW - 8000 - 1).toISOString();
+  const alerted = (o: Record<string, unknown>) => waiting({ outcome: outcome({ state: "published", at, ...o }) });
+  assert.equal(draftState(alerted({ invalid: ["boards/x.toml"] }), NOW), "published", "invalid files stay past 8 s");
+  assert.equal(draftState(alerted({ restart: [{ field: "gateway.port" }] }), NOW), "published", "a restart alone stays too");
+  assert.equal(draftState(alerted({ invalid: ["x"] }), NOW, at), null, "seen: gone");
+  assert.equal(draftState(alerted({ invalid: ["x"] }), NOW, "2020-01-01T00:00:00Z"), "published", "another publication's seen does not count");
+  assert.equal(draftState(alerted({}), NOW), null, "no alert: 8 s");
+  assert.equal(draftState(waiting({ subjects: ["b"], count: 1, outcome: outcome({ state: "published", at, invalid: ["x"] }) }), NOW), "pending", "what waits comes first");
+});
