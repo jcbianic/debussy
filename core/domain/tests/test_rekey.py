@@ -259,7 +259,6 @@ TRANSLATED = {
     "board_state_capacity": "board",
     "board_state_pause": "board",
     "boards": "id",
-    "card_off": "board",
     "cards": "board",
     "jobs": "group_key",
     "journal": "owner_ref",
@@ -294,10 +293,10 @@ WITHOUT_ID = {
     "board_hidden": "board director since",  # born after the rekey (card 287): no row existed then, none to translate
     "board_pause": "since",
     "board_preset": "preset",
+    "board_post_off": "board post since",  # born after the rekey (card 410): the rows `card_off` kept for the stewards, rewritten by it
     "board_routine_off": "board routine since",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate
     "boards": "created_at updated_at requester_kind",
     "card_pause": "since reason held",
-    "card_off": "what since",
     "card_told": "kind key",
     "card_watch": "watcher",  # emptied: the task stewards are born again at the next stop
     "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning",  # theme: a short name of the product, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
