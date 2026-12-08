@@ -138,3 +138,13 @@ def test_switching_an_agent_with_a_plugin_to_vibe_says_the_plugin_unheld(world, 
     shown = {h.harness: h for h in world.assignments.agent("chopin").harnesses}
     assert [(u.kind, u.name) for u in shown["vibe"].unheld] == [("plugin", "impeccable")]
     assert shown["claude"].unheld == []
+
+
+def test_going_back_to_the_default_harness_in_the_edit_that_installs_a_plugin_is_read_as_the_default_harness(world, library):
+    from debussy.agent import AgentEdit
+
+    agent_file(world, "chopin", 'harness = "vibe"\ninstructions = "x"\n')
+    world.assignments.edit(
+        "chopin", AgentEdit(harness="", install=["impeccable"]), DIRECTOR
+    )  # the default is Claude Code: it holds plugins
+    assert tomllib.loads((world.folder.parent / "agents" / "chopin.toml").read_text())["skills"] == ["impeccable"]

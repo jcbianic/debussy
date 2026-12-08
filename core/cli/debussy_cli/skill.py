@@ -48,7 +48,7 @@ def list_(id: Annotated[str, typer.Option("--id", help="Mark the skills installe
 
 
 def brings(s: LibrarySkill) -> str:
-    one = {k: k.removesuffix("s") for k in s.brings if k != "others"}
+    one = {k: "other" if k == "others" else k.removesuffix("s") for k in s.brings}
     return ", ".join(f"{n} {one[k] if n == 1 else k}" if k in one else f"{n} {k}" for k, n in s.brings.items())
 
 

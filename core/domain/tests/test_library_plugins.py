@@ -3,6 +3,7 @@ copy holds, when it holds `.claude-plugin/plugin.json`; the catalogue says what 
 
 import json
 import tomllib
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -245,3 +246,14 @@ def test_a_plugin_is_installable_and_a_skill_has_no_brings(library, remote):
 def test_pinning_a_plugin_is_the_director_s_alone(world, library):
     assert refusal(lambda: library.pin_plugin("acme/impeccable", "plugin", SESSION)) == ("refused", "DIRECTOR")
     assert "plugin" not in toml(world)
+
+
+def test_a_skill_dropped_then_a_plugin_of_its_name_pinned_at_the_same_commit_reads_the_plugin_s_folder(world, library):
+    """The pulled folder of a skill is not the plugin's of the same name and commit (`pulled/` keeps each its own)."""
+    library.pull(["impeccable"], DIRECTOR)
+    library.drop(["impeccable"], DIRECTOR)
+    library.pin_plugin("acme/impeccable", "plugin", DIRECTOR)
+    shown = by_name(library)["impeccable"]
+    assert shown.form == "plugin" and shown.brings == {"skills": 1, "hooks": 3, "agents": 5}
+    _, wholes, missing = library.folders(["impeccable"])
+    assert missing == [] and (Path(wholes["impeccable"]) / ".claude-plugin" / "plugin.json").is_file()

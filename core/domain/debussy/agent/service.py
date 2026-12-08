@@ -949,8 +949,9 @@ class Assignments:
         """REFUSED (`UNHELD`) when `req` installs a plugin on an agent whose harness, the one `req` switches it to or else its own, does not
         hold plugins (ADR 0090, D7): nothing is written then. Reads `library.toml`, the lock released."""
         mine = self._read(id)
-        target = next((h for h in self._runs_on() if h.harness == req.harness), None) if req.harness else None
-        on = target or self._on(mine)
+        held = self._runs_on()
+        on = next((h for h in held if h.harness == (req.harness or held[0].harness)), None) if req.harness is not None else self._on(mine)
+        assert on is not None  # a harness the instance does not run is `_settings`'s INVALID, raised before
         if "plugin" in on.unheld and (named := self._upstream.skills.plugins(req.install)):
             raise refused(
                 "UNHELD",
