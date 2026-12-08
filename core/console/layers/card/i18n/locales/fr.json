@@ -613,6 +613,10 @@
       "changesHelp": "Lignes ajoutées + · retirées − · survolez une ligne gardée ou ajoutée pour la commenter",
       "changesSame": "Aucun changement depuis v{from}",
       "changesRead": "Lire v{to} en Formaté",
+      "folded": "{n} ligne inchangée | {n} lignes inchangées",
+      "unfold": "Déplier {n} ligne inchangée | Déplier {n} lignes inchangées",
+      "unfoldAll": "Tout déplier",
+      "foldAll": "Tout replier",
       "waiting": "{n} en attente | {n} en attente",
       "tally": "{total} proposition · {open} à trancher | {total} propositions · {open} à trancher"
     },

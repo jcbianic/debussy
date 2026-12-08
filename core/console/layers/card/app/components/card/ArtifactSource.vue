@@ -181,8 +181,26 @@ function add(text: string, files: File[], mark?: "conform" | "adjust") {
   close();
 }
 const rows = computed(() => (changing.value
-  ? props.revision!.rows.map((r, i) => ({ u: r.new ? { from: r.new, to: r.new } : null, text: r.text, kind: r.kind, old: r.old, tokens: tokens.value[i]! }))
+  ? props.revision!.rows.map((r, i) => ({ u: r.new ? { from: r.new, to: r.new } : null, text: r.text, kind: r.kind, old: r.old, tokens: cardTokensMarked(tokens.value[i]!, r.words ?? []) }))
   : units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "", kind: tint(props.lines[u.from - 1] ?? ""), old: undefined, tokens: tokens.value[u.from - 1]! }))));
+/** The Changements view folds the lines that did not change (`cardRevisionFold`): a band is unfolded by a click on it, by « Tout déplier », and while it holds the field's lines or the line the address names. */
+const bands = computed(() => (changing.value ? cardRevisionFold(props.revision!.rows, { context: 3, least: 4 }) : []));
+const folds = computed(() => bands.value.filter((b) => "fold" in b).length);
+const unfolded = ref<ReadonlySet<number>>(new Set());   // the bands a click opened, by their first row
+const everything = ref(false);   // « Tout déplier »
+const hashed = ref(0);   // the line the address names (`#L12`)
+const holds = (b: { from: number; to: number }) => props.revision!.rows.slice(b.from, b.to + 1).some((r) => !!r.new && (r.new === hashed.value || (composing.value && !!range.value && r.new >= range.value.line && r.new <= range.value.end_line)));
+const entries = computed(() => {
+  type Entry = { key: string | number; x?: (typeof rows.value)[number]; band?: Extract<(typeof bands.value)[number], { fold: true }> };
+  if (!changing.value) return rows.value.map((x): Entry => ({ x, key: x.u!.from }));
+  return bands.value.flatMap((b, k): Entry[] => {
+    if ("row" in b) return [{ x: rows.value[b.row]!, key: `r${b.row}` }];
+    if (everything.value || unfolded.value.has(b.from) || holds(b)) return rows.value.slice(b.from, b.to + 1).map((x, j) => ({ x, key: `r${b.from + j}` }));
+    return [{ band: b, key: `b${k}` }];
+  });
+});
+const unfold = (from: number) => { unfolded.value = new Set([...unfolded.value, from]); };
+const foldAll = () => { everything.value = !everything.value; unfolded.value = new Set(); };
 const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: queuedAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
 const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
@@ -191,9 +209,11 @@ const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units
 /** The Source view's gutter fits the longest number it says, the same for every row (the Formatted view has none). */
 const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
 /** The address names a line (`#L12`, from the buffer): the unit that holds it is brought up, in either view. */
-onMounted(() => {
+onMounted(async () => {
   const hash = globalThis.location?.hash ?? "";
   if (!/^#L\d+$/.test(hash)) return;
+  hashed.value = Number(hash.slice(2));
+  await nextTick();   // the band that holds it is unfolded first
   const u = units.value[cardUnitAt(units.value, Number(hash.slice(2)))];
   if (u) document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
 });
@@ -207,6 +227,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
+      <button v-if="folds && changing" type="button" class="source__all" data-test="source-fold-all" @click="foldAll">{{ everything ? t("card.source.foldAll") : t("card.source.unfoldAll") }}</button>
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
       <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
@@ -223,7 +244,11 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     </BaseMarkdown>
     <p v-else-if="unchanged" class="source__same" data-test="source-nochange">{{ t("card.source.changesSame", { from: revision!.against }) }} · <button type="button" class="card-version-old__latest" @click="emit('formatted')">{{ t("card.source.changesRead", { to: version }) }}</button></p>
     <div v-else class="source__table source__table--lines" :class="{ 'source__table--changes': changing }" role="table">
-      <template v-for="(x, i) in rows" :key="changing ? i : x.u!.from">
+      <template v-for="{ x, band, key } in entries" :key="key">
+        <button v-if="band" type="button" class="source__fold" :aria-label="t('card.source.unfold', { n: band.count }, band.count)" data-test="source-fold" @click="unfold(band.from)">
+          <UIcon name="i-lucide-unfold-vertical" class="icon-s" /><span>{{ t("card.source.folded", { n: band.count }, band.count) }}</span><small v-if="band.title" class="source__fold-in">{{ band.title }}</small>
+        </button>
+        <template v-else-if="x">
         <div v-if="!x.u" class="source__row" data-kind="del" role="row" data-test="source-removed">
           <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
           <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
@@ -235,6 +260,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
             <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
           </template>
         </CardTextUnit>
+        </template>
       </template>
     </div>
     <div v-if="old.length || lost.length" class="card-notes" data-test="source-old">

@@ -613,6 +613,10 @@
       "changesHelp": "Lines added + · removed − · hover a kept or added line to comment on it",
       "changesSame": "No change since v{from}",
       "changesRead": "Read v{to} formatted",
+      "folded": "{n} unchanged line | {n} unchanged lines",
+      "unfold": "Unfold {n} unchanged line | Unfold {n} unchanged lines",
+      "unfoldAll": "Unfold all",
+      "foldAll": "Fold all",
       "waiting": "{n} pending | {n} pending",
       "tally": "{total} proposal · {open} to settle | {total} proposals · {open} to settle"
     },
