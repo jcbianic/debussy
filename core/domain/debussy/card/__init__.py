@@ -7,6 +7,8 @@ another brick, an extension):
 
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
+    cards.create(NewCard(title="Pour Boris", board="self", director="boris"), caller)  # born in boris's name, its handler at his runner, never the creator's;
+                                                                       # a session that fixes `director` is refused (`DIRECTOR`), `Arm` takes it too (card 424)
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.write("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry

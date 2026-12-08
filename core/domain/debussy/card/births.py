@@ -6,6 +6,9 @@
     NewRequest(text="…", asked_from="board:self")    a request for an evolution: a card of the instance's own board (ADR 0101)
     RoutineRun("self", "hygiene")                    a routine's card opened now, whatever holds the routine back (ADR 0041)
 
+A `NewCard` or an `Arm` may carry the login of the Director it is born in the name of (`director`; a session may not: `permitted`); the
+entry keeps it and `Cards._add` hands it to `d.born_director`, which holds the rule once (card 424).
+
 The five share a tail and not a head: each has its own rule, held here, and all end as a `Newborn`, the entry `Cards.create` writes
 in one transaction before it starts its handler. `permitted(birth, caller)` says who may ask one (a learning is the Director's
 alone); then each birth's rule makes its entry from what the service read first, the lock released: `plain` (nothing read),
@@ -124,7 +127,9 @@ def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], ca
         )
     ref = d.issue_ref(source.repository, found.number)
     title = clipped_title(found.title) or ref
-    return Newborn(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref, director=req.director.strip()), req.type)
+    return Newborn(
+        CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref, director=req.director.strip()), req.type
+    )
 
 
 def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> Newborn:
