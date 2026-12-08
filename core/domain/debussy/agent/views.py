@@ -314,6 +314,8 @@ class AgentLink(View):
 
     id: str
     name: str
+    title: str = ""  # what its file writes of its role and of it: empty when it writes none
+    description: str = ""
 
 
 class AgentPersona(AgentLink):
@@ -322,8 +324,6 @@ class AgentPersona(AgentLink):
     writes none)."""
 
     has_face: bool
-    title: str = ""
-    description: str = ""
 
 
 class AgentOwn(View):
@@ -516,6 +516,8 @@ class DelegationPartner(View):
     agent_name: str
     given: int  # the delegations it gave this partner
     received: int  # the delegations it received from this partner
+    title: str = ""  # what its file writes of its role and of it: empty when it writes none
+    description: str = ""
 
 
 class AgentDelegations(View):
@@ -665,11 +667,20 @@ class DelegatedCosts(View):
     cost_usd: float
     mean_usd: float
     share: float
+    title: str = ""
+    description: str = ""
 
     @classmethod
-    def of(cls, x: d.Delegated, names: Mapping[str, str]) -> DelegatedCosts:
+    def of(cls, x: d.Delegated, names: Mapping[str, str], title: str = "", description: str = "") -> DelegatedCosts:
         return cls(
-            agent=x.agent, agent_name=names.get(x.agent, x.agent), count=x.count, cost_usd=x.cost_usd, mean_usd=x.mean_usd, share=x.share
+            agent=x.agent,
+            agent_name=names.get(x.agent, x.agent),
+            count=x.count,
+            cost_usd=x.cost_usd,
+            mean_usd=x.mean_usd,
+            share=x.share,
+            title=title,
+            description=description,
         )
 
 

@@ -86,15 +86,15 @@ export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">
 export const skillUpdate = (s: Pick<LibrarySkill, "state" | "version" | "update">, { t }: Tongue): string =>
   !s.update ? "" : s.state === "pulled" ? `${s.version} → ${s.update}` : t("agent.skill.libraryMoved", { update: s.update });
 
-export type SkillHolder = { id: string; name: string; department: string; persona: { id: string; name: string; has_face: boolean }; known: boolean };
+export type SkillHolder = { id: string; name: string; title: string; description: string; persona: { id: string; name: string; has_face: boolean }; known: boolean };
 
-/** The agents holding a skill, as the listing knows them: by name, sorted, with their department and face; an id with no agent comes last, as its id. */
+/** The agents holding a skill, as the listing knows them: by name, sorted, with their title, description and face; an id with no agent comes last, as its id. */
 export function skillHolders(ids: readonly string[], listing: AgentListing | null | undefined): SkillHolder[] {
   const holders = ids.map((id): SkillHolder => {
     const a = listing?.agents.find((x) => x.id === id);
     return a
-      ? { id, name: a.name, department: a.department, persona: { id, name: a.name, has_face: !!a.face }, known: true }
-      : { id, name: id, department: "", persona: { id, name: id, has_face: false }, known: false };
+      ? { id, name: a.shown || a.name, title: a.title, description: a.description, persona: { id, name: a.name, has_face: !!a.face }, known: true }
+      : { id, name: id, title: "", description: "", persona: { id, name: id, has_face: false }, known: false };
   });
   return [...holders.filter((h) => h.known).sort((a, b) => a.name.localeCompare(b.name)), ...holders.filter((h) => !h.known)];
 }

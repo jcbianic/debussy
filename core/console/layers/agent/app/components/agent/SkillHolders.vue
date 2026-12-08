@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The agents a skill is installed on, or that use a connector (`tab`, ADR 0076: agents are named, never shown by id): the faces of the first three and
-// « +N » on the line, and a popover that lists each agent (face, name, department) with a link to its tab of the same name, then, for a skill, « Gérer » to
+// « +N » on the line, and a popover that lists each agent (face, name, title) with a link to its tab of the same name, then, for a skill, « Gérer » to
 // its page. One with no agent known (or while the agents are not read) is its id in mono, with no link. Presenter.
 import type { AgentListing } from "../../utils/assignments";
 
@@ -25,7 +25,7 @@ const connectors = computed(() => props.tab === "connectors");
             <template v-if="h.known">
               <BasePersonaFace :persona="h.persona" small />
               <NuxtLink :to="{ path: agentPath(h.id), query: agentTabQuery(connectors ? 'connectors' : 'skills') }" class="holders-pop__name" data-test="holders-agent">
-                <b>{{ h.name }}</b><span v-if="h.department" class="agent-title">{{ h.department }}</span>
+                <b>{{ h.name }}</b><BaseRole :title="h.title" :description="h.description" />
               </NuxtLink>
             </template>
             <code v-else class="holders-pop__unknown" data-test="holders-unknown">{{ h.id }}</code>

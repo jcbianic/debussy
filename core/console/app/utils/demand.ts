@@ -4,6 +4,7 @@
 import type { Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
 import type { Schemas } from "./gateway.gen.ts";
+import { nameAndTitle } from "./persona.ts";
 
 export type DemandKind = "board" | "instance" | "learn";
 export type DemandAmong = NonNullable<Schemas["Learning"]["among"]>;
@@ -11,6 +12,8 @@ export type DemandAmong = NonNullable<Schemas["Learning"]["among"]>;
 export interface DemandForm { kind: DemandKind | ""; board: string; agent: string; among: DemandAmong; last: number; text: string }
 export interface DemandChoice { id: DemandKind; label: string; disabled?: boolean; hint?: string }
 export interface DemandBoard { id: string; name: string; is_self?: boolean; model?: string; steward?: unknown }
+/** An agent a learning may be asked of, as the dialog lists it. */
+export interface DemandAgent { id: string; label: string }
 
 export const emptyDemand = (): DemandForm => ({ kind: "", board: "", agent: "", among: "version", last: 5, text: "" });
 
@@ -36,4 +39,12 @@ export function demandReady(f: DemandForm): boolean {
   if (f.kind === "instance") return !!f.text.trim();
   if (f.kind === "learn") return !!f.agent && (f.among !== "last" || f.last >= 1);
   return false;
+}
+
+/** The agents a learning may be asked of, as the dialog's options: « name — title » (the name alone without a title), by the name a person reads, in the reader's collation; a file in error is left out. */
+export function demandAgents(listing: readonly { id: string; name: string; shown: string; title: string; error?: string | null }[], tongue: Tongue): DemandAgent[] {
+  return listing.filter((a) => !a.error)
+    .map((a) => ({ id: a.id, name: a.shown || a.name, label: nameAndTitle({ name: a.shown || a.name, title: a.title }, "option", tongue) }))
+    .sort((a, b) => a.name.localeCompare(b.name, tongue.language))
+    .map(({ id, label }) => ({ id, label }));
 }

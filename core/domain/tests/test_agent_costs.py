@@ -190,6 +190,17 @@ def test_an_agent_that_delegates_to_three_agents_reads_what_each_cost_its_trees_
     assert round(got.own_usd + got.delegated_usd, 4) == 14.0 and sum(x.cost_usd for x in got.delegations) == got.delegated_usd
 
 
+@pytest.mark.proves("393:C6")
+def test_a_delegation_line_carries_the_title_of_the_agent_given_the_work_and_none_when_it_has_none(world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "writer.toml").write_text('title = "Rédactrice"\ndescription = "Écrit."\n')
+    delegating(world)
+    by = {x.agent: x for x in costs(world).delegations}
+    assert (by["writer"].title, by["writer"].description) == ("Rédactrice", "Écrit.")
+    assert (by["reviewer"].title, by["reviewer"].description) == ("", "")  # 393:C8
+
+
 def test_a_delegation_is_counted_on_the_day_it_was_given_and_filtered_by_the_version_of_the_agent_that_gave_it(world):
     declare(world, 'skills = ["tdd"]\n')
     lead(world, 1, "2026-11-08", 1.0)

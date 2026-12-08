@@ -1,6 +1,8 @@
 """The state of an agent's MCP connectors, one rule (ADR 0098, D10): worked out of what Session kept of its runs
 (`ServerSeen`), the servers it names and those `mcp.toml` defines. The pure rule on its own, then through `Assignments.agent`."""
 
+import pytest
+
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.agent import model as d
 from debussy.session import ServerSeen
@@ -172,6 +174,9 @@ def run_of(world, a, role, servers, text="Commence."):
     world.sessions.sweep()
 
 
+NONE = {"title": "", "description": ""}
+
+
 def ids(links):
     return [x.id for x in links]
 
@@ -221,6 +226,20 @@ def test_agents_with_no_key_are_counted_and_the_key_lowers_the_count(world):
     assert ids(a.connector_troubles().unrestricted) == ["lead"]
 
 
+@pytest.mark.proves("393:C7")
+def test_an_agent_the_attention_names_carries_the_title_its_file_writes_and_none_when_it_writes_none(world):
+    _, a = team(
+        world,
+        {"lead": 'title = "Cheffe"\ndescription = "Mène."\nmcp = ["github"]\n', "open": "", "plain": 'title = "Libre"\n'},
+        '[github]\ncommand = "npx"\n',
+    )
+    run_of(world, a, "lead", (("github", "failed"),))
+    t = a.connector_troubles()
+    (f,) = t.failed
+    assert [(x.id, x.title, x.description) for x in f.agents] == [("lead", "Cheffe", "Mène.")]
+    assert [(x.id, x.title, x.description) for x in t.unrestricted] == [("open", "", ""), ("plain", "Libre", "")]  # 393:C8
+
+
 def test_vibe_has_no_trouble(world):
     _, a = team(world, {"poet": 'harness = "vibe"\nmcp = ["ghost"]\n'}, "")
     t = a.connector_troubles()
@@ -250,13 +269,19 @@ def test_a_mixed_instance_is_told_whole(world):
                 "server": "github",
                 "status": "needs-auth",
                 "remote": False,
-                "agents": [{"id": "lead", "name": "lead"}, {"id": "open", "name": "open"}, {"id": "scout", "name": "scout"}],
+                "agents": [
+                    {"id": "lead", "name": "lead", **NONE},
+                    {"id": "open", "name": "open", **NONE},
+                    {"id": "scout", "name": "scout", **NONE},
+                ],
             },
-            {"server": "linear", "status": "failed", "remote": False, "agents": [{"id": "scout", "name": "scout"}]},
+            {"server": "linear", "status": "failed", "remote": False, "agents": [{"id": "scout", "name": "scout", **NONE}]},
         ],
-        "undeclared": [{"server": "claude_ai_Gmail", "status": "undeclared", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
-        "undefined": [{"server": "ghost", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
-        "unrestricted": [{"id": "open", "name": "open"}],
+        "undeclared": [
+            {"server": "claude_ai_Gmail", "status": "undeclared", "remote": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}
+        ],
+        "undefined": [{"server": "ghost", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}],
+        "unrestricted": [{"id": "open", "name": "open", **NONE}],
         "unreadable": "",
     }
 
@@ -267,8 +292,8 @@ def test_an_unreadable_file_is_told_whole(world):
     assert a.connector_troubles().model_dump() == {
         "failed": [],
         "undeclared": [],
-        "undefined": [{"server": "github", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead"}]}],
-        "unrestricted": [{"id": "open", "name": "open"}],
+        "undefined": [{"server": "github", "status": "undefined", "remote": False, "agents": [{"id": "lead", "name": "lead", **NONE}]}],
+        "unrestricted": [{"id": "open", "name": "open", **NONE}],
         "unreadable": "mcp.toml : Expected ']' at the end of a table declaration (at line 1, column 8)",
     }
 

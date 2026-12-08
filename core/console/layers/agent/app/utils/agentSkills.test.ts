@@ -12,14 +12,14 @@ const skill = (name: string, state: LibrarySkill["state"], more: Partial<Library
   ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
 
 const LISTING = { agents: [
-  { id: "lead", name: "Lea", department: "Direction", face: "lead.png" }, { id: "dev", name: "Dora", department: "Atelier", face: "" },
+  { id: "lead", name: "Lea", shown: "Lea", title: "Cheffe", description: "Mène.", department: "Direction", face: "lead.png" }, { id: "dev", name: "Dora", shown: "Dora", title: "", description: "", department: "Atelier", face: "" },
 ] } as unknown as AgentListing;
 
 test("the holders of a skill are the agents by name, sorted, with their department and face; an unknown id comes last", () => {
   assert.deepEqual(skillHolders(["lead", "ghost", "dev"], LISTING), [
-    { id: "dev", name: "Dora", department: "Atelier", persona: { id: "dev", name: "Dora", has_face: false }, known: true },
-    { id: "lead", name: "Lea", department: "Direction", persona: { id: "lead", name: "Lea", has_face: true }, known: true },
-    { id: "ghost", name: "ghost", department: "", persona: { id: "ghost", name: "ghost", has_face: false }, known: false },
+    { id: "dev", name: "Dora", title: "", description: "", persona: { id: "dev", name: "Dora", has_face: false }, known: true },
+    { id: "lead", name: "Lea", title: "Cheffe", description: "Mène.", persona: { id: "lead", name: "Lea", has_face: true }, known: true },
+    { id: "ghost", name: "ghost", title: "", description: "", persona: { id: "ghost", name: "ghost", has_face: false }, known: false },
   ]);
 });
 

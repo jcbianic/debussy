@@ -65,6 +65,14 @@ def test_partners_come_by_total_then_name_each_with_the_name_a_person_reads(rave
     assert [p.agent_name for p in partners] == [names[p.agent] for p in partners]
 
 
+@pytest.mark.proves("393:C6")
+def test_a_partner_carries_the_title_and_description_its_file_writes_and_none_when_it_writes_none(ravel):
+    (ravel.folder.parent / "agents" / "satie.toml").write_text('title = "Product Owner"\ndescription = "Tient le backlog."\n')
+    by = {p.agent: p for p in ravel.assignments.delegations("ravel").partners}
+    assert (by["satie"].title, by["satie"].description) == ("Product Owner", "Tient le backlog.")
+    assert (by["poulenc"].title, by["poulenc"].description) == ("", "")  # 393:C8
+
+
 def test_a_tie_is_broken_by_name():
     from debussy.agent import model
 

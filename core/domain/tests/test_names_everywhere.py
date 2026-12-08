@@ -91,7 +91,7 @@ def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_pa
 def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_description():
     from typing import get_args
 
-    from debussy.agent import AgentListing, AgentPersona
+    from debussy.agent import AgentCosts, AgentDelegations, AgentLink, AgentListing, AgentPersona
     from debussy.board import Checked, Recruit, Recruitable
     from debussy.plan import PlanRecruit
 
@@ -107,5 +107,8 @@ def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_descr
         Recruitable,
         PlanRecruit,
         item(Checked.model_fields["workflow"].annotation, "agents"),  # `WorkflowAgent`
+        item(AgentDelegations, "partners"),  # `DelegationPartner`
+        item(AgentCosts, "delegations"),  # `DelegatedCosts`
+        AgentLink,
     ]  # each ticket of card 393 adds its views here
     assert [m.__name__ for m in views if not {"title", "description"} <= set(m.model_fields)] == []

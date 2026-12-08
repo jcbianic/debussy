@@ -2,13 +2,13 @@
 // through the doors of the bricks the same way: the shell names no brick, only their routes). The thread the request made is marked (`fresh`) for the list to show, and the threads
 // are read again. A refusal of the brick stays in `failure`, the dialog open.
 import type { Ref } from "vue";
-import { demandBoards, demandChoices, demandKind, demandReady, emptyDemand, type DemandBoard, type DemandForm } from "../utils/demand";
+import { demandBoards, demandChoices, demandKind, demandReady, emptyDemand, type DemandAgent, type DemandBoard, type DemandForm } from "../utils/demand";
 import type { Schemas } from "../utils/gateway.gen";
 
 /** The thread a request just made, by its session or by its card (0: none): the Home marks it. */
 export interface DemandFresh { session: string; card: number }
 
-export function useHomeDemand(i: { boards: Ref<readonly DemandBoard[]>; instance: Ref<boolean>; agents: Ref<readonly { id: string; name: string }[]>; refresh: () => Promise<unknown> }) {
+export function useHomeDemand(i: { boards: Ref<readonly DemandBoard[]>; instance: Ref<boolean>; agents: Ref<readonly DemandAgent[]>; refresh: () => Promise<unknown> }) {
   const tongue = useTongue();
   const gateway = useGateway();
   const toast = useToast();

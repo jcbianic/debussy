@@ -7,7 +7,7 @@ import Demand from "./Demand.vue";
 const FR_TONGUE = tongueOf("fr");
 
 const boards = [{ id: "site", name: "Site" }, { id: "docs", name: "Docs" }];
-const agents = [{ id: "ab12cd", name: "Ravel" }, { id: "ef34gh", name: "Satie" }];
+const agents = [{ id: "ab12cd", label: "Ravel — Product Owner" }, { id: "ef34gh", label: "Satie" }];
 const props = (o: { form?: Partial<DemandForm>; instance?: boolean; boards?: typeof boards; agents?: typeof agents; error?: string } = {}) => ({
   open: true, busy: false, error: o.error ?? "", boards: o.boards ?? boards, agents: o.agents ?? agents,
   choices: demandChoices({ boards: o.boards ?? boards, instance: o.instance ?? true, agents: (o.agents ?? agents).length }, FR_TONGUE),
@@ -53,7 +53,7 @@ test("the instance's steward needs no other field than the text", async () => {
 
 test("a learning: the agent and the assignments it reads, no text", async () => {
   const m = await mount(Demand, props({ form: { kind: "learn", agent: "ab12cd" } }));
-  assert.deepEqual([...(m.find("[data-test=home-demand-agent]") as HTMLSelectElement).options].map((o) => o.textContent!.trim()), ["Choisir un agent", "Ravel", "Satie"]);
+  assert.deepEqual([...(m.find("[data-test=home-demand-agent]") as HTMLSelectElement).options].map((o) => o.textContent!.trim()), ["Choisir un agent", "Ravel — Product Owner", "Satie"]);
   assert.deepEqual(m.findAll("[data-test=home-demand-among] button").map((b) => b.textContent!.trim()), ["De sa version actuelle", "Les dernières", "Toutes"]);
   assert.equal(m.find("[data-test=home-demand-last]"), null, "a count only for « les dernières »");
   assert.equal(m.find("[data-test=home-demand-text]"), null);

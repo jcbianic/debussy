@@ -1248,10 +1248,11 @@ class Assignments:
         """What the runs of the last 30 days called of the server `name`, Session's `server_usage` with the roles that called each tool as links."""
         got: ServerUsage = self._sessions.server_usage(name)
         names = self.agent_names({r for t in got.tools for r in t.roles})
+        personas = self._personas()
         return ConnectorUsage(
             days=[ConnectorDay(day=x.day, ok=x.ok, ko=x.ko) for x in got.days],
             tools=[
-                ConnectorTool(tool=t.tool, ok=t.ok, ko=t.ko, agents=[AgentLink(id=r, name=names.get(r, r)) for r in t.roles], last=t.last)
+                ConnectorTool(tool=t.tool, ok=t.ok, ko=t.ko, agents=[self._link(r, names, personas) for r in t.roles], last=t.last)
                 for t in got.tools
             ],
             since=got.since,
@@ -1259,12 +1260,18 @@ class Assignments:
             before_ko=got.before.ko,
         )
 
+    @staticmethod
+    def _link(id: str, names: Mapping[str, str], personas: _Personas) -> AgentLink:
+        """The agent `id` as another agent's view names it: its name (its id when it has none) and what its file writes of its role."""
+        return AgentLink(id=id, name=names.get(id, id), title=personas.titles.get(id, ""), description=personas.descriptions.get(id, ""))
+
     def _catalogue_view(self, found: d.Catalogue, defined: Mapping[str, McpServer]) -> ConnectorCatalogue:
         """`found` shown: agents and sessions by name, each defined server's variables checked against `.env.local` by name."""
         present = self._connectors.present({n for s in defined.values() for n in s.env})
         sessions = {u.session for e in found.entries for u in e.uses if u.session} | {e.session for e in found.entries if e.session}
         session_names = self._sessions.names(sessions)
         agents = self.agent_names({u.agent for e in found.entries for u in e.uses} | {a for s in found.seen for a in s.agents})
+        personas = self._personas()
         absent: dict[str, list[str]] = {}
         entries = []
         for e in found.entries:
@@ -1293,7 +1300,7 @@ class Assignments:
                 source=x.source,
                 ok=x.ok,
                 ko=x.ko,
-                agents=[AgentLink(id=a, name=agents.get(a, a)) for a in x.agents],
+                agents=[self._link(a, agents, personas) for a in x.agents],
                 at=x.at,
             )
             for x in found.seen
@@ -1316,7 +1323,7 @@ class Assignments:
         found = d.troubles(d.catalogue(states, set(defined), unreadable))
 
         def links(ids: Iterable[str]) -> list[AgentLink]:
-            return [AgentLink(id=i, name=known.names[i]) for i in ids]
+            return [self._link(i, known.names, known.personas) for i in ids]
 
         remote = {n for n, s in defined.items() if s.url}
 
@@ -1347,7 +1354,10 @@ class Assignments:
         return AgentDelegations(
             given=sum(given.values()),
             received=sum(received.values()),
-            partners=[DelegationPartner(agent=a, agent_name=n, given=g, received=r) for a, n, g, r in rows],
+            partners=[
+                DelegationPartner(agent=a, agent_name=n, given=g, received=r, title=known.title(a), description=known.description(a))
+                for a, n, g, r in rows
+            ],
         )
 
     def agent_assignments(
@@ -1463,7 +1473,7 @@ class Assignments:
             series=[CostDay.of(x) for x in d.series(chosen, first, last)],
             own_usd=own,
             delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),
-            delegations=[DelegatedCosts.of(x, known.names) for x in given_trees],
+            delegations=[DelegatedCosts.of(x, known.names, known.title(x.agent), known.description(x.agent)) for x in given_trees],
             runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
 
@@ -2229,6 +2239,13 @@ class _Organisation:
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
         self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
+
+    def title(self, id: str) -> str:
+        """What the file of the agent `id` writes of its role: empty when it writes none, or the agent is no file."""
+        return self.personas.titles.get(id, "")
+
+    def description(self, id: str) -> str:
+        return self.personas.descriptions.get(id, "")
 
     def view(self, id: str, assignments: int, cost_usd: float, missing: Sequence[str] = ()) -> AgentView:
         """The agent `id` as declared, with how many assignments play it and what they cost."""

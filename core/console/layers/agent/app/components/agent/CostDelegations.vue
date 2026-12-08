@@ -18,7 +18,10 @@ const tiles = computed(() => [{ label: t("agent.costs.own"), value: usd(props.co
     <BaseTiles :tiles="tiles" class="agent-costs__delegations-tiles" />
     <BaseEmpty v-if="!costs.delegations.length">{{ $t('agent.costs.noDelegation') }}</BaseEmpty>
     <BaseTable v-else :rows="costs.delegations" :columns="COLUMNS" :row-key="(r) => r.agent" :row-attrs="() => ({ 'data-test': 'agent-delegated' })">
-      <template #cell-agent="{ row }"><NuxtLink :to="agentPath(row.agent)" class="agent-link agent-name">{{ row.agent_name }}</NuxtLink></template>
+      <template #cell-agent="{ row }">
+        <NuxtLink :to="agentPath(row.agent)" class="agent-link agent-name">{{ row.agent_name }}</NuxtLink>
+        <BaseRole :title="row.title" :description="row.description" />
+      </template>
       <template #cell-count="{ row }">{{ row.count }}</template>
       <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>
       <template #cell-mean="{ row }">{{ usd(row.mean_usd) }}</template>

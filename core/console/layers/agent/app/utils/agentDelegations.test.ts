@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { agentDelegationRows, type DelegationPartner } from "./agentDelegations.ts";
 
 const partners = (n: number): DelegationPartner[] =>
-  Array.from({ length: n }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, given: n - i, received: i % 3 }));
+  Array.from({ length: n }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, title: "", description: "", given: n - i, received: i % 3 }));
 
 test("8 partners or fewer are all shown, nothing folds", () => {
   const r = agentDelegationRows(partners(8), false);

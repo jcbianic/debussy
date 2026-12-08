@@ -78,8 +78,8 @@ test("avatars changed in their source are one line, which leads to the library's
   assert.deepEqual(emitted.act, [["library"]]);
 });
 
-const agent = (id: string) => ({ id, name: id.toUpperCase() });
-const trouble = (server: string, status: string, ids: string[]) => ({ server, status, remote: false, agents: ids.map(agent) });
+const agent = (id: string, title = "") => ({ id, name: id.toUpperCase(), title, description: title ? `${title}.` : "" });
+const trouble = (server: string, status: string, ids: string[]) => ({ server, status, remote: false, agents: ids.map((i) => agent(i)) });
 const failed = item({ kind: "mcp_failed", tone: "bad", connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("slack", "needs-auth", ["lead"])] });
 const unrestricted = item({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 2, agents: [agent("lead"), agent("scout")] });
 
@@ -88,6 +88,15 @@ test("a connector line names its agents, each a link to its page, once", async (
   const links = findAll("[data-test=attention-mcp_failed] a[data-test=attention-agent]");
   assert.deepEqual(links.map((l) => [l.getAttribute("href"), l.textContent]), [["/agents/lead", "LEAD"], ["/agents/scout", "SCOUT"]]);
   assert.match(find("[data-test=attention-mcp_failed]")!.textContent!, /github, slack/);
+});
+
+test("393:C7 an agent a line cites says its title after its link", async () => {
+  const lead = trouble("github", "failed", []);
+  lead.agents = [agent("lead", "Cheffe"), agent("scout")];
+  const { findAll } = await mount(Attention, { items: [item({ kind: "mcp_failed", tone: "bad", connectors: [lead] })], busy: "" });
+  const rows = findAll("[data-test=attention-mcp_failed] .instance-attention__agents li");
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=role]")?.textContent ?? null), ["Cheffe", null]);   // 393:C8: no title, no element
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Cheffe.");
 });
 
 test("a server that needs a login shows the command to run, and its Copy button emits it", async () => {

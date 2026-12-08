@@ -159,7 +159,16 @@ def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map
     got = client.get("/agents/lead/costs").json()
     assert (got["own_usd"], got["delegated_usd"]) == (2.0, 1.0)
     assert got["delegations"] == [
-        {"agent": "reviewer", "agent_name": "reviewer", "count": 1, "cost_usd": 1.0, "mean_usd": 1.0, "share": 0.3333}
+        {
+            "agent": "reviewer",
+            "agent_name": "reviewer",
+            "count": 1,
+            "cost_usd": 1.0,
+            "mean_usd": 1.0,
+            "share": 0.3333,
+            "title": "",
+            "description": "",
+        }
     ]
     assert got["runs"] == {"resolved": 0, "mean": 0.0, "median": 0.0, "histogram": [], "unresolved": 0, "under_way": 1}
     assert (got["since"], got["until"], got["version"]) == ("2026-10-14", "2026-11-12", None)
