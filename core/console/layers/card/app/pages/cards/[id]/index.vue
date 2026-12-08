@@ -5,6 +5,7 @@
 // alone reads and acts (useCardPage); the components present.
 definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const { t } = useI18n();
+const aside = useAside();   // under 1100 px the rail is a panel: the review's bar opens it
 const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
@@ -53,6 +54,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       <template #diff><CardDiffRegion :card="id" /></template>
       <template #diff-tally><CardDiffTallyRegion :card="id" /></template>
     </CardDashboard>
+    <CardReviewBar :count="feedback.count.value" @open="aside.open.value = true"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <template #rail>
       <BaseFold name="card-theme" :title="t('card.theme.title')" icon="i-lucide-tag">
         <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" :suggestions="theming.suggestions.value" @set="theming.set" />

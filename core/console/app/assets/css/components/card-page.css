@@ -142,3 +142,10 @@
 .rail-split__cards li { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; min-width: 0; }
 .rail-split__cards li[aria-current="page"] { font-weight: 600; }
 .rail-split__issue { grid-column: 2; color: var(--sk-ink2); font-size: 12px; }
+
+/* The review's bar: on a small screen, where the rail is a panel, « n en attente · Terminer » sticks to the foot of the page. */
+.card-review-bar { display: none; }
+@media (max-width: 1100px) {
+  .card-review-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 12px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
+  .card-review-bar__count { padding: 0; border: 0; background: none; color: var(--sk-ink); font-weight: 600; cursor: pointer; }
+}

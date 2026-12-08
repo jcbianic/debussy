@@ -1090,6 +1090,7 @@
       "at": "à {at} : "
     },
     "review": {
+      "bar": "Revue en attente",
       "add": "Ajouter à la revue",
       "validate": "Valider",
       "invalidate": "Invalider",

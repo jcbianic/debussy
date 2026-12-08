@@ -204,8 +204,8 @@ const folds = computed(() => bands.value.filter((b) => "fold" in b).length);
 const unfolded = ref<ReadonlySet<number>>(new Set());   // the bands a click opened, by their first row
 const everything = ref(false);   // « Tout déplier »
 const hashed = ref(0);   // the line the address names (`#L12`)
-const focused = computed(() => (props.review?.focus != null ? mine.value.find((c) => c.index === props.review!.focus) : undefined));   // the pending item whose card is lit: its passage is shown
-const holds = (b: { from: number; to: number }) => props.revision!.rows.slice(b.from, b.to + 1).some((r) => !!r.new && (r.new === hashed.value || (composing.value && !!range.value && r.new >= range.value.line && r.new <= range.value.end_line) || (!!focused.value?.line && r.new >= focused.value.line && r.new <= endOf(focused.value))));
+const focused = computed(() => { const c = props.review?.focus != null ? mine.value.find((x) => x.index === props.review!.focus) : undefined; return c?.line ? { line: c.line, end_line: c.end_line } : undefined; });   // the pending item whose card is lit: its passage is shown
+const holds = (b: { from: number; to: number }) => props.revision!.rows.slice(b.from, b.to + 1).some((r) => !!r.new && (r.new === hashed.value || (composing.value && !!range.value && r.new >= range.value.line && r.new <= range.value.end_line) || (!!focused.value && r.new >= focused.value.line && r.new <= endOf(focused.value))));
 const entries = computed(() => {
   type Entry = { key: string | number; x?: (typeof rows.value)[number]; band?: Extract<(typeof bands.value)[number], { fold: true }> };
   if (!changing.value) return rows.value.map((x): Entry => ({ x, key: x.u!.from }));

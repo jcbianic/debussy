@@ -1090,6 +1090,7 @@
       "at": "at {at}: "
     },
     "review": {
+      "bar": "Pending review",
       "add": "Add to review",
       "validate": "Approve",
       "invalidate": "Reject",

@@ -37,6 +37,8 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const { view } = useCardView(() => offered.value);
   /** The sections of the file shown, for the rail: only for a markdown read formatted, and when it has enough of them to be worth it. */
   const outline = computed(() => (view.value === "formatted" && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(texts.value[deposit.value.id] ?? "") : []));
+  /** The items of the review waiting in each section of that outline (`Outline` says them). */
+  const outlineCounts = computed(() => (deposit.value ? cardFeedbackBySection(feedback.items.value, deposit.value.id, outline.value) : {}));
   const crumbs = computed(() => (data.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value?.label ?? type.value, n.value, tongue.value) : undefined));
   /** Where « Retour » leads: the card, on the tab of the type (the same place the command `up` leads to). */
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
@@ -62,5 +64,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const authorArchived = ref(false);   // the author's session is archived, said by the panel while it is open: a message wakes it
   /** How the message to the author begins: with the artifact it is about. */
   const authorPrefill = computed(() => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
-  return { full, zoning, view, outline, read: sourced.source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  return { full, zoning, view, outline, outlineCounts, read: sourced.source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }
