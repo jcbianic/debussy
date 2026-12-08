@@ -314,6 +314,10 @@ _Avoid_: Runtime, provider, engine
 An MCP server the instance defines and an agent may be given (ADR 0098). French: *connecteur*.
 _Avoid_: Plugin, tool
 
+**Hook**:
+A guard the instance defines in `hooks.toml` and an agent names, never defines; its runs are given it (ADR 0118). French: *hook*.
+_Avoid_: Plugin, callback, script
+
 **Account**:
 The account a harness's CLI runs under on a runner, which Debussy shows with its **quota** (the share used of each rate-limit window)
 and its history, and keeps no token of. The instance may name an **expected account**: another one logged in is a warning, never a barrier
