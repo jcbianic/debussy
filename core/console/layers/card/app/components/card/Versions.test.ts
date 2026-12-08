@@ -146,3 +146,10 @@ test("a version that arrives is told new and the warning appears, with the versi
   assert.match(findAll("[role=tab]")[0]!.textContent!, /nouvelle/);
   assert.ok(find("[data-test=card-version-old]"));
 });
+
+test("415:C10 the chips count the review's items by version, of this type", async () => {
+  const feedback = [{ artifact: 5, line: 2, text: "a", type: "framing", version: 2 }, { artifact: 4, text: "b", type: "framing", version: 1 }, { artifact: 4, line: 1, text: "c", type: "framing", version: 1 }, { artifact: 9, text: "d", type: "plan", version: 2 }];
+  const { find } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, review: { items: feedback, numbers: [1, 2, 3, 4], focus: null, target: null, hover() {}, reveal() {} } });
+  assert.equal(find("[data-test=card-version-tab-2] .card-version-chip__pending")!.textContent, "1");
+  assert.equal(find("[data-test=card-version-tab-1] .card-version-chip__pending")!.textContent, "2");
+});

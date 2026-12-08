@@ -17,9 +17,9 @@ class FakeObserver {
   disconnect() { /* nothing is kept */ }
 }
 const ENTRIES = [
-  { id: "md-a", text: "Problème", under: [{ id: "md-a1", text: "Détail", under: [] }] },
-  { id: "md-b", text: "Solution", under: [] },
-  { id: "md-c", text: "Périmètre", under: [] },
+  { id: "md-a", text: "Problème", from: 3, under: [{ id: "md-a1", text: "Détail", from: 6, under: [] }] },
+  { id: "md-b", text: "Solution", from: 9, under: [] },
+  { id: "md-c", text: "Périmètre", from: 12, under: [] },
 ];
 const document_ = () => { document.body.innerHTML = `<div class="card-artifact"><div class="md"><h4 id="md-a"></h4><h4 id="md-a1"></h4><h4 id="md-b"></h4><h4 id="md-c"></h4><p id="last"></p></div></div>`; };
 const marked = (find: (s: string) => Element | null, all: (s: string) => Element[]) => all("a").filter((a) => a.getAttribute("aria-current") === "location").map((a) => a.textContent);
@@ -57,4 +57,11 @@ test("without an observer it draws, and marks nothing", async () => {
   const { findAll, find } = await mount(Outline, { entries: ENTRIES });
   assert.equal(findAll("a").length, 4);
   assert.deepEqual(marked(find, findAll), []);
+});
+
+test("415:C10 an entry counts the items waiting in its section, and says so to a screen reader", async () => {
+  const { findAll } = await mount(Outline, { entries: ENTRIES, counts: { "md-a": 3, "md-a1": 1 } });
+  assert.deepEqual(findAll("li").map((li) => li.querySelector(":scope > .card-outline__pending")?.textContent ?? null), ["3", "1", null, null]);
+  assert.equal(findAll("a")[0]!.getAttribute("aria-label"), "Problème, 3 en attente");
+  assert.equal(findAll("a")[2]!.getAttribute("aria-label"), null);
 });
