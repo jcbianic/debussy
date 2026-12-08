@@ -6,6 +6,7 @@
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
+import type { Component } from "vue";
 import type { HomeReads, HomeThread } from "~/utils/home";
 import { libraryFilterOf } from "~/utils/libraryFilter";
 import { demandAgents, type DemandAgent } from "~/utils/demand";
@@ -96,6 +97,7 @@ const homeReads: HomeReads = {
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,   // the boards, one line each
   conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
   openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
+  setup: resolveComponent("InstanceSetupRegion") as Component,   // the setup region the Home draws in place of the new instance's block (ADR 0117)
   upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,   // what the instance runs on
 };
 provideHome(homeReads);

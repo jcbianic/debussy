@@ -30,7 +30,7 @@ async function copy() {
       <template v-if="act === 'propose'">
         <i18n-t keypath="instance.setup.invite" tag="p" class="setup__invite" data-test="setup-invite"><template #name><i>{{ steward }}</i></template></i18n-t>
         <UButton icon="i-lucide-sparkles" :label="t('instance.setup.propose')" :aria-expanded="composing" aria-controls="setup-ask" data-next data-test="setup-propose" @click="composing ? close() : open()" />
-        <div v-if="composing" id="setup-ask"><InstanceSetupAsk v-model="draft" v-model:files="files" :busy="asking" :failure="askFailure" @ask="ask" @close="close" /></div>
+        <div v-if="composing" id="setup-ask" class="setup__ask"><InstanceSetupAsk v-model="draft" v-model:files="files" :busy="asking" :failure="askFailure" @ask="ask" @close="close" /></div>
       </template>
       <template v-else-if="act === 'equip'">
         <p class="setup__invite">{{ t("instance.setup.equip.hint") }}</p>

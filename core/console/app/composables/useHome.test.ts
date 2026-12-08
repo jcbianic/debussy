@@ -537,3 +537,13 @@ test("« + Demande » is the layout's dialog: the Home asks it open, and a threa
   assert.deepEqual(result.made.value, { session: "s9", card: 0 });
   await unmount();
 });
+
+test("421:C4 the region of the setup is what the layout hands over, and the Home names none: absent, there is none", async () => {
+  const Region = { render: () => null };
+  const given = await open(reads({ setup: Region }));
+  assert.equal(given.result.setup, Region);
+  await given.unmount();
+  const none = await open(reads());
+  assert.equal(none.result.setup, undefined);
+  await none.unmount();
+});

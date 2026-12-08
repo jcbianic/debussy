@@ -157,7 +157,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);   // « opened »: the menu needs the card's pull request
   };
-  return { hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
+  return { setup: reads.setup, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */
