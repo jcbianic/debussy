@@ -40,9 +40,9 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
     <CardArtifactPage
       v-model:view="view" v-model:full="full" v-model:zoning="zoning" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value"
-      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :read="read" :feedback="feedback.items.value" :review="feedback.review.value" :who="who"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :read="read" :review="feedback.review.value" :who="who"
       :server="served.server.value" :server-url="serverUrl" :server-busy="served.busy.value" :server-failure="served.failure.value" :server-full="served.full.value" :now="now"
-      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @focus-feedback="(i) => feedback.focus.value = i" @reveal-feedback="feedback.reveal" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype" @start-server="served.start" @stop-server="served.stop" @stop-other-server="served.stopOther" @copy-server="copyServerLog"
+      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype" @start-server="served.start" @stop-server="served.stop" @stop-other-server="served.stopOther" @copy-server="copyServerLog"
     />
     <CardArtifactTalk v-if="deposit?.actor_kind === 'session'" v-model:open="talking" :name="deposit.actor_name" :session="deposit.actor" :prefill="authorPrefill" @archived="authorArchived = $event" />
     <span v-if="feedback.count.value" hidden data-rail-pending data-test="artifact-pending" />
@@ -51,7 +51,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
       </BaseFold>
       <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedback.count.value" :tone="feedback.count.value ? 'active' : undefined">
-        <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" :who="who" @discard="feedback.discard" @amend="feedback.amend" @focus="(i) => feedback.focus.value = i" @open="(g, item, i) => (g.type === shelf?.type && g.version === version?.n ? feedback.go(i) : navigateTo(cardFeedbackPath(data!.card, g, item)))">
+        <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" :who="who" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item, i) => (g.type === shelf?.type && g.version === version?.n ? feedback.go(i) : navigateTo(cardFeedbackPath(data!.card, g, item)))">
           <template #finish><CardFeedbackRegion :card="id" shape="block" /></template>
         </CardFeedback>
       </BaseFold>

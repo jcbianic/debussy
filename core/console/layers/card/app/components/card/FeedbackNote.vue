@@ -4,6 +4,7 @@
 // both shown on hover. Hovering the card says so (`hover`, for the text to light its passage) and a click on its anchor goes to the passage (`go`); `focused`
 // says the passage is the one hovered. The `flags` slot says what keeps it from being sent. Presenter: the edit field is its own.
 const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ n: number; anchor: string; text: string; quote?: string; mark?: "conform" | "adjust"; files?: readonly string[]; focused?: boolean; sendable?: boolean }>();
 const emit = defineEmits<{ amend: [text: string, files?: File[]]; discard: []; hover: [on: boolean]; go: [] }>();
 const kind = computed(() => props.mark ?? "comment");
@@ -24,7 +25,7 @@ function save() {
   <article class="card-note" :data-kind="kind" :data-focus="focused || undefined" :data-sendable="sendable !== false || undefined" data-test="card-buffered" @mouseenter="emit('hover', true)" @mouseleave="emit('hover', false)">
     <header class="card-note__head">
       <b class="card-note__n num" data-test="note-n">{{ n }}</b>
-      <span class="card-note__kind" data-test="note-kind">{{ t(kinds[kind]) }}</span>
+      <span class="card-note__kind" data-test="note-kind">{{ tongue.label(kinds[kind]) }}</span>
       <button type="button" class="card-note__at" :title="t('card.feedback.goTo')" data-test="note-go" @click="emit('go')"><span data-test="note-anchor">{{ anchor }}</span></button>
       <span v-if="!editing" class="card-note__acts">
         <button type="button" :aria-label="t('card.review.edit')" :title="t('card.review.edit')" data-test="note-edit" @click="edit"><UIcon name="i-lucide-pencil" class="icon-s" /></button>

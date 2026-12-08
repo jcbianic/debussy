@@ -162,8 +162,9 @@ export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifac
 /** The label of an option as it goes in « Envoyer et <option> »: its first letter in lower case, unless the label opens with an acronym (two capitals). */
 export const cardFeedbackBackLabel = (label: string): string => (/^\p{Lu}{2}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
 
-/** What a text is given of the buffer besides its items: the number of each (`cardFeedbackNumbers`), the item lit (its place in the buffer), and the one the rail asks the text to go to (a new object each time). */
-export type CardReview = { numbers: readonly number[]; focus: number | null; target?: { index: number } | null };
+/** What a text is given of the buffer, in one piece so that no component between the page and the text widens: the items waiting, the number of each (`cardFeedbackNumbers`), the item lit (its place in the buffer),
+ *  the one the rail asks the text to go to (a new object each time) and the two gestures the text makes: hovering a passage (`hover`, none: out of any) and clicking a number (`reveal`). */
+export type CardReview = { items: readonly CardFeedbackItem[]; numbers: readonly number[]; focus: number | null; target: { index: number } | null; hover: (index: number | null) => void; reveal: (index: number) => void };
 
 /** The number of each item of the buffer, by its place in it: the same at the rail and in the text, which is the order of the text: the latest version first, then by line (the whole artifact before any line),
  *  then in the order the items were made. */

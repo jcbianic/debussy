@@ -11,7 +11,7 @@
 // gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente »: those are at the rail, a card each, and the unit keeps their tint and, at its end, their number (`review.numbers`); hovering a unit lights its card
-// and a card lit (`review.focus`) tints its passage; `focus` and `reveal` say it): both views show the same threads. One
+// and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads. One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardRevision } from "../../utils/cards";
@@ -24,7 +24,7 @@ type Range = { line: number; end_line: number };
 const { t } = useI18n();
 
 const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
-const emit = defineEmits<{ comment: [c: SourceComment]; discard: [index: number]; formatted: []; focus: [index: number | null]; reveal: [index: number] }>();
+const emit = defineEmits<{ comment: [c: SourceComment]; discard: [index: number]; formatted: [] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 /** A passage of a markdown text, not of a diff, can be validated or invalidated (👍 👎), not only commented. */
 const marks = computed(() => margin.value && !props.diff && cardArtifactIsMarkdown(props.deposit));
@@ -72,6 +72,7 @@ const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 const tagsAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ index: c.index, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.mark ?? "comment" })).sort((a, b) => a.n - b.n)])));
 const pendingOn = (u: CardUnit) => queuedHere.value.filter((c) => u.from <= endOf(c) && u.to >= c.line);
 const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c) => c.index === props.review!.focus);
+const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, tags: tagsAt.value.get(u.from) ?? [] } : undefined);
 /** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
 let hovered: number | null = null;
 function hover(e: Event) {
@@ -79,7 +80,7 @@ function hover(e: Event) {
   const index = u ? pendingOn(u)[0]?.index ?? null : null;
   if (index === hovered) return;
   hovered = index;
-  emit("focus", index);
+  props.review?.hover(index);
 }
 const pulsing = ref(0);   // the line the rail asked to go to: its unit pulses once
 const lost = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && !whole({ line: c.line!, end_line: c.end_line })));
@@ -259,7 +260,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :pending="pendingOn(x).length > 0" :lit="lit(x)" :pulse="pulsing === x.from" :tags="tagsAt.get(x.from)" :item="itemOf(x)" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @talk="open(x, false)" @reveal="emit('reveal', $event)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :waiting="waiting(x)" :item="itemOf(x)" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.from)" #notes>
@@ -279,7 +280,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
           <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
           <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
         </div>
-        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :pending="pendingOn(x.u).length > 0" :lit="lit(x.u)" :pulse="pulsing === x.u.from" :tags="tagsAt.get(x.u.from)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="emit('reveal', $event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
           <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.u.from)" #notes>

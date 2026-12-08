@@ -327,6 +327,7 @@ test("415:C10 going to an item asks for it by a new target each time, and reveal
   assert.notEqual(result.target.value, first, "the same item again is a new ask");
   result.reveal(0);
   assert.equal(result.focus.value, 0);
-  assert.deepEqual(result.review.value.numbers, [1]);
+  result.hover(null);
+  assert.equal(result.focus.value, null);
   await unmount();
 });

@@ -62,7 +62,7 @@ test("415:C4 no change says so, in the label and in the view", async () => {
 
 test("415:C7 the buffer loses nothing from one view to another", async () => {
   const feedback = [{ artifact: 5, line: 2, text: "À revoir.", type: "framing", version: 2 }];
-  const { find, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, feedback, sources: { 5: READ(REVISION(1, 1)) } });
+  const { find, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, review: { items: feedback, numbers: [1], focus: null, target: null, hover() {}, reveal() {} }, sources: { 5: READ(REVISION(1, 1)) } });
   for (const view of ["formatted", "source", "changes", "source"]) {
     await set({ view });
     assert.match(find("[data-test=source-waiting]")!.textContent!, /1 en attente/, view);

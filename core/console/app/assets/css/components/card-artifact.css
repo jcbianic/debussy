@@ -232,9 +232,7 @@
 .card-thread__item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
 .card-thread__item:hover { background: var(--sk-sunk); }
 .card-thread__item[data-danger] { color: var(--sk-bad); }
-.card-thread > .card-buffer__quote { padding: 6px 12px 0; }
 .card-thread > .card-buffer__flags { padding: 2px 12px 0; }
-.card-thread:not([data-sendable]) .card-buffer__at { color: var(--sk-ink3); }
 .card-review-form { border-color: var(--sk-line2); }
 .card-review-form__body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .card-thread__body > .card-review-form__body { padding: 0; }
