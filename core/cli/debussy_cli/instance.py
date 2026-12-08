@@ -162,7 +162,7 @@ def init(
     """Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."""
     made = create(folder.resolve(), name, product, dev=dev or None, language=language)
     said(made)
-    # to the end: Claude Code reachable, the Director's login set (asked for on a terminal); else the instance is made, and says what is left
+    # to the end: Claude Code reachable; else the instance is made, and says what is left (the first login is founded by `debussy start`)
     preflight.ensure(Settings.from_env({**wiring.settings().env, "DEBUSSY_INSTANCE": str(made.instance.folder)}))
 
 

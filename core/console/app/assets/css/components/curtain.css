@@ -138,6 +138,18 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .door__input[aria-invalid="true"] { border-color: var(--sk-curtain-alert); }
 .door__input[aria-invalid="true"]:focus { box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-alert); }
 .door__input:-webkit-autofill { -webkit-text-fill-color: var(--sk-curtain-word); box-shadow: inset 0 0 0 40px var(--sk-curtain-field); }
+/* The first login's form (card 413): the rule of a field on its label's line, said before the error; a note that is no error. The door, taller
+   with up to five fields, scrolls in its frame rather than be cut off by the top of a low window. */
+.door__top { display: flex; justify-content: space-between; align-items: baseline; gap: calc(3 * var(--sk-px)); }
+.door__rule { font-size: 11px; color: var(--sk-curtain-status); text-align: end; }
+.door__under { margin: 0; font-size: 11px; line-height: 1.45; color: var(--sk-curtain-status); }
+.door__under code { color: var(--sk-curtain-word); white-space: nowrap; }
+.door__note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--sk-curtain-word); }
+.door__note code { white-space: nowrap; }
+.door__note small { display: block; margin-top: var(--sk-px); font-size: 11px; color: var(--sk-curtain-status); }
+.curtain-door .door { max-height: calc(100dvh - max(7vh, calc(10 * var(--sk-px))) - 9 * var(--sk-px) - 16px); overflow-y: auto; overscroll-behavior: contain;
+  margin: calc(-1 * var(--sk-px)); padding: var(--sk-px); scrollbar-width: thin; scrollbar-color: var(--sk-curtain-shine) var(--sk-curtain-night); }
+@media (max-height: 520px) { .curtain-door .door { max-height: calc(100dvh - 4vh - 6 * var(--sk-px) - 16px); } }
 .door__hint { margin: calc(-1 * var(--sk-px)) 0 0; font-size: 12px; line-height: 1.45; color: var(--sk-curtain-status); }
 .door__hint code { color: var(--sk-curtain-word); white-space: nowrap; }
 .door__error { display: flex; gap: calc(2 * var(--sk-px)); align-items: baseline; margin: 0; font-size: 13px; color: var(--sk-curtain-alert); }

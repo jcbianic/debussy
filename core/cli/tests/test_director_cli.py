@@ -1,5 +1,5 @@
-"""The Directors' logins in the CLI (ADR 0027, 0107): `debussy start` makes the key and says how to open the console, `debussy director
-invite`, `revoke` and `list` manage the logins, on the hub's terminal only."""
+"""The Directors' logins in the CLI (ADR 0027, 0107): `debussy start` makes the key and says how to open the console (a link that founds the
+first login, on a local hub), `debussy director invite`, `revoke` and `list` manage the logins, on the hub's terminal only."""
 
 import pytest
 from typer.testing import CliRunner
@@ -19,7 +19,7 @@ def directors(tmp_path):
 def test_start_makes_the_director_s_key_and_prints_the_console_s_door_without_it(tmp_path, start_cmd, FakeStack):
     r = start_cmd(FakeStack())
     assert (tmp_path / "runtime" / "director.key").read_text().strip()  # the gateway asks it, the console signs in with it
-    assert "open      http://127.0.0.1:3150/login" in r.output and "login#" not in r.output  # the key is never in a link
+    assert "open      http://127.0.0.1:3150/login\n" in r.output and "login#" not in r.output  # a login exists: the key is in no link
     assert "logins    directeur  (to invite or reset one: debussy director invite <login>)" in r.output
     block = r.output.split("debussy is up")[1]
     assert f"version   debussy {debussy_version()} (dev)\n" in block and "checkout" not in block  # a dev run says dev, never a path
@@ -29,7 +29,7 @@ def test_the_block_says_no_login_yet(tmp_path):
     from debussy_cli import preflight, stack
 
     settings = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")})
-    assert settings.directors.asks() == "key"
+    assert settings.directors.asks() == "found"
     block = preflight.door(settings, stack.Site.of(settings), console=True)
     line = next(x for x in block.splitlines() if x.strip().startswith("logins"))
     assert "-  (to invite or reset one" in line

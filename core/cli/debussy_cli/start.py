@@ -77,6 +77,7 @@ def start(
     s = _site(settings, gateway_port, console_port, listen)
     _listen_ok(s, dev, settings.directors.logins(), counted=False)
     preflight.ensure(settings)
+    preflight.first_login(settings, s, console=not no_console)
     _listen_ok(s, dev, settings.directors.logins())
     if (pid := stack.running(s)) is not None:
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)

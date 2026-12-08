@@ -929,3 +929,12 @@ def test_start_refuses_without_openssl_and_says_why(tmp_path, monkeypatch):
     with pytest.raises(StartError) as e:
         stack.certificate(tmp_path, run=broken)
     assert "exit 1" in str(e.value) and "unknown option" in str(e.value) and not (tmp_path / "runners" / "tls" / "key.pem").exists()
+
+
+@pytest.mark.parametrize(
+    ("listen", "runners", "local"),
+    [("127.0.0.1", "", True), ("127.0.0.1", "127.0.0.1", True), ("192.168.1.20", "", False), ("127.0.0.1", "192.168.1.20", False)],
+    ids=["nothing else", "runners on loopback", "console private", "runners private"],
+)
+def test_a_site_is_local_when_nothing_listens_off_loopback(tmp_path, listen, runners, local):
+    assert stack.Site(None, tmp_path, listen=listen, runners_listen=runners).local is local

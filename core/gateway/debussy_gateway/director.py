@@ -1,15 +1,21 @@
 """director: the Directors' door over HTTP (ADR 0027, 0107, `kernel.director`). The gateway answers a Director alone: the console's
 browser presents a **badge**, a cookie set here when the door is opened, which carries a login, a generation and an end signed with the
 key (so the gateway, not the browser, holds when it ends, and a reset or a revocation closes it at once), and which the console relays
-with every request it makes to the gateway. While no login exists, the key opens the door and the cookie is a session of the key's.
+with every request it makes to the gateway. The cookie is named after the key as it is at each request. The key opens no session: while
+no login exists it founds the first one, which renews it (card 413).
 
 GET  /director         {director, login, asks, instance, language}: whether the request presents a badge (the console asks before it draws a
-                       page) and as which login ("" while the key opens the door), what opens the door (a login once one exists, else the key), and the instance's id and language, read at
-                       each ask in the instance held (a reload applies the language) and told to anyone: the id is no secret, and the
-                       console needs both before the door to name the reader's cookie and draw the page (ADR 0082). No instance held: "" and "fr"
-POST /director {login, password} | {key}
-                       the door opened: by a login (typed on the console's /login) once one exists, else by the key (the link
-                       `debussy start` prints): the cookie is set (204); wrong, 401, after a pause (`PAUSE`)
+                       page) and as which login ("" when none), what the door shows ("found" while no login exists and the hub is not
+                       exposed, else "login"), and the instance's id and language, read at each ask in the instance held (a reload
+                       applies the language) and told to anyone: the id is no secret, and the console needs both before the door to name
+                       the reader's cookie and draw the page (ADR 0082). No instance held: "" and "fr"
+POST /director {login, password}
+                       the door opened by a login (typed on the console's /login): the cookie is set (204); wrong, 401, after a pause
+                       (`PAUSE`); the key is no body of it (422)
+POST /director/found {key, login, name, password}
+                       the first login founded (the link `debussy start` prints carries the key): the badge's cookie is set, named by the
+                       renewed key (204). Once a login exists, or on an exposed hub: 409 EXISTS, the key not even compared; a wrong key,
+                       401 WRONG_KEY after the pause; a login, a name or a password that will not do: 422 LOGIN, NAME, PASSWORD
 POST /director/welcome {secret, password}
                        the password set from an invitation (the link `debussy director invite` prints), which is spent: the badge's
                        cookie is set (204); an invitation spent or over, 401; a password under 12 characters, 422
@@ -17,10 +23,10 @@ POST /director/welcome {secret, password}
 GET  /director/persona {name, has_avatar}: how the badge's Director is shown in a conversation: their name, else « Directeur », and
                        whether they have an image
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
-                       WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the three above
+                       WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the four above
 
 `caller` is who the door says is asking: the request's `state.caller`, `director(login)` for a badge, the anonymous Director
-for a session of the key's or a gateway with no directors. Each route is handed it (`Who`): the gateway names no Director of
+for a gateway with no directors. Each route is handed it (`Who`): the gateway names no Director of
 its own (`test_the_gateway_names_no_anonymous_director`), and every verb it calls that takes a caller is given this one
 (`test_the_gateway_passes_its_caller_to_every_verb_that_takes_one`).
 
@@ -28,7 +34,7 @@ Wrong tries are serialized: one login's tries go one after another, each followe
 known login, one shared by every unknown one, so invented names grow nothing), and at most `SCRYPTS` password checks run at once (each
 costs 32 MiB): so the pause holds against tries made in parallel, on a network (ADR 0107).
 
-`opens` is the door `app.py` puts before every route: /health and these three answer anyone, the others whoever presents a badge. It
+`opens` is the door `app.py` puts before every route: /health and these four answer anyone, the others whoever presents a badge. It
 is a boundary against a machine of the network that holds no secret, and against nothing else: the key is a file of the Directors'
 user, which a session of the hub runs as, and signs a badge for any login (ADR 0018 D3, ADR 0107)."""
 
@@ -37,7 +43,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
-import time
 from collections.abc import Callable
 from typing import Annotated, Literal
 
@@ -56,22 +61,23 @@ OPEN = (
     "/health",
     "/director",
     "/director/welcome",
+    "/director/found",
     "/cli",
 )  # what answers without a badge: whether the gateway is up, where one is given, and the CLI of a run, which keeps its own door (a run token)
 OPEN_UNDER = "/runners/"  # what is under it answers a runner's token, or a Director's login at its `join` (runners.py); `GET /runners` is the Director's
-AGE = 24 * 3600  # a badge or a session of the key lasts a day: then the Director opens the door again
+AGE = 24 * 3600  # a badge lasts a day: then the Director opens the door again
 PAUSE = 1.0  # after a wrong try, so that passwords are not tried by the thousand
 SCRYPTS = 2  # password checks at once, at most: each takes 32 MiB
 UNAUTHENTICATED = "la passerelle ne répond qu'au Directeur"
 WRONG_KEY = "cette clé n'est pas celle du Directeur"
 WRONG_LOGIN = "login ou mot de passe incorrect"
-ANONYMOUS = "Directeur"  # how a Director is named while no login exists (the key opened the door)
+ANONYMOUS = "Directeur"  # how a Director is named when the gateway has no directors (the tests that speak to it)
 
 
 class Director(BaseModel):
     director: bool
-    login: str  # who the badge opens for; "" while none does (no badge, or the key's session)
-    asks: Literal["key", "login"]
+    login: str  # who the badge opens for; "" while none does
+    asks: Literal["found", "login"]  # what the door shows: the first login to found (the key proves it), or the login to give
     instance: str  # the instance's id ("" when none is held): the console names the reader's language cookie after it
     language: Language  # the instance's language, for a browser with no cookie
 
@@ -85,11 +91,19 @@ class Persona(View):
 
 
 class Opening(BaseModel):
-    """What opens the door: a login and its password once one exists, else the key."""
+    """What opens the door: a login and its password."""
 
-    login: str = ""
-    password: str = ""
-    key: str = ""
+    login: str
+    password: str
+
+
+class Founding(BaseModel):
+    """The first login: the key proves it, then a login, its display name (the login shows when empty) and its password."""
+
+    key: str
+    login: str
+    name: str = ""
+    password: str
 
 
 class Welcome(BaseModel):
@@ -129,30 +143,14 @@ def same(given: str, key: str) -> bool:
     return hmac.compare_digest(given.encode(), key.encode())
 
 
-def session(key: str, now: float) -> str:
-    """A session given at `now`: its end, and the end signed with the key (`<end>.<signature>`), which no one changes without it."""
-    end = str(int(now) + AGE)
-    return f"{end}.{_signed(key, end)}"
-
-
-def _signed(key: str, end: str) -> str:
-    return hmac.new(key.encode(), end.encode(), hashlib.sha256).hexdigest()
-
-
 def presents(request: Request, directors: Directors | None) -> bool:
-    """Whether the request carries a badge (a login exists) or a session of the key's (none does), not yet over. No directors (the
-    tests that speak to the gateway): everyone does."""
+    """Whether the request carries a badge, not yet over. No directors (the tests that speak to the gateway): everyone does."""
     return directors is None or _who(request, directors) is not None
 
 
 def _who(request: Request, directors: Directors) -> str | None:
-    """The login a badge opens for; "" for a session of the key's while no login exists; None for neither."""
-    key = directors.key()
-    held = request.cookies.get(cookie(key), "")
-    if directors.asks() == "login":
-        return directors.reads(held)
-    end, _, signature = held.partition(".")
-    return "" if end.isdigit() and int(end) > time.time() and same(signature, _signed(key, end)) else None
+    """The login a badge opens for; None for none. The cookie is named by the key as it is now: founding renews it."""
+    return directors.reads(request.cookies.get(cookie(directors.key())))
 
 
 def opens(request: Request, directors: Directors | None) -> bool:
@@ -163,7 +161,7 @@ def opens(request: Request, directors: Directors | None) -> bool:
 
 def _called(request: Request, directors: Directors | None) -> Caller:
     login = _who(request, directors) if directors else None
-    return director(login) if login else DIRECTOR  # the anonymous Director: the key's session, or no directors at all
+    return director(login) if login else DIRECTOR  # the anonymous Director: no directors at all
 
 
 def caller(request: Request) -> Caller:
@@ -199,7 +197,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         return Director(
             director=presents(request, directors),
             login=(_who(request, directors) or "") if directors else "",
-            asks=directors.asks() if directors else "key",
+            asks=directors.asks() if directors else "login",
             instance=i.id if i else "",
             language=i.language if i else "fr",
         )
@@ -208,11 +206,6 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
     async def open_door(body: Opening) -> Response:
         if directors is None:
             return Response(status_code=204)
-        if directors.asks() == "key":
-            if same(body.key, directors.key()):
-                return cookied(session(directors.key(), time.time()))
-            await asyncio.sleep(PAUSE)
-            return refused("WRONG_KEY", WRONG_KEY)
         assert tries
         async with tries.lock(body.login):  # a wrong try's pause is held in it: the next try of this login waits it out
             try:
@@ -224,6 +217,21 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
                 await asyncio.sleep(PAUSE)
                 return refused("WRONG_LOGIN", WRONG_LOGIN)
         return cookied(badge)
+
+    @r.post("/director/found", status_code=204, response_class=Response, responses={401: {}, 409: {}, 422: {}})
+    async def found(body: Founding) -> Response:
+        if directors is None:
+            raise refusal("NO_DIRECTORS", "cette passerelle n'a pas de login de Directeur")
+        if directors.asks() != "found":  # before the key is compared: it is no oracle
+            raise refusal("EXISTS", "un login existe déjà, ou ce hub écoute hors de la boucle locale : la clé ne fonde rien")
+        if not same(body.key, directors.key()):
+            await asyncio.sleep(PAUSE)
+            if await asyncio.to_thread(directors.asks, settled=True) != "found":  # a founding that was another's renewed the key meanwhile
+                raise refusal("EXISTS", "un login existe déjà, ou ce hub écoute hors de la boucle locale : la clé ne fonde rien")
+            return refused("WRONG_KEY", WRONG_KEY)
+        assert tries
+        badge = await tries.check(directors.found, body.login, body.name, body.password)
+        return cookied(badge)  # named by the new key
 
     @r.post("/director/welcome", status_code=204, response_class=Response, responses={401: {}})
     async def welcome(body: Welcome) -> Response:
@@ -244,7 +252,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         if directors is None:
             raise refusal("NO_DIRECTORS", "cette passerelle n'a pas de login de Directeur")
         if not (login := _who(request, directors)):
-            raise refusal("NO_LOGIN", "aucun login n'est connecté : posez-en un avec `debussy director invite`")
+            raise refusal("NO_LOGIN", "aucun login n'est connecté : ouvrez la porte de la console")  # the door lets only a badge in
         return login
 
     @r.get("/director/persona", response_model=Persona)

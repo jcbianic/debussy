@@ -181,6 +181,13 @@ class Site:
         return not (ip and ip.is_loopback)
 
     @property
+    def local(self) -> bool:
+        """Whether nothing listens off loopback, neither the console nor the door of the runners (card 413): only then may the console's
+        door found the first login, on the key a link carries."""
+        door = _ip(self.runners_listen) if self.runners_listen else None
+        return not self.exposed and (not self.runners_listen or bool(door and door.is_loopback))
+
+    @property
     def console_url(self) -> str:
         return f"http://{self._host}:{self.console_port}"
 

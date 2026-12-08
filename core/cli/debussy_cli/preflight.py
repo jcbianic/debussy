@@ -1,11 +1,13 @@
 """preflight: what `debussy start` makes sure of before it starts anything, and what it shows the Director once it is up.
 
-    ensure(settings)                Claude Code is there and the shell reaches it, and a login exists; else it refuses (1)
+    ensure(settings)                Claude Code is there and the shell reaches it; else it refuses (1)
+    first_login(settings, s, console=)  the first login, asked on a terminal where the console's door cannot found it
     door(settings, s, console)      the block `debussy start` ends on: version, instance, the one address to open, the login
 
 `ensure` says what is missing and the command that fixes it. The first login is asked for on a terminal (its login, its name, its
-password: whoever types the password is whoever will use it); with none, or with no answer, nothing starts: the console's door is never
-open on a key alone. The others are invited by `debussy director invite` (ADR 0107).
+password: whoever types the password is whoever will use it) only where the console's door cannot found it: a hub that listens off
+loopback, or with no console. On a local hub with a console nothing is asked: `door` prints the link `/login#<key>` and the console founds the
+first login (ADR 0107, card 413). The others are invited by `debussy director invite` (ADR 0107).
 The account Claude Code is logged in to does not stop a start (the console's page Account signs it in): it is a warning."""
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ def claude_found(settings: Settings) -> str | None:
 
 
 def ensure(settings: Settings) -> None:
-    """Refuse (1) to start while Claude Code is out of the shell's reach or the Director has no login; ask for the login on a terminal."""
+    """Refuse (1) to start while Claude Code is out of the shell's reach; say a former login that was migrated."""
     if claude_found(settings) is None:
         name = settings.env.get("DEBUSSY_CLAUDE", "claude")
         typer.echo(
@@ -41,13 +43,17 @@ def ensure(settings: Settings) -> None:
             err=True,
         )
         raise typer.Exit(1)
-    if settings.directors.asks() == "key":
-        _ask_login(settings)
     if (former := settings.directors.migrated()) is not None:
         typer.echo(
             f"The former login is now the login {former}. A password under 12 characters no longer opens the door: "
             f"`debussy director invite {former}` sets a new one."
         )
+
+
+def first_login(settings: Settings, s: stack.Site, *, console: bool) -> None:
+    """Ask the first login on a terminal (refuse, 1, without one) unless the console's door will found it: a local hub with a console."""
+    if settings.directors.asks() == "found" and not (s.local and console):
+        _ask_login(settings)
 
 
 def _ask_login(settings: Settings) -> None:
@@ -83,7 +89,13 @@ def door(settings: Settings, s: stack.Site, *, console: bool) -> str:
         rows.append(("instance", f"{i.name} ({i.id}) {i.version}"))
     shown = ", ".join(x.login for x in settings.directors.logins() if x.state != "revoked")
     rows.append(("logins", f"{shown or '-'}  (to invite or reset one: debussy director invite <login>)"))
-    rows.append(("open", f"{s.console_url}/login" if console else s.gateway_url))
+    founding = console and s.local and settings.directors.asks() == "found"
+    rows.append(
+        (
+            "open",
+            (f"{s.console_url}/login#{settings.directors.key()}" if founding else f"{s.console_url}/login") if console else s.gateway_url,
+        )
+    )
     width = max(len(k) for k, _ in rows)
     lines = ["", "  debussy is up", ""] + [f"  {k:<{width}}  {v}" for k, v in rows] + ["", "  Ctrl-C to stop (or `debussy stop`)", ""]
     return "\n".join(lines)

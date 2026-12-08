@@ -216,7 +216,10 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
     c = TestClient(seen["app"])  # type: ignore[arg-type]
     assert c.get("/limits").status_code == 401
     key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors.key()  # the one it read, made at its first need
-    assert c.post("/director", json={"key": key}).status_code == 204 and c.get("/limits").status_code == 200
+    assert (
+        c.post("/director/found", json={"key": key, "login": "jc", "password": "un mot de passe assez long"}).status_code == 204
+        and c.get("/limits").status_code == 200
+    )
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway, world, tmp_path):

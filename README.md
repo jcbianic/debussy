@@ -57,8 +57,8 @@ cd my-instance && debussy start
 ```
 
 The **Product** is the repository the instance moves forward. The first `start` builds the console, then prints its link: open it.
-The console is on http://127.0.0.1:3150. On a terminal, it asks for the Director's first login and password; `debussy director
-invite <login>` invites another Director.
+The console is on http://127.0.0.1:3150. The link `start` prints carries the hub's key: the console asks you to create the first login
+there (a login and a password you choose); `debussy director invite <login>` invites another Director.
 
 ## Run an existing instance
 

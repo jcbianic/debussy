@@ -206,16 +206,16 @@ test("the door is served on the curtain's scene: the first bytes carry both, and
   assert.doesNotMatch(html, /id="rail"/);
 });
 
-test("the door asks the Director's login, and the key no more", EACH, async () => {
-  const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
-  assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
+test("413:C7 the door asks the Director's login, and the key founds nothing once one exists", EACH, async () => {
+  const keyRefused = await fetch(`${BASE}/api/director/found`, { method: "POST", headers: json, body: JSON.stringify({ key, login: "bob", password: "un mot de passe" }) });
+  assert.deepEqual([keyRefused.status, (await keyRefused.json()).code], [409, "EXISTS"]);   // the right key: a login exists, so it is not even compared
   const before = errors.length;
   await forgetTheSession();
   await page.goto(`${BASE}/observability/sessions`);
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
   await hydrated();
   await page.locator("[data-test=director-login]").waitFor();
-  assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
+  assert.equal(await page.locator("[data-test=found-key]").count(), 0);
   const posts = [];
   const onRequest = (r) => r.method() === "POST" && r.url().endsWith("/api/director") && posts.push(r.url());
   page.on("request", onRequest);
@@ -285,7 +285,7 @@ test("the door with no gateway behind it: the scene says it does not answer, nev
   await visit.evaluate(() => window.useNuxtApp().$router.push("/login?then=%2Fobservability%2Fsessions"));   // the door was never read here: the browser asks, and no one answers
   await visit.locator("[data-test=curtain-failed]").waitFor();
   assert.equal(await visit.locator("[data-test=director-door]").count(), 0, "no form that cannot succeed");
-  assert.equal(await visit.locator("[data-test=director-key-input]").count(), 0, "and not the key's by default");
+  assert.equal(await visit.locator("[data-test=found-key]").count(), 0, "and not the founding's key field either");
   await visit.unroute("**/api/director", refuse);
   await visit.click("[data-test=curtain-retry]");
   await visit.locator("[data-test=director-door]").waitFor();

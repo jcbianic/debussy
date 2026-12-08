@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { errorText, isNotFound } from "./gateway.ts";
+import { errorCode, errorText, isNotFound } from "./gateway.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -20,4 +20,11 @@ test("isNotFound is true for a 404 alone: a gateway that is down is asked again"
   assert.equal(isNotFound(new Error("fetch failed")), false);
   assert.equal(isNotFound(null), false);
   assert.equal(isNotFound(undefined), false);
+});
+
+test("errorCode reads the gateway's code, and is empty without one", () => {
+  assert.equal(errorCode({ data: { detail: "x", code: "WRONG_KEY" } }), "WRONG_KEY");
+  assert.equal(errorCode({ data: { detail: "x" } }), "");
+  assert.equal(errorCode({ data: { code: 7 } }), "");
+  assert.equal(errorCode(null), "");
 });
