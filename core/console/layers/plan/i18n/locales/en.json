@@ -217,6 +217,11 @@
       "placeholder": "What needs sorting?",
       "start": "No conversation yet: the first message makes it born. The recruit works in the instance's repository; it reads and sorts the plan, it arms nothing.",
       "unknown": "\"{id}\" is not in the plan's team: its name is missing from recruits in plans/plan.toml."
+    },
+    "addressee": {
+      "field": "For",
+      "nobody": "Whoever arms it",
+      "effect": "Will be born in {who}'s name"
     }
   }
 }

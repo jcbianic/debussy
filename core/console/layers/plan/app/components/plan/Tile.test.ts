@@ -25,3 +25,10 @@ test("an intake whose blockers are all finished is no longer blocked: « Armer �
   const { find } = await mount(Tile, { intake: intake({ blockers: [done] }), horizons: [], horizon: "now" });
   assert.ok(find("[data-test=plan-tile-arm]"));
 });
+
+test("an intake addressed to a Director says « → boris »; one addressed to nobody says nothing", async () => {
+  const to = await mount(Tile, { intake: intake({ addressee: "boris" }), horizons: [], horizon: "now" });
+  assert.equal(to.find("[data-test=plan-tile-addressee]")!.textContent?.trim(), "→ boris");
+  const nobody = await mount(Tile, { intake: intake(), horizons: [], horizon: "now" });
+  assert.equal(nobody.find("[data-test=plan-tile-addressee]"), null);
+});

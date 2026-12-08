@@ -10,6 +10,7 @@ export type PlanChange = Schemas["PlanChange-Input"];
 export type PlanChanged = Schemas["Changed"];
 export type PlanIssue = Schemas["PlanIssue"];
 export type PlanIssues = Schemas["PlanIssues"];
+export type PlanAddressee = Schemas["PlanAddressee"];
 export type PlanArming = Schemas["PlanArming"];
 export type PlanBlocker = Schemas["BlockerView"];
 export type PlanProgress = NonNullable<PlanIntake["progress"]>;

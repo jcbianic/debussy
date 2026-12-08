@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // What it takes to rank the intake in front: the board it will be armed on, the type of card it will be, its brief; then the four ways
 // of deciding (rank it ready, make it precise, merge it, drop it), each with its key. Presenter: the region holds the form and acts.
-import type { PlanBoard, PlanFeatureChoice, PlanFeatureView, PlanForm } from "../../utils/plan";
+import type { PlanAddressee, PlanBoard, PlanFeatureChoice, PlanFeatureView, PlanForm } from "../../utils/plan";
 
-const props = defineProps<{ boards: readonly PlanBoard[]; features: readonly PlanFeatureView[]; busy: boolean }>();
+const props = defineProps<{ boards: readonly PlanBoard[]; features: readonly PlanFeatureView[]; addressees: readonly PlanAddressee[]; busy: boolean }>();
 const form = defineModel<PlanForm>("form", { required: true });
 const feature = defineModel<PlanFeatureChoice>("feature", { required: true });
+const addressee = defineModel<string>("addressee", { required: true });   // the login its card is born in the name of; empty: whoever arms it
+const name = computed(() => props.addressees.find((a) => a.login === addressee.value)?.name ?? addressee.value);
+const address = (e: Event) => { addressee.value = (e.target as HTMLSelectElement).value; };
 defineEmits<{ rank: []; clarify: []; merge: []; drop: [] }>();
 const { t } = useI18n();
 const types = computed(() => props.boards.find((b) => b.id === form.value.board)?.types ?? []);
@@ -39,6 +42,14 @@ const choose = (field: "board" | "type", e: Event) => set(field, (e.target as HT
           <option :value="PLAN_NEW_FEATURE">{{ t("plan.feature.new") }}</option>
         </select>
       </label>
+      <label v-if="addressees.length > 1" class="plan-decide__row" data-test="plan-addressee-row">
+        <span class="plan-decide__label">{{ t("plan.addressee.field") }}</span>
+        <select class="plan-select" :value="addressee" data-test="plan-addressee" @change="address">
+          <option value="">{{ t("plan.addressee.nobody") }}</option>
+          <option v-for="a in addressees" :key="a.login" :value="a.login">{{ a.name }}</option>
+        </select>
+      </label>
+      <p v-if="addressee" class="plan-decide__hint" data-test="plan-addressee-effect">{{ t("plan.addressee.effect", { who: name }) }}</p>
       <div v-if="feature.feature === PLAN_NEW_FEATURE" class="plan-decide__row plan-decide__new" data-test="plan-feature-new">
         <input class="plan-input" :value="feature.title" :placeholder="t('plan.feature.newTitle')" :aria-label="t('plan.feature.newTitle')" data-test="plan-feature-title" @input="write('title', $event)">
         <input class="plan-input" :value="feature.destination" :placeholder="t('plan.feature.newDestination')" :aria-label="t('plan.feature.newDestination')" data-test="plan-feature-destination" @input="write('destination', $event)">

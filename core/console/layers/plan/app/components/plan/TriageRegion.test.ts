@@ -143,3 +143,33 @@ test("the ranking form offers the features and a new one, which asks for its tit
   assert.deepEqual(gateway.to("POST /api/plan/features")[0]!.body, { title: "Neuve", destination: "" });
   assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string } }).change.kind), ["triaged", "attached"]);
 });
+
+const PEOPLE = [{ login: "alma", name: "Alma" }, { login: "boris", name: "Boris" }];
+
+test("424:C1 with several Directors the form offers « Pour », says who the card is born for, and ranking addresses the intake", async () => {
+  serve([idea(1, "Premier", "Un brief")]);
+  gateway.on("GET /api/plan/addressees", PEOPLE);
+  const { find } = await region();
+  const pick = find("[data-test=plan-addressee]") as HTMLSelectElement;
+  assert.ok(pick);
+  assert.equal(find("[data-test=plan-addressee-effect]"), null);
+  pick.value = "boris";
+  pick.dispatchEvent(new Event("change"));
+  await settle();
+  assert.match(find("[data-test=plan-addressee-effect]")!.textContent ?? "", /Naîtra au nom de Boris/);
+  (find("[data-test=plan-rank]") as HTMLButtonElement).click();
+  await settle();
+  const sent = gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string; addressee?: string } }).change);
+  assert.deepEqual(sent.map((c) => c.kind), ["triaged", "addressed"]);
+  assert.equal(sent[1]!.addressee, "boris");
+});
+
+test("with no one to address, the field is hidden and ranking addresses nobody", async () => {
+  serve([idea(1, "Premier", "Un brief")]);
+  gateway.on("GET /api/plan/addressees", [PEOPLE[0]]);
+  const { find } = await region();
+  assert.equal(find("[data-test=plan-addressee]"), null);
+  (find("[data-test=plan-rank]") as HTMLButtonElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string } }).change.kind), ["triaged"]);
+});
