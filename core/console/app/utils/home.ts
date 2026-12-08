@@ -37,7 +37,7 @@ export interface HomeReads {
   /** The instance's conversations (`/instance/conversations`): undefined until the first read; `conversationsError` set when the last read failed. */
   conversations: Reading<readonly Conversation[] | undefined>; conversationsError: Reading<unknown>;
   /** The layout's panel, which a click on a thread opens (the thread read, not its page). */
-  openThread?: (thread: HomeThread) => void;
+  openThread?: (thread: HomeThread, from: { scope: HomeScope; types: readonly ThreadType[] }) => void;
   /** The threads read again once a gesture changed one (a reply, a closing, a relaunch): the conversations, the cards of the threads and the cards that await. */
   refreshThreads?: () => Promise<unknown>;
   /** « + Demande »: the layout's dialog, which the Home's button opens, and the thread its last request made, to mark. */
@@ -195,6 +195,8 @@ export type ThreadAct =
   | { act: "answer"; card: number; reply: AskReply };
 /** Whether a thread can be replied to in place: a conversation by its door (an instance's subject is spoken to through its session, which must exist), a card by the questions that wait on it. */
 /** Whether a thread can be closed by the Director: a conversation that is not closed yet (a card is closed by its board). */
+/** Whether a thread opens in the layout's panel: a card's (learning, request) opens its page. The click and the panel's suite read this one rule. */
+export const homeOpensInPanel = (th: Pick<HomeThread, "card">): boolean => !th.card;
 export const homeCanClose = (th: HomeThread): boolean => !th.card && th.state !== "closed";
 export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
 /** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
