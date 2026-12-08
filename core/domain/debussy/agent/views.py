@@ -866,6 +866,8 @@ class ConnectorEntry(View):
     n: int = 0
     at: str = ""
     fix: bool = False  # failed, undefined or lacking a variable (`model.needs_fix`)
+    kind: str = ""  # `local` or `remote`, from its definition in `mcp.toml`; empty when it is not defined
+    connectable: bool = False  # a login to make: remote, and a run said `needs-auth` (`model.can_connect`)
 
 
 class ConnectorSeen(View):
@@ -932,23 +934,28 @@ class ConnectorUsage(View):
 
 
 class ConnectorPage(View):
-    """One server: its `entry` and its definition in `mcp.toml` (`command` and `args`, empty when it is not defined), `unreadable`, why the file defines nothing."""
+    """One server: its `entry` and its definition in `mcp.toml` (`command` and `args` of a local one, `url`, `transport` and the `headers`
+    templates of a remote one; empty when it is not defined), `unreadable`, why the file defines nothing."""
 
     entry: ConnectorEntry
     command: str = ""
     args: list[str] = []
+    url: str = ""
+    transport: str = ""
+    headers: dict[str, str] = {}
     unreadable: str = ""
     usage: ConnectorUsage = ConnectorUsage()
 
 
 class ConnectorTrouble(View):
     """A connector that is a problem for some agents, for the instance's attention (ADR 0098): its `server`, its `status` (what
-    `init` said: `failed`, `needs-auth`; `undefined`, `undeclared`), whether it is `remote` (a `url`: it is told apart by its login) and the
-    `agents` it is a problem for, each a link."""
+    `init` said: `failed`, `needs-auth`; `undefined`, `undeclared`), its `kind` (`local`, `remote`: a `url`, which has a login; "" when
+    `mcp.toml` does not define it) and the `agents` it is a problem for, each a link."""
 
     server: str
     status: str
-    remote: bool = False
+    kind: str = ""
+    connectable: bool = False  # a login to make: remote, and `needs-auth` (`model.can_connect`)
     agents: list[AgentLink] = []
 
 

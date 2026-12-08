@@ -23,11 +23,13 @@ A provider that cannot start its CLI or sees it not end in time raises NOT_FOUND
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
 from debussy.account.model import QuotaWindow
+from debussy.session import McpServer
 
 
 @dataclass(frozen=True)
@@ -83,7 +85,9 @@ class Probe:
 @runtime_checkable
 class Prompt(Protocol):
     url: str
-    wants: Literal["code", "key"]
+
+    @property
+    def wants(self) -> Literal["code", "key", "redirect"]: ...  # read-only: an adapter may say fewer (Vibe's is always a key)
 
     def answer(self, secret: str) -> Answer: ...
     def ended(self) -> Answer | None: ...
@@ -116,6 +120,16 @@ class Meter(Protocol):
     could not be read is a DomainError whose `why` holds no key."""
 
     def measure(self) -> Measure: ...
+
+
+@runtime_checkable
+class Connect(Protocol):
+    """A CLI that logs in to the MCP servers it declares (Claude Code's `mcp login`), apart from `Provider` as `Setup` is: `declare` adds
+    the remote server to its own scope (replacing one of that name), `login` starts the login of a server it knows by name, whose
+    prompt `wants` the `redirect` URL pasted back."""
+
+    def declare(self, name: str, server: McpServer, values: Mapping[str, str]) -> None: ...
+    def connect(self, name: str) -> Prompt: ...
 
 
 @runtime_checkable

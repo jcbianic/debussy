@@ -169,6 +169,14 @@
       "failed": "La lecture chez Mistral a échoué : {problem}",
       "measure": "Relire",
       "measureHint": "Lit le forfait chez Mistral : ne dépense rien"
+    },
+    "mcp": {
+      "hint": "{server} demande une connexion : Debussy demande à Claude Code de la faire, et ne garde rien.",
+      "cancel": "Annuler",
+      "redirect": "Adresse où la page vous a menés",
+      "pasteRedirect": "Une fois connecté, collez ici l'adresse où la page vous a menés (elle commence par http://localhost).",
+      "waiting": "Claude Code attend la réponse",
+      "done": "connexion faite · prochaine mission"
     }
   }
 }

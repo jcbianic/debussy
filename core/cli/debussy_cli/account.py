@@ -10,6 +10,12 @@ debussy account login
     `vibe --setup` takes the terminal (browser sign-in), its key kept in the instance's folder in mode 0600: 2 when none was kept, 3
     from a session. With --key: the console's address, then the key it makes, asked for without being shown, tried by a small run and
     kept: 2 for a key Vibe refuses (nothing kept)
+debussy account login --mcp SERVER
+    the login of an MCP server of `mcp.toml` that has a url: the address where to sign
+    in, then the redirect address its page leads to (copied whole). The server is
+    declared to Claude Code in a folder of the runtime no agent works in, with its name, url and headers as mcp.toml says them: a server
+    renamed or whose url or headers changed needs this login again. 1 for a server mcp.toml does not define, 2 for one that starts a
+    command, without a terminal or for an address Claude Code refuses, 3 from a session
 debussy account logout          Mistral Vibe: the key is taken out, not revoked at Mistral. 3 while a session of that harness runs, or from a session
 debussy account check [--json]  the account tried by the smallest run of its CLI (it spends a little), kept nowhere: `ok`, or why not,
                                 and 1
@@ -76,6 +82,14 @@ def login(
     key: Annotated[
         bool, typer.Option("--key", help="Mistral Vibe: paste a key made on the console instead of signing in with Vibe.")
     ] = False,
+    mcp: Annotated[
+        str,
+        typer.Option(
+            "--mcp",
+            metavar="SERVER",
+            help="Log in to an MCP server instead: one of mcp.toml (a url).",
+        ),
+    ] = "",
 ) -> None:
     """Log in: the address where to sign in, then the code its page gives. Mistral Vibe: its own `vibe --setup` takes the terminal (the
     browser, then the key kept in the instance's folder); with --key, paste a key made on the console instead."""
@@ -85,6 +99,15 @@ def login(
         )
     d = wiring.debussy()
     caller = caller_of(d)
+    if mcp:
+        if key or harness:
+            raise invalid("MCP", "--mcp se connecte à un serveur MCP : il ne va pas avec --key ni --harness")
+        started = d.account.connect(mcp, caller)
+        typer.echo(f"Sign in at this address:\n\n  {started.url}\n")
+        secret = typer.prompt("The address the page then led to (http://localhost…, copied whole)")
+        d.account.code(secret, caller, mcp=mcp)
+        typer.echo(f"{mcp}: logged in")
+        return
     account = d.account.show(harness)
     if key and not isinstance(account, KeyAccount):
         raise invalid("KEY", "--key est pour un compte qui se connecte par une clé : --harness vibe")

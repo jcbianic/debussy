@@ -21,7 +21,7 @@ class Login(View):
 
     url: str
     started_at: str
-    wants: str = "code"  # what the person gives it: the `code` the page shows (Claude Code), or a `key` made at `url` (Mistral Vibe)
+    wants: str = "code"  # what the person gives: the `code` the page shows (Claude Code), a `key` made at `url` (Mistral Vibe), the `redirect` URL an MCP server's page leads to
 
 
 class Expected(View):

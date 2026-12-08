@@ -749,7 +749,14 @@ class World:
             home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude), "DEBUSSY_VIBE": str(vibe), "DEBUSSY_MISTRAL_API": fake_mistral().url}
         )
         self.vibe_dir = settings.vibe_dir
-        made = account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
+        made = account.wire(
+            self.ledger,
+            settings,
+            self.sessions,
+            clock=clock or self.clock,
+            server=self.assignments.server,
+            env_local=self.folder.parent / ".env.local",
+        )
         self._made.append(made)
         return made
 

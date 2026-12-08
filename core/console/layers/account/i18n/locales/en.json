@@ -169,6 +169,14 @@
       "failed": "Reading at Mistral failed: {problem}",
       "measure": "Read again",
       "measureHint": "Reads the allowance at Mistral: spends nothing"
+    },
+    "mcp": {
+      "hint": "{server} asks for a connection: Debussy asks Claude Code to make it, and keeps nothing.",
+      "cancel": "Cancel",
+      "redirect": "Address the page led to",
+      "pasteRedirect": "Once signed in, paste here the address the page led to (it starts with http://localhost).",
+      "waiting": "Claude Code is waiting for the answer",
+      "done": "connected · next mission"
     }
   }
 }

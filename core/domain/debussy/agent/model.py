@@ -940,6 +940,11 @@ def variables(env: Sequence[str], present: set[str]) -> list[Variable]:
     return [Variable(n, n in present) for n in env]
 
 
+def can_connect(kind: str, status: str) -> bool:
+    """Whether a server has a login to make: a remote one (it has an address) whose run said `needs-auth`. Said once, here."""
+    return kind == "remote" and status == "needs-auth"
+
+
 def needs_fix(state: str, absent: Sequence[str]) -> bool:
     """Whether a server is to fix: failed, undefined, or with a variable absent from `.env.local`."""
     return state in ("failed", "undefined") or bool(absent)

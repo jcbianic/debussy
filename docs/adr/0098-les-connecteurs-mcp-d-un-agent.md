@@ -4,6 +4,7 @@
 l'ADR 0066 (ce que l'isolation d'une session écarte : les connecteurs du compte, en plus des skills du dépôt). Le numéro est le premier
 libre de `next` à la rédaction : à revérifier à la fusion. Les sections « Connexion distante » (T1c) et « État » (T2) viendront avec
 leurs tickets. La section « Mesures (carte 352, T1) » consigne M1 et M2 (a, b, c).
+libre de `next` à la rédaction : à revérifier à la fusion. La section « Connexion distante » (T1c, carte 352) amende D2 ; « État » (T2) est venue avec son ticket.
 
 ## Le contexte
 
@@ -19,7 +20,7 @@ Mesuré (T0, `claude` 2.1.332) : le `-` est gardé tel quel ; le `.` et l'espace
 
 **D2. `mcp.toml`, à la racine de l'instance**, commité : une table par serveur, avec `command` (texte), `args` (liste) et `env` (liste
 de noms `^[A-Z_][A-Z0-9_]*$`). Une clé inconnue, un `env` écrit en table (donc avec des valeurs), un nom de `kernel.work.CONTEXT`
-(ADR 0075) ou `url` (pas encore : T1c) rendent le fichier entier illisible. Un fichier illisible ne définit rien : les agents qui
+(ADR 0075) ou `url` mêlé à `command` rendent le fichier entier illisible. Un fichier illisible ne définit rien : les agents qui
 nomment des serveurs partent sans aucun (on ferme plutôt que d'ouvrir) et la raison est dite (`AgentView.mcp_problem`,
 `debussy agent show`, le rail de l'agent). Le fichier est relu quand son `stat` change : un ajout est pris au lancement suivant, sans
 redémarrage (mesuré : la config est reprise à chaque lancement, même en `--resume`).
@@ -48,6 +49,47 @@ jamais élargie. Un agent qui ne restreint pas ses outils n'en reçoit aucun ajo
 
 **D9. Version de l'agent** : `mcp` entre dans `VERSIONED`, retiré de l'empreinte quand il vaut `None` : aucun agent existant ne change
 de version ; `mcp = []` diffère de l'absence de clé.
+
+## Connexion distante (T1c, carte 352)
+
+**Amende D2.** Une table de `mcp.toml` se définit par `command` (serveur local) **ou** par `url` (serveur distant), jamais les deux : sa
+sorte se déduit de cette clé. Un serveur distant admet `url`, `transport` (`http` par défaut, `sse` admis), `env` et `headers`.
+
+- **`url`** est en `https`, ou en `http` vers `localhost`, `127.0.0.1` ou `[::1]` seulement.
+- **`headers`** est une table nom → gabarit. Chaque valeur contient au moins une `${VAR}`, chaque `${VAR}` est déclarée dans `env`, et le
+  texte autour est admis (`"Bearer ${TOKEN}"`). Un en-tête écrit en dur, qui serait un secret commité, rend le fichier illisible.
+- **Lancement.** `<runtime>/mcp/*.json` porte `type`, `url` et `headers`, ces derniers remplis depuis `.env.local` (D3 et D4 valent
+  tels quels : 0600 dans un dossier 0700). Un en-tête dont une variable manque est omis, comme une variable `env` d'un serveur local. Une
+  seule méthode, `McpServer.config`, traduit un serveur en entrée `mcpServers`.
+- **Le lancement n'écrit rien chez Claude Code, et n'a pas de login OAuth.** Un agent reçoit un serveur distant par un en-tête que
+  `.env.local` fournit, dans le `<runtime>/mcp/*.json` de son run (M2a = non : `claude mcp login` ne lit pas ce fichier). **Le login (T4,
+  ci-dessous) amende cela** : `debussy account login --mcp` écrit bien le serveur dans les réglages de Claude Code, en portée locale d'un
+  dossier à lui, et lance son login OAuth. M1 = non : aucun connecteur `claude.ai …` n'est connecté par Debussy.
+- **Une version antérieure de Debussy** lit `url` comme une clé qu'elle ne connaît pas : le fichier est illisible, donc elle ferme.
+- **Console.** Une pastille de sorte (`local`, `distant`) paraît sur le catalogue et dans « Attacher » ; la page d'un serveur distant
+  montre son url et les gabarits de ses en-têtes, jamais une valeur.
+
+## Login d'un serveur distant (T4, carte 352)
+
+**Amende la section précédente.** `debussy account login --mcp <serveur>` (et la région de la console) déclare le serveur que `mcp.toml`
+définit à Claude Code, **avec exactement** son nom, son url et ses en-têtes (le jeton est rangé sous cette empreinte : M2b), puis lance
+`claude mcp login <nom> --no-browser`, relaie l'adresse et attend l'URL de redirection collée. Un serveur `command` n'a pas de login
+(INVALID `LOCAL_SERVER`), un nom que `mcp.toml` ne définit pas non plus (NOT_FOUND `NO_SERVER`, un connecteur `claude.ai …` compris).
+
+- **Où.** `claude mcp add --scope local`, lancé depuis `<runtime>/mcp-login/`, avec le `CLAUDE_CONFIG_DIR` de l'instance : jamais la portée
+  user. Claude Code range un serveur local par dossier de travail (`projects[<dossier>]` du `.claude.json`).
+- **Isolation, mesurée avec le vrai `claude` 2.1.337** (dossier Claude jetable, hors de l'instance ; `<runtime>/mcp-login/` avec `notion`
+  ajouté ; un banc `<runtime>/benches/12`, un clone `<runtime>/clones/trunk` et son worktree `<runtime>/clones/wt`, un parent
+  `<runtime>`) : `claude mcp list` depuis `mcp-login` montre `notion` ; depuis le banc, le worktree, le clone et le parent, il répond « No MCP
+  servers configured ». Une session `claude -p … --output-format stream-json` sans `--mcp-config`, lancée depuis le banc et depuis le
+  worktree, a `mcp_servers: []` dans son `init` ; depuis `mcp-login`, `[{notion, source: local}]`. **Un agent sans clé ne reçoit donc pas
+  le serveur du login**, tant que son dossier de travail n'est ni `mcp-login` ni dessous. Le test de T4 ne prouve que ce qu'il peut
+  prouver avec le faux : la portée `local`, un dossier `<runtime>/mcp-login`, et qu'il n'est l'ancêtre d'aucun banc ni clone ni copie.
+  Cette mesure est faite à la main : elle est à refaire si Claude Code change sa règle de portée.
+- **Ce que la valeur d'un en-tête laisse.** `mcp add` reçoit la valeur de l'en-tête sur sa ligne de commande, le temps de l'appel, et
+  Claude Code la garde dans le `.claude.json` du dossier Claude de l'instance (`projects[<runtime>/mcp-login]`, sa sortie l'affiche
+  `[REDACTED]`). **Elle n'est jamais retirée** quand une table est renommée, change d'url ou disparaît de `mcp.toml` : seul le prochain
+  login du même nom la remplace (`mcp remove` d'abord). Debussy ne la cite dans aucune erreur ni aucune vue.
 
 ## État (T2)
 

@@ -74,23 +74,31 @@ def test_a_server_added_to_mcp_toml_is_given_at_the_next_launch(world):
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "why"),
     [
-        '[github]\ncommand = "npx"\nenv = { GITHUB_TOKEN = "ghp_secret" }\n',  # a value written in the repository
-        '[github]\ncommand = "npx"\nenv = ["DEBUSSY_HOME"]\n',  # a variable of the instance's context (ADR 0075)
-        '[github]\ncommand = "npx"\nenv = ["token"]\n',  # not a name of a variable
-        '[github]\ncommand = "npx"\ncwd = "/"\n',  # an unknown key
-        '[github]\nurl = "https://example.com/mcp"\n',  # a remote server: not yet
-        "[github]\n",  # nothing to start
-        '[Bad_Name]\ncommand = "npx"\n',  # a name the grammar refuses
-        "[github\n",  # not TOML
+        ('[github]\ncommand = "npx"\nenv = { GITHUB_TOKEN = "ghp_secret" }\n', "env"),  # a value written in the repository
+        ('[github]\ncommand = "npx"\nenv = ["DEBUSSY_HOME"]\n', "DEBUSSY_HOME"),  # a variable of the instance's context (ADR 0075)
+        ('[github]\ncommand = "npx"\nenv = ["token"]\n', "env"),  # not a name of a variable
+        ('[github]\ncommand = "npx"\ncwd = "/"\n', "cwd"),  # an unknown key
+        ('[github]\nurl = "https://example.com/mcp"\ncommand = "npx"\n', "command ou par url"),  # two kinds
+        ('[github]\nurl = "https://example.com/mcp"\nargs = []\n', "args"),  # a key of the other kind
+        ('[github]\nurl = "https://example.com/mcp"\nheaders = { Authorization = "Bearer ghp_secret" }\n', "en dur"),  # clear
+        ('[github]\nurl = "https://example.com/mcp"\nheaders = { Authorization = "Bearer ${TOKEN}" }\n', "absente de env"),
+        ('[github]\nurl = "https://example.com/mcp"\nenv = ["T"]\nheaders = { "" = "${T}" }\n', "nom"),  # no header name
+        ('[github]\nurl = "https://example.com/mcp"\nenv = ["T"]\nheaders = { "A: b" = "${T}" }\n', "nom"),  # a `:` in the name
+        ('[github]\nurl = "http://example.com/mcp"\n', "localhost"),  # http beyond localhost
+        ('[github]\nurl = "https://example.com/mcp"\ntransport = "ws"\n', "transport"),  # an unknown transport
+        ("[github]\n", "command : un texte"),  # nothing to start
+        ('[Bad_Name]\ncommand = "npx"\n', "Bad_Name"),  # a name the grammar refuses
+        ("[github\n", "Expected"),  # not TOML
     ],
 )
-def test_mcp_toml_with_values_or_context_variables_defines_nothing_and_says_why(world, text):
+@pytest.mark.proves("352:C5")
+def test_mcp_toml_with_values_or_context_variables_defines_nothing_and_says_why(world, text, why):
     # the whole file is unreadable: the notes server, well written, is no more defined than github
     a = born(world, 'mcp = ["github", "notes"]\n', mcp=text + f"\n[notes]\n{NOTES}" if text.startswith("[github]") else text)
     assert launched(world, a).mcp == {}  # strict still: closed rather than open
-    assert a.agent("lead").agent.mcp_problem != ""
+    assert why in a.agent("lead").agent.mcp_problem
 
 
 def test_an_agent_that_reads_fine_has_no_problem_and_shows_its_servers(world):
@@ -119,3 +127,15 @@ def test_a_server_name_that_breaks_the_grammar_is_refused(world, bad):
     with pytest.raises(DomainError) as e:
         assignments(world).tell(AssignmentTell(name="lead-7", text="go", birth=LEAD))
     assert e.value.code == "BAD_AGENT" and ".mcp" in e.value.why
+
+
+REMOTE = 'url = "https://mcp.example.com/mcp"\nenv = ["TOKEN"]\nheaders = { Authorization = "Bearer ${TOKEN}" }\n'
+
+
+@pytest.mark.proves("352:C5")
+def test_a_url_table_is_a_remote_server_an_agent_can_name(world):
+    a = born(world, 'mcp = ["notion", "local"]\n', mcp=f'[notion]\n{REMOTE}\n[local]\n{NOTES}\n[loop]\nurl = "http://localhost:8080/mcp"\n')
+    mcp = launched(world, a).mcp or {}
+    assert mcp["notion"].kind == "remote" and mcp["notion"].url == "https://mcp.example.com/mcp"
+    assert mcp["notion"].transport == "http" and mcp["notion"].headers == {"Authorization": "Bearer ${TOKEN}"}
+    assert mcp["local"].kind == "local" and a.agent("lead").agent.mcp_problem == ""

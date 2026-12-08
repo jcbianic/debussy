@@ -1218,6 +1218,10 @@ class Assignments:
         found = d.catalogue(states, set(defined), unreadable)
         return self._catalogue_view(found, defined)
 
+    def server(self, name: str) -> McpServer | None:
+        """The server `mcp.toml` defines under `name` (None: none, or the file does not read): what the account's login declares."""
+        return self._connectors.read()[0].get(name)
+
     def connector(self, name: str) -> ConnectorPage:
         """One server of `connectors()` with its definition: NOT_FOUND `NO_SERVER` for a name neither defined, nor named, nor seen; INVALID
         `SERVER` for a name that cannot be one."""
@@ -1241,6 +1245,9 @@ class Assignments:
             entry=entry,
             command=server.command if server else "",
             args=list(server.args) if server else [],
+            url=server.url if server else "",
+            transport=server.transport if server and server.url else "",
+            headers=dict(server.headers) if server else {},
             unreadable=unreadable,
             usage=usage,
         )
@@ -1292,6 +1299,8 @@ class Assignments:
                         "variables": [ConnectorVariable.model_validate(v) for v in variables],
                         "session_name": session_names.get(e.session, e.session),
                         "fix": d.needs_fix(e.state, absent[e.server]),
+                        "kind": (kind := defined[e.server].kind if e.server in defined else ""),
+                        "connectable": any(d.can_connect(kind, u.status) for u in uses),
                     }
                 )
             )
@@ -1327,10 +1336,19 @@ class Assignments:
         def links(ids: Iterable[str]) -> list[AgentLink]:
             return [self._link(i, known.names, known.personas) for i in ids]
 
-        remote = {n for n, s in defined.items() if s.url}
+        kinds = {n: s.kind for n, s in defined.items()}
 
         def shown(ts: list[d.Trouble]) -> list[ConnectorTrouble]:
-            return [ConnectorTrouble(server=t.server, status=t.status, remote=t.server in remote, agents=links(t.agents)) for t in ts]
+            return [
+                ConnectorTrouble(
+                    server=t.server,
+                    status=t.status,
+                    kind=kinds.get(t.server, ""),
+                    connectable=d.can_connect(kinds.get(t.server, ""), t.status),
+                    agents=links(t.agents),
+                )
+                for t in ts
+            ]
 
         return ConnectorTroubles(
             failed=shown(found.failed),

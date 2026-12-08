@@ -79,15 +79,18 @@ test("avatars changed in their source are one line, which leads to the library's
 });
 
 const agent = (id: string, title = "") => ({ id, name: id.toUpperCase(), title, description: title ? `${title}.` : "" });
-const trouble = (server: string, status: string, ids: string[]) => ({ server, status, remote: false, agents: ids.map((i) => agent(i)) });
-const failed = item({ kind: "mcp_failed", tone: "bad", connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("slack", "needs-auth", ["lead"])] });
+const trouble = (server: string, status: string, ids: string[], kind = "local", command = "") => ({ server, status, kind, command, agents: ids.map((i) => agent(i)) });
+const failed = item({
+  kind: "mcp_failed", tone: "bad",
+  connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("notes", "needs-auth", ["lead"]), trouble("slack", "needs-auth", ["lead"], "remote", "debussy account login --mcp slack")],
+});
 const unrestricted = item({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 2, agents: [agent("lead"), agent("scout")] });
 
 test("a connector line names its agents, each a link to its page, once", async () => {
   const { find, findAll } = await mount(Attention, { items: [failed], busy: "" });
   const links = findAll("[data-test=attention-mcp_failed] a[data-test=attention-agent]");
   assert.deepEqual(links.map((l) => [l.getAttribute("href"), l.textContent]), [["/agents/lead", "LEAD"], ["/agents/scout", "SCOUT"]]);
-  assert.match(find("[data-test=attention-mcp_failed]")!.textContent!, /github, slack/);
+  assert.match(find("[data-test=attention-mcp_failed]")!.textContent!, /github, notes, slack/);
 });
 
 test("393:C7 an agent a line cites says its title after its link", async () => {
@@ -99,14 +102,12 @@ test("393:C7 an agent a line cites says its title after its link", async () => {
   assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Cheffe.");
 });
 
-test("a server that needs a login offers no command (the domain gives none yet), and the act leads to the connectors", async () => {
-  const needs = item({ kind: "mcp_failed", tone: "bad", act: "connectors", connectors: [trouble("slack", "needs-auth", ["lead"])] });
-  const { find, findAll, emitted } = await mount(Attention, { items: [needs], busy: "" });
-  assert.deepEqual(findAll("[data-test=attention-command]"), []);
-  assert.equal(find("[data-test=attention-copy]"), null);
-  assert.equal(button(find, "connectors").textContent, "Voir les connecteurs");
-  button(find, "connectors").click();
-  assert.deepEqual(emitted.act, [["connectors"]]);
+test("352:C3 a server that needs a login shows the gateway's command, a server that only failed or starts a command none, and Copy emits it", async () => {
+  const { find, findAll, emitted } = await mount(Attention, { items: [failed], busy: "" });
+  assert.deepEqual(findAll("[data-test=attention-command]").map((c) => c.textContent), ["debussy account login --mcp slack"]);   // github only failed, notes starts a command: none
+  (find("[data-test=attention-copy]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["debussy account login --mcp slack"]]);
+  assert.match(find("[data-test=attention-copy]")!.getAttribute("aria-label") ?? "", /slack/);
 });
 
 test("the agents that still get the account's connectors lead to the table of agents", async () => {

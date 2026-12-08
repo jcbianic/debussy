@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Kit, McpServer
@@ -151,3 +153,36 @@ def test_vibe_ignores_mcp(tmp_path):
         return vibe.translate(launch)
 
     assert words({"github": GITHUB}) == words(None) == words({})
+
+
+NOTION = McpServer(
+    url="https://mcp.notion.com/mcp", headers={"Authorization": "Bearer ${NOTION_TOKEN}", "X-Team": "${TEAM}"}, env=("NOTION_TOKEN", "TEAM")
+)
+
+
+@pytest.mark.proves("352:C5")
+def test_a_url_server_is_given_its_type_url_and_headers_filled_from_env_local(tmp_path):
+    (tmp_path / "instance").mkdir()
+    (tmp_path / "instance" / ".env.local").write_text("NOTION_TOKEN=tok-1\nTEAM=blue\n")
+    path = config_of(claude(tmp_path).translate(Kit(agent="lead", mcp={"notion": NOTION})))
+    assert json.loads(path.read_text()) == {
+        "mcpServers": {
+            "notion": {
+                "type": "http",
+                "url": "https://mcp.notion.com/mcp",
+                "headers": {"Authorization": "Bearer tok-1", "X-Team": "blue"},
+            }
+        }
+    }
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.proves("352:C5")
+def test_a_header_whose_variable_is_missing_is_left_out_like_a_variable_of_a_command_server(tmp_path):
+    (tmp_path / "instance").mkdir()
+    (tmp_path / "instance" / ".env.local").write_text("NOTION_TOKEN=tok-1\n")
+    entry = json.loads(config_of(claude(tmp_path).translate(Kit(mcp={"notion": NOTION}))).read_text())["mcpServers"]["notion"]
+    assert entry["headers"] == {"Authorization": "Bearer tok-1"}
+    bare = McpServer(url="https://x.example/sse", transport="sse")
+    assert bare.config({}) == {"type": "sse", "url": "https://x.example/sse"}
+    assert McpServer(command="npx").kind == "local" and bare.kind == "remote"

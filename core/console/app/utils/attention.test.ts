@@ -89,7 +89,7 @@ test("a changed definition lists its fields, an extension's off and reconfigured
 
 test("the connectors' lines name the servers; the agents are drawn by the page, the reading error is the detail", () => {
   const lead = { id: "lead", name: "Lead" };
-  const c = (server: string, status: string) => ({ server, status, remote: false, agents: [lead] });
+  const c = (server: string, status: string) => ({ server, status, kind: "local", command: "", agents: [lead] });
   both(a({ kind: "mcp_failed", tone: "bad", connectors: [c("github", "failed"), c("slack", "needs-auth")] }),
     ["Connecteur en échec : github, slack", ""], ["Connector failed: github, slack", ""]);
   both(a({ kind: "mcp_undeclared", tone: "bad", connectors: [c("claude_ai_Gmail", "undeclared")] }),

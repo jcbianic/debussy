@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import threading
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -27,7 +28,7 @@ from debussy.account.model import Account, QuotaWindow
 from debussy.account.provider import About, Measure, Probe, Status
 from debussy.account.provider import Answer as Answer  # re-exported: the Claude adapter's own words
 from debussy.kernel.errors import not_found
-from debussy.session import rate_windows_of
+from debussy.session import McpServer, rate_windows_of
 
 TIMEOUT = 30.0
 URL = re.compile(r"https://\S+")
@@ -38,8 +39,8 @@ PROBE = (
 
 
 class Claude:
-    def __init__(self, claude: str, *, timeout: float = TIMEOUT, config_dir: Path | None = None):
-        self._claude, self._timeout, self._config_dir = claude, timeout, config_dir
+    def __init__(self, claude: str, *, timeout: float = TIMEOUT, config_dir: Path | None = None, login_dir: Path | None = None):
+        self._claude, self._timeout, self._config_dir, self._login_dir = claude, timeout, config_dir, login_dir
 
     def _env(self) -> dict[str, str] | None:
         """The environment of every command: the instance's folder as CLAUDE_CONFIG_DIR, made if missing (None: Claude Code's own)."""
@@ -55,14 +56,44 @@ class Claude:
         return self._run("auth", "logout")
 
     def login(self) -> Prompt:
-        argv = [self._claude, "auth", "login"]
+        return self._start(("auth", "login"), None, "code")
+
+    def declare(self, name: str, server: McpServer, values: Mapping[str, str]) -> None:
+        """The remote server written to Claude Code's local scope of the login folder, as the launch would give it (same name, url and
+        headers: the token is keyed by them, M2b), a former one of that name removed first. Never the user's scope, never an agent's folder.
+        A header's value is on the command line of `mcp add` for its duration and in Claude Code's own config: declared, not proved (ADR 0018),
+        the same value the launch's 0600 file holds."""
+        entry = server.config(values)
+        folder = self._login_folder()
+        self._run("mcp", "remove", name, "--scope", "local", cwd=folder)  # absent is fine
+        headers = [x for k, v in entry.get("headers", {}).items() for x in ("--header", f"{k}: {v}")]
+        said = self._run("mcp", "add", "--scope", "local", "--transport", server.transport, name, server.url, *headers, cwd=folder)
+        if said.code != 0:  # what Claude Code said may repeat a value, reformatted: only the verb and the code are told
+            raise not_found("CLAUDE", f"claude mcp add {name} a refusé la déclaration (code {said.code})")
+
+    def connect(self, name: str) -> Prompt:
+        return self._start(("mcp", "login", name, "--no-browser"), self._login_folder(), "redirect")
+
+    def _login_folder(self) -> Path:
+        """The folder `mcp` commands run in: Claude Code keeps a local server by folder, so one declared here is seen by no agent."""
+        assert self._login_dir is not None, "a Claude that logs in to servers is given a folder"
+        self._login_dir.mkdir(parents=True, exist_ok=True)
+        return self._login_dir
+
+    def _start(self, args: tuple[str, ...], cwd: Path | None, wants: Literal["code", "redirect"]) -> Prompt:
         try:
             proc = subprocess.Popen(
-                argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=self._env()
+                [self._claude, *args],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                cwd=cwd,
+                env=self._env(),
             )
         except OSError as e:
-            raise not_found("CLAUDE", f"{self._claude} auth login : {e}") from None
-        return Prompt(proc, self._timeout)
+            raise not_found("CLAUDE", f"{self._claude} {' '.join(args[:2])} : {e}") from None
+        return Prompt(proc, self._timeout, wants)
 
     def probe(self, folder: Path) -> Answer:
         return self._run(*PROBE, cwd=folder)
@@ -79,7 +110,8 @@ class Claude:
                 env=self._env(),
             )
         except (OSError, subprocess.TimeoutExpired) as e:
-            raise not_found("CLAUDE", f"{self._claude} {' '.join(args)} : {e}") from None
+            # the verb alone: `mcp add` carries a header's value, which `TimeoutExpired` repeats in its text
+            raise not_found("CLAUDE", f"{self._claude} {' '.join(args[:2])} : {type(e).__name__}") from None
         return Answer(r.returncode, r.stdout, r.stderr)
 
 
@@ -103,6 +135,12 @@ class ClaudeAccount:
     def logout(self) -> Answer:
         return self.claude.logout()
 
+    def declare(self, name: str, server: McpServer, values: Mapping[str, str]) -> None:
+        self.claude.declare(name, server, values)
+
+    def connect(self, name: str) -> Prompt:
+        return self.claude.connect(name)
+
     def probe(self, folder: Path) -> Probe:
         said = self.claude.probe(folder)
         return Probe(said.code == 0, said.last, tuple(said.out.splitlines()))
@@ -123,10 +161,8 @@ class ClaudeAccount:
 class Prompt:
     """`claude auth login`, started: what it prints is read by a thread of its own, so that it never blocks on its output."""
 
-    wants: Literal["code", "key"] = "code"
-
-    def __init__(self, proc: subprocess.Popen[str], timeout: float):
-        self._proc, self._timeout = proc, timeout
+    def __init__(self, proc: subprocess.Popen[str], timeout: float, wants: Literal["code", "key", "redirect"] = "code"):
+        self._proc, self._timeout, self.wants = proc, timeout, wants
         self._printed: list[str] = []
         self._ready = threading.Event()  # its address is read, or it has ended without one
         self.url = ""
@@ -134,7 +170,7 @@ class Prompt:
         self._reader.start()
         if not self._ready.wait(timeout) or not self.url:
             self.cancel()
-            raise not_found("CLAUDE", f"claude auth login n'a pas donné d'adresse où se connecter : {self._said().last}")
+            raise not_found("CLAUDE", f"claude n'a pas donné d'adresse où se connecter : {self._said().last}")
 
     def answer(self, code: str) -> Answer:
         try:

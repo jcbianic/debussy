@@ -4,7 +4,12 @@ it through `World.claude`). `login` prints its address and its prompt as Claude 
 logs in (as `next`, the account the test prepared), anything else fails. Keys of the file that play a broken Claude Code:
 `broken` (status prints no JSON), `no_url` (login ends without an address), `by_itself` (login ends on its own, as when the browser
 of the machine finishes the sign-in), `logout_fails`. The probe reports `quota` (a `rate_limit_info`; none: it reports nothing) and
-counts itself in `probes`; `probe_fails` makes it fail."""
+counts itself in `probes`; `probe_fails` makes it fail.
+
+`mcp add|remove|login|list` play Claude Code's MCP commands (ADR 0098, M2), as measured by card 352's T1 (claude 2.1.337). The servers are
+kept by the folder the command runs in (`scopes[cwd]`, Claude Code's local scope: a project's): what is added from one folder is not seen
+from another. Every call is logged in `mcp_calls` as [cwd, argv]. `login` prints the lines the ADR copies: for a server added here, its
+address and « Or paste the redirect URL here: », then waits for the URL (one that starts with `http://localhost` is taken); for any other name, « No MCP server named »."""
 
 import json
 import os
@@ -57,6 +62,55 @@ elif args[:2] == ["auth", "login"]:
         sys.exit(1)
     save(state["next"])
     print("Login successful.")
+elif args[:1] == ["mcp"]:
+    here = os.getcwd()
+    state.setdefault("mcp_calls", []).append([here, args])
+    servers = state.setdefault("scopes", {}).setdefault(here, {})
+    verb = args[1]
+    if verb == "add":
+        given = list(args)
+        if "--scope" in given:  # local is the default: any other scope is not what the tests play
+            at = given.index("--scope")
+            assert given[at + 1] == "local", given
+            del given[at : at + 2]
+        _, _, flag, transport, name, url, *rest = given  # `add --transport T name url [--header "K: V"]…`
+        if state.get("add_fails"):  # a refusal that repeats its command line
+            print(f"error: could not add {name}: {' '.join(args)}; bad token {' '.join(rest).split('Bearer ')[-1]}", file=sys.stderr)
+            sys.exit(1)
+        if name in servers:
+            print(f"MCP server {name} already exists in local config", file=sys.stderr)
+            write(state)
+            sys.exit(1)
+        servers[name] = {"transport": transport, "url": url, "headers": rest}
+        write(state)
+        print(f"Added HTTP MCP server {name} with URL: {url} to local config")
+    elif verb == "remove":
+        gone = servers.pop(args[2], None)
+        write(state)
+        if gone is None:
+            print(f'No MCP server found with name: "{args[2]}"', file=sys.stderr)
+            sys.exit(1)
+        print(f"Removed MCP server {args[2]} from local config")
+    elif verb == "list":
+        write(state)
+        print("\n".join(servers))
+    elif verb == "login":
+        name = args[2]
+        write(state)
+        if name in servers:
+            print(f'Starting authentication for "{name}"…')
+            print("Visit this URL to authorize: https://mcp.example/authorize?state=x")
+            print("Waiting for authorization… (^C to cancel)")
+            print("Or paste the redirect URL here: ", end="", flush=True)
+            if not sys.stdin.readline().strip().startswith("http://localhost"):
+                print("Error: that is not the redirect URL")
+                sys.exit(1)
+            print(f'Authenticated with "{name}". Its tools are now available in Claude Code.')
+        else:
+            print(f'No MCP server named "{name}". Configured servers: {", ".join(servers)}', file=sys.stderr)
+            sys.exit(1)
+    else:
+        sys.exit(2)
 elif args[:1] == ["-p"]:
     state["probes"] = state.get("probes", 0) + 1
     write(state)

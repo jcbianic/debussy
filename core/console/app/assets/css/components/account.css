@@ -114,3 +114,8 @@ button.quota-card { cursor: pointer; }
 .quota-hold[data-outcome="ok"] .quota-hold__said .icon-s { color: var(--sk-ok); }
 .quota-hold__refused { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-left: 3px solid var(--sk-warn); border-radius: 0 8px 8px 0; background: color-mix(in oklab, var(--sk-warn) 10%, transparent); color: var(--sk-ink); font-size: 12.5px; line-height: 1.4; }
 .quota-hold__refused .icon-s { margin-top: 2px; color: var(--sk-warn); }
+
+/* AccountConnectRegion: an MCP server's login, unfolded under its row. The address is shown in clear and selects whole. */
+.account-connect { display: grid; gap: 12px; padding: 12px 0; max-width: 72ch; }
+.account-connect__url { display: block; margin-top: 4px; overflow-wrap: anywhere; font-family: var(--sk-font-mono); font-size: 12px; user-select: all; }
+@media (max-width: 640px) { .account-connect { max-width: none; } .account-code > * { flex: 1 1 100%; } }
