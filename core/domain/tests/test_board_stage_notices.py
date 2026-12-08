@@ -12,6 +12,7 @@ class Alive:
     title: str = "T"
     state: str = "staging"
     state_at: str = "2026-11-10T10:00:00Z"
+    type: str = ""
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,8 @@ class Posting:
     pruning: bool = False
     archiving: bool = False
     threshold: int = 0
+    pool: int = 0
+    tries: int = 2
 
 
 STAGE = Posting(role="promoter", brief="")
