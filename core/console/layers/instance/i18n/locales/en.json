@@ -226,9 +226,7 @@
       "ariaMerged": "PR {pr} merged, alignment refused: {n} in the way",
       "popLabel": "The instance's draft",
       "head": "Draft",
-      "waiting": "{n} waiting",
-      "writtenBy": "Written by a session or the engine: nothing is on the default branch yet.",
-      "branch": "default branch",
+      "writtenBy": "Written by a session or the engine. The instance applies them only once published.",
       "publish": "Publish",
       "republish": "Publish again",
       "retry": "Try again",
@@ -240,12 +238,10 @@
       "restart": "On restart",
       "restartAct": "Restart",
       "conflictHead": "Conflict",
-      "kept": "{n} kept",
       "conflictHint": "Nothing is lost. An agent resolves the conflict, then it is published again.",
       "failedHead": "Failed",
       "mergedHead": "Merged, not aligned",
-      "root": "root",
-      "mergedHint": "The instance still runs on what was before. It aligns as soon as the root is clean."
+      "mergedHint": "The instance still runs on its previous definition. It aligns as soon as its repository has no change in progress (above)."
     },
     "update": {
       "lagVersion": "{n} version | {n} versions",

@@ -226,9 +226,7 @@
       "ariaMerged": "PR {pr} fusionnée, alignement refusé : {n} en cause",
       "popLabel": "Brouillon de l'instance",
       "head": "Brouillon",
-      "waiting": "{n} en attente",
-      "writtenBy": "Écrits par une session ou le moteur : rien n'est encore sur la branche par défaut.",
-      "branch": "branche par défaut",
+      "writtenBy": "Écrits par une session ou le moteur. L'instance ne les applique qu'une fois publiés.",
       "publish": "Publier",
       "republish": "Republier",
       "retry": "Réessayer",
@@ -240,12 +238,10 @@
       "restart": "Au redémarrage",
       "restartAct": "Redémarrer",
       "conflictHead": "Conflit",
-      "kept": "{n} gardés",
       "conflictHint": "Rien n'est perdu. Un agent résout le conflit, puis on publie à nouveau.",
       "failedHead": "Échec",
       "mergedHead": "Fusionné, pas aligné",
-      "root": "racine",
-      "mergedHint": "L'instance tourne encore sur l'avant. Elle s'aligne dès que la racine est propre."
+      "mergedHint": "L'instance tourne encore sur sa définition d'avant. Elle s'aligne dès que son dépôt n'a plus de modification en cours (ci-dessus)."
     },
     "update": {
       "lagVersion": "{n} version | {n} versions",

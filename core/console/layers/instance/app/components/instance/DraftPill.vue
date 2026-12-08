@@ -80,13 +80,7 @@ function restart() { open.value = false; emit("restart"); }
         <p class="draft-pop__head" :data-tone="state === 'conflict' || state === 'failed' ? 'bad' : state === 'align_refused' ? 'warn' : undefined">
           <UIcon :name="icon" class="icon-s" />
           <b>{{ head }}</b>
-          <BasePill v-if="state === 'pending'" tone="active" outline>{{ t("instance.draft.waiting", { n }) }}</BasePill>
-          <BasePill v-else-if="state === 'asked' || state === 'publishing'" :tone="state === 'asked' ? 'neutral' : 'active'" outline>{{ n }}</BasePill>
-          <BasePill v-else-if="state === 'published'" tone="ok" outline>{{ t("instance.draft.branch") }}</BasePill>
-          <BasePill v-else-if="state === 'align_refused'" tone="warn" outline>{{ t("instance.draft.root") }}</BasePill>
-          <BasePill v-else tone="bad" outline>{{ t("instance.draft.kept", { n }) }}</BasePill>
         </p>
-        <div v-if="state === 'publishing'" class="draft-pop__bar" role="progressbar" :aria-label="t('instance.draft.ariaPublishing', { n })" />
         <a v-if="o?.url && (state === 'published' || state === 'align_refused')" class="draft-pop__pr" :href="o.url" target="_blank" rel="noopener" data-test="draft-pr">
           <UIcon name="i-lucide-git-merge" class="icon-s" /><span class="num">#{{ pr }}</span><span class="draft-pop__title">{{ o.title }}</span><UIcon name="i-lucide-external-link" class="icon-s" />
         </a>

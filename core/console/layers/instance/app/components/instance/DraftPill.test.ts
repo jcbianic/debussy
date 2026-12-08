@@ -42,7 +42,6 @@ test("331:C11 asked, then in progress: the engine has the hand, no button", asyn
   await set(stated(waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "publishing");
   assert.equal(find(".draft-pill__word"), null, "the engine at work says no word");
-  assert.ok(find("[role=progressbar]"));
   assert.equal(find("[data-test=draft-publish]"), null);
 });
 
@@ -138,4 +137,35 @@ test("414:C8 a click on the full pill asks no publication", async () => {
   const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: three, count: 3 })));
   (find("[data-test=draft-pill]") as HTMLButtonElement).click();
   assert.equal(emitted.publish, undefined);
+});
+
+const everyState = () => [
+  waiting({ subjects: three, count: 3 }),
+  waiting({ subjects: three, count: 3, asked: true }),
+  waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) }),
+  waiting({ outcome: out({ state: "published" }) }),
+  waiting({ outcome: out({ state: "published", at: new Date(NOW - 60000).toISOString(), invalid: ["x"] }) }),
+  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "non", url: "" }) }),
+  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "non", url: "" }) }),
+  waiting({ outcome: out({ state: "align_refused", why: "La racine n'est pas propre.", blockers: ["a"] }) }),
+];
+
+test("414:C9 the window repeats nothing of the pill: its head is its icon and its title, no progress bar", async () => {
+  for (const w of everyState()) {
+    const { find } = await mount(DraftPill, props(w));
+    const head = find(".draft-pop__head")!;
+    assert.equal(head.querySelectorAll("b").length, 1);
+    assert.equal(head.children.length, 2, "an icon and a title");
+    assert.equal(find("[role=progressbar]"), null);
+    assert.equal(find(".draft-pop__bar"), null);
+  }
+});
+
+test("414:C9 the window says no Git word without its meaning", async () => {
+  for (const w of everyState()) {
+    const { find } = await mount(DraftPill, props(w));
+    const said = text(find("[data-test=draft-pop]"));
+    // the engine's own reason (« why ») is its text, not ours: only what the console writes is checked
+    assert.doesNotMatch(said.replace(w.outcome?.why ?? "", ""), /racine|branche par défaut/i);
+  }
 });
