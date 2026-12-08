@@ -3812,7 +3812,7 @@ class Cards:
         every birth shares, `create`'s and the pass's (a routine's card it opens by itself). Its Director is born with it
         (`d.born_director`)."""
         entry = replace(
-            new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine)
+            new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine, new.entry.director)
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning)

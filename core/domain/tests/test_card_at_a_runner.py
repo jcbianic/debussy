@@ -68,6 +68,15 @@ def test_a_card_s_handler_is_born_at_its_director_s_runner_and_its_stewards_at_t
     assert act.sessions.get(steward.current.id).session.runner == ""  # the board's steward goes by no card: it stays at the Hub
 
 
+@pytest.mark.proves("424:C1")
+def test_a_card_born_in_a_given_director_s_name_has_its_handler_at_his_runner_never_at_its_creator_s(act, runner):
+    boris_runner = act.runners.join("boris", "desk").id
+    card = act.cards.create(NewCard(title="Pour Boris", board="act", director="boris"), ALICE).id
+    assert act.cards.get(str(card)).card.director == "boris"
+    assert handler_runner(act, card) == boris_runner
+    assert orders(act, runner) == []  # alice's own runner is asked for nothing
+
+
 def test_a_shared_card_s_handler_is_born_at_the_hub(act, runner):
     card = act.cards.create(NewCard(title="Partagée", board="act"), DIRECTOR).id
     assert handler_runner(act, card) == "" and orders(act, runner) == []

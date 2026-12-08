@@ -89,6 +89,7 @@ class NewCard(BaseModel, Born["CardView"]):
     tuning: Tuning | None = (
         None  # the harness, the model and the effort its handler's agent works with, for this card (ADR 0115); only a type that exposes it takes one
     )
+    director: str = ""  # the login the card is born in the name of (card 424); empty: the caller's rule; a session may not fix it
 
 
 class NewRequest(BaseModel, Born["Requested"]):
@@ -117,12 +118,13 @@ class Split(BaseModel):
 
 class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
-    repository, and its card type (default: the board's first)."""
+    repository, and its card type (default: the board's first). `director`: the login it is born in the name of, as a new card's."""
 
     board: str = Field(min_length=1)
     group: str = ""
     issue: int = Field(ge=1)
     type: str = ""
+    director: str = ""
 
 
 class CardView(View):

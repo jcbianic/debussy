@@ -63,9 +63,12 @@ class Newborn:
 
 
 def permitted(birth: Born[object], caller: Caller) -> None:
-    """Making an agent learn is the Director's; every other birth is free to any caller (creating a card is free: ADR 0047, D4)."""
+    """Making an agent learn is the Director's; fixing the Director of a new card (`director`) is not a session's: a session's card is born
+    in its own card's name (card 424). Every other birth is free to any caller (creating a card is free: ADR 0047, D4)."""
     if isinstance(birth, Learn) and not is_director(caller):
         raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+    if isinstance(birth, NewCard | Arm) and birth.director.strip() and caller.kind == "session":
+        raise refused("DIRECTOR", "une session ne fixe pas le Directeur d'une carte : elle naît au nom de la sienne")
 
 
 def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
@@ -89,6 +92,7 @@ def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
         board=board,
         state=state,
         requester=caller,
+        director=req.director.strip(),
         tuning=kept.model_dump_json(exclude_defaults=True) if kept else "",
     )
     return Newborn(entry, req.type, req.ask, derived, req.files, warning=unheld(tuned) if tuned else "")
@@ -120,7 +124,7 @@ def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], ca
         )
     ref = d.issue_ref(source.repository, found.number)
     title = clipped_title(found.title) or ref
-    return Newborn(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type)
+    return Newborn(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref, director=req.director.strip()), req.type)
 
 
 def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> Newborn:
