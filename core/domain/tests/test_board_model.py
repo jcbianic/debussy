@@ -1771,7 +1771,8 @@ def test_a_split_parent_with_no_gate_reading_its_sub_cards_ahead_of_its_birth_is
 
 def test_the_board_of_debussy_reads_its_split_parent_delivered_from_framing_and_go():
     d = grammar.parse(minimal(LARGE.format(src='["framing", "go"]') + '[split]\nparent = "large"\n', states=LEVELS))
-    assert d.cards.reunites(d.cards.type("large"), "framing")
+    large = d.cards.type("large")
+    assert large is not None and d.cards.reunites(large, "framing")
 
 
 def tied(types, states):
