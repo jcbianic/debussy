@@ -71,7 +71,7 @@ from debussy import git
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, setup, palette, rename, rewording, style
+from debussy.instance import curtain, palette, rename, rewording, setup, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys

@@ -153,7 +153,6 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.instance import (
-    Setup,
     About,
     ConsoleCommand,
     Conversations,
@@ -161,6 +160,7 @@ from debussy.instance import (
     InstanceRepository,
     PaletteView,
     Reloaded,
+    Setup,
     Shortcuts,
     StyleView,
     UpkeepState,
