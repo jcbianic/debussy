@@ -47,14 +47,14 @@ test("a file dropped on the field goes up with the comment on its line", async (
   assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "Voir.", files: [photo] }]]);
 });
 
-test("sent comments show under their line, queued ones apart from them", async () => {
+test("sent comments show under their line, the pending ones are at the rail", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent, { ...sent, text: "Sur le fichier entier.", line: 0, anchor: "" }] };
   const { find, findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "À envoyer." }, { artifact: 6, line: 4, text: "D'un autre fichier." }] }));
   const notes = findAll("[data-test=source-notes]");
   assert.equal(notes.length, 1, "only line 4 has notes");
   assert.match(notes[0]!.closest(".source__inset")!.previousElementSibling!.textContent!, /- deux/);
   assert.match(notes[0]!.querySelector("[data-test=source-note-sent]")!.textContent!, /Pourquoi deux \?/);
-  assert.match(notes[0]!.querySelector("[data-test=source-note-queued]")!.textContent!, /À envoyer\./);
+  assert.ok(notes[0]!.querySelector("[data-test=source-note-queued]") === null, "a pending thread is at the rail");
   assert.ok(!notes[0]!.textContent!.includes("autre fichier"));
   assert.ok(!find("[data-test=source]")!.textContent!.includes("fichier entier"), "a comment of the artifact as a whole is not a line's");
 });
@@ -239,26 +239,31 @@ test("a click on a number marks its line, shift-click on another marks the range
   assert.equal(findAll("[data-range]").length, 0, "a second click on the one line marked unmarks it");
 });
 
-test("a pending comment is drawn as a review's, « En attente », and is edited or deleted in place by its place in the buffer", async () => {
+test("415:C10 a pending thread is no longer drawn under its line, its number is", async () => {
   const queued = [{ artifact: 6, line: 1, text: "D'un autre fichier.", type: "framing", version: 1 }, { artifact: 5, line: 3, end_line: 4, text: "À reprendre.", type: "framing", version: 1 }];
-  const { find, emitted } = await mount(ArtifactSource, of({ queued, who: { name: "jc", face: null } }));
-  const note = find("[data-test=source-note-queued]")!;
-  assert.match(note.textContent!, /jc/);
-  assert.match(note.querySelector("[data-test=review-note-pending]")!.textContent!, /En attente/);
-  assert.match(note.querySelector("[data-test=review-note-span]")!.textContent!, /Commentaire sur les lignes 3 à 4/);
+  const { find, findAll } = await mount(ArtifactSource, of({ queued, review: { numbers: [7, 3], focus: null } }));
+  assert.ok(find("[data-test=source-note-queued]") === null);
+  assert.ok(find("[data-test=source-notes]") === null, "nothing is inserted under a unit for a pending thread");
   assert.equal(find("[data-test=source-waiting]")!.textContent, "1 en attente");
-  await click(note.querySelector("[data-test=review-note-delete]"));
-  assert.deepEqual(emitted.discard, [[1]]);
-  await click(note.querySelector("[data-test=review-note-edit]"));
-  const field = find("[data-test=review-note-editing] textarea") as HTMLTextAreaElement;
-  assert.equal(field.value, "À reprendre.");
-  field.value = "À reprendre, vite.";
-  field.dispatchEvent(new Event("input"));
-  await tick();
-  find("[data-test=review-note-editing]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await tick();
-  assert.deepEqual(emitted.amend, [[1, "À reprendre, vite.", undefined]]);
-  assert.equal(find("[data-test=review-note-editing]"), null);
+  const tags = findAll("[data-test=source-tag]");
+  assert.deepEqual(tags.map((t) => t.textContent), ["3"], "the number of the item, at the end of its unit, none for another file's");
+  assert.equal(tags[0]!.closest("[data-test=source-row]")!.getAttribute("data-from"), "4", "at the end of the passage");
+  assert.deepEqual(findAll("[data-pending]").map((e) => e.getAttribute("data-from")), ["3", "4"], "the whole passage is tinted");
+});
+
+test("415:C10 focus from the rail tints the passage ; hovering the passage emits its items", async () => {
+  const queued = [{ artifact: 5, line: 3, text: "À reprendre.", type: "framing", version: 1 }, { artifact: 5, line: 3, text: "Et ça.", type: "framing", version: 1 }, { artifact: 5, line: 4, text: "Autre.", type: "framing", version: 1 }];
+  const { findAll, emitted, set } = await mount(ArtifactSource, of({ queued, review: { numbers: [1, 2, 3], focus: null } }));
+  assert.equal(findAll("[data-focus]").length, 0);
+  await set({ review: { numbers: [1, 2, 3], focus: 1 } });
+  assert.deepEqual(findAll("[data-focus]").map((e) => e.getAttribute("data-from")), ["3"]);
+  const row = rows(findAll)[2]!;
+  row.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  assert.deepEqual(emitted.focus, [[0]], "the first item of the passage");
+  rows(findAll)[0]!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  assert.deepEqual(emitted.focus, [[0], [null]]);
+  await click(findAll("[data-test=source-tag]")[0]!);
+  assert.deepEqual(emitted.reveal, [[0]]);
 });
 
 // Selecting text: a button « Commenter » near the end of the selection, in both views.
@@ -393,11 +398,11 @@ test("a diff, and a text that is not markdown, offer no 👍 👎", async () => 
   assert.equal(plain.find("[data-test=review-form-adjust]"), null);
 });
 
-test("a waiting mark on a line says « invalidée », a sent one too", async () => {
+test("a sent mark on a line says « validée » in the text, a waiting one is at the rail", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "conform" }] };
   const { findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "", mark: "adjust" }] }));
   const words = findAll(".card-thread__mark").map((m) => m.textContent!.trim());
-  assert.deepEqual(words, ["validée", "invalidée"]);
+  assert.deepEqual(words, ["validée"]);
 });
 
 const PROPOSED = ["# Cadrage", "", "- [P1] un", "- [P2] deux", "- [P3] trois"];
@@ -607,9 +612,8 @@ test("329:C11 a gesture on another bullet leaves the field open elsewhere as it 
   field.value = "En cours.";
   field.dispatchEvent(new Event("input"));
   await tick();
-  const note = find("[data-test=source-note-queued]");
   await hit(gesture(group(findAll, 1), "adjust"));
-  assert.ok(find("[data-test=source-note-queued]") === note, "the waiting note under another bullet is not made again");
+  assert.equal(findAll("[data-test=source-composer]").length, 1, "the field open elsewhere stays");
 });
 
 test("329:C12 ✓ on a bullet whose ✓ is already sent adds nothing; over a waiting ✗ it still replaces it", async () => {
