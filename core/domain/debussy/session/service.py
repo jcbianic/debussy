@@ -327,7 +327,7 @@ class Sessions:
                     continue
             del read[s.runner]  # it may launch: the next one of its runner counts the runs anew
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
-            if r is not None and r.paused:
+            if r is not None and (r.paused or r.refused):
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
                 go = isinstance(barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), barriers.Go)
@@ -898,6 +898,9 @@ class Sessions:
         if terms is not None and terms.paused:
             if not isinstance(admission, barriers.Held):
                 admission = barriers.Held("ASIDE", "propriétaire mis de côté : le message attend sa reprise")
+        elif terms is not None and terms.refused:
+            if not isinstance(admission, barriers.Held):
+                admission = barriers.Held("REFUSED", terms.refused)
         elif due and terms is not None and terms.hold:
             admission = barriers.Held("RELIEF", "contexte plein : la session attend sa relève")
         elif due and terms is not None and not isinstance(admission, barriers.Held):

@@ -60,6 +60,15 @@ class McpServer(BaseModel):
         return entry
 
 
+class Hook(BaseModel):
+    """A hook an agent is given (ADR 0118): the `event` it answers (`PreToolUse`, `PostToolUse`), the tools it watches (`matcher`) and its
+    `command`, the key of a place (`instance:hooks/x.py`) of an executable script, never a path: the adapter resolves it."""
+
+    event: str
+    matcher: str
+    command: PlaceKey
+
+
 class Kit(BaseModel):
     """What a session is given to run on, in the words of no harness (ADR 0090, D3): the Agent brick works it out at each launch and
     each harness's adapter translates it. Tools are named as Claude Code names them (D4).
@@ -72,7 +81,8 @@ class Kit(BaseModel):
     skills alone, the repository's out). `context`: the text of the repository's context, given back as instructions; empty for none (a kit
     kept with its former `context_file` is read without it). `model`, `effort`: as the agent declares them.
     `mcp`: the MCP servers it is given, by name (ADR 0097): None, not said (the harness passes nothing: the account's connectors stay);
-    `{}`, strict with no server; the values of the variables are never in it."""
+    `{}`, strict with no server; the values of the variables are never in it. `hooks`: the hooks it is given, those of the instance not among
+    them (ADR 0118); none for a kit kept before."""
 
     agent: str = ""
     persona: str = ""
@@ -86,6 +96,7 @@ class Kit(BaseModel):
     model: str = ""
     effort: str = ""
     mcp: dict[str, McpServer] | None = None
+    hooks: tuple[Hook, ...] = ()
 
     def prompt(self) -> str:
         """What the harness adds to its own instructions: the persona, then the instructions, a blank line between, empty parts left out."""
@@ -134,7 +145,8 @@ class LaunchTerms(BaseModel):
     then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
     is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
     above relieves it (`Sessions.hand_over`). `paused`: the owner is put aside (a work the Director paused, ADR 0059): no run launches for it, a message
-    is held (`ASIDE`) and the pass delivers nothing until it resumes, a session the quota cut included; a run under way finishes. A field
+    is held (`ASIDE`) and the pass delivers nothing until it resumes, a session the quota cut included; a run under way finishes. `refused`: why the owner refuses a launch now (a hook it names is missing, say): no run launches, the message is held (`REFUSED`) and the reason
+    told to whoever spoke; the pass launches when it is empty again. A field
     apart from `hold`, which means waiting for a relief (ADR 0094, D5). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
     one missing, the run fails naming it and stops (empty: none expected). `kit`: what every run of the owner's sessions is given to run
     on, worked out again by the owner at each launch; None, the session's own as its starter gave it."""
@@ -143,6 +155,7 @@ class LaunchTerms(BaseModel):
     instructions: str = ""
     hold: bool = False
     paused: bool = False
+    refused: str = ""
     expects: tuple[str, ...] = ()
     kit: Kit | None = None
 

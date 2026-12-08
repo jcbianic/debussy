@@ -18,11 +18,12 @@ class Aside:
 
     def __init__(self, tmp_path, at=1.0):
         self.aside, self.at, self.paused = set[str](), at, False
+        self.refused: dict[str, str] = {}
         self.agent = FakeAgent()
         self.sessions = Brick(open_ledger(":memory:"), self.agent, media=tmp_path, terms=self.terms, paused=lambda: self.paused)
 
     def terms(self, owner, role):
-        return LaunchTerms(at=self.at, paused=owner in self.aside)
+        return LaunchTerms(at=self.at, paused=owner in self.aside, refused=self.refused.get(owner, ""))
 
     def start(self, name, owner=OWNER, text="x"):
         return self.sessions.tell(Tell(name=name, text=text, start=Start(cwd="/w", model="sonnet", owner=owner, role="r")))
@@ -108,3 +109,17 @@ def test_debussy_paused_still_refuses_a_tell_to_a_session_aside(a):
     with pytest.raises(DomainError) as e:
         a.say("s", "x")
     assert e.value.code == "PAUSE"  # the hard barrier refuses before ASIDE holds
+
+
+@pytest.mark.proves("428:C3")
+def test_an_owner_that_refuses_a_launch_holds_the_message_with_its_reason_and_the_pass_launches_when_it_lifts(a):
+    a.start("s")
+    a.rest("s")
+    a.refused[OWNER] = "le hook 'x' n'est pas défini"
+    told = a.say("s", "va")
+    assert (told.outcome, told.why) == ("held", "le hook 'x' n'est pas défini")
+    assert a.runs("s") == 1 and a.sessions.get("s").messages[-1].body == "va"
+    a.sessions.sweep()
+    assert a.runs("s") == 1
+    a.refused.clear()
+    assert a.sessions.sweep().delivered == 1 and a.runs("s") == 2

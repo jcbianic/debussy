@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from debussy.agent.catalogue import Catalogue
 from debussy.agent.identity import SERVER
 from debussy.kernel import dotenv
 from debussy.kernel.instance import LOCAL
@@ -47,20 +48,10 @@ class Connectors:
         self._path = root / FILE if root is not None else None
         self._local = root / LOCAL if root is not None else None
         self._present: tuple[tuple[int, int] | None, tuple[str, ...], set[str]] = (None, (), set())
-        self._read: tuple[tuple[int, int] | None, tuple[dict[str, McpServer], str]] = (None, ({}, ""))
+        self._servers = Catalogue(self._path, _parse)
 
     def read(self) -> tuple[dict[str, McpServer], str]:
-        if self._path is None:
-            return {}, ""
-        try:
-            st = self._path.stat()
-        except OSError:
-            self._read = (None, ({}, ""))
-            return self._read[1]
-        seen = (st.st_mtime_ns, st.st_size)
-        if self._read[0] != seen:
-            self._read = (seen, _parse(self._path))
-        return self._read[1]
+        return self._servers.read()
 
     def present(self, names: Iterable[str]) -> set[str]:
         """The names among `names` that `.env.local` gives a value, read again only when its `stat` or `names` move. Never a value."""
