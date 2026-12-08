@@ -115,7 +115,7 @@ def test_a_card_that_left_for_the_archivist_or_was_archived_stays_under_its_reli
     tempo.cards.set(a, Change.archived())
     assert shape(stage(tempo)) == [(1, [(int(a), "left", "prod", "forward", 0, 0)])]
     # the key of `card_told` was overwritten by another steward's: nothing is lost
-    tempo.ledger.db.execute("UPDATE card_told SET key = '[\"prod\", \"x\"]' WHERE card_id = ? AND kind = 'stage'", (int(a),))
+    tempo.ledger.db.execute("UPDATE board_told SET key = '[\"prod\", \"x\"]' WHERE card_id = ? AND kind = 'stage'", (int(a),))
     assert [h.card for h in stage(tempo).reliefs[0].cards] == [int(a)]
 
 
@@ -125,7 +125,9 @@ def test_cards_told_before_the_lines_are_under_the_unknown_relief(tempo):
     tempo.paused = True  # no notice, so no line: the entry is written below as the history left it
     tempo.cards.set(b, Change.to_state("staging"))
     entered = tempo.cards.get(b).card.state_at
-    tempo.ledger.db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (?, 'stage', ?)", (int(b), json.dumps(["staging", entered])))
+    tempo.ledger.db.execute(
+        "INSERT INTO board_told (board, card_id, kind, key) VALUES ('tempo', ?, 'stage', ?)", (int(b), json.dumps(["staging", entered]))
+    )
     m = stage(tempo)
     assert [(r.assignment == "", r.n, [h.card for h in r.cards]) for r in m.reliefs] == [(False, 1, [int(a)]), (True, 0, [int(b)])]
     h = m.reliefs[-1].cards[0]

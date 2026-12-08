@@ -3,7 +3,7 @@ they are given: no ledger, no agent. Moved from `test_card_summons.py` with the 
 
 from dataclasses import dataclass
 
-from debussy.board.stewards import Notice, due, noticed, title_of
+from debussy.board.notices import Notice, due, noticed, title_of
 
 
 @dataclass(frozen=True)

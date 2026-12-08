@@ -63,7 +63,7 @@ def rest(w, name):
 def kept(w):
     """The task steward at rest with a card stalled."""
     c = stall(w)
-    w.cards.sweep()
+    w.sweep()
     rest(w, "task-veille-1")
     return c
 
@@ -105,7 +105,7 @@ def test_the_relief_writes_the_handover_and_the_reason_in_the_boards_journal(wor
 def test_a_stage_steward_is_relieved_by_its_post(world):
     c = str(world.cards.create(NewCard(title="Une", board="veille")).id)
     world.cards.set(c, Change.to_state("landing"))
-    world.cards.sweep()
+    world.sweep()
     rest(world, "stage-veille-landing")
     world.cards.relieve_steward("veille", "stage:landing", "x", "", DIRECTOR)
     assert [a.archived for a in named(world, "stage-veille-landing")] == [False, True]
@@ -124,14 +124,14 @@ def test_the_name_picks_the_task_steward_among_several(world):
 
 def test_a_steward_at_work_is_not_relieved_and_nothing_is_born(world):
     stall(world)
-    world.cards.sweep()  # the steward's run is under way
+    world.sweep()  # the steward's run is under way
     assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
     assert len(named(world, "task-veille-1")) == 1
 
 
 def test_the_boards_relieve_is_refused_while_the_steward_works(world):
     stall(world)
-    world.cards.sweep()
+    world.sweep()
     assert refused_with(lambda: world.boards.relieve("veille", "task-veille-1", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
 
 

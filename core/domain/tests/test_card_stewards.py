@@ -83,7 +83,7 @@ def test_the_watch_says_its_post_threshold_pool_and_status(world):
     assert w.post.agent == "gardien" and (w.next_card, w.next_at) == (0, "")
     stop(world)
     world.at = moved(T0, 16 * 60)
-    world.cards.sweep()
+    world.sweep()
     w = post(world, "veille", "watch")
     assert w.status == "running" and [a.name for a in w.agents] == ["task-veille-1"] and w.agents[0].current is not None
     world.agent.finish(world.sessions.get(w.agents[0].current.id).runs[-1].id)
@@ -91,7 +91,7 @@ def test_the_watch_says_its_post_threshold_pool_and_status(world):
     assert post(world, "veille", "watch").status == "idle"
     stop(world)
     world.at = moved(world.at, 16 * 60)
-    world.cards.sweep()  # told to the same task steward: its session runs again
+    world.sweep()  # told to the same task steward: its session runs again
     w = post(world, "veille", "watch")
     assert w.status == "running"
     world.agent.finish(world.sessions.get(w.agents[0].current.id).runs[-1].id, rc=1, error=True)
@@ -103,7 +103,7 @@ def test_a_stalled_card_told_is_in_charge_and_one_on_its_way_is_next(world):
     world.define("veille", HEAD + WATCH + STATES)
     (a,) = stop(world)
     world.at = moved(T0, 16 * 60)
-    world.cards.sweep()  # a is told
+    world.sweep()  # a is told
     (b,) = stop(world)
     w = post(world, "veille", "watch")
     assert [(c.card, c.told) for c in w.cards] == [(int(a), True), (int(b), False)]  # the told first, then those to tell
@@ -117,10 +117,10 @@ def test_the_next_due_card_is_told_at_the_announced_instant(world):
     stop(world)
     due = post(world, "veille", "watch").next_at
     world.at = moved(due, -1)
-    world.cards.sweep()
+    world.sweep()
     assert post(world, "veille", "watch").agents == [] and not post(world, "veille", "watch").cards[0].told
     world.at = due
-    world.cards.sweep()
+    world.sweep()
     w = post(world, "veille", "watch")
     assert w.cards[0].told and w.in_charge == 1 and w.next_card == 0
 
@@ -135,10 +135,10 @@ def test_a_stage_steward_with_steward_after_announces_state_at_plus_after(world)
     assert (x.card, x.told, x.since, x.at) == (int(c), False, T0, moved(T0, 4 * 3600)) and (m.next_card, m.next_at) == (int(c), x.at)
     assert [m.id for m in world.cards.stewards("veille").stewards] == ["stage:landing"]  # no watch, no archive: this one alone
     world.at = moved(x.at, -1)
-    world.cards.sweep()
+    world.sweep()
     assert not post(world, "veille", "stage:landing").cards[0].told
     world.at = x.at
-    world.cards.sweep()
+    world.sweep()
     m = post(world, "veille", "stage:landing")
     assert m.cards[0].told and m.in_charge == 1 and m.next_card == 0
 
@@ -169,11 +169,11 @@ def test_reading_the_stewards_births_no_assignment(world):
 def test_a_stewards_sessions_are_its_assignments_by_the_one_name_rule(world):
     world.define("veille", HEAD + WATCH + STATES)
     stop(world)
-    world.cards.sweep()
+    world.sweep()
     c = world.cards.create(NewCard(title="Une", board="veille")).id
     world.cards.set(str(c), Change.to_state("landing"))
     world.at = moved(world.at, 5 * 3600)
-    world.cards.sweep()
+    world.sweep()
     out = world.cards.stewards("veille")
     names = {m.id: [a.name for a in m.agents] for m in out.stewards}
     assert names == {"watch": ["task-veille-1"], "stage:landing": ["stage-veille-landing"]}
@@ -193,7 +193,7 @@ def landed(w):
     c = str(w.cards.create(NewCard(title="Une", board="veille")).id)
     w.cards.set(c, Change.to_state("landing"))
     w.at = moved(w.at, 5 * 3600)
-    w.cards.sweep()
+    w.sweep()
     return c, w.cards.stewards("veille").stewards[0].agents[0].current.id
 
 

@@ -7,7 +7,7 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentView
-from debussy.board.stewards import staged_text
+from debussy.board.notices import staged_text
 from debussy.card import Change, NewCard
 from debussy.card.model import relief_rank
 from debussy.kernel.instance import Archive

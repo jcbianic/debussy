@@ -74,7 +74,7 @@ another brick, an extension):
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
-service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once, and its `cycles`), views.py (what crosses the interface).
+service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once, and its `cycles`), stewards.py (the stage stewards told what enters their state, `Boards` says it) with notices.py (what each is told, pure), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s.
 
 `poste.py`: the model of a post's board (ADR 0051), pure.

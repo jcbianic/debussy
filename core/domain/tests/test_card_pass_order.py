@@ -3,9 +3,9 @@ show it), then the line announced, the posts woken, the parent cards reunited an
 stewards told (the archivist at most `ARCHIVED_PER_PASS` cards, the budget flowing from one board's stage to the next's), then the routines' cards
 opened (card 410: stage passed to Board, after Card's steps)."""
 
+from itertools import pairwise
 from typing import Any
 
-from debussy.board.stewards import StagePass
 from debussy.card import NewCard
 
 HYGIENE = '[board]\nname = "B"\n[[types]]\nid = "work"\n[[states]]\nid = "todo"\n'
@@ -30,7 +30,7 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
 
     for step, result in (("announce", None), ("wakes", None), ("reunions", None), ("watch", None)):
         monkeypatch.setattr(type(world.cards._pass), step, spy("card", step, result))
-    monkeypatch.setattr(StagePass, "stage", spy("board", "stage", 2))
+    monkeypatch.setattr(type(world.boards._stewards), "stage", spy("board", "stage", 2))
 
     world.sweep()
     ours = [(o, b, s) for o, b, s in seen if b in ("alpha", "zeta")]
@@ -38,5 +38,5 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
     assert ours == [("card", b, s) for b in ("alpha", "zeta") for s in card_steps] + [("board", b, "stage") for b in ("alpha", "zeta")]
     left = [n for _, n in budgets]  # every board's stage is asked what is left, in the order of the names
     assert left[0] == 3 and all(
-        b == a - 2 for a, b in zip(left, left[1:])
+        b == a - 2 for a, b in pairwise(left)
     )  # the budget flows: 3 for the first board, minus the 2 each stage told

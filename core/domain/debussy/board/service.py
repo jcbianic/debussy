@@ -94,9 +94,10 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
+from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
-from debussy.board.stewards import ARCHIVED_PER_PASS, StagePass
+from debussy.board.stewards import StagePass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
