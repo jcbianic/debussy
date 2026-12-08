@@ -258,7 +258,7 @@ class Assignments:
 
     def _referred(self, birth: Birth | None) -> Birth | None:
         """`birth` with its role, a reference, resolved to the agent it names."""
-        return birth.model_copy(update={"role": self._templates._resolve(birth.role)}) if birth is not None else None
+        return birth.model_copy(update={"role": self._templates.referents.resolve(birth.role)}) if birth is not None else None
 
     def tell(self, req: AssignmentTell | Delegation | Relief | Conversation, caller: Caller = DIRECTOR) -> Told:
         """The one door to act on an agent, whoever asks: what `req` is says how. An `AssignmentTell`: a message to the assignment
@@ -718,9 +718,9 @@ class Assignments:
         ADR 0042, D1 bis)."""
         return sorted(
             {
-                *(f for f in self._files() if self._templates._adopted(f)),
+                *(f for f in self._files() if self._templates.referents.adopted(f)),
                 *(t.id for t in self._templates.list() if not t.source),
-                *self._templates._words(),
+                *self._templates.referents.words(),
             }
         )
 
@@ -740,12 +740,12 @@ class Assignments:
         offers), told in a state."""
         templates = self._templates
         try:
-            referred = templates._resolve(word)
+            referred = templates.referents.resolve(word)
         except DomainError as e:
-            if word in templates._words() or any(t.id == word and not t.source for t in templates.list()):
+            if word in templates.referents.words() or any(t.id == word and not t.source for t in templates.list()):
                 return AgentAnswer(word=word, state="two", why=e.why)
         else:
-            mine = referred != word or templates._adopted(word)
+            mine = referred != word or templates.referents.adopted(word)
             return AgentAnswer(word=word, state="here" if mine else "generic")
         source = next((t.source for t in templates.list() if t.source and t.id == word and t.state == "to_pull"), "")
         if not source:
@@ -790,7 +790,7 @@ class Assignments:
     def _referents(self, posts: Sequence[AgentPost]) -> dict[str, str]:
         """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
         refs = dict.fromkeys(p.agent for p in posts)
-        origins = self._templates._origins() if refs else {}  # the files read once, not once a reference
+        origins = self._templates.referents.origins() if refs else {}  # the files read once, not once a reference
         return {ref: self._seen(ref, origins) for ref in refs}
 
     def _files(self) -> list[str]:
@@ -814,7 +814,7 @@ class Assignments:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
         if not apply:
             return AgentCreated(id="", name=name)
-        id = self._templates._issue()  # the id is the registry's, never the caller's
+        id = self._templates.referents.issue()  # the id is the registry's, never the caller's
         with self._w.gesture(f"agent create {id}", caller) as touched:
             folder = self._w.at(self._agents)
             folder.mkdir(parents=True, exist_ok=True)
@@ -1797,7 +1797,7 @@ class Assignments:
         """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it). `origins`: see
         `Templates._resolve`."""
         try:
-            return self._templates._resolve(ref, origins) if ref else ref
+            return self._templates.referents.resolve(ref, origins) if ref else ref
         except DomainError:
             return ref
 
@@ -1848,7 +1848,7 @@ class Assignments:
             return
         token = self._one_read.set([])
         try:
-            with self._templates._reading():  # the agents' origins too, which a reference's resolution reads
+            with self._templates.referents.reading():  # the agents' origins too, which a reference's resolution reads
                 yield
         finally:
             self._one_read.reset(token)
@@ -1864,7 +1864,7 @@ class Assignments:
 
     def _unfiled(self, id: str) -> str:
         """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
-        return identity.UNNAMED if is_issued(id) and self._templates._adopted(id) else id
+        return identity.UNNAMED if is_issued(id) and self._templates.referents.adopted(id) else id
 
     def _personas(self) -> _Personas:
         """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
@@ -1891,7 +1891,7 @@ class Assignments:
             self._upstream.personas.stamp(),
         )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
-        origins = self._templates._origins()  # the `template` line, else the file a source pulled it from: read once
+        origins = self._templates.referents.origins()  # the `template` line, else the file a source pulled it from: read once
         for id in files:
             try:
                 agents[id] = self._read(id) or Agent(id)
@@ -1987,7 +1987,7 @@ class Assignments:
         if self._agents is None:
             return None
         if (self._agents / f"{id}.toml").is_file() and (
-            why := self._templates._refusal(id)
+            why := self._templates.referents.refusal(id)
         ):  # a file first: an id with none inscribes nothing
             raise invalid("NOT_EMITTED", why)
         d.checked_role(id)

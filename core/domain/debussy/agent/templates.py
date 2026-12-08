@@ -28,18 +28,16 @@ no version).
 from __future__ import annotations
 
 import builtins
-import contextlib
-import contextvars
 import json
 import tomllib
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from debussy.agent import learning
-from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, Agent, cited, flat, parse, template_of, wrong
+from debussy.agent.folder import Folder, Referents
+from debussy.agent.identity import AGENTS, Agent, cited, flat, parse, wrong
 from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids
@@ -107,39 +105,10 @@ class Templates:
             agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
         self._up = declared(shared)
-        self._emitted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
-        self._one_read: contextvars.ContextVar[list[dict[str, str | None]] | None] = contextvars.ContextVar(
-            f"origins-{id(self)}", default=None
-        )  # `_reading`
-
-    def _issue(self) -> str:
-        """A new id for an agent, emitted (ADR 0076) and in the registry from now: drawn again while it is a file of the instance's
-        `agents/` or a word of a template."""
-        files = {f.stem for f in self._agents.glob("*.toml")} if self._agents is not None and self._agents.is_dir() else set()
-        return self._ids.emit("agent", avoid={*files, *self._ids_of_templates()})
-
-    def _adopted(self, stem: str) -> bool:
-        """Whether the file `stem` is an agent: an id the registry holds, or a file at the form of an emitted id, adopted now.
-        A word is not. One admitted is kept: the console asks it of every file at every read."""
-        if stem in self._emitted:
-            return True
-        carried = self._agents is not None and (self._agents / f"{stem}.toml").is_file()
-        # a word typed (`answers`) that no file carries is only looked up: asking never writes the registry
-        if admitted := self._ids.admits(stem, "agent") if carried else self._ids.known(stem, "agent"):
-            self._emitted.add(stem)
-        return admitted
-
-    def _refusal(self, stem: str) -> str:
-        """Why the file `stem` is no agent (empty when it is one)."""
-        if self._adopted(stem):
-            return ""
-        return (
-            f"{AGENTS}/{stem}.toml : Debussy n'a pas émis cet id : l'id d'un agent est émis à sa "
-            "création (par son nom, ou en tirant un template) ; un fichier au format d'un id émis est adopté, un mot ne l'est pas"
-        )
+        self.referents = Referents(agents, self._folder, ids, self._ids_of_templates, self._up.lines)
 
     def list(self) -> builtins.list[TemplateView]:
-        origins = self._origins()  # the instance's files read once, not once per template
+        origins = self.referents.origins()  # the instance's files read once, not once per template
         return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered()]
 
     def know(self, known: Mapping[str, Sequence[str]]) -> None:
@@ -184,12 +153,12 @@ class Templates:
         text = self._text(id)
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
-        if made := self._makers(id):
+        if made := self.referents.makers(id):
             raise refused(
                 "EXISTS",
                 f"l'agent {made[0]} ({AGENTS}/{made[0]}.toml) existe déjà et vient de ce template : le fichier fait foi : son écart se lit par un diff",
             )
-        agent = self._issue()  # the agent's id is the system's, never the template's word
+        agent = self.referents.issue()  # the agent's id is the system's, never the template's word
         with self._w.gesture(f"template pull {agent}", caller) as touched:
             folder = self._w.at(self._agents)
             folder.mkdir(parents=True, exist_ok=True)
@@ -201,29 +170,17 @@ class Templates:
         """The file of the agent that comes from the template `id` against it, unified, line by line (empty: identical; the line that
         says where the file comes from is no gap). NOT_FOUND `NO_FILE` when no agent comes from it; INVALID when two do."""
         text = self._text(id)
-        made = self._one(id)
+        made = self.referents.one(id)
         if made is None:
             raise not_found("NO_FILE", f"aucun agent ne vient du template {id!r} : rien à comparer : tirez d'abord le template")
         mine = (self._agents or Path()) / f"{made}.toml"
         return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{made}.toml", "template")
 
-    def _resolve(self, ref: str, origins: Mapping[str, str | None] | None = None) -> str:
-        """The agent a reference names (ADR 0076): an id the registry emitted is that agent; a template's word is the agent that comes from
-        it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word, and for a
-        reference that is neither. `origins`: the files' (`_origins`), read once by a caller that resolves many references, else now."""
-        if self._adopted(ref):
-            return ref
-        if (one := self._one(ref, origins)) is not None:
-            return one
-        if ref in self._ids_of_templates():
-            return ref
-        raise invalid(
-            "BAD_AGENT", f"{ref!r} n'est ni l'id d'un agent ni le mot d'un template : un agent se désigne par son id (`debussy agent list`)"
-        )
-
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""
-        return self._marked([(stem, words, options) for stem in self._read() for words, options in self._folder.read(stem, _cited) or []])
+        return self._marked(
+            [(stem, words, options) for stem in self.referents.agents() for words, options in self._folder.read(stem, _cited) or []]
+        )
 
     def unfilled(self, posts: Sequence[AgentPost]) -> builtins.list[Unfilled]:
         """The references of the posts (`posts`) that no agent fills (no file of that id, none from that template) and that name a template:
@@ -232,11 +189,11 @@ class Templates:
         for p in posts:
             held.setdefault(p.agent, []).append(f"{p.post} ({p.scope_name})")
         ids: set[str] = set(self._ids_of_templates())
-        origins = self._origins() if held else {}  # the files read once, not once a post
+        origins = self.referents.origins() if held else {}  # the files read once, not once a post
         return [
             Unfilled(agent=a, posts=names)
             for a, names in sorted(held.items())
-            if a in ids and self._file(a) is None and not self._makers(a, origins)
+            if a in ids and self._file(a) is None and not self.referents.makers(a, origins)
         ]
 
     def _pull_from(self, word: str, source: str, shown: str, pins: Mapping[str, str], caller: Caller) -> TemplateView:
@@ -254,7 +211,7 @@ class Templates:
         if offer.pulled:
             raise self._exists(offer.pulled)
         assert self._agents is not None
-        agent = self._issue()
+        agent = self.referents.issue()
         with self._w.gesture(f"template pull {agent}", caller) as touched:
             if pins and self._skills is not None:
                 self._skills.pin(pins, caller)  # its own checks come before its one write; this agent's are done above
@@ -342,16 +299,8 @@ class Templates:
             return False
         return (self._agents.parent / face).is_file() or (self._agents.parent / flat(face)).is_file()
 
-    def _words(self) -> builtins.list[str]:
-        """The words the agents pulled from a source answer to."""
-        return sorted({w for w in self._origins().values() if w})
-
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
-
-    def _read(self) -> builtins.list[str]:
-        """The files of the instance's `agents/` that are agents (`adopted`), by name."""
-        return [stem for stem in self._folder.stems() if self._adopted(stem)]
 
     def _text(self, id: str) -> str:
         path = self._source / f"{id}.toml"
@@ -361,63 +310,11 @@ class Templates:
 
     def _file(self, id: str) -> Path | None:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
-        return path if path is not None and path.is_file() and self._adopted(id) else None
+        return path if path is not None and path.is_file() and self.referents.adopted(id) else None
 
     def _view(self, id: str, origins: Mapping[str, str | None] | None = None) -> TemplateView:
-        made = self._makers(id, origins)
+        made = self.referents.makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
-
-    @contextlib.contextmanager
-    def _reading(self) -> Iterator[None]:
-        """One read (`Assignments.naming`, which opens it once): the files' origins are read at its first ask and not again until it ends;
-        a file changed during it is seen at the next."""
-        token = self._one_read.set([])
-        try:
-            yield
-        finally:
-            self._one_read.reset(token)
-
-    def _origins(self) -> dict[str, str | None]:
-        """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
-        source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read).
-        Inside `_reading`, as its first ask found them."""
-        held = self._one_read.get()
-        if held:
-            return held[0]
-        found = self._origins_now()
-        if held is not None:
-            held.append(found)
-        return found
-
-    def _origins_now(self) -> dict[str, str | None]:
-        pulled = {p.name: Path(p.path).stem for p in self._up.lines() if not p.own}
-        found = {}
-        for stem in self._read():
-            try:
-                word = self._folder.read(stem, _origin)
-            except DomainError, tomllib.TOMLDecodeError:
-                word = None
-            found[stem] = word or pulled.get(stem)
-        return found
-
-    def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
-        """The agents of the instance that come from the template `word`, by id (`origins`: the files' as read, else read now)."""
-        return [id for id, w in (self._origins() if origins is None else origins).items() if w == word]
-
-    def _one(self, word: str, origins: Mapping[str, str | None] | None = None) -> str | None:
-        """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""
-        made = self._makers(word, origins)
-        if len(made) > 1:
-            raise invalid(
-                "BAD_AGENT",
-                f"{len(made)} agents viennent du template {word!r} ({', '.join(made)}) : nommez l'un des deux par son id, pas par le mot du template",
-            )
-        return made[0] if made else None
-
-
-def _origin(path: Path, text: str) -> str | None:
-    """The template a file says it comes from (`identity.template_of`)."""
-    return template_of(tomllib.loads(text), path.stem)
 
 
 def _cited(path: Path, text: str) -> builtins.list[tuple[builtins.list[str], builtins.list[str]]]:
