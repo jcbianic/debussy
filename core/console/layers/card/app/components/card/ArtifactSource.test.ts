@@ -672,3 +672,51 @@ test("415:C4 no change says so and offers to read v2 formatted", async () => {
   (find("[data-test=source-nochange] button") as HTMLElement).click();
   assert.deepEqual(emitted.formatted, [[]]);
 });
+
+// ---- Changements: the unchanged lines fold (card 415, T3) and the changed words are marked (T4)
+const LONG = [...Array.from({ length: 12 }, (_, i) => `a${i + 1}`), "CHANGED", ...Array.from({ length: 12 }, (_, i) => `b${i + 1}`)];
+const LONG_REVISION = {
+  against: 1, added: 1, removed: 0,
+  rows: LONG.map((text, i) => ({ kind: text === "CHANGED" ? "add" : "ctx", old: text === "CHANGED" ? null : i + 1 - (i > 12 ? 1 : 0), new: i + 1, text })),
+};
+const folded = (more = {}) => changed({ lines: LONG, revision: LONG_REVISION, ...more });
+const drawn = (findAll: (s: string) => Element[]) => findAll("[data-view=changes] [data-test=source-row]").map((r) => r.getAttribute("data-from"));
+
+test("415:C2 a band folds the unchanged lines beyond 3 of context, and says how many", async () => {
+  const { find, findAll } = await mount(ArtifactSource, folded());
+  assert.deepEqual(drawn(findAll), ["10", "11", "12", "13", "14", "15", "16"]);
+  const bands = findAll("[data-test=source-fold]");
+  assert.equal(bands.length, 2);
+  assert.match(bands[0]!.textContent!, /9/);
+  assert.ok(find("[data-test=source-fold-all]") !== null);
+});
+
+test("415:C2 a click unfolds a band, « Tout déplier » all of them, and again folds them", async () => {
+  const { find, findAll } = await mount(ArtifactSource, folded());
+  await click(findAll("[data-test=source-fold]")[0]!);
+  assert.equal(drawn(findAll).length, 7 + 9);
+  assert.equal(findAll("[data-test=source-fold]").length, 1);
+  await click(find("[data-test=source-fold-all]"));
+  assert.equal(drawn(findAll).length, 25);
+  await click(find("[data-test=source-fold-all]"));
+  assert.equal(drawn(findAll).length, 7);
+});
+
+test("415:C2 a band that holds the line the address names is unfolded", async () => {
+  globalThis.location.hash = "#L3";
+  try {
+    const { findAll } = await mount(ArtifactSource, folded());
+    assert.ok(drawn(findAll).includes("3"));
+    assert.equal(findAll("[data-test=source-fold]").length, 1);
+  } finally { globalThis.location.hash = ""; }
+});
+
+test("415:T4 the changed words of a pair are marked, the rest is not", async () => {
+  const revision = { against: 1, added: 1, removed: 1, rows: [
+    { kind: "del", old: 1, new: null, text: "le chat dort", words: [[3, 7]] },
+    { kind: "add", old: null, new: 1, text: "le chien dort", words: [[3, 8]] },
+  ] };
+  const { findAll } = await mount(ArtifactSource, changed({ lines: ["le chien dort"], revision }));
+  assert.deepEqual(findAll("[data-changed]").map((e) => e.textContent), ["chat", "chien"]);
+  assert.equal(findAll("[data-kind=add] .source__cell code")[0]!.textContent, "le chien dort");
+});
