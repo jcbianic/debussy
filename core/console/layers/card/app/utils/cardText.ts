@@ -36,3 +36,15 @@ export function cardNotesByUnit<T extends { line: number; end_line?: number | nu
   }
   return out;
 }
+
+/** The views of a text: Formaté, Source, or Changements (`?view=`, not `?vue=`, the card's tab). The type is not `CardView`, which is the brick's view of a card. */
+export type CardTextView = "formatted" | "source" | "changes";
+
+/** The views a text offers: a markdown, Formaté and Source; a text that has a version before it (`revision`) also Changements, which a text that is no markdown offers beside Source alone. None for a text that is neither. */
+export const cardViews = (markdown: boolean, revision: boolean): CardTextView[] => {
+  const out: CardTextView[] = markdown ? ["formatted", "source"] : revision ? ["source"] : [];
+  return revision ? [...out, "changes"] : out;
+};
+
+/** The view shown: the one asked for when the version offers it, else the first it offers (Formaté when it offers none). */
+export const cardViewShown = (asked: CardTextView, offered: readonly CardTextView[]): CardTextView => (offered.includes(asked) ? asked : offered[0] ?? "formatted");
