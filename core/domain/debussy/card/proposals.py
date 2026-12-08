@@ -1,6 +1,7 @@
 """proposals: where each proposal of a markdown text stands (ADR 0113), pure. A proposal is a bullet that opens with `[Pn]`, read when
 the text was deposited (`artifact.Proposal`); it is settled by the Director's mark on its line.
 
+    previous(artifact, held, seals) the artifact of the version just before `artifact`'s, with its number: what a text is compared with
     standing(artifact, comments)    each proposal of the artifact as a `ProposalView`, with the mark that settles it
 
 A mark counts when its comment starts on the proposal's line; the last one, in the journal's order, holds; a comment with no mark
@@ -46,6 +47,17 @@ def earlier(
         for a in v.artifacts
         if a.name == artifact.name
     ]
+
+
+def previous(artifact: Artifact, held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> tuple[int, Artifact] | None:
+    """The artifact of version n-1 with `artifact`'s type and file name, and n-1, where `artifact` is in version n. None in a first version,
+    or when version n-1 holds no file of that name (a renamed text is not compared: it is another text)."""
+    type = artifact.deposit.type
+    shelf = versions([a for a in held if a.deposit.type == type], seals).get(type, [])
+    mine = next((n for n, v in enumerate(shelf, 1) if any(a.place == artifact.place for a in v.artifacts)), 0)
+    if mine < 2:
+        return None
+    return next(((mine - 1, a) for a in shelf[mine - 2].artifacts if a.name == artifact.name), None)
 
 
 def carried(proposal_id: str, before: Sequence[Earlier]) -> Carried | None:
