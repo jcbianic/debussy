@@ -14,6 +14,7 @@ from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
 from debussy.kernel.settings import Settings
+from debussy.library import Upstream
 
 TOML = """
 [instance]
@@ -147,12 +148,25 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     made = init(folder, "Acme Shop", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
     i = made.instance
     assert (i.id, i.name, i.version, i.product, i.folder) == ("acme-shop", "Acme Shop", "0.1.0", "acme/shop", folder)
-    assert made.files == ["debussy.toml", "pyproject.toml", ".gitignore"]
+    assert made.files == ["debussy.toml", "pyproject.toml", ".gitignore", "library.toml"]
     pin = tomllib.loads((folder / "pyproject.toml").read_text())
     assert pin["project"]["name"] == "acme-shop" and pin["project"]["dependencies"] == ["debussy-cli"]
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
     assert src == {"git": "https://example.org/debussy.git", "tag": "v0.3.0", "subdirectory": "core/cli"}
     assert pin["tool"]["uv"]["package"] is False
+
+
+def test_init_declares_the_default_library_without_copying_it_and_keeps_a_library_toml_already_there(tmp_path):
+    up = "https://example.org/debussy.git"
+    made = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
+    assert tomllib.loads((tmp_path / "a" / "library.toml").read_text()) == {"source": [{"source": "jcbianic/debussy-templates"}]}
+    assert "library.toml" in made.files
+    read_back = Upstream(tmp_path / "a" / "library.toml", tmp_path / "runtime").skills.sources()  # read with no copy of it here
+    assert [(s.source, s.available) for s in read_back] == [("jcbianic/debussy-templates", None)]
+    (tmp_path / "b").mkdir()
+    (tmp_path / "b" / "library.toml").write_text("# mine\n")
+    kept = init(tmp_path / "b", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
+    assert (tmp_path / "b" / "library.toml").read_text() == "# mine\n" and "library.toml" not in kept.files
 
 
 def test_init_writes_the_language_french_unless_asked_otherwise(tmp_path):
@@ -177,7 +191,7 @@ def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
-    assert made.files == ["debussy.toml", ".gitignore"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
+    assert made.files == ["debussy.toml", ".gitignore", "library.toml"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
     assert made.instance.id == "demo"
     with pytest.raises(DomainError) as e:
         init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
@@ -214,7 +228,7 @@ def test_an_instance_is_refused_in_debussy_s_checkout_and_a_dev_one_without_a_ch
 def test_the_instance_is_files_only_making_its_folder_a_repository_is_not_debussy_s(tmp_path):
     made = init(tmp_path / "new", "A", "a/b", debussy="0.0.0", upstream="u")
     assert ".git" not in made.files and not (tmp_path / "new" / ".git").exists()
-    assert entries(tmp_path / "new") == 3 and entries(tmp_path / "nowhere") == 0
+    assert entries(tmp_path / "new") == 4 and entries(tmp_path / "nowhere") == 0
 
 
 def test_about_says_when_debussy_runs_from_a_checkout(world, tmp_path):
