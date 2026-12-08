@@ -76,3 +76,23 @@ test("a reply that changes the state of the thread leaves the suite where it was
   assert.deepEqual(p.place.value, { at: 1, of: 3, prev: null, next: "b" });
   await unmount();
 });
+
+test("after a closing the current thread is the next one; at the end of the pile there is none and `end` is true, with the tally", async () => {
+  const { result: p, unmount, threads } = await setup([th("a"), th("b"), th("c")]);
+  p.show(threads.value[1]!, from);
+  p.replied("b");
+  p.closed("b", "done");
+  assert.equal(p.current.value!.key, "c");
+  assert.deepEqual(p.place.value, { at: 2, of: 2, prev: "a", next: null });
+  assert.equal(p.end.value, false);
+  p.closed("c", "dropped");
+  assert.equal(p.current.value, null);
+  assert.equal(p.end.value, true);
+  assert.equal(p.open.value, true);
+  assert.equal(p.left.value, 1);
+  assert.deepEqual(p.tally.value, { done: 1, dropped: 1, replied: ["b"] });
+  p.step(-1);
+  assert.equal(p.current.value!.key, "a");
+  assert.equal(p.end.value, false);
+  await unmount();
+});
