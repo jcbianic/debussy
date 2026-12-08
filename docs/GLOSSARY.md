@@ -14,8 +14,9 @@ opened the hub's door: from the network the door **establishes** which one by th
 _Avoid_: User, operator, admin
 
 **Director's key**:
-A secret kept in the instance's runtime, one per hub, which signs the **badges** of every Director. Until a login exists, it opens the
-console's door too, by the link `debussy start` prints; it never opens it when the hub is exposed. French: *clé du Directeur*.
+A secret kept in the instance's runtime, one per hub, which signs the **badges** of every Director. While no login exists it also founds the
+first one, by the link `debussy start` prints; founding renews it, so that link is dead afterwards. It opens no session, and on an exposed
+hub it founds nothing. French: *clé du Directeur*.
 _Avoid_: Token, password, authentication (it proves nothing)
 
 **Align** (the instance's root):

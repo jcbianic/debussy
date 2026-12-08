@@ -3,6 +3,8 @@
 **Statut** : accepté (2026-11-28), carte 223 de l'instance medicis (T3 de la suite « plusieurs Directeurs » : « hub joignable sur le
 réseau local, un login par Directeur »). Remplace les décisions D1, D2 et D4 de l'ADR 0027 (acceptée en l'état le même jour) et amende
 l'ADR 0018 : D1 se scinde, D2 tient, D3 tient avec une exception nommée.
+*Amendé par la carte 413* (D4, D7) : la clé fonde le premier login et le renouvelle, sans plus ouvrir de session ; D3 et la ligne « Taper le
+mot de passe au terminal » des options pesées seront amendées avec la bascule du CLI (ticket suivant de la carte).
 
 ## Le contexte
 
@@ -43,8 +45,15 @@ session et hors d'un terminal (3) : quiconque tient le terminal du hub gère les
 passe n'est jamais tapé par celui qui crée le compte, sauf le premier login, que `debussy start` demande au terminal du hub quand
 il n'y en a aucun (celui qui le tape est celui qui s'en servira).
 
-**D4. La clé ne sert plus qu'à signer.** Tant qu'aucun login n'existe (révoqués compris), elle ouvre encore la porte, par le lien de
-`debussy start`. Dès qu'un login existe, elle n'ouvre plus rien ; exposé, le hub ne l'accepte jamais. Changer un mot de passe ou
+**D4. La clé signe, et fonde le premier login ; elle n'ouvre aucune session.** *(Amendé par la carte 413 ; D4 disait : tant qu'aucun login
+n'existe, la clé ouvre encore la porte.)* La porte ne connaît que le badge. Tant qu'aucun login n'existe (révoqués compris) et que le hub
+n'est pas exposé, la clé *fonde* : `POST /director/found {key, login, name, password}` crée le premier login (`Directors.found`), pose son
+badge, et **renouvelle la clé** sous le même verrou, dans cet ordre : vérifier, écrire la nouvelle clé, ajouter le login (un arrêt entre les
+deux laisse une clé neuve et aucun login, jamais un login que la clé imprimée signerait encore). Le lien imprimé meurt donc avec la
+fondation, et le cookie prend le nom de la nouvelle clé. La route répond 409 `EXISTS` dès qu'un login existe ou que le hub est exposé, **sans
+comparer la clé** (elle n'est pas un oracle) ; une mauvaise clé répond 401 `WRONG_KEY` après la pause. Un refus (`EXISTS`, `REVOKED`,
+`LOGIN`, `NAME`, `PASSWORD`) ne touche pas à la clé. Tant que personne n'a fondé, la clé imprimée peut fonder sans date de fin : même
+fenêtre qu'une invitation en attente, risque accepté par la carte 413. Changer un mot de passe ou
 révoquer ferme les badges du compte, ce qui amende l'ADR 0027 (D4 : « changer le mot de passe ne ferme pas les sessions »).
 
 **D5. La reprise de `director.login`.** À la première lecture, `director.login` devient le premier login : son nom s'il est un login
@@ -57,7 +66,7 @@ avec la commande qui réinitialise si le mot de passe fait moins de 12 caractèr
 **D7. La console écoute sur le réseau local ; elle seule.** `[listen] address` de `debussy.toml`, l'option `--listen` de
 `debussy start`, la variable `DEBUSSY_LISTEN_ADDRESS`. La passerelle reste sur `127.0.0.1`. Le hub refuse de démarrer (1), avant de
 lancer quoi que ce soit et en disant pourquoi, sur une adresse non spécifiée (`0.0.0.0`, `::`), un nom plutôt qu'une adresse IP, une
-adresse non privée, `--dev` hors du bouclage, ou sans aucun login actif. Exposée, la porte refuse la clé. La console vérifie `Host`
+adresse non privée, `--dev` hors du bouclage, ou sans aucun login actif. Exposée, la porte ne laisse la clé fonder rien (D4). La console vérifie `Host`
 (l'adresse et le port écoutés, rien d'autre) et `Origin` (présente et étrangère : refusée). Les mauvais essais sont sérialisés par login
 et un sémaphore borne scrypt. *Compromis :* la pause d'un mauvais essai est tenue dans le verrou du login, si bien qu'une machine du réseau qui envoie N essais faux sur `jc` met le vrai `jc` en file pendant N secondes. Accepté : l'alternative (une pause hors verrou, ou par adresse) laisse deviner plus vite un mot de passe, et le réseau est privé ; un déni de connexion passager vaut mieux qu'une porte qui cède. Ces règles, de la console et du démarrage, ne sont pas des règles du domaine. *(Construites aux tickets 2
 et 3 de la carte ; cet ADR les fixe.)*
@@ -78,6 +87,8 @@ transmet à chaque route : ticket 2 de la carte.)*
 ## Les options pesées
 
 - **Un rôle d'administrateur** : une hiérarchie que le modèle refuse (les Directeurs sont pairs).
+- **Un secret de fondation à usage unique** (carte 413) : un nouvel état dans `directors.json` pour le même effet que le renouvellement de la
+  clé, qui ne coûte rien. Écarté.
 - **Taper le mot de passe au terminal du hub** : celui qui crée le compte le connaîtrait. Gardé pour le seul premier login.
 - **Garder « session » pour le cookie** : « session » désigne les sessions d'agents ; on dit **badge**.
 - **TLS** : hors du périmètre de la carte 219. HTTP passe en clair : le mot de passe et le badge sont lisibles sur le réseau, un badge
