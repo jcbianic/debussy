@@ -1081,6 +1081,7 @@
         "adjust": "Invalidated"
       },
       "atLine": "L{line}",
+      "strikeSays": "Delete “{what}”.",
       "goTo": "See where this feedback was made"
     },
     "whole": {

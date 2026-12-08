@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackComment, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -237,4 +237,29 @@ test("415:T7 the excerpt survives a re-read of the buffer, and one that is no te
   const [kept, bad] = cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2, excerpt: "trois choses" }), fbItem(1, { line: 3, excerpt: 7 })]));
   assert.equal(kept!.excerpt, "trois choses");
   assert.equal("excerpt" in bad!, false);
+});
+
+test("415:C11 a strike reads « Supprimer “…”. reason », in the console's language, on its lines, and nothing else changes", () => {
+  const strike = fbItem(3, { line: 43, end_line: 44, strike: true, excerpt: "trois choses", text: "trop long" });
+  assert.equal(cardFeedbackComment(strike, FR_TONGUE).text, "Supprimer “trois choses”. trop long");
+  assert.equal(cardFeedbackComment(fbItem(3, { line: 43, strike: true, quote: "la ligne", text: "" }), FR_TONGUE).text, "Supprimer “la ligne”.");
+  assert.equal(cardFeedbackComment(fbItem(3, { line: 5, text: "bien" }), FR_TONGUE).text, "bien");
+  assert.equal(cardFeedbackComment(fbItem(3, { line: 5, text: "" }), FR_TONGUE).text, "");
+});
+
+test("415:C11 a struck line loses its mark, a mark unstrikes it", () => {
+  const struck = fbItem(3, { line: 5, strike: true, text: "" });
+  assert.deepEqual(cardFeedbackAdded([struck], fbItem(3, { line: 5, text: "", mark: "conform" })), [fbItem(3, { line: 5, text: "", mark: "conform" })]);
+  assert.deepEqual(cardFeedbackAdded([fbItem(3, { line: 5, text: "", mark: "adjust" })], struck), [struck]);
+  const worded = fbItem(3, { line: 5, strike: true, text: "pourquoi" });
+  const [kept, next] = cardFeedbackAdded([worded], fbItem(3, { line: 5, text: "", mark: "conform" }));
+  assert.equal(kept!.strike, undefined);
+  assert.equal(kept!.text, "pourquoi");
+  assert.equal(next!.mark, "conform");
+});
+
+test("415:C11 the strike flag survives a re-read of the buffer", () => {
+  const [kept, bad] = cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2, strike: true }), fbItem(1, { line: 3, strike: "yes" })]));
+  assert.equal(kept!.strike, true);
+  assert.equal("strike" in bad!, false);
 });

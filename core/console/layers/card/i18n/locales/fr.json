@@ -1081,6 +1081,7 @@
         "adjust": "Invalidée"
       },
       "atLine": "L{line}",
+      "strikeSays": "Supprimer “{what}”.",
       "goTo": "Revoir là où ce retour a été fait"
     },
     "whole": {

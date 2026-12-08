@@ -8,7 +8,7 @@ import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
 
 /** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes (`quote`), the words selected, exactly (`excerpt`: kept in this buffer alone, never sent) and the names of the files it was written with
  *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
-export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[]; excerpt?: string };
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[]; excerpt?: string; strike?: true };
 
 /** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
 export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
@@ -19,8 +19,8 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)));
-    return kept.map(({ validated, excerpt, ...c }: CardFeedbackItem & { validated?: boolean }) => {
-      const whole = typeof excerpt === "string" && excerpt ? { ...c, excerpt } : c;   // an excerpt that is no text is dropped
+    return kept.map(({ validated, excerpt, strike, ...c }: CardFeedbackItem & { validated?: boolean }) => {
+      const whole: CardFeedbackItem = { ...c, ...(typeof excerpt === "string" && excerpt ? { excerpt } : {}), ...(strike === true ? { strike } : {}) };   // an excerpt that is no text, a strike that is not `true`, are dropped
       return validated && !whole.mark ? { ...whole, mark: "conform" as const } : whole;
     });
   } catch {
@@ -98,14 +98,25 @@ export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeed
 /** An item that says nothing but its mark: no words, no file, none attached. */
 export const cardFeedbackIsBare = (i: { text?: string; files?: readonly File[]; attached?: readonly string[] }): boolean => !i.text?.trim() && !i.files?.length && !i.attached?.length;
 
+/** What the Director's item says when it is sent, in the console's language: the one rule `toComment` (what goes) and « Ce que <handler> lira » (what is shown) both follow. A strike proposes to delete what it quotes
+ *  (`excerpt`, else the first line quoted) and says `Supprimer “…”.` then its reason, if any; any other item says its text. It is a comment: the domain knows no deletion. */
+export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strike" | "excerpt" | "quote">, { t }: Tongue): { text: string } {
+  if (!item.strike) return { text: item.text };
+  const says = t("card.feedback.strikeSays", { what: item.excerpt ?? item.quote ?? "" });
+  return { text: item.text.trim() ? `${says} ${item.text.trim()}` : says };
+}
+
 /** The buffer with `item` added. A place (a capture, or a line of a text) holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
- *  already holds there, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. */
+ *  already holds there, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. A strike and a mark exclude each other on a line the same way:
+ *  a strike takes the place of the marks there, a mark that of the strikes (two strikes may stand together: they quote other words). */
 export function cardFeedbackAdded(items: readonly CardFeedbackItem[], item: CardFeedbackItem): CardFeedbackItem[] {
-  if (!item.mark) return [...items, item];
+  if (!item.mark && !item.strike) return [...items, item];
   const kept = items.flatMap((i): CardFeedbackItem[] => {
-    if (i.artifact !== item.artifact || (i.line ?? 0) !== (item.line ?? 0) || !i.mark) return [i];
+    if (i.artifact !== item.artifact || (i.line ?? 0) !== (item.line ?? 0)) return [i];
+    const clash = item.strike ? !!i.mark : !!i.mark || !!i.strike;
+    if (!clash) return [i];
     if (cardFeedbackIsBare(i)) return [];
-    const { mark: _replaced, ...words } = i;
+    const { mark: _replaced, strike: _struck, ...words } = i;
     return [words];
   });
   return [...kept, item];

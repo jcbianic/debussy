@@ -331,3 +331,13 @@ test("415:C10 going to an item asks for it by a new target each time, and reveal
   assert.equal(result.focus.value, null);
   await unmount();
 });
+
+test("415:C11 a strike goes as a comment « Supprimer “…”. reason » on its lines, with no field the gateway does not know", async () => {
+  fresh();
+  gateway.on("POST /api/cards/8/comments", { count: 1 });
+  const { result, unmount } = await mountComposable(() => use("8"));
+  result.add(item({ text: "trop long", line: 43, end_line: 44, quote: "a", excerpt: "trois choses", strike: true }));
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Supprimer “trois choses”. trop long", line: 43, end_line: 44 }]);
+  await unmount();
+});
