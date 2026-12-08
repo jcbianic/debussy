@@ -1,0 +1,28 @@
+<script setup lang="ts">
+// The arrows of the panel that reads a thread: ↑ « n / N » ↓, in its head (the `nav` slot of the session layer's panel). It decides nothing: it emits the step (±1) and the layout moves the pile. A polite live region says
+// the thread shown, for a screen reader; a button that has the focus and is disabled by the step it made hands the focus to the other. Presenter: the layout holds the pile (`useThreadPile`).
+import type { PilePlace } from "~/utils/threadPile";
+
+const props = defineProps<{ place: PilePlace; title: string }>();
+defineEmits<{ step: [by: 1 | -1] }>();
+const { t } = useI18n();
+const root = ref<HTMLElement | null>(null);
+const button = (which: "prev" | "next") => root.value?.querySelector<HTMLButtonElement>(`[data-act=pile-${which}]`);
+const held = ref<"prev" | "next" | null>(null);   // the button that has the focus
+const leaving = (e: FocusEvent) => { if (e.relatedTarget && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) held.value = null; };
+watch(() => [props.place.prev, props.place.next], () => {
+  if (held.value === "prev" && !props.place.prev) button('next')?.focus();
+  else if (held.value === "next" && !props.place.next) button('prev')?.focus();
+}, { flush: "post" });
+</script>
+
+<template>
+  <div ref="root" class="pile" role="group" :aria-label="t('shell.home.threads.pile.label')" @focusout="leaving">
+    <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-up" :disabled="!place.prev" :aria-label="t('shell.home.threads.pile.prev')" :title="t('shell.home.threads.pile.prev')"
+             data-act="pile-prev" @focus="held = 'prev'" @click="$emit('step', -1)" />
+    <span class="pile__at num" data-test="pile-at">{{ t('shell.home.threads.pile.at', { at: place.at, of: place.of }) }}</span>
+    <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-chevron-down" :disabled="!place.next" :aria-label="t('shell.home.threads.pile.next')" :title="t('shell.home.threads.pile.next')"
+             data-act="pile-next" @focus="held = 'next'" @click="$emit('step', 1)" />
+    <span class="sr-only" aria-live="polite">{{ t('shell.home.threads.pile.said', { at: place.at, of: place.of, title }) }}</span>
+  </div>
+</template>

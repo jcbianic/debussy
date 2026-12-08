@@ -522,6 +522,13 @@
           "send": "Envoyer",
           "cancel": "Annuler"
         },
+        "pile": {
+          "label": "Fils de la liste",
+          "prev": "Fil précédent",
+          "next": "Fil suivant",
+          "at": "{at} / {of}",
+          "said": "Fil {at} sur {of} : {title}"
+        },
         "closing": {
           "done": "Terminer",
           "dropped": "Abandonner",
