@@ -125,6 +125,7 @@ class Arm(BaseModel, Born["CardView"]):
     issue: int = Field(ge=1)
     type: str = ""
     director: str = ""
+    brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives, card 424)
 
 
 class CardView(View):

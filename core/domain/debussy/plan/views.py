@@ -45,6 +45,9 @@ class BlockerView(View):
     title: str
     phase: Literal["", "working", "finished", "failed", "archived"] = ""
     holds: bool = True
+    card: int | None = None  # its card, once it has one
+    handoff_type: str = ""  # the type of its card's handoff, empty: none; read for the frontier's blockers alone
+    handoff: int = 0  # the version of that handoff a green decision closed, 0: none yet
 
 
 class IntakeView(View):

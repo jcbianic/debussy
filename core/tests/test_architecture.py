@@ -504,9 +504,6 @@ FOR_TESTS["git"] = {
     "IssueProject",
 }  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS: dict[str, set[str]] = {
-    "card": {
-        "handoffs"
-    },  # card 424 (T4): Plan reads it to cite a handoff's version in a brief (T5), which removes it from here; until then a test reads it
     "library": {
         "head",
         "offers",
@@ -2121,7 +2118,11 @@ IN_RUN = {
         "debussy card show"
     },  # the handover a relieved steward is told points to the cards it kept (card 410, T4, moved from Card)
     "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
-    "plan/prompts.py": {"debussy plan show"},  # where a plan's recruit reads the plan (card 346)
+    "plan/prompts.py": {
+        "debussy plan show",
+        "debussy card show",
+        "debussy card artifact",
+    },  # where a plan's recruit reads the plan (card 346); the handoffs a card receives, as pointers (card 424)
     "card/model.py": {"debussy card show"},
     "card/service.py": {"debussy card show"},
     "session/model.py": {"debussy session show"},

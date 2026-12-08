@@ -127,12 +127,13 @@ class Plan:
         if self._cards is None:
             raise not_found("NOT_FOUND", "pas de carte à armer")
         with self._arming:
-            i = self._free(key)
+            i, blockers = self._free(key)
             who = self._addressee(i.addressee)  # still active: a login revoked since the decision refuses the arming
+            received = prompts.received(self._with_handoffs(blockers))  # frozen here: a later deposit does not change the card's brief
             born: NewCard | Arm = (
-                NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type, director=who)
+                NewCard(title=i.title, brief="\n\n".join(x for x in (i.brief, received) if x), board=i.board, type=i.type, director=who)
                 if i.source == "idea"
-                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type, director=who)
+                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type, director=who, brief=received)
             )
             card = self._cards.create(born, caller)
             with self._lock, self._store.transaction():
@@ -160,7 +161,7 @@ class Plan:
         waits there. Asked when the Director opens the arming, never polled; the ledger alone."""
         if self._cards is None or self._boards is None:
             raise not_found("NOT_FOUND", "pas de board où armer")
-        i = self._free(key)
+        i, _ = self._free(key)
         line = next((b for b in self._cards.lines().boards if b.board == i.board), None)
         if line is None:
             raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
@@ -172,9 +173,9 @@ class Plan:
             full=0 < capacity <= line.running, paused=line.paused,
         )  # fmt: skip
 
-    def _free(self, key: str) -> m.Intake:
+    def _free(self, key: str) -> tuple[m.Intake, list[BlockerView]]:
         """The intake `key`, if it may be armed, or the refusal that says why not: it has its card (ARMED), it is not ready (NOT_READY),
-        something still blocks it (BLOCKED, the blockers named). The ledger alone: what Card says is read outside the lock, as `read` does."""
+        something still blocks it (BLOCKED, the blockers named); with it, its blockers, all finished. The ledger alone: what Card says is read outside the lock, as `read` does."""
         with self._lock:
             i, everyone, blocks = self._found(m.number(key)), self._store.all(), self._store.blocks()
         if i.card is not None:
@@ -183,13 +184,23 @@ class Plan:
             raise refused("NOT_READY", "seule une entrée prête s'arme")
         alive = [x for x in everyone if x.triage not in ("dropped", "merged")]
         seen = self._progress(alive)
-        waiting = [b for b in self._blocking(blocks, everyone, alive, seen).get(i.id, []) if b.holds]
+        blockers = self._blocking(blocks, everyone, alive, seen).get(i.id, [])
+        waiting = [b for b in blockers if b.holds]
         if waiting:
             raise refused(
                 "BLOCKED",
                 f"{key} attend " + ", ".join(f"{b.key} « {b.title} »" + (" (en échec)" if b.phase == "failed" else "") for b in waiting),
             )
-        return i
+        return i, blockers
+
+    def _with_handoffs(self, blockers: list[BlockerView]) -> list[BlockerView]:
+        """`blockers` with the handoff of each one's card: its type and the version a green decision closed. One batch of Card's, the ledger alone."""
+        if self._cards is None or not any(b.card for b in blockers):
+            return blockers
+        found = {h.card: h for h in self._cards.handoffs([b.card for b in blockers if b.card])}
+        return [
+            b.model_copy(update={"handoff_type": h.type, "handoff": h.version}) if (h := found.get(b.card or 0)) else b for b in blockers
+        ]
 
     def _blocking(
         self, blocks: list[tuple[int, int]], everyone: list[m.Intake], alive: list[m.Intake], seen: dict[int, IntakeProgress]
@@ -207,7 +218,7 @@ class Plan:
                 if (x := by_id.get(b)) is None:
                     continue
                 phase = seen[b].phase if b in seen else ("working" if x.card is not None else "")
-                made.append(BlockerView(key=m.intake_key(b), title=x.title, phase=phase, holds=phase != "finished"))
+                made.append(BlockerView(key=m.intake_key(b), title=x.title, phase=phase, holds=phase != "finished", card=x.card))
             out[n] = made
         return out
 
@@ -337,6 +348,11 @@ class Plan:
             views[n] = views[n].model_copy(update={"blockers": blockers, "blocked": blocked})
         for n, v in views.items():
             views[n] = v.model_copy(update={"frontier": v.triage == "ready" and n not in armed and not v.blocked})
+        edge = [b for v in views.values() if v.frontier for b in v.blockers]  # the handoffs are read for the frontier alone
+        found = {b.key: b for b in self._with_handoffs(edge)}
+        for n, v in views.items():
+            if v.frontier:
+                views[n] = v.model_copy(update={"blockers": [found[b.key] for b in v.blockers]})
         held = {f.id: [views[i.id] for i in alive if i.feature == f.id] for f in features}
 
         def shown(f: m.Feature) -> FeatureView:

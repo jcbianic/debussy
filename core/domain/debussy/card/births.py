@@ -115,9 +115,13 @@ def unheld(tuned: Tuned) -> str:
     return f"⚠ non tenu par {name} : {', '.join(said)}" if said else ""
 
 
+def _joined(text: str, added: str) -> str:
+    return "\n\n".join(x for x in (text, added) if x)
+
+
 def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], caller: Caller) -> Newborn:
     """A card armed from an issue: the issue must be in its group now (`issues`, just read on GitHub); its title (one line, clipped)
-    and its text become the card's, which keeps the issue it comes from."""
+    and its text, followed by the `brief` the arming adds, become the card's, which keeps the issue it comes from."""
     found = next((i for i in issues if i.number == req.issue), None)
     if found is None:
         g = source.group
@@ -128,7 +132,16 @@ def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], ca
     ref = d.issue_ref(source.repository, found.number)
     title = clipped_title(found.title) or ref
     return Newborn(
-        CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref, director=req.director.strip()), req.type
+        CardEntry(
+            title,
+            "",
+            brief=_joined(found.body.strip(), req.brief.strip()),
+            board=board,
+            requester=caller,
+            issue=ref,
+            director=req.director.strip(),
+        ),
+        req.type,
     )
 
 
