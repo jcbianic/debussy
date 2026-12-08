@@ -529,6 +529,13 @@
           "send": "Send",
           "cancel": "Cancel"
         },
+        "pile": {
+          "label": "Threads of the list",
+          "prev": "Previous thread",
+          "next": "Next thread",
+          "at": "{at} / {of}",
+          "said": "Thread {at} of {of}: {title}"
+        },
         "closing": {
           "done": "Mark done",
           "dropped": "Drop",
