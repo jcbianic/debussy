@@ -1074,6 +1074,11 @@
       },
       "title": "Pending review",
       "group": "{label} · v{n}",
+      "kind": {
+        "comment": "Comment",
+        "conform": "Validated",
+        "adjust": "Invalidated"
+      },
       "atLine": "L{line}",
       "goTo": "See where this feedback was made"
     },

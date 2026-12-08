@@ -1074,6 +1074,11 @@
       },
       "title": "Revue en attente",
       "group": "{label} · v{n}",
+      "kind": {
+        "comment": "Commentaire",
+        "conform": "Validée",
+        "adjust": "Invalidée"
+      },
       "atLine": "L{line}",
       "goTo": "Revoir là où ce retour a été fait"
     },
