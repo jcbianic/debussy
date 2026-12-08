@@ -497,6 +497,12 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
+    def sweep(self):
+        """The engine's pass over the cards and the boards, in its order: Card's, then Board's (the stage stewards, then the routines, card 410)."""
+        released = self.cards.sweep()
+        self.boards.sweep()
+        return released
+
     def __init__(self, cap=4, folder=None, ledger_at=None, remote=False, product="acme/produit", draft=None):
         self.draft = draft  # where the instance's definition is written (card 331): None, in place
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)

@@ -213,6 +213,8 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V26,  # 123. cards.tuning: what a card asked of its handler's agent at its creation, the values chosen alone as JSON, empty for the cards before it (ADR 0115, card 353)
     board.SCHEMA_V18,  # 124. board_post_off: the stewards' posts a board switched off, Board's since it runs them; the rows of card_off that are no routine's taken over (card 410, T1)
     card.SCHEMA_V27,  # 125. card_off dropped: its rows are Board's (card 410, T1)
+    board.SCHEMA_V19,  # 126. board_told: what Board's stewards were told of its cards, once per entry; the `stage` rows of card_told taken over (card 410, T2)
+    card.SCHEMA_V28,  # 127. the `stage` rows of card_told dropped: they are Board's (card 410, T2)
 )
 
 

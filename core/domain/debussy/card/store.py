@@ -241,6 +241,11 @@ SCHEMA_V27 = """
     DROP TABLE card_off;
 """
 
+# The stage stewards' proofs are Board's (card 410, T2): `board_told` took the `stage` rows of `card_told`, so Card drops them.
+SCHEMA_V28 = """
+    DELETE FROM card_told WHERE kind = 'stage';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")

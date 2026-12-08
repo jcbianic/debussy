@@ -96,6 +96,7 @@ from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
+from debussy.board.stewards import ARCHIVED_PER_PASS, StagePass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -244,6 +245,17 @@ class Boards:
         self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
+        self._stewards = StagePass(
+            self._lock,
+            self._store,
+            assignments,
+            self._journals,
+            lambda: self._clock(),
+            self.rules,
+            self.cycles,
+            self.workdir,
+            lambda: None if self._cards_of is None else self._cards_of(),
+        )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
@@ -888,7 +900,7 @@ class Boards:
     def holding(self, key: str) -> Holding:
         """What a board has set aside on this machine for its stewards: the posts switched off, since when. The ledger alone."""
         with self._lock:
-            return Holding(off=self._store.posts_off(key))
+            return Holding(off=self._store.posts_off(key), staged=self._store.told(key, "stage"))
 
     def hide(self, key: str, hidden: bool, caller: Caller = DIRECTOR) -> None:
         """The board hidden from, or shown again in, the sidebar of the Director who asks (card 287). Theirs alone: the board runs as before
@@ -901,14 +913,28 @@ class Boards:
             b = self._need(key)
             self._store.set_hidden(b.id, login, self._clock() if hidden else "")
 
+    def entered_state(self, board: str, caller: Caller = DIRECTOR) -> None:
+        """A card of `board` entered a state: the stage steward of that state is told it at once, or the archivist at a final state, as the
+        pass would tell it (a message, never a barrier; idempotent). What Card asks when it moves a card (card 410, T2)."""
+        self._stewards.stage(board, caller, ARCHIVED_PER_PASS)
+
+    def tell_post(self, board: str, state: str, text: str, caller: Caller = DIRECTOR) -> Told | None:
+        """`text` told to the stage steward of `state` on `board`, whoever holds it: born at this message when it has none, even switched off
+        (an answer is the Director's own gesture). What it answered; None when the state no longer names a steward, or it was refused (the pause)."""
+        return self._stewards.tell(board, state, text, caller)
+
     def sweep(self) -> Opened:
-        """The board's pass over its routines (ADR 0041; Board's since ADR 0065, D5): on each board that declares some, each one that is
+        """The board's pass (ADR 0065, D5, D6; card 410): the stage stewards are told what entered their state, the archivist at most
+        `ARCHIVED_PER_PASS` cards across the boards, then the routines. Nothing is told, wired with no cards. The routines: on each board that declares some, each one that is
         due opens its card, one at a time, each judged on the board as the one before left it (two routines that ask the last place do
         not both open). Nothing while Debussy is paused. A routine that fails to open its card (its board edited meanwhile) is left for
         the next pass, the others go on. Idempotent."""
         opened: builtins.list[int] = []
         with self._lock:
             found = self._store.listed()
+        archivable = ARCHIVED_PER_PASS
+        for b in sorted(found, key=lambda b: b.id):
+            archivable -= self._stewards.stage(b.id, engine("sweep"), archivable)
         for b in sorted(found, key=lambda b: b.id):
             try:
                 declared = self.rules(b.id).routines

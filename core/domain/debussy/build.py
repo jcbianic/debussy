@@ -134,7 +134,7 @@ class Debussy:
             "boards": step("boards", self.boards.sync),
             "plan": step("plan", self.plans.sync),
             "cards": step("cards", self.cards.sweep),
-            "routines": step("routines", self.boards.sweep),
+            "board": step("board", self.boards.sweep),
             "host": step("host", self.host.sample),
             "queue": step("queue", self.queue.sweep),
             "jobs": step("jobs", lambda: self.queue.report(self._told)),

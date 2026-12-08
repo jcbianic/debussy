@@ -1,6 +1,6 @@
 """What the pass tells about a card, as data (`Summons`) and how it is told (`Pass.deliver`). The producers are pure and decide on what
 they are given: no ledger, no agent. The contract of the telling, once per entry and retried by the next pass when it was refused, is
-proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a steward)."""
+proven here once, through the interface, for the proof it keeps here (a card's place in a line; an entry told to a stage steward is Board's, `test_board_stage_notices.py`)."""
 
 from dataclasses import dataclass
 
@@ -43,15 +43,10 @@ class Posting:
     tunable: bool = False
     after: int = 0
     pruning: bool = False
-    archiving: bool = False
     threshold: int = 0
     pool: int = 0
     stalled: int = 0
     tries: int = 2
-
-
-STAGE = Posting(role="promoter", brief="", after=0)
-ARCHIVIST = Posting(role="archivist", brief="", archiving=True)
 
 
 def card(id, state="staging", at="2026-11-10T10:00:00Z", title="T"):
@@ -79,55 +74,12 @@ def test_a_card_told_it_waits_is_told_its_turn_once_it_has_a_place():
     assert d.announced({1: c}, lines, {}, aside=[]) == []  # never told it waited: no turn to announce
 
 
-def stage_of(by_state):
-    return lambda state: by_state.get(state)
-
-
-def test_what_a_steward_reads_of_its_board_is_the_name_never_the_id():
+def test_what_a_task_steward_reads_of_its_board_is_the_name_never_the_id():
     a = card(1, "staging", at="2026-11-10T09:00:00Z")
-    (stage,) = d.staged(
-        "ebkzx9", [a], {}, stage_of({"staging": STAGE}), "2026-11-10T11:00:00Z", lambda s: "", lambda n: ["staging"], "Debussy"
-    )
-    assert stage.steward is not None and stage.steward.title == "Stage Steward de l'état staging du board Debussy"
-    assert stage.steward.board == "ebkzx9"  # the address stays the id
     o = Posting(role="watcher", brief="", pool=2)
     (task,) = d.watched("ebkzx9", [(a, "2026-11-10T09:01:00Z", False, "", "")], {}, {}, o, "2026-11-10T10:00:00Z", {}, "Debussy")
     assert task.steward is not None and task.steward.title == "Task Steward 1 du board Debussy"
     assert "ebkzx9" not in d.relief_text("ebkzx9", "task-1", [(1, "T", "staging", "", 0, 0)], "Debussy")
-
-
-def test_the_stage_steward_is_told_in_the_order_the_cards_entered_what_is_there_and_whence_each_came():
-    a, b = card(2, at="2026-11-10T09:00:00Z"), card(1, at="2026-11-10T10:00:00Z")
-    out = d.staged("b", [b, a], {}, stage_of({"staging": STAGE}), "2026-11-10T11:00:00Z", lambda s: "", lambda n: ["build", "staging"])
-    assert [s.card.id for s in out] == [2, 1]  # by the time they entered, then their number
-    assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
-    assert out[0].steward == d.Steward("b", "stage-b-staging", "Stage Steward de l'état staging du board b", STAGE, "stage:staging")
-    assert out[0].proof == d.Proof("stage", ("staging", a.state_at)) and not out[0].archiving
-
-
-def test_a_card_told_its_entry_is_not_told_again_and_a_state_that_names_no_steward_tells_nothing():
-    a = card(1)
-    stage = stage_of({"staging": STAGE})
-    assert d.staged("b", [a], {1: ("staging", a.state_at)}, stage, "2026-11-10T11:00:00Z", lambda s: "", lambda n: []) == []
-    assert d.staged("b", [card(2, "build")], {}, stage, "2026-11-10T11:00:00Z", lambda s: "", lambda n: []) == []
-    # entering again is another entry
-    again = card(1, at="2026-11-10T10:30:00Z")
-    assert len(d.staged("b", [again], {1: ("staging", a.state_at)}, stage, "2026-11-10T11:00:00Z", lambda s: "", lambda n: [])) == 1
-
-
-def test_a_stage_steward_that_waits_is_told_once_the_card_stayed_long_enough():
-    slow = Posting(role="promoter", brief="", after=30)
-    c = card(1, at="2026-11-10T10:00:00Z")
-    stage = stage_of({"staging": slow})
-    assert d.staged("b", [c], {}, stage, "2026-11-10T10:29:00Z", lambda s: "", lambda n: []) == []
-    (s,) = d.staged("b", [c], {}, stage, "2026-11-10T10:30:00Z", lambda s: "", lambda n: [])
-    assert "depuis 2026-11-10T10:00:00Z" in s.text
-
-
-def test_the_archivist_is_told_the_data_of_a_finished_card_and_those_summons_count_on_its_budget():
-    done = card(1, "prod")
-    (s,) = d.staged("b", [done], {}, stage_of({"prod": ARCHIVIST}), "2026-11-10T11:00:00Z", lambda st: "success", lambda n: [])
-    assert s.archiving and "livrée" in s.text and s.steward is not None and s.steward.title.startswith("Archiviste")
 
 
 # --------------------------------------------------------------------------------------------------------------------- deliver
@@ -140,7 +92,7 @@ def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pau
     world.cards.set(str(a), Change.to_state("landing"))
     world.paused = True
     world.cards.set(str(b), Change.to_state("landing"))  # its rank is refused by the pause
-    world.cards.sweep()
+    world.sweep()
 
     def ranks():
         try:
@@ -150,9 +102,9 @@ def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pau
 
     assert ranks() == []
     world.paused = False
-    world.cards.sweep()
+    world.sweep()
     assert len(ranks()) == 1 and "n° 1" in ranks()[0]
-    world.cards.sweep()
+    world.sweep()
     assert len(ranks()) == 1  # proved: not told again
 
 
@@ -223,8 +175,8 @@ def test_a_state_that_names_a_stage_steward_and_wakes_a_post_tells_both(world):
     world.cards._pass._wake = lambda board, state: tell if state == "staging" else None
     n = world.cards.create(NewCard(title="Une carte", board="tempo")).id
     world.cards.set(str(n), Change.to_state("staging"))
-    world.cards.sweep()
-    world.cards.sweep()
+    world.sweep()
+    world.sweep()
     promoter = [a for a in world.assignments.list(owner="board:tempo").assignments if a.role == "promoter"]
     said = [m.body for m in world.sessions.get(promoter[0].current.id).messages if f"carte {n}" in m.body]
     assert len(said) == 1 and len(woken) == 1  # each told once: neither hid the other, neither repeats
@@ -285,7 +237,7 @@ def test_a_mother_is_told_once_when_a_gate_that_reads_her_sub_cards_opens_and_th
     gate = open_gate("ongoing", "En cours", "toutes ses sous-cartes avec une décision verte « Verdict de cadrage »")
     out = d.reunited([(mother, [gate])], {}, [])
     assert [s.card.id for s in out] == [1] and out[0].proof == d.Proof("children", ("2026-11-10T10:00:00Z", "ongoing"))
-    assert out[0].steward is None and out[0].wake is None and not out[0].archiving
+    assert out[0].steward is None and out[0].wake is None
     assert out[0].text == (
         "La gate « En cours » de ta carte 1 « Regrouper » est ouverte : toutes ses sous-cartes avec une décision verte "
         "« Verdict de cadrage ». Relis-la : `debussy card show --id 1`."

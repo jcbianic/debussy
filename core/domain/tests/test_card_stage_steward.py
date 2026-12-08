@@ -74,13 +74,13 @@ def test_the_pass_tells_once_a_card_the_pause_refused(tempo):
     tempo.paused = True
     tempo.cards.set(str(c), Change.to_state("staging"))  # nothing is refused to the card
     assert tempo.cards.get(str(c)).card.state == "staging" and not any(a.current for a in promoter(tempo))
-    tempo.cards.sweep()
+    tempo.sweep()
     assert not any(a.current for a in promoter(tempo))  # still paused: nothing told
     tempo.paused = False
-    tempo.cards.sweep()
+    tempo.sweep()
     n = len(said(tempo))
     assert f"carte {c}" in said(tempo)[-1]
-    tempo.cards.sweep()
+    tempo.sweep()
     assert len(said(tempo)) == n  # told once
 
 
@@ -115,13 +115,13 @@ def test_a_steward_with_a_delay_is_told_a_card_only_once_it_has_stayed_that_long
     slow.cards.set(str(c), Change.to_state("staging"))
     assert promoter(slow) == []  # entering tells nothing
     slow.at = DAY.format(7)
-    slow.cards.sweep()
+    slow.sweep()
     assert promoter(slow) == []  # six days: not yet
     slow.at = DAY.format(8)
-    slow.cards.sweep()
+    slow.sweep()
     assert f"carte {c}" in said(slow)[-1] and "depuis" in said(slow)[-1]
     n = len(said(slow))
-    slow.cards.sweep()
+    slow.sweep()
     assert len(said(slow)) == n  # once per entry
 
 
@@ -133,7 +133,7 @@ def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(slow):
     slow.cards.set(str(c), Change.to_state("build"))
     slow.cards.set(str(c), Change.to_state("staging"))
     slow.at = DAY.format(9)  # eight days after the first entry, three after the second
-    slow.cards.sweep()
+    slow.sweep()
     assert promoter(slow) == []
 
 
@@ -252,7 +252,7 @@ def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world
     assert not seen(world, c).stalled
     guard = next(m for m in world.cards.stewards("flux").stewards if m.id == "watch")  # the guard's cards not told yet: none
     assert [x.card for x in guard.cards if not x.told] == []
-    world.cards.sweep()
+    world.sweep()
     assert not [x for x in world.assignments.list(owner="board:flux").assignments if x.name.startswith("task-")]
 
 
@@ -283,8 +283,8 @@ def test_a_card_put_aside_that_enters_a_stewarded_state_summons_no_one_until_it_
     c = new(tempo)
     tempo.cards.set(str(c), Change.aside())
     tempo.cards.set(str(c), Change.to_state("staging"))  # a run under way may move it
-    tempo.cards.sweep()
+    tempo.sweep()
     assert not any(a.current for a in promoter(tempo))
     tempo.cards.set(str(c), Change.aside(on=False))
-    tempo.cards.sweep()
+    tempo.sweep()
     assert f"carte {c}" in said(tempo)[-1]

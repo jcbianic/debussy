@@ -1,0 +1,76 @@
+"""What Board tells its stage stewards (card 410, T2), as data: which cards are due and what each is told. The producers are pure and decide on what
+they are given: no ledger, no agent. Moved from `test_card_summons.py` with the rule."""
+
+from dataclasses import dataclass
+
+from debussy.board.stewards import Notice, due, noticed, title_of
+
+
+@dataclass(frozen=True)
+class Alive:
+    id: int
+    title: str = "T"
+    state: str = "staging"
+    state_at: str = "2026-11-10T10:00:00Z"
+
+
+@dataclass(frozen=True)
+class Posting:
+    role: str
+    brief: str
+    after: int = 0
+    pruning: bool = False
+    archiving: bool = False
+    threshold: int = 0
+
+
+STAGE = Posting(role="promoter", brief="")
+ARCHIVIST = Posting(role="archivist", brief="", archiving=True)
+NOW = "2026-11-10T11:00:00Z"
+
+
+def stage_of(by_state):
+    return lambda state: by_state.get(state)
+
+
+def test_the_title_of_a_stage_steward_says_the_name_of_the_board_and_the_archivist_its_own():
+    assert title_of(STAGE, "staging", "Debussy") == "Stage Steward de l'état staging du board Debussy"
+    assert title_of(ARCHIVIST, "prod", "Debussy") == "Archiviste de l'état prod du board Debussy"
+
+
+def test_the_stage_steward_is_told_in_the_order_the_cards_entered_what_is_there_and_whence_each_came():
+    a, b = Alive(2, state_at="2026-11-10T09:00:00Z"), Alive(1)
+    waiting = due([b, a], {}, stage_of({"staging": STAGE}), NOW, [])
+    assert [c.id for c, _ in waiting] == [2, 1]  # by the time they entered, then their number
+    out = noticed(waiting, [b, a], {2: ["build", "staging"], 1: ["staging"]}, lambda s: "")
+    assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
+    assert "née là" in out[1].text and not out[0].archiving
+    assert isinstance(out[0], Notice) and (out[0].state, out[0].card.state_at) == ("staging", a.state_at)
+
+
+def test_a_card_told_its_entry_is_not_told_again_and_a_state_that_names_no_steward_tells_nothing():
+    a = Alive(1)
+    stage = stage_of({"staging": STAGE})
+    assert due([a], {1: ("staging", a.state_at)}, stage, NOW, []) == []
+    assert due([Alive(2, "T", "build")], {}, stage, NOW, []) == []
+    again = Alive(1, state_at="2026-11-10T10:30:00Z")  # entering again is another entry
+    assert len(due([again], {1: ("staging", a.state_at)}, stage, NOW, [])) == 1
+
+
+def test_a_card_put_aside_is_summoned_by_no_one():
+    assert due([Alive(1)], {}, stage_of({"staging": STAGE}), NOW, [1]) == []
+
+
+def test_a_stage_steward_that_waits_is_told_once_the_card_stayed_long_enough():
+    slow = Posting(role="promoter", brief="", after=30)
+    stage = stage_of({"staging": slow})
+    assert due([Alive(1)], {}, stage, "2026-11-10T10:29:00Z", []) == []
+    (waiting,) = due([Alive(1)], {}, stage, "2026-11-10T10:30:00Z", [])
+    assert "depuis 2026-11-10T10:00:00Z" in noticed([waiting], [Alive(1)], {}, lambda s: "")[0].text
+
+
+def test_the_archivist_is_told_the_data_of_a_finished_card_and_those_notices_count_on_its_budget():
+    done = Alive(1, state="prod")
+    waiting = due([done], {}, stage_of({"prod": ARCHIVIST}), NOW, [])
+    (n,) = noticed(waiting, [done], {}, lambda s: "success")
+    assert n.archiving and "livrée" in n.text

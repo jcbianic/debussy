@@ -66,7 +66,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V27               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V28               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -106,11 +106,11 @@ from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
 from debussy.card.births import Learn, RoutineRun
-from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state, post_of
+from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state, post_of, steward_name
 from debussy.card.change import Change
 from debussy.card.lines import Measure
 from debussy.card.measure import TRACKABLE
-from debussy.card.model import DENIED, ENTRY_KINDS, Job
+from debussy.card.model import DENIED, ENTRY_KINDS, Job, relief_rank
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
     SCHEMA_V1,
@@ -140,6 +140,7 @@ from debussy.card.store import (
     SCHEMA_V25,
     SCHEMA_V26,
     SCHEMA_V27,
+    SCHEMA_V28,
 )
 from debussy.card.views import (
     AgentWork,
@@ -288,6 +289,7 @@ __all__ = [
     "SCHEMA_V25",
     "SCHEMA_V26",
     "SCHEMA_V27",
+    "SCHEMA_V28",
     "TRACKABLE",
     "WORD",
     "AgentWork",
@@ -361,5 +363,7 @@ __all__ = [
     "Written",
     "checked_state",
     "post_of",
+    "relief_rank",
+    "steward_name",
     "wire",
 ]

@@ -123,7 +123,7 @@ from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, task_outcome
-from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
+from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -143,6 +143,7 @@ from debussy.card.views import (
     BoardLine,
     BoardLines,
     BoardReleases,
+    BoardSignals,
     BoardStats,
     BoardStays,
     Born,
@@ -207,6 +208,7 @@ from debussy.card.views import (
     Reviewed,
     RoutineCards,
     SessionHome,
+    SignalCard,
     Split,
     SplitGroup,
     StateLineView,
@@ -656,11 +658,11 @@ class Cards:
 
         def moved(now: CardEntry) -> None:
             self._pass.announce(now.board, caller)
-            self._pass.stage(now.board, caller, ARCHIVED_PER_PASS)
             self._pass.wakes(now.board, caller)
             if now.parent:
                 # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
                 self._pass.reunions(now.board, caller)
+            self._boards.entered_state(now.board, caller)  # then Board's: the stage steward of the state, or the archivist (card 410, T2)
 
         return _Made(at, "state", change.to, then=moved if c.board else None)
 
@@ -2557,14 +2559,15 @@ class Cards:
         rules = cycles if cycles is not None else Cycles.none()
         owners = [d.owner(c.id) for c in cards]
         ends = [s.id for s in rules.cards.states if s.end]
-        off = self._boards.holding(board).off if cycles is not None else {}  # Board's, read outside the lock: the ledger alone
+        hold = self._boards.holding(board) if cycles is not None else None  # Board's, read outside the lock: the ledger alone
+        off = hold.off if hold else {}
         with self._lock:
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *rules.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
             family = self._families(cards, rules, weighed)
             told = self._store.told("watch", (c.id for c in cards))
-            staged = self._store.told("stage", (c.id for c in cards))
+            staged = {c.id: hold.staged[c.id] for c in cards if hold and c.id in hold.staged}
             missed = self._missed(cards, cycles)
             kept = self._store.watched(board) if cycles is not None else {}
             line = {c.id: c for c in cards if c.archived_at is None}
@@ -2880,7 +2883,7 @@ class Cards:
         """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board; then the servers of the
         instance are swept by the Chantier (ADR 0097), the lock released: one past its end of life is stopped, a lost one cleaned, an
         orphan of a gateway that fell taken again. Idempotent."""
-        released = self._pass.run(ARCHIVED_PER_PASS)
+        released = self._pass.run()
         self._worksite.sweep(time.time())
         return released
 
@@ -2897,6 +2900,21 @@ class Cards:
             taken=len(turns.active) + len(turns.waiting),
             live=len(live),
             last={r: OpenedCard(card=c.id, at=c.created_at, live=c.id in live) for r, c in last.items() if c.id is not None},
+        )
+
+    def signals(self, board: str, entered: Iterable[int] = ()) -> BoardSignals:
+        """What Board reads of a board's cards to run its stewards (ADR 0065, D2), the ledger alone: the cards not archived, the ones put aside, and
+        for the cards `entered` names the states each went through, the last their own. Read by name, once; it grows by fields."""
+        board = checked_id(board)
+        asked = [*dict.fromkeys(entered)]
+        with self._lock:
+            live = self._store.listed(board=board)
+            aside = self._store.paused(c.id for c in live)
+            moves = self._journals.of_each([d.owner(c) for c in asked], ("state",)) if asked else {}
+        return BoardSignals(
+            cards=[SignalCard(id=c.id, title=c.title, state=c.state, state_at=c.state_at) for c in live],
+            aside=sorted(aside),
+            entered={c: [e.text for e in moves[d.owner(c)]] for c in asked},
         )
 
     def stewards(self, board: str) -> Stewards:
@@ -2918,7 +2936,8 @@ class Cards:
         for a in owned[f"board:{board}"].assignments:  # the newest first
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
-        off = self._boards.holding(board).off
+        hold = self._boards.holding(board)
+        off = hold.off
         guarded = cycles.cards.watched
         unfinished, activities, spoke, facts_of = self._unfinished(board, cycles) if guarded else ([], {}, {}, {})
         candidates = self._signalled(cycles, unfinished, activities, spoke, facts_of) if guarded else []
@@ -2927,7 +2946,7 @@ class Cards:
         with self._lock:
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", {c.id for c in unfinished} | {c.id for c, *_ in candidates})
-            stage_keys = self._store.told("stage", (c.id for c in every))
+            stage_keys = {c.id: hold.staged[c.id] for c in every if c.id in hold.staged}
             lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
             signals = self._journals.last([d.owner(c.id) for c in live], ("watch",)) if guarded else {}
             moves = self._journals.of_each([d.owner(c) for c in stage_keys], ("state",))

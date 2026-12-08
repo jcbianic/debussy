@@ -1763,6 +1763,25 @@ class RoutineCards(View):
     last: dict[str, OpenedCard] = {}
 
 
+class SignalCard(View):
+    """A card alive as Board's stewards read it (`Cards.signals`): its number, its title, the state it is in and since when."""
+
+    id: int
+    title: str
+    state: str = ""
+    state_at: str = ""
+
+
+class BoardSignals(View):
+    """What Board reads of a board's cards to run its stewards (`Cards.signals`, ADR 0065, D2): the cards not archived (those at an end state too), the
+    ones put aside (`aside`: told nothing), and the states some of them went through, the last their own (`entered`, the cards asked for).
+    It grows by fields."""
+
+    cards: list[SignalCard] = []
+    aside: list[int] = []
+    entered: dict[int, list[str]] = {}
+
+
 class WatchedCard(View):
     """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
     try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is

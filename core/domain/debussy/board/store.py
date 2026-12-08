@@ -11,7 +11,9 @@ module Journal keeps it, as the owner `board:<id>` (ADR 0065, D7). The file's ma
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from typing import Any
 
@@ -161,6 +163,17 @@ SCHEMA_V18 = """
     INSERT INTO board_post_off (board, post, since) SELECT board, what, since FROM card_off WHERE what NOT LIKE 'routine:%';
 """
 
+# What Board told its stewards about a card, once per entry (card 410, T2), as `card_told` keeps what the pass of Card tells: `kind` says what (`stage`:
+# the entry told to the state's stage steward), `key` the entry, a JSON list (the state and its `state_at`). One row per card and kind. The `board` is
+# kept so that a board's proofs are read in one query and leave with it; no foreign key, a card's number is never reused. The `stage` rows of
+# `card_told` are taken over with the board of their card, and Card drops them.
+SCHEMA_V19 = """
+    CREATE TABLE board_told (board TEXT NOT NULL, card_id INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (card_id, kind));
+    CREATE INDEX board_told_board ON board_told (board, kind);
+    INSERT INTO board_told (board, card_id, kind, key)
+        SELECT c.board, t.card_id, t.kind, t.key FROM card_told t JOIN cards c ON c.id = t.card_id WHERE t.kind = 'stage' AND c.board != '';
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -260,6 +273,24 @@ class BoardStore:
         else:
             self._db.execute("INSERT OR IGNORE INTO board_post_off (board, post, since) VALUES (?, ?, ?)", (id, post, since))
 
+    def told(self, id: str, kind: str, cards: Iterable[int] | None = None) -> dict[int, tuple[str, ...]]:
+        """What the board's stewards were told of its cards, `kind` by `kind`: the entry (its key's parts) each card was told it at; of `cards` only, when given."""
+        found = {
+            int(r[0]): tuple(json.loads(r[1]))
+            for r in self._db.execute("SELECT card_id, key FROM board_told WHERE board=? AND kind=?", (id, kind))
+        }
+        return found if cards is None else {c: found[c] for c in cards if c in found}
+
+    def set_told(self, id: str, card: int, kind: str, key: tuple[str, ...] | None) -> None:
+        """The card marked told what `kind` says at `key`, or, None, no more."""
+        if key is None:
+            self._db.execute("DELETE FROM board_told WHERE card_id=? AND kind=?", (card, kind))
+        else:
+            self._db.execute(
+                "INSERT INTO board_told (board, card_id, kind, key) VALUES (?, ?, ?, ?) ON CONFLICT(card_id, kind) DO UPDATE SET board=excluded.board, key=excluded.key",
+                (id, card, kind, json.dumps(list(key))),
+            )
+
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
         r = self._db.execute("SELECT since FROM board_pause WHERE board=?", (id,)).fetchone()
@@ -352,6 +383,7 @@ class BoardStore:
             "board_issue_groups",
             "board_routine_off",
             "board_post_off",
+            "board_told",
             "board_hidden",
         ):
             self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))

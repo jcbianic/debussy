@@ -1078,11 +1078,11 @@ TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-le
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the mother's `state_at` and the
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `wake`, `watch`, `children` (the mother's `state_at` and the
     states of the gates open that read her sub-cards) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
     or its state and `state_at`). `keeper`: the task steward that keeps the card, for a `watch`."""
 
-    kind: Literal["line", "stage", "wake", "watch", "children"] | TargetKind
+    kind: Literal["line", "wake", "watch", "children"] | TargetKind
     key: tuple[str, ...] | None
     keeper: str = ""
 
@@ -1093,13 +1093,12 @@ Wake = Callable[[str, Caller], bool]  # text, caller -> told: whom a card enteri
 @dataclass(frozen=True)
 class Summons:
     """What the pass tells about a card, once per entry: `text`, to its handler, to `steward` or by `wake`, and the `proof` kept
-    when it was told. `archiving`: it counts on the archivist's budget of the pass."""
+    when it was told."""
 
     card: CardEntry
     text: str
     proof: Proof
     steward: Steward | None = None
-    archiving: bool = False
     wake: Wake | None = None
     ask: tuple[str, str] | None = None  # (kind, text): the line the core writes to the Director's journal with the proof, as `engine`
     tell: bool = True  # False: nobody is told (a task steward past its tries), only `ask` is written
@@ -1137,51 +1136,8 @@ def announced(
 
 
 def stage_told(key: Sequence[str] | None, c: CardEntry) -> bool:
-    """Whether the stage steward of the state `c` is in was told this entry (`key`: what `card_told` kept for it, the state and its `state_at`)."""
+    """Whether the stage steward of the state `c` is in was told this entry (`key`: what Board kept for it in `board_told`, the state and its `state_at`)."""
     return key == (c.state, c.state_at)
-
-
-def staged(
-    board: str,
-    live: Sequence[CardEntry],
-    told: Mapping[int, tuple[str, ...]],
-    stage: Callable[[str], Posting | None],
-    now: str,
-    outcome: Callable[[str], str],
-    entered: Callable[[int], Sequence[str]],
-    named: str = "",
-    aside: Iterable[int] = (),
-) -> list[Summons]:
-    """What each card that entered a state naming a stage steward is told, in the order they entered, once per entry: to the steward
-    (when its state says `steward_after`, once the card has stayed that long); a final state that names the archivist tells it the
-    card's data. `entered`: the states a card went through, the last one this. `named`: the board's name, what its title says (its id when empty).
-    `aside`: the cards put aside, summoned by no one (their proof is not written: they are due once resumed)."""
-    out: list[Summons] = []
-    away = set(aside)
-    for c in sorted(live, key=lambda c: (c.state_at, c.id)):
-        o = stage(c.state)
-        if c.id in away or o is None or stage_told(told.get(c.id), c) or (o.after and shifted(c.state_at, o.after * 60) > now):
-            continue
-        if o.archiving:
-            text = archiving(c, outcome(c.state), o.pruning)
-        else:
-            came = entered(c.id)
-            there = [x.id for x in live if x.state == c.state and x.id != c.id]
-            where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
-            sojourn = f"est dans l'état `{c.state}` depuis {c.state_at}" if o.after else f"est entrée dans l'état `{c.state}`"
-            text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
-                f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
-            )
-            text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), stage_steward(board, c.state, o, named), o.archiving))
-    return out
-
-
-def stage_steward(board: str, state: str, o: Posting, named: str = "") -> Steward:
-    """The steward of a state of `board` as `o` posts it (the stage steward, or the archivist of a final state): its name, its title and
-    its thread. What `staged` tells and what an answer to a question it asked is told to (`answer_route`)."""
-    title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {state} du board {named or board}"
-    return Steward(board, steward_name(board, state), title, o, f"stage:{state}")
 
 
 @dataclass(frozen=True)
@@ -1245,13 +1201,6 @@ def relief_rank(agents: Sequence[Any], key: str) -> int:
     if me is None:
         return 0
     return sum(1 for a in agents if post_of(a.thread) == post_of(me.thread) and a.id <= me.id)
-
-
-def staged_text(agent: str, n: int, relief: bool) -> str:
-    """What a `staged` line says: the agent told, and its relief by rank, or that the notice waits for the next relief."""
-    if relief:
-        return f"annoncée à {agent}, gardée pour sa relève"
-    return f"annoncée à {agent}, relève {n}" if n else f"annoncée à {agent}"
 
 
 def woken(
@@ -1442,15 +1391,6 @@ def _stopped(c: CardEntry, since: str, now: str, silent: bool = False) -> str:
         f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min) et le task steward n'a pas pu la relancer. "
         "Que faire : la relancer, la déplacer, ou la fermer ?"
     )
-
-
-def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
-    """What the archivist is told of a card that stayed at a final state: the data (the card, its state and since when, delivered or
-    closed, whether the instance asks to prune) and where to read it; what to do is its agent's instructions (ADR 0055, D6)."""
-    how = "livrée" if outcome == "success" else "fermée sans être livrée"
-    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
-    ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
-    return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
 
 
 def waits_for_the_director(word: str, failure: str) -> bool:
