@@ -168,6 +168,33 @@ def test_agent_show_says_its_mcp_servers(world, monkeypatch):
     assert line('mcp = ["github"]\n', "[github]\ncommand = 1\n").startswith("MCP: github  ! mcp.toml.github : ")
 
 
+@pytest.mark.proves("428:C4")
+def test_agent_show_says_its_hooks_and_why_a_launch_is_refused(world, monkeypatch):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "hooks").mkdir(exist_ok=True)
+    script = root / "hooks" / "no-full-tests.py"
+    script.write_text("#!/usr/bin/env -S python3 -I\n")
+    script.chmod(0o755)
+    (root / "hooks.toml").write_text(
+        '[no-full-tests]\nevent = "PreToolUse"\nmatcher = "Bash"\ncommand = "instance:hooks/no-full-tests.py"\n'
+    )
+
+    def shown(toml):
+        (root / "agents" / "lead.toml").write_text(toml)
+        return agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
+
+    assert not [x for x in shown('model = "opus"\n') if "hook" in x]
+    assert "hook no-full-tests  PreToolUse  Bash  instance:hooks/no-full-tests.py" in shown('hooks = ["no-full-tests"]\n')
+    out = shown('hooks = ["no-full-tests", "ghost"]\n')
+    assert "hook ghost  (not defined)" in out
+    assert "  ! le hook 'ghost' n'est pas défini dans hooks.toml" in out
+    out = shown('harness = "vibe"\nhooks = ["no-full-tests"]\n')
+    assert "  ! hooks not held by vibe" in out
+    as_json = json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["agent"]
+    assert (as_json["hooks"][0]["name"], as_json["hooks_problem"], as_json["hooks_unheld"]) == ("no-full-tests", "", True)
+
+
 def test_agent_show_says_the_state_of_its_connectors(world, monkeypatch):
     root = world.folder.parent
     (root / "agents").mkdir(exist_ok=True)

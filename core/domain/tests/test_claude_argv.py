@@ -21,8 +21,8 @@ from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
-from debussy.session import Kit, Sessions, Start, Tell
-from debussy.session.claude import ClaudeLocal
+from debussy.session import Hook, Kit, Sessions, Start, Tell
+from debussy.session.claude import ClaudeLocal, joined
 from debussy.session.places import PlaceKey
 
 DENIED = ("Bash(debussy ticket close *)", "WebFetch")  # what the instance's bricks above deny every agent
@@ -310,6 +310,17 @@ def test_a_resume_is_given_the_same_hooks(world, tmp_path):
     wired.settle(2)
     second = wired.normal(wired.seen()[1])
     assert second[-2:] == ["--resume", "sid-0001"] and flags(second, "--settings") == flags(first, "--settings")
+
+
+@pytest.mark.proves("428:C5")
+def test_a_script_whose_path_needs_quotes_is_given_quoted_and_under_its_event():
+    hook = Hook(event="PostToolUse", matcher="*", command="instance:hooks/mon garde.py")
+    found = joined({"PreToolUse": HOOKS["PreToolUse"]}, (hook,), lambda key: "/my instance/" + key.partition(":")[2])
+    assert found == {
+        **HOOKS,
+        "PostToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "'/my instance/hooks/mon garde.py'"}]}],
+    }
+    assert joined({}, (), str) == {}
 
 
 # ---- a launch and a send

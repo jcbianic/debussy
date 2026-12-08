@@ -398,6 +398,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
             "MCP: " + ("(account)" if a.mcp is None else ", ".join(a.mcp) or "none") + (f"  ! {a.mcp_problem}" if a.mcp_problem else ""),
             *[f"  ! {x}" for x in (a.error,) if x],
+            *_hooks(a),
             *[f"post {p.post}  on {p.scope_name} ({p.scope})" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
@@ -420,6 +421,16 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(debussy.assignments.agent(name.strip()), as_json, text)
+
+
+def _hooks(a: Any) -> list[str]:
+    """The lines of the hooks an agent names in `agent show` (ADR 0118): one per hook, then why a launch of it is refused and that its harness
+    holds none. Nothing for an agent that names none."""
+    return [
+        *[f"hook {h.name}  {h.event}  {h.matcher}  {h.command}" if h.event else f"hook {h.name}  (not defined)" for h in a.hooks],
+        *([f"  ! {a.hooks_problem}"] if a.hooks_problem else []),
+        *([f"  ! hooks not held by {a.harness}"] if a.hooks_unheld else []),
+    ]
 
 
 def _connectors(c: AgentConnectors) -> list[str]:
