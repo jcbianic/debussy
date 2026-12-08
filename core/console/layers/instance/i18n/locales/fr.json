@@ -79,6 +79,54 @@
       "change": "Changer l'image",
       "remove": "Retirer l'image"
     },
+    "setup": {
+      "label": "Mise en route",
+      "title": "Mise en route",
+      "count": "{n} étapes sur 7",
+      "none": "l'intendant",
+      "step": {
+        "product": "Product déclaré",
+        "library": "Source debussy-templates branchée",
+        "steward": "Intendant tiré, avec sa persona",
+        "proposal": "Proposition demandée à l'intendant",
+        "board": "Board tiré",
+        "agents": "Au moins un agent en plus",
+        "card": "Première carte créée"
+      },
+      "short": {
+        "product": "Product",
+        "library": "Templates",
+        "steward": "Intendant",
+        "proposal": "Proposition",
+        "board": "Board",
+        "agents": "Agents",
+        "card": "1re carte"
+      },
+      "equip": {
+        "hint": "Cette étape se fait dans un terminal :",
+        "copy": "Copier",
+        "copied": "Commande copiée",
+        "copyFailed": "Copie impossible"
+      },
+      "propose": "Laisser l'intendant proposer",
+      "invite": "{name} lit ton dépôt et te propose un board et une équipe. Il ne modifie rien et ne tire rien sans toi.",
+      "resume": "Reprendre la conversation avec {name}",
+      "board": "Tirer un board",
+      "agents": "Tirer des agents",
+      "card": "Ouvrir un board",
+      "ask": {
+        "prime": "Analyse le dépôt {product} et propose-moi un board et une équipe adaptés.",
+        "placeholder": "Dis à l'intendant ce qu'il doit savoir de ton travail",
+        "aria": "Ce que tu demandes à l'intendant",
+        "send": "Lancer l'analyse",
+        "hint": "Tu poursuis la conversation sur la page du sujet.",
+        "close": "Fermer",
+        "suggestions": "Ajouter à la demande",
+        "alone": "Je travaille seul.",
+        "review": "Mes PR passent par une revue humaine.",
+        "light": "Je veux un flux léger."
+      }
+    },
     "extension": {
       "none": "L'instance ne déclare aucune extension.",
       "talk": "Discuter",

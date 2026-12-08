@@ -79,6 +79,54 @@
       "change": "Change the image",
       "remove": "Remove the image"
     },
+    "setup": {
+      "label": "Setup",
+      "title": "Setup",
+      "count": "{n} of 7 steps",
+      "none": "the steward",
+      "step": {
+        "product": "Product declared",
+        "library": "debussy-templates source plugged",
+        "steward": "Steward drawn, with its persona",
+        "proposal": "Proposal asked of the steward",
+        "board": "Board drawn",
+        "agents": "At least one more agent",
+        "card": "First card made"
+      },
+      "short": {
+        "product": "Product",
+        "library": "Templates",
+        "steward": "Steward",
+        "proposal": "Proposal",
+        "board": "Board",
+        "agents": "Agents",
+        "card": "1st card"
+      },
+      "equip": {
+        "hint": "This step is done in a terminal:",
+        "copy": "Copy",
+        "copied": "Command copied",
+        "copyFailed": "Could not copy"
+      },
+      "propose": "Let the steward propose",
+      "invite": "{name} reads your repository and proposes a board and a team. It changes nothing and draws nothing without you.",
+      "resume": "Resume the conversation with {name}",
+      "board": "Draw a board",
+      "agents": "Draw agents",
+      "card": "Open a board",
+      "ask": {
+        "prime": "Analyse the {product} repository and propose a board and a team that fit it.",
+        "placeholder": "Tell the steward what it should know about your work",
+        "aria": "What you ask of the steward",
+        "send": "Start the analysis",
+        "hint": "You carry on the conversation on the subject's page.",
+        "close": "Close",
+        "suggestions": "Add to the request",
+        "alone": "I work alone.",
+        "review": "My PRs go through a human review.",
+        "light": "I want a light flow."
+      }
+    },
     "extension": {
       "none": "The instance declares no extension.",
       "talk": "Discuss",

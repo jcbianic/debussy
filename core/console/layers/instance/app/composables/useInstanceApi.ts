@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceSetup, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -30,6 +30,11 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   start: (text: string, files: Upload[] = []) => gateway<InstanceTold>("/api/instance/sessions", { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
   /** The extensions the instance declares and how each loaded (as at its start). */
   extensions: () => gateway<InstanceExtension[]>("/api/instance/extensions"),
+  /** Where the instance stands in its setup (reads files: when the region is shown and after its acts, never on a period); 404 when Debussy runs bare. */
+  setup: () => gateway<InstanceSetup>("/api/instance/setup"),
+  /** The steward's proposal (ADR 0117): a new subject on the thread `setup`, told the Product and the steps; the text may be empty. */
+  startSetup: (text: string, files: Upload[] = []) =>
+    gateway<InstanceTold>("/api/instance/setup/sessions", { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
   /** A new session of the instance on its extensions, or on one (`extension`: its name): it edits debussy.toml, never the console. */
   startExtensions: (text: string, extension: string | null, files: Upload[] = []) =>
     gateway<InstanceTold>("/api/instance/extensions/sessions", { method: "POST", body: { text, extension, ...(files.length ? { files } : {}) } }),
