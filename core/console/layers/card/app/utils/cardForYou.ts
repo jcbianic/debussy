@@ -47,12 +47,13 @@ function waits(d: CardWaitsOn, news: CardNews): Wait[] {
   return now;
 }
 
-/** The tab a card's page opens on: the view of the first entry of « À toi » (see `waits`), else the type deposited last, else its journal. */
+/** The tab a card's page opens on: the view of the first entry of « À toi » (see `waits`), else the type deposited last, else the talk with the handler: never the journal (reached by its own tab). */
 export function cardOpening(d: CardWaitsOn, news: CardNews): string {
   const first = waits(d, news)[0];
-  if (first) return first.tab;
+  // A verdict with no piece to judge lists the journal, but the page still opens on the talk.
+  if (first) return first.tab === CARD_JOURNAL_TAB ? CARD_TALK_TAB : first.tab;
   const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((x) => x.id)));
-  return d.groups.flatMap((g) => g.types).filter((s) => s.count > 0).sort((a, b) => last(b) - last(a))[0]?.type ?? CARD_JOURNAL_TAB;
+  return d.groups.flatMap((g) => g.types).filter((s) => s.count > 0).sort((a, b) => last(b) - last(a))[0]?.type ?? CARD_TALK_TAB;
 }
 
 /** « À toi », in the order of priority of `waits`. An entry of `kept` (what was listed before) that no longer waits stays in its place, `done`;
