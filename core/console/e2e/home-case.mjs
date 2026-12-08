@@ -71,8 +71,9 @@ export async function threadsCase(context) {
     conversation("a", titles[0], state.a, 30), conversation("b", titles[1], "director", 20), conversation("c", titles[2], "director", 10),
   ] } }));
   for (const key of ["a", "b", "c"]) {
-    await context.route(`**/api/sessions/s-${key}`, (route) => route.request().method() === "GET" ? route.fulfill({ json: { session: session(`s-${key}`, titles[key.charCodeAt(0) - 97]), runs: [], messages: [] } }) : route.fallback());
-    await context.route(`**/api/sessions/s-${key}/messages`, (route) => { replied.push(key); if (key === "a") state.a = "agent"; return route.fulfill({ json: { outcome: "resumed", why: "" } }); });
+    await context.route(new RegExp(`/api/sessions/s-${key}(\\?.*)?$`), (route) => route.request().method() === "GET" ? route.fulfill({ json: { session: session(`s-${key}`, titles[key.charCodeAt(0) - 97]), runs: [], messages: [] } }) : route.fallback());
+    await context.route(new RegExp(`/api/sessions/s-${key}/trace$`), (route) => route.fulfill({ json: { runs: [] } }));
+    await context.route(new RegExp(`/api/sessions/s-${key}/messages$`), (route) => { replied.push(key); if (key === "a") state.a = "agent"; return route.fulfill({ json: { outcome: "resumed", why: "" } }); });
   }
   return { titles, replied };
 }

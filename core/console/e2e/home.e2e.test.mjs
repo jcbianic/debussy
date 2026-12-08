@@ -132,17 +132,17 @@ test("the panel steps through the list as it was opened: 1 / 3, next, a reply le
     await title.waitFor();
     assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
     assert.equal(await panel.locator("[data-act=pile-prev]").isDisabled(), true, "nothing before the first");
-    await panel.locator("[data-test=panel-reply] textarea").fill("Brouillon du premier");
+    await panel.locator("[data-test=panel-reply]").fill("Brouillon du premier");
     await panel.locator("[data-act=pile-next]").click();
     await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
     assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
-    assert.equal(await panel.locator("[data-test=panel-reply] textarea").inputValue(), "", "the draft stayed with its thread");
+    assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "", "the draft stayed with its thread");
     await panel.locator("[data-act=pile-prev]").click();
     await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
-    assert.equal(await panel.locator("[data-test=panel-reply] textarea").inputValue(), "Brouillon du premier");
-    await panel.locator("[data-test=panel-reply] textarea").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
+    assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "Brouillon du premier");
+    await panel.locator("[data-test=panel-reply]").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
     await tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");
-    await tab.locator("[data-test=thread][data-state=agent]", { hasText: titles[0] }).waitFor();
+    await tab.locator("[data-test=thread][data-state=director]", { hasText: titles[0] }).waitFor({ state: "detached" });   // it left « À toi »: the list behind has moved
     assert.deepEqual(replied, ["a"]);
     await panel.locator("[data-act=pile-next]").click();
     await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
