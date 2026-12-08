@@ -21,8 +21,8 @@ export function doorCurtain(reach: "up" | "down" | "failed", readFailed: boolean
 
 /** The kernel's rules for a login, a display name and a password (`kernel/director.py`): the gateway decides, the console only spares a round trip. */
 export const PASSWORD_MIN = 12;
-export const NAME_MAX = 60;
-export const LOGIN_RULE = /^[a-z][a-z0-9-]{0,31}$/;
+const NAME_MAX = 60;
+const LOGIN_RULE = /^[a-z][a-z0-9-]{0,31}$/;
 
 export type FoundingForm = { key: string | null; login: string; name: string; password: string; again: string };   // `key`: null when the link carried it
 export type FoundingFault = { field: "key" | "login" | "name" | "password" | "again"; problem: "empty" | "login" | "name" | "short" | "mismatch" };
