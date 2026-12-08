@@ -153,6 +153,33 @@ test("the panel steps through the list as it was opened: 1 / 3, next, a reply le
   } finally { await mine.close(); }
 });
 
+test("j and k step the panel outside the reply field; in the field, j is written", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles } = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
+    const at = panel.locator("[data-test=pile-at]");
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await panel.locator("[data-test=thread-title]").waitFor();
+    const reply = panel.locator("[data-test=panel-reply]");
+    await reply.fill("");
+    await reply.press("j");   // in the field, j is a letter: the thread stays
+    assert.equal(await reply.inputValue(), "j");
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
+    await panel.locator("[data-test=thread-title]").click();   // the focus leaves the field
+    await tab.keyboard.press("j");
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
+    await tab.keyboard.press("k");
+    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
+    assert.equal(await reply.inputValue(), "j", "the draft stayed with its thread");
+  } finally { await mine.close(); }
+});
+
 test("closing from the panel shows the next thread, « 2 / 2 »; closing the last leads to the end of the pile, then back and home", { timeout: 180_000 }, async () => {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
