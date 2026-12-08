@@ -242,7 +242,7 @@
       "conflictHint": "Rien n'est perdu. Un agent résout le conflit, puis on publie à nouveau.",
       "failedHead": "Échec",
       "mergedHead": "Fusionné, pas aligné",
-      "mergedHint": "L'instance tourne encore sur sa définition d'avant. Elle s'aligne dès que son dépôt n'a plus de modification en cours (ci-dessus)."
+      "mergedHint": "La racine est le dossier de l'instance. Elle tourne encore sur sa définition d'avant et s'aligne dès que la cause est levée."
     },
     "update": {
       "lagVersion": "{n} version | {n} versions",

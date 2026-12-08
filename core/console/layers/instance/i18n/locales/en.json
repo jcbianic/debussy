@@ -242,7 +242,7 @@
       "conflictHint": "Nothing is lost. An agent resolves the conflict, then it is published again.",
       "failedHead": "Failed",
       "mergedHead": "Merged, not aligned",
-      "mergedHint": "The instance still runs on its previous definition. It aligns as soon as its repository has no change in progress (above)."
+      "mergedHint": "The root is the instance's folder. It still runs on its previous definition and aligns as soon as the cause is cleared."
     },
     "update": {
       "lagVersion": "{n} version | {n} versions",

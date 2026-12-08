@@ -147,7 +147,7 @@ const everyState = () => [
   waiting({ outcome: out({ state: "published", at: new Date(NOW - 60000).toISOString(), invalid: ["x"] }) }),
   waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent", url: "" }) }),
   waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "GitHub ne répond pas", url: "" }) }),
-  waiting({ outcome: out({ state: "align_refused", why: "la racine ne peut pas être alignée : fichier suivi modifié : a", blockers: ["fichier suivi modifié : a"] }) }),
+  waiting({ outcome: out({ state: "align_refused", why: "la racine ne peut pas être alignée : …", blockers: ["la racine est sur la branche x, pas sur main", "la racine a 2 commit(s) que le distant n'a pas", "fichier suivi modifié : a"] }) }),
 ];
 
 test("414:C9 the window repeats nothing of the pill: its head is its icon and its title, no progress bar", async () => {
@@ -165,7 +165,8 @@ test("414:C9 the window says no Git word without its meaning", async () => {
   for (const w of everyState()) {
     const { find } = await mount(DraftPill, props(w));
     const said = text(find("[data-test=draft-pop]"));
-    assert.doesNotMatch(said, /racine|branche par défaut/i, "the whole rendered text, the engine's reason included");
+    assert.doesNotMatch(said, /branche par défaut/i, "the whole rendered text, the engine's reason included");
+    if (/racine/i.test(said)) assert.match(said, /La racine est le dossier de l'instance/, "the root is said once, in plain words");
   }
 });
 
@@ -177,4 +178,13 @@ test("414 the pill's name says no « # » alone without a pull request, and the 
   assert.match(one.getAttribute("aria-label")!, /1 invalide,/);
   const two = await pillOf(waiting({ outcome: out({ state: "published", at: late, invalid: ["x", "y"] }) }));
   assert.match(two.getAttribute("aria-label")!, /2 invalides,/);
+});
+
+test("414:C9 a merge not aligned with no cause listed keeps its reason, with no empty list, no « 0 » and no « ci-dessus »", async () => {
+  const { find, findAll } = await mount(DraftPill, props(waiting({ outcome: out({ state: "align_refused", why: "le distant ne répond pas : la racine reste où elle est", blockers: [] }) })));
+  assert.equal(findAll("[data-test=draft-blocker]").length, 0);
+  assert.equal(find(".draft-pop__list"), null, "no empty list");
+  assert.equal(find(".draft-pill__chip"), null, "no « 0 » case");
+  assert.match(text(find("[data-test=draft-why]")), /le distant ne répond pas/);
+  assert.doesNotMatch(text(find("[data-test=draft-pop]")), /ci-dessus/);
 });

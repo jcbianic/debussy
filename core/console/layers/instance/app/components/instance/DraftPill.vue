@@ -68,7 +68,9 @@ function restart() { open.value = false; emit("restart"); }
       <UIcon :name="icon" class="icon-s" />
       <span v-if="word" class="draft-pill__word">{{ word }}</span>
       <span v-if="state === 'published' && pr">#{{ pr }}</span>
-      <span v-if="state === 'align_refused'" class="draft-pill__chip"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o?.blockers.length }}</span>
+      <template v-if="state === 'align_refused'">
+        <span v-if="o?.blockers.length" class="draft-pill__chip"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o.blockers.length }}</span>
+      </template>
       <template v-else-if="state === 'published'">
         <span v-if="o?.invalid.length" class="draft-pill__chip" data-tone="warn"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o.invalid.length }}</span>
         <span v-if="changes.length" class="draft-pill__chip" data-tone="warn"><UIcon name="i-lucide-rotate-cw" class="icon-s" />{{ changes.length }}</span>
@@ -84,13 +86,13 @@ function restart() { open.value = false; emit("restart"); }
         <a v-if="o?.url && (state === 'published' || state === 'align_refused')" class="draft-pop__pr" :href="o.url" target="_blank" rel="noopener" data-test="draft-pr">
           <UIcon name="i-lucide-git-merge" class="icon-s" /><span class="num">#{{ pr }}</span><span class="draft-pop__title">{{ o.title }}</span><UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <!-- The engine's reason is shown for a failure only: on a conflict or a merge not aligned it repeats the hint (and the blockers) in Git words. -->
-        <BaseNotice v-if="o?.why && state === 'failed'" tone="bad" icon="i-lucide-circle-x" data-test="draft-why">{{ o.why }}</BaseNotice>
+        <!-- The engine's reason is shown for a failure, and for a merge not aligned that lists no cause (a refused fetch, a busy alignment); else it repeats the hint or the causes. -->
+        <BaseNotice v-if="o?.why && (state === 'failed' || (state === 'align_refused' && !o.blockers.length))" :tone="state === 'failed' ? 'bad' : 'warn'" :icon="state === 'failed' ? 'i-lucide-circle-x' : 'i-lucide-file-warning'" data-test="draft-why">{{ o.why }}</BaseNotice>
         <ul v-if="n && state !== 'align_refused' && state !== 'published'" class="draft-pop__list" :data-tone="state === 'conflict' ? 'bad' : undefined">
           <li v-for="s in draft?.subjects" :key="s" data-test="draft-subject"><UIcon name="i-lucide-pencil" class="icon-s" /><span :title="s">{{ s }}</span></li>
         </ul>
         <template v-if="state === 'align_refused'">
-          <ul class="draft-pop__list draft-pop__list--wrap" data-tone="warn"><li v-for="b in o?.blockers" :key="b" data-test="draft-blocker"><UIcon name="i-lucide-file-warning" class="icon-s" /><span>{{ b }}</span></li></ul>
+          <ul v-if="o?.blockers.length" class="draft-pop__list draft-pop__list--wrap" data-tone="warn"><li v-for="b in o?.blockers" :key="b" data-test="draft-blocker"><UIcon name="i-lucide-file-warning" class="icon-s" /><span>{{ b }}</span></li></ul>
         </template>
         <template v-if="state === 'published'">
           <template v-if="o?.invalid.length">
