@@ -44,3 +44,11 @@ export function pileClose(pile: ThreadPile, suite: readonly string[], key: strin
 /** A reply sent in a thread, counted once for the tally. */
 export const pileReplied = (pile: ThreadPile, key: string): ThreadPile =>
   pile.tally.replied.includes(key) ? pile : { ...pile, tally: { ...pile.tally, replied: [...pile.tally.replied, key] } };
+
+/** The threads that entered the list's view (`view`: its keys under the opening's filter) after the opening: added at the end of the pile, once. A thread the pile holds already, closed from the panel or not, is no arrival. From the end of the pile, the first arrival that opens in the panel is shown. */
+export function pileArrive(pile: ThreadPile, view: readonly string[], known: ReadonlyMap<string, HomeThread>): ThreadPile {
+  const fresh = view.filter((key) => !pile.rows.includes(key));
+  if (!fresh.length) return pile;
+  const next = { ...pile, rows: [...pile.rows, ...fresh] };
+  return pile.at === null ? { ...next, at: fresh.find((key) => { const th = known.get(key); return !!th && homeOpensInPanel(th); }) ?? null } : next;
+}

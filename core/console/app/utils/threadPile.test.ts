@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HomeThread } from "./home.ts";
-import { pileClose, pileOpen, pilePlace, pileReplied, pileStep, pileSuite } from "./threadPile.ts";
+import { pileArrive, pileClose, pileOpen, pilePlace, pileReplied, pileStep, pileSuite } from "./threadPile.ts";
 
 const th = (key: string, o: Partial<HomeThread> = {}): HomeThread => ({ key, type: "conversation", state: "director", agent: "Ravel", title: key, place: "", since: "", minutes: 1, session: `s-${key}`, ...o });
 const known = (...ts: HomeThread[]) => new Map(ts.map((t) => [t.key, t]));
@@ -72,4 +72,31 @@ test("the tally counts what was done, dropped and replied, a thread replied once
   pile = pileClose(pile, suiteOf(pile, ...ts), "a", "done");
   pile = pileClose(pile, suiteOf(pile, ...ts), "b", "dropped");
   assert.deepEqual(pile.tally, { done: 1, dropped: 1, replied: ["a"] });
+});
+
+test("an arrival is added at the end of the pile, once, and what the pile already holds is no arrival", () => {
+  const [a, b, c] = [th("a"), th("b"), th("c")];
+  const pile = pileOpen([a, b], "a");
+  const once = pileArrive(pile, ["c", "a", "b"], known(a, b, c));
+  assert.deepEqual(once.rows, ["a", "b", "c"]);
+  assert.deepEqual(pileSuite(once, known(a, b, c)), ["a", "b", "c"]);
+  assert.equal(pileArrive(once, ["c", "a", "b"], known(a, b, c)), once, "the same arrival twice changes nothing");
+});
+
+test("under « Tout », a thread closed from the panel stays in the view but is no arrival: it stays out of the suite", () => {
+  const [a, b] = [th("a"), th("b")];
+  const closed = pileClose(pileOpen([a, b], "a"), ["a", "b"], "a", "done");
+  const after = pileArrive(closed, ["a", "b"], known(th("a", { state: "closed" }), b));
+  assert.equal(after, closed);
+  assert.deepEqual(pileSuite(after, known(th("a", { state: "closed" }), b)), ["b"]);
+});
+
+test("at the end of the pile, the arrival becomes the thread shown; a card that arrives does not", () => {
+  const [a, c, l] = [th("a"), th("c"), th("l", { type: "learning", card: 4 })];
+  const end = pileClose(pileOpen([a], "a"), ["a"], "a", "done");
+  assert.equal(end.at, null);
+  assert.equal(pileArrive(end, ["a", "l"], known(a, l)).at, null);
+  assert.equal(pileArrive(end, ["a", "l", "c"], known(a, l, c)).at, "c");
+  const mid = pileOpen([a], "a");
+  assert.equal(pileArrive(mid, ["a", "c"], known(a, c)).at, "a", "a pile still open keeps its thread");
 });
