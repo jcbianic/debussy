@@ -120,3 +120,16 @@ def test_346_c2_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_
     assert listed["read_only"] == "declared"
     assert [c["name"] for c in listed["conversations"]] == ["talk-plan-satie.2", "talk-plan-satie"]
     assert client.post("/plan/recruits/satie/conversations", json={"text": "x", "conversation": "nope"}).status_code == 404
+
+
+def test_an_intake_is_addressed_to_an_active_director_and_the_addressees_are_listed(client, world):
+    from debussy.kernel.director import Login
+
+    world.logins = [Login("boris", "Boris", "active", False), Login("carl", "Carl", "revoked", False)]
+    client.post("/plan/ideas", json=IDEA)
+    assert client.get("/plan/addressees").json() == [{"login": "boris", "name": "Boris"}]
+    ok = client.post("/plan/changes", json={"key": "intake:1", "change": {"kind": "addressed", "addressee": "boris"}})
+    assert (ok.status_code, ok.json()["before"]["addressee"]) == (200, "")
+    assert client.get("/plan").json()["triage"][0]["addressee"] == "boris"
+    no = client.post("/plan/changes", json={"key": "intake:1", "change": {"kind": "addressed", "addressee": "carl"}})
+    assert (no.status_code, no.json()["code"]) == (422, "ADDRESSEE")

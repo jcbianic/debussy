@@ -12,6 +12,7 @@ POST /plan/features                a feature (`title`, `destination`): 201, its 
 POST /plan/releases               a release (`name`, `date` indicative, `AAAA-MM-JJ`): 201, its view; 422 without a name or with a wrong date. A feature is filed in it, and it is
                                    placed or delivered (the Director's, 409 `DIRECTOR` for any other, 409 `DELIVERED` twice), by `/plan/changes`
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
+GET  /plan/addressees              the Directors an intake may be addressed to (active logins, `login` and `name`): a file outside the ledger, read when the triage opens, never polled. An intake is addressed by `/plan/changes` (`kind: addressed`; 422 `ADDRESSEE`, 409 `ARMED`)
 GET  /plan/recruits                the plan's team (`recruits` of `plans/plan.toml`): each agent with its name, face, and whether a conversation runs or awaits the Director's answer
 POST /plan/recruits/{agent}/conversations   {text, conversation?, new?, files?}  the Director's message to a recruit, in one of its conversations about the plan (201, `Told`;
                                    409 `NOT_RECRUIT`, `DIRECTOR` or `PAUSED`, 404 for an unknown conversation or agent)
@@ -36,6 +37,7 @@ from debussy.plan import (
     NewFeature,
     NewIdea,
     NewRelease,
+    PlanAddressee,
     PlanArming,
     PlanChange,
     PlanIssues,
@@ -95,6 +97,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/releases", response_model=ReleaseView, status_code=201)
     def create_release(body: NewRelease, who: Who) -> ReleaseView:
         return bricks().plans.create(body, who)
+
+    @r.get("/addressees", response_model=list[PlanAddressee])
+    def get_addressees() -> list[PlanAddressee]:
+        return bricks().plans.addressees()
 
     @r.get("/recruits", response_model=list[PlanRecruit])
     def get_recruits() -> list[PlanRecruit]:

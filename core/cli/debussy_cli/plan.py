@@ -94,6 +94,13 @@ def merge(id: Id, into: Annotated[int, typer.Option("--into", help="The intake i
 
 @app.command()
 @guarded
+def address(id: Id, director: Annotated[str, typer.Option("--director", help="The Director's login; empty: nobody.")] = "") -> None:
+    """Address an intake to a Director: its card is born in their name. Without --director, to nobody. An inactive login is invalid (exit 2)."""
+    _decide(id, PlanChange.addressed(director), f"addressed to {director.strip() or 'nobody'}")
+
+
+@app.command()
+@guarded
 def show(as_json: Json = False) -> None:
     """The plan's intakes still to triage."""
     output(wiring.debussy().plans.read(Cut()), as_json, show_text)
