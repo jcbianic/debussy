@@ -2105,6 +2105,9 @@ IN_RUN = {
     "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
+    "agent/identity.py": {
+        "debussy agent documents"
+    },  # the first message points to the documents the team keeps, one line instead of the list (ticket 420)
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a steward reads its board
     "board/notices.py": {"debussy card show"},  # the notice a stage steward or the archivist is told points to the card (card 410, T2)
