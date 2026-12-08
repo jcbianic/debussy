@@ -1,5 +1,7 @@
 // The units of a text a comment is set on, without Vue or Nuxt: a paragraph of a formatted text, a line of another. Tested by `pnpm test`.
 import { markdownUnits, parseMarkdown } from "../../../../app/utils/markdown.ts";
+import { cardArtifactIsMarkdown, cardArtifactIsText } from "./cards.ts";
+import { cardLineCommentable } from "./cardReview.ts";
 
 /** What a comment on a text is made on: the lines of the source it takes, numbered from 1 as the brick numbers them (`from` to `to`, both included). A line in the Source view, a block or a list item in the Formatted view. */
 export type CardUnit = { from: number; to: number };
@@ -48,3 +50,14 @@ export const cardViews = (markdown: boolean, revision: boolean): CardTextView[] 
 
 /** The view shown: the one asked for when the version offers it, else the first it offers (Formaté when it offers none). */
 export const cardViewShown = (asked: CardTextView, offered: readonly CardTextView[]): CardTextView => (offered.includes(asked) ? asked : offered[0] ?? "formatted");
+
+/** The views a version offers, from its deposits and the sources read of them (`sources`, by deposit): those of its texts put together, in the order Formaté, Source, Changements. Null while the source of a text that has a margin is not read, since Changements is known from it alone. */
+export function cardViewsOf(deposits: readonly { id: number; name: string; pruned?: boolean }[], form: string, sources: Readonly<Record<number, { lines?: readonly string[]; revision?: unknown }>>): CardTextView[] | null {
+  const found = new Set<CardTextView>();
+  for (const d of deposits.filter((d) => !d.pruned && cardArtifactIsText(d))) {
+    const read = sources[d.id];
+    if (!read && cardLineCommentable(form)) return null;
+    for (const v of cardViews(cardArtifactIsMarkdown(d), !!read?.revision)) found.add(v);
+  }
+  return (["formatted", "source", "changes"] as const).filter((v) => found.has(v));
+}

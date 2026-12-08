@@ -7,7 +7,8 @@
 // the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays. A server (ADR 0097) is drawn by CardServer; the page launches and stops it.
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
-import type { CardAnswers, CardArtifact, CardLiveServer, CardServerState, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardAnswers, CardArtifact, CardLiveServer, CardServerState, CardShelf, CardSource, CardVersion } from "../../utils/cards";
+import type { CardTextView } from "../../utils/cardText";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
@@ -15,7 +16,7 @@ const { t } = useI18n();
 const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
-  lines?: readonly string[] | null; feedback?: readonly CardFeedbackItem[]; who?: Voice;
+  read?: CardSource | null; feedback?: readonly CardFeedbackItem[]; who?: Voice;
   server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; serverFull?: CardLiveServer[]; now: number;
 }>();
 const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
@@ -30,16 +31,18 @@ const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<s
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
 const whole = computed(() => ["questionnaire", "captures", "dag"].includes(props.shelf.form));   // read as a whole, not file by file
 
-const VIEWS = computed(() => [{ id: "formatted", label: t("card.artifactPage.formatted") }, { id: "source", label: t("card.artifactPage.source") }]);
-const source = defineModel<boolean>("source", { default: false });   // the page owns it: the rail's outline follows it
+/** What the file offers (`cardViewsOf`): Formaté, Source, and Changements when a version before it is there to compare with; a source not read yet offers what a markdown does, the address being believed meanwhile. */
+const views = computed(() => (props.deposit && !whole.value && props.shelf.form !== "link" ? cardViewsOf([props.deposit], props.read ? props.shelf.form : "", props.read ? { [props.deposit.id]: props.read } : {}) ?? [] : []));
+const LABELS = computed(() => ({ formatted: t("card.artifactPage.formatted"), source: t("card.artifactPage.source"), changes: t("card.artifactPage.changes") }));
+const VIEWS = computed(() => views.value.map((id) => ({ id, label: LABELS.value[id] })));
+const view = defineModel<CardTextView>("view", { default: "formatted" });   // the page owns it, in the address (`?view=`): the rail's outline follows it
+const shown = computed(() => cardViewShown(view.value, views.value));
 const viewing = ref(0);
 const images = computed(() => props.version?.deposits.filter((d) => cardArtifactIsImage(d) && !d.pruned) ?? []);
 const files = computed(() => props.version?.deposits.map((d) => ({ id: String(d.id), label: d.name })) ?? []);
 const several = computed(() => (props.version?.deposits.length ?? 0) > 1 && !whole.value);
-/** A markdown is shown (not a file pruned away, not a form read as a whole): Formaté / Source applies. */
-const markdown = computed(() => props.shelf.form !== "link" && !whole.value && !!props.deposit && !props.deposit.pruned && cardArtifactIsText(props.deposit) && cardArtifactIsMarkdown(props.deposit));
 /** The one line of tools under the header: the files on the left; on the right, the « ancienne » notice, the decision, Formaté / Source. */
-const tools = computed(() => several.value || markdown.value || !props.latest || !!props.version?.decision);
+const tools = computed(() => several.value || views.value.length > 1 || !props.latest || !!props.version?.decision);
 /** The dag of this version: its last deposit, as the boxes were then. */
 const dag = computed(() => (props.shelf.form === "dag" ? props.version?.deposits.at(-1) : undefined));
 const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "…" : ""));
@@ -70,7 +73,12 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
             {{ t("card.versions.olderShort") }} · <button type="button" class="card-version-old__latest" data-test="artifact-latest" @click="emit('latest')">{{ t("card.versions.latest") }}</button>
           </span>
           <BasePill v-if="version.decision" :tone="version.decision.green ? 'ok' : 'bad'" outline data-test="artifact-decision">{{ version.decision.text }}</BasePill>
-          <BaseSegmented v-if="markdown" :model-value="source ? 'source' : 'formatted'" :options="VIEWS" :label="t('card.artifactPage.view')" @update:model-value="source = $event === 'source'" />
+          <BaseSegmented v-if="views.length > 1" :model-value="shown" :options="VIEWS" :label="t('card.artifactPage.view')" @update:model-value="view = $event">
+            <template #option="o">
+              <template v-if="o.id === 'changes' && read?.revision">{{ o.label }} <template v-if="read.revision.added + read.revision.removed"><span class="seg-add">+{{ read.revision.added }}</span> <span class="seg-del">−{{ read.revision.removed }}</span></template><template v-else>· {{ t("card.artifactPage.changesNone") }}</template></template>
+              <template v-else>{{ o.label }}</template>
+            </template>
+          </BaseSegmented>
         </div>
       </div>
       <BaseClamp v-if="version.decision?.note"><blockquote class="card-line__note">{{ version.decision.note }}</blockquote></BaseClamp>
@@ -107,10 +115,10 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <figcaption>{{ deposit.name }}</figcaption>
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
-        <CardArtifactSource v-if="lines && (source || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && !source" :who="who"
+        <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
           @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
         />
-        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
+        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined class="card-doc card-doc--md" />
         <BaseCode v-else class="card-doc" :text="text" :of="deposit.name" />
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>

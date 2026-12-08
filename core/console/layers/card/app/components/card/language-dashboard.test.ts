@@ -9,7 +9,7 @@ import Dashboard from "./Dashboard.vue";
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
 
 test("a card's page draws its description and its panels in English", async () => {
-  const props = { detail: detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })) }), now: Date.parse("2026-11-09T10:17:00Z"), texts: {}, lines: [] };
+  const props = { detail: detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })) }), now: Date.parse("2026-11-09T10:17:00Z"), reading: { texts: {} }, lines: [] };
   await inLanguage("en", async () => {
     const demo = await mount(Dashboard, { ...props, tab: "demo" });
     assert.equal(demo.find("[data-test=card-brief]"), null, "the description is the rail's");

@@ -13,10 +13,9 @@
 // buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in the buffer): both views show the same threads. One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
-import type { CardArtifact } from "../../utils/cards";
+import type { CardArtifact, CardRevision } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
-import type { CardRevision } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
 type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;

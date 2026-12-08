@@ -1,4 +1,4 @@
-// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: the first entry of « À toi », `cardOpening`),
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: the first entry of « À toi », `cardOpening`; and `?view=`, how its texts are shown: Formaté, Source or Changements, which is not `?vue=`),
 // its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
@@ -23,7 +23,7 @@ export function useCardPage(id: Ref<string>) {
   watch(tab, (t) => { talking.value = t === CARD_TALK_TAB; }, { immediate: true });
   /** Opens a tab; the address keeps it. */
   const setTab = (t: string) => {
-    const { v: _, ...rest } = route.query;   // a version is a tab's: the next tab opens on its newest
+    const { v: _, view: __, ...rest } = route.query;   // a version, and the view of its texts, are a tab's: the next tab opens on its newest, Formatted
     return navigateTo({ query: { ...rest, vue: t } }, { replace: true });
   };
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
@@ -79,6 +79,13 @@ export function useCardPage(id: Ref<string>) {
   const texts = useCardTexts(() => id.value, () => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1) : shelf.value?.versions.find((v) => v.n === version.shown.value))?.deposits.filter((d) => !d.pruned) ?? []);
   // The sources of the version's files of text when its form comments them by lines (`cardLineCommentable`): the tab draws them with their margin.
   const sources = useCardSources(() => id.value, () => (shelf.value && cardLineCommentable(shelf.value.form) ? shelf.value.versions.find((v) => v.n === version.shown.value)?.deposits.filter((d) => !d.pruned) ?? [] : []));
+  // Formaté, Source or Changements of the version's texts, kept in the address (`?view=`, beside `?vue=`, the tab): what it offers is known once the sources are read, so the address is believed until then.
+  const { view } = useCardView(() => {
+    const open = shelf.value?.versions.find((v) => v.n === version.shown.value);
+    return open && shelf.value && shelf.value.form !== "link" ? cardViewsOf(open.deposits, shelf.value.form, sources.value) : null;
+  });
+  /** What was read of the version's texts: their words and their sources, which the dashboard draws. */
+  const reading = computed(() => ({ texts: texts.value, sources: sources.value }));
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
@@ -138,5 +145,5 @@ export function useCardPage(id: Ref<string>) {
     if (done) box.value = "";
     return done;
   };
-  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, sources, links, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
 }

@@ -24,18 +24,49 @@ test("a chip asks the version to be shown", async () => {
   assert.deepEqual(emitted.show, [[1]]);
 });
 
-test("one Formaté / Source, in the row, turns every markdown of the version to its source, and another version starts afresh", async () => {
+test("one Formaté / Source, in the row, turns every markdown of the version to its source: the page holds which, and the row asks for it", async () => {
   const two = { ...FRAMING, versions: [{ ...FRAMING.versions[0]!, deposits: [...FRAMING.versions[0]!.deposits, { ...FRAMING.versions[0]!.deposits[0]!, id: 4, name: "notes.md" }] }, FRAMING.versions[1]!] };
-  const { find, findAll, set } = await mount(Versions, { shelf: two, card: 1, texts: { 5: "# v2", 3: "# un", 4: "# deux" }, shown: 1 });
+  const { find, findAll, set, emitted } = await mount(Versions, { shelf: two, card: 1, texts: { 5: "# v2", 3: "# un", 4: "# deux" }, shown: 1 });
   assert.equal(findAll(".segmented").length, 1, "a single choice for the version");
   assert.ok(find(".card-version-aside .segmented"), "in the row's right group");
   assert.equal(findAll(".card-version-stage .md").length, 2);
   (findAll(".segmented button")[1] as HTMLElement).click();
-  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted["update:view"], [["source"]]);
+  await set({ view: "source" });
   assert.deepEqual(findAll(".card-version-stage pre").map((p) => p.textContent), ["# un", "# deux"], "both markdown files turn to source");
-  await set({ shown: 2 });
-  assert.ok(find("pre") === null, "another version is back to Formaté");
-  assert.equal(findAll(".segmented button")[0]!.getAttribute("aria-pressed"), "true");
+  assert.equal(findAll(".segmented button")[1]!.getAttribute("aria-pressed"), "true");
+});
+
+const REVISION = (added: number, removed: number) => ({ against: 1, added, removed, rows: [{ kind: "ctx", old: 1, new: 1, text: "# Cadrage" }, ...(removed ? [{ kind: "del", old: 2, new: null, text: "- un" }] : []), ...(added ? [{ kind: "add", old: null, new: 2, text: "- deux" }] : [])] });
+const READ = (revision?: unknown) => ({ lines: ["# Cadrage", "- deux"], ...(revision ? { revision } : {}) });
+
+test("415:C1 three views on v2 when v1 is to compare with, two on v1", async () => {
+  const { findAll, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, sources: { 5: READ(REVISION(1, 1)), 3: READ() } });
+  assert.deepEqual(findAll(".segmented button").map((b) => b.textContent!.trim().split(/\s/)[0]), ["Formaté", "Source", "Changements"]);
+  await set({ shown: 1 });
+  assert.deepEqual(findAll(".segmented button").map((b) => b.textContent!.trim()), ["Formaté", "Source"]);
+});
+
+test("415:C3 the label says +n −m", async () => {
+  const { findAll } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, sources: { 5: READ(REVISION(1, 1)) } });
+  assert.match(findAll(".segmented button")[2]!.textContent!, /Changements\s*\+1\s*−1/);
+});
+
+test("415:C4 no change says so, in the label and in the view", async () => {
+  const { find, findAll, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, sources: { 5: READ(REVISION(0, 0)) } });
+  assert.match(findAll(".segmented button")[2]!.textContent!, /Changements\s*·?\s*aucun/);
+  await set({ view: "changes" });
+  assert.match(find("[data-test=source-nochange]")!.textContent!, /Aucun changement depuis v1/);
+  (find("[data-test=source-nochange] button") as HTMLElement).click();
+});
+
+test("415:C7 the buffer loses nothing from one view to another", async () => {
+  const feedback = [{ artifact: 5, line: 2, text: "À revoir.", type: "framing", version: 2 }];
+  const { find, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, feedback, sources: { 5: READ(REVISION(1, 1)) } });
+  for (const view of ["formatted", "source", "changes", "source"]) {
+    await set({ view });
+    assert.match(find("[data-test=source-waiting]")!.textContent!, /1 en attente/, view);
+  }
 });
 
 test("a version with no markdown has no Formaté / Source", async () => {
