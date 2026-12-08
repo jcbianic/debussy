@@ -142,7 +142,8 @@ test("the panel steps through the list as it was opened: 1 / 3, next, a reply le
     assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "Brouillon du premier");
     await panel.locator("[data-test=panel-reply]").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
     await tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");
-    await tab.locator("[data-test=thread][data-state=director]", { hasText: titles[0] }).waitFor({ state: "detached" });   // it left « À toi »: the list behind has moved
+    await tab.locator("[data-test=thread][data-state=agent]", { hasText: titles[0] }).waitFor();   // it works now, and the list behind holds its place: first still
+    assert.deepEqual(await tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-state"))), ["agent", "director", "director"], "the list behind did not move");
     assert.deepEqual(replied, ["a"]);
     await panel.locator("[data-act=pile-next]").click();
     await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
