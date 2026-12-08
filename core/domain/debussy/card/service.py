@@ -257,6 +257,7 @@ from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeN
 from debussy.worksite import Changes, Worksites
 
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
+REVISION_LINES_MAX = 5_000  # a text longer than this, either version, is served without its revision: a line diff is quadratic at worst
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
 
@@ -1231,6 +1232,8 @@ class Cards:
         same file of the version just before (`previous`), None when there is none, or it is pruned or no text."""
         lines, card, back = self._source(key, int(n) if n.isdigit() else -1)
         before = self._lines_before(card, back)
+        if before and max(len(before[1]), len(lines)) > REVISION_LINES_MAX:
+            before = None
         return ArtifactSource(lines=lines, revision=None if before is None else revised(before[1], lines, before[0]))
 
     def _source(self, key: str, n: int) -> tuple[list[str], int, tuple[int, Artifact] | None]:
