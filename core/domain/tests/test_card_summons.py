@@ -43,6 +43,7 @@ class Posting:
     tunable: bool = False
     after: int = 0
     pruning: bool = False
+    archiving: bool = False
     threshold: int = 0
     pool: int = 0
     stalled: int = 0

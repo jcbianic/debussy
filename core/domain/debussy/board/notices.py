@@ -7,10 +7,26 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from debussy.board.views import Posting
 from debussy.kernel.clock import shifted
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
+
+
+class Posting(Protocol):
+    """What a board's post gives a stage steward, by the fields a notice reads (Board's `Posting` is one)."""
+
+    @property
+    def role(self) -> str: ...
+    @property
+    def brief(self) -> str: ...
+    @property
+    def threshold(self) -> int: ...
+    @property
+    def after(self) -> int: ...
+    @property
+    def pruning(self) -> bool: ...
+    @property
+    def archiving(self) -> bool: ...
 
 
 class SignalCard(Protocol):

@@ -13,10 +13,9 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Told
-from debussy.board.notices import ARCHIVED_PER_PASS, Notice, due, entry, noticed, staged_text, title_of
+from debussy.board.notices import ARCHIVED_PER_PASS, Notice, Posting, due, entry, noticed, staged_text, title_of
 from debussy.board.rules import Rules
 from debussy.board.store import BoardStore
-from debussy.board.views import Posting
 from debussy.card import Cards, relief_rank, steward_name
 from debussy.cycle import Cycles
 from debussy.journal import Entry, Journal
