@@ -131,7 +131,14 @@
       "full": "Le board est plein : la carte naîtra et attendra une place.",
       "paused": "Le board est en pause : la carte naîtra et attendra.",
       "confirm": "Armer la carte",
-      "done": "Carte #{id} armée sur {board}."
+      "done": "Carte #{id} armée sur {board}.",
+      "addressee": "La carte naîtra au nom de {name}.",
+      "runner": "Atelier : {runner}",
+      "hub": "Atelier : le siège",
+      "absent": "L'atelier ne répond plus ({why}) : la carte naîtra et attendra.",
+      "received": "Remises que son brief recevra :",
+      "receivedHandoff": "{title} · remise v{version}",
+      "receivedNone": "{title} · sans remise"
     },
     "phase": {
       "working": "travaille",
@@ -142,7 +149,8 @@
     "subs": "{done}/{total} sous-cartes",
     "live": "Les cartes armées, lues sur leurs boards : on n'y déplace rien.",
     "nav": {
-      "label": "Planification"
+      "label": "Planification",
+      "yours": "{n} à armer pour vous"
     },
     "issues": {
       "label": "Issues à prendre",
@@ -222,6 +230,12 @@
       "field": "Pour",
       "nobody": "Celui qui arme",
       "effect": "Naîtra au nom de {who}"
+    },
+    "foryou": {
+      "title": "À armer pour vous",
+      "hint": "Adressées à vous, bloquantes finies · elles naîtront à votre nom",
+      "empty": "Rien ne vous est adressé d'armable",
+      "handoff": "remise v{version}"
     }
   }
 }

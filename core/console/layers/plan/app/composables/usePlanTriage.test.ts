@@ -196,7 +196,7 @@ test("z does not undo an arming, and an armed intake is not a target of a merge"
   const armed = idea(5, "Armée", { triage: "ready", card: 12, progress: { card: 12, phase: "working", state: "framing", column: "", word: "", sub_done: 0, sub_failed: 0, sub_total: 0 } });
   const free = idea(6, "Libre", { triage: "ready" });
   gateway.on("GET /api/plan", () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, triage: live, columns: [{ key: "live", live: true, tiles: [{ kind: "intake", intake: armed }] }, { key: "", tiles: [{ kind: "intake", intake: free }] }] }));
-  gateway.on("GET /api/plan/intakes/6/arming", { key: "intake:6", board: "b1", board_name: "Debussy", capacity: 0, running: 0, queued: 0, full: false, paused: false });
+  gateway.on("GET /api/plan/intakes/6/arming", { key: "intake:6", board: "b1", board_name: "Debussy", capacity: 0, running: 0, queued: 0, full: false, paused: false, addressee: "", addressee_name: "", runner_name: "", absent: "", received: [] });
   gateway.on("POST /api/plan/intakes/6/arm", { id: 13, title: "Libre", board: "b1" });
   const { result, unmount } = await mountComposable(() => ({ triage: usePlanTriage(), intake: usePlanIntake() }));
   await result.triage.ready;

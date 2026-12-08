@@ -5,7 +5,7 @@ import { usePlanIntake } from "./usePlanIntake.ts";
 
 startEach(import.meta.url);
 
-const LOAD = { key: "intake:3", board: "p", board_name: "Produit", capacity: 4, running: 4, queued: 1, full: true, paused: false };
+const LOAD = { key: "intake:3", board: "p", board_name: "Produit", capacity: 4, running: 4, queued: 1, full: true, paused: false, addressee: "", addressee_name: "", runner_name: "", absent: "", received: [] };
 const CARD = { id: 12, title: "Un tri", board: "p" };
 
 function serve() {

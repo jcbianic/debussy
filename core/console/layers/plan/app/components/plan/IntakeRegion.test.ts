@@ -8,7 +8,7 @@ import IntakeRegion from "./IntakeRegion.vue";
 
 startEach(import.meta.url);
 
-const LOAD = { key: "intake:3", board: "p", board_name: "Produit", capacity: 4, running: 4, queued: 1, full: true, paused: false };
+const LOAD = { key: "intake:3", board: "p", board_name: "Produit", capacity: 4, running: 4, queued: 1, full: true, paused: false, addressee: "", addressee_name: "", runner_name: "", absent: "", received: [] };
 const intake = { key: "intake:3", source: "idea", title: "Un tri", brief: "", board: "p", group: "", type: "idea", triage: "ready", reason: "", done_by: null, merged_into: "", card: null, horizon: "", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director" };
 
 function serve() {
