@@ -67,13 +67,15 @@ export async function threadsCase(context) {
     assignment: { key, name: key, title, label: "", role: "r", role_name: "Ravel", hand: hand(who, min), outcome: "", current: session(`s-${key}`, title), id: 1, archived: false, born_at: "", cost_usd: 0, cwd: "", due: false, effort: "", model: "", owner: "", owner_name: "", read_only: false, requester: "", requester_name: "", sessions: 1, thread: "", working: false },
   });
   const replied = [];
+  const closed = [];   // the conversations closed, by their key and outcome: they leave the list the gateway gives
   await context.route("**/api/instance/conversations", (route) => route.fulfill({ json: { conversations: [
     conversation("a", titles[0], state.a, 30), conversation("b", titles[1], "director", 20), conversation("c", titles[2], "director", 10),
-  ] } }));
+  ].filter((c) => !closed.some((x) => x.key === c.assignment.key)) } }));
+  await context.route(/\/api\/assignments\/[abc]\/close$/, (route) => { closed.push({ key: route.request().url().split("/").at(-2), outcome: route.request().postDataJSON()?.outcome }); return route.fulfill({ json: { outcome: "closed", why: "" } }); });
   for (const key of ["a", "b", "c"]) {
     await context.route(new RegExp(`/api/sessions/s-${key}(\\?.*)?$`), (route) => route.request().method() === "GET" ? route.fulfill({ json: { session: session(`s-${key}`, titles[key.charCodeAt(0) - 97]), runs: [], messages: [] } }) : route.fallback());
     await context.route(new RegExp(`/api/sessions/s-${key}/trace$`), (route) => route.fulfill({ json: { runs: [] } }));
     await context.route(new RegExp(`/api/sessions/s-${key}/messages$`), (route) => { replied.push(key); if (key === "a") state.a = "agent"; return route.fulfill({ json: { outcome: "resumed", why: "" } }); });
   }
-  return { titles, replied };
+  return { titles, replied, closed };
 }
