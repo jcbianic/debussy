@@ -190,7 +190,7 @@ class Referents:
     def resolve(self, ref: str, origins: Mapping[str, str | None] | None = None) -> str:
         """The agent a reference names (ADR 0076): an id the registry emitted is that agent; a template's word is the agent that comes from
         it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word, and for a
-        reference that is neither. `origins`: the files' (`_origins`), read once by a caller that resolves many references, else now."""
+        reference that is neither. `origins`: the files' (`origins`), read once by a caller that resolves many references, else now."""
         if self.adopted(ref):
             return ref
         if (one := self.one(ref, origins)) is not None:
@@ -222,7 +222,7 @@ class Referents:
     def origins(self) -> dict[str, str | None]:
         """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
         source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read).
-        Inside `_reading`, as its first ask found them."""
+        Inside `reading`, as its first ask found them."""
         held = self._one_read.get()
         if held:
             return held[0]

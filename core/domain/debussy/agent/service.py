@@ -1795,7 +1795,7 @@ class Assignments:
 
     def _seen(self, ref: str, origins: Mapping[str, str | None] | None = None) -> str:
         """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it). `origins`: see
-        `Templates._resolve`."""
+        `Referents.resolve`."""
         try:
             return self._templates.referents.resolve(ref, origins) if ref else ref
         except DomainError:
