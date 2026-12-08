@@ -686,6 +686,7 @@
       "older": "Older versions",
       "chip": "Version {n}, {time}",
       "chipState": "Version {n}, {time}, {state}",
+      "pending": "{n} pending",
       "ok": "approved",
       "bad": "refused",
       "new": "new",

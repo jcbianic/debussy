@@ -11,6 +11,8 @@ const props = defineProps<{ shelf: CardShelf; card: number; board?: string; text
 const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
+/** The items of the review waiting on each version of this type: the chips say it. */
+const pending = computed(() => cardFeedbackByVersion(props.review?.items ?? [], props.shelf.type));
 const version = computed(() => props.shelf.versions.find((v) => v.n === current.value));
 // Formaté / Source / Changements: one choice for the version, the page's (`view`, kept in the address); what the version offers is read from its texts and their sources (`cardViewsOf`).
 const view = defineModel<CardTextView>("view", { default: "formatted" });
@@ -36,7 +38,7 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
       </div>
     </template>
     <template v-else-if="version">
-      <CardVersionRow :shelf="shelf" :shown="current" :fresh="fresh" @show="(n) => emit('show', n)">
+      <CardVersionRow :shelf="shelf" :shown="current" :fresh="fresh" :pending="pending" @show="(n) => emit('show', n)">
         <template #aside>
           <div class="card-version-meta" data-test="card-version-meta">
             <span v-if="current !== latest" class="card-version-old" data-test="card-version-old">

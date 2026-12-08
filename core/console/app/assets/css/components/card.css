@@ -319,6 +319,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 @media (prefers-reduced-motion: no-preference) { html:has(.card-artifact > .md) { scroll-behavior: smooth; } }
 
 /* CardOutline: the sections of a document, the second level indented; the one being read has a rule of accent on its left, its text in full ink. */
+.card-outline li { position: relative; }
 .card-outline ul { margin: 0; padding: 0; list-style: none; }
 .card-outline ul ul { padding-left: 12px; }
 .card-outline a { display: -webkit-box; overflow: hidden; padding: 3px 0 3px 10px; border-left: 2px solid transparent; color: var(--sk-ink2); font-size: 13px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -630,3 +631,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-summary__pull { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
 .card-summary__pull b { color: var(--sk-ink); font-weight: 600; }
 @media (max-width: 1100px) { .card-summary__head[data-shut] .card-summary__pulls { display: flex; } }
+.card-version-chip__pending { min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.card-outline a[data-pending] { padding-right: 28px; }
+.card-outline__pending { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
