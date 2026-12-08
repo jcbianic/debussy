@@ -15,7 +15,6 @@ from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
 from debussy.kernel.settings import Settings
 from debussy.library import Upstream
-from debussy.library.skills import Skills
 
 TOML = """
 [instance]
@@ -162,7 +161,7 @@ def test_init_declares_the_default_library_without_copying_it_and_keeps_a_librar
     made = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
     assert tomllib.loads((tmp_path / "a" / "library.toml").read_text()) == {"source": [{"source": "jcbianic/debussy-templates"}]}
     assert "library.toml" in made.files
-    read_back = Skills(Upstream(tmp_path / "a" / "library.toml", tmp_path / "runtime")).sources()  # read with no copy of it here
+    read_back = Upstream(tmp_path / "a" / "library.toml", tmp_path / "runtime").skills.sources()  # read with no copy of it here
     assert [(s.source, s.available) for s in read_back] == [("jcbianic/debussy-templates", None)]
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "library.toml").write_text("# mine\n")
