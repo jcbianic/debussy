@@ -16,10 +16,10 @@ const { t } = useI18n();
 const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
-  read?: CardSource | null; feedback?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice;
+  read?: CardSource | null; review?: CardReview; who?: Voice;
   server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; serverFull?: CardLiveServer[]; now: number;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; focusFeedback: [index: number | null]; revealFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
+const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
@@ -50,7 +50,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "�
 const target = computed(() => (props.deposit && cardArtifactIsImage(props.deposit) ? images.value[viewing.value] : props.deposit));
 const wholeOpen = computed(() => !!target.value && !target.value.pruned && cardWholeCommentable(props.shelf.form, target.value));
 const wholeSent = computed(() => target.value?.comments.filter((c) => !c.line) ?? []);
-const wholeQueued = computed(() => props.feedback?.map((c, index) => ({ ...c, index })).filter((c) => c.artifact === target.value?.id && !c.line && !c.box) ?? []);
+const wholeQueued = computed(() => props.review?.items.map((c, index) => ({ ...c, index })).filter((c) => c.artifact === target.value?.id && !c.line && !c.box) ?? []);
 const playing = ref(0);   // the video's playing time, in seconds: what the field of a comment on it starts with
 const seed = computed(() => (cardVideoAt(playing.value) ? t("card.whole.at", { at: cardVideoAt(playing.value) }) : ""));
 const quoted = ref({ text: "", n: 0 });   // « Citer » on a server that failed: the comment on the whole opens with it (each quotation, a field of its own)
@@ -88,7 +88,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :shelf="upto" :card="card" :pending="feedback ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :shelf="upto" :card="card" :pending="review?.items ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <CardServer
         v-else-if="shelf.form === 'server' && server" :server="server" :type="shelf.label" :url="serverUrl ?? ''" :busy="serverBusy" :failure="serverFailure" :now="now"
@@ -115,8 +115,8 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <figcaption>{{ deposit.name }}</figcaption>
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
-        <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="feedback" :review="review" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
-          @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @discard="(i) => emit('discardFeedback', i)" @focus="(i) => emit('focusFeedback', i)" @reveal="(i) => emit('revealFeedback', i)"
+        <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="review?.items" :review="review" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
+          @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @discard="(i) => emit('discardFeedback', i)"
         />
         <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined class="card-doc card-doc--md" />
         <BaseCode v-else class="card-doc" :text="text" :of="deposit.name" />

@@ -239,9 +239,16 @@ test("a click on a number marks its line, shift-click on another marks the range
   assert.equal(findAll("[data-range]").length, 0, "a second click on the one line marked unmarks it");
 });
 
+/** What a page gives of its buffer (`review`): the items, their numbers, the one lit, the one asked for, and what the text says back (hover, reveal). `give` puts a new state in. */
+const reviewing = (items: object[], numbers: number[], focus: number | null = null) => {
+  const said: { hover: (number | null)[]; reveal: number[] } = { hover: [], reveal: [] };
+  const review = (f: number | null, target: { index: number } | null = null) => ({ items, numbers, focus: f, target, hover: (i: number | null) => { said.hover.push(i); }, reveal: (i: number) => { said.reveal.push(i); } });
+  return { review: review(focus), said, give: (f: number | null, target: { index: number } | null = null) => review(f, target) };
+};
+
 test("415:C10 a pending thread is no longer drawn under its line, its number is", async () => {
   const queued = [{ artifact: 6, line: 1, text: "D'un autre fichier.", type: "framing", version: 1 }, { artifact: 5, line: 3, end_line: 4, text: "À reprendre.", type: "framing", version: 1 }];
-  const { find, findAll } = await mount(ArtifactSource, of({ queued, review: { numbers: [7, 3], focus: null } }));
+  const { find, findAll } = await mount(ArtifactSource, of({ queued, review: reviewing(queued, [7, 3]).review }));
   assert.ok(find("[data-test=source-note-queued]") === null);
   assert.ok(find("[data-test=source-notes]") === null, "nothing is inserted under a unit for a pending thread");
   assert.equal(find("[data-test=source-waiting]")!.textContent, "1 en attente");
@@ -253,17 +260,31 @@ test("415:C10 a pending thread is no longer drawn under its line, its number is"
 
 test("415:C10 focus from the rail tints the passage ; hovering the passage emits its items", async () => {
   const queued = [{ artifact: 5, line: 3, text: "À reprendre.", type: "framing", version: 1 }, { artifact: 5, line: 3, text: "Et ça.", type: "framing", version: 1 }, { artifact: 5, line: 4, text: "Autre.", type: "framing", version: 1 }];
-  const { findAll, emitted, set } = await mount(ArtifactSource, of({ queued, review: { numbers: [1, 2, 3], focus: null } }));
+  const r = reviewing(queued, [1, 2, 3]);
+  const { findAll, set } = await mount(ArtifactSource, of({ queued, review: r.review }));
   assert.equal(findAll("[data-focus]").length, 0);
-  await set({ review: { numbers: [1, 2, 3], focus: 1 } });
+  await set({ review: r.give(1) });
   assert.deepEqual(findAll("[data-focus]").map((e) => e.getAttribute("data-from")), ["3"]);
-  const row = rows(findAll)[2]!;
-  row.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-  assert.deepEqual(emitted.focus, [[0]], "the first item of the passage");
+  rows(findAll)[2]!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  assert.deepEqual(r.said.hover, [0], "the first item of the passage");
   rows(findAll)[0]!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-  assert.deepEqual(emitted.focus, [[0], [null]]);
+  assert.deepEqual(r.said.hover, [0, null]);
   await click(findAll("[data-test=source-tag]")[0]!);
-  assert.deepEqual(emitted.reveal, [[0]]);
+  assert.deepEqual(r.said.reveal, [0]);
+});
+
+test("415:C10 the rail asking for an item brings its unit up, and a band that holds it unfolds", async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}`);
+  const revision = { against: 1, added: 1, removed: 0, rows: lines.map((text, i) => ({ kind: i === 0 ? "add" : "ctx", old: i === 0 ? null : i, new: i + 1, text, words: [] })) };
+  const queued = [{ artifact: 5, line: 15, text: "Là.", type: "framing", version: 2 }];
+  const r = reviewing(queued, [1]);
+  const { find, findAll, set } = await mount(ArtifactSource, of({ lines, queued, revision, version: 2, review: r.review }));
+  assert.ok(findAll("[data-test=source-fold]").length > 0, "the unchanged lines are folded");
+  assert.ok(find("#L15") === null);
+  await set({ review: r.give(null, { index: 0 }) });
+  await new Promise((res) => setTimeout(res, 0));
+  assert.ok(find("#L15") !== null, "the band is unfolded");
+  assert.equal(find("#L15")!.getAttribute("data-pulse"), "true");
 });
 
 // Selecting text: a button « Commenter » near the end of the selection, in both views.

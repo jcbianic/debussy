@@ -20,7 +20,7 @@ test("a version is drawn with its decision's note folded to a line, and no head 
 });
 
 test("a text of a file's form, once its source is read, is drawn with its margin in the tab; a comment goes to the buffer with its type and version", async () => {
-  const { find, findAll, emitted } = await stage(FRAMING, 2, { texts: { 5: "# Titre\n\nLe but" }, sources: { 5: { lines: ["# Titre", "", "Le but"] } }, feedback: [{ artifact: 5, type: "framing", version: 2, line: 3, text: "Préciser", quote: "Le but" }] });
+  const { find, findAll, emitted } = await stage(FRAMING, 2, { texts: { 5: "# Titre\n\nLe but" }, sources: { 5: { lines: ["# Titre", "", "Le but"] } }, review: { items: [{ artifact: 5, type: "framing", version: 2, line: 3, text: "Préciser", quote: "Le but" }], numbers: [1] } });
   assert.equal(findAll("[data-test=source-add]").length, 0);
   assert.equal(findAll("[data-test=source-n]").length, 0);
   assert.match(find("[data-test=source-hint]")!.textContent!, /Sélectionnez/, "the page says how to comment");
@@ -35,8 +35,6 @@ test("a text of a file's form, once its source is read, is drawn with its margin
   await new Promise((r) => setTimeout(r, 0));
   click(find("[data-test=review-form-add]"));
   assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 5, line: 1, quote: "# Titre", text: "Garder", type: "framing", version: 2 });
-  click(find("[data-test=source-tag]"));
-  assert.deepEqual(emitted.revealFeedback, [[0]], "a click on the number asks for its card, by its place in the buffer");
 });
 
 test("without its source read, a text is drawn as it is, with no margin", async () => {
