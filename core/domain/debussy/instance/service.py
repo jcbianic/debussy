@@ -71,7 +71,7 @@ from debussy import git
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, palette, rename, rewording, setup, style
+from debussy.instance import curtain, equip, palette, rename, rewording, setup, style
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -80,6 +80,7 @@ from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
 from debussy.instance.draft import Outcome, Worktree
+from debussy.instance.equip import Equipped
 from debussy.instance.palette import PaletteView
 from debussy.instance.repository import InstanceRepository, Watch
 from debussy.instance.rewording import Reworded, Rewording
@@ -87,7 +88,7 @@ from debussy.instance.scaffold import DEFAULT_LIBRARY
 from debussy.instance.setup import Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -400,6 +401,15 @@ class Keeper:
             card=self._carded(),
             **self._upkeep.setup_facts(),
         )
+
+    def equip(self, caller: Caller) -> Equipped:
+        """What the default library gives the instance (equip.py): its copy, the steward's agent, its persona and the cast's line, each step
+        skipped when done. A source that does not answer stops it there and says why, raising nothing. REFUSED `DIRECTOR` to a session;
+        NOT_FOUND `NO_INSTANCE` when Debussy runs bare."""
+        self._need()
+        if self._lib is None or self._assignments is None:
+            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque à brancher")
+        return equip.equip(self._lib, self._assignments, caller, DEFAULT_LIBRARY, STEWARD)
 
     def start(self, text: str = "", caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
         return self._upkeep.start(text, caller, files=files)
