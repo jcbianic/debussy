@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -219,4 +219,16 @@ test("415:C10 numbers follow the text: newest version, then line, then order mad
   // the numbers are by place in the buffer: v2 whole, v2 L3, v2 L3 (made later), v2 L7, then v1 L9
   assert.deepEqual(cardFeedbackNumbers(made), [5, 4, 2, 3, 1]);
   assert.deepEqual(cardFeedbackNumbers([]), []);
+});
+
+test("415:C10 a version's chip counts its pending items, those of its type only", () => {
+  const made = [fbItem(5, { version: 2 }), fbItem(5, { version: 2, line: 4 }), fbItem(4, { version: 1 }), fbItem(9, { type: "plan", version: 2 })];
+  assert.deepEqual(cardFeedbackByVersion(made, "framing"), { 1: 1, 2: 2 });
+  assert.deepEqual(cardFeedbackByVersion([], "framing"), {});
+});
+
+test("415:C10 a section counts the items on its lines, its sub-sections' too; the whole artifact and other files count nowhere", () => {
+  const outline = [{ id: "a", text: "A", from: 3, under: [{ id: "a1", text: "a1", from: 8, under: [] }] }, { id: "b", text: "B", from: 12, under: [] }];
+  const made = [fbItem(5, { line: 2 }), fbItem(5, { line: 3 }), fbItem(5, { line: 5, end_line: 6 }), fbItem(5, { line: 9 }), fbItem(5, { line: 12 }), fbItem(5, { line: 40 }), fbItem(5), fbItem(6, { line: 5 })];
+  assert.deepEqual(cardFeedbackBySection(made, 5, outline), { a: 3, a1: 1, b: 2 });
 });
