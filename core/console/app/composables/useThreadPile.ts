@@ -15,6 +15,7 @@ export function useThreadPile(src: { threads: () => HomeThread[]; keep: () => bo
   /** Opens the panel on a thread, the suite being the list as the Home showed it under `from`. */
   const show = (th: HomeThread, from: { scope: HomeScope; types: readonly ThreadType[] }) => {
     last.set(th.key, th);
+    void known.value;   // every thread the Home knows now is remembered, whatever a later read says
     pile.value = pileOpen(homeThreadView(src.threads(), from.scope, from.types).rows, th.key);
     open.value = true;
   };

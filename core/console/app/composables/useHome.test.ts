@@ -289,10 +289,13 @@ test("an instance with a conversation is not new", async () => {
 
 test("a click on a thread asks the layout's panel to open it; ⌘-click goes to the thread's session page", async () => {
   const opened: string[] = [];
-  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), openThread: (t: { key: string }) => { opened.push(t.key); } }));
+  const filters: unknown[] = [];
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), openThread: (t: { key: string }, from: unknown) => { opened.push(t.key); filters.push(from); } }));
   const [row] = result.threadView.value.rows;
+  result.setScope("hand");
   result.openThread(row!);
   assert.deepEqual(opened, ["a"]);
+  assert.deepEqual(filters, [{ scope: "hand", types: ["conversation", "board", "instance", "learning", "request"] }], "the panel is told the filter the list was seen under");
   result.pageThread(row!);
   assert.deepEqual(nuxt.navigations.at(-1), "/observability/sessions/s-a");
   await unmount();

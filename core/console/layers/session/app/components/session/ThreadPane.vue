@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The content of the panel that reads a thread, with no drawer (`SessionThread` puts it in a slideover): the thread's title, who speaks in it, the way to its session's page,
-// the cross (it hides the panel), the row of gestures the layout gives (`actions`), and what was said and done in it, run by run, drawn by this layer's chat. In reading, unless the layout gives it a `footer` (the composer a conversation is replied by, T6: the layout holds the doors, this layer names none). A read that failed says so. Presenter: the layout reads it.
+// the layout's `nav` (the pile's arrows, which this layer does not know), the cross (it hides the panel), the row of gestures the layout gives (`actions`), and what was said and done in it, run by run, drawn by this layer's chat. In reading, unless the layout gives it a `footer` (the composer a conversation is replied by, T6: the layout holds the doors, this layer names none). A read that failed says so. Presenter: the layout reads it.
 import type { Persona } from "~/utils/persona";
 
 defineProps<{ title: string; session: string; chat: Chat | null; error: boolean; now: number; persona: Persona | null }>();
@@ -14,6 +14,7 @@ const { t } = useI18n();
     <span v-if="persona" class="talk-head__who"><span class="talk-head__face"><BasePersonaFace :persona="persona" /></span><span class="talk-head__name">{{ persona.name }}</span></span>
     <h2 class="talk-head__title" data-test="thread-title">{{ title }}</h2>
     <UButton :to="sessionPath({ id: session })" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="t('session.thread.page')" data-test="thread-page" />
+    <slot name="nav" />
     <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('session.thread.hide')" data-test="thread-hide" @click="$emit('hide')" />
   </header>
   <div v-if="slots.actions" class="thread-acts" data-test="thread-actions"><slot name="actions" /></div>
