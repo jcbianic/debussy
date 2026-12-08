@@ -80,3 +80,31 @@ test("the window shuts when the pill has nothing left to say", async () => {
   assert.equal(result.open.value, false);
   await unmount();
 });
+
+test("414:C10 the palette's command is there only when a gesture waits, and opens the window without publishing", async () => {
+  const at = new Date(Date.now() - 20000).toISOString();
+  const out = (state: string) => ({ state, at, url: "", title: "", why: "", invalid: [], blockers: [], restart: [], following: "" });
+  const draft: Record<string, Record<string, unknown> | null> = {
+    pending: waiting({ subjects: ["x"], count: 1 }),
+    failed: waiting({ subjects: ["x"], count: 1, outcome: out("failed") }),
+    conflict: waiting({ subjects: ["x"], count: 1, outcome: out("conflict") }),
+    asked: waiting({ subjects: ["x"], count: 1, asked: true }),
+    publishing: waiting({ subjects: ["x"], count: 1, outcome: out("publishing") }),
+    published: alerted(),
+    none: waiting(),
+  };
+  let published = 0;
+  gateway.on("POST /api/instance/draft/publish", () => { published++; return waiting(); });
+  for (const [name, w] of Object.entries(draft)) {
+    gateway.on("GET /api/instance/draft", w);
+    const { result, unmount } = await open();
+    const command = result.command.value;
+    if (name === "pending" || name === "failed") {
+      assert.ok(command, name);
+      command!();
+      assert.equal(result.open.value, true, name);
+    } else assert.equal(command, undefined, name);
+    await unmount();
+  }
+  assert.equal(published, 0);
+});

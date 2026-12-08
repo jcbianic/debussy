@@ -127,6 +127,7 @@ const { bound, run } = useKeymap({
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
+    "draft.publish": instanceDraft.command.value,
     "evolution.ask": evolution.available.value ? () => (evolution.open.value = true) : undefined,
     "curtain.preview": () => (previewing.value = true),
     search: focusSearch,

@@ -47,6 +47,7 @@ export const CONSOLE_COMMANDS = {
   palette: { label: tk("shell.commands.palette"), icon: "i-lucide-command", keys: ["meta+k", "?"] },
   search: { label: tk("shell.commands.search"), icon: "i-lucide-search", keys: ["/"] },
   newCard: { label: tk("shell.commands.newCard"), icon: "i-lucide-plus", keys: ["c"] },
+  "draft.publish": { label: tk("shell.commands.publishDraft"), icon: "i-lucide-git-pull-request", keys: [] },
   "evolution.ask": { label: tk("shell.commands.askEvolution"), icon: "i-lucide-sprout", keys: [] },
   "curtain.preview": { label: tk("shell.commands.curtainPreview"), icon: "i-lucide-moon", keys: [] },
   up: { label: tk("shell.commands.up"), icon: "i-lucide-corner-left-up", keys: ["u"] },

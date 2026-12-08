@@ -21,9 +21,11 @@ export function useInstanceDraft(instance: () => string) {
     const o = draft.value?.outcome;
     if (wasOpen && !isOpen && instance() && state.value === "published" && alerts(o)) seen.value = { ...seen.value, [instance()]: o!.at };
   });
+  // The palette's act: only when a gesture waits, and it opens the window, it never publishes (a publication cannot be undone).
+  const command = computed(() => (force.value === "act" ? () => { open.value = true; } : undefined));
   watch(state, (s) => { if (!s) open.value = false; });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, draft, publish, state, force, open, publishing: asking.busy, failure: asking.failure };
+  return { ready, draft, publish, state, force, open, command, publishing: asking.busy, failure: asking.failure };
 }

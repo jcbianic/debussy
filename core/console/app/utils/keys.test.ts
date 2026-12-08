@@ -118,6 +118,13 @@ test("the request for an evolution is a gesture of the console that exists only 
   assert.deepEqual([ask!.id, ask!.group, ask!.label, ask!.keys], ["evolution.ask", "console", "Demander une évolution", []]);
 });
 
+test("414:C10 « Publier le brouillon » is a gesture of the console, with no key of its own, there only when it is given an act", () => {
+  const act = () => undefined;
+  assert.equal(consoleCommands({ palette: act }, FR_TONGUE).find((c) => c.id === "draft.publish"), undefined);
+  const [publish] = consoleCommands({ "draft.publish": act }, FR_TONGUE);
+  assert.deepEqual([publish!.id, publish!.group, publish!.label, publish!.keys], ["draft.publish", "console", "Publier le brouillon", []]);
+});
+
 test("the console's own keys never collide, and the shortcut that opens the palette is ⌘K or ?", () => {
   const keys = Object.values(CONSOLE_COMMANDS).flatMap((c) => c.keys);   // « Demander une évolution » has none by default: the instance may choose one
   assert.equal(new Set(keys).size, keys.length);
@@ -150,7 +157,7 @@ test("a page's commands act while it gives them an act: those without one are ne
 });
 
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
-  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["evolution.ask", "console"], ["curtain.preview", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
+  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["draft.publish", "console"], ["evolution.ask", "console"], ["curtain.preview", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
   const pages = [
     { page: tk("session.one"), list: [{ id: "session.chat", label: tk("session.commands.chat"), keys: ["c", "u"] }] },
