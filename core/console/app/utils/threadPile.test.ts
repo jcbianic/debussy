@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HomeThread } from "./home.ts";
-import { pileOpen, pilePlace, pileStep, pileSuite } from "./threadPile.ts";
+import { pileClose, pileOpen, pilePlace, pileReplied, pileStep, pileSuite } from "./threadPile.ts";
 
 const th = (key: string, o: Partial<HomeThread> = {}): HomeThread => ({ key, type: "conversation", state: "director", agent: "Ravel", title: key, place: "", since: "", minutes: 1, session: `s-${key}`, ...o });
 const known = (...ts: HomeThread[]) => new Map(ts.map((t) => [t.key, t]));
@@ -33,4 +33,43 @@ test("a thread that changes state, and so its rank in the list, keeps its place 
 test("a thread the reads no longer know is left out of the suite", () => {
   const [a, b] = [th("a"), th("b")];
   assert.deepEqual(pileSuite(pileOpen([a, b], "a"), known(a)), ["a"]);
+});
+
+const suiteOf = (pile: ReturnType<typeof pileOpen>, ...ts: HomeThread[]) => pileSuite(pile, known(...ts));
+
+test("closing the 2nd of 3 shows the former 3rd, at « 2 / 2 »; the closed thread never comes back", () => {
+  const ts = [th("a"), th("b"), th("c")];
+  const pile = pileClose(pileOpen(ts, "b"), suiteOf(pileOpen(ts, "b"), ...ts), "b", "done");
+  assert.equal(pile.at, "c");
+  const suite = suiteOf(pile, ...ts);
+  assert.deepEqual(suite, ["a", "c"]);
+  assert.deepEqual(pilePlace(suite, "c"), { at: 2, of: 2, prev: "a", next: null });
+});
+
+test("closing the last thread leads to the end of the pile; a step back from there returns to the last one left", () => {
+  const ts = [th("a"), th("b")];
+  const open = pileOpen(ts, "b");
+  const pile = pileClose(open, suiteOf(open, ...ts), "b", "dropped");
+  assert.equal(pile.at, null);
+  const suite = suiteOf(pile, ...ts);
+  assert.equal(pileStep(suite, null, -1), "a");
+  assert.equal(pileStep(suite, null, 1), null);
+});
+
+test("closing the only thread leaves nothing in the pile", () => {
+  const ts = [th("a")];
+  const open = pileOpen(ts, "a");
+  const pile = pileClose(open, suiteOf(open, ...ts), "a", "done");
+  assert.equal(pile.at, null);
+  assert.deepEqual(suiteOf(pile, ...ts), []);
+  assert.equal(pileStep([], null, -1), null);
+});
+
+test("the tally counts what was done, dropped and replied, a thread replied once only", () => {
+  const ts = [th("a"), th("b"), th("c")];
+  let pile = pileOpen(ts, "a");
+  pile = pileReplied(pileReplied(pile, "a"), "a");
+  pile = pileClose(pile, suiteOf(pile, ...ts), "a", "done");
+  pile = pileClose(pile, suiteOf(pile, ...ts), "b", "dropped");
+  assert.deepEqual(pile.tally, { done: 1, dropped: 1, replied: ["a"] });
 });
