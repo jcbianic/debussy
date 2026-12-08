@@ -73,6 +73,7 @@ from debussy.agent import (
     Conversation,
     Delegation,
     NewAgent,
+    TeamDocuments,
 )
 from debussy.documents import DocumentList
 from debussy.kernel.errors import DomainError, invalid
@@ -554,13 +555,34 @@ def costs_agent(
 def agent_documents(
     name: AgentId = "",
     path: Annotated[str, typer.Option("--path", help="One document: `repo:<path>.md` or `instance:<path>.md`.")] = "",
+    owner: Annotated[
+        str, typer.Option("--owner", help="Without --name: whose team to show (`<kind>:<ref>`); a session's own by default.")
+    ] = "",
     as_json: Json = False,
 ) -> None:
     """The documents an agent keeps (`owns`, ADR 0068): each path it keeps with its mode (shared: the others read it; strict: they do not)
-    and the Markdown files under it. With --path, one document's text. The Director edits a document from the agent's page, not from here."""
+    and the Markdown files under it. With --path, one document's text. The Director edits a document from the agent's page, not from here.
+    Without --name: what the agents of a team keep and you must not write, by agent (a session's own team, or --owner's)."""
+    debussy = wiring.debussy()
     if not name.strip():
-        raise invalid("AGENT", "donnez un agent : --name <id>")
-    docs = wiring.debussy().documents
+        who = caller_of(debussy)
+        seen = debussy.assignments.team_documents(owner, who)
+
+        def team_text(t: TeamDocuments) -> str:
+            shown = f"{t.owner_name} ({t.owner})" if t.owner_name != t.owner else t.owner
+            if not t.keepers:
+                return f"no document kept by the team of {shown}"
+            lines = [f"Documents kept by the team of {shown}: do not write them."]
+            for k in t.keepers:
+                lines.append(f"{k.agent_name} ({k.agent})")
+                lines += [f"  {p.path}" + ("  strict" if p.mode == "strict" else "") for p in k.kept]
+            return "\n".join([*lines, 'To change one: debussy agent delegate --to <id> "<what you ask and why>"'])
+
+        output(seen, as_json, team_text)
+        return
+    if owner.strip():
+        raise invalid("OWNER", "--owner picks a team: give it without --name")
+    docs = debussy.documents
     if path.strip():
         output(docs.read(name.strip(), path.strip()), as_json, lambda r: r.text)
         return

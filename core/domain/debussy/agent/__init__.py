@@ -156,7 +156,6 @@ from debussy.agent.views import (
     AgentPost,
     AgentPreview,
     AgentRecruit,
-    TeamDocuments,
     Answers,
     AssignmentDetail,
     AssignmentListing,
@@ -179,6 +178,7 @@ from debussy.agent.views import (
     Relief,
     SkillUsage,
     StrictPlan,
+    TeamDocuments,
     TemplateView,
     Tuned,
     Tuning,
@@ -213,7 +213,7 @@ def wire(
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `recruits`: the agents their teams list that hold no post where they do (ADR 0079); `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `members`: the whole team of an owner, as its key and its agents (none for an owner with no team), bounded or not, for the documents it keeps (card 420); `paused`: whether an owner (`<kind>:<ref>`) is put aside, asked of the root of an assignment's chain of owners, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5). `draft`: where its verbs write the instance's files, and say what they did (ADR 0063, D3), the instance's folder itself when none; the draft also says whether a file is committed there (`Draft.committed`)."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `members`: the whole team of an owner, as its key and its agents (none for an owner with no team), bounded or not, for the documents it keeps (ticket 420); `paused`: whether an owner (`<kind>:<ref>`) is put aside, asked of the root of an assignment's chain of owners, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5). `draft`: where its verbs write the instance's files, and say what they did (ADR 0063, D3), the instance's folder itself when none; the draft also says whether a file is committed there (`Draft.committed`)."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else ReliefRules()
     return Assignments(
@@ -271,7 +271,6 @@ __all__ = [
     "AgentPost",
     "AgentPreview",
     "AgentRecruit",
-    "TeamDocuments",
     "Answers",
     "AssignmentDetail",
     "AssignmentListing",
@@ -297,6 +296,7 @@ __all__ = [
     "SessionView",
     "SkillUsage",
     "StrictPlan",
+    "TeamDocuments",
     "TemplateView",
     "Told",
     "Tuned",

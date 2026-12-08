@@ -100,9 +100,6 @@ from debussy.agent.views import (
     AgentPost,
     AgentPreview,
     AgentRecruit,
-    KeptPath,
-    TeamDocuments,
-    TeamKeeper,
     AgentSettings,
     AgentUnheld,
     AgentVersion,
@@ -137,6 +134,7 @@ from debussy.agent.views import (
     FaceAnswer,
     FromTemplate,
     Instructions,
+    KeptPath,
     Learning,
     NewAgent,
     Owned,
@@ -149,6 +147,8 @@ from debussy.agent.views import (
     SessionCosts,
     SkillUsage,
     StrictPlan,
+    TeamDocuments,
+    TeamKeeper,
     TemplateView,
     Tuned,
     TunedHarness,
@@ -257,7 +257,9 @@ class Assignments:
             draft, agents.parent if agents is not None else None
         )  # where the verbs write, and the gesture each is (ADR 0063, D3)
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
-        self._members = members  # the whole team of an owner, as (its key, its agents), None for one with no team, given by the bricks above
+        self._members = (
+            members  # the whole team of an owner, as (its key, its agents), None for one with no team, given by the bricks above
+        )
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
         self._isolated = (
@@ -2059,7 +2061,7 @@ class Assignments:
         return found
 
     def team_documents(self, owner: str = "", caller: Caller = DIRECTOR) -> TeamDocuments:
-        """What the agents of a team keep (card 420): the team of `owner` (`<kind>:<ref>`), else of the root of the caller's chain (the one
+        """What the agents of a team keep (ticket 420): the team of `owner` (`<kind>:<ref>`), else of the root of the caller's chain (the one
         `OUT_OF_TEAM` reads). The keepers are the team's agents that keep a path, sorted by name. A team that keeps nothing answers with
         none. Refused as invalid when no owner is given and the caller has no team, as not found for an owner no team answers to. The
         ports and the files are read with the lock released."""

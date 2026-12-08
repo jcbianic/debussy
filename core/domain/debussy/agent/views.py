@@ -592,7 +592,7 @@ class TeamKeeper(View):
 
 
 class TeamDocuments(View):
-    """What the agents of a team keep (card 420): the team's owner (an opaque `<kind>:<ref>`) and the name it is shown by, then the agents
+    """What the agents of a team keep (ticket 420): the team's owner (an opaque `<kind>:<ref>`) and the name it is shown by, then the agents
     that keep at least one path, by name. No keeper is an answer, not an error."""
 
     owner: str

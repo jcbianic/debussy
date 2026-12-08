@@ -415,8 +415,76 @@ def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps
         == "a.md"
     )
     assert "keeps instance:notes, repo:docs (strict)" in agent(world, monkeypatch, "list", noun="agent").output
-    assert agent(world, monkeypatch, "documents", "--name", "ghost", noun="agent").output.strip() == "this agent keeps no document"
+    assert (
+        agent(world, monkeypatch, "documents", "--name", "ghost", noun="agent").output.strip() == "this agent keeps no document"
+    )  # 420:C6
     assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
+
+
+# ---- the documents a team keeps: `agent documents` with no --name (card 420)
+
+
+def team_of(world, monkeypatch):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    write_agent(folder, "ravel", 'owns = ["repo:docs/ravel.md"]\n', 'name = "Zeta"\n')
+    write_agent(folder, "satie", 'owns = ["repo:docs/a.md", { path = "instance:roadmap", mode = "strict" }]\n', 'name = "Alpha"\n')
+    write_agent(folder, "poulenc", "")
+    world.members = lambda owner: {
+        "ticket:7": ("ticket:7", ["ravel", "satie"]),
+        "ticket:9": ("ticket:9", ["poulenc"]),
+    }.get(owner)
+    return world.assignments.tell(AssignmentTell(name="poulenc-7", text="go", birth=Birth(role="poulenc", owner="ticket:7", cwd="/w")))
+
+
+def documents(world, monkeypatch, *args, env=None):
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
+    return run.invoke(debussy.app, ["agent", "documents", *args], env=env)
+
+
+def test_documents_without_a_name_print_the_team_s_keepers_by_name_strict_marked_and_the_delegate_line_last(
+    world, monkeypatch
+):  # 420:C2 C3 C7
+    team_of(world, monkeypatch)
+    world.assignments._places = lambda owners: {"ticket:7": "Debussy"}  # the name a brick above gives its owner
+    r = documents(world, monkeypatch, "--owner", "ticket:7")
+    assert r.exit_code == 0
+    assert r.output.splitlines() == [
+        "Documents kept by the team of Debussy (ticket:7): do not write them.",
+        "Alpha (satie)",
+        "  repo:docs/a.md",
+        "  instance:roadmap  strict",
+        "Zeta (ravel)",
+        "  repo:docs/ravel.md",
+        'To change one: debussy agent delegate --to <id> "<what you ask and why>"',
+    ]
+
+
+def test_documents_without_an_owner_take_the_team_of_the_session_that_asks(world, monkeypatch):  # 420:C2
+    mine = team_of(world, monkeypatch)
+    r = documents(world, monkeypatch, env={"DEBUSSY_SESSION_ID": mine.session})
+    assert r.exit_code == 0 and "Alpha (satie)" in r.output and "Zeta (ravel)" in r.output
+
+
+def test_documents_of_a_team_that_keeps_nothing_say_so_and_exit_0(world, monkeypatch):  # 420:C4
+    team_of(world, monkeypatch)
+    r = documents(world, monkeypatch, "--owner", "ticket:9")
+    assert r.exit_code == 0 and r.output.strip() == "no document kept by the team of ticket:9"
+
+
+def test_documents_with_no_team_exit_2_naming_owner_and_an_unknown_owner_exits_1(world, monkeypatch):  # 420:C5
+    team_of(world, monkeypatch)
+    r = documents(world, monkeypatch)
+    assert r.exit_code == 2 and "--owner" in r.output
+    assert documents(world, monkeypatch, "--owner", "ticket:99").exit_code == 1
+
+
+def test_documents_as_json_give_the_view_and_a_name_with_an_owner_exits_2(world, monkeypatch):
+    team_of(world, monkeypatch)
+    got = json.loads(documents(world, monkeypatch, "--owner", "ticket:7", "--json").output)
+    assert got["owner"] == "ticket:7" and [k["agent"] for k in got["keepers"]] == ["satie", "ravel"]
+    assert documents(world, monkeypatch, "--name", "ravel", "--owner", "ticket:7").exit_code == 2
 
 
 # ---- the Director talks about an agent with the instance's steward: `agent talk --steward` (card 118)
