@@ -138,15 +138,3 @@ def test_switching_an_agent_with_a_plugin_to_vibe_says_the_plugin_unheld(world, 
     shown = {h.harness: h for h in world.assignments.agent("chopin").harnesses}
     assert [(u.kind, u.name) for u in shown["vibe"].unheld] == [("plugin", "impeccable")]
     assert shown["claude"].unheld == []
-
-
-def test_a_tuning_to_a_harness_without_plugins_writes_the_plugin_in_the_journal_s_warning(world, library):
-    from debussy.agent import Tuning
-    from debussy.card import NewCard
-
-    board = '[board]\nname = "Missions"\n\n[[types]]\nid = "work"\nhandler = { agents = "lead", tunable = true }\n\n[[states]]\nid = "build"\n\n[[states]]\nid = "done"\nend = "success"\nwhen = { children = "ended" }\n'
-    world.define("ms", board)
-    agent_file(world, "lead", 'instructions = "x"\nskills = ["impeccable"]\n')
-    card = world.cards.create(NewCard(title="Une carte", board="ms", type="work", tuning=Tuning(harness="vibe"))).id
-    line = next(e.text for e in world.cards.get(str(card)).journal if "non tenu" in e.text)
-    assert line.startswith("⚠ non tenu par Mistral Vibe :") and "plugin impeccable" in line

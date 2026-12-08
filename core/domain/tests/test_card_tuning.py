@@ -200,3 +200,13 @@ def test_the_page_of_a_card_still_reads_when_its_harness_has_since_stopped_launc
 
 def test_the_form_of_a_type_that_does_not_offer_the_tuning_is_refused(world, lead):
     assert code(lambda: world.cards.tuning("ms", "plain")) == ("INVALID", "NOT_TUNABLE")
+
+
+def test_a_tuning_to_a_harness_without_plugins_writes_the_plugin_in_the_journal_s_warning(world, lead):
+    lead.write_text('instructions = "x"\nskills = ["impeccable"]\n')
+    (world.folder.parent / "library.toml").write_text(
+        '[[plugin]]\nname = "impeccable"\nsource = "acme/skills"\npath = "plugin"\nversion = "abc1234"\n'
+    )
+    card = make(world, Tuning(harness="vibe"))
+    line = next(e.text for e in world.cards.get(str(card)).journal if "non tenu" in e.text)
+    assert line.startswith("⚠ non tenu par Mistral Vibe :") and "plugin impeccable" in line
