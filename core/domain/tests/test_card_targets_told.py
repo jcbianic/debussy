@@ -4,6 +4,7 @@ for a card put aside, nothing read on a board without targets). Through the inte
 
 import pytest
 
+from debussy.board.notices import targeted
 from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.cycle import Gap
@@ -19,51 +20,46 @@ def card(id=12, type=TYPE, state=STATE, at=AT):
     return d.CardEntry("Une carte", "", id=id, board="b", type=type, state=state, state_at=at)
 
 
-def tell(text, caller):
-    return True
+tell = True  # the board has a steward
 
 
 def test_a_card_over_a_target_is_told_once():
     c = card()
-    out = d.targeted("b", [(c, (COST, LEAD, STAY))], {}, tell)
-    assert [s.proof for s in out] == [
-        d.Proof("target-cost", (TYPE,)),
-        d.Proof("target-lead", (TYPE,)),
-        d.Proof("target-stay", (STATE, AT)),
-    ]
-    assert all(s.wake is tell and s.tell and s.steward is None for s in out)
+    out = targeted("b", [(c, (COST, LEAD, STAY))], {}, tell)
+    assert [(s.kind, s.key) for s in out] == [("target-cost", (TYPE,)), ("target-lead", (TYPE,)), ("target-stay", (STATE, AT))]
+    assert all(s.tell and s.steward is None for s in out)
     assert out[0].text == (
         "La carte 12 « Une carte » (type work) est hors cible : coût 11,20 $ pour 8 $ visés. Relis-la : `debussy card show --id 12`."
     )
     assert "délai 2 h pour une cible de 1 h" in out[1].text and "séjour de 20 min à l'état `build` pour une cible de 15 min" in out[2].text
-    told: dict[d.TargetKind, dict[int, tuple[str, ...]]] = {
+    told: dict[str, dict[int, tuple[str, ...]]] = {
         "target-cost": {12: (TYPE,)},
         "target-lead": {12: (TYPE,)},
         "target-stay": {12: (STATE, AT)},
     }
-    assert d.targeted("b", [(c, (COST, LEAD, STAY))], told, tell) == []
+    assert targeted("b", [(c, (COST, LEAD, STAY))], told, tell) == []
 
 
 def test_a_figure_under_its_target_is_told_to_no_one():
-    assert d.targeted("b", [(card(), (Gap("cost", "", 8.0, 8.0),))], {}, tell) == []
+    assert targeted("b", [(card(), (Gap("cost", "", 8.0, 8.0),))], {}, tell) == []
 
 
 def test_a_new_entry_in_a_state_rearms_its_stay():
-    told: dict[d.TargetKind, dict[int, tuple[str, ...]]] = {"target-stay": {12: (STATE, AT)}}
+    told: dict[str, dict[int, tuple[str, ...]]] = {"target-stay": {12: (STATE, AT)}}
     again = card(at="2026-11-20T11:00:00Z")
-    (out,) = d.targeted("b", [(again, (STAY,))], told, tell)
-    assert out.proof == d.Proof("target-stay", (STATE, again.state_at))
+    (out,) = targeted("b", [(again, (STAY,))], told, tell)
+    assert (out.kind, out.key) == ("target-stay", (STATE, again.state_at))
 
 
 def test_a_new_type_rearms_cost_and_lead():
-    told: dict[d.TargetKind, dict[int, tuple[str, ...]]] = {"target-cost": {12: (TYPE,)}, "target-lead": {12: (TYPE,)}}
-    out = d.targeted("b", [(card(type="idea"), (COST, LEAD))], told, tell)
-    assert [s.proof for s in out] == [d.Proof("target-cost", ("idea",)), d.Proof("target-lead", ("idea",))]
+    told: dict[str, dict[int, tuple[str, ...]]] = {"target-cost": {12: (TYPE,)}, "target-lead": {12: (TYPE,)}}
+    out = targeted("b", [(card(type="idea"), (COST, LEAD))], told, tell)
+    assert [(s.kind, s.key) for s in out] == [("target-cost", ("idea",)), ("target-lead", ("idea",))]
 
 
 def test_with_no_steward_the_proof_is_kept_and_nobody_is_told():
-    (out,) = d.targeted("b", [(card(), (COST,))], {}, None)
-    assert out.tell is False and out.wake is None and out.proof == d.Proof("target-cost", (TYPE,))
+    (out,) = targeted("b", [(card(), (COST,))], {}, False)
+    assert out.tell is False and (out.kind, out.key) == ("target-cost", (TYPE,))
 
 
 # ---- through the pass
@@ -116,13 +112,13 @@ def told_lines(w):
 def test_the_pass_tells_the_board_steward_once_with_a_told_line_of_the_engine(world):
     world.define("cibles", BOARD + TARGETS)
     n = born(world)
-    world.cards.sweep()
+    world.sweep()
     (message,) = said(world)
     assert f"La carte {n} « Une carte » (type work) est hors cible : coût 3,00 $ pour 2 $ visés." in message
     assert f"debussy card show --id {n}" in message
     assert told_lines(world) == [("engine:sweep", "told")]
-    world.cards.sweep()
-    world.cards.sweep()
+    world.sweep()
+    world.sweep()
     assert len(said(world)) == 1 and len(told_lines(world)) == 1
 
 
@@ -130,10 +126,10 @@ def test_the_net_stay_over_its_target_tells_the_steward(world):
     world.define("cibles", BOARD + TARGETS.replace("cost = { work = 2.0 }\n", ""))
     n = born(world)
     world.at = at(10, 10)
-    world.cards.sweep()
+    world.sweep()
     assert said(world) == []
     world.at = at(10, 30)
-    world.cards.sweep()
+    world.sweep()
     (message,) = said(world)
     assert f"La carte {n}" in message and "séjour de 30 min à l'état `build` pour une cible de 15 min" in message
 
@@ -141,8 +137,8 @@ def test_the_net_stay_over_its_target_tells_the_steward(world):
 def test_with_no_steward_nothing_is_told_and_nothing_is_said_again(world):
     world.define("cibles", BOARD.replace('name = "Cibles"', 'name = "Cibles"\nsteward = false') + TARGETS)
     n = born(world)
-    world.cards.sweep()
-    world.cards.sweep()
+    world.sweep()
+    world.sweep()
     assert said(world) == [] and told_lines(world) == []
     assert world.cards.get(str(n)).activity.missed == ["cost"]  # the proof is kept: judged once, nobody told
 
@@ -151,10 +147,10 @@ def test_a_card_put_aside_is_told_nothing_and_its_gap_is_told_once_it_resumes(wo
     world.define("cibles", BOARD + TARGETS)
     n = born(world)
     world.cards.set(str(n), Change.aside())
-    world.cards.sweep()
+    world.sweep()
     assert said(world) == [] and world.cards.get(str(n)).activity.missed == []
     world.cards.set(str(n), Change.aside(on=False))
-    world.cards.sweep()
+    world.sweep()
     assert len(said(world)) == 1
 
 
@@ -165,10 +161,10 @@ def test_a_card_that_enters_another_state_rearms_its_stay(world):
     )
     n = born(world)
     world.at = at(10, 5)
-    world.cards.sweep()
+    world.sweep()
     world.cards.set(str(n), Change.to_state("review"))
     world.at = at(10, 10)
-    world.cards.sweep()
+    world.sweep()
     assert [m.split("l'état `")[1].split("`")[0] for m in said(world)] == ["build", "review"]
 
 
@@ -176,7 +172,7 @@ def test_a_card_that_enters_another_state_rearms_its_stay(world):
 def test_a_board_without_targets_reads_nothing_more(world, declared):
     world.define("cibles", BOARD + declared)  # tracked figures alone ask nothing of the pass (ADR 0078, D5)
     n = born(world)
-    world.cards.sweep()
+    world.sweep()
     assert said(world) == [] and world.cards.get(str(n)).activity.missed == []
 
 
@@ -184,10 +180,10 @@ def test_the_activity_says_which_figures_the_pass_judged_over(world):
     world.define("cibles", BOARD + TARGETS)
     n = born(world)
     assert world.cards.get(str(n)).activity.missed == []  # nothing judged yet
-    world.cards.sweep()
+    world.sweep()
     assert world.cards.get(str(n)).activity.missed == ["cost"]
     world.at = at(10, 30)
-    world.cards.sweep()
+    world.sweep()
     assert world.cards.get(str(n)).activity.missed == ["cost", "stay"]
     world.cards.set(str(n), Change.to_state("done"))
     assert world.cards.get(str(n)).activity.missed == ["cost"]  # its stay was of a state it left; its cost still holds
@@ -196,7 +192,7 @@ def test_the_activity_says_which_figures_the_pass_judged_over(world):
 def test_usual_beside_a_cost_tells_what_the_cost_alone_tells(world):
     world.define("cibles", BOARD + "\n[targets]\ncost = { work = 2.0 }\n")
     n = born(world)
-    world.cards.sweep()
+    world.sweep()
     alone = said(world)
     world.define("cibles", BOARD + '\n[targets]\ncost = { work = 2.0 }\n[targets.usual]\ncoverage = { side = "low", low = 80 }\n')
     assert world.cards.get(str(n)).activity.missed == ["cost"] and said(world) == alone and len(alone) == 1

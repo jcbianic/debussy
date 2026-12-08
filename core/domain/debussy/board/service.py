@@ -97,7 +97,7 @@ from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
-from debussy.board.stewards import StagePass
+from debussy.board.stewards import StagePass, TaskPass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -256,6 +256,19 @@ class Boards:
             self.cycles,
             self.workdir,
             lambda: None if self._cards_of is None else self._cards_of(),
+        )
+        self._tasks = TaskPass(
+            self._lock,
+            self._store,
+            assignments,
+            self._journals,
+            lambda: self._clock(),
+            self.rules,
+            self.cycles,
+            self.workdir,
+            lambda: None if self._cards_of is None else self._cards_of(),
+            lambda board, text, caller: self.tell(board, text, caller),
+            lambda board, name, caller: self.end_rotation(board, name, caller),
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -899,9 +912,17 @@ class Boards:
         return self._cards().stewards(b.id)
 
     def holding(self, key: str) -> Holding:
-        """What a board has set aside on this machine for its stewards: the posts switched off, since when. The ledger alone."""
+        """What a board has set aside on this machine for its stewards: the posts switched off, since when, what its stage stewards were told, the
+        task steward that keeps each card, the stop it was told and the figures judged over their targets. The ledger alone, two reads."""
         with self._lock:
-            return Holding(off=self._store.posts_off(key), staged=self._store.told(key, "stage"))
+            proofs, off, kept = self._store.proofs(key), self._store.posts_off(key), self._store.watchers(key)
+        return Holding(
+            off=off,
+            staged=proofs.get("stage", {}),
+            kept=kept,
+            stopped=proofs.get("watch", {}),
+            judged={k: v for k, v in proofs.items() if k.startswith("target-")},
+        )
 
     def hide(self, key: str, hidden: bool, caller: Caller = DIRECTOR) -> None:
         """The board hidden from, or shown again in, the sidebar of the Director who asks (card 287). Theirs alone: the board runs as before
@@ -926,7 +947,8 @@ class Boards:
 
     def sweep(self) -> Opened:
         """The board's pass (ADR 0065, D5, D6; card 410): the stage stewards are told what entered their state, the archivist at most
-        `ARCHIVED_PER_PASS` cards across the boards, then the routines. Nothing is told, wired with no cards. The routines: on each board that declares some, each one that is
+        `ARCHIVED_PER_PASS` cards across the boards, then, board by board, the task stewards are told the cards stalled or silent and the Board
+        Steward the cards over a target, then the routines. Nothing is told, wired with no cards. The routines: on each board that declares some, each one that is
         due opens its card, one at a time, each judged on the board as the one before left it (two routines that ask the last place do
         not both open). Nothing while Debussy is paused. A routine that fails to open its card (its board edited meanwhile) is left for
         the next pass, the others go on. Idempotent."""
@@ -936,6 +958,9 @@ class Boards:
         archivable = ARCHIVED_PER_PASS
         for b in sorted(found, key=lambda b: b.id):
             archivable -= self._stewards.stage(b.id, engine("sweep"), archivable)
+        for b in sorted(found, key=lambda b: b.id):
+            self._tasks.watch(b.id, engine("sweep"))
+            self._tasks.targets(b.id, engine("sweep"))
         for b in sorted(found, key=lambda b: b.id):
             try:
                 declared = self.rules(b.id).routines

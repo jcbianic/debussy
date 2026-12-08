@@ -1,7 +1,7 @@
 """The order of the engine's pass, pinned: on each board, in the order of the boards' names, the cards that wait are started (the capacity tests
-show it), then the line announced, the posts woken, the parent cards reunited and the stalled watched, which is Card's; then Board's, the stage
-stewards told (the archivist at most `ARCHIVED_PER_PASS` cards, the budget flowing from one board's stage to the next's), then the routines' cards
-opened (card 410: stage passed to Board, after Card's steps)."""
+show it), then the line announced, the posts woken and the parent cards reunited, which is Card's; then Board's, the stage stewards told (the
+archivist at most `ARCHIVED_PER_PASS` cards, the budget flowing from one board's stage to the next's), the stalled watched and the figures over
+their targets told, board by board, then the routines' cards opened (card 410: the stewards passed to Board, after Card's steps)."""
 
 from itertools import pairwise
 from typing import Any
@@ -31,14 +31,20 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
 
         return run
 
-    for step, result in (("announce", None), ("wakes", None), ("reunions", None), ("watch", None)):
-        monkeypatch.setattr(type(world.cards._pass), step, spy("card", step, result))
+    for step in ("announce", "wakes", "reunions"):
+        monkeypatch.setattr(type(world.cards._pass), step, spy("card", step))
     monkeypatch.setattr(type(world.boards._stewards), "stage", spy("board", "stage", 2))
+    for step in ("watch", "targets"):
+        monkeypatch.setattr(type(world.boards._tasks), step, spy("board", step))
 
     world.sweep()
     ours = [(o, b, s) for o, b, s in seen if b in ("alpha", "zeta")]
-    card_steps = ["announce", "wakes", "reunions", "watch"]
-    assert ours == [("card", b, s) for b in ("alpha", "zeta") for s in card_steps] + [("board", b, "stage") for b in ("alpha", "zeta")]
+    card_steps = ["announce", "wakes", "reunions"]
+    assert ours == (
+        [("card", b, s) for b in ("alpha", "zeta") for s in card_steps]
+        + [("board", b, "stage") for b in ("alpha", "zeta")]
+        + [("board", b, s) for b in ("alpha", "zeta") for s in ("watch", "targets")]
+    )
     left = [n for _, n in budgets]  # every board's stage is asked what is left, in the order of the names
     assert left[0] == 3 and all(
         b == a - 2 for a, b in pairwise(left)

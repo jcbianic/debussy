@@ -114,10 +114,15 @@ class QueueShareView(View):
 
 class Holding(View):
     """What a board has set aside for its stewards on this machine (`Boards.holding`): the posts switched off, since when, and the entry of each
-    card told to its stage steward (`staged`: the state and its `state_at`), which says who has the card in hand."""
+    card told to its stage steward (`staged`: the state and its `state_at`), which says who has the card in hand; the task steward that keeps each
+    card (`kept`), the stop each was last told (`stopped`: the state's `state_at`, the try and the stamp) and the figures judged over their
+    targets (`judged`: the proof of each measure, then the key each card was judged at)."""
 
     off: dict[str, str] = {}
     staged: dict[int, tuple[str, ...]] = {}
+    kept: dict[int, str] = {}
+    stopped: dict[int, tuple[str, ...]] = {}
+    judged: dict[str, dict[int, tuple[str, ...]]] = {}
 
 
 class Removal(View):

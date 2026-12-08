@@ -209,6 +209,7 @@ from debussy.card.views import (
     RoutineCards,
     SessionHome,
     SignalCard,
+    SignalGap,
     Split,
     SplitGroup,
     StateLineView,
@@ -216,6 +217,7 @@ from debussy.card.views import (
     StewardCard,
     Stewards,
     StewardState,
+    Stop,
     SubCardView,
     Timeline,
     TurnsView,
@@ -2047,12 +2049,14 @@ class Cards:
             out[column] = min(x for x in (own, whole) if x) if own or whole else 0
         return out
 
-    def _missed(self, cards: Sequence[CardEntry], cycles: Cycles | None) -> dict[int, builtins.list[str]]:
-        """What the pass judged over their targets, by card (`d.missed`), from the ledger alone; none on a board without targets. Under the lock."""
+    @staticmethod
+    def _missed(
+        cards: Sequence[CardEntry], cycles: Cycles | None, judged: Mapping[str, Mapping[int, tuple[str, ...]]]
+    ) -> dict[int, builtins.list[str]]:
+        """What the pass judged over their targets, by card (`d.missed`), from what Board kept (`Holding.judged`); none on a board without targets."""
         if cycles is None or not cycles.cards.targets:
             return {}
-        told = {kind: self._store.told(kind, (c.id for c in cards)) for kind in d.TARGET_PROOF.values()}
-        return {c.id: d.missed(c, {k: t[c.id] for k, t in told.items() if c.id in t}) for c in cards}
+        return {c.id: d.missed(c, {k: t[c.id] for k, t in judged.items() if c.id in t}) for c in cards}
 
     def _split_members(self, c: CardEntry) -> tuple[CardEntry, builtins.list[CardEntry]] | None:
         """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): the parent card and her sub-cards not archived, in
@@ -2561,15 +2565,15 @@ class Cards:
         ends = [s.id for s in rules.cards.states if s.end]
         hold = self._boards.holding(board) if cycles is not None else None  # Board's, read outside the lock: the ledger alone
         off = hold.off if hold else {}
+        told = {c.id: hold.stopped[c.id] for c in cards if hold and c.id in hold.stopped}
+        staged = {c.id: hold.staged[c.id] for c in cards if hold and c.id in hold.staged}
+        missed = self._missed(cards, cycles, hold.judged if hold else {})
+        kept = hold.kept if hold else {}
         with self._lock:
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *rules.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
             family = self._families(cards, rules, weighed)
-            told = self._store.told("watch", (c.id for c in cards))
-            staged = {c.id: hold.staged[c.id] for c in cards if hold and c.id in hold.staged}
-            missed = self._missed(cards, cycles)
-            kept = self._store.watched(board) if cycles is not None else {}
             line = {c.id: c for c in cards if c.archived_at is None}
             if cycles is not None:
                 everyone = population if population is not None else self._store.listed(board=board, outside=ends)
@@ -2902,20 +2906,42 @@ class Cards:
             last={r: OpenedCard(card=c.id, at=c.created_at, live=c.id in live) for r, c in last.items() if c.id is not None},
         )
 
-    def signals(self, board: str, entered: Iterable[int] = ()) -> BoardSignals:
+    def signals(self, board: str, entered: Iterable[int] = (), *, stops: bool = False, gaps: bool = False) -> BoardSignals:
         """What Board reads of a board's cards to run its stewards (ADR 0065, D2), the ledger alone: the cards not archived, the ones put aside, and
-        for the cards `entered` names the states each went through, the last their own. Read by name, once; it grows by fields."""
+        for the cards `entered` names the states each went through, the last their own; with `stops`, the live cards (not at an end state) a task steward may be told of, each with its signal (ADR 0046), and with `gaps`, their figures read against the board's targets
+        (ADR 0078; none on a board without). Read by name, once; it grows by fields."""
         board = checked_id(board)
         asked = [*dict.fromkeys(entered)]
         with self._lock:
             live = self._store.listed(board=board)
             aside = self._store.paused(c.id for c in live)
             moves = self._journals.of_each([d.owner(c) for c in asked], ("state",)) if asked else {}
+        cycles = self._cycle_for(board) if stops or gaps else None
         return BoardSignals(
-            cards=[SignalCard(id=c.id, title=c.title, state=c.state, state_at=c.state_at) for c in live],
+            cards=[SignalCard(id=c.id, title=c.title, state=c.state, state_at=c.state_at, type=c.type) for c in live],
             aside=sorted(aside),
             entered={c: [e.text for e in moves[d.owner(c)]] for c in asked},
+            stops=[
+                Stop(card=c.id, since=since, at=at, silent=silent, waits_for=for_, waits_on=on)
+                for c, since, at, silent, for_, on in self._stalled(board, cycles)
+            ]
+            if stops and cycles is not None and cycles.cards.watched
+            else [],
+            gaps=self._gaps_of(board, cycles, live, aside) if gaps and cycles is not None else [],
         )
+
+    def _gaps_of(self, board: str, cycles: Cycles, live: Sequence[CardEntry], aside: Iterable[int]) -> builtins.list[SignalGap]:
+        """The figures of the cards alive (not at an end state, not put aside) of the board, read against its targets, none without: what the
+        pass tells the Board Steward (ADR 0078)."""
+        if not cycles.cards.targets:
+            return []
+        ends, away = {s.id for s in cycles.cards.states if s.end}, set(aside)
+        found = self._live_gaps([c for c in live if c.state not in ends and c.id not in away], cycles)
+        return [
+            SignalGap(card=c.id, measure=g.measure, state=g.state, value=g.value, target=g.target, over=g.over)
+            for c, figures in found
+            for g in figures
+        ]
 
     def stewards(self, board: str) -> Stewards:
         """What watches a board (card 56): each steward it declares, the guard's task stewards (`watch`) then each state's stage steward
@@ -2943,9 +2969,9 @@ class Cards:
         candidates = self._signalled(cycles, unfinished, activities, spoke, facts_of) if guarded else []
         tries = next((m.tries for m in declared if not m.state), 0)
         asking = {c.id for c in unfinished if activities[c.id].word == "asks"}
+        kept = dict(hold.kept) if guarded else {}
+        watch_told = {c: k for c, k in hold.stopped.items() if c in {c.id for c in unfinished} | {c.id for c, *_ in candidates}}
         with self._lock:
-            kept = self._store.watched(board) if guarded else {}
-            watch_told = self._store.told("watch", {c.id for c in unfinished} | {c.id for c, *_ in candidates})
             stage_keys = {c.id: hold.staged[c.id] for c in every if c.id in hold.staged}
             lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
             signals = self._journals.last([d.owner(c.id) for c in live], ("watch",)) if guarded else {}

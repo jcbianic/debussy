@@ -215,6 +215,8 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V27,  # 125. card_off dropped: its rows are Board's (card 410, T1)
     board.SCHEMA_V19,  # 126. board_told: what Board's stewards were told of its cards, once per entry; the `stage` rows of card_told taken over (card 410, T2)
     card.SCHEMA_V28,  # 127. the `stage` rows of card_told dropped: they are Board's (card 410, T2)
+    board.SCHEMA_V20,  # 128. board_watch and the `watch` and `target-*` proofs in board_told: the task stewards' memory, taken over from Card (card 410, T3)
+    card.SCHEMA_V29,  # 129. the `watch` and `target-*` rows of card_told and card_watch dropped: they are Board's (card 410, T3)
 )
 
 

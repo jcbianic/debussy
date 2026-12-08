@@ -3,11 +3,14 @@ agent. `stewards.py` runs it. The archivist's message (ADR 0055, D6) and the lin
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from debussy.kernel.clock import shifted
+from debussy.card import TARGET_PROOF, steward_name, stop_told, target_key
+from debussy.cycle import Gap
+from debussy.kernel.clock import seconds, shifted
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 
@@ -27,6 +30,10 @@ class Posting(Protocol):
     def pruning(self) -> bool: ...
     @property
     def archiving(self) -> bool: ...
+    @property
+    def pool(self) -> int: ...
+    @property
+    def tries(self) -> int: ...
 
 
 class SignalCard(Protocol):
@@ -40,6 +47,8 @@ class SignalCard(Protocol):
     def state(self) -> str: ...
     @property
     def state_at(self) -> str: ...
+    @property
+    def type(self) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -121,3 +130,145 @@ def staged_text(agent: str, n: int, relief: bool) -> str:
 def title_of(o: Posting, state: str, named: str) -> str:
     """The title of the steward of a state (the archivist of a final state) as its post says it."""
     return f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {state} du board {named}"
+
+
+@dataclass(frozen=True)
+class Steward:
+    """A task steward a card is told to: its name, its title, and the post's `o`; `thread` what the board gives it to hold, as it is born with it
+    (`task:<n>`, ADR 0076, H6)."""
+
+    name: str
+    title: str
+    o: Posting
+    thread: str = ""
+
+
+@dataclass(frozen=True)
+class Task:
+    """What the pass tells about a card to a task steward or to the Board Steward, once per entry: `text`, the `proof` kept when it was told (its
+    `kind` and `key`; `keeper`, the task steward that keeps the card) and, for a stop, `steward` (None: the Board Steward, for a figure over its
+    target; with nobody told when `tell` is false, as for a board without a steward). `ask` is the line (kind, text) the core writes to the
+    Director's journal with the proof; `line` the core's own `watch` line, said when it was told."""
+
+    card: SignalCard
+    text: str
+    kind: str
+    key: tuple[str, ...]
+    keeper: str = ""
+    steward: Steward | None = None
+    ask: tuple[str, str] | None = None
+    tell: bool = True
+    line: str = ""
+
+
+def watched(
+    board: str,
+    stalled: Sequence[tuple[SignalCard, str, bool, str, str]],
+    told: Mapping[int, tuple[str, ...]],
+    kept: Mapping[int, str],
+    o: Posting,
+    now: str,
+    questions: Mapping[int, str] = {},
+    named: str = "",
+) -> list[Task]:
+    """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
+    line, and whether it is silent, ADR 0046 D2 bis, then whom it waits for and what) is told to a task steward of the board, once per stop or silence: the agent that
+    already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its first card. The places
+    are counted as if every summons were told; one that is not is chosen again by the next pass.
+
+    A try (ADR 0046, D5) counts the stops of one entry in a state: its key is (`state_at`, n, `since`), a key of the old form (`since`)
+    standing for none before. From the first to the last of `o.tries` the task steward is told, « essai n/N »; at the last the core also
+    asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
+    message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
+    keepers = Counter(kept.values())
+    numbered = {
+        i: steward_name(board, n=i) for i in range(1, len(kept) + len(stalled) + 2)
+    }  # the number a keeper's name was given: kept, never read back
+    out: list[Task] = []
+    for c, since, silent, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
+        before = told.get(c.id, ())
+        if stop_told(before, since):
+            continue
+        n = int(before[1]) + 1 if len(before) == 3 and before[0] == c.state_at else 1
+        key = (c.state_at, str(n), since)
+        kind = questions.get(c.id, "")
+        ask = (kind, _stopped(c, since, now, silent)) if kind and n >= o.tries else None
+        if n > o.tries:
+            out.append(Task(c, "", "watch", key, kept.get(c.id, ""), ask=ask, tell=False))
+            continue
+        if c.id in kept:
+            name = kept[c.id]
+            number = next((i for i, n in numbered.items() if n == name), 0)  # 0: a name this pass did not number, its thread born with it
+        else:
+            number = next(i for i in range(1, len(keepers) + 2) if keepers[numbered[i]] < o.pool)
+            name = numbered[number]
+        ago = round(seconds(since, now) / 60)
+        what = "travaille sans un mot" if silent else "est arrêtée"
+        why = "" if silent else ", sans explication"
+        text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
+        waits = f"{waits_for} : {waits_on}" if waits_for and waits_on else waits_for or waits_on or "rien d'identifié"
+        text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
+        last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
+        text = f"{text} Essai {n}/{o.tries}.{last}"
+        steward = Steward(name, f"Task Steward {number or name} du board {named or board}", o, f"task:{number}" if number else "")
+        out.append(
+            Task(
+                c,
+                text,
+                "watch",
+                key,
+                name,
+                steward,
+                ask=ask,
+                line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})",
+            )
+        )
+        keepers[name] += c.id not in kept
+    return out
+
+
+def targeted(
+    board: str,
+    found: Sequence[tuple[SignalCard, Sequence[Gap]]],
+    told: Mapping[str, Mapping[int, tuple[str, ...]]],
+    steward: bool,
+) -> list[Task]:
+    """What each card over a target is told to the Board Steward (`steward`: whether the board has one), once per figure and per key (`target_key`): the data and
+    where to read it, no verdict. `found`: each live card with its gaps, `told`: the keys kept by proof kind. `steward` false: the board has
+    no steward, so nobody is told and the proof is kept all the same, or the pass would judge it again at each turn."""
+    out: list[Task] = []
+    for c, gaps in found:
+        for g in gaps:
+            kind, key = TARGET_PROOF[g.measure], target_key(g.measure, c)
+            if not g.over or told.get(kind, {}).get(c.id) == key:
+                continue
+            text = f"La carte {c.id} « {c.title} » (type {c.type}) est hors cible : {_gap_said(g)}. Relis-la : `debussy card show --id {c.id}`."
+            out.append(Task(c, text, kind, key, tell=steward))
+    return out
+
+
+def _gap_said(g: Gap) -> str:
+    """A figure beside its target, in words: dollars for a cost, a span for the others."""
+    if g.measure == "cost":
+        return f"coût {g.value:.2f} $ pour {g.target:g} $ visés".replace(".", ",")
+    what = f"délai {_span(g.value)}" if g.measure == "lead" else f"séjour de {_span(g.value)} à l'état `{g.state}`"
+    return f"{what} pour une cible de {_span(g.target)}"
+
+
+def _span(seconds: float) -> str:
+    """A span in the words a person reads, to the minute: `20 min`, `2 h`, `1 h 5 min`, `3 j 4 h`."""
+    minutes = round(seconds / 60)
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    parts = [f"{n} {unit}" for n, unit in ((days, "j"), (hours, "h"), (minutes, "min")) if n]
+    return " ".join(parts[:2]) or "0 min"
+
+
+def _stopped(c: SignalCard, since: str, now: str, silent: bool = False) -> str:
+    """The question the core asks the Director of a card stalled for good: that it stopped, and what he may do."""
+    ago = round(seconds(since, now) / 60)
+    what = "travaille sans un mot" if silent else "est arrêtée"
+    return (
+        f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min) et le task steward n'a pas pu la relancer. "
+        "Que faire : la relancer, la déplacer, ou la fermer ?"
+    )

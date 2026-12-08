@@ -1770,16 +1770,44 @@ class SignalCard(View):
     title: str
     state: str = ""
     state_at: str = ""
+    type: str = ""
+
+
+class Stop(View):
+    """A live card a task steward may be told of (`BoardSignals.stops`, ADR 0046): the stamp its signal is keyed by (`since`: the stamp it stands still
+    since, or its journal's last line when it is `silent`), the instant it is due (`at`), and whom it waits for and what (`waits_for`, `waits_on`)."""
+
+    card: int
+    since: str
+    at: str
+    silent: bool = False
+    waits_for: str = ""
+    waits_on: str = ""
+
+
+class SignalGap(View):
+    """A figure of a live card read against its board's target (`BoardSignals.gaps`, ADR 0078): the `measure` (`cost`, `lead`, `stay`), the `state` it
+    is read in (`stay`), its `value` and its `target`, in dollars for a cost and in seconds for the others, and whether it is `over`."""
+
+    card: int
+    measure: str
+    state: str = ""
+    value: float
+    target: float
+    over: bool
 
 
 class BoardSignals(View):
     """What Board reads of a board's cards to run its stewards (`Cards.signals`, ADR 0065, D2): the cards not archived (those at an end state too), the
-    ones put aside (`aside`: told nothing), and the states some of them went through, the last their own (`entered`, the cards asked for).
-    It grows by fields."""
+    ones put aside (`aside`: told nothing), and what was asked for besides: the states some of them went through, the last their own (`entered`,
+    the cards asked for), the cards stalled or silent (`stops`) and the figures of the live cards read against their targets (`gaps`; the cards put
+    aside are left out of both, and a board without targets reads none). It grows by fields."""
 
     cards: list[SignalCard] = []
     aside: list[int] = []
     entered: dict[int, list[str]] = {}
+    stops: list[Stop] = []
+    gaps: list[SignalGap] = []
 
 
 class WatchedCard(View):

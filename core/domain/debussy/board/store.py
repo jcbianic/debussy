@@ -174,6 +174,19 @@ SCHEMA_V19 = """
         SELECT c.board, t.card_id, t.kind, t.key FROM card_told t JOIN cards c ON c.id = t.card_id WHERE t.kind = 'stage' AND c.board != '';
 """
 
+# What Board told its task stewards and judged over its targets (card 410, T3): the proofs `watch` (the stop told, its try) and `target-cost`,
+# `target-lead`, `target-stay` join `stage` in `board_told`, and who keeps which card (`card_watch`) becomes `board_watch`, with the board of its card.
+# Card drops what it kept: the activity of a card reads them back by `Boards.holding`.
+SCHEMA_V20 = """
+    CREATE TABLE board_watch (board TEXT NOT NULL, card_id INTEGER PRIMARY KEY, watcher TEXT NOT NULL);
+    CREATE INDEX board_watch_board ON board_watch (board);
+    INSERT INTO board_watch (board, card_id, watcher)
+        SELECT c.board, w.card_id, w.watcher FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board != '';
+    INSERT INTO board_told (board, card_id, kind, key)
+        SELECT c.board, t.card_id, t.kind, t.key FROM card_told t JOIN cards c ON c.id = t.card_id
+        WHERE t.kind IN ('watch', 'target-cost', 'target-lead', 'target-stay') AND c.board != '';
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -281,6 +294,13 @@ class BoardStore:
         }
         return found if cards is None else {c: found[c] for c in cards if c in found}
 
+    def proofs(self, id: str) -> dict[str, dict[int, tuple[str, ...]]]:
+        """Every proof of the board, `kind` by `kind`, in one read: what each card was told or judged, and at which entry."""
+        out: dict[str, dict[int, tuple[str, ...]]] = {}
+        for r in self._db.execute("SELECT kind, card_id, key FROM board_told WHERE board=?", (id,)):
+            out.setdefault(r[0], {})[int(r[1])] = tuple(json.loads(r[2]))
+        return out
+
     def set_told(self, id: str, card: int, kind: str, key: tuple[str, ...] | None) -> None:
         """The card marked told what `kind` says at `key`, or, None, no more."""
         if key is None:
@@ -290,6 +310,23 @@ class BoardStore:
                 "INSERT INTO board_told (board, card_id, kind, key) VALUES (?, ?, ?, ?) ON CONFLICT(card_id, kind) DO UPDATE SET board=excluded.board, key=excluded.key",
                 (id, card, kind, json.dumps(list(key))),
             )
+
+    def watchers(self, id: str) -> dict[int, str]:
+        """The cards of the board kept by a task steward, each with its name (archived cards too: freeing them is the pass's)."""
+        return {int(r[0]): str(r[1]) for r in self._db.execute("SELECT card_id, watcher FROM board_watch WHERE board=?", (id,))}
+
+    def set_watch(self, id: str, card: int, watcher: str) -> None:
+        """The card kept by `watcher`."""
+        self._db.execute(
+            "INSERT INTO board_watch (board, card_id, watcher) VALUES (?, ?, ?) ON CONFLICT(card_id) DO UPDATE SET board=excluded.board, watcher=excluded.watcher",
+            (id, card, watcher),
+        )
+
+    def clear_watch(self, cards: Iterable[int]) -> None:
+        """These cards no longer kept, nor told of a stop: their places in the pool are free."""
+        ids = json.dumps(list(cards))
+        self._db.execute("DELETE FROM board_watch WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+        self._db.execute("DELETE FROM board_told WHERE kind = 'watch' AND card_id IN (SELECT value FROM json_each(?))", (ids,))
 
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
@@ -384,6 +421,7 @@ class BoardStore:
             "board_routine_off",
             "board_post_off",
             "board_told",
+            "board_watch",
             "board_hidden",
         ):
             self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))

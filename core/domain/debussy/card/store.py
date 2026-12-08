@@ -246,6 +246,12 @@ SCHEMA_V28 = """
     DELETE FROM card_told WHERE kind = 'stage';
 """
 
+# The task stewards' proofs and keepers are Board's (card 410, T3): `board_told` took the `watch` and `target-*` rows of `card_told`, and
+# `board_watch` the rows of `card_watch`, so Card drops them.
+SCHEMA_V29 = """
+    DELETE FROM card_told WHERE kind IN ('watch', 'target-cost', 'target-lead', 'target-stay');
+    DROP TABLE card_watch;
+"""
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -517,33 +523,6 @@ class CardStore:
                 (card, kind, json.dumps(list(key))),
             )
 
-    def watched(self, board: str) -> dict[int, str]:
-        """The cards of the board kept by a task steward, each with its name (archived cards too: freeing them is the pass's)."""
-        sql = "SELECT w.card_id, w.watcher FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
-        return {int(r[0]): r[1] for r in self._db.execute(sql, (board,))}
-
-    def watch_ended(self, board: str, ends: Iterable[str]) -> list[int]:
-        """The cards of the board kept by a task steward that are archived or at one of these end states: their places are free."""
-        ends = list(ends)
-        sql = (
-            "SELECT w.card_id FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
-            " AND (c.archived_at IS NOT NULL OR c.state IN (SELECT value FROM json_each(?)))"
-        )
-        return [int(r[0]) for r in self._db.execute(sql, (board, json.dumps(ends)))]
-
-    def set_watch(self, card: int, watcher: str) -> None:
-        """The card kept by `watcher`."""
-        self._db.execute(
-            "INSERT INTO card_watch (card_id, watcher) VALUES (?, ?) ON CONFLICT(card_id) DO UPDATE SET watcher=excluded.watcher",
-            (card, watcher),
-        )
-
-    def clear_watch(self, cards: Iterable[int]) -> None:
-        """These cards no longer kept: their places in the pool are free."""
-        ids = json.dumps(list(cards))
-        self._db.execute("DELETE FROM card_watch WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
-        self._db.execute("DELETE FROM card_told WHERE kind = 'watch' AND card_id IN (SELECT value FROM json_each(?))", (ids,))
-
     def paused(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
         """Of `cards`, those put aside by the Director: since when, and why."""
         sql = "SELECT card_id, since, reason FROM card_pause WHERE card_id IN (SELECT value FROM json_each(?))"
@@ -572,7 +551,7 @@ class CardStore:
         """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside): the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
         gone = [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE board=?", (board,))]
         ids = json.dumps(gone)
-        for table in ("card_told", "card_watch", "card_pause"):
+        for table in ("card_told", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
         return gone

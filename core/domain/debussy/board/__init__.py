@@ -69,7 +69,7 @@ another brick, an extension):
                                          hands to Agent for a session's label (card 87)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Card (ADR 0065, D1): it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
-    SCHEMA_V1…SCHEMA_V19                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V20                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
@@ -127,6 +127,7 @@ from debussy.board.store import (
     SCHEMA_V17,
     SCHEMA_V18,
     SCHEMA_V19,
+    SCHEMA_V20,
 )
 from debussy.board.views import (
     CAPACITY_MAX,
@@ -257,6 +258,7 @@ __all__ = [
     "SCHEMA_V17",
     "SCHEMA_V18",
     "SCHEMA_V19",
+    "SCHEMA_V20",
     "STEWARD_ROLE",
     "THREADS",
     "ApplyPreset",
