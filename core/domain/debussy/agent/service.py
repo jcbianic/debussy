@@ -1,49 +1,4 @@
-"""service: `Assignments`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
-
-  learning_brief(id, req)    what a learning of an agent is told: its file now and the assignments `req` chooses (`learning.py`);
-                             what is opened of it is a brick above's (ADR 0042, D8)
-  converse(id, text, caller) the Director talks with an agent, in its conversations (`talk-<id>`…): an assignment of its role owned by the
-                             Director, working in the instance's repository (ADR 0050); the Director's act, not while paused
-  relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
-  tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
-                             there is none (then its first session started with its brief and the message); told through its current
-                             session, which `Sessions.tell` starts, resumes, queues or holds
-  delegate(req, caller)      a delegation (ADR 0042, D2, D7): the caller, a session of an assignment, asks an agent below its own in
-                             any agent declared for a piece of work: an assignment of that agent born, owned by the caller's,
-                             working where it works, told the brief then the text; refused to an unknown agent, to one already in
-                             the chain of owners, and to whoever is not the session of an assignment
-  birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
-  get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
-  list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
-  owned_by(owners)           what each owner has through its assignments (archived ones too) and all their sessions, in two reads whatever their number
-  roots(sessions)            whom each session works for in the end, climbing its owners, a level of every climb per read
-  naming()                   a scope: one read of a brick above that names agents many times (once for each of its owners) `stat`s
-                             their files once, at its first name, and every name it asks after is read on that (`agent_names`)
-  declared()                 the agents a post may name: the instance's files and the package's templates: what a brick above
-                             checks the agents it puts at a post against (a read of files: not for a page that polls)
-  kinds()                    the kind of post each agent holds, by id: what the instance's `[priority]` orders sessions by
-  agents()                   every agent declared, by the instance, or played, or at a post, each completed, with its
-                             assignments and what they cost, its department; the posts (a read of files: not for a page that polls)
-  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, how many
-                             delegations it gave and received (`counts`) (a read of the bricks above's)
-  costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
-  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used, and why a session
-                             cannot call one (`uncallable`, from its file and its skills' of today) (reads the streams of its live runs and of those ended since the last read: never polled)
-  library_usage()            the libraries, each with how many of its adopted skills a session called (reads the streams of the
-                             instance's runs the first time: asked once a page, never polled)
-  face(id)                   the image its persona names, in the instance's repository (a file)
-  report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
-                             current session of its owner, in the name of the delegation's session; an owner with no session (one
-                             that owns before it speaks: the Instance Steward) is told nothing
-  merge(source, into, caller, apply=)  the Director's: an agent merged into another: its assignments, their sessions, its threads about it
-                             take the other's id in one transaction, its open threads put aside first
-                             (`archive`), its file deleted after; the id stays in the registry, `assignments.agent` keeps the provenance
-  terms(owner, role)         what an assignment (`assignment:<id>`) says at each launch of one of its sessions' runs (`LaunchTerms`): when
-                             its sessions give way to a new one (its threshold, its post's else its model's else the instance's
-                             (`Relief.of`), its brief, what the new one is told first, whether its post relieves it) and the tools its
-                             run must have (`expects`: those the agent it was born of names, as it keeps it, less those it never has) and its
-                             its kit (`kit`: that agent worked out again, with what the instance denies now);
-                             Session reads it before every launch, given once at its wiring (ADR 0042, D5, D6)
+"""service: `Assignments`, the deep module of the Agent brick: its verbs are the package's interface, listed in `debussy.agent`.
 
 An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
 ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
@@ -174,6 +129,7 @@ from debussy.session import (
     Kit,
     LaunchTerms,
     McpServer,
+    ServerSeen,
     ServerUsage,
     Sessions,
     SessionState,
@@ -302,7 +258,7 @@ class Assignments:
 
     def _referred(self, birth: Birth | None) -> Birth | None:
         """`birth` with its role, a reference, resolved to the agent it names."""
-        return birth.model_copy(update={"role": self._templates._resolve(birth.role)}) if birth is not None else None
+        return birth.model_copy(update={"role": self._templates.referents.resolve(birth.role)}) if birth is not None else None
 
     def tell(self, req: AssignmentTell | Delegation | Relief | Conversation, caller: Caller = DIRECTOR) -> Told:
         """The one door to act on an agent, whoever asks: what `req` is says how. An `AssignmentTell`: a message to the assignment
@@ -762,9 +718,9 @@ class Assignments:
         ADR 0042, D1 bis)."""
         return sorted(
             {
-                *(f for f in self._files() if self._templates._adopted(f)),
+                *(f for f in self._files() if self._templates.referents.adopted(f)),
                 *(t.id for t in self._templates.list() if not t.source),
-                *self._templates._words(),
+                *self._templates.referents.words(),
             }
         )
 
@@ -784,12 +740,12 @@ class Assignments:
         offers), told in a state."""
         templates = self._templates
         try:
-            referred = templates._resolve(word)
+            referred = templates.referents.resolve(word)
         except DomainError as e:
-            if word in templates._words() or any(t.id == word and not t.source for t in templates.list()):
+            if word in templates.referents.words() or any(t.id == word and not t.source for t in templates.list()):
                 return AgentAnswer(word=word, state="two", why=e.why)
         else:
-            mine = referred != word or templates._adopted(word)
+            mine = referred != word or templates.referents.adopted(word)
             return AgentAnswer(word=word, state="here" if mine else "generic")
         source = next((t.source for t in templates.list() if t.source and t.id == word and t.state == "to_pull"), "")
         if not source:
@@ -834,7 +790,7 @@ class Assignments:
     def _referents(self, posts: Sequence[AgentPost]) -> dict[str, str]:
         """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
         refs = dict.fromkeys(p.agent for p in posts)
-        origins = self._templates._origins() if refs else {}  # the files read once, not once a reference
+        origins = self._templates.referents.origins() if refs else {}  # the files read once, not once a reference
         return {ref: self._seen(ref, origins) for ref in refs}
 
     def _files(self) -> list[str]:
@@ -858,7 +814,7 @@ class Assignments:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
         if not apply:
             return AgentCreated(id="", name=name)
-        id = self._templates._issue()  # the id is the registry's, never the caller's
+        id = self._templates.referents.issue()  # the id is the registry's, never the caller's
         with self._w.gesture(f"agent create {id}", caller) as touched:
             folder = self._w.at(self._agents)
             folder.mkdir(parents=True, exist_ok=True)
@@ -1175,10 +1131,14 @@ class Assignments:
         names = self._sessions.names({x.session for x in seen})
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
-        on = self._on(mine if not error else None)
-        found = d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
+        found = self._state_of(mine if not error else None, defined, unreadable, seen)
         plan = self._plan(found, defined, [n for n in found.suggested if n in defined])
         return AgentConnectors.of(found, names, plan).model_copy(update={"attachable": d.attachable(declared, set(defined))})
+
+    def _state_of(self, mine: Agent | None, defined: Mapping[str, McpServer], unreadable: str, seen: Sequence[ServerSeen]) -> d.Connectors:
+        """`model.connectors` of an agent as it is declared (`mine`: None when it is not, or does not read), on its harness."""
+        on = self._on(mine)
+        return d.connectors(mine.mcp if mine is not None else None, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
 
     def _plan(self, found: d.Connectors, defined: Mapping[str, McpServer], keep: Sequence[str]) -> d.StrictPlan | None:
         """`model.strict_plan` of `found` for a key naming `keep`, with the variables `.env.local` gives."""
@@ -1194,15 +1154,7 @@ class Assignments:
         mine, error = known.declared[id]
         seen = self._sessions.servers_seen([id])[id]
         defined, _ = self._connectors.read()
-        on = self._on(mine if not error else None)
-        found = d.connectors(
-            mine.mcp if mine is not None and not error else None,
-            set(defined),
-            known.mcp_problem,
-            on.harness,
-            seen,
-            "connector" in on.unheld,
-        )
+        found = self._state_of(mine if not error else None, defined, known.mcp_problem, seen)
         plan = self._plan(found, defined, keep)
         return None if plan is None else StrictPlan.model_validate(plan)
 
@@ -1213,8 +1165,7 @@ class Assignments:
         read = {id: mine for id, (mine, error) in known.declared.items() if mine is not None and not error}
         seen = self._sessions.servers_seen(read)  # one read for every agent, not one each
         for id, mine in read.items():
-            on = self._on(mine)
-            states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen[id], "connector" in on.unheld)
+            states[id] = self._state_of(mine, defined, unreadable, seen[id])
         return defined, unreadable, states
 
     def connectors(self) -> ConnectorCatalogue:
@@ -1844,9 +1795,9 @@ class Assignments:
 
     def _seen(self, ref: str, origins: Mapping[str, str | None] | None = None) -> str:
         """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it). `origins`: see
-        `Templates._resolve`."""
+        `Referents.resolve`."""
         try:
-            return self._templates._resolve(ref, origins) if ref else ref
+            return self._templates.referents.resolve(ref, origins) if ref else ref
         except DomainError:
             return ref
 
@@ -1897,7 +1848,7 @@ class Assignments:
             return
         token = self._one_read.set([])
         try:
-            with self._templates._reading():  # the agents' origins too, which a reference's resolution reads
+            with self._templates.referents.reading():  # the agents' origins too, which a reference's resolution reads
                 yield
         finally:
             self._one_read.reset(token)
@@ -1913,7 +1864,7 @@ class Assignments:
 
     def _unfiled(self, id: str) -> str:
         """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
-        return identity.UNNAMED if is_issued(id) and self._templates._adopted(id) else id
+        return identity.UNNAMED if is_issued(id) and self._templates.referents.adopted(id) else id
 
     def _personas(self) -> _Personas:
         """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
@@ -1940,7 +1891,7 @@ class Assignments:
             self._upstream.personas.stamp(),
         )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
-        origins = self._templates._origins()  # the `template` line, else the file a source pulled it from: read once
+        origins = self._templates.referents.origins()  # the `template` line, else the file a source pulled it from: read once
         for id in files:
             try:
                 agents[id] = self._read(id) or Agent(id)
@@ -2036,7 +1987,7 @@ class Assignments:
         if self._agents is None:
             return None
         if (self._agents / f"{id}.toml").is_file() and (
-            why := self._templates._refusal(id)
+            why := self._templates.referents.refusal(id)
         ):  # a file first: an id with none inscribes nothing
             raise invalid("NOT_EMITTED", why)
         d.checked_role(id)

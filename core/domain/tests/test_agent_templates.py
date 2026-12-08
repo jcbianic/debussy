@@ -445,7 +445,7 @@ def test_a_command_the_cli_lacks_is_marked_wrong_in_the_preview_and_the_files_ci
     ]
     (agents_of(instance) / "lead.toml").write_text('instructions = "`debussy session sho` puis `debussy session show --id 3`"\n')
     assert [c.wrong for c in t.cited()] == []  # `lead` is no agent the registry emitted: not read
-    id = t._issue()
+    id = t.referents.issue()
     (agents_of(instance) / f"{id}.toml").write_text('instructions = "`debussy session sho` puis `debussy session show --id 3`"\n')
     assert [(c.command, c.wrong) for c in t.cited()] == [
         ("debussy session sho", "no command `debussy session sho`"),
