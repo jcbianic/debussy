@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // A type of artifact on a card: for a file, a capture or a prototype, a row of its versions (the newest on the left) and, under it, the one shown (the stage), which another chip
 // replaces (an older one warns that a newer exists, and offers it; a version that arrived while reading is told « nouvelle »); the page keeps which in the address. A link type has no versions to leaf through: a flat list, the newest first, one row per address with what GitHub says of it once the page has read it.
-import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardLinkState, CardShelf, CardSource } from "../../utils/cards";
 import type { CardTextView } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 
-const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; feedback?: readonly CardFeedbackItem[]; who?: Voice }>();
-const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
+const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; feedback?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice }>();
+const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; focusFeedback: [index: number | null]; revealFeedback: [index: number] }>();
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
 const version = computed(() => props.shelf.versions.find((v) => v.n === current.value));
@@ -58,7 +58,7 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
           </div>
         </template>
       </CardVersionRow>
-      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :view="chosen" :feedback="feedback" :who="who" @update:view="view = $event" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" />
+      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :view="chosen" :feedback="feedback" :review="review" :who="who" @update:view="view = $event" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @discard-feedback="(i) => emit('discardFeedback', i)" @focus-feedback="(i) => emit('focusFeedback', i)" @reveal-feedback="(i) => emit('revealFeedback', i)" />
     </template>
   </div>
 </template>

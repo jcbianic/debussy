@@ -7,12 +7,12 @@
 // Director comments there goes to the card's buffer (`buffer`), with the type and the version.
 import type { CardArtifact, CardShelf, CardSource, CardVersion } from "../../utils/cards";
 import type { CardTextView } from "../../utils/cardText";
-import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
-const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; view: CardTextView; sources?: Readonly<Record<number, CardSource>>; feedback?: readonly CardFeedbackItem[]; who?: Voice }>();
-const emit = defineEmits<{ "update:view": [view: CardTextView]; frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
+const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; view: CardTextView; sources?: Readonly<Record<number, CardSource>>; feedback?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice }>();
+const emit = defineEmits<{ "update:view": [view: CardTextView]; frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; discardFeedback: [index: number]; focusFeedback: [index: number | null]; revealFeedback: [index: number] }>();
 const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
 /** The view a text is drawn in: the version's, or the first one that text offers (a text with no version before it has no Changements). */
 const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArtifactIsMarkdown(d), !!props.sources?.[d.id]?.revision));
@@ -49,9 +49,9 @@ const decision = computed(() => props.version.decision);
           <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
             <CardArtifactSource
-              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!.lines" :queued="feedback" :diff="cardArtifactIsDiff(d)" :formatted="viewOf(d) === 'formatted' && cardArtifactIsMarkdown(d)" :revision="viewOf(d) === 'changes' ? sources![d.id]!.revision : undefined" :version="version.n" :who="who"
+              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!.lines" :queued="feedback" :review="review" :diff="cardArtifactIsDiff(d)" :formatted="viewOf(d) === 'formatted' && cardArtifactIsMarkdown(d)" :revision="viewOf(d) === 'changes' ? sources![d.id]!.revision : undefined" :version="version.n" :who="who"
               @formatted="emit('update:view', 'formatted')"
-              @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
+              @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })" @discard="(i) => emit('discardFeedback', i)" @focus="(i) => emit('focusFeedback', i)" @reveal="(i) => emit('revealFeedback', i)"
             />
             <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && viewOf(d) === 'formatted'" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />

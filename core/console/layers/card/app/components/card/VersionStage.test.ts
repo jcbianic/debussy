@@ -24,7 +24,7 @@ test("a text of a file's form, once its source is read, is drawn with its margin
   assert.equal(findAll("[data-test=source-add]").length, 0);
   assert.equal(findAll("[data-test=source-n]").length, 0);
   assert.match(find("[data-test=source-hint]")!.textContent!, /Sélectionnez/, "the page says how to comment");
-  assert.match(find("[data-test=source-note-queued]")!.textContent!, /Préciser/);
+  assert.equal(find("[data-test=source-tag]")!.textContent, "1", "a pending comment is at the rail: the text keeps its number");
   const title = findAll("[data-view=formatted] [data-test=source-row]")[0]!;
   await select(textIn(title, "Titre"), 0, textIn(title, "Titre"), 5);
   click(find("[data-test=source-ask]"));
@@ -35,8 +35,8 @@ test("a text of a file's form, once its source is read, is drawn with its margin
   await new Promise((r) => setTimeout(r, 0));
   click(find("[data-test=review-form-add]"));
   assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 5, line: 1, quote: "# Titre", text: "Garder", type: "framing", version: 2 });
-  click(find("[data-test=source-note-queued] [data-test=review-note-delete]"));
-  assert.deepEqual(emitted.discardFeedback, [[0]], "a pending comment is deleted from the tab, by its place in the buffer");
+  click(find("[data-test=source-tag]"));
+  assert.deepEqual(emitted.revealFeedback, [[0]], "a click on the number asks for its card, by its place in the buffer");
 });
 
 test("without its source read, a text is drawn as it is, with no margin", async () => {

@@ -9,17 +9,17 @@ import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
 import type { CardAnswers, CardArtifact, CardLiveServer, CardServerState, CardShelf, CardSource, CardVersion } from "../../utils/cards";
 import type { CardTextView } from "../../utils/cardText";
-import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
 const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
-  read?: CardSource | null; feedback?: readonly CardFeedbackItem[]; who?: Voice;
+  read?: CardSource | null; feedback?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice;
   server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; serverFull?: CardLiveServer[]; now: number;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
+const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; focusFeedback: [index: number | null]; revealFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
@@ -115,8 +115,8 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <figcaption>{{ deposit.name }}</figcaption>
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
-        <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
-          @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
+        <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="feedback" :review="review" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
+          @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @discard="(i) => emit('discardFeedback', i)" @focus="(i) => emit('focusFeedback', i)" @reveal="(i) => emit('revealFeedback', i)"
         />
         <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined class="card-doc card-doc--md" />
         <BaseCode v-else class="card-doc" :text="text" :of="deposit.name" />

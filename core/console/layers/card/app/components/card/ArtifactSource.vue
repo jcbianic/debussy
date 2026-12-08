@@ -15,17 +15,15 @@
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardRevision } from "../../utils/cards";
-import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
 type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;
 type Range = { line: number; end_line: number };
-/** What the rail and the text share of the buffer: the number of each item (by its place in it), the one lit, and the one the rail asked to go to (a new object each time). */
-type Review = { numbers: readonly number[]; focus: number | null; target?: { index: number } | null };
 const { t } = useI18n();
 
-const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; review?: Review; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
+const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
 const emit = defineEmits<{ comment: [c: SourceComment]; discard: [index: number]; formatted: []; focus: [index: number | null]; reveal: [index: number] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 /** A passage of a markdown text, not of a diff, can be validated or invalidated (👍 👎), not only commented. */
