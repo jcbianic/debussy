@@ -2,7 +2,7 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackComment, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem, type CardReview } from "../utils/cardFeedback";
+import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackComment, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackRead, cardFeedbackReading, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem, type CardReview } from "../utils/cardFeedback";
 import { cardKept } from "../utils/cardDrafts";
 import type { Tongue } from "../../../../app/utils/format";
 import type { CardComment, CardDetail, CardRefusal } from "../utils/cards";
@@ -108,7 +108,9 @@ export function useCardFeedback(card: () => string) {
     const deposit = detail()?.groups.flatMap((g) => g.types).flatMap((s) => s.versions).flatMap((v) => v.deposits).find((d) => d.id === first);
     return cardFeedbackTo(detail()?.handler, deposit?.actor_kind === "session" ? deposit.actor_name : "");
   });
+  /** What the handler will read: each item that goes, its place and its words (`cardFeedbackReading`), the same rule as the send's. */
+  const reading = computed(() => cardFeedbackReading(sendable.value.map((r) => r.item), tongue.value));
   /** The buffer as a text takes it (`CardReview`). */
   const review = computed<CardReview>(() => ({ items: items.value, numbers: numbers.value, focus: focus.value, target: target.value, hover, reveal }));
-  return { items, numbers, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
+  return { items, numbers, reading, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
 }

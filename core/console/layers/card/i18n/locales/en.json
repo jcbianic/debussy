@@ -1116,6 +1116,8 @@
       "finish": "Finish your review",
       "finishTitle": "Finish your review",
       "lead": "{n} pending comment, sent to {to}. | {n} pending comments, sent together to {to}.",
+      "reads": "What {to} will read",
+      "readsNobody": "What will be read",
       "leadNobody": "{n} pending comment. | {n} pending comments, sent together.",
       "summary": "Summary comment",
       "summaryPlaceholder": "A word on the review as a whole (optional)",

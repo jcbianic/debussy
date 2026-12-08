@@ -5,6 +5,7 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 import { type CardView, type CardShelf, type CardZone, type CardComment, type CardAwaited, type CardOption, cardArtifactPath, cardMainOption } from "./cards.ts";
 import { cardIsRecord } from "./cardDrafts.ts";
 import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
+import { cardSpanText } from "./cardReview.ts";
 
 /** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes (`quote`), the words selected, exactly (`excerpt`: kept in this buffer alone, never sent) and the names of the files it was written with
  *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
@@ -105,6 +106,21 @@ export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strik
   const says = t("card.feedback.strikeSays", { what: item.excerpt ?? item.quote ?? "" });
   return { text: item.text.trim() ? `${says} ${item.text.trim()}` : says };
 }
+
+/** The words of what an item is, as the rail and the window of the send say it. */
+export const CARD_FEEDBACK_KINDS = { comment: tk("card.feedback.kind.comment"), conform: tk("card.feedback.kind.conform"), adjust: tk("card.feedback.kind.adjust"), strike: tk("card.feedback.kind.strike") } as const;
+
+/** Where an item was made, in words: a zone's place, `L5` or `L5–7`, a box, else the whole artifact. */
+export function cardFeedbackWhere(item: Pick<CardFeedbackItem, "zone" | "side" | "line" | "end_line" | "box">, tongue: Tongue): string {
+  const { t } = tongue;
+  if (item.zone) return cardZoneText(item.zone, item.side ?? "after", tongue);
+  if (item.line) return t("card.feedback.atLine", { line: cardSpanText({ line: item.line, end_line: item.end_line }) });
+  return item.box ? t("card.feedback.box", { box: item.box }) : t("card.feedback.whole");
+}
+
+/** What the handler will read of each item given: where it was made and the words that go (`cardFeedbackComment`; a bare mark has none, its word stands there). */
+export const cardFeedbackReading = (items: readonly CardFeedbackItem[], tongue: Tongue): { anchor: string; text: string }[] =>
+  items.map((i) => ({ anchor: cardFeedbackWhere(i, tongue), text: cardFeedbackComment(i, tongue).text || tongue.label(CARD_FEEDBACK_KINDS[i.mark ?? "comment"]) }));
 
 /** The buffer with `item` added. A place (a capture, or a line of a text) holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
  *  already holds there, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. A strike and a mark exclude each other on a line the same way:

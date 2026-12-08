@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackComment, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackComment, cardFeedbackReading, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -262,4 +262,21 @@ test("415:C11 the strike flag survives a re-read of the buffer", () => {
   const [kept, bad] = cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2, strike: true }), fbItem(1, { line: 3, strike: "yes" })]));
   assert.equal(kept!.strike, true);
   assert.equal("strike" in bad!, false);
+});
+
+test("415:C11 what the handler will read: each item's place and the very words that go, a bare mark by its word", () => {
+  const reading = cardFeedbackReading([
+    fbItem(3, { line: 43, strike: true, excerpt: "trois choses", text: "" }),
+    fbItem(3, { line: 5, end_line: 7, text: "à revoir" }),
+    fbItem(3, { line: 9, text: "", mark: "conform" }),
+    fbItem(3, { box: "b1", text: "Boîte" }),
+    fbItem(3, { text: "Ensemble" }),
+  ], FR_TONGUE);
+  assert.deepEqual(reading, [
+    { anchor: "L43", text: "Supprimer “trois choses”." },
+    { anchor: "L5–7", text: "à revoir" },
+    { anchor: "L9", text: "Validée" },
+    { anchor: "Boîte b1", text: "Boîte" },
+    { anchor: "Sur l'ensemble", text: "Ensemble" },
+  ]);
 });

@@ -8,7 +8,6 @@ const tongue = useTongue();
 const props = defineProps<{ n: number; anchor: string; text: string; quote?: string; mark?: "conform" | "adjust"; strike?: boolean; files?: readonly string[]; focused?: boolean; sendable?: boolean }>();
 const emit = defineEmits<{ amend: [text: string, files?: File[]]; discard: []; hover: [on: boolean]; go: [] }>();
 const kind = computed(() => (props.strike ? "strike" : props.mark ?? "comment"));
-const kinds = { comment: tk("card.feedback.kind.comment"), conform: tk("card.feedback.kind.conform"), adjust: tk("card.feedback.kind.adjust"), strike: tk("card.feedback.kind.strike") };
 const editing = ref(false);
 const draft = ref("");
 const attached = ref<File[]>([]);
@@ -25,7 +24,7 @@ function save() {
   <article class="card-note" :data-kind="kind" :data-focus="focused || undefined" :data-sendable="sendable !== false || undefined" data-test="card-buffered" @mouseenter="emit('hover', true)" @mouseleave="emit('hover', false)">
     <header class="card-note__head">
       <b class="card-note__n num" data-test="note-n">{{ n }}</b>
-      <UIcon v-if="strike" name="i-lucide-strikethrough" class="icon-s card-note__icon" /><span class="card-note__kind" data-test="note-kind">{{ tongue.label(kinds[kind]) }}</span>
+      <UIcon v-if="strike" name="i-lucide-strikethrough" class="icon-s card-note__icon" /><span class="card-note__kind" data-test="note-kind">{{ tongue.label(CARD_FEEDBACK_KINDS[kind]) }}</span>
       <button type="button" class="card-note__at" :title="t('card.feedback.goTo')" data-test="note-go" @click="emit('go')"><span data-test="note-anchor">{{ anchor }}</span></button>
       <span v-if="!editing" class="card-note__acts">
         <button type="button" :aria-label="t('card.review.edit')" :title="t('card.review.edit')" data-test="note-edit" @click="edit"><UIcon name="i-lucide-pencil" class="icon-s" /></button>

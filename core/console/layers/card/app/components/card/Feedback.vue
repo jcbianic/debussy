@@ -16,7 +16,7 @@ const numberOf = (index: number) => props.numbers?.[index] ?? index + 1;
 /** The groups in the order of the text: each one's rows by number, the groups by their first. */
 const ordered = computed(() => props.groups.map((g) => ({ ...g, rows: [...g.rows].sort((a, b) => numberOf(a.index) - numberOf(b.index)) })).sort((a, b) => numberOf(a.rows[0]!.index) - numberOf(b.rows[0]!.index)));
 const flagText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("card.feedback.newer", { n: g.version }) : tongue.value.label(CARD_FEEDBACK_FLAGS[mark]!));
-const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, item.side ?? "after", tongue.value) : item.line ? t("card.feedback.atLine", { line: cardSpanText({ line: item.line, end_line: item.end_line }) }) : item.box ? t("card.feedback.box", { box: item.box }) : t("card.feedback.whole"));
+const where = (item: CardFeedbackItem) => cardFeedbackWhere(item, tongue.value);
 </script>
 
 <template>

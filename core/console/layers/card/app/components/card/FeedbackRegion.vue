@@ -20,5 +20,5 @@ if (props.shape === "seen") watch(() => feedback.count.value > 0, (waits) => { i
     </template>
     <p v-else class="card-seen__lead">{{ t("card.captures.seenNothing") }}</p>
   </template>
-  <CardReviewFinish v-else-if="always || feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" :block="shape === 'block'" :back="back" :decision="decision" :stale="feedback.stale.value" @send="feedback.send" @open="feedback.open" @close-stale="feedback.dismissStale" />
+  <CardReviewFinish v-else-if="always || feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :reads="feedback.reading.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" :block="shape === 'block'" :back="back" :decision="decision" :stale="feedback.stale.value" @send="feedback.send" @open="feedback.open" @close-stale="feedback.dismissStale" />
 </template>

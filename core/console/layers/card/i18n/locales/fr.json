@@ -1116,6 +1116,8 @@
       "finish": "Terminer la revue",
       "finishTitle": "Terminer votre revue",
       "lead": "{n} commentaire en attente, envoyé à {to}. | {n} commentaires en attente, envoyés ensemble à {to}.",
+      "reads": "Ce que {to} lira",
+      "readsNobody": "Ce qui sera lu",
       "leadNobody": "{n} commentaire en attente. | {n} commentaires en attente, envoyés ensemble.",
       "summary": "Commentaire de synthèse",
       "summaryPlaceholder": "Un mot d'ensemble sur la revue (facultatif)",
