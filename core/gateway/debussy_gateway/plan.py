@@ -1,6 +1,6 @@
 """plan: the Plan brick over HTTP. Each route calls `Plan` and returns its view.
 
-GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view): its columns, and the intakes still raw. Cheap: the
+GET  /plan?columns=&rows=&scope=   the plan at a cut (`yours`: the caller's intakes to arm) (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view): its columns, and the intakes still raw. Cheap: the
                                    ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit
 GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
@@ -67,8 +67,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/plan", tags=["plan"])
 
     @r.get("", response_model=PlanView)
-    def get_plan(columns: str = "horizon", rows: str = "none", scope: str = "all") -> PlanView:
-        return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope))
+    def get_plan(who: Who, columns: str = "horizon", rows: str = "none", scope: str = "all") -> PlanView:
+        return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope), who)
 
     @r.get("/issues", response_model=PlanIssues)
     def get_issues(fresh: bool = False) -> PlanIssues:

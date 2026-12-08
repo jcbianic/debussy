@@ -97,3 +97,59 @@ def test_the_frontier_s_blockers_carry_their_handoff_and_a_blocked_intake_reads_
     [b] = seen[open_].blockers
     assert (b.card, b.handoff_type, b.handoff) == (int(card), "remise", 1)
     assert seen[waiting].blockers[0].handoff_type == ""
+
+
+# -- « à armer pour vous » (card 424, T6): the frontier's intakes addressed to the caller, computed by the brick
+
+BORIS = Caller("director", "boris")
+ALMA = Caller("director", "alma")
+
+
+def addressed(w, key, login="boris"):
+    from debussy.kernel.director import Login
+
+    w.logins = [Login(n, n.title(), "active", False) for n in ("alma", "boris")]
+    w.plans.set(key, PlanChange.addressed(login), DIRECTOR)
+
+
+@pytest.mark.proves("424:C4")
+def test_an_addressed_intake_is_yours_once_its_blockers_are_finished_and_only_for_its_addressee(w):
+    working = ready(w, "En cours", "p", "work")
+    card = str(w.plans.arm(working, DIRECTOR).id)
+    key = ready(w, "Le paiement", "p", "work", [working])
+    addressed(w, key)
+    assert w.plans.read(Cut(), BORIS).yours == []  # still blocked by a card at work
+    w.cards.set(card, Change.to_state("done"))
+    assert w.plans.read(Cut(), BORIS).yours == [key]
+    assert w.plans.read(Cut(), ALMA).yours == []
+    assert w.plans.read(Cut(), DIRECTOR).yours == []
+
+
+@pytest.mark.proves("424:C4")
+def test_a_blocker_that_failed_still_holds_the_intake_back_from_yours(w):
+    working = ready(w, "Ratée", "design", "screens")
+    card = str(w.plans.arm(working, DIRECTOR).id)
+    key = ready(w, "Le paiement", "p", "work", [working])
+    addressed(w, key)
+    w.cards.set(card, Change.to_state("closed"))
+    assert w.plans.read(Cut(), BORIS).yours == []
+
+
+def test_arming_tells_who_the_card_is_born_for_and_the_handoffs_its_brief_will_receive(w, tmp_path):
+    design, card = handed_over(w, tmp_path)
+    key = ready(w, "Le paiement", "p", "work", [design])
+    addressed(w, key)
+    w.runners.join("boris", "desk")
+    a = w.plans.arming(key)
+    assert (a.addressee, a.addressee_name, a.runner_name, a.absent) == ("boris", "Boris", "desk", "")
+    assert [(b.card, b.handoff) for b in a.received] == [(int(card), 1)]
+
+
+def test_arming_says_when_the_addressee_s_runner_no_longer_answers_and_nothing_without_an_addressee(w):
+    key = ready(w, "Le paiement", "p", "work")
+    assert (w.plans.arming(key).addressee, w.plans.arming(key).runner_name) == ("", "")
+    addressed(w, key)
+    w.runners.join("boris", "desk")
+    w.at = "2099-01-01T00:00:00Z"
+    a = w.plans.arming(key)
+    assert a.runner_name == "desk" and "silencieux depuis" in a.absent

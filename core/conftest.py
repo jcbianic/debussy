@@ -677,6 +677,7 @@ class World:
             cards=self.cards,
             agents=self.assignments,
             directors=lambda: self.logins,
+            runners=self.runners,
         )  # the plan: intakes taken in before a card is born (ADR 0110)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
         for verb in (

@@ -103,7 +103,7 @@ def address(id: Id, director: Annotated[str, typer.Option("--director", help="Th
 @guarded
 def show(as_json: Json = False) -> None:
     """The plan's intakes still to triage."""
-    output(wiring.debussy().plans.read(Cut()), as_json, show_text)
+    output(wiring.debussy().plans.read(Cut(), caller_of(wiring.debussy())), as_json, show_text)
 
 
 def issues_text(p: PlanIssues) -> str:

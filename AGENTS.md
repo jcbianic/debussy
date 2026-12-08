@@ -68,7 +68,7 @@ package is imported (`from debussy.session import Sessions, Tell`), never its fi
 settings)`), which `build.py` calls. The CLI and the gateway parse, call the brick and print; the console relays the gateway, its pages
 orchestrate and its components present. Bricks stack, each naming only those below it: Session at the bottom with Host and Queue beside
 it, Agent and Account above Session, Card above Agent, Board above Card (which reads its board through a port, `card/board.py`, until
-the pass is Board's: ADR 0065); Plan above Board, beside the instance's module, naming Card and Board, named by none (ADR 0110); the instance's module names Session, Agent, Board and the
+the pass is Board's: ADR 0065); Plan above Board, beside the instance's module, naming Card and Board, and reading the runners' register, named by none (ADR 0110); the instance's module names Session, Agent, Board and the
 runtime, never Card (contracts of `lint-imports`).
 
 ## How to design

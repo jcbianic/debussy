@@ -395,6 +395,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         cards=cards,
         agents=assignments,
         directors=s.directors.logins,
+        runners=register,
     )  # above Board and Card, beside the instance's module; its file is read where the boards' folder is
     return Debussy(
         sessions=sessions,

@@ -16,7 +16,8 @@ another brick, an extension):
     plans.read(Cut(columns="horizon", rows="feature"|"board")); plans.read(Cut(scope="feature:1"))   # PlanView.rows; PlanView.feature, one feature's view
     plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
-    plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on (the ledger alone, asked when the arming opens)
+    plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on, its addressee, their runner (name, absent), the handoffs its brief will receive (asked when the arming opens)
+    plans.read(cut, caller).yours   the keys of the frontier's intakes addressed to the caller's login (a named Director's: the console filters nothing)
     plans.arm("intake:3", caller)   the Director's alone (DIRECTOR for a session): the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.set("intake:3", PlanChange.blocked_by("intake:2"))   # waits for these, all of them replaced; refused: itself, a cycle (CYCLE), an armed one (ARMED)
@@ -69,6 +70,7 @@ from debussy.plan.views import (
     ReleaseView,
     TakeIssue,
 )
+from debussy.runners import Runners
 
 
 def wire(
@@ -79,10 +81,11 @@ def wire(
     cards: Cards | None = None,
     agents: Assignments | None = None,
     directors: Callable[[], Sequence[Login]] | None = None,
+    runners: Runners | None = None,
 ) -> Plan:
     """The brick on the ledger, on the plan's file when the instance has one, and on the boards' groups and their cards (Board and Card,
     below) for the issues it offers to triage."""
-    return Plan(ledger, file=file, boards=boards, cards=cards, agents=agents, directors=directors)
+    return Plan(ledger, file=file, boards=boards, cards=cards, agents=agents, directors=directors, runners=runners)
 
 
 __all__ = [

@@ -50,6 +50,7 @@ from debussy.plan.views import (
     TakeIssue,
     TileView,
 )
+from debussy.runners import HUB, Runners
 from debussy.session import Attachment, Told
 
 THREAD = "Planification"  # what the plan's owner is called: French in the domain, as `board.THREADS`
@@ -67,8 +68,9 @@ class Plan:
         cards: Cards | None = None,
         agents: Assignments | None = None,
         directors: Callable[[], Sequence[Login]] | None = None,
+        runners: Runners | None = None,
     ):
-        self._agents, self._directors = agents, directors
+        self._agents, self._directors, self._runners = agents, directors, runners
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
@@ -161,16 +163,20 @@ class Plan:
         waits there. Asked when the Director opens the arming, never polled; the ledger alone."""
         if self._cards is None or self._boards is None:
             raise not_found("NOT_FOUND", "pas de board où armer")
-        i, _ = self._free(key)
+        i, blockers = self._free(key)
         line = next((b for b in self._cards.lines().boards if b.board == i.board), None)
         if line is None:
             raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
         if line.problem:
             raise refused("BOARD_PROBLEM", f"le board {line.board_name} ne se lit plus : {line.problem}")
         capacity = self._boards.capacity(i.board)
+        who = next((x for x in self._logins() if x.login == i.addressee), None) if i.addressee else None
+        runner = next((r for r in self._runners.list() if r.id == self._runners.of(i.addressee)), None) if who and self._runners else None
         return PlanArming(
             key=key, board=line.board, board_name=line.board_name, capacity=capacity, running=line.running, queued=line.queued,
-            full=0 < capacity <= line.running, paused=line.paused,
+            full=0 < capacity <= line.running, paused=line.paused, addressee=i.addressee, addressee_name=who.name if who else "",
+            runner_name=runner.name if runner and runner.id != HUB else "", absent=runner.absent if runner else "",
+            received=[b for b in self._with_handoffs(blockers) if b.card is not None],
         )  # fmt: skip
 
     def _free(self, key: str) -> tuple[m.Intake, list[BlockerView]]:
@@ -317,10 +323,11 @@ class Plan:
         text, _ = self._store.definition()
         return definition.horizons(text)
 
-    def read(self, cut: c.Cut) -> PlanView:
+    def read(self, cut: c.Cut, caller: Caller = DIRECTOR) -> PlanView:
         """The plan at a cut. The tile is the smallest unit that is not already an axis: with rows none, the features and the free intakes;
         with rows feature or board, the intakes; in the view of one feature (its scope), its intakes. Every column and row the cut declares
-        is there, empty or not, with the one for what has none."""
+        is there, empty or not, with the one for what has none. `yours` is the caller's: the frontier's intakes addressed to their login (a
+        named Director's alone; the anonymous one has none)."""
         c.checked(cut)
         with self._lock:
             intakes, (_, problem), horizons, features, blocks, releases = (
@@ -396,6 +403,7 @@ class Plan:
             ]  # fmt: skip
             return ColumnView(key=h, tiles=tiles)
 
+        mine = caller.ref if is_director(caller) else ""
         live = ColumnView(
             key=definition.LIVE,
             live=True,
@@ -407,7 +415,7 @@ class Plan:
             else [RowView(key=k, name=n) for k, n in boards]
         )
         return PlanView(
-            cut=cut, columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
+            cut=cut, yours=[v.key for v in views.values() if v.frontier and mine and v.addressee == mine], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
             feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
 

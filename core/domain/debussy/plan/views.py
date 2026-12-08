@@ -180,6 +180,7 @@ class PlanView(View):
     feature: FeatureView | None = None  # the feature of a cut scoped to one
     releases: list[ReleaseView] = []  # the releases to deliver, in order, those delivered left out unless reopened
     triage: list[IntakeView]
+    yours: list[str] = []  # the keys of the frontier's intakes addressed to the caller: computed here, the console filters nothing
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
 
@@ -247,6 +248,11 @@ class PlanArming(View):
     queued: int
     full: bool
     paused: bool
+    addressee: str = ""  # the login its card will be born in the name of, empty: whoever arms
+    addressee_name: str = ""
+    runner_name: str = ""  # the name of the addressee's runner, empty: none (the card runs at the Hub)
+    absent: str = ""  # why that runner takes no work now, empty when it may: the card is born and waits
+    received: list[BlockerView] = []  # the blocking cards, with the handoff version the brief will freeze
 
 
 class PlanAddressee(View):

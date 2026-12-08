@@ -427,3 +427,23 @@ def test_scrypt_runs_two_at_most(door, directors, monkeypatch):
     monkeypatch.setattr(kernel, "verifies", spy)
     _, codes = parallel(door, [{"login": login, "password": "x"} for login in logins])
     assert codes == [401] * 6 and most[0] == 2
+
+
+@pytest.mark.proves("424:C4")
+def test_to_arm_for_you_is_read_for_the_login_the_badge_opens(door, directors, world):
+    from debussy.kernel.director import Login
+    from debussy.plan import NewIdea, PlanChange
+
+    world.define("auto", AUTO)
+    directors.found("alice", "Alice", PASSWORD)
+    directors.welcome(directors.invite("bob"), PASSWORD)
+    world.logins = [Login("alice", "Alice", "active", False), Login("bob", "Bob", "active", False)]
+    key = world.plans.create(NewIdea(title="Un tri"), DIRECTOR).key
+    world.plans.set(key, PlanChange.triaged("ready", board="auto", type="work", brief="b"), DIRECTOR)
+    world.plans.set(key, PlanChange.addressed("bob"), DIRECTOR)
+
+    def yours(login):
+        assert door.post("/director", json={"login": login, "password": PASSWORD}).status_code == 204
+        return door.get("/plan").json()["yours"]
+
+    assert (yours("alice"), yours("bob")) == ([], [key])
