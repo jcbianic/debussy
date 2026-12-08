@@ -6,25 +6,37 @@
 // Nothing is drawn when the instance keeps no draft or nothing is to be said.
 import type { Change, Waiting } from "../../utils/instance";
 
-const props = defineProps<{ draft: Waiting | null; now: number; publishing: boolean; failure: string }>();
+const props = defineProps<{ draft: Waiting | null; state: DraftState | null; force: DraftForce | null; publishing: boolean; failure: string }>();
+const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ publish: []; restart: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const open = ref(false);
-const state = computed(() => draftState(props.draft, props.now));
+const state = computed(() => props.state);
 const o = computed(() => props.draft?.outcome ?? null);
 const n = computed(() => props.draft?.count ?? 0);
 const pr = computed(() => o.value?.url.match(/\/pull\/(\d+)/)?.[1] ?? "");
+// The four states that ask something of the Director carry a word; the others, the engine at work or a thing done, do not.
+const word = computed(() => {
+  switch (state.value) {
+    case "pending": return t("instance.draft.pending");
+    case "failed": return t("instance.draft.failedHead");
+    case "conflict": return t("instance.draft.conflictHead");
+    case "align_refused": return t("instance.draft.unaligned");
+    default: return "";
+  }
+});
 const label = computed(() => {
-  const [count, at] = [n.value, pr.value];
+  const [count, at] = [n.value, pr.value ? `PR #${pr.value}` : t("instance.draft.noPr")];
   switch (state.value) {
     case "pending": return t("instance.draft.ariaPending", { n: count }, count);
     case "asked": return t("instance.draft.ariaAsked", { n: count });
     case "publishing": return t("instance.draft.ariaPublishing", { n: count });
-    case "published": return t("instance.draft.ariaPublished", { pr: `#${at}` });
+    case "published": return alerts(o.value)
+      ? t("instance.draft.ariaPublishedAlert", { pr: at, invalid: o.value!.invalid.length, restart: o.value!.restart.length }, o.value!.invalid.length)
+      : t("instance.draft.ariaPublished", { pr: at });
     case "conflict": return t("instance.draft.ariaConflict", { n: count });
     case "failed": return t("instance.draft.ariaFailed", { n: count });
-    case "align_refused": return t("instance.draft.ariaMerged", { pr: `#${at}`, n: o.value?.blockers.length ?? 0 });
+    case "align_refused": return t("instance.draft.ariaMerged", { pr: at, n: o.value?.blockers.length ?? 0 });
     default: return "";
   }
 });
@@ -52,38 +64,35 @@ function restart() { open.value = false; emit("restart"); }
 
 <template>
   <UPopover v-if="state" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="draft-pill" :data-state="state" :aria-label="label" :title="label" data-test="draft-pill">
+    <button type="button" class="draft-pill" :data-state="state" :data-force="force" :aria-label="label" :title="label" data-test="draft-pill">
       <UIcon :name="icon" class="icon-s" />
-      <span v-if="state === 'pending' || state === 'publishing'" class="draft-pill__word">{{ state === "pending" ? t("instance.draft.pending") : t("instance.draft.publishing") }}</span>
-      <span v-if="state === 'published' || state === 'align_refused'">#{{ pr }}</span>
-      <span v-if="state === 'align_refused'" class="draft-pill__chip"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o?.blockers.length }}</span>
+      <span v-if="word" class="draft-pill__word">{{ word }}</span>
+      <span v-if="state === 'published' && pr">#{{ pr }}</span>
+      <template v-if="state === 'align_refused'">
+        <span v-if="o?.blockers.length" class="draft-pill__chip"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o.blockers.length }}</span>
+      </template>
       <template v-else-if="state === 'published'">
         <span v-if="o?.invalid.length" class="draft-pill__chip" data-tone="warn"><UIcon name="i-lucide-file-warning" class="icon-s" />{{ o.invalid.length }}</span>
         <span v-if="changes.length" class="draft-pill__chip" data-tone="warn"><UIcon name="i-lucide-rotate-cw" class="icon-s" />{{ changes.length }}</span>
       </template>
-      <span v-else class="draft-pill__n num">{{ n }}</span>
+      <span v-else-if="force === 'act' || state === 'conflict'" class="draft-pill__n num">{{ n }}</span>
     </button>
     <template #content>
       <div class="draft-pop" role="dialog" :aria-label="t('instance.draft.popLabel')" data-test="draft-pop">
         <p class="draft-pop__head" :data-tone="state === 'conflict' || state === 'failed' ? 'bad' : state === 'align_refused' ? 'warn' : undefined">
           <UIcon :name="icon" class="icon-s" />
           <b>{{ head }}</b>
-          <BasePill v-if="state === 'pending'" tone="active" outline>{{ t("instance.draft.waiting", { n }) }}</BasePill>
-          <BasePill v-else-if="state === 'asked' || state === 'publishing'" :tone="state === 'asked' ? 'neutral' : 'active'" outline>{{ n }}</BasePill>
-          <BasePill v-else-if="state === 'published'" tone="ok" outline>{{ t("instance.draft.branch") }}</BasePill>
-          <BasePill v-else-if="state === 'align_refused'" tone="warn" outline>{{ t("instance.draft.root") }}</BasePill>
-          <BasePill v-else tone="bad" outline>{{ t("instance.draft.kept", { n }) }}</BasePill>
         </p>
-        <div v-if="state === 'publishing'" class="draft-pop__bar" role="progressbar" :aria-label="t('instance.draft.ariaPublishing', { n })" />
         <a v-if="o?.url && (state === 'published' || state === 'align_refused')" class="draft-pop__pr" :href="o.url" target="_blank" rel="noopener" data-test="draft-pr">
           <UIcon name="i-lucide-git-merge" class="icon-s" /><span class="num">#{{ pr }}</span><span class="draft-pop__title">{{ o.title }}</span><UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <BaseNotice v-if="o?.why && state !== 'published'" :tone="state === 'align_refused' ? 'warn' : 'bad'" :icon="state === 'align_refused' ? 'i-lucide-file-warning' : state === 'failed' ? 'i-lucide-circle-x' : 'i-lucide-git-pull-request-closed'" data-test="draft-why">{{ o.why }}</BaseNotice>
+        <!-- The engine's reason is shown for a failure, and for a merge not aligned that lists no cause (a refused fetch, a busy alignment); else it repeats the hint or the causes. -->
+        <BaseNotice v-if="o?.why && (state === 'failed' || (state === 'align_refused' && !o.blockers.length))" :tone="state === 'failed' ? 'bad' : 'warn'" :icon="state === 'failed' ? 'i-lucide-circle-x' : 'i-lucide-file-warning'" data-test="draft-why">{{ o.why }}</BaseNotice>
         <ul v-if="n && state !== 'align_refused' && state !== 'published'" class="draft-pop__list" :data-tone="state === 'conflict' ? 'bad' : undefined">
           <li v-for="s in draft?.subjects" :key="s" data-test="draft-subject"><UIcon name="i-lucide-pencil" class="icon-s" /><span :title="s">{{ s }}</span></li>
         </ul>
         <template v-if="state === 'align_refused'">
-          <ul class="draft-pop__list draft-pop__list--wrap" data-tone="warn"><li v-for="b in o?.blockers" :key="b" data-test="draft-blocker"><UIcon name="i-lucide-file-warning" class="icon-s" /><span>{{ b }}</span></li></ul>
+          <ul v-if="o?.blockers.length" class="draft-pop__list draft-pop__list--wrap" data-tone="warn"><li v-for="b in o?.blockers" :key="b" data-test="draft-blocker"><UIcon name="i-lucide-file-warning" class="icon-s" /><span>{{ b }}</span></li></ul>
         </template>
         <template v-if="state === 'published'">
           <template v-if="o?.invalid.length">
