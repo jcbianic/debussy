@@ -118,14 +118,6 @@ test("after a wrong key, the key field appears empty and takes the focus; the ot
   assert.ok(find("[role=alert]"));
 });
 
-test("a key that the link made needless goes, and the focus is on the login", async () => {
-  const { set } = await mount(Found, { ...base, asksKey: true });
-  await set({ asksKey: false });
-  await nextTick();
-  assert.equal(field("key"), null);
-  assert.equal(document.activeElement, field("login"));
-});
-
 test("the browser may keep the account: username, name, new-password twice", async () => {
   await mount(Found, base);
   assert.deepEqual(["login", "name", "password", "again"].map((n) => field(n)!.getAttribute("autocomplete")), ["username", "name", "new-password", "new-password"]);

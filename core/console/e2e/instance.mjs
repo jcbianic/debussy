@@ -3,7 +3,7 @@
 // (the recipe `apercu` of a board's card) and the demo walks (`e2e/demo/*.demo.mjs`).
 // `debussy start` puts the gateway and the console in process groups of their own: killing the caller's group does not reach them, `debussy stop` does.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,11 +44,11 @@ const until = async (url, what) => {
 };
 
 /**
- * Starts the throwaway instance and waits for it to answer: `{ url, instance, exited, debussy(...args), adopt(kind, ...ids), signIn(context), stop() }`; `exited` settles with `start`'s status if it ends on its own.
- * `core` is the `core/` folder whose code runs (default: the tree's own); `consolePort` a free one by default. `stop()` stops the services and removes
+ * Starts the throwaway instance and waits for it to answer: `{ url, gatewayUrl, instance, key(), exited, debussy(...args), adopt(kind, ...ids), signIn(context), stop() }`; `key()` the hub's key as it is now; `exited` settles with `start`'s status if it ends on its own.
+ * `core` is the `core/` folder whose code runs (default: the tree's own); `consolePort` a free one by default; `founded: false` leaves the hub with no login, for the console's door to found (`signIn` then has no login to give). `stop()` stops the services and removes
  * the instance's folder; it may be called twice.
  */
-export async function throwaway({ core = OWN_CORE, consolePort } = {}) {
+export async function throwaway({ core = OWN_CORE, consolePort, founded = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "debussy-apercu-"));
   mkdirSync(join(root, "instance"));
   writeFileSync(join(root, "instance", "debussy.toml"), instanceToml());
@@ -69,9 +69,11 @@ export async function throwaway({ core = OWN_CORE, consolePort } = {}) {
     rmSync(root, { recursive: true, force: true });
   })());
   try {
-    // `debussy start` refuses without the Director's login (typed on a terminal): here, the same credentials set through the domain, as the e2e does.
-    const login = python(`from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`);
-    if (login.status !== 0) throw new Error(login.stderr);
+    // On a hub that listens off nothing, `debussy start` asks no login: the console's door founds the first (card 413). Founded here, through the domain, unless the caller leaves that to the door.
+    if (founded) {
+      const login = python(`from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`);
+      if (login.status !== 0) throw new Error(login.stderr);
+    }
     const gateway = await freePort();
     const port = consolePort ?? await freePort();
     const { command, args, cwd } = debussyCommand(core, ["start", "--gateway-port", String(gateway), "--console-port", String(port)]);
@@ -80,7 +82,7 @@ export async function throwaway({ core = OWN_CORE, consolePort } = {}) {
     await until(`http://127.0.0.1:${port}`, "the console");
     const url = `http://127.0.0.1:${port}`;
     return {
-      url, instance: join(root, "instance"),
+      url, gatewayUrl: `http://127.0.0.1:${gateway}`, instance: join(root, "instance"), key: () => readFileSync(join(root, "runtime", "director.key"), "utf8").trim(),
       exited: new Promise((done) => start.once("exit", (status) => done(status ?? 1))),
       debussy: (...args) => run(args),
       // A board's file written by hand is read at an id of the emitted form that the registry knows (ADR 0076): this inscribes `ids` as a fixture would.

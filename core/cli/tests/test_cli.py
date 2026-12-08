@@ -1137,8 +1137,8 @@ def test_an_installed_update_that_fails_while_debussy_runs_stops_nothing_and_say
 def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
-    # made, then stopped short: the Director has no login, and nobody is there to set one
-    assert r.exit_code == 1 and "no Director has a login" in r.output, r.output
+    # made: the first login is founded by `debussy start`, not here
+    assert r.exit_code == 0 and "no Director has a login" not in r.output, r.output
     assert (
         f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml; product acme/shop" in r.output
     )
@@ -1164,16 +1164,13 @@ def test_instance_init_takes_the_console_s_language_fr_by_default_and_refuses_an
 
 def test_debussy_init_is_short_for_instance_init(tmp_path, bare):
     r = bare("init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
-    # made, then stopped short for want of a login to set (nobody is there to type it)
-    assert r.exit_code == 1 and "instance acme (Acme) created" in r.output and (tmp_path / "work" / "acme" / "pyproject.toml").is_file()
+    assert r.exit_code == 0 and "instance acme (Acme) created" in r.output and (tmp_path / "work" / "acme" / "pyproject.toml").is_file()
 
 
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
     assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
-    r = bare("instance", "init", tty=True, input="\nacme/app\n\n" + LOGIN)
-    assert (
-        r.exit_code == 0 and "instance work (work) created" in r.output and "the login directeur is set" in r.output
-    )  # the folder's name, by default
+    r = bare("instance", "init", tty=True, input="\nacme/app\n\n")
+    assert r.exit_code == 0 and "instance work (work) created" in r.output and "Login" not in r.output  # the folder's name, by default
 
 
 def test_instance_init_is_refused_in_debussy_s_checkout(tmp_path, bare):
@@ -1188,7 +1185,7 @@ def test_start_without_an_instance_and_nobody_to_ask_does_not_start(tmp_path, ba
 
 
 def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare):
-    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n" + LOGIN)
+    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n")
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
@@ -1222,30 +1219,66 @@ def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack)
     assert fake.calls == []  # nothing started
 
 
-def test_start_refuses_without_a_login_when_nobody_can_set_one(tmp_path, verb, FakeStack):
-    (tmp_path / "runtime" / "directors.json").unlink(missing_ok=True)
-    fake = FakeStack()
-    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")})
-    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []
-
-
-def test_start_asks_the_login_on_a_terminal_then_starts(monkeypatch, tmp_path, verb, FakeStack):
-    monkeypatch.setattr(wiring, "interactive", lambda: True)
+def _no_login(tmp_path, verb, fake, *args, env=None, **kw):
+    """`debussy start` on a runtime with no login: where it is, and what it said."""
     other = tmp_path / "other"
-    fake = FakeStack()
-    r = verb(
-        fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\nJc\ncourt\ncourt\njc\nJc\nun bon mot de passe\nun bon mot de passe\n"
-    )
+    return other, verb(fake, "start", *args, env={"DEBUSSY_RUNTIME": str(other), **(env or {})}, **kw)
+
+
+@pytest.mark.proves("413:C1")
+def test_a_local_hub_with_no_login_starts_without_a_terminal_and_prints_the_link_with_its_key(tmp_path, verb, FakeStack):
+    other, r = _no_login(tmp_path, verb, FakeStack())
     assert r.exit_code == 0, r.output
-    assert "too short" in r.output or "trop court" in r.output  # the first password is refused, the second kept
-    assert "the login jc is set" in r.output and "logins    jc" in r.output
-    assert (other / "directors.json").exists()
+    key = (other / "director.key").read_text().strip()
+    assert f"open      http://127.0.0.1:3150/login#{key}\n" in r.output
+    assert not (other / "directors.json").exists() or Settings.from_env({"DEBUSSY_RUNTIME": str(other)}).directors.logins() == []
 
 
-def test_start_gives_up_after_three_logins_that_do_not_read(monkeypatch, tmp_path, verb, FakeStack):
+@pytest.mark.proves("413:C2")
+def test_on_a_terminal_a_local_hub_asks_no_login(monkeypatch, tmp_path, verb, FakeStack):
+    monkeypatch.setattr(wiring, "interactive", lambda: True)
+    _, r = _no_login(tmp_path, verb, FakeStack(), input="")
+    assert r.exit_code == 0, r.output
+    assert "Login" not in r.output and "login#" in r.output
+
+
+@pytest.mark.proves("413:C9")
+@pytest.mark.parametrize(
+    "extra", [{"env": {"DEBUSSY_LISTEN_ADDRESS": PRIVATE}}, {"toml": f'[runners]\nlisten = "{PRIVATE}"\n'}], ids=["console", "runners"]
+)
+def test_an_exposed_hub_or_a_runners_door_still_asks_the_first_login_on_a_terminal(monkeypatch, tmp_path, verb, FakeStack, extra):
+    fake = FakeStack()
+    other, r = _no_login(tmp_path, verb, fake, **extra)
+    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []  # no terminal
+    monkeypatch.setattr(wiring, "interactive", lambda: True)
+    r = verb(
+        fake,
+        "start",
+        env={"DEBUSSY_RUNTIME": str(other), **extra.get("env", {})},
+        toml=extra.get("toml", ""),
+        input="jc\nJc\nun bon mot de passe\nun bon mot de passe\n",
+    )
+    assert "the login jc is set" in r.output and "login#" not in r.output
+
+
+def test_with_no_console_the_first_login_is_asked_on_a_terminal(monkeypatch, tmp_path, verb, FakeStack):
+    fake = FakeStack()
+    other, r = _no_login(tmp_path, verb, fake, "--no-console")
+    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []
+    monkeypatch.setattr(wiring, "interactive", lambda: True)
+    r = verb(fake, "start", "--no-console", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\nJc\nun bon mot de passe\nun bon mot de passe\n")
+    assert r.exit_code == 0 and "the login jc is set" in r.output
+
+
+def test_once_a_login_exists_the_link_carries_no_key(start_cmd, FakeStack):
+    r = start_cmd(FakeStack())
+    assert "open      http://127.0.0.1:3150/login\n" in r.output and "login#" not in r.output
+
+
+def test_a_terminal_that_gives_three_logins_that_do_not_read_does_not_start(monkeypatch, tmp_path, verb, FakeStack):
     monkeypatch.setattr(wiring, "interactive", lambda: True)
     fake = FakeStack()
-    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="jc\nJc\ncourt\ncourt\n" * 3)
+    r = verb(fake, "start", "--no-console", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="jc\nJc\ncourt\ncourt\n" * 3)
     assert r.exit_code == 1 and "no valid login set" in r.output and fake.calls == []
 
 
@@ -1276,14 +1309,14 @@ def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says
 
 
 def test_init_dev_pins_the_checkout_by_path_and_writes_nothing_in_the_ledger(tmp_path, cli, bare):
-    r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev", tty=True, input=LOGIN)
+    r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev", tty=True)
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
     assert f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
     assert "dev = true" not in (tmp_path / "work" / "debussy.toml").read_text()
     assert not (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").exists()  # nothing is said to a ledger
-    r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n" + LOGIN)
+    r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
     assert "Pin this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
-    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n" + LOGIN)  # no: the tag
+    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
     assert f'tag = "v{released(debussy_version())}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
 
 

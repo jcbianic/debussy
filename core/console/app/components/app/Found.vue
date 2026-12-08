@@ -30,9 +30,10 @@ function give() {
 onMounted(() => focusOn(props.asksKey ? "key" : "login"));
 // A refusal points at its field; a key asked afresh (after a wrong one) is empty and takes the focus, the other fields keep what was typed.
 watch(() => props.asksKey, async (asks) => {
-  if (asks) values.key = "";
+  if (!asks) return;
+  values.key = "";
   await nextTick();
-  focusOn(asks ? "key" : "login");   // a link's key is read after the page is drawn: the field it makes needless goes
+  focusOn("key");
 });
 watch(() => props.failure, async (failure) => {
   if (!failure) return;

@@ -3,8 +3,9 @@
 **Statut** : accepté (2026-11-28), carte 223 de l'instance medicis (T3 de la suite « plusieurs Directeurs » : « hub joignable sur le
 réseau local, un login par Directeur »). Remplace les décisions D1, D2 et D4 de l'ADR 0027 (acceptée en l'état le même jour) et amende
 l'ADR 0018 : D1 se scinde, D2 tient, D3 tient avec une exception nommée.
-*Amendé par la carte 413* (D4, D7) : la clé fonde le premier login et le renouvelle, sans plus ouvrir de session ; D3 et la ligne « Taper le
-mot de passe au terminal » des options pesées seront amendées avec la bascule du CLI (ticket suivant de la carte).
+*Amendé par la carte 413* (D3, D4, D7) : la clé fonde le premier login et le renouvelle, sans plus ouvrir de session ; sur un hub local
+avec console, `debussy start` ne demande plus le premier login au terminal : il imprime `/login#<clé>` et la console le fonde (D3, et la
+ligne « Taper le mot de passe au terminal » des options pesées).
 
 ## Le contexte
 
@@ -38,7 +39,10 @@ d'après la clé ; le drapeau `Secure` est impossible sans TLS.
 **D3. Le mot de passe se pose par une invitation à usage unique.** `debussy director invite <login> [--name NOM]` imprime
 `http://<adresse de la console>/welcome#<secret>` : le secret est dans le fragment, qu'aucun serveur ne reçoit. Il fait 32 octets
 aléatoires, gardés hachés avec leur fin (24 heures), une seule en cours par login. Le Directeur choisit son mot de passe dans son
-navigateur (`POST /director/welcome`), l'invitation est consommée. Le même verbe **réinitialise** : sur un login existant, le mot de
+navigateur (`POST /director/welcome`), l'invitation est consommée. Le **premier** login suit la même idée : sur un hub qui n'écoute que
+la boucle locale (ni console ni porte des runners hors de `127.0.0.1`) et qui a une console, `debussy start` n'en demande rien au terminal
+et imprime `…/login#<clé>` ; la console le fonde (`POST /director/found`) avec la clé du lien, qu'elle retire de la barre d'adresse. Sur un hub
+exposé, ou sans console, le terminal le demande comme avant. Le même verbe **réinitialise** : sur un login existant, le mot de
 passe est effacé, la génération monte, les badges tombent aussitôt. Sur un login révoqué, il est refusé. `debussy director revoke`
 ferme les badges du compte ; `list` n'imprime aucun secret. `debussy director password` disparaît. Ces commandes sont refusées dans une
 session et hors d'un terminal (3) : quiconque tient le terminal du hub gère les comptes, sans rôle d'administrateur. Le mot de
@@ -89,7 +93,7 @@ transmet à chaque route : ticket 2 de la carte.)*
 - **Un rôle d'administrateur** : une hiérarchie que le modèle refuse (les Directeurs sont pairs).
 - **Un secret de fondation à usage unique** (carte 413) : un nouvel état dans `directors.json` pour le même effet que le renouvellement de la
   clé, qui ne coûte rien. Écarté.
-- **Taper le mot de passe au terminal du hub** : celui qui crée le compte le connaîtrait. Gardé pour le seul premier login.
+- **Taper le mot de passe au terminal du hub** : celui qui crée le compte le connaîtrait. Gardé pour le seul premier login d'un hub exposé ou sans console ; sur un hub local avec console, la console le fonde (carte 413).
 - **Garder « session » pour le cookie** : « session » désigne les sessions d'agents ; on dit **badge**.
 - **TLS** : hors du périmètre de la carte 219. HTTP passe en clair : le mot de passe et le badge sont lisibles sur le réseau, un badge
   volé donne 24 heures de Directeur. Acceptable à domicile ou en filaire, pas sur un Wi-Fi partagé ; un tunnel SSH ou un VPN couvre les

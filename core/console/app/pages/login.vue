@@ -24,6 +24,7 @@ const sending = ref(false);
 const failure = ref("");
 const failField = ref<"key" | "login" | "name" | "password" | "">("");
 const key = ref("");   // the link's, until a wrong one is dropped
+const read = ref(false);   // the fragment is read in the browser: the form that founds is drawn after it, so that a key field is never drawn then withdrawn
 const existed = ref(false);   // the first login was founded meanwhile (another tab): the door shows its note
 const typed = ref("");   // the login typed on the form that found, kept for the door that replaces it
 const founding = computed(() => director.value?.asks === "found" && !existed.value);
@@ -67,13 +68,14 @@ async function found(founding: Schemas["Founding"]) {
 
 onMounted(() => {
   key.value = directorKeyOf(window.location.hash);
+  read.value = true;
   if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);   // the key leaves the address bar
 });
 </script>
 
 <template>
   <AppCurtain :state="curtain" :kept="kept" starting @retry="retry">
-    <AppFound v-if="founding" :asks-key="!key" :fail-field="failField" :name="kept?.name" :version="kept?.version" :sending="sending" :failure="failure" @found="found" />
-    <AppDoor v-else :login="typed" :existed="existed" :name="kept?.name" :version="kept?.version" :sending="sending" :failure="failure" @give="give" />
+    <AppFound v-if="founding && read" :asks-key="!key" :fail-field="failField" :name="kept?.name" :version="kept?.version" :sending="sending" :failure="failure" @found="found" />
+    <AppDoor v-else-if="!founding" :login="typed" :existed="existed" :name="kept?.name" :version="kept?.version" :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>
