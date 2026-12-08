@@ -1837,7 +1837,7 @@ class Assignments:
             self._hooks_of,
         )
 
-    def _hooks_of(self, agent: Agent | None) -> tuple[list[AgentHook], str, bool]:
+    def _hooks_of(self, agent: Agent | None) -> tuple[Sequence[AgentHook], str, bool]:
         """The hooks `agent` names as `hooks.toml` defines them now, why a launch of it is refused (`Hooks.resolve`, the one rule), and
         whether its harness holds none (ADR 0118). Nothing is read for an agent that names none."""
         names = agent.hooks if agent is not None else None
@@ -2254,7 +2254,7 @@ class _Organisation:
         mcp_problem: str = "",
         harness: str = "",
         unread: Callable[[Agent | None], bool] = lambda a: False,
-        hooks: Callable[[Agent | None], tuple[list[AgentHook], str, bool]] = lambda a: ([], "", False),
+        hooks: Callable[[Agent | None], tuple[Sequence[AgentHook], str, bool]] = lambda a: ([], "", False),
     ):
         self.hooks = hooks  # what an agent's hooks are: the hooks it names, why a launch is refused, whether its harness holds none
         self.unread = unread  # whether the harness an agent runs on reads none of the connectors
