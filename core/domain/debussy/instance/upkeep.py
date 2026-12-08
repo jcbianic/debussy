@@ -68,13 +68,13 @@ from debussy.agent import Conversation as AgentConversation
 from debussy.board import BoardConversation, Boards, Orphan, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
+from debussy.instance.setup import SETUP_THREAD
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
-from debussy.instance.setup import SETUP_THREAD
 from debussy.library import AvatarView, Miscast, PersonaView, Upstream
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
@@ -368,7 +368,14 @@ class Upkeep:
         return self._boards.own() if self._boards is not None else ""
 
     def start(
-        self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", thread: str = "steward", files: Sequence[Attachment] = ()
+        self,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        subject: str = "",
+        topic: str = "",
+        thread: str = "steward",
+        files: Sequence[Attachment] = (),
     ) -> Told:
         """A new subject of the instance: a new conversation of its steward, played by the steward's agent; `subject`: what it is about,
         told after the brief and before the text (the shortcuts'), and `topic`, its title when the text says none; `files`: attached to

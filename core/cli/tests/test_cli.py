@@ -1419,7 +1419,9 @@ def test_instance_orphans_says_each_reference_that_leads_nowhere_and_exits_0(wor
 
 
 @pytest.mark.proves("421:C3")
-def test_instance_setup_says_each_step_the_next_one_and_the_console_and_its_json_is_the_keeper_s(world, monkeypatch, tmp_path, verb, FakeStack):
+def test_instance_setup_says_each_step_the_next_one_and_the_console_and_its_json_is_the_keeper_s(
+    world, monkeypatch, tmp_path, verb, FakeStack
+):
     toml = 'product = "acme/app"\n'
     env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))

@@ -67,7 +67,10 @@ def steps(
         "agents": (agents > 0, str(agents)),
         "card": (card, ""),
     }
-    made = [SetupStep(id=i, done=found[i][0], detail=found[i][1] if found[i][0] else "", session=proposal if i == "proposal" else "") for i in STEPS]
+    made = [
+        SetupStep(id=i, done=found[i][0], detail=found[i][1] if found[i][0] else "", session=proposal if i == "proposal" else "")
+        for i in STEPS
+    ]
     waiting = next((s.id for s in made if not s.done), "")
     running = found["board"][0] and card and not proposal
     return Setup(steps=made, next=waiting, open=bool(waiting) and not running, count=sum(s.done for s in made))
