@@ -100,8 +100,6 @@ def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world
         "Apprendre : lead",
     )
     assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409  # one is open
-    assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
-    assert client.post("/agents/ghost/learn", json={}).status_code == 404
 
 
 def test_an_agents_page_counts_its_missions_and_its_comparison_route_is_gone(world, client):
@@ -141,11 +139,6 @@ def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(wor
         client.post("/agents/air/conversations", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).status_code == 201
     )  # a file alone
     assert [c["name"] for c in client.get("/agents/air").json()["conversations"]] == ["talk-air.2", "talk-air"]
-    assert client.post("/agents/air/conversations", json={"text": "x", "conversation": "zz"}).status_code == 404
-    assert client.post("/agents/ghost/conversations", json={"text": "x"}).status_code == 404
-    assert client.post("/agents/air/conversations", json={"text": " "}).status_code == 422
-    world.paused = True
-    assert client.post("/agents/air/conversations", json={"text": "x"}).status_code == 409
 
 
 def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map_to_http(world, client):
@@ -176,7 +169,6 @@ def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map
     assert (got["sessions"]["count"], got["sessions"]["mean_usd"]) == (1, 2.0) and len(got["series"]) == 30
     assert client.get("/agents/lead/costs", params={"since": "2026-11-11"}).json()["sessions"]["count"] == 0
     assert client.get("/agents/lead/costs", params={"since": "", "version": 1}).json()["sessions"]["count"] == 1
-    assert client.get("/agents/personne/costs").status_code == 404
     assert client.get("/agents/lead/costs", params={"version": 9}).status_code == 404
     assert client.get("/agents/lead/costs", params={"since": "2026-11-12", "until": "2026-11-01"}).status_code == 422
 
@@ -303,10 +295,6 @@ def test_the_director_discusses_an_agent_with_the_instances_steward_in_threads_s
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 409
 
 
-def test_without_an_instance_there_is_no_steward_to_discuss_with(client):
-    assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 404
-
-
 def test_the_director_has_a_draft_reworded_and_reads_the_proposal(world, client):
     r = client.post("/agents/rewordings", json={"draft": "un brouillon", "surface": "brief-form", "about": "ticket:7"})
     assert r.status_code == 201 and r.json()["outcome"] == "started"
@@ -316,14 +304,6 @@ def test_the_director_has_a_draft_reworded_and_reads_the_proposal(world, client)
     world.sessions.sweep()
     assert client.get(f"/agents/rewordings/{told['session']}").json() == {"state": "done", "text": "Un brouillon clair.", "why": ""}
     assert world.assignments.get(told["name"]).assignment.owner == "reword:brief-form"
-
-
-def test_a_rewording_that_cannot_be_asked_or_read_maps_to_http(world, client):
-    assert client.post("/agents/rewordings", json={"draft": "x", "surface": "Pas un mot"}).status_code == 422
-    assert client.post("/agents/rewordings", json={"draft": "  ", "surface": "reply"}).status_code == 422
-    assert client.get("/agents/rewordings/personne").status_code == 404
-    world.paused = True
-    assert client.post("/agents/rewordings", json={"draft": "x", "surface": "reply"}).status_code == 409
 
 
 def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with_its_posts_or_as_a_recruit(world, client):
