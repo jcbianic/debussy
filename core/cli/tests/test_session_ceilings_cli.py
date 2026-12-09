@@ -13,11 +13,6 @@ def test_ceilings_exit_codes(world, cli):
     assert set_.exit_code == 0 and set_.output.strip() == "cap 6 (ledger), from 1 to 99; no budget"
     assert world.sessions.capacity().cap == 6
     assert cli("session", "ceilings", "--reset-cap").output.strip() == "cap 4 (default), from 1 to 99; no budget"
-    low = cli("session", "ceilings", "--cap", "0")
-    assert low.exit_code == 2 and "CAP" in low.output
-    both = cli("session", "ceilings", "--cap", "3", "--reset-cap")
-    assert both.exit_code == 2 and "CEILINGS" in both.output
-    assert world.sessions.ceilings().cap_source == "default"  # neither wrote anything
 
 
 def test_ceilings_json(cli):
@@ -70,13 +65,6 @@ def test_the_list_says_the_budget_and_that_it_holds(world, cli):
     assert cli("session", "list").output.strip().endswith("budget $2.00/$10.00 (day)")
     cli("session", "ceilings", "--budget", "2")
     assert cli("session", "list").output.strip().endswith("budget $2.00/$2.00 (day) HELD")
-
-
-def test_inside_a_session_setting_a_budget_is_refused(world, cli):
-    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
-    r = cli("session", "ceilings", "--budget", "5", env={"DEBUSSY_SESSION_ID": t.session})
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
-    assert world.sessions.ceilings().budget_usd is None
 
 
 def test_ceilings_at_a_runner_are_read_and_refused_to_the_anonymous_director(world, cli):

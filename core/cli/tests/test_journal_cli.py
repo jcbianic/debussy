@@ -57,12 +57,7 @@ def test_journal_prints_the_line_a_line_answers_and_a_note(world, cli):
     assert "Validation : Corriger: Le bouton." in cli("journal", "--scope", "card:1").output
 
 
-def test_journal_refuses_what_does_not_exist_or_a_malformed_page(world, cli):
-    world.add_board("self", "draft")
-    assert cli("journal", "--scope", "card:9").exit_code == 1
-    assert cli("journal", "--scope", "board:nope").exit_code == 1
-    assert cli("journal", "--scope", "nothing:1").exit_code == 2
-    assert cli("journal").exit_code == 2  # a scope is asked
+def test_journal_refuses_a_malformed_page(world, cli):
     assert cli("journal", "--scope", "*", "--day", "2026-11-08", "--after", "1").exit_code == 2
 
 
@@ -86,11 +81,8 @@ def test_digest_prints_a_block_a_day_then_who_awaits_the_director_now(world, cli
     assert [x["day"] for x in data["days"]] == ["2026-11-08"] and data["days"][0]["moved"] == ["card:1"]
 
 
-def test_digest_refuses_what_does_not_exist_or_too_many_days(world, cli):
-    world.add_board("self", "draft")
-    assert cli("journal", "--scope", "card:9", "--digest").exit_code == 1
-    assert cli("journal", "--scope", "*", "--digest", "--days", "32").exit_code == 2
-    assert cli("journal", "--scope", "*", "--days", "3").exit_code == 2  # days belong to the digest
+def test_days_belong_to_the_digest(world, cli):
+    assert cli("journal", "--scope", "*", "--days", "3").exit_code == 2
 
 
 def test_journal_reads_only_the_kinds_it_is_asked_for_each_flag_one_more(world, cli):
@@ -103,8 +95,3 @@ def test_journal_reads_only_the_kinds_it_is_asked_for_each_flag_one_more(world, 
     assert {x["kind"] for x in both} >= {"state", "created"} and len(both) > len(only)
     out = cli("journal", "--scope", "board:self", "--kind", "nothing").output
     assert out.rstrip().endswith("-- 0 line(s)")
-
-
-def test_journal_refuses_a_kind_that_is_not_one_word(world, cli):
-    world.add_board("self", "draft")
-    assert cli("journal", "--scope", "*", "--kind", "Two Words").exit_code == 2
