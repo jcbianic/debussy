@@ -12,7 +12,19 @@ from fastapi.routing import iter_route_contexts
 
 from debussy_gateway.app import create_app
 
-FILL = {"id": 1, "n": 1, "line": 1, "name": "x", "key": "assignment:1", "word": "ravel", "w": "ravel", "session": "card-1", "board": "idea", "agent": "reviewer", "type": "preview"}
+FILL = {
+    "id": 1,
+    "n": 1,
+    "line": 1,
+    "name": "x",
+    "key": "assignment:1",
+    "word": "ravel",
+    "w": "ravel",
+    "session": "card-1",
+    "board": "idea",
+    "agent": "reviewer",
+    "type": "preview",
+}
 
 # (method, route as served with its query, body, status, part of the JSON: `{"code": ...}` for a refusal)
 CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
@@ -74,7 +86,13 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/assignments/{key}", None, 200, {"assignment": {"current": {"name": "card-1"}}}),
     ("POST", "/assignments/{key}/close", {"outcome": "done"}, 409, {"code": "WORKING"}),
     ("GET", "/assignments/{key}/persona", None, 200, {"id": "card-handler"}),
-    ("GET", "/agents", None, 200, {"agents": [{"id": "board-steward"}, {"id": "card-handler"}, {"id": "reviewer", "declared_by": ["instance"]}]}),
+    (
+        "GET",
+        "/agents",
+        None,
+        200,
+        {"agents": [{"id": "board-steward"}, {"id": "card-handler"}, {"id": "reviewer", "declared_by": ["instance"]}]},
+    ),
     ("GET", "/agents/{id}", None, 200, {"agent": {"id": "reviewer"}}),
     ("GET", "/agents/{id}/strict", None, 200, {"account": 0, "keeps": []}),
     ("GET", "/agents/{id}/assignments", None, 200, {"total": 0, "assignments": []}),
