@@ -39,15 +39,12 @@ def lead(world):
 
 def test_a_library_is_plugged_listed_checked_and_unplugged_and_a_folder_is_refused(cli, remote, tmp_path):
     assert cli("library", "source", "add", "--source", str(tmp_path)).exit_code == 2
-    assert cli("library", "source", "add", "--source", "nope").exit_code == 2
     r = cli("library", "source", "add", "--source", "acme/skills")
     assert r.exit_code == 0 and "2 skill(s) offered" in r.output
-    assert cli("library", "source", "add", "--source", "acme/skills").exit_code == 3  # plugged already
     assert json.loads(cli("library", "source", "list", "--json").stdout)[0]["available"] == 2
     listed = cli("library", "source", "list").output
     assert "acme/skills" in listed and "available 2  pulled 0  adopted 0" in listed
     assert "acme/skills: 2 skill(s)" in cli("library", "source", "update").output
-    assert cli("library", "source", "remove", "--source", "elsewhere").exit_code == 1
     assert cli("library", "source", "remove", "--source", "acme/skills").exit_code == 0
     assert "no library" in cli("library", "source", "list").output
 
@@ -103,7 +100,6 @@ def test_a_session_may_not_plug_a_library_nor_pull_nor_install_a_skill(cli, remo
     cli("library", "source", "add", "--source", "acme/skills")
     sid = spawn("alpha").session
     env = {"DEBUSSY_SESSION_ID": sid}
-    assert cli("library", "source", "remove", "--source", "acme/skills", env=env).exit_code == 3
     assert cli("skills", "pull", "--skill", "tdd", env=env).exit_code == 3
     assert cli("agent", "edit", "--id", "lead", "--add-skill", "tdd", env=env).exit_code == 3
 

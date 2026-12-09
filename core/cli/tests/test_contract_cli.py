@@ -53,14 +53,45 @@ CARD = [
     ("card progress --id {card} hi", 0, "progress 1: hi"),
     ("card branch --id {card} --repository r --head h", 2, "REPOSITORY"),
 ]
-CASES = CARD
+AGENT = [
+    ("assignment list", 0, "1 of 1 assignment(s)"),
+    ("assignment show --name nobody", 1, "UNKNOWN"),
+    ("agent list", 0, "card-handler"),
+    ("agent create --name Farrenc", 0, "created"),
+    ("agent merge --id {agent} --into {agent} --yes", 2, "SAME"),
+    ("agent edit --id ghost --add-hook h", 1, "NO_FILE"),
+    ("agent personas", 0, "no persona"),
+    ("agent connectors", 0, "Connectors:"),
+    ("agent show --name nobody", 1, "UNKNOWN"),
+    ("agent assignments --id nobody", 1, "UNKNOWN"),
+    ("agent delegate --to ravel x", 3, "NOT_A_SESSION"),
+    ("agent costs --id nobody", 1, "UNKNOWN"),
+    ("agent documents --id nobody", 0, "keeps no document"),
+    ("agent talk --id nobody x", 1, "UNKNOWN"),
+    ("agent learn --name nobody", 3, "NO_SELF_BOARD"),
+    ("agent skill list", 0, "no skill"),
+    ("agent skill show --skill ghost", 1, "NO_SKILL"),
+    ("agent skill usage --id nobody", 0, "none called"),
+    ("skills pull --skill ghost", 1, "NO_SKILL"),
+    ("skills plugin --source acme/ghost --folder .", 1, "NO_SOURCE"),
+    ("skills upgrade --skill ghost", 3, "NOT_PULLED"),
+    ("skills own --skill ghost", 3, "NOT_PULLED"),
+    ("skills unlock --skill ghost", 1, "NO_SKILL"),
+    ("skills write --skill s", 0, "written"),
+    ("skills drop --skill ghost", 1, "NO_SKILL"),
+    ("library source add --source nope", 2, "BAD_SOURCE"),
+    ("library source list", 0, "no library"),
+    ("library source remove --source ghost", 1, "NO_SOURCE"),
+    ("library source update", 0, "no library"),
+]
+CASES = CARD + AGENT
 
-FILL = {"card": "1", "board": "idea"}
+FILL = {"card": "1", "board": "idea", "agent": "ravel"}
 
 # the nouns whose cases a later ticket brings: the guard skips their verbs until then
 NOT_YET = {
-    "account", "agent", "assignment", "board", "director", "host", "instance", "journal",
-    "library", "plan", "runner", "session", "skills", "timing", "whoami",
+    "account", "board", "director", "host", "instance", "journal",
+    "plan", "runner", "session", "timing", "whoami",
 }  # fmt: skip
 
 # a verb of no brick, and the test that proves it where it is: the stack, the checkout, the installed update, the runs of the queue
