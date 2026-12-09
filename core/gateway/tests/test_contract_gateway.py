@@ -3,7 +3,7 @@
 One case per route (`CASES`), in a world with a board, a card, its handler and an agent: the case says the request, the status and the part of
 the JSON that proves the arguments reached the verb. A refusal is admitted only with the `code` of the brick (a 404 of the router would pass
 for a verb reached). A test of a brick's rule lives with the brick (`domain/tests/`); the tests of an edge keep what the edge does itself.
-Every route has a case, but the bricks `NOT_YET` passed and the routes `PROVED_ELSEWHERE`."""
+Every route has a case, but the routes `PROVED_ELSEWHERE`."""
 
 from typing import Any
 
@@ -240,32 +240,68 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/account/quota/probe", {}, 200, {"level": "neutral"}),
     ("PUT", "/account/pace", {"mode": "x", "kind": "y"}, 422, {"code": "PACING"}),
     ("GET", "/account/quota/history", None, 200, {"period": "24h", "series": []}),
+    ("GET", "/director", None, 200, {"director": True, "asks": "login"}),
+    ("GET", "/director/persona", None, 200, {"name": "Directeur", "has_avatar": False}),
+    ("GET", "/director/avatar", None, 404, {"code": "AVATAR"}),
+    ("PUT", "/director/avatar", None, 409, {"code": "NO_DIRECTORS"}),
+    ("DELETE", "/director/avatar", None, 409, {"code": "NO_DIRECTORS"}),
+    ("GET", "/instance", None, 200, {"instance": None}),
+    ("GET", "/instance/conversations", None, 200, {"conversations": []}),
+    ("GET", "/instance/curtain", None, 200, {"layers": 0}),
+    ("GET", "/instance/draft", None, 200, {"armed": False, "count": 0}),
+    ("POST", "/instance/draft/publish", None, 409, {"code": "NO_DRAFT"}),
+    ("GET", "/instance/extensions", None, 200, []),
+    ("POST", "/instance/extensions/sessions", {}, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/instance/favicon", None, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/instance/icon", None, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/instance/repository", None, 200, {"state": "none"}),
+    ("GET", "/instance/setup", None, 404, {"code": "NO_INSTANCE"}),
+    ("POST", "/instance/setup/sessions", {}, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/instance/shortcuts", None, 200, {"chosen": {}}),
+    ("PUT", "/instance/shortcuts", {}, 404, {"code": "NO_INSTANCE"}),
+    ("POST", "/instance/shortcuts/sessions", {}, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/instance/update", None, 200, {"by": "tag", "channel": "stable"}),
+    ("POST", "/instance/update", None, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/instance/upkeep", None, 200, {"sessions": [], "changed": False}),
+    ("POST", "/instance/reload", None, 200, {"boards": [], "agents": [{"id": "reviewer"}]}),
+    ("POST", "/instance/restart", None, 404, {"code": "NO_INSTANCE"}),
+    ("POST", "/instance/sessions", {}, 404, {"code": "NO_INSTANCE"}),
+    ("GET", "/palettes", None, 200, []),
+    ("GET", "/palettes/{word}/preview?source=x", None, 404, {"code": "NO_SOURCE"}),
+    ("GET", "/styles", None, 200, []),
+    ("GET", "/styles/{word}/preview?source=x", None, 404, {"code": "NO_SOURCE"}),
 ]
 
-# The modules of the routes whose bricks have not passed yet: each leaves with its ticket, and the list with the last.
-NOT_YET = {
-    "debussy_gateway.instance",
-    "debussy_gateway.director",
-    "debussy_gateway.runners",
-    "debussy_gateway.app",
-    "debussy_gateway.limits",
-    "debussy_gateway.changes",
-    "debussy_gateway.cli",
+# A route whose contract another test proves: the route, and the test.
+PROVED_ELSEWHERE: dict[tuple[str, str], str] = {
+    ("POST", "/cli"): "test_cli_gateway.py and test_cli_launcher.py",
+    ("GET", "/changes"): "test_changes_gateway.py",
+    ("GET", "/health"): "test_gateway.py",
+    ("GET", "/limits"): "test_gateway.py",
+    ("POST", "/director"): "test_director_gateway.py",
+    ("POST", "/director/found"): "test_director_gateway.py",
+    ("POST", "/director/welcome"): "test_director_gateway.py",
+    ("PUT", "/instance/icon"): "test_gateway.py::test_the_instance_s_icon_is_served_with_a_policy_that_runs_nothing_and_sent_as_a_file",
+    ("POST", "/palettes/{word}/pull"): "test_palette_gateway.py",
+    ("POST", "/styles/{word}/pull"): "test_style_gateway.py",
+    ("GET", "/runners"): "test_runners_door.py and test_hub_http.py",
+    ("POST", "/runners/join"): "test_runners_door.py and test_hub_http.py",
+    ("GET", "/runners/{id}/orders"): "test_runners_door.py and test_hub_http.py",
+    ("POST", "/runners/{id}/orders/{n}/take"): "test_runners_door.py and test_hub_http.py",
+    ("POST", "/runners/{id}/orders/{n}/report"): "test_runners_door.py and test_hub_http.py",
+    ("PUT", "/runners/{id}/orders/{n}/stream"): "test_runners_door.py and test_hub_http.py",
+    ("GET", "/runners/{id}/files/{key:path}"): "test_runners_door.py and test_hub_http.py",
 }
 
-# A route whose contract another test proves: the route, and the test.
-PROVED_ELSEWHERE: dict[tuple[str, str], str] = {}
-
-
-def uncontracted(verbs, cases, not_yet, elsewhere):
-    """The routes (`verb` → its module) with no case, whose module has not still to pass and that no other test proves."""
-    return sorted(v for v, module in verbs.items() if v not in cases and module not in not_yet and v not in elsewhere)
+def uncontracted(verbs, cases, elsewhere):
+    """The routes with no case that no other test proves."""
+    return sorted(v for v in verbs if v not in cases and v not in elsewhere)
 
 
 def test_the_guard_of_completeness_bites():
-    verbs = {("GET", "/a"): "m", ("GET", "/b"): "m", ("GET", "/c"): "later", ("GET", "/d"): "m"}
-    assert uncontracted(verbs, {("GET", "/a")}, {"later"}, {("GET", "/d"): "test_d"}) == [("GET", "/b")]
-    assert uncontracted(verbs, set(verbs), set(), {}) == []
+    verbs = {("GET", "/a"), ("GET", "/b"), ("GET", "/d")}
+    assert uncontracted(verbs, {("GET", "/a")}, {("GET", "/d"): "test_d"}) == [("GET", "/b")]
+    assert uncontracted(verbs, verbs, {}) == []
 
 
 def served():
@@ -282,7 +318,7 @@ def served():
 @pytest.mark.proves("437:C5")
 def test_every_verb_has_a_contract_case():
     cases = {(method, template.split("?")[0]) for method, template, *_ in CASES}
-    assert uncontracted(served(), cases, NOT_YET, PROVED_ELSEWHERE) == []
+    assert uncontracted(served(), cases, PROVED_ELSEWHERE) == []
     assert cases <= served().keys()  # a case for a route that is gone is a case that proves nothing
 
 
