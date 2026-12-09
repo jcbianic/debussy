@@ -192,14 +192,16 @@ def asked_from(text: str) -> tuple[str, str]:
     return found["kind"], found["ref"]
 
 
-def born_director(caller: Caller, home: str, mother: str | None, routine: str = "") -> str:
+def born_director(caller: Caller, home: str, mother: str | None, routine: str = "", given: str = "") -> str:
     """The Director a new card is born with (ADR 0102): its mother's, whoever asks (`mother` None: it has none); else the login of a named
-    Director who creates it; a card of a routine (`routine`) is born shared, whoever runs it; else, for a session, the Director of its card (`home`, empty when it belongs to none); any other caller
+    Director who creates it, or the one named (`given`, card 424: never a session's, refused before); a card of a routine (`routine`) is born shared, whoever runs it; else, for a session, the Director of its card (`home`, empty when it belongs to none); any other caller
     (the anonymous Director, the engine, a routine) leaves it shared, empty."""
     if mother is not None:
         return mother
     if routine:
         return ""
+    if given:
+        return given
     if caller.kind == "session":
         return home
     return caller.ref if is_director(caller) else ""

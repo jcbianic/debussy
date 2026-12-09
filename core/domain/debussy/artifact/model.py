@@ -66,6 +66,7 @@ class ArtifactType:
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
     plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
     findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
+    handoff: bool = False  # file, link or captures: what its owner hands to the team that follows it; the one cited by its last green version (ADR 0119)
 
     @property
     def answered(self) -> bool:

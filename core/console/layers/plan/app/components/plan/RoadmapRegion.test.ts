@@ -72,7 +72,7 @@ test("arming a ready tile asks for the board's load only then, arms it, and the 
     { key: "now", tiles: armed ? [] : [{ kind: "intake", intake: ready }] }, { key: "", tiles: [] },
   ] });
   gateway.on("GET /api/plan", view);
-  gateway.on("GET /api/plan/intakes/1/arming", { key: "intake:1", board: "p", board_name: "Produit", capacity: 0, running: 0, queued: 0, full: false, paused: false });
+  gateway.on("GET /api/plan/intakes/1/arming", { key: "intake:1", board: "p", board_name: "Produit", capacity: 0, running: 0, queued: 0, full: false, paused: false, addressee: "", addressee_name: "", runner_name: "", absent: "", received: [] });
   gateway.on("POST /api/plan/intakes/1/arm", () => { armed = true; return { id: 12, title: "Prête", board: "p" }; });
   const { find, findAll } = await region();
   assert.equal(gateway.to("GET /api/plan/intakes/1/arming").length, 0);   // the load is not read before the Director asks to arm

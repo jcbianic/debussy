@@ -7,6 +7,8 @@ another brick, an extension):
 
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
+    cards.create(NewCard(title="Pour Boris", board="self", director="boris"), caller)  # born in boris's name, its handler at his runner, never the creator's;
+                                                                       # a session that fixes `director` is refused (`DIRECTOR`), `Arm` takes it too (card 424)
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.write("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
@@ -43,6 +45,8 @@ another brick, an extension):
     cards.write("12", Review(comments=[ReviewComment(path="a.py", line=3, text="Pourquoi ?")]), caller)   # comments on lines of the diff, told in one message
     cards.write("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
+    cards.deposited("12", "plan", 3)               # … or the version 3 of it, which a brief cites
+    cards.handoffs([12, 14])                       # of each card whose type declares a handoff: the last version a green decision closed (0: none)
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)

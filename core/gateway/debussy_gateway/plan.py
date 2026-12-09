@@ -1,6 +1,6 @@
 """plan: the Plan brick over HTTP. Each route calls `Plan` and returns its view.
 
-GET  /plan?columns=&rows=&scope=   the plan at a cut (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view): its columns, and the intakes still raw. Cheap: the
+GET  /plan?columns=&rows=&scope=   the plan at a cut (`yours`: the caller's intakes to arm) (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view): its columns, and the intakes still raw. Cheap: the
                                    ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit
 GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
@@ -12,6 +12,7 @@ POST /plan/features                a feature (`title`, `destination`): 201, its 
 POST /plan/releases               a release (`name`, `date` indicative, `AAAA-MM-JJ`): 201, its view; 422 without a name or with a wrong date. A feature is filed in it, and it is
                                    placed or delivered (the Director's, 409 `DIRECTOR` for any other, 409 `DELIVERED` twice), by `/plan/changes`
 POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
+GET  /plan/addressees              the Directors an intake may be addressed to (active logins, `login` and `name`): a file outside the ledger, read when the triage opens, never polled. An intake is addressed by `/plan/changes` (`kind: addressed`; 422 `ADDRESSEE`, 409 `ARMED`)
 GET  /plan/recruits                the plan's team (`recruits` of `plans/plan.toml`): each agent with its name, face, and whether a conversation runs or awaits the Director's answer
 POST /plan/recruits/{agent}/conversations   {text, conversation?, new?, files?}  the Director's message to a recruit, in one of its conversations about the plan (201, `Told`;
                                    409 `NOT_RECRUIT`, `DIRECTOR` or `PAUSED`, 404 for an unknown conversation or agent)
@@ -36,6 +37,7 @@ from debussy.plan import (
     NewFeature,
     NewIdea,
     NewRelease,
+    PlanAddressee,
     PlanArming,
     PlanChange,
     PlanIssues,
@@ -65,8 +67,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/plan", tags=["plan"])
 
     @r.get("", response_model=PlanView)
-    def get_plan(columns: str = "horizon", rows: str = "none", scope: str = "all") -> PlanView:
-        return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope))
+    def get_plan(who: Who, columns: str = "horizon", rows: str = "none", scope: str = "all") -> PlanView:
+        return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope), who)
 
     @r.get("/issues", response_model=PlanIssues)
     def get_issues(fresh: bool = False) -> PlanIssues:
@@ -95,6 +97,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/releases", response_model=ReleaseView, status_code=201)
     def create_release(body: NewRelease, who: Who) -> ReleaseView:
         return bricks().plans.create(body, who)
+
+    @r.get("/addressees", response_model=list[PlanAddressee])
+    def get_addressees() -> list[PlanAddressee]:
+        return bricks().plans.addressees()
 
     @r.get("/recruits", response_model=list[PlanRecruit])
     def get_recruits() -> list[PlanRecruit]:

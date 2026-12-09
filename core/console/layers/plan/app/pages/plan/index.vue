@@ -48,7 +48,10 @@ useCommands(() => ({
     <template #actions><UButton size="sm" color="neutral" variant="outline" icon="i-lucide-plus" :label="t('plan.capture.action')" data-test="plan-capture-open" @click="capturing = true" /></template>
     <BaseTabs :tabs="tabs" :label="t('plan.tabs.label')" :counts="counts" />
     <PlanTriageRegion v-if="tab === 'tri'" v-model:capturing="capturing" />
-    <PlanRoadmapRegion v-else :cut="cut" />
+    <template v-else>
+      <PlanForYouRegion />
+      <PlanRoadmapRegion :cut="cut" />
+    </template>
     <template #rail>
       <BaseFold name="plan-team" :title="t('plan.team.title')" icon="i-lucide-users">
         <PlanTeamRegion v-model:recruit="recruit" />

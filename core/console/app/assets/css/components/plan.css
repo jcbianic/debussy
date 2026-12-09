@@ -168,3 +168,28 @@
 .plan-talk { display: flex; flex-direction: column; min-height: 0; margin: 0 -14px; border-top: 1px solid var(--sk-line); }
 .plan-talk .talk__body { flex: 1; min-height: 0; padding: 12px 14px 0; }
 .plan-talk__unknown { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; }
+
+/* « À armer pour vous » (card 424): what is addressed to the Director who reads, ready to arm. */
+.plan-foryou { margin: 0 0 24px; padding: 14px 16px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 40%, transparent); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-human) 5%, var(--sk-surface)); box-shadow: var(--sk-elevation); }
+.plan-foryou__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
+.plan-foryou__head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
+.plan-foryou__head h2 .iconify { color: var(--sk-human); }
+.plan-foryou__n { min-width: 22px; padding: 0 7px; border-radius: 99px; background: var(--sk-human); color: var(--sk-surface); font: 700 12px/20px var(--sk-font-mono); text-align: center; }
+.plan-foryou__hint { margin: 0 0 0 auto; color: var(--sk-ink3); font-size: 12px; }
+.plan-foryou__rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.plan-foryou__row { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(0, 2fr) auto; align-items: center; gap: 8px 18px; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-raised); }
+.plan-foryou__what { display: grid; gap: 2px; min-width: 0; }
+.plan-foryou__what b { font-weight: 600; }
+.plan-foryou__what > span { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--sk-ink3); font-size: 12px; }
+.plan-foryou__from { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.plan-foryou__blocker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12.5px; }
+.plan-foryou__blocker > .iconify { color: var(--sk-ok); }
+.plan-foryou__chip { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-docked); color: var(--sk-ink); font: 600 11.5px/21px var(--sk-font-mono); white-space: nowrap; }
+.plan-foryou[data-empty] { padding-block: 10px; border-style: dashed; border-color: var(--sk-line2); background: none; box-shadow: none; }
+.plan-foryou[data-empty] .plan-foryou__head { margin: 0; }
+.plan-foryou[data-empty] .plan-foryou__n { background: var(--sk-sunk); color: var(--sk-ink2); }
+.plan-arm__who, .plan-arm__received { display: grid; gap: 4px; }
+.plan-arm__who p, .plan-arm__received p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
+.plan-arm__who p span { color: var(--sk-ink3); font-size: 13px; }
+.plan-arm__received ul { margin: 0; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; }
+.plan-arm__who [data-full="true"] { color: var(--sk-warn); }

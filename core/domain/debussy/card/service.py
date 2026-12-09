@@ -185,6 +185,7 @@ from debussy.card.views import (
     FoundCard,
     FoundCards,
     GapView,
+    Handoff,
     IssueGroupView,
     IssueView,
     JournalLine,
@@ -2196,20 +2197,45 @@ class Cards:
         under = {s.id: current[a.parent] for a in reach.assignments if a.depth and a.parent in current for s in a.sessions}
         return self._sessions.tree(handler.id, under=under)
 
-    def deposited(self, key: str, type: str) -> Deposited:
-        """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept). A link has
+    def handoffs(self, ids: Iterable[int]) -> builtins.list[Handoff]:
+        """The handoff of each of these cards whose type declares one: its type, its label, and `version`, the number of the last version a
+        green decision closed (0: none yet; a version still waiting for its verdict does not count). A card that is gone, or whose type
+        declares none, is left out. Read from the ledger alone, in one pass under the lock."""
+        out: builtins.list[Handoff] = []
+        with self._lock:
+            for n in ids:
+                c = self._store.card(n)
+                if c is None:
+                    continue
+                words = self._words([c]).get((c.board, c.type), Words())
+                kind = next((t for t in words.types if t.handoff), None)
+                if kind is None:
+                    continue
+                journal, held = self._journal(c.id)
+                by = {e.id: e for e in journal}
+                found = versions([a for a in held.values() if a.deposit.type == kind.id], j.seals(journal, words)).get(kind.id, [])
+                green = [i for i, v in enumerate(found, 1) if v.closed and j.chosen(by[v.closed]).green]
+                out.append(Handoff(card=c.id, type=kind.id, label=kind.label, version=green[-1] if green else 0))
+        return out
+
+    def deposited(self, key: str, type: str, version: int = 0) -> Deposited:
+        """The version `version` of the type `type` as it was deposited (0: the last): the text of each of its files (a capture: where it is kept). A link has
         no last version: each of its addresses is one, and all of them are given, a line each (`versions`). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
         by hand), is not found."""
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
             words = self._words([c]).get((c.board, c.type), Words())
+        if version < 0:
+            raise invalid("VERSION", f"la version se compte à partir de 1 (0 : la dernière), pas {version}")
         found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
         if not found:
             raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
+        if version and version > len(found):
+            raise not_found("ARTIFACT", f"carte {c.id} : pas de version {version} sous le type {type!r} ({len(found)} en tout)")
         form = self._form(c, type)
         files = []
-        for a in [v.artifacts[-1] for v in found] if form == "link" else found[-1].artifacts:
+        for a in [v.artifacts[-1] for v in found] if form == "link" and not version else found[(version or len(found)) - 1].artifacts:
             if not a.deposit.file:
                 files.append(DepositedFile(name=a.name, url=a.deposit.url))
                 continue
@@ -2225,7 +2251,7 @@ class Cards:
                 files.append(DepositedFile(name=a.name, path=str(path)))  # not text: where it is kept
             except OSError as e:
                 raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
-        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=len(found), files=files)
+        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=version or len(found), files=files)
 
     def _form(self, c: CardEntry, artifact: str) -> str:
         """The form of an artifact's type on the card's board; for a type it does not declare (a free deposit, or a type removed), the form
@@ -3812,7 +3838,7 @@ class Cards:
         every birth shares, `create`'s and the pass's (a routine's card it opens by itself). Its Director is born with it
         (`d.born_director`)."""
         entry = replace(
-            new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine)
+            new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine, new.entry.director)
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning)

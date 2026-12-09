@@ -48,9 +48,14 @@ SCHEMA_V3 = """
     ALTER TABLE plan_features ADD COLUMN release INTEGER REFERENCES plan_releases(id);
 """
 
+# SCHEMA_V4 is the addressee of an intake (card 424): the login of the Director its card is born in the name of, empty for whoever arms it.
+SCHEMA_V4 = """
+    ALTER TABLE plan_intakes ADD COLUMN addressee TEXT NOT NULL DEFAULT '';
+"""
+
 _FIELDS = (
     "source", "board", "grp", "type", "title", "brief", "triage", "reason", "done_by", "merged_into", "card", "horizon", "seq",
-    "created_at", "created_by", "feature",
+    "created_at", "created_by", "feature", "addressee",
 )  # fmt: skip
 
 

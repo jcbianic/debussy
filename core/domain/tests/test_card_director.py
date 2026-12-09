@@ -5,6 +5,7 @@ import pytest
 
 from debussy.card import SCHEMA_V24, NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR, Caller, director, engine
+from debussy.kernel.errors import DomainError
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 
@@ -94,6 +95,29 @@ def test_a_sub_card_of_a_shared_card_is_shared_though_a_named_director_splits_it
 @pytest.mark.parametrize("by", [DIRECTOR, engine("sweep"), Caller("session", "id-0099")], ids=["anonymous", "engine", "session of no card"])
 def test_a_card_nobody_signs_is_shared(act, by):
     assert director_of(act, born(act, by)) == ""
+
+
+@pytest.mark.proves("424:C1")
+@pytest.mark.parametrize("by", [ALICE, DIRECTOR], ids=["named", "anonymous"])
+def test_a_card_a_director_creates_in_another_s_name_is_that_one_s(act, by):
+    id = act.cards.create(NewCard(title="Pour Bob", board="act", director="bob"), by).id
+    assert director_of(act, id) == "bob"
+
+
+@pytest.mark.proves("424:C2")
+def test_a_session_that_names_a_director_is_refused_and_no_card_is_born(act):
+    mother = born(act, BOB)
+    before = act.cards.get(str(mother)).journal
+    with pytest.raises(DomainError) as refused:
+        act.cards.create(NewCard(title="Détournée", board="act", director="alice"), session_of(act, mother))
+    assert refused.value.code == "DIRECTOR"
+    assert born(act, DIRECTOR) == mother + 1  # the next number: nothing was written
+    assert act.cards.get(str(mother)).journal == before
+
+
+@pytest.mark.proves("424:C6")
+def test_a_card_that_names_no_director_is_born_as_before(act):
+    assert director_of(act, act.cards.create(NewCard(title="Comme avant", board="act"), ALICE).id) == "alice"
 
 
 # ---- what awaits

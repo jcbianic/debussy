@@ -600,6 +600,9 @@ class World:
         )  # the whole team of an owner, as (its key, its agents) (None: no such team), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
+        self.logins: list[
+            director.Login
+        ] = []  # the Directors' logins the plan may address an intake to (`Directors.logins`), set by a test
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroupView]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
@@ -673,6 +676,8 @@ class World:
             boards=self.boards,
             cards=self.cards,
             agents=self.assignments,
+            directors=lambda: self.logins,
+            runners=self.runners,
         )  # the plan: intakes taken in before a card is born (ADR 0110)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
         for verb in (

@@ -21,6 +21,7 @@ from debussy.card import Arm, Cards, CardView, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import instant, now
+from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX, checked_title, clipped_title
@@ -38,6 +39,7 @@ from debussy.plan.views import (
     NewFeature,
     NewIdea,
     NewRelease,
+    PlanAddressee,
     PlanArming,
     PlanIssue,
     PlanIssues,
@@ -48,6 +50,7 @@ from debussy.plan.views import (
     TakeIssue,
     TileView,
 )
+from debussy.runners import HUB, Runners
 from debussy.session import Attachment, Told
 
 THREAD = "Planification"  # what the plan's owner is called: French in the domain, as `board.THREADS`
@@ -64,8 +67,10 @@ class Plan:
         boards: Boards | None = None,
         cards: Cards | None = None,
         agents: Assignments | None = None,
+        directors: Callable[[], Sequence[Login]] | None = None,
+        runners: Runners | None = None,
     ):
-        self._agents = agents
+        self._agents, self._directors, self._runners = agents, directors, runners
         self._store, self._clock, self._lock, self._file = PlanStore(ledger), clock, ledger.lock, file
         self._boards, self._cards = boards, cards
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
@@ -124,37 +129,59 @@ class Plan:
         if self._cards is None:
             raise not_found("NOT_FOUND", "pas de carte à armer")
         with self._arming:
-            i = self._free(key)
+            i, blockers = self._free(key)
+            who = self._addressee(i.addressee)  # still active: a login revoked since the decision refuses the arming
+            received = prompts.received(self._with_handoffs(blockers))  # frozen here: a later deposit does not change the card's brief
             born: NewCard | Arm = (
-                NewCard(title=i.title, brief=i.brief, board=i.board, type=i.type)
+                NewCard(title=i.title, brief="\n\n".join(x for x in (i.brief, received) if x), board=i.board, type=i.type, director=who)
                 if i.source == "idea"
-                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type)
+                else Arm(board=i.board, group=i.grp, issue=int(i.source.rpartition("#")[2]), type=i.type, director=who, brief=received)
             )
             card = self._cards.create(born, caller)
             with self._lock, self._store.transaction():
                 self._store.update(replace(self._found(i.id), card=card.id))
             return card
 
+    def addressees(self) -> list[PlanAddressee]:
+        """The Directors an intake may be addressed to: the active logins. A file outside the ledger, read when the triage opens, never polled."""
+        return [PlanAddressee(login=x.login, name=x.name) for x in self._logins() if x.state == "active"]
+
+    def _logins(self) -> Sequence[Login]:
+        return self._directors() if self._directors is not None else []
+
+    def _addressee(self, login: str) -> str:
+        """`login` as an addressee: empty is nobody; otherwise an active login, or ADDRESSEE. Written once, for the decision and the arming."""
+        login = login.strip()
+        if login and not any(x.login == login and x.state == "active" for x in self._logins()):
+            raise invalid(
+                "ADDRESSEE", f"{login!r} n'est pas un Directeur actif : on n'adresse une entrée qu'à un Directeur qui peut la recevoir"
+            )
+        return login
+
     def arming(self, key: str) -> PlanArming:
         """What arming `key` would meet: the load of the board it would be armed on, its place (`capacity`, 0: no limit), what works and what
-        waits there. Asked when the Director opens the arming, never polled; the ledger alone."""
+        waits there. Asked when the Director opens the arming, never polled; the ledger, and the files of the logins and the runners (the addressee's name and workshop)."""
         if self._cards is None or self._boards is None:
             raise not_found("NOT_FOUND", "pas de board où armer")
-        i = self._free(key)
+        i, blockers = self._free(key)
         line = next((b for b in self._cards.lines().boards if b.board == i.board), None)
         if line is None:
             raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
         if line.problem:
             raise refused("BOARD_PROBLEM", f"le board {line.board_name} ne se lit plus : {line.problem}")
         capacity = self._boards.capacity(i.board)
+        who = next((x for x in self._logins() if x.login == i.addressee), None) if i.addressee else None
+        runner = next((r for r in self._runners.list() if r.id == self._runners.of(i.addressee)), None) if who and self._runners else None
         return PlanArming(
             key=key, board=line.board, board_name=line.board_name, capacity=capacity, running=line.running, queued=line.queued,
-            full=0 < capacity <= line.running, paused=line.paused,
+            full=0 < capacity <= line.running, paused=line.paused, addressee=i.addressee, addressee_name=who.name if who else "",
+            runner_name=runner.name if runner and runner.id != HUB else "", absent=runner.absent if runner else "",
+            received=[b for b in self._with_handoffs(blockers) if b.card is not None],
         )  # fmt: skip
 
-    def _free(self, key: str) -> m.Intake:
+    def _free(self, key: str) -> tuple[m.Intake, list[BlockerView]]:
         """The intake `key`, if it may be armed, or the refusal that says why not: it has its card (ARMED), it is not ready (NOT_READY),
-        something still blocks it (BLOCKED, the blockers named). The ledger alone: what Card says is read outside the lock, as `read` does."""
+        something still blocks it (BLOCKED, the blockers named); with it, its blockers, all finished. The ledger alone: what Card says is read outside the lock, as `read` does."""
         with self._lock:
             i, everyone, blocks = self._found(m.number(key)), self._store.all(), self._store.blocks()
         if i.card is not None:
@@ -163,13 +190,23 @@ class Plan:
             raise refused("NOT_READY", "seule une entrée prête s'arme")
         alive = [x for x in everyone if x.triage not in ("dropped", "merged")]
         seen = self._progress(alive)
-        waiting = [b for b in self._blocking(blocks, everyone, alive, seen).get(i.id, []) if b.holds]
+        blockers = self._blocking(blocks, everyone, alive, seen).get(i.id, [])
+        waiting = [b for b in blockers if b.holds]
         if waiting:
             raise refused(
                 "BLOCKED",
                 f"{key} attend " + ", ".join(f"{b.key} « {b.title} »" + (" (en échec)" if b.phase == "failed" else "") for b in waiting),
             )
-        return i
+        return i, blockers
+
+    def _with_handoffs(self, blockers: list[BlockerView]) -> list[BlockerView]:
+        """`blockers` with the handoff of each one's card: its type and the version a green decision closed. One batch of Card's, the ledger alone."""
+        if self._cards is None or not any(b.card for b in blockers):
+            return blockers
+        found = {h.card: h for h in self._cards.handoffs([b.card for b in blockers if b.card])}
+        return [
+            b.model_copy(update={"handoff_type": h.type, "handoff": h.version}) if (h := found.get(b.card or 0)) else b for b in blockers
+        ]
 
     def _blocking(
         self, blocks: list[tuple[int, int]], everyone: list[m.Intake], alive: list[m.Intake], seen: dict[int, IntakeProgress]
@@ -187,7 +224,7 @@ class Plan:
                 if (x := by_id.get(b)) is None:
                     continue
                 phase = seen[b].phase if b in seen else ("working" if x.card is not None else "")
-                made.append(BlockerView(key=m.intake_key(b), title=x.title, phase=phase, holds=phase != "finished"))
+                made.append(BlockerView(key=m.intake_key(b), title=x.title, phase=phase, holds=phase != "finished", card=x.card))
             out[n] = made
         return out
 
@@ -286,10 +323,11 @@ class Plan:
         text, _ = self._store.definition()
         return definition.horizons(text)
 
-    def read(self, cut: c.Cut) -> PlanView:
+    def read(self, cut: c.Cut, caller: Caller = DIRECTOR) -> PlanView:
         """The plan at a cut. The tile is the smallest unit that is not already an axis: with rows none, the features and the free intakes;
         with rows feature or board, the intakes; in the view of one feature (its scope), its intakes. Every column and row the cut declares
-        is there, empty or not, with the one for what has none."""
+        is there, empty or not, with the one for what has none. `yours` is the caller's: the frontier's intakes addressed to their login (a
+        named Director's alone; the anonymous one has none)."""
         c.checked(cut)
         with self._lock:
             intakes, (_, problem), horizons, features, blocks, releases = (
@@ -317,6 +355,11 @@ class Plan:
             views[n] = views[n].model_copy(update={"blockers": blockers, "blocked": blocked})
         for n, v in views.items():
             views[n] = v.model_copy(update={"frontier": v.triage == "ready" and n not in armed and not v.blocked})
+        edge = [b for v in views.values() if v.frontier for b in v.blockers]  # the handoffs are read for the frontier alone
+        found = {b.key: b for b in self._with_handoffs(edge)}
+        for n, v in views.items():
+            if v.frontier:
+                views[n] = v.model_copy(update={"blockers": [found[b.key] for b in v.blockers]})
         held = {f.id: [views[i.id] for i in alive if i.feature == f.id] for f in features}
 
         def shown(f: m.Feature) -> FeatureView:
@@ -360,6 +403,7 @@ class Plan:
             ]  # fmt: skip
             return ColumnView(key=h, tiles=tiles)
 
+        mine = caller.ref if is_director(caller) else ""
         live = ColumnView(
             key=definition.LIVE,
             live=True,
@@ -371,7 +415,7 @@ class Plan:
             else [RowView(key=k, name=n) for k, n in boards]
         )
         return PlanView(
-            cut=cut, columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
+            cut=cut, yours=[v for v in views.values() if v.frontier and mine and v.addressee == mine], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
             feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
 
@@ -428,10 +472,12 @@ class Plan:
             return IntakeView.of(self._found(self._store.add(made)))
 
     def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
-        if change.kind in ("blocked", "triaged", "dropped", "merged") and not key.startswith(("feature:", "release:")):
+        if change.kind in ("blocked", "triaged", "dropped", "merged", "addressed") and not key.startswith(("feature:", "release:")):
             self._unarmed(
                 key
             )  # an armed intake is read from its card: dropping, merging or sorting it again would take it out of « En cours »
+        if change.kind == "addressed":  # the logins and their avatars are files: read before the ledger's lock is taken, as `arm` does
+            change = change.model_copy(update={"addressee": self._addressee(change.addressee)})
         with self._lock, self._store.transaction():
             if key.startswith("release:"):
                 undo = self._release_changed(m.release_number(key), change, caller)
@@ -446,6 +492,9 @@ class Plan:
                     undo = self._placed(before, change, everyone)
                 elif change.kind == "attached":
                     undo = self._attached(before, change, everyone)
+                elif change.kind == "addressed":
+                    self._store.update(m.applied(before, change, everyone))
+                    undo = m.PlanChange.addressed(before.addressee)
                 else:
                     after = m.applied(before, change, everyone)
                     if change.kind == "merged":

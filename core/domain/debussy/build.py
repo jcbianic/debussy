@@ -389,7 +389,13 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         named_for=queue_named(sessions, assignments, cards),
     )  # the root reads the machine, the boards and the agents for it
     plans = plan.wire(
-        ledger, file=s.instance.folder / "plans" / "plan.toml" if s.instance else None, boards=boards, cards=cards, agents=assignments
+        ledger,
+        file=s.instance.folder / "plans" / "plan.toml" if s.instance else None,
+        boards=boards,
+        cards=cards,
+        agents=assignments,
+        directors=s.directors.logins,
+        runners=register,
     )  # above Board and Card, beside the instance's module; its file is read where the boards' folder is
     return Debussy(
         sessions=sessions,

@@ -10,6 +10,7 @@ export type PlanChange = Schemas["PlanChange-Input"];
 export type PlanChanged = Schemas["Changed"];
 export type PlanIssue = Schemas["PlanIssue"];
 export type PlanIssues = Schemas["PlanIssues"];
+export type PlanAddressee = Schemas["PlanAddressee"];
 export type PlanArming = Schemas["PlanArming"];
 export type PlanBlocker = Schemas["BlockerView"];
 export type PlanProgress = NonNullable<PlanIntake["progress"]>;
@@ -45,6 +46,15 @@ export const planIntakes = (tiles: readonly PlanTile[]): PlanIntake[] => tiles.f
 /** The features the plan has, read from the tiles of a cut with no rows (every feature is one, in a column, and none is in the live one). */
 export const planFeatures = (view: Pick<PlanView, "columns"> | undefined): PlanFeatureView[] =>
   (view?.columns ?? []).flatMap((c) => c.tiles).flatMap((t) => (t.feature ? [t.feature] : []));
+
+/** A row of « À armer pour vous »: an intake the brick says is the caller's (`PlanView.yours`), the title of its feature, its blockers (all finished). */
+export interface PlanForYouRow { intake: PlanIntake; feature: string; blockers: readonly PlanBlocker[] }
+
+/** The rows of « À armer pour vous », as the brick gave them: it decided which intakes are the caller's, the console only names their feature. */
+export function planForYou(view: Pick<PlanView, "columns" | "yours"> | undefined): PlanForYouRow[] {
+  const features = planFeatures(view);
+  return (view?.yours ?? []).map((intake) => ({ intake, feature: features.find((f) => f.key === intake.feature)?.title ?? "", blockers: intake.blockers ?? [] }));
+}
 
 /** The page of a feature (`feature:3`): the one view the Director opens it by. */
 export const planFeaturePath = (key: string): string => `/plan/features/${planNumber(key)}`;

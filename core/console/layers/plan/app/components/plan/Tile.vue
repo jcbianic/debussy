@@ -23,6 +23,7 @@ const drag = (e: DragEvent) => e.dataTransfer?.setData("text/plain", props.intak
     <span class="plan-tile__meta">
       <span v-if="issue">{{ issue }}</span>
       <span v-if="intake.board">{{ intake.board }}</span>
+      <span v-if="intake.addressee" class="plan-tile__addressee" data-test="plan-tile-addressee">→ {{ intake.addressee }}</span>
       <span v-if="!armed && word" class="plan-badge" :data-triage="blocked ? 'blocked' : intake.triage">{{ tongue.label(word) }}</span>
     </span>
     <span v-if="intake.progress" class="plan-tile__progress" :data-phase="intake.progress.phase" data-test="plan-tile-progress">

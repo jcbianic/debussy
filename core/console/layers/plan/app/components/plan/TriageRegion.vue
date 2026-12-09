@@ -8,7 +8,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const now = useNow();
 const triage = usePlanTriage();
-const { intakes, issues, issuesFailure, current, first, boards, targets, features, feature, form, dropping, merging, motive, busy, failure } = triage;
+const { intakes, issues, issuesFailure, current, first, boards, targets, features, feature, addressees, addressee, form, dropping, merging, motive, busy, failure } = triage;
 const roadTo = `${planPath()}?vue=route`;
 const noted = async (idea: { title: string; brief: string }) => { if (await triage.capture(idea)) capturing.value = false; };
 </script>
@@ -42,7 +42,7 @@ const noted = async (idea: { title: string; brief: string }) => { if (await tria
         <p v-if="current.brief" class="plan-focus__brief">{{ current.brief }}</p>
         <PlanMerge v-if="merging" :targets="targets" :busy="busy" @merge="triage.merge" @cancel="merging = false" />
         <PlanDrop v-else-if="dropping" v-model:motive="motive" :busy="busy" @submit="triage.drop" @cancel="dropping = false" />
-        <PlanDecide v-else v-model:form="form" v-model:feature="feature" :boards="boards" :features="features" :busy="busy" @rank="triage.rank" @clarify="triage.clarify" @merge="merging = true" @drop="dropping = true" />
+        <PlanDecide v-else v-model:form="form" v-model:feature="feature" v-model:addressee="addressee" :addressees="addressees" :boards="boards" :features="features" :busy="busy" @rank="triage.rank" @clarify="triage.clarify" @merge="merging = true" @drop="dropping = true" />
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="plan-failure">{{ failure }}</BaseNotice>
         <p class="plan-focus__keys" :aria-label="t('plan.keys.label')">
           <span><UKbd value="J" /> <UKbd value="K" /> {{ t("plan.keys.move") }}</span>

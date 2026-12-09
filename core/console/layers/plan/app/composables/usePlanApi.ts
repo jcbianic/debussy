@@ -2,7 +2,7 @@
 // on come from the board's own route (/boards), asked by this layer, never through the board layer. Only the brick's other composables call
 // it; the pages and the regions go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { PlanArming, PlanRecruit, PlanTalkAim, PlanTalks, PlanTold, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanRelease, PlanView } from "../utils/plan";
+import type { PlanAddressee, PlanArming, PlanRecruit, PlanTalkAim, PlanTalks, PlanTold, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanRelease, PlanView } from "../utils/plan";
 import { planNumber } from "../utils/plan";
 
 export const usePlanApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -26,6 +26,8 @@ export const usePlanApi = (gateway = useGateway()) => ({   // with the Director'
   arming: (key: string) => gateway<PlanArming>(`/api/plan/intakes/${planNumber(key)}/arming`),
   /** A ready intake armed: its card is born. */
   arm: (key: string) => gateway<Schemas["CardView"]>(`/api/plan/intakes/${planNumber(key)}/arm`, { method: "POST" }),
+  /** The Directors an intake may be addressed to (active logins): a file outside the ledger, read when the triage opens, never polled. */
+  addressees: () => gateway<PlanAddressee[]>("/api/plan/addressees"),
   /** The agents of the plan's team (`recruits` of `plans/plan.toml`): their files are read, so not on every tick. */
   recruits: () => gateway<PlanRecruit[]>("/api/plan/recruits"),
   /** The conversations of a recruit about the plan, newest first, and how it is held to read: read when its conversation is shown. */

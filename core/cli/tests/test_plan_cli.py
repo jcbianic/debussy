@@ -153,3 +153,15 @@ def test_346_c5_a_session_cannot_arm_but_sorts(world, cli):
     assert armed.exit_code == 3 and "DIRECTOR" in armed.output
     assert world.cards.list().cards == []
     assert cli("plan", "arm", "--id", "1").exit_code == 0  # the Director's
+
+
+def test_address_names_the_director_an_intake_is_born_for_and_an_unknown_login_is_invalid(world, cli):
+    from debussy.kernel.director import Login
+
+    world.logins = [Login("boris", "Boris", "active", False)]
+    idea(cli)
+    assert cli("plan", "address", "--id", "1", "--director", "boris").output.strip() == "1 addressed to boris"
+    assert json.loads(cli("plan", "show", "--json").output)["triage"][0]["addressee"] == "boris"
+    assert cli("plan", "address", "--id", "1", "--director", "nobody").exit_code == 2
+    assert cli("plan", "address", "--id", "1").output.strip() == "1 addressed to nobody"
+    assert cli("plan", "address", "--id", "9", "--director", "boris").exit_code == 1

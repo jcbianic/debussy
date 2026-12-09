@@ -10,7 +10,7 @@ from debussy.board import HANDLER_ROLE, GroupIssues, post_of
 from debussy.card import Arm, Change, NewCard, wire
 from debussy.card.store import CardStore
 from debussy.git import Issue, IssueProject
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -137,6 +137,14 @@ def test_an_issue_arms_a_card_on_its_board_with_its_title_and_text_and_the_card_
     assert armed.cards.on_board("p").columns[0].states[0].cards[0].card.issue_url.endswith("/issues/12")
     fix = armed.cards.create(Arm(board="p", issue=7, type="fix"), Caller("session", "id-0001"))
     assert (fix.type, fix.brief, fix.requester) == ("fix", "", "id-0001")
+
+
+def test_an_issue_armed_in_a_director_s_name_is_born_his_and_a_session_may_not_name_one(armed):
+    c = armed.cards.create(Arm(board="p", issue=12, director="boris"), director("alma"))
+    assert armed.cards.get(str(c.id)).card.director == "boris"
+    with pytest.raises(DomainError) as refused:
+        armed.cards.create(Arm(board="p", issue=7, director="boris"), Caller("session", "id-0001"))
+    assert refused.value.code == "DIRECTOR" and armed.cards.armable("p").issues[1].card is None
 
 
 def test_a_card_not_armed_keeps_no_issue(armed):

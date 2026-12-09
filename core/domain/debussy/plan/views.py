@@ -45,6 +45,9 @@ class BlockerView(View):
     title: str
     phase: Literal["", "working", "finished", "failed", "archived"] = ""
     holds: bool = True
+    card: int | None = None  # its card, once it has one
+    handoff_type: str = ""  # the type of its card's handoff, empty: none; read for the frontier's blockers alone
+    handoff: int = 0  # the version of that handoff a green decision closed, 0: none yet
 
 
 class IntakeView(View):
@@ -62,6 +65,7 @@ class IntakeView(View):
     card: int | None
     horizon: str  # the effective one: its own, else its feature's
     feature: str = ""  # the key of the feature it is attached to, else empty
+    addressee: str = ""  # the login of the Director its card will be born in the name of, else empty (a login, never a name: the name is a file outside the ledger)
     created_at: str
     created_by: str
     created_by_name: str
@@ -76,7 +80,7 @@ class IntakeView(View):
             key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, group=i.grp, type=i.type, triage=i.triage,
             reason=i.reason, done_by=i.done_by, merged_into=intake_key(i.merged_into) if i.merged_into is not None else "", card=i.card,
             horizon=i.horizon if horizon is None else horizon, feature=feature_key(i.feature) if i.feature is not None else "",
-            created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
+            addressee=i.addressee, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
             progress=progress,
         )  # fmt: skip
 
@@ -176,6 +180,7 @@ class PlanView(View):
     feature: FeatureView | None = None  # the feature of a cut scoped to one
     releases: list[ReleaseView] = []  # the releases to deliver, in order, those delivered left out unless reopened
     triage: list[IntakeView]
+    yours: list[IntakeView] = []  # the frontier's intakes addressed to the caller, whole: computed here, not filtered by the console
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
 
@@ -243,3 +248,15 @@ class PlanArming(View):
     queued: int
     full: bool
     paused: bool
+    addressee: str = ""  # the login its card will be born in the name of, empty: whoever arms
+    addressee_name: str = ""
+    runner_name: str = ""  # the name of the addressee's runner, empty: none (the card runs at the Hub)
+    absent: str = ""  # why that runner takes no work now, empty when it may: the card is born and waits
+    received: list[BlockerView] = []  # the blocking cards, with the handoff version the brief will freeze
+
+
+class PlanAddressee(View):
+    """A Director an intake may be addressed to: an active login and the name a person reads. Read when the triage opens, never polled."""
+
+    login: str
+    name: str

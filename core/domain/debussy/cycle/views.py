@@ -131,6 +131,7 @@ class ArtifactTypeView(View):
     contract: str = ""  # file: the title of the section where its markdown writes the contract's criteria; empty: it carries none
     plan: bool = False  # file: its markdown holds the `toml contract` block whose tickets carry the contract's criteria (card 311)
     findings: bool = False  # file: its markdown is the review, whose `[Rn: Cn]` markers are findings (card 309)
+    handoff: bool = False  # file, link or captures: the handoff of the card's type, what the team that follows receives (card 424)
 
     @classmethod
     def of(cls, a: ArtifactType) -> ArtifactTypeView:
@@ -153,6 +154,7 @@ class ArtifactTypeView(View):
             contract=a.contract,
             plan=a.plan,
             findings=a.findings,
+            handoff=a.handoff,
         )
 
 

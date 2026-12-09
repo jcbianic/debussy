@@ -196,7 +196,7 @@ test("z does not undo an arming, and an armed intake is not a target of a merge"
   const armed = idea(5, "Armée", { triage: "ready", card: 12, progress: { card: 12, phase: "working", state: "framing", column: "", word: "", sub_done: 0, sub_failed: 0, sub_total: 0 } });
   const free = idea(6, "Libre", { triage: "ready" });
   gateway.on("GET /api/plan", () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, triage: live, columns: [{ key: "live", live: true, tiles: [{ kind: "intake", intake: armed }] }, { key: "", tiles: [{ kind: "intake", intake: free }] }] }));
-  gateway.on("GET /api/plan/intakes/6/arming", { key: "intake:6", board: "b1", board_name: "Debussy", capacity: 0, running: 0, queued: 0, full: false, paused: false });
+  gateway.on("GET /api/plan/intakes/6/arming", { key: "intake:6", board: "b1", board_name: "Debussy", capacity: 0, running: 0, queued: 0, full: false, paused: false, addressee: "", addressee_name: "", runner_name: "", absent: "", received: [] });
   gateway.on("POST /api/plan/intakes/6/arm", { id: 13, title: "Libre", board: "b1" });
   const { result, unmount } = await mountComposable(() => ({ triage: usePlanTriage(), intake: usePlanIntake() }));
   await result.triage.ready;
@@ -249,5 +249,23 @@ test("ranking with no feature sends the triage alone", async () => {
   await result.rank();
   assert.equal(gateway.to("POST /api/plan/changes").length, 1);
   assert.equal(gateway.to("POST /api/plan/features").length, 0);
+  await unmount();
+});
+
+test("424:C4 ranking to a Director sends the addressee after the triage, and one undo gives back the former one first", async () => {
+  const live = serve([idea(1, "A", { brief: "b", addressee: "alma" })]);
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
+    const { key, change } = call.body as { key: string; change: { kind: string } };
+    if (change.kind === "triaged") live.splice(0, 1);
+    return { key, before: change.kind === "addressed" ? { kind: "addressed", addressee: "alma" } : { kind: "triaged", triage: "raw" }, after: change };
+  });
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  result.addressee.value = "boris";
+  await result.rank();
+  await result.undo();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: unknown }).change).slice(1), [
+    { kind: "addressed", addressee: "boris" }, { kind: "addressed", addressee: "alma" }, { kind: "triaged", triage: "raw" },
+  ]);
   await unmount();
 });

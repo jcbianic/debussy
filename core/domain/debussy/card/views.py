@@ -89,6 +89,7 @@ class NewCard(BaseModel, Born["CardView"]):
     tuning: Tuning | None = (
         None  # the harness, the model and the effort its handler's agent works with, for this card (ADR 0115); only a type that exposes it takes one
     )
+    director: str = ""  # the login the card is born in the name of (card 424); empty: the caller's rule; a session may not fix it
 
 
 class NewRequest(BaseModel, Born["Requested"]):
@@ -117,12 +118,14 @@ class Split(BaseModel):
 
 class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
-    repository, and its card type (default: the board's first)."""
+    repository, and its card type (default: the board's first). `director`: the login it is born in the name of, as a new card's."""
 
     board: str = Field(min_length=1)
     group: str = ""
     issue: int = Field(ge=1)
     type: str = ""
+    director: str = ""
+    brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives, card 424)
 
 
 class CardView(View):
@@ -650,6 +653,16 @@ class Deposited(View):
     form: str
     version: int
     files: list[DepositedFile]
+
+
+class Handoff(View):
+    """The handoff of a card, which its type declares (`handoff = true`): the type of artifact and its label, and the number of the last
+    version a green decision closed (0: none yet)."""
+
+    card: int
+    type: str
+    label: str
+    version: int
 
 
 class Answered(View):

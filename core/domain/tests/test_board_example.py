@@ -66,7 +66,7 @@ def test_the_boards_the_core_ships_read():
     from debussy.board import poste
 
     shipped = [*EXAMPLES.glob("*.toml")]
-    assert len(shipped) == 4
+    assert len(shipped) == 6
     for file in shipped:
         grammar.parse(file.read_text(encoding="utf-8"))
     grammar.parse(poste.TEXT)
@@ -279,3 +279,54 @@ def test_the_brief_of_the_default_work_type_says_the_links_type_and_where_a_refe
 def test_the_sizes_board_declares_the_figures_it_tracks():
     usual = grammar.parse(TAILLES.read_text()).targets.usual
     assert [(u.name, u.side, u.low, u.high) for u in usual] == [("coverage", "low", 80.0, None), ("debts", "high", None, None)]
+
+
+@pytest.mark.proves("424:C5")
+def test_a_design_card_does_not_end_without_a_handoff_deposited_and_decided_green(world, tmp_path):
+    world.define("design", (EXAMPLES / "handoff-design.toml").read_text())
+    c = str(world.cards.create(NewCard(title="Maquette paiement", board="design")).id)
+
+    def deposit():
+        f = tmp_path / "remise.md"
+        f.write_text("Les écrans de paiement.")
+        world.cards.deposit(c, "remise", [f], HANDLER)
+
+    def decide(option, note=""):
+        world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="remise", option=option, note=note), DIRECTOR)
+
+    def end():
+        return world.cards.set(c, Change.to_state("delivered"), HANDLER).state
+
+    world.cards.set(c, Change.to_state("design"), HANDLER)
+    with pytest.raises(DomainError):
+        end()  # no handoff
+    deposit()
+    with pytest.raises(DomainError):
+        end()  # deposited, not decided
+    decide("redo", "Il manque l'état d'erreur.")
+    with pytest.raises(DomainError):
+        end()  # a red verdict
+    deposit()
+    decide("ok")
+    assert end() == "delivered"
+
+
+def test_a_backend_card_waits_for_the_reception_questionnaire_then_the_directors_go(world, tmp_path):
+    world.define("backend", (EXAMPLES / "handoff-backend.toml").read_text())
+    c = str(world.cards.create(NewCard(title="API de paiement", board="backend")).id)
+
+    def build():
+        return world.cards.set(c, Change.to_state("build"), HANDLER).state
+
+    with pytest.raises(DomainError):
+        build()  # nothing received yet
+    f = tmp_path / "reception.toml"
+    f.write_text(
+        '[[questions]]\nid = "ecrans"\ntext = "Les écrans sont-ils tous couverts ?"\ncontext = "La remise liste ses écrans."\n'
+        'options = [{ id = "yes", label = "Oui" }, { id = "no", label = "Non" }]\n'
+    )
+    world.cards.deposit(c, "reception", [f], HANDLER)
+    with pytest.raises(DomainError):
+        build()  # no Go
+    world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="go", option="go"), DIRECTOR)
+    assert build() == "build"

@@ -68,9 +68,9 @@
         gesture, free whatever the instance's `[archive] prune` says: that opt-in only tells the archivist to do it by itself
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --show [--json]
-        the last version of the type T as it was deposited: the text of each file (a header per file when there are several), where a
-        capture is kept, the address of a link; refused with --file or --url
+    debussy card artifact --id N --type T --show [--version V] [--json]
+        the last version (or the version V, from 1: the one a brief cites) of the type T as it was deposited: the text of each file (a header per file when there are several), where a
+        capture is kept, the address of a link; refused with --file or --url; --version only with --show
     debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] | --commit C [--path P] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), or the commit C (a server: "ready to look at, at this
         commit", P the page it opens on, `/…`), deposited on the card as an artifact of type T (its board declares it, and its form says
@@ -1107,6 +1107,9 @@ def artifact(
     show: Annotated[
         bool, typer.Option("--show", help="Print the last version of --type as it was deposited, instead of depositing.")
     ] = False,
+    version: Annotated[
+        int, typer.Option("--version", help="With --show: the version to print, from 1 (0: the last), for the one a brief cites.")
+    ] = 0,
     recipe: Annotated[
         bool,
         typer.Option(
@@ -1125,7 +1128,7 @@ def artifact(
 ) -> None:
     """Deposit files, a link or a server's commit on a card, as one version of an artifact type its board declares; or --show the last one as deposited; or --run the recipe of the type, which produces it."""
     if recipe or detach or job is not None:
-        if file or url or title or commit or path or show or interactive:
+        if file or url or title or commit or path or show or interactive or version:
             raise invalid(
                 "ARTIFACT",
                 "--run, --detach and --job say a recipe's deposit: with no --file, --url, --title, --commit, --path, --show nor --interactive",
@@ -1141,8 +1144,10 @@ def artifact(
             raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url, --title, --commit ni --path")
         if not type:
             raise invalid("ARTIFACT", "--show : donnez --type")
-        output(wiring.debussy().cards.deposited(_needed(id), type), as_json, deposited_text)
+        output(wiring.debussy().cards.deposited(_needed(id), type, version), as_json, deposited_text)
         return
+    if version:
+        raise invalid("ARTIFACT", "--version choisit la version que --show lit : donnez --show")
     if not type or not (file or url or commit or path):
         raise invalid("ARTIFACT", "give --type, and --file, --url or --commit")
     if (commit or path) and (file or url):

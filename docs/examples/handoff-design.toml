@@ -1,0 +1,65 @@
+# Un board qui remet (carte 424) : l'équipe Design livre maquettes et visuels, et sa carte ne se termine pas sans une remise déposée et
+# validée par le Directeur. `handoff = true` désigne ce type d'artefact : le plan en cite la dernière version close par un verdict vert,
+# quand il arme la carte de l'équipe suivante (voir `handoff-backend.toml`). C'est de la configuration : la gate de fin est une gate comme
+# les autres. Une instance le reprend sous `boards/<id>.toml` ; `debussy board check --file docs/examples/handoff-design.toml` le vérifie.
+[board]
+name = "Design"
+description = "Des maquettes et des visuels, remis à l'équipe qui construit."
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "design"
+label = "Conception"
+from = ["framing"]
+
+# La gate de fin : la remise est déposée, et le Directeur a pris sur elle un verdict vert.
+[[states]]
+id = "delivered"
+label = "Remise validée"
+from = ["design"]
+when = [{ artifact = "remise" }, { decision = "remise" }]
+end = "success"
+fold = true
+
+[[states]]
+id = "closed"
+label = "Fermée"
+from = ["framing", "design"]
+end = "failure"
+
+[[types]]
+id = "screens"
+label = "Écrans"
+handler = { agents = "handler-design", brief = """
+Tu es le handler de cette carte. Tu conçois les écrans demandés, tu les déposes en une remise (artefact `remise`) puis tu passes la carte
+en `delivered`. Le Directeur prend le « Verdict de remise » : sur « À reprendre », lis sa note et redépose une nouvelle version.
+La remise est ce que reçoit l'équipe qui construit : une version, jamais un dépôt plus récent. Dis dans son texte ce qu'elle couvre
+(les écrans, les états, les cas d'erreur) et cite les captures et le lien de maquette, qui sont des artefacts voisins.
+""" }
+
+# La remise : un fichier (un dossier de remise en markdown). Les captures et le lien de la maquette sont des artefacts voisins, exigés
+# avec elle ; leur contenu se cite dans le texte de la remise.
+[[types.artifacts]]
+id = "remise"
+label = "La remise"
+form = "file"
+handoff = true
+description = "Le dossier de remise : ce qui est livré, les écrans couverts, les états et les cas d'erreur, ce que l'équipe suivante doit savoir."
+
+[[types.artifacts]]
+id = "captures"
+label = "Les captures"
+form = "link"
+optional = true
+
+[[types.decisions]]
+id = "remise"
+label = "Verdict de remise"
+on = ["remise"]
+options = [
+  { id = "ok", label = "Remise validée", green = true },
+  { id = "redo", label = "À reprendre", note = true },
+]

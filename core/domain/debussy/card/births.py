@@ -6,6 +6,9 @@
     NewRequest(text="…", asked_from="board:self")    a request for an evolution: a card of the instance's own board (ADR 0101)
     RoutineRun("self", "hygiene")                    a routine's card opened now, whatever holds the routine back (ADR 0041)
 
+A `NewCard` or an `Arm` may carry the login of the Director it is born in the name of (`director`; a session may not: `permitted`); the
+entry keeps it and `Cards._add` hands it to `d.born_director`, which holds the rule once (card 424).
+
 The five share a tail and not a head: each has its own rule, held here, and all end as a `Newborn`, the entry `Cards.create` writes
 in one transaction before it starts its handler. `permitted(birth, caller)` says who may ask one (a learning is the Director's
 alone); then each birth's rule makes its entry from what the service read first, the lock released: `plain` (nothing read),
@@ -63,9 +66,12 @@ class Newborn:
 
 
 def permitted(birth: Born[object], caller: Caller) -> None:
-    """Making an agent learn is the Director's; every other birth is free to any caller (creating a card is free: ADR 0047, D4)."""
+    """Making an agent learn is the Director's; fixing the Director of a new card (`director`) is not a session's: a session's card is born
+    in its own card's name (card 424). Every other birth is free to any caller (creating a card is free: ADR 0047, D4)."""
     if isinstance(birth, Learn) and not is_director(caller):
         raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+    if isinstance(birth, NewCard | Arm) and birth.director.strip() and caller.kind == "session":
+        raise refused("DIRECTOR", "une session ne fixe pas le Directeur d'une carte : elle naît au nom de la sienne")
 
 
 def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
@@ -89,6 +95,7 @@ def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
         board=board,
         state=state,
         requester=caller,
+        director=req.director.strip(),
         tuning=kept.model_dump_json(exclude_defaults=True) if kept else "",
     )
     return Newborn(entry, req.type, req.ask, derived, req.files, warning=unheld(tuned) if tuned else "")
@@ -108,9 +115,13 @@ def unheld(tuned: Tuned) -> str:
     return f"⚠ non tenu par {name} : {', '.join(said)}" if said else ""
 
 
+def _joined(text: str, added: str) -> str:
+    return "\n\n".join(x for x in (text, added) if x)
+
+
 def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], caller: Caller) -> Newborn:
     """A card armed from an issue: the issue must be in its group now (`issues`, just read on GitHub); its title (one line, clipped)
-    and its text become the card's, which keeps the issue it comes from."""
+    and its text, followed by the `brief` the arming adds, become the card's, which keeps the issue it comes from."""
     found = next((i for i in issues if i.number == req.issue), None)
     if found is None:
         g = source.group
@@ -120,7 +131,18 @@ def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], ca
         )
     ref = d.issue_ref(source.repository, found.number)
     title = clipped_title(found.title) or ref
-    return Newborn(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type)
+    return Newborn(
+        CardEntry(
+            title,
+            "",
+            brief=_joined(found.body.strip(), req.brief.strip()),
+            board=board,
+            requester=caller,
+            issue=ref,
+            director=req.director.strip(),
+        ),
+        req.type,
+    )
 
 
 def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> Newborn:
