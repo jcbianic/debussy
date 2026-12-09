@@ -24,6 +24,9 @@ FILL = {
     "board": "idea",
     "agent": "reviewer",
     "type": "preview",
+    "post": "board-steward",
+    "routine": "x",
+    "group": "g",
 }
 
 # (method, route as served with its query, body, status, part of the JSON: `{"code": ...}` for a refusal)
@@ -145,11 +148,50 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/avatars/{w}/replace", None, 404, {"code": "NO_AVATAR"}),
     ("POST", "/avatars/{w}/keep", None, 404, {"code": "NO_AVATAR"}),
     ("POST", "/agents/{id}/learn", {"among": "all"}, 409, {"code": "NO_SELF_BOARD"}),
+    ("GET", "/boards", None, 200, {"total": 3, "pending": []}),
+    ("POST", "/boards", {"name": "Livraison", "brief": "Trois états."}, 201, {"outcome": "started"}),
+    ("POST", "/boards/check", {"text": "x"}, 422, {"code": "DEFINITION"}),
+    ("GET", "/boards/{id}", None, 200, {"board": {"id": "idea", "name": "Produit"}}),
+    ("GET", "/boards/{id}/removal", None, 200, {"board": "idea", "cards": 1}),
+    ("DELETE", "/boards/{id}", None, 200, {"board": "idea", "cards": 1}),
+    ("GET", "/boards/{id}/recruits", None, 200, [{"agent": "board-steward"}, {"agent": "card-handler"}]),
+    ("GET", "/boards/{id}/recruitable", None, 200, [{"agent": "reviewer"}]),
+    ("POST", "/boards/{id}/recruits", {"agent": "reviewer"}, 200, {"id": "idea"}),
+    ("DELETE", "/boards/{id}/recruits/{agent}", None, 404, {"code": "RECRUIT"}),
+    ("POST", "/boards/{id}/recruits/{agent}/conversations", {"text": "Alors ?"}, 409, {"code": "NOT_RECRUIT"}),
+    ("GET", "/boards/{id}/recruits/{agent}/conversations", None, 200, {"conversations": []}),
+    ("GET", "/boards/{id}/file", None, 200, {"status": "same"}),
+    ("GET", "/boards/{id}/workflow", None, 200, {"board": "idea"}),
+    ("GET", "/boards/{id}/card-type?type=idea", None, 200, {"board": "idea", "type": "idea"}),
+    ("PUT", "/boards/{id}/definition", {"text": "x"}, 422, {"code": "DEFINITION"}),
+    ("PATCH", "/boards/{id}", {"name": "Autre"}, 200, {"id": "idea", "name": "Autre"}),
+    ("POST", "/boards/{id}/steward", {"text": "Alors ?"}, 200, {"outcome": "started", "name": "steward-idea"}),
+    ("GET", "/boards/{id}/recruits/{agent}/work", None, 200, {"board": "idea", "agent": "reviewer"}),
+    ("GET", "/boards/{id}/stewards", None, 200, {"board": "idea", "at_work": ["card-handler"]}),
+    ("PUT", "/boards/{id}/stewards/{post}", {"on": False}, 404, {"code": "STEWARD"}),
+    ("POST", "/boards/{id}/stewards/{post}/relieve", {"reason": "x"}, 404, {"code": "STEWARD"}),
+    ("GET", "/boards/{id}/routines", None, 200, {"board": "idea", "routines": []}),
+    ("POST", "/boards/{id}/routines/{routine}/run", None, 404, {"code": "ROUTINE"}),
+    ("PUT", "/boards/{id}/routines/{routine}", {"on": False}, 404, {"code": "ROUTINE"}),
+    ("PUT", "/boards/{id}/capacity", {"value": 2}, 200, {"board": "idea", "capacity": 2}),
+    ("PUT", "/boards/{id}/preset", {"name": "x"}, 404, {"code": "PRESET"}),
+    ("GET", "/boards/{id}/queue-share", None, 200, {"board": "idea", "share": 0}),
+    ("PUT", "/boards/{id}/queue-share", {"value": 1}, 200, {"board": "idea", "share": 1}),
+    ("GET", "/boards/{id}/test", None, 200, []),
+    ("PUT", "/boards/{id}/hidden", None, 409, {"code": "NO_LOGIN"}),
+    ("DELETE", "/boards/{id}/hidden", None, 409, {"code": "NO_LOGIN"}),
+    ("PUT", "/boards/{id}/pause", {"paused": True}, 200, {"board": "idea", "paused": True}),
+    ("POST", "/boards/{id}/types", {"id": "x", "brief": "y"}, 200, {"outcome": "started"}),
+    ("PUT", "/boards/{id}/clone", {"path": "/nulle/part"}, 200, {"path": "/nulle/part", "designated": True}),
+    ("PUT", "/boards/{id}/groups", {"id": "g"}, 200, {"groups": [{"id": "g"}]}),
+    ("DELETE", "/boards/{id}/groups/{group}", None, 404, {"code": "GROUP"}),
+    ("GET", "/library/boards", None, 409, {"code": "NO_INSTANCE"}),
+    ("GET", "/library/boards/{word}/preview?source=x", None, 409, {"code": "NO_INSTANCE"}),
+    ("POST", "/library/boards/{word}/pull", {"source": "/nulle/part"}, 409, {"code": "NO_INSTANCE"}),
 ]
 
 # The modules of the routes whose bricks have not passed yet: each leaves with its ticket, and the list with the last.
 NOT_YET = {
-    "debussy_gateway.board",
     "debussy_gateway.instance",
     "debussy_gateway.session",
     "debussy_gateway.plan",
@@ -220,6 +262,6 @@ def at_work(world, client):
 @pytest.mark.proves("437:C5")
 @pytest.mark.parametrize(("method", "template", "body", "status", "expected"), CASES, ids=[f"{c[0]} {c[1]}" for c in CASES])
 def test_every_route_keeps_its_contract(at_work, method, template, body, status, expected):
-    got = at_work.request(method, template.format(**FILL | ({"id": "reviewer"} if template.startswith("/agents") else {})), json=body)
+    got = at_work.request(method, template.format(**FILL | ({"id": "reviewer"} if template.startswith("/agents") else {"id": "idea"} if template.startswith("/boards") else {})), json=body)
     assert got.status_code == status, got.text
     assert part(expected, got.json()), got.text
