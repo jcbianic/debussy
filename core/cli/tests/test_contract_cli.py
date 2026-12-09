@@ -116,15 +116,72 @@ BOARD = [
     ("board steward off --id {board} --post ghost", 1, "STEWARD"),
     ("board steward relieve --id {board} --post ghost --reason r", 1, "STEWARD"),
 ]
-CASES = CARD + AGENT + BOARD
+SESSION = [
+    ("session tell --name card-1 hi", 0, "queued card-1 run 1"),
+    ("session show --name card-1", 0, "card-1  starting"),
+    ("session show --name nobody", 1, "NOT_FOUND"),
+    ("session trace --name card-1", 0, "cwd "),
+    ("session transcript --name card-1", 0, "=== run 1"),
+    ("session trail --name card-1", 0, "director tell ok"),
+    ("session list", 0, "card-1  "),
+    ("session ceilings", 0, "cap 4 (default)"),
+    ("session costs", 2, "NO_OWNER"),
+    ("session costs --owner assignment:1", 0, "$"),
+    ("session tree --name card-1", 0, "-- 1 session, 1 run"),
+    ("session annotate --name card-1 --title T", 0, "annotated card-1 « T »"),
+    ("session stop --name card-1 --reason r", 0, "stopped card-1"),
+    ("session archive --name card-1 --reason r", 0, "archived card-1"),
+    ("session sweep", 0, "settled 0, delivered 0"),
+    ("whoami", 2, "NO_SESSION"),
+]
+PLAN = [
+    ("plan idea --title X", 0, "idea 1 « X »"),
+    ("plan triage --id 1 --to raw", 1, "NOT_FOUND"),
+    ("plan drop --id 1 --reason r", 1, "NOT_FOUND"),
+    ("plan merge --id 1 --into 2", 1, "NOT_FOUND"),
+    ("plan address --id 1", 1, "NOT_FOUND"),
+    ("plan show", 0, "to triage (0)"),
+    ("plan issues", 0, "issues (0)"),
+    ("plan take --board {board} --number 1", 2, "GROUP"),
+    ("plan arm --id 1", 1, "NOT_FOUND"),
+    ("plan talk --agent ghost hi", 3, "NOT_RECRUIT"),
+    ("plan block --id 1", 1, "NOT_FOUND"),
+    ("plan place --id 1 --horizon h", 1, "NOT_FOUND"),
+    ("plan attach --id 1 --feature 1", 1, "NOT_FOUND"),
+    ("plan feature add --title F", 0, "feature 1 « F »"),
+    ("plan release add --name R", 0, "release 1 « R »"),
+    ("plan release attach --feature 1 --release 1", 1, "NOT_FOUND"),
+    ("plan release deliver --id 1", 1, "NOT_FOUND"),
+]
+INSTANCE_STATE = [
+    ("host show", 0, "machine ok"),
+    ("host history", 0, "24h: no sample yet"),
+    ("journal", 2, "SCOPE"),
+    ("journal --scope *", 0, ""),
+    ("account show", 0, "logged in "),
+    ("account check", 0, "\nok\n"),
+    ("account login", 2, "NO_TERMINAL"),
+    ("account logout", 3, "RUNNING"),
+    ("account expect --none", 0, "logged in "),
+    ("account quota", 0, "quota "),
+    ("account pace", 0, "pacing burn seven_day"),
+    ("account quota-history", 0, "24h: no reading kept yet"),
+    ("runner join http://x", 2, "FINGERPRINT"),
+    ("runner serve --once", 1, "RUNNER"),
+    ("runner list", 0, "hub  "),
+    ("director invite ana", 3, "NOT_A_TERMINAL"),
+    ("director revoke ghost", 3, "NOT_A_TERMINAL"),
+    ("director list", 0, "no login yet"),
+    ("director avatar --login ghost --clear", 1, "LOGIN"),
+    ("timing top", 0, "KIND"),
+    ("timing compare --before 2026-01-01..2026-01-02 --after 2026-01-02..2026-01-03", 0, "better if mean ratio"),
+]
+CASES = CARD + AGENT + BOARD + SESSION + PLAN + INSTANCE_STATE
 
 FILL = {"card": "1", "board": "idea", "agent": "ravel"}
 
 # the nouns whose cases a later ticket brings: the guard skips their verbs until then
-NOT_YET = {
-    "account", "director", "host", "instance", "journal",
-    "plan", "runner", "session", "timing", "whoami",
-}  # fmt: skip
+NOT_YET = {"instance"}
 
 # a verb of no brick, and the test that proves it where it is: the stack, the checkout, the installed update, the runs of the queue
 PROVED_ELSEWHERE = {
