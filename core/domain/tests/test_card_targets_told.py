@@ -95,7 +95,7 @@ def told_lines(w):
 
 
 def test_the_pass_tells_the_board_steward_once_with_a_told_line_of_the_engine(world):
-    world.board("work", "cibles", extra=TARGETS)
+    world.board("build", "cibles", extra=TARGETS)
     n = born(world)
     world.sweep()
     (message,) = said(world)
@@ -108,7 +108,7 @@ def test_the_pass_tells_the_board_steward_once_with_a_told_line_of_the_engine(wo
 
 
 def test_the_net_stay_over_its_target_tells_the_steward(world):
-    world.board("work", "cibles", extra=TARGETS.replace("cost = { work = 2.0 }\n", ""))
+    world.board("build", "cibles", extra=TARGETS.replace("cost = { work = 2.0 }\n", ""))
     n = born(world)
     world.at = at(10, 10)
     world.sweep()
@@ -120,7 +120,7 @@ def test_the_net_stay_over_its_target_tells_the_steward(world):
 
 
 def test_with_no_steward_nothing_is_told_and_nothing_is_said_again(world):
-    world.board("work", "cibles", keys="steward = false", extra=TARGETS)
+    world.board("build", "cibles", keys="steward = false", extra=TARGETS)
     n = born(world)
     world.sweep()
     world.sweep()
@@ -129,7 +129,7 @@ def test_with_no_steward_nothing_is_told_and_nothing_is_said_again(world):
 
 
 def test_a_card_put_aside_is_told_nothing_and_its_gap_is_told_once_it_resumes(world):
-    world.board("work", "cibles", extra=TARGETS)
+    world.board("build", "cibles", extra=TARGETS)
     n = born(world)
     world.cards.set(str(n), Change.aside())
     world.sweep()
@@ -140,7 +140,7 @@ def test_a_card_put_aside_is_told_nothing_and_its_gap_is_told_once_it_resumes(wo
 
 
 def test_a_card_that_enters_another_state_rearms_its_stay(world):
-    world.board("work", "cibles", extra="\n[[states]]\nid = \"review\"\n\n[targets]\nstay = { build = '1m', review = '1m' }\n")
+    world.board("build", "cibles", extra="\n[[states]]\nid = \"review\"\n\n[targets]\nstay = { build = '1m', review = '1m' }\n")
     n = born(world)
     world.at = at(10, 5)
     world.sweep()
@@ -152,14 +152,14 @@ def test_a_card_that_enters_another_state_rearms_its_stay(world):
 
 @pytest.mark.parametrize("declared", ["", '\n[targets.usual]\ncoverage = { side = "low", low = 80 }\ncost = { side = "high" }\n'])
 def test_a_board_without_targets_reads_nothing_more(world, declared):
-    world.board("work", "cibles", extra=declared)  # tracked figures alone ask nothing of the pass (ADR 0078, D5)
+    world.board("build", "cibles", extra=declared)  # tracked figures alone ask nothing of the pass (ADR 0078, D5)
     n = born(world)
     world.sweep()
     assert said(world) == [] and world.cards.get(str(n)).activity.missed == []
 
 
 def test_the_activity_says_which_figures_the_pass_judged_over(world):
-    world.board("work", "cibles", extra=TARGETS)
+    world.board("build", "cibles", extra=TARGETS)
     n = born(world)
     assert world.cards.get(str(n)).activity.missed == []  # nothing judged yet
     world.sweep()
@@ -172,9 +172,9 @@ def test_the_activity_says_which_figures_the_pass_judged_over(world):
 
 
 def test_usual_beside_a_cost_tells_what_the_cost_alone_tells(world):
-    world.board("work", "cibles", extra="\n[targets]\ncost = { work = 2.0 }\n")
+    world.board("build", "cibles", extra="\n[targets]\ncost = { work = 2.0 }\n")
     n = born(world)
     world.sweep()
     alone = said(world)
-    world.board("work", "cibles", extra='\n[targets]\ncost = { work = 2.0 }\n[targets.usual]\ncoverage = { side = "low", low = 80 }\n')
+    world.board("build", "cibles", extra='\n[targets]\ncost = { work = 2.0 }\n[targets.usual]\ncoverage = { side = "low", low = 80 }\n')
     assert world.cards.get(str(n)).activity.missed == ["cost"] and said(world) == alone and len(alone) == 1
