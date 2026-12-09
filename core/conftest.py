@@ -490,6 +490,21 @@ class Later:
 
 
 BOARDS = {
+    # a board whose type `work` is held by `card-handler`: build, then done (success)
+    "work": """[board]
+name = "Travail"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "done"
+end = "success"
+""",
     # a board whose type `idea` is held by `card-handler`: framing, then done (success) or closed (failure)
     "idea": """[board]
 name = "Produit"
