@@ -200,13 +200,13 @@ def brief(i: Instance, runtime: Path, own: str = "") -> str:
     told = f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
 - `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `language` (facultatif : `fr`, par défaut, ou `en` : la langue de la console pour un navigateur qui n'a rien choisi), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `steward` (facultatif : les agents de son poste d'Instance Steward, le poste `instance-steward` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-steward`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
-- `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
+- `README.md` (ce qu'est l'instance, pour un humain : `debussy init` en a écrit un de démarrage, à compléter) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'il manque.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
 
 Pour la mettre en place :
 1. Lis sa définition (`debussy instance show`) et dis au Directeur ce qui manque ou paraît faux ; ne devine pas ce qu'il n'a pas dit.
 2. Vérifie que le Product est accessible et dis ce qui bloque.
-3. Écris ou complète `README.md` et `CLAUDE.md`.
+3. Complète `README.md` (déjà là, de démarrage) et écris `CLAUDE.md` s'il manque.
 
 Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue."""
     return f"{told}\n\n{OWN_BOARD.format(board=own)}" if own else told
