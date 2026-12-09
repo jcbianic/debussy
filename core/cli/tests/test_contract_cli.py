@@ -176,12 +176,34 @@ INSTANCE_STATE = [
     ("timing top", 0, "KIND"),
     ("timing compare --before 2026-01-01..2026-01-02 --after 2026-01-02..2026-01-03", 0, "better if mean ratio"),
 ]
-CASES = CARD + AGENT + BOARD + SESSION + PLAN + INSTANCE_STATE
+INSTANCE = [
+    ("instance show", 0, "instance - (none"),
+    ("instance curtain", 0, "no curtain"),
+    ("instance init --name X", 2, "IN_CHECKOUT"),  # the checkout holds no instance: refused before any write
+    ("instance rename Foo", 1, "NO_INSTANCE"),
+    ("instance reload", 0, "boards: registered"),
+    ("instance align", 1, "NO_INSTANCE"),
+    ("instance publish", 3, "NO_DRAFT"),
+    ("instance setup", 1, "NO_INSTANCE"),
+    ("instance orphans", 0, "no orphan reference"),
+    ("instance restart", 1, "RESTART"),
+    ("instance agents list", 0, "archivist"),
+    ("instance agents pull --template ghost", 1, "NO_TEMPLATE"),
+    ("instance agents diff --template ghost", 1, "NO_TEMPLATE"),
+    ("instance agents check", 0, "all exist"),
+    ("instance avatars list", 0, "no avatar"),
+    ("instance avatars pull --avatar ghost.png", 1, "NO_AVATAR"),
+    ("instance avatars show --avatar ghost.png", 1, "NO_AVATAR"),
+    ("instance avatars upgrade --avatar ghost.png", 1, "NO_AVATAR"),
+    ("instance avatars keep --avatar ghost.png", 1, "NO_AVATAR"),
+    ("instance personas list", 0, "no persona"),
+    ("instance personas pull --persona ghost", 1, "NO_PERSONA"),
+    ("instance personas upgrade --persona ghost", 1, "NO_PERSONA"),
+    ("instance personas keep --persona ghost", 1, "NO_PERSONA"),
+]
+CASES = CARD + AGENT + BOARD + SESSION + PLAN + INSTANCE_STATE + INSTANCE
 
 FILL = {"card": "1", "board": "idea", "agent": "ravel"}
-
-# the nouns whose cases a later ticket brings: the guard skips their verbs until then
-NOT_YET = {"instance"}
 
 # a verb of no brick, and the test that proves it where it is: the stack, the checkout, the installed update, the runs of the queue
 PROVED_ELSEWHERE = {
@@ -200,10 +222,10 @@ def leaves() -> list[str]:
     return [c for c in every if not any(o.startswith(c + " ") for o in every)]
 
 
-def uncontracted(verbs, cases, not_yet, elsewhere) -> list[str]:
-    """The verbs with no contract case, once the nouns not yet passed and those proved elsewhere are set aside."""
+def uncontracted(verbs, cases, elsewhere) -> list[str]:
+    """The verbs with no contract case, once those proved elsewhere are set aside."""
     covered = lambda v: any(line.split()[: len(v.split())] == v.split() for line, *_ in cases)  # noqa: E731
-    return [v for v in verbs if v.split()[0] not in {*not_yet, *elsewhere} and not covered(v)]
+    return [v for v in verbs if v.split()[0] not in elsewhere and not covered(v)]
 
 
 @pytest.fixture
@@ -223,11 +245,11 @@ def test_every_command_keeps_its_contract(contract, line, code, fragment):
 
 @pytest.mark.proves("437:C5")
 def test_every_verb_has_a_contract_case():
-    assert uncontracted(leaves(), CASES, NOT_YET, PROVED_ELSEWHERE) == []
+    assert uncontracted(leaves(), CASES, PROVED_ELSEWHERE) == []
 
 
 @pytest.mark.proves("437:C5")
 def test_the_completeness_guard_bites():
     cases = [("card show --id {card}", 0, "")]
     verbs = ["card show", "card list", "board show", "start", "plan list"]
-    assert uncontracted(verbs, cases, {"board"}, {"start": "x"}) == ["card list", "plan list"]
+    assert uncontracted(verbs, cases, {"start": "x"}) == ["card list", "board show", "plan list"]
