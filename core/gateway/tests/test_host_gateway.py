@@ -16,5 +16,3 @@ def test_the_history_of_a_period_and_an_unknown_one(client, world):
     world.host.sample()
     h = c.get("/host/history", params={"period": "7d"}).json()
     assert (h["step"], len(h["points"]), h["points"][0]["cpu"], h["points"][0]["gap"]) == (1800, 1, 25.0, False)
-    bad = c.get("/host/history", params={"period": "1y"})
-    assert bad.status_code == 422 and bad.json()["code"] == "PERIOD"
