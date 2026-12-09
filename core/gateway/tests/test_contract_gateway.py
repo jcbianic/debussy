@@ -5,6 +5,8 @@ the JSON that proves the arguments reached the verb. A refusal is admitted only 
 for a verb reached). A test of a brick's rule lives with the brick (`domain/tests/`); the tests of an edge keep what the edge does itself.
 Every route has a case, but the bricks `NOT_YET` passed and the routes `PROVED_ELSEWHERE`."""
 
+from typing import Any
+
 import pytest
 from fastapi.routing import iter_route_contexts
 
@@ -13,7 +15,7 @@ from debussy_gateway.app import create_app
 FILL = {"id": 1, "n": 1, "line": 1, "name": "x.txt", "board": "idea", "agent": "reviewer", "type": "preview"}
 
 # (method, route as served with its query, body, status, part of the JSON: `{"code": ...}` for a refusal)
-CASES: list[tuple[str, str, dict | None, int, object]] = [
+CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/cards", None, 200, {"cards": [{"id": 1}]}),
     ("GET", "/cards/stats", None, 200, {"boards": [{"board": "idea", "running": 1}]}),
     ("GET", "/cards/search?q=un", None, 200, {"cards": [{"id": 1, "board": "idea"}]}),
@@ -27,7 +29,7 @@ CASES: list[tuple[str, str, dict | None, int, object]] = [
     ("GET", "/cards/awaiting", None, 200, {"cards": []}),
     ("GET", "/cards/board/{board}/delivered", None, 200, {"board": "idea", "total": 0}),
     ("GET", "/cards/board/{board}/releases", None, 200, {"board": "idea", "tags": []}),
-    ("GET", "/cards/board/{board}/stats", None, 200, {"board": "idea"}),
+    ("GET", "/cards/board/{board}/stats", None, 200, {"board": "idea", "running": 1, "by_type": [{"type": "idea"}]}),
     ("GET", "/cards/board/{board}/clone", None, 200, {"board": "idea", "repository": "product"}),
     ("GET", "/cards/board/{board}/stays", None, 200, {"board": "idea"}),
     ("GET", "/cards/board/{board}/quality", None, 200, {"board": "idea", "points": []}),
@@ -106,7 +108,7 @@ def test_the_guard_of_completeness_bites():
 
 
 def served():
-    app = create_app(None, sweep_every=0, update_every=0, repository_every=0, watch_every=0)  # type: ignore[arg-type]
+    app = create_app(None, sweep_every=0, update_every=0, repository_every=0, watch_every=0)
     return {
         (method, r.path): r.endpoint.__module__
         for r in iter_route_contexts(app.routes)
