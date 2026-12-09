@@ -14,22 +14,6 @@ from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS
 
-BOARD = """
-[board]
-name = "Thèmes"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
-[[states]]
-id = "build"
-
-[[states]]
-id = "done"
-end = "success"
-"""
-
 
 def refusal(fn):
     with pytest.raises(DomainError) as e:
@@ -50,7 +34,7 @@ def written(w, card):
 @pytest.fixture
 def themes(world):
     """Three cards on the board `themes`; the first two are the handlers' (sessions `card-1`, `card-2`)."""
-    world.define("themes", BOARD)
+    world.board("work", "themes")
     for title in ("Une", "Deux", "Trois"):
         world.cards.create(NewCard(title=title, board="themes"))
     return world
