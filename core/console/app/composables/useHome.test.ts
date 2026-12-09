@@ -239,6 +239,18 @@ test("the conversations become threads in the order of the brick's hands, under 
   await unmount();
 });
 
+test("while the panel holds the list, the view keeps its order and the counts stay alive; once released, it sorts again", async () => {
+  const held = ref<string[] | null>(["b", "a"]);
+  const { result, unmount } = await open(reads({ held, conversations: ref([thread("a", "agent"), thread("b", "director")]) }));
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
+  held.value = ["a", "b"];
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["a", "b"], "the order is the one held");
+  assert.equal(result.hand.value, 1, "b is at the hand still: the counts read the threads, not the list held");
+  held.value = null;
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
+  await unmount();
+});
+
 test("the band counts the threads: what runs, what waits in line and what failed, and the hand adds the cards, a thread of the Director's counted once", async () => {
   const { result, unmount } = await open(reads({
     cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]),
@@ -289,10 +301,13 @@ test("an instance with a conversation is not new", async () => {
 
 test("a click on a thread asks the layout's panel to open it; ⌘-click goes to the thread's session page", async () => {
   const opened: string[] = [];
-  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), openThread: (t: { key: string }) => { opened.push(t.key); } }));
+  const filters: unknown[] = [];
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), openThread: (t: { key: string }, from: unknown) => { opened.push(t.key); filters.push(from); } }));
   const [row] = result.threadView.value.rows;
+  result.setScope("hand");
   result.openThread(row!);
   assert.deepEqual(opened, ["a"]);
+  assert.deepEqual(filters, [{ scope: "hand", types: ["conversation", "board", "instance", "learning", "request"] }], "the panel is told the filter the list was seen under");
   result.pageThread(row!);
   assert.deepEqual(nuxt.navigations.at(-1), "/observability/sessions/s-a");
   await unmount();

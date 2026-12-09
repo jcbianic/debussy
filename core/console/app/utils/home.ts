@@ -37,7 +37,9 @@ export interface HomeReads {
   /** The instance's conversations (`/instance/conversations`): undefined until the first read; `conversationsError` set when the last read failed. */
   conversations: Reading<readonly Conversation[] | undefined>; conversationsError: Reading<unknown>;
   /** The layout's panel, which a click on a thread opens (the thread read, not its page). */
-  openThread?: (thread: HomeThread) => void;
+  openThread?: (thread: HomeThread, from: { scope: HomeScope; types: readonly ThreadType[] }) => void;
+  /** The keys of the list as the open panel saw it: the list behind keeps their order while the panel is open; null when it is not. */
+  held?: Reading<readonly string[] | null>;
   /** The threads read again once a gesture changed one (a reply, a closing, a relaunch): the conversations, the cards of the threads and the cards that await. */
   refreshThreads?: () => Promise<unknown>;
   /** « + Demande »: the layout's dialog, which the Home's button opens, and the thread its last request made, to mark. */
@@ -197,6 +199,8 @@ export type ThreadAct =
   | { act: "answer"; card: number; reply: AskReply };
 /** Whether a thread can be replied to in place: a conversation by its door (an instance's subject is spoken to through its session, which must exist), a card by the questions that wait on it. */
 /** Whether a thread can be closed by the Director: a conversation that is not closed yet (a card is closed by its board). */
+/** Whether a thread opens in the layout's panel: a card's (learning, request) opens its page. The click and the panel's suite read this one rule. */
+export const homeOpensInPanel = (th: Pick<HomeThread, "card">): boolean => !th.card;
 export const homeCanClose = (th: HomeThread): boolean => !th.card && th.state !== "closed";
 export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
 /** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
@@ -286,10 +290,12 @@ export const homeHandOff = (cards: number, conversations: readonly Conversation[
 export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter, number>; hiddenClosed: number; typesOff: boolean }
 
 /** What the list shows under a scope and the types kept: the order of P10, « Tout » leaving out what is closed for more than 24 h (counted in `hiddenClosed`, its foot) and « Clos » reaching 7 days; the counts are of every type. */
-export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[]): HomeThreadView {
+export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[], held?: readonly string[] | null): HomeThreadView {
   const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < WEEK));   // a closed thread is kept 7 days; an open one, however old, is still the Director's to see
   const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
-  const rows = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
+  const sorted = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
+  // `held`: the keys of the list as the panel opened on it. Its threads keep that order, whatever state they are in now (a reply or a closing moves none); the arrivals follow, in the order of P10.
+  const rows = held ? [...held.flatMap((key) => threads.filter((t) => t.key === key && types.includes(t.type))), ...sorted.filter((t) => !held.includes(t.key))] : sorted;
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
   return { rows, counts: homeThreadCounts(threads, 0), hiddenClosed, typesOff: types.length === 0 };
 }

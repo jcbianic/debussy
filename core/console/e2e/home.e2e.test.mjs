@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
-import { homeCase } from "./home-case.mjs";
+import { homeCase, threadsCase } from "./home-case.mjs";
 
 const WIDTHS = [[2560, 1000], [1920, 1000], [1280, 900], [1024, 900], [390, 844], [375, 812]];
 const PANELS = ["[data-test=home-band]", "[data-test=home-threads]", "[data-test=home-boards]", ".home-group"];
@@ -116,3 +116,98 @@ for (const width of [1024, 390, 375]) {
     }
   });
 }
+
+test("423:C1 423:C2 423:C3 423:C5 the panel steps through the list as it was opened: 1 / 3, next, a reply leaves the order alone, and a draft is found again", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles, replied } = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
+    const at = panel.locator("[data-test=pile-at]");
+    const title = panel.locator("[data-test=thread-title]");
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await title.waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
+    assert.equal(await panel.locator("[data-act=pile-prev]").isDisabled(), true, "nothing before the first");
+    await panel.locator("[data-test=panel-reply]").fill("Brouillon du premier");
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
+    assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "", "the draft stayed with its thread");
+    await panel.locator("[data-act=pile-prev]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
+    assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "Brouillon du premier");
+    await panel.locator("[data-test=panel-reply]").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
+    await tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");
+    await tab.locator("[data-test=thread][data-state=agent]", { hasText: titles[0] }).waitFor();   // it works now, and the list behind holds its place: first still
+    assert.deepEqual(await tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-state"))), ["agent", "director", "director"], "the list behind did not move");
+    assert.deepEqual(replied, ["a"]);
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3", "the suite kept its order");
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[2]}")`).waitFor();
+    assert.equal(await panel.locator("[data-act=pile-next]").isDisabled(), true, "nothing after the last");
+  } finally { await mine.close(); }
+});
+
+test("423:C6 j and k step the panel outside the reply field; in the field, j is written", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles } = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
+    const at = panel.locator("[data-test=pile-at]");
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await panel.locator("[data-test=thread-title]").waitFor();
+    const reply = panel.locator("[data-test=panel-reply]");
+    await reply.fill("");
+    await reply.press("j");   // in the field, j is a letter: the thread stays
+    assert.equal(await reply.inputValue(), "j");
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
+    await panel.locator("[data-test=thread-title]").click();   // the focus leaves the field
+    await tab.keyboard.press("j");
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
+    await tab.keyboard.press("k");
+    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
+    assert.equal(await reply.inputValue(), "j", "the draft stayed with its thread");
+  } finally { await mine.close(); }
+});
+
+test("423:C4 423:C8 closing from the panel shows the next thread, « 2 / 2 »; closing the last leads to the end of the pile, then back and home", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles, closed } = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
+    const at = panel.locator("[data-test=pile-at]");
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await panel.locator("[data-act=pile-next]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    await panel.locator("[data-act=close-done]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[2]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/2", "the closed thread left the count");
+    assert.deepEqual(closed, [{ key: "b", outcome: "done" }]);
+    await panel.locator("[data-act=close-dropped]").click();
+    await panel.locator("[data-test=pile-end]").waitFor();
+    assert.equal(await panel.locator("[data-test=pile-end-title]").innerText(), "Fin de la liste", "one thread was left behind");
+    assert.deepEqual(closed.map((c) => c.outcome), ["done", "dropped"]);
+    await panel.locator("[data-act=pile-back]").click();
+    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
+    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/1");
+    await panel.locator("[data-act=close-done]").click();
+    assert.equal(await panel.locator("[data-test=pile-end-title]").innerText(), "Plus rien dans cette liste");
+    await panel.locator("[data-act=pile-home]").click();
+    await panel.waitFor({ state: "detached" });
+  } finally { await mine.close(); }
+});

@@ -52,3 +52,30 @@ export async function homeCase(instance, context) {
 }
 
 function assert(ok, why) { if (!ok) throw new Error(why); }
+
+// The threads of the panel (card 423): three conversations at the Director's hand and a learning, forced into the gateway's answer (no run, no agent: nothing here is reached cheaply),
+// with their sessions and the reply that sends one back to work. The state is the case's: once « a » is replied to, the next read says it is the agent's, which is how the suite is shown
+// not to follow the list's order. Returns `{ titles, replied }`: the titles in the order of the list, and what was sent.
+export async function threadsCase(context) {
+  const now = Date.now();
+  const hand = (who, min) => ({ who, said: `Dit par ${who}`, since: new Date(now - min * 60_000).toISOString() });
+  const session = (id, title) => ({ id, name: id, title, status: "done", owner: "", harness: "claude", label: "", model: "", effort: "", cwd: "", role: "", role_name: "", requester: "", requester_name: "", owner_name: "", thread: "", said: "", failure: "", heard: "", held: "", held_at: "", held_why: "", cut_at: "", started_at: "", ended_at: null, archived: false, archived_at: null, archived_reason: "", awaits: false, context: null, cost_usd: 0, pending: 0, pending_since: "", runner: "", runs: 0, sub_sessions: 0, tree_active: 0, tree_cost_usd: 0, tree_pending: 0 });
+  const state = { a: "director" };
+  const titles = ["Premier fil", "Deuxième fil", "Troisième fil"];
+  const conversation = (key, title, who, min) => ({
+    kind: "instance", about: "", about_name: "", board: "", board_name: "",
+    assignment: { key, name: key, title, label: "", role: "r", role_name: "Ravel", hand: hand(who, min), outcome: "", current: session(`s-${key}`, title), id: 1, archived: false, born_at: "", cost_usd: 0, cwd: "", due: false, effort: "", model: "", owner: "", owner_name: "", read_only: false, requester: "", requester_name: "", sessions: 1, thread: "", working: false },
+  });
+  const replied = [];
+  const closed = [];   // the conversations closed, by their key and outcome: they leave the list the gateway gives
+  await context.route("**/api/instance/conversations", (route) => route.fulfill({ json: { conversations: [
+    conversation("a", titles[0], state.a, 30), conversation("b", titles[1], "director", 20), conversation("c", titles[2], "director", 10),
+  ].filter((c) => !closed.some((x) => x.key === c.assignment.key)) } }));
+  await context.route(/\/api\/assignments\/[abc]\/close$/, (route) => { closed.push({ key: route.request().url().split("/").at(-2), outcome: route.request().postDataJSON()?.outcome }); return route.fulfill({ json: { outcome: "closed", why: "" } }); });
+  for (const key of ["a", "b", "c"]) {
+    await context.route(new RegExp(`/api/sessions/s-${key}(\\?.*)?$`), (route) => route.request().method() === "GET" ? route.fulfill({ json: { session: session(`s-${key}`, titles[key.charCodeAt(0) - 97]), runs: [], messages: [] } }) : route.fallback());
+    await context.route(new RegExp(`/api/sessions/s-${key}/trace$`), (route) => route.fulfill({ json: { runs: [] } }));
+    await context.route(new RegExp(`/api/sessions/s-${key}/messages$`), (route) => { replied.push(key); if (key === "a") state.a = "agent"; return route.fulfill({ json: { outcome: "resumed", why: "" } }); });
+  }
+  return { titles, replied, closed };
+}

@@ -392,3 +392,16 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 }
 @container chat (max-width: 380px) { .inforce__chip .persona__face { display: none; } }
 @media (prefers-reduced-motion: reduce) { .inforce__chev { transition: none; } }
+
+/* The pile's arrows in the panel's head: ↑ n / N ↓, next to the cross, at the same place whatever the title. */
+.pile { display: inline-flex; flex: none; align-items: center; padding-left: 10px; border-left: var(--sk-stroke) solid var(--sk-line); }
+.pile__at { min-width: 44px; color: var(--sk-ink2); font-size: 12px; text-align: center; white-space: nowrap; }
+.pile__at--grew { color: var(--sk-ink); font-weight: 600; transition: color .2s; }
+@media (max-width: 640px) { .pile { padding-left: 6px; } .pile__at { min-width: 38px; } }
+
+/* The end of the pile, in the panel's body: the sentence, the tally of the way, the ways out. */
+.pile-end { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
+.pile-end__icon { width: 28px; height: 28px; color: var(--sk-ink2); }
+.pile-end__title { margin: 0; font-size: 16px; font-weight: 600; color: var(--sk-ink); }
+.pile-end__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pile-end__tally { min-width: 14rem; }

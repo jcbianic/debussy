@@ -522,6 +522,22 @@
           "send": "Send",
           "cancel": "Cancel"
         },
+        "pile": {
+          "label": "Threads of the list",
+          "prev": "Previous thread",
+          "next": "Next thread",
+          "at": "{at} / {of}",
+          "said": "Thread {at} of {of}: {title}",
+          "end": {
+            "empty": "Nothing left in this list",
+            "rest": "End of the list",
+            "done": "Done",
+            "dropped": "Dropped",
+            "replied": "Replied",
+            "back": "See the thread left again | See the {n} threads left again",
+            "home": "Back to the Home"
+          }
+        },
         "closing": {
           "done": "Mark done",
           "dropped": "Drop",
@@ -550,7 +566,9 @@
       "curtainPreview": "Preview the loading screen",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
-      "rail": "Page panel: fold, unfold"
+      "rail": "Page panel: fold, unfold",
+      "threadNext": "Next thread of the list",
+      "threadPrev": "Previous thread of the list"
     },
     "titleIn": "{page} · {section}",
     "crumbs": {

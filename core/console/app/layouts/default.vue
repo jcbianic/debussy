@@ -7,7 +7,7 @@
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 import type { Component } from "vue";
-import type { HomeReads, HomeThread } from "~/utils/home";
+import type { HomeReads } from "~/utils/home";
 import { libraryFilterOf } from "~/utils/libraryFilter";
 import { demandAgents, type DemandAgent } from "~/utils/demand";
 
@@ -79,9 +79,9 @@ const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value :
 const { boards } = useBoardList();
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));   // the instance's own board and the post boards: their cards are threads
 const cardThreads = useCardsOfBoards(() => threadBoards.value, onHome);   // the Home's learnings and requests: one call per board
-const thread = useSessionThread();   // the panel a click on a thread opens: the conversation read, and replied to by the door of its kind when the thread is at the Director's hand
-const panelled = shallowRef<HomeThread | null>(null);   // the thread the panel was opened on
-const panelText = ref("");
+const pile = useThreadPile({ threads: () => home.threads.value, keep: onHome });   // the panel a click on a thread opens, and the suite it steps through: which thread is shown, its place, the drafts
+const thread = useSessionThread(() => (pile.open.value ? pile.current.value?.session ?? "" : ""));   // the conversation read, and replied to by the door of its kind when the thread is at the Director's hand
+const panelled = computed(() => pile.current.value);
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
 const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
 const { agents: agentApi } = useAssignmentsApi();
@@ -96,14 +96,14 @@ const homeReads: HomeReads = {
   cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,   // the cards that await, and the answers given
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,   // the boards, one line each
   conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
-  openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
+  openThread: (th, from) => pile.show(th, from), held: pile.held, refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
   setup: resolveComponent("InstanceSetupRegion") as Component,   // the setup region the Home draws in place of the new instance's block (ADR 0117)
   upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,   // what the instance runs on
 };
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
-const closePanel = async (outcome: "done" | "dropped") => { const th = panelled.value; if (th && (await closeThenReframe(th.key, () => home.close(th, outcome), browserThreadsEnv()))) thread.close(); };   // the panel hides only once the conversation is closed: a refusal leaves it open, with its toast
-const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
+const closePanel = async (outcome: "done" | "dropped") => { const th = panelled.value; if (th && (await closeThenReframe(th.key, () => home.close(th, outcome), browserThreadsEnv()))) pile.closed(th.key, outcome); };   // the next thread is shown once the conversation is closed (the end of the pile after the last): a refusal keeps the thread, with its toast
+const tellPanel = async () => { const th = panelled.value; if (th && pile.draft.value.trim() && (await home.reply(th, pile.draft.value.trim()))) { pile.draft.value = ""; pile.replied(th.key); } };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
@@ -135,6 +135,8 @@ const { bound, run } = useKeymap({
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
+    "thread.next": pile.open.value && pile.place.value?.next ? () => pile.step(1) : undefined,   // j / k only while the panel reads a thread and the step is possible; from the end of the pile, k goes back to the last thread left
+    "thread.prev": pile.open.value && (pile.place.value?.prev || (pile.end.value && pile.left.value)) ? () => pile.step(-1) : undefined,
     rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : asideToggle(aside)) : undefined,
   }),
   chosen: () => shortcuts.value?.chosen,
@@ -144,6 +146,7 @@ const { bound, run } = useKeymap({
 const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
 const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
+const pileKeys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.prev")?.keys ?? [], next: bound.value.find((c) => c.id === "thread.next")?.keys ?? [] }));   // the arrows' tooltips: the keys bound now
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
 // The curtain draws the scene the browser kept: fed here on each load (the instance's scene, read in the browser; its name and Debussy), read by the door too.
 const { scene: curtainScene } = useInstanceCurtain();
@@ -189,12 +192,18 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
-    <SessionThread v-model:open="thread.open.value" :title="thread.title.value" :session="thread.session.value" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? (pile.left.value ? t('shell.home.threads.pile.end.rest') : t('shell.home.threads.pile.end.empty')) : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+      <template v-if="pile.place.value" #nav>
+        <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" :keys="pileKeys" @step="pile.step" />
+      </template>
+      <template v-if="pile.end.value" #default>
+        <HomeThreadPileEnd :left="pile.left.value" :tally="pile.tally.value" @back="pile.step(-1)" @home="pile.open.value = false" />
+      </template>
       <template v-if="panelled && home.canClose(panelled)" #actions>
         <HomeThreadClose :busy="home.answering.value" @close="closePanel" />
       </template>
       <template v-if="panelled && home.canReply(panelled) && panelled.door" #footer>
-        <BaseComposer v-model="panelText" surface="reply" :busy="home.answering.value" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: panelled.agent })" data-test="panel-reply" @submit="tellPanel" />
+        <BaseComposer :key="panelled.key" v-model="pile.draft.value" surface="reply" :busy="home.answering.value" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: panelled.agent })" data-test="panel-reply" @submit="tellPanel" />
       </template>
     </SessionThread>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />

@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { ref } from "vue";
+import { h, ref } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import ThreadPane from "./ThreadPane.vue";
@@ -45,4 +45,20 @@ test("a footer the layout gives is drawn under the conversation once it is read,
   assert.match(withChat.find(".chat__footer")!.textContent!, /RÉPONSE/);
   const reading = await mount(ThreadPane, base, { footer: () => "RÉPONSE" });
   assert.doesNotMatch(reading.find(".talk__body")!.textContent!, /RÉPONSE/);
+});
+
+test("a nav the layout gives is drawn in the head, before the cross; none is drawn without it", async () => {
+  const withNav = await mount(ThreadPane, base, { nav: () => h("i", { "data-test": "nav" }, "PILE") });
+  const kids = [...withNav.find(".thread-head")!.children].map((k) => k.getAttribute("data-test"));
+  assert.ok(kids.includes("nav") && kids.indexOf("nav") < kids.indexOf("thread-hide"), "before the cross");
+  const without = await mount(ThreadPane, base);
+  assert.equal(without.find("[data-test=nav]"), null);
+});
+
+test("a default content replaces the reading and the conversation, and no link leads to a session when there is none", async () => {
+  const { find } = await mount(ThreadPane, { ...base, session: "" }, { default: () => h("p", { "data-test": "end" }, "Fin") });
+  assert.ok(find("[data-test=end]"));
+  assert.equal(find("[data-test=thread-reading]"), null);
+  assert.equal(find("[data-test=thread-failed]"), null);
+  assert.equal(find("[data-test=thread-page]"), null);
 });
