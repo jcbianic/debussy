@@ -783,6 +783,85 @@ INTERFACE = {
 }
 
 
+# The edges' tests grow by decision, never by drift: what a brick does is proved once, by its own tests and the contract case of each verb
+# (`cli/tests/test_contract_cli.py`, `gateway/tests/test_contract_gateway.py`); an edge's test file proves what the edge does itself. Each
+# file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned here, one pin a file so that two cards rarely meet on a
+# line. A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
+EDGE_TESTS: dict[str, int] = {
+    "cli/tests/cli_harness.py": 200,
+    "cli/tests/test_account_cli.py": 160,
+    "cli/tests/test_account_vibe_cli.py": 120,
+    "cli/tests/test_account_vibe_quota_cli.py": 52,
+    "cli/tests/test_agent_cli.py": 774,
+    "cli/tests/test_agent_merge_cli.py": 57,
+    "cli/tests/test_board_cli.py": 840,
+    "cli/tests/test_board_delete_cli.py": 49,
+    "cli/tests/test_board_queue_share_cli.py": 28,
+    "cli/tests/test_brand.py": 111,
+    "cli/tests/test_card_cli.py": 1947,
+    "cli/tests/test_card_clone_cli.py": 98,
+    "cli/tests/test_card_recap_cli.py": 49,
+    "cli/tests/test_card_recipe_cli.py": 109,
+    "cli/tests/test_card_request_cli.py": 27,
+    "cli/tests/test_card_split_cli.py": 88,
+    "cli/tests/test_checkout.py": 624,
+    "cli/tests/test_cli.py": 1495,
+    "cli/tests/test_cli_root.py": 129,
+    "cli/tests/test_contract_cli.py": 255,
+    "cli/tests/test_director_cli.py": 114,
+    "cli/tests/test_host_cli.py": 67,
+    "cli/tests/test_instance_agents_cli.py": 207,
+    "cli/tests/test_instance_align_cli.py": 151,
+    "cli/tests/test_instance_avatars_cli.py": 85,
+    "cli/tests/test_instance_personas_cli.py": 72,
+    "cli/tests/test_instance_publish_cli.py": 57,
+    "cli/tests/test_journal_cli.py": 97,
+    "cli/tests/test_ledger_floor_cli.py": 32,
+    "cli/tests/test_library_cli.py": 31,
+    "cli/tests/test_names_cli.py": 58,
+    "cli/tests/test_no_id_on_creation.py": 87,
+    "cli/tests/test_plan_cli.py": 139,
+    "cli/tests/test_relay.py": 117,
+    "cli/tests/test_run_cli.py": 307,
+    "cli/tests/test_runner_cli.py": 101,
+    "cli/tests/test_session_ceilings_cli.py": 76,
+    "cli/tests/test_session_transcript_cli.py": 57,
+    "cli/tests/test_site_commands.py": 58,
+    "cli/tests/test_skill_cli.py": 196,
+    "cli/tests/test_stack.py": 940,
+    "cli/tests/test_timing_cli.py": 220,
+    "cli/tests/test_update_installed.py": 243,
+    "gateway/tests/gateway_harness.py": 118,
+    "gateway/tests/test_account_gateway.py": 106,
+    "gateway/tests/test_account_vibe_gateway.py": 59,
+    "gateway/tests/test_account_vibe_quota_gateway.py": 56,
+    "gateway/tests/test_agent_gateway.py": 812,
+    "gateway/tests/test_board_delete_gateway.py": 15,
+    "gateway/tests/test_board_gateway.py": 528,
+    "gateway/tests/test_card_gateway.py": 938,
+    "gateway/tests/test_changes_gateway.py": 62,
+    "gateway/tests/test_cli_gateway.py": 222,
+    "gateway/tests/test_cli_launcher.py": 372,
+    "gateway/tests/test_contract_gateway.py": 365,
+    "gateway/tests/test_director_gateway.py": 449,
+    "gateway/tests/test_extension_gateway.py": 94,
+    "gateway/tests/test_gateway.py": 653,
+    "gateway/tests/test_host_gateway.py": 18,
+    "gateway/tests/test_hub_http.py": 151,
+    "gateway/tests/test_instance_draft_gateway.py": 65,
+    "gateway/tests/test_journal_gateway.py": 70,
+    "gateway/tests/test_palette_gateway.py": 53,
+    "gateway/tests/test_plan_gateway.py": 110,
+    "gateway/tests/test_plan_issues_gateway.py": 47,
+    "gateway/tests/test_queue_gateway.py": 157,
+    "gateway/tests/test_runners_door.py": 107,
+    "gateway/tests/test_runners_gateway.py": 157,
+    "gateway/tests/test_session_ceilings_gateway.py": 60,
+    "gateway/tests/test_style_gateway.py": 48,
+    "gateway/tests/test_timing_gateway.py": 93,
+}
+
+
 def size_moved(sizes: dict[str, tuple[int, int]], pinned: dict[str, tuple[int, int]]) -> list[str]:
     found = []
     for module, (names, verbs) in sizes.items():
@@ -795,6 +874,29 @@ def size_moved(sizes: dict[str, tuple[int, int]], pinned: dict[str, tuple[int, i
             )
         elif (names, verbs) != pinned[module]:
             found.append(f"debussy.{module}: {names} names and {verbs} verbs, {pinned[module]} pinned: it shrank, lower its pin")
+    return found
+
+
+def edge_test_sizes() -> dict[str, int]:
+    return {
+        f"{edge}/tests/{path.name}": len(path.read_text().splitlines())
+        for edge in ("cli", "gateway")
+        for path in sorted((CORE / edge / "tests").glob("*.py"))
+    }
+
+
+def lines_moved(sizes: dict[str, int], pinned: dict[str, int]) -> list[str]:
+    found = []
+    for name, lines in sizes.items():
+        if name not in pinned:
+            found.append(f"{name}: its size is not pinned (EDGE_TESTS)")
+        elif lines > pinned[name]:
+            found.append(
+                f"{name}: {lines} lines, {pinned[name]} pinned: an edge's tests grow by decision, its pin raised in a commit that says why"
+            )
+        elif lines != pinned[name]:
+            found.append(f"{name}: {lines} lines, {pinned[name]} pinned: it shrank, lower its pin")
+    found.extend(f"{name}: pinned (EDGE_TESTS) but gone, drop its pin" for name in pinned if name not in sizes)
     return found
 
 
@@ -901,6 +1003,22 @@ def test_the_size_guard_bites():
     assert size_moved({"new": (1, 1)}, {}) == ["debussy.new: its interface's size is not pinned (INTERFACE)"]
     # a verb counts wherever it lives: on what a service holds, on what a verb returns; not on a view, a port or a private attribute
     assert verbs_from([_Service, _Port, len], __name__) == ["_Service.find", "_Sub.read", "_Sub.size", "_Handle.close"]
+
+
+def test_the_edges_tests_grow_only_by_decision():
+    found = lines_moved(edge_test_sizes(), EDGE_TESTS)
+    assert not found, "\n".join(found)
+
+
+@pytest.mark.proves("437:C7")
+def test_the_lines_guard_bites():
+    assert lines_moved({"cli/tests/a.py": 10}, {"cli/tests/a.py": 10}) == []
+    assert lines_moved({"cli/tests/a.py": 11}, {"cli/tests/a.py": 10}) == [
+        "cli/tests/a.py: 11 lines, 10 pinned: an edge's tests grow by decision, its pin raised in a commit that says why"
+    ]
+    assert lines_moved({"cli/tests/a.py": 9}, {"cli/tests/a.py": 10}) == ["cli/tests/a.py: 9 lines, 10 pinned: it shrank, lower its pin"]
+    assert lines_moved({"gateway/tests/b.py": 1}, {}) == ["gateway/tests/b.py: its size is not pinned (EDGE_TESTS)"]
+    assert lines_moved({}, {"cli/tests/a.py": 10}) == ["cli/tests/a.py: pinned (EDGE_TESTS) but gone, drop its pin"]
 
 
 class _Sub:
