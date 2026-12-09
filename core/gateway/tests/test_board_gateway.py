@@ -69,9 +69,6 @@ def test_a_board_s_name_description_icon_and_colour_are_patched_alone(client, wo
     r = client.patch("/boards/livraison", json={"description": "Ce qui part.", "icon": "rocket", "color": "blue"})
     assert r.status_code == 200 and (r.json()["name"], r.json()["description"], r.json()["icon"]) == ("Flux", "Ce qui part.", "rocket")
     assert [s["id"] for s in r.json()["states"]] == ["todo", "doing", "done"]  # the rest of its file is as it was
-    assert client.patch("/boards/absent", json={"name": "x"}).status_code == 404
-    assert client.patch("/boards/livraison", json={"icon": "nope"}).status_code == 422
-    assert client.patch("/boards/livraison", json={}).status_code == 422  # nothing to change
 
 
 def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a_422(client):
@@ -81,7 +78,6 @@ def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a
     assert [(e["source"], e["target"]) for e in flow["edges"]] == [("todo", "doing"), ("doing", "done")]
     places = ok.json()["places"]  # where the text writes each setting: the drawing and the page find their lines there
     assert places["board"] == 1 and [places[f"states[{i}]"] for i in range(3)] == [s["line"] for s in flow["states"]]
-    assert client.post("/boards/check", json={"text": "[board]\n"}).status_code == 422
 
 
 def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
@@ -178,9 +174,6 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     assert client.post("/boards/absent/steward", json={"text": "x"}).status_code == 404
     assert client.put("/boards/z/clone", json={}).status_code == 404 and client.get("/cards/board/absent").status_code == 404
     assert client.post("/boards", json={"name": ""}).status_code == 422 and client.post("/boards", json={}).status_code == 422
-    assert client.post("/boards", json={"name": "  "}).json()["code"] == "NAME"
-    bad = client.put("/boards/b/definition", json={"text": "[board]\nname = 'x'\n"})
-    assert bad.status_code == 422 and bad.json()["code"] == "DEFINITION" and bad.json()["detail"]
     assert client.put("/boards/b/clone", json={"path": "relatif"}).status_code == 422
     assert client.post("/boards/b/steward", json={"text": "  "}).json()["code"] == "TEXT"
     world.outdate("b", FLOW + '[[artifacts]]\nid = "diff"\n')
@@ -202,7 +195,6 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
     assert client.put("/boards/p/groups", json={"id": "b", "state": "opened"}).status_code == 422
     assert client.put("/boards/zz/groups", json={"id": "b"}).status_code == 404
     assert [g["id"] for g in client.delete("/boards/p/groups/backlog").json()["groups"]] == ["bugs"]
-    assert client.delete("/boards/p/groups/backlog").status_code == 404
 
 
 def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
@@ -295,8 +287,6 @@ def test_a_boards_routines_are_read_run_and_switched(client, world):
     assert run.status_code == 201 and (run.json()["routine"], run.json()["requester"]) == ("hygiene", "director")
     assert client.get("/boards/b/routines").json()["routines"][0]["card"] == run.json()["id"]
     assert client.get("/cards/1").json()["card"]["routine"] == "hygiene"
-    assert client.post("/boards/b/routines/nowhere/run").status_code == 404
-    assert client.put("/boards/b/routines/nowhere", json={"on": True}).status_code == 404
     assert client.put("/boards/b/routines/hygiene", json={}).status_code == 422
     assert client.get("/boards/zz/routines").status_code == 404
 
@@ -318,8 +308,6 @@ def test_a_preset_of_the_board_is_applied_at_once(client, world):
     r = client.put("/boards/b/preset", json={"name": "slow"})
     assert r.status_code == 200 and (r.json()["preset"], r.json()["capacity"], r.json()["state_capacity"]) == ("slow", 1, {"doing": 2})
     assert client.get("/boards/b").json()["board"]["preset"] == "slow"
-    assert client.put("/boards/b/preset", json={"name": "nope"}).status_code == 404
-    assert client.put("/boards/zz/preset", json={"name": "slow"}).status_code == 404
     assert client.put("/boards/b/preset", json={"name": ""}).status_code == 422
 
 

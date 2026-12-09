@@ -262,6 +262,12 @@ def at_work(world, client):
 @pytest.mark.proves("437:C5")
 @pytest.mark.parametrize(("method", "template", "body", "status", "expected"), CASES, ids=[f"{c[0]} {c[1]}" for c in CASES])
 def test_every_route_keeps_its_contract(at_work, method, template, body, status, expected):
-    got = at_work.request(method, template.format(**FILL | ({"id": "reviewer"} if template.startswith("/agents") else {"id": "idea"} if template.startswith("/boards") else {})), json=body)
+    got = at_work.request(
+        method,
+        template.format(
+            **FILL | ({"id": "reviewer"} if template.startswith("/agents") else {"id": "idea"} if template.startswith("/boards") else {})
+        ),
+        json=body,
+    )
     assert got.status_code == status, got.text
     assert part(expected, got.json()), got.text
