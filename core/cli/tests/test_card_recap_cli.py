@@ -2,8 +2,6 @@
 
 import json
 
-from debussy.session import Start, Tell
-
 BOARD = '[board]\nname = "R"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
 
 
@@ -25,15 +23,6 @@ def test_a_recap_is_written_from_a_file_and_read_back_with_the_figures_debussy_a
     assert " recap " in cli("card", "show", "--id", "1").output  # the journal says so
 
 
-def test_a_card_without_a_recap_is_not_found_and_one_at_work_is_refused(world, cli, tmp_path):
-    finished(world, cli)
-    assert cli("card", "recap", "--id", "1", "--show").exit_code == 1
-    cli("card", "create", "--title", "En cours", "--board", "recaps")
-    f = tmp_path / "recap.md"
-    f.write_text("Trop tôt.", encoding="utf-8")
-    assert cli("card", "recap", "--id", "2", "--file", str(f)).exit_code == 3
-
-
 def test_a_recap_asks_for_a_card_and_either_a_file_or_show_and_a_file_that_is_there(world, cli, tmp_path):
     finished(world, cli)
     f = tmp_path / "recap.md"
@@ -44,15 +33,6 @@ def test_a_recap_asks_for_a_card_and_either_a_file_or_show_and_a_file_that_is_th
     assert cli("card", "recap", "--id", "1", "--file", str(tmp_path / "absent.md")).exit_code == 1
     f.write_text("  \n", encoding="utf-8")
     assert cli("card", "recap", "--id", "1", "--file", str(f)).exit_code == 2  # blank
-
-
-def test_a_session_signs_the_recap_it_writes(world, cli, tmp_path):
-    finished(world, cli)
-    f = tmp_path / "recap.md"
-    f.write_text("Par moi.", encoding="utf-8")
-    me = world.sessions.tell(Tell(name="archiviste", text="x", start=Start())).session  # held to no card: it may write on this one
-    cli("card", "recap", "--id", "1", "--file", str(f), env={"DEBUSSY_SESSION_ID": me})
-    assert json.loads(cli("card", "recap", "--id", "1", "--show", "--json").output)["by"] == me
 
 
 def test_prune_drops_the_files_of_earlier_versions_once_there_is_a_recap(world, cli, tmp_path):

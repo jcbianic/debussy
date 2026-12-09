@@ -22,6 +22,7 @@ CARD = [
     ("card stats --board {board}", 0, "1 und"),
     ("card stats", 2, "BOARD"),  # the edge's own refusal: no --board
     ("card trend", 2, "BOARD"),
+    ("card waiting", 2, "BOARD"),
     ("card clone --board {board}", 0, "clone of product"),
     ("card trend --board {board}", 0, "0 point(s) on idea"),
     ("card waiting --board {board}", 0, "0 card(s) wait on idea"),
@@ -35,6 +36,7 @@ CARD = [
     ("card relieve --id {card} --reason r", 3, "WORKING"),
     ("card resume --id {card}", 0, "resumed 1"),
     ("card recap --id {card}", 2, "RECAP"),
+    ("card recap --id {card} --show", 1, "RECAP"),
     ("card prune --id {card}", 3, "NOT_FINISHED"),
     ("card unarchive --id {card} --reason r", 0, "unarchived 1"),
     ("card artifact --id {card} --type x --url http://a/b", 2, "ARTIFACT"),

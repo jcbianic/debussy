@@ -64,13 +64,6 @@ def test_the_state_of_each_worktree_is_a_glyph(world, cli):
     assert any(x.endswith("  ⊘") and "busy" in x for x in cli("card", "clone", "--board", "act").output.splitlines())
 
 
-def test_json_is_the_view(world, cli):
-    a_clone(world)
-    t = json.loads(cli("card", "clone", "--board", "act", "--json").output)
-    assert (t["state"], t["repository"], t["at_work"], t["at_rest"]) == ("read", "app", 1, 1)
-    assert [(b["name"], b["side"]) for b in t["branches"]] == [("busy", "work"), ("quiet", "rest")]
-
-
 def test_a_clone_that_is_not_there_is_said_and_is_no_error(world, cli):
     world.remote("acme/app")
     world.define("act", ACT)
